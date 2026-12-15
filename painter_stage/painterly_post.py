@@ -448,22 +448,51 @@ def apply_sunlit_halation(
     is_night = (scene_lighting_mode == "white_night") or (float(sky.get("ambient_mix", 0.0)) >= 0.55)
 
     if is_night:
-        # Adapt threshold to moonlit clouds, white petals, and glowing blue floaters
-        p85 = float(np.percentile(luma, 85))
-        thresh = min(float(params.halation_threshold), max(0.26, p85))
+        # Adapt threshold to moonlit clouds, white petals, and glowing blue floaters/raindrops
+        r, g, b = img_f32[..., 0], img_f32[..., 1], img_f32[..., 2]
+        p80 = float(np.percentile(luma, 80))
+        p995 = float(np.percentile(luma, 99.5))
+        thresh = min(float(params.halation_threshold), max(0.18, p80))
+        luma_span = max(p995 - thresh, 0.20)
+        luma_excess = np.clip((luma - thresh) / luma_span, 0.0, 1.0)
+
+        # Capture luminous blue floaters/raindrops whose Rec.709 luma is modest
+        # but whose blue channel and blue-chroma stand out against the indigo sky
+        blue_chroma = b - 0.5 * (r + g)
+        bc_thresh = max(0.195, float(np.percentile(blue_chroma, 88)))
+        bc_excess = np.clip((blue_chroma - bc_thresh) / 0.13, 0.0, 1.0)
+        b_gate = np.clip((b - float(np.percentile(b, 72))) / 0.16, 0.0, 1.0)
+        floater_excess = bc_excess * b_gate
+
+        excess = np.maximum(luma_excess, floater_excess)
+        excess = excess * excess * (3.0 - 2.0 * excess)
+
+        if float(excess.max()) < 1e-4:
+            return img_f32
+
+        # Luminous silver-blue moonlit tint
         glow_tint = (
-            0.58 * np.array([0.76, 0.86, 1.00], dtype=np.float32)
-            + 0.42 * sky["horizon"].astype(np.float32)
+            0.62 * np.array([0.74, 0.86, 1.00], dtype=np.float32)
+            + 0.38 * sky["horizon"].astype(np.float32)
         )
-        eff_strength = strength * 1.55
-    else:
-        thresh = float(params.halation_threshold)
-        # Warm sunlit cream-gold luminosity aligned with hand-painted gouache sunlight
-        glow_tint = (
-            0.65 * np.array([1.00, 0.92, 0.72], dtype=np.float32)
-            + 0.35 * pal.PAPER_COLOR.astype(np.float32)
-        )
-        eff_strength = strength * 1.15
+        # Boost blue-floater source energy slightly so dark-sky raindrops bloom softly
+        bright_src = (img_f32 + 0.16 * floater_excess[..., None] * glow_tint[None, None, :]) * excess[..., None]
+        sigma_base = max(1.0, float(params.halation_radius_frac) * float(H))
+        bloom_tight = gaussian_blur_f32(bright_src, sigma=max(1.0, sigma_base * 0.65))
+        bloom_broad = gaussian_blur_f32(bright_src, sigma=max(2.0, sigma_base * 1.55))
+        bloom = 0.52 * bloom_tight + 0.48 * bloom_broad
+
+        eff_strength = strength * 2.55
+        halo = bloom * glow_tint[None, None, :] * eff_strength
+        return img_f32 + halo * (1.0 - img_f32 * 0.52)
+
+    thresh = float(params.halation_threshold)
+    # Warm sunlit cream-gold luminosity aligned with hand-painted gouache sunlight
+    glow_tint = (
+        0.65 * np.array([1.00, 0.92, 0.72], dtype=np.float32)
+        + 0.35 * pal.PAPER_COLOR.astype(np.float32)
+    )
+    eff_strength = strength * 1.15
 
     excess = np.clip((luma - thresh) / max(1.0 - thresh, 0.08), 0.0, 1.0)
     excess = excess * excess * (3.0 - 2.0 * excess)
@@ -502,26 +531,46 @@ def apply_tonal_cohesion(
     out = img_f32.copy()
 
     if is_night:
+        H, W, _ = img_f32.shape
+        r, g, b = img_f32[..., 0], img_f32[..., 1], img_f32[..., 2]
+
         # 1. Velvety indigo-navy shadow grounding (clean silhouette contrast, zero milky lift)
-        p35 = max(0.16, float(np.percentile(luma, 35)))
+        p35 = max(0.14, float(np.percentile(luma, 35)))
         shadow_w = np.clip((p35 - luma) / max(p35, 0.08), 0.0, 1.0)
         shadow_w = shadow_w * shadow_w
         # Velvety cool-indigo deepening on dark silhouettes without crushing to pure black
-        out[..., 0] *= 1.0 - 0.52 * strength * shadow_w
-        out[..., 1] *= 1.0 - 0.44 * strength * shadow_w
-        out[..., 2] *= 1.0 - 0.18 * strength * shadow_w
+        out[..., 0] *= 1.0 - 0.58 * strength * shadow_w
+        out[..., 1] *= 1.0 - 0.48 * strength * shadow_w
+        out[..., 2] *= 1.0 - 0.20 * strength * shadow_w
 
-        # 2. Subtle moonlit silver-blue clarity on night clouds & luminous petals/floaters
-        p78 = max(0.22, float(np.percentile(luma, 78)))
-        hi_w = np.clip((luma - p78) / max(1.0 - p78, 0.12), 0.0, 1.0)
-        hi_w = hi_w * hi_w
-        out[..., 0] *= 1.0 + 0.22 * strength * hi_w
-        out[..., 1] *= 1.0 + 0.28 * strength * hi_w
-        out[..., 2] *= 1.0 + 0.36 * strength * hi_w
+        # 2. Expressive moonlit silver-blue clarity on clouds, white petals & luminous blue floaters
+        p78 = max(0.18, float(np.percentile(luma, 78)))
+        p995 = float(np.percentile(luma, 99.5))
+        hi_luma = np.clip((luma - p78) / max(p995 - p78, 0.18), 0.0, 1.0)
+        blue_chroma = b - 0.5 * (r + g)
+        bc_thresh = max(0.195, float(np.percentile(blue_chroma, 88)))
+        hi_blue = np.clip((blue_chroma - bc_thresh) / 0.14, 0.0, 1.0)
+        hi_w = np.maximum(hi_luma, hi_blue * 0.85)
+        hi_w = hi_w * hi_w * (3.0 - 2.0 * hi_w)
+        out[..., 0] *= 1.0 + 0.55 * strength * hi_w
+        out[..., 1] *= 1.0 + 0.72 * strength * hi_w
+        out[..., 2] *= 1.0 + 0.92 * strength * hi_w
 
-        # 3. Preserve deep velvety ultramarine saturation in the night sky
+        # 3. Subtle velvety radial corner/edge framing around the dark ink-grass perimeter
+        # (protects bright moonlit clouds, petals & floaters so they glow against the velvety frame)
+        yy = np.linspace(-0.92, 1.08, H, dtype=np.float32)[:, None]
+        xx = np.linspace(-1.0, 1.0, W, dtype=np.float32)[None, :]
+        r2 = xx * xx + yy * yy
+        vignette = np.clip((r2 - 0.42) / 1.38, 0.0, 1.0)
+        vignette = vignette * vignette * (3.0 - 2.0 * vignette)
+        perim_w = vignette * (1.0 - 0.85 * hi_w)
+        out[..., 0] *= 1.0 - 1.55 * strength * perim_w
+        out[..., 1] *= 1.0 - 1.35 * strength * perim_w
+        out[..., 2] *= 1.0 - 0.65 * strength * perim_w
+
+        # 4. Preserve deep velvety ultramarine saturation in the night sky
         luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
-        chroma_gain = 1.0 + 0.32 * strength * (1.0 - 0.55 * hi_w)[..., None]
+        chroma_gain = 1.0 + 0.45 * strength * (1.0 - 0.45 * hi_w)[..., None]
         out = luma_out + (out - luma_out) * chroma_gain
     else:
         # 1. Authentic warm sunlit cream/gold highlight luminosity (shifts highlight_warmth warmer
