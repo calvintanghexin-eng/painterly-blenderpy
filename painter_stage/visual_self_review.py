@@ -214,6 +214,9 @@ def evaluate_pair(
             "rmse_rgb": round(float(np.sqrt(np.mean(diff * diff))), 6),
             "max_abs_diff": round(float(diff.max()), 5),
             "luma_shift": round(td_a["luma_mean"] - td_b["luma_mean"], 5),
+            "luma_p05_delta": round(td_a["luma_p05"] - td_b["luma_p05"], 5),
+            "sat_mean_delta_pct": _pct_delta(td_a["sat_mean"], td_b["sat_mean"]),
+            "highlight_warmth_delta": round(td_a["highlight_warmth"] - td_b["highlight_warmth"], 5),
             "edge_energy_delta_pct": _pct_delta(tb_a["edge_energy"], tb_b["edge_energy"]),
             "micro_texture_delta_pct": _pct_delta(tb_a["micro_texture_energy"], tb_b["micro_texture_energy"]),
             "edge_coherence_delta": round(tb_a["edge_coherence"] - tb_b["edge_coherence"], 5),
@@ -410,12 +413,18 @@ def build_pair_comparison_sheet(
     hdr_text = f"{label} ({W}x{H})"
     if pair_metrics:
         d = pair_metrics["delta"]
-        a_ok = "PASS (0 forbidden)" if pair_metrics["after"]["palette_audit"]["ok"] else "WARN"
+        a_ok = "PASS (0)" if pair_metrics["after"]["palette_audit"]["ok"] else "WARN"
+        pi = pair_metrics.get("post_info", {})
+        mode_tag = ""
+        if pi.get("scene_lighting_mode"):
+            hz = "H" if pi.get("horizon_detected") else "no-H"
+            mode_tag = f" [{pi['scene_lighting_mode']}/{hz}]"
         hdr_text += (
+            f"{mode_tag}"
             f"  |  Palette: {a_ok}"
-            f"  |  Micro-Tex: {d['micro_texture_delta_pct']:+.1f}%"
-            f"  |  HF-Noise: {d['high_freq_noise_ratio_delta']:+.3f}"
-            f"  |  Coherence: {pair_metrics['after']['texture_and_brushwork']['edge_coherence']:.3f}"
+            f"  |  Sat: {d['sat_mean_delta_pct']:+.1f}%"
+            f"  |  Coh: {pair_metrics['after']['texture_and_brushwork']['edge_coherence']:.3f}"
+            f" ({d['edge_coherence_delta']:+.3f})"
             f"  |  MAE: {d['mae_rgb']:.4f}"
         )
     draw.text((pad, 13), hdr_text, fill=(239, 235, 225), font=font_hdr)
@@ -583,6 +592,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             pair_res["post_info"] = {
                 "resolved_sky_id": post_info["resolved_sky_id"],
                 "sky_name": post_info.get("sky_name"),
+                "scene_lighting_mode": post_info.get("scene_lighting_mode"),
+                "horizon_detected": bool(post_info.get("horizon_detected", False)),
                 "paper_state": post_info["paper_state"],
                 "used_depth": post_info["used_depth"],
             }
@@ -614,12 +625,21 @@ def main(argv: Optional[List[str]] = None) -> int:
             "mean_micro_texture_delta_pct": round(
                 float(np.mean([p["delta"]["micro_texture_delta_pct"] for p in pair_results])), 3
             ),
+            "sat_mean_delta_pct": round(
+                float(np.mean([p["delta"]["sat_mean_delta_pct"] for p in pair_results])), 3
+            ),
             "mean_edge_coherence_before": round(
                 float(np.mean([p["before"]["texture_and_brushwork"]["edge_coherence"] for p in pair_results])), 5
             ),
             "mean_edge_coherence_after": round(
                 float(np.mean([p["after"]["texture_and_brushwork"]["edge_coherence"] for p in pair_results])), 5
             ),
+            "horizon_detected": {
+                p["name"]: bool(p["post_info"]["horizon_detected"]) for p in pair_results
+            },
+            "scene_lighting_mode": {
+                p["name"]: p["post_info"]["scene_lighting_mode"] for p in pair_results
+            },
         }
 
     elif args.sequence_dir:

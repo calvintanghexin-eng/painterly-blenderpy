@@ -224,6 +224,87 @@ def test_post_compositor_on_real_repo_anchors_and_json_params(tmp_path):
     assert info["palette_audit"]["ok"] is True
     assert info["palette_audit"]["pink_magenta_pct"] == 0.0
     assert info["palette_audit"]["cyan_teal_pct"] == 0.0
+    assert info["scene_lighting_mode"] == "daylight"
+    assert info["horizon_detected"] is True
+
+
+def test_detect_scene_lighting_and_horizon_modes():
+    # 1. Synthetic daylight meadow with clear sky-to-grass horizon
+    meadow = _make_synthetic_meadow(240, 426)
+    res_meadow = ppost.detect_scene_lighting_and_horizon(meadow)
+    assert res_meadow["scene_lighting_mode"] == "daylight"
+    assert res_meadow["horizon_detected"] is True
+    assert res_meadow["inferred_sky_id"] == 1
+
+    # 2. Synthetic top-down nadir grass hollow (no sky, no horizon)
+    nadir = np.zeros((240, 426, 3), dtype=np.float32)
+    nadir[:] = pal.GRASS_MID * 0.7 + pal.GRASS_BRIGHT * 0.3
+    nadir[60:180, 120:300] = pal.GRASS_DARK
+    nadir_u8 = np.clip(np.rint(nadir * 255.0), 0, 255).astype(np.uint8)
+    res_nadir = ppost.detect_scene_lighting_and_horizon(nadir_u8)
+    assert res_nadir["scene_lighting_mode"] == "daylight"
+    assert res_nadir["horizon_detected"] is False
+    assert res_nadir["inferred_sky_id"] == 1
+
+    # Confirm horizon veil is attenuated to 0.0 when horizon_detected=False and depth=None
+    cfg = ppost.PainterlyPostParams(atmosphere_strength=0.10)
+    veiled = ppost.apply_atmospheric_veil(nadir, pal.get_sky(1), cfg, depth=None, horizon_detected=False)
+    assert np.array_equal(veiled, nadir)
+
+    # 3. Synthetic white_night upward sky (low luma + cool indigo, no horizon)
+    sky4 = pal.get_sky(4)
+    night = np.zeros((240, 426, 3), dtype=np.float32)
+    night[:] = sky4["zenith"] * 0.72 + pal.MOON_BLUE * 0.28
+    night[30:70, 100:220] = sky4["cloud_light"]
+    night_u8 = np.clip(np.rint(night * 255.0), 0, 255).astype(np.uint8)
+    res_night = ppost.detect_scene_lighting_and_horizon(night_u8)
+    assert res_night["scene_lighting_mode"] == "white_night"
+    assert res_night["horizon_detected"] is False
+    assert res_night["inferred_sky_id"] in (4, 5)
+
+    # 4. Real repo anchors: daylight horizon (anchor_1), nadir hollow (anchor_4), white_night (anchor_5, anchor_6)
+    expected = [
+        (REPO_ROOT / "best" / "anchors" / "anchor_1.png", "daylight", True, 1),
+        (REPO_ROOT / "best" / "anchors" / "anchor_4.png", "daylight", False, 1),
+        (REPO_ROOT / "best" / "rev01_deliverables" / "anchors" / "anchor_5.png", "white_night", False, 4),
+        (REPO_ROOT / "best" / "rev01_deliverables" / "anchors" / "anchor_6.png", "white_night", False, 5),
+    ]
+    for path, exp_mode, exp_hz, exp_sky in expected:
+        assert path.exists(), f"Missing anchor {path}"
+        det = ppost.detect_scene_lighting_and_horizon(vsr.load_rgb_u8(path))
+        assert det["scene_lighting_mode"] == exp_mode, f"{path.name}: {det}"
+        assert det["horizon_detected"] is exp_hz, f"{path.name}: {det}"
+        assert det["inferred_sky_id"] == exp_sky, f"{path.name}: {det}"
+
+
+def test_saturation_shadow_preservation_and_edge_coherence():
+    cfg = ppost.PainterlyPostParams()
+    anchors = [
+        ("anchor_1", REPO_ROOT / "best" / "anchors" / "anchor_1.png", True),
+        ("anchor_4", REPO_ROOT / "best" / "anchors" / "anchor_4.png", True),
+        ("anchor_5", REPO_ROOT / "best" / "rev01_deliverables" / "anchors" / "anchor_5.png", False),
+        ("anchor_6", REPO_ROOT / "best" / "rev01_deliverables" / "anchors" / "anchor_6.png", False),
+    ]
+    for name, path, is_daylight in anchors:
+        before = vsr.load_rgb_u8(path)
+        after, info = ppost.apply_painterly_post(before, cfg, frame_idx=0)
+        pair = vsr.evaluate_pair(before, after, name=name)
+        d = pair["delta"]
+
+        assert info["palette_audit"]["ok"] is True
+        assert d["palette_preserved_ok"] is True
+        # No desaturation wash-out: sat_mean stays within -1.5% or gently enriched
+        assert d["sat_mean_delta_pct"] >= -1.5, f"{name} washed out saturation: {d['sat_mean_delta_pct']}%"
+        # No milky shadow lift: luma_p05 stays anchored
+        assert d["luma_p05_delta"] <= 0.004, f"{name} lifted shadows: {d['luma_p05_delta']}"
+        # Edge coherence preserved or improved (no blanket degradation from isotropic grain)
+        assert d["edge_coherence_delta"] >= -0.002, f"{name} degraded edge coherence: {d['edge_coherence_delta']}"
+        if is_daylight:
+            # Daylight highlights shift warmer into sunlit cream/gold
+            assert d["highlight_warmth_delta"] > 0.0, f"{name} did not warm highlights: {d['highlight_warmth_delta']}"
+        else:
+            assert info["scene_lighting_mode"] == "white_night"
+            assert info["horizon_detected"] is False
 
 
 # ---------------------------------------------------------------------------

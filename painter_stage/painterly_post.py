@@ -53,28 +53,29 @@ class PainterlyPostParams:
     enabled: bool = True
 
     # 1. Cold-press paper / gouache canvas tooth
-    paper_tooth_strength: float = 0.028
+    paper_tooth_strength: float = 0.024
     paper_scale: float = 1.0
-    paper_sky_protection: float = 0.65
+    paper_sky_protection: float = 0.72
+    paper_edge_protection: float = 0.82
     paper_hold_cadence: int = 2  # 0 = static lock, 1 = per-frame, 2 = on-2s, 3 = on-3s
     seed: int = 20250501
 
     # 2. Atmospheric depth & sunlit lighting cohesion
-    atmosphere_strength: float = 0.080
+    atmosphere_strength: float = 0.065
     atmosphere_near: float = 35.0
     atmosphere_far: float = 280.0
     atmosphere_horizon_y: float = 0.48
-    atmosphere_band_width: float = 0.24
-    halation_strength: float = 0.070
-    halation_threshold: float = 0.78
+    atmosphere_band_width: float = 0.14
+    halation_strength: float = 0.075
+    halation_threshold: float = 0.76
     halation_radius_frac: float = 0.018
-    tonal_cohesion_strength: float = 0.045
+    tonal_cohesion_strength: float = 0.048
     sky_id: int = 0  # 0 = auto-detect from frame mood; 1..5 = palette.SKIES[sky_id]
 
     # 3. Gouache pigment edge richness
-    pigment_edge_strength: float = 0.055
-    pigment_edge_radius_frac: float = 0.0042
-    pigment_edge_clamp: float = 0.055
+    pigment_edge_strength: float = 0.060
+    pigment_edge_radius_frac: float = 0.0040
+    pigment_edge_clamp: float = 0.050
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -88,40 +89,40 @@ class PainterlyPostParams:
 PRESETS: Dict[str, Dict[str, Any]] = {
     "default": {},
     "daylight_meadow": {
-        "paper_tooth_strength": 0.030,
-        "paper_sky_protection": 0.68,
-        "atmosphere_strength": 0.085,
-        "halation_strength": 0.075,
-        "tonal_cohesion_strength": 0.048,
-        "pigment_edge_strength": 0.058,
+        "paper_tooth_strength": 0.026,
+        "paper_sky_protection": 0.74,
+        "atmosphere_strength": 0.070,
+        "halation_strength": 0.080,
+        "tonal_cohesion_strength": 0.052,
+        "pigment_edge_strength": 0.062,
         "sky_id": 1,
     },
     "golden_afternoon": {
-        "paper_tooth_strength": 0.030,
-        "paper_sky_protection": 0.60,
-        "atmosphere_strength": 0.095,
-        "halation_strength": 0.090,
-        "halation_threshold": 0.74,
-        "tonal_cohesion_strength": 0.055,
-        "pigment_edge_strength": 0.055,
+        "paper_tooth_strength": 0.026,
+        "paper_sky_protection": 0.65,
+        "atmosphere_strength": 0.080,
+        "halation_strength": 0.095,
+        "halation_threshold": 0.72,
+        "tonal_cohesion_strength": 0.058,
+        "pigment_edge_strength": 0.058,
         "sky_id": 2,
     },
     "white_night": {
-        "paper_tooth_strength": 0.024,
-        "paper_sky_protection": 0.50,
-        "atmosphere_strength": 0.055,
-        "halation_strength": 0.040,
-        "halation_threshold": 0.68,
-        "tonal_cohesion_strength": 0.040,
-        "pigment_edge_strength": 0.050,
+        "paper_tooth_strength": 0.020,
+        "paper_sky_protection": 0.55,
+        "atmosphere_strength": 0.050,
+        "halation_strength": 0.065,
+        "halation_threshold": 0.52,
+        "tonal_cohesion_strength": 0.048,
+        "pigment_edge_strength": 0.055,
         "sky_id": 4,
     },
     "subtle": {
-        "paper_tooth_strength": 0.018,
-        "atmosphere_strength": 0.045,
-        "halation_strength": 0.040,
-        "tonal_cohesion_strength": 0.025,
-        "pigment_edge_strength": 0.032,
+        "paper_tooth_strength": 0.015,
+        "atmosphere_strength": 0.040,
+        "halation_strength": 0.045,
+        "tonal_cohesion_strength": 0.028,
+        "pigment_edge_strength": 0.035,
     },
 }
 
@@ -214,6 +215,21 @@ def compute_paper_state(frame_idx: int, hold_cadence: int) -> int:
     return int(frame_idx) // int(hold_cadence)
 
 
+def _sobel_grad_mag(luma: np.ndarray) -> np.ndarray:
+    """Fast pure-NumPy Sobel gradient magnitude on a 2D float32 luminance array."""
+    p = np.pad(luma, ((1, 1), (1, 1)), mode="edge")
+    gx = (
+        -1.0 * p[:-2, :-2] + 1.0 * p[:-2, 2:]
+        - 2.0 * p[1:-1, :-2] + 2.0 * p[1:-1, 2:]
+        - 1.0 * p[2:, :-2] + 1.0 * p[2:, 2:]
+    ) * 0.25
+    gy = (
+        -1.0 * p[:-2, :-2] - 2.0 * p[:-2, 1:-1] - 1.0 * p[:-2, 2:]
+        + 1.0 * p[2:, :-2] + 2.0 * p[2:, 1:-1] + 1.0 * p[2:, 2:]
+    ) * 0.25
+    return np.sqrt(gx * gx + gy * gy + 1e-12).astype(np.float32)
+
+
 def generate_cold_press_paper(
     height: int,
     width: int,
@@ -225,9 +241,9 @@ def generate_cold_press_paper(
     """Generate resolution-independent cold-press watercolor/gouache paper tooth in [-1, 1].
 
     Uses a canonical 720p reference grid scaled smoothly to (height, width) so the
-    physical grain size looks identical at 720p and 1080p, with multi-scale dimples
-    and subtle woven cotton fiber directionality. Locked deterministically by
-    `(seed, compute_paper_state(frame_idx, hold_cadence))`.
+    physical grain size looks identical at 720p and 1080p, with a fine organic
+    cotton-rag weave and gentle woven fiber directionality (free of chunky speckle).
+    Locked deterministically by `(seed, compute_paper_state(frame_idx, hold_cadence))`.
     """
     state = compute_paper_state(frame_idx, hold_cadence)
     scale_q = int(round(max(0.25, float(scale)) * 100))
@@ -243,33 +259,32 @@ def generate_cold_press_paper(
     ref_h = max(64, int(round(720.0 / eff_scale)))
     ref_w = max(64, int(round(ref_h * aspect)))
 
-    # Three octaves of organic cold-press dimples (coarse valley, medium tooth, fine fiber)
     def _upsample_noise(gh: int, gw: int) -> np.ndarray:
         g = rng.normal(0.0, 1.0, (max(4, gh), max(4, gw))).astype(np.float32)
         u8 = np.clip((g * 0.22 + 0.5) * 255.0, 0.0, 255.0).astype(np.uint8)
         up = np.asarray(Image.fromarray(u8).resize((width, height), Image.BILINEAR), dtype=np.float32)
         return (up / 255.0) - 0.5
 
-    n_coarse = _upsample_noise(ref_h // 8, ref_w // 8)
-    n_mid = _upsample_noise(ref_h // 3, ref_w // 3)
-    n_fine = _upsample_noise(int(ref_h * 0.65), int(ref_w * 0.65))
-
-    # Subtle anisotropic woven paper fibers (gentle horizontal & vertical weave)
-    fib_h = _upsample_noise(ref_h // 2, max(6, ref_w // 36))
-    fib_v = _upsample_noise(max(6, ref_h // 36), ref_w // 2)
+    # Fine, organic cold-press cotton-rag weave + subtle woven horizontal/vertical fibers
+    n_mid = _upsample_noise(int(ref_h * 0.42), int(ref_w * 0.42))
+    n_fine = _upsample_noise(int(ref_h * 0.78), int(ref_w * 0.78))
+    fib_h = _upsample_noise(int(ref_h * 0.58), max(8, ref_w // 26))
+    fib_v = _upsample_noise(max(8, ref_h // 26), int(ref_w * 0.58))
 
     tooth = (
-        0.38 * n_coarse
-        + 0.36 * n_mid
-        + 0.16 * n_fine
-        + 0.06 * fib_h
-        + 0.04 * fib_v
-    )
+        0.26 * n_mid
+        + 0.40 * n_fine
+        + 0.18 * fib_h
+        + 0.16 * fib_v
+    ).astype(np.float32)
+    # Gentle organic softening so grain reads as woven cold-press paper, not digital speckle
+    tooth = gaussian_blur_f32(tooth, sigma=0.55)
+
     # Normalize to zero-mean unit-ish range [-1, 1]
     tooth = tooth - float(tooth.mean())
     std = float(tooth.std())
     if std > 1e-6:
-        tooth = np.clip(tooth / (2.4 * std), -1.0, 1.0)
+        tooth = np.clip(tooth / (2.5 * std), -1.0, 1.0)
     tooth = tooth.astype(np.float32)
 
     if len(_PAPER_TOOTH_CACHE) > 24:
@@ -279,27 +294,85 @@ def generate_cold_press_paper(
 
 
 # ---------------------------------------------------------------------------
-# Stage 2: Sky Mood Auto-Inference, Atmospheric Veil, Halation & Tonal Cohesion
+# Stage 2: Scene Lighting & Horizon Detection, Atmospheric Veil, Halation & Tonal Cohesion
 # ---------------------------------------------------------------------------
 
-def infer_sky_id(img_f32: np.ndarray) -> int:
-    """Heuristically infer closest `palette.SKIES` id (1..5) from frame luma & color."""
+def detect_scene_lighting_and_horizon(img: np.ndarray) -> Dict[str, Any]:
+    """Detect scene lighting mode and whether a real sky-to-ground horizon is present.
+
+    Compares upper-third vs lower-third luminance, coolness (B - R), and foliage
+    greenness (G - 0.5*(R+B)) so:
+      - Daylight meadow shots with sky + grass -> `daylight`, `horizon_detected=True`
+      - Top-down nadir meadow hollows (all grass, no sky) -> `daylight`, `horizon_detected=False`
+      - Upward/sky `white_night` shots (low luma + cool indigo) -> `white_night`, `horizon_detected=False`
+      - Golden afternoon / dusk horizon shots -> `golden_afternoon` / `dusk_twilight`
+    """
+    img_f32 = (img.astype(np.float32) / 255.0) if img.dtype == np.uint8 else np.clip(img.astype(np.float32), 0.0, 1.0)
+    H = img_f32.shape[0]
+    third = max(1, H // 3)
+
     r, g, b = img_f32[..., 0], img_f32[..., 1], img_f32[..., 2]
     luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
     mean_luma = float(luma.mean())
-    top_slice = img_f32[: max(1, img_f32.shape[0] // 3), :, :]
-    top_r = float(top_slice[..., 0].mean())
-    top_b = float(top_slice[..., 2].mean())
+    mean_cool = float((b - r).mean())
 
-    if mean_luma < 0.24:
-        return 5
-    if mean_luma < 0.38 and top_b > top_r + 0.04:
-        return 4
-    if mean_luma < 0.50 and top_r > top_b - 0.02:
-        return 3
-    if top_r > top_b + 0.06 and mean_luma > 0.55:
-        return 2
-    return 1
+    top = img_f32[:third, :, :]
+    bot = img_f32[H - third :, :, :]
+
+    top_r, top_g, top_b = float(top[..., 0].mean()), float(top[..., 1].mean()), float(top[..., 2].mean())
+    bot_r, bot_g, bot_b = float(bot[..., 0].mean()), float(bot[..., 1].mean()), float(bot[..., 2].mean())
+
+    top_luma = 0.2126 * top_r + 0.7152 * top_g + 0.0722 * top_b
+    bot_luma = 0.2126 * bot_r + 0.7152 * bot_g + 0.0722 * bot_b
+    top_cool = top_b - top_r
+    bot_cool = bot_b - bot_r
+    top_green = top_g - 0.5 * (top_r + top_b)
+    bot_green = bot_g - 0.5 * (bot_r + bot_b)
+
+    # 1. Classify scene lighting mode & closest palette sky
+    top_is_foliage = (top_green > 0.08) and (top_cool < -0.05)
+    both_foliage = top_is_foliage and (bot_green > 0.08) and (bot_cool < -0.05)
+
+    if mean_luma < 0.38 and (mean_cool > 0.05 or top_cool > 0.06 or mean_luma < 0.22):
+        scene_lighting_mode = "white_night"
+        inferred_sky_id = 5 if mean_luma < 0.22 else 4
+    elif mean_luma < 0.50 and not both_foliage:
+        scene_lighting_mode = "dusk_twilight"
+        inferred_sky_id = 3
+    elif (not top_is_foliage) and (top_r - top_b > 0.06) and (mean_luma >= 0.50):
+        scene_lighting_mode = "golden_afternoon"
+        inferred_sky_id = 2
+    else:
+        scene_lighting_mode = "daylight"
+        inferred_sky_id = 1
+
+    # 2. Detect genuine sky-to-ground horizon transition (upper third vs lower third)
+    cool_contrast = top_cool - bot_cool
+    green_contrast = bot_green - top_green
+    luma_contrast = top_luma - bot_luma
+
+    sky_ground_color_split = (cool_contrast > 0.14) and (bot_green > 0.04 or luma_contrast > 0.06)
+    dusk_gold_split = (not top_is_foliage) and (
+        green_contrast > 0.10
+        or (luma_contrast > 0.14 and abs(cool_contrast) > 0.08)
+    )
+    horizon_detected = bool((not top_is_foliage) and (sky_ground_color_split or dusk_gold_split))
+
+    return {
+        "scene_lighting_mode": scene_lighting_mode,
+        "horizon_detected": horizon_detected,
+        "inferred_sky_id": int(inferred_sky_id),
+        "mean_luma": round(mean_luma, 5),
+        "top_cool": round(top_cool, 5),
+        "bot_cool": round(bot_cool, 5),
+        "top_green": round(top_green, 5),
+        "bot_green": round(bot_green, 5),
+    }
+
+
+def infer_sky_id(img_f32: np.ndarray) -> int:
+    """Heuristically infer closest `palette.SKIES` id (1..5) from frame luma & color."""
+    return int(detect_scene_lighting_and_horizon(img_f32)["inferred_sky_id"])
 
 
 def _compute_luma_and_sat(img_f32: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -316,14 +389,19 @@ def apply_atmospheric_veil(
     sky: Dict[str, Any],
     params: PainterlyPostParams,
     depth: Optional[np.ndarray] = None,
+    horizon_detected: bool = True,
 ) -> np.ndarray:
     """Apply soft aerial perspective / atmospheric veil.
 
     When float32 `depth` (H, W) in meters is available, uses exponential depth
     attenuation aligned with `palette.apply_aerial_perspective` while keeping
     sky pixels (depth >= 1e4 or non-finite) clean.
-    For standalone frames without depth, computes a soft horizon & low-detail
-    atmospheric mist band that gently unifies distant ridges and sky boundary.
+    For standalone frames without depth:
+      - If `horizon_detected` is False (e.g. top-down nadir meadow or upward night sky),
+        attenuates the horizontal horizon atmospheric band to 0.0 so it never washes
+        out grass hollows or night skies.
+      - If `horizon_detected` is True, applies a focused, restrained horizon mist band
+        that unifies distant ridges without lifting foreground shadows.
     """
     strength = float(params.atmosphere_strength)
     if strength <= 1e-6:
@@ -340,15 +418,16 @@ def apply_atmospheric_veil(
         fade = (1.0 - np.exp(-2.0 * fade)) * strength
         fade = np.where(finite_scene, fade, 0.0).astype(np.float32)
     else:
-        # Clean horizon/luminance-guided fallback for standalone frames
+        if not horizon_detected:
+            return img_f32
+        # Focused horizon-guided fallback for standalone frames with a real sky/ground horizon
         y = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
-        band_w = max(0.05, float(params.atmosphere_band_width))
+        band_w = max(0.05, min(0.16, float(params.atmosphere_band_width)))
         horizon_band = np.exp(-0.5 * ((y - params.atmosphere_horizon_y) / band_w) ** 2)
-        # Keep foreground bottom crisp; lift softly near horizon & upper distance
-        luma, sat = _compute_luma_and_sat(img_f32)
-        # Slightly stronger mist on bright/cool mid-distant regions, never muddying deep shadows
-        luma_gate = np.clip((luma - 0.14) / 0.55, 0.25, 1.0)
-        fade = (horizon_band * luma_gate * strength * 0.72).astype(np.float32)
+        luma, _ = _compute_luma_and_sat(img_f32)
+        # Keep foreground shadows & rich meadow hollows completely untouched
+        luma_gate = np.clip((luma - 0.50) / 0.36, 0.0, 1.0)
+        fade = (horizon_band * luma_gate * strength * 0.45).astype(np.float32)
 
     return img_f32 * (1.0 - fade[..., None]) + horizon_col[None, None, :] * fade[..., None]
 
@@ -357,63 +436,117 @@ def apply_sunlit_halation(
     img_f32: np.ndarray,
     sky: Dict[str, Any],
     params: PainterlyPostParams,
+    scene_lighting_mode: str = "daylight",
 ) -> np.ndarray:
-    """Apply gentle warm sunlit halation/bloom on bright sky/rim highlights."""
+    """Apply authentic sunlit cream/gold halation in daylight or moonlit silver-blue bloom at night."""
     strength = float(params.halation_strength)
     if strength <= 1e-6:
         return img_f32
 
     H, _, _ = img_f32.shape
     luma, _ = _compute_luma_and_sat(img_f32)
-    thresh = float(params.halation_threshold)
-    excess = np.clip((luma - thresh) / max(1.0 - thresh, 0.05), 0.0, 1.0)
-    # Smooth knee so highlights bloom gently without harsh rings
+    is_night = (scene_lighting_mode == "white_night") or (float(sky.get("ambient_mix", 0.0)) >= 0.55)
+
+    if is_night:
+        # Adapt threshold to moonlit clouds, white petals, and glowing blue floaters
+        p85 = float(np.percentile(luma, 85))
+        thresh = min(float(params.halation_threshold), max(0.26, p85))
+        glow_tint = (
+            0.58 * np.array([0.76, 0.86, 1.00], dtype=np.float32)
+            + 0.42 * sky["horizon"].astype(np.float32)
+        )
+        eff_strength = strength * 1.55
+    else:
+        thresh = float(params.halation_threshold)
+        # Warm sunlit cream-gold luminosity aligned with hand-painted gouache sunlight
+        glow_tint = (
+            0.65 * np.array([1.00, 0.92, 0.72], dtype=np.float32)
+            + 0.35 * pal.PAPER_COLOR.astype(np.float32)
+        )
+        eff_strength = strength * 1.15
+
+    excess = np.clip((luma - thresh) / max(1.0 - thresh, 0.08), 0.0, 1.0)
     excess = excess * excess * (3.0 - 2.0 * excess)
 
     if float(excess.max()) < 1e-4:
         return img_f32
 
-    # Warm cream tint in daylight/gold skies, restrained cool-cream in night skies
-    ambient_mix = float(sky.get("ambient_mix", 0.0))
-    if ambient_mix >= 0.55:
-        glow_tint = (0.55 * sky["cloud_light"] + 0.45 * pal.PAPER_COLOR).astype(np.float32)
-    else:
-        glow_tint = (0.65 * pal.PAPER_COLOR + 0.35 * sky["cloud_light"]).astype(np.float32)
-
     bright_src = img_f32 * excess[..., None]
     sigma = max(1.0, float(params.halation_radius_frac) * float(H))
     bloom = gaussian_blur_f32(bright_src, sigma=sigma)
 
-    # Soft screen-like blend weighted by glow_tint (never clips to pure white)
-    halo = bloom * glow_tint[None, None, :] * strength
-    return img_f32 + halo * (1.0 - img_f32 * 0.72)
+    # Soft screen-like luminous bloom that never clips to pure white
+    halo = bloom * glow_tint[None, None, :] * eff_strength
+    return img_f32 + halo * (1.0 - img_f32 * 0.62)
 
 
 def apply_tonal_cohesion(
     img_f32: np.ndarray,
     sky: Dict[str, Any],
     params: PainterlyPostParams,
+    scene_lighting_mode: str = "daylight",
 ) -> np.ndarray:
-    """Subtle warm-highlight / cool-shadow tonal cohesion aligned with `palette.py`."""
+    """Luminous gouache tonal cohesion preserving rich saturation and anchored shadows.
+
+    - Daylight / Golden Afternoon: warms highlights toward sunlit cream/gold,
+      anchors shadow depth without milky lift, and preserves/enriches gouache midtone chroma.
+    - White Night: velvety indigo-navy shadow grounding (no pure-black clipping),
+      clean ink-grass silhouette contrast, and subtle moonlit highlight clarity.
+    """
     strength = float(params.tonal_cohesion_strength)
     if strength <= 1e-6:
         return img_f32
 
-    luma, _ = _compute_luma_and_sat(img_f32)
-    # Cool shadow lift toward MOON_BLUE (never black/grey)
-    shadow_w = np.clip((0.42 - luma) / 0.42, 0.0, 1.0)
-    shadow_w = shadow_w * shadow_w
-    cool_target = (0.55 * pal.MOON_BLUE + 0.45 * sky["zenith"]).astype(np.float32)
+    luma, sat = _compute_luma_and_sat(img_f32)
+    is_night = (scene_lighting_mode == "white_night") or (float(sky.get("ambient_mix", 0.0)) >= 0.55)
+    out = img_f32.copy()
 
-    # Warm sunlit cream kiss on highlights (restrained for night skies)
-    ambient_mix = float(sky.get("ambient_mix", 0.0))
-    warm_scale = 0.35 if ambient_mix >= 0.55 else 1.0
-    hi_w = np.clip((luma - 0.58) / 0.42, 0.0, 1.0)
-    hi_w = hi_w * hi_w
-    warm_target = (0.70 * pal.PAPER_COLOR + 0.30 * sky["cloud_light"]).astype(np.float32)
+    if is_night:
+        # 1. Velvety indigo-navy shadow grounding (clean silhouette contrast, zero milky lift)
+        p35 = max(0.16, float(np.percentile(luma, 35)))
+        shadow_w = np.clip((p35 - luma) / max(p35, 0.08), 0.0, 1.0)
+        shadow_w = shadow_w * shadow_w
+        # Velvety cool-indigo deepening on dark silhouettes without crushing to pure black
+        out[..., 0] *= 1.0 - 0.52 * strength * shadow_w
+        out[..., 1] *= 1.0 - 0.44 * strength * shadow_w
+        out[..., 2] *= 1.0 - 0.18 * strength * shadow_w
 
-    out = img_f32 * (1.0 - (shadow_w * strength * 0.55)[..., None]) + cool_target[None, None, :] * (shadow_w * strength * 0.55)[..., None]
-    out = out * (1.0 - (hi_w * strength * 0.45 * warm_scale)[..., None]) + warm_target[None, None, :] * (hi_w * strength * 0.45 * warm_scale)[..., None]
+        # 2. Subtle moonlit silver-blue clarity on night clouds & luminous petals/floaters
+        p78 = max(0.22, float(np.percentile(luma, 78)))
+        hi_w = np.clip((luma - p78) / max(1.0 - p78, 0.12), 0.0, 1.0)
+        hi_w = hi_w * hi_w
+        out[..., 0] *= 1.0 + 0.22 * strength * hi_w
+        out[..., 1] *= 1.0 + 0.28 * strength * hi_w
+        out[..., 2] *= 1.0 + 0.36 * strength * hi_w
+
+        # 3. Preserve deep velvety ultramarine saturation in the night sky
+        luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
+        chroma_gain = 1.0 + 0.32 * strength * (1.0 - 0.55 * hi_w)[..., None]
+        out = luma_out + (out - luma_out) * chroma_gain
+    else:
+        # 1. Authentic warm sunlit cream/gold highlight luminosity (shifts highlight_warmth warmer
+        # while keeping airy blue sky saturation intact)
+        hi_w = np.clip((luma - 0.68) / 0.28, 0.0, 1.0)
+        hi_w = hi_w * hi_w * (3.0 - 2.0 * hi_w)
+        warm_scale = 1.15 if scene_lighting_mode == "golden_afternoon" else 1.0
+        out[..., 0] *= 1.0 + 0.44 * strength * warm_scale * hi_w
+        out[..., 1] *= 1.0 + 0.20 * strength * warm_scale * hi_w
+        out[..., 2] *= 1.0 - 0.20 * strength * warm_scale * hi_w
+
+        # 2. Anchor shadow depth (no milky shadow lift; preserve lush meadow hollow contrast)
+        p25 = float(np.percentile(luma, 25))
+        shadow_w = np.clip((p25 - luma) / max(p25, 0.15), 0.0, 1.0)
+        shadow_w = shadow_w * shadow_w
+        anchor_scale = 1.0 - 0.34 * strength * shadow_w
+        out = out * anchor_scale[..., None]
+
+        # 3. Gentle gouache midtone/shadow chroma richness (prevents desaturation wash-out)
+        luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
+        # Concentrate vibrance in midtone/meadow washes while keeping clouds clean
+        vibrance_w = np.clip(1.0 - sat * 0.55, 0.30, 1.0) * (1.0 - 0.45 * hi_w)
+        chroma_gain = 1.0 + (0.62 * strength * vibrance_w)[..., None]
+        out = luma_out + (out - luma_out) * chroma_gain
+
     return out
 
 
@@ -425,11 +558,12 @@ def apply_pigment_edge_richness(
     img_f32: np.ndarray,
     params: PainterlyPostParams,
 ) -> np.ndarray:
-    """Subtle gouache pigment pooling / edge micro-contrast along brush transitions.
+    """Subtle watercolor/gouache pigment edge pooling along natural brush boundaries.
 
-    Uses a gentle, strictly clamped Difference-of-Gaussians on luminance so
-    painterly brush boundaries gain tactile pigment density without creating
-    digital ringing, white sharpening halos, or amplifying pixel noise.
+    Uses an edge-gated, strictly clamped Difference-of-Gaussians combined with
+    gentle local chroma concentration so natural brush boundaries gain tactile
+    pigment richness and preserve/improve directional edge coherence without
+    ringing, white sharpening halos, or flat-sky noise amplification.
     """
     strength = float(params.pigment_edge_strength)
     if strength <= 1e-6:
@@ -437,26 +571,40 @@ def apply_pigment_edge_richness(
 
     H, _, _ = img_f32.shape
     luma, _ = _compute_luma_and_sat(img_f32)
-    sigma_fine = max(0.75, float(params.pigment_edge_radius_frac) * float(H) * 0.45)
-    sigma_broad = max(1.8, float(params.pigment_edge_radius_frac) * float(H) * 1.35)
+    grad_mag = _sobel_grad_mag(luma)
+
+    # Gate pooling to real brush/silhouette transitions so smooth washes stay serene
+    g_ref = float(np.percentile(grad_mag, 80)) + 1e-5
+    edge_gate = np.clip(grad_mag / g_ref, 0.0, 1.0)
+    edge_gate = edge_gate * (0.45 + 0.55 * edge_gate)
+
+    sigma_fine = max(0.85, float(params.pigment_edge_radius_frac) * float(H) * 0.50)
+    sigma_broad = max(2.2, float(params.pigment_edge_radius_frac) * float(H) * 1.55)
 
     blur_fine = gaussian_blur_f32(luma, sigma=sigma_fine)
     blur_broad = gaussian_blur_f32(luma, sigma=sigma_broad)
     detail = blur_fine - blur_broad
 
-    # Asymmetric gouache pigment pooling: slightly favors subtle dark pigment
-    # settling along stroke rims while keeping bright halo overshoot extra gentle
-    pos_detail = np.maximum(detail, 0.0) * 0.65
-    neg_detail = np.minimum(detail, 0.0) * 1.15
-    pooled = (pos_detail + neg_detail) * (strength * 2.2)
+    # Asymmetric gouache pigment pooling: gently concentrates pigment along dark
+    # brush rims while keeping bright edge overshoot strictly restrained
+    pos_detail = np.maximum(detail, 0.0) * 0.55
+    neg_detail = np.minimum(detail, 0.0) * 1.25
+    pooled = (pos_detail + neg_detail) * (strength * 2.5) * edge_gate
 
     clamp_lim = float(params.pigment_edge_clamp)
-    pooled = np.clip(pooled, -clamp_lim, clamp_lim * 0.70)
+    pooled = np.clip(pooled, -clamp_lim, clamp_lim * 0.65)
 
-    # Protect near-white clouds/highlights and near-black depths from ringing
-    mid_gate = np.clip(1.0 - np.abs(luma - 0.50) * 1.45, 0.25, 1.0)
-    delta = (pooled * mid_gate)[..., None]
-    return img_f32 + delta
+    # Protect near-white highlights and near-black depths from ringing
+    mid_gate = np.clip(1.0 - np.abs(luma - 0.48) * 1.35, 0.28, 1.0)
+    luma_delta = (pooled * mid_gate)
+
+    out = img_f32 + luma_delta[..., None]
+
+    # Subtle watercolor/gouache chroma pooling where pigment settles along edges
+    pool_mag = np.clip(np.abs(luma_delta) * 2.6, 0.0, 0.12)
+    luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
+    out = luma_out + (out - luma_out) * (1.0 + pool_mag[..., None])
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -554,12 +702,18 @@ def apply_painterly_post(
     is_u8 = img.dtype == np.uint8
     img_f32 = (img.astype(np.float32) / 255.0) if is_u8 else np.clip(img.astype(np.float32), 0.0, 1.0)
 
+    scene_info = detect_scene_lighting_and_horizon(img_f32)
+    horizon_detected = bool(scene_info["horizon_detected"])
+    scene_lighting_mode = str(scene_info["scene_lighting_mode"])
+
     if not cfg.enabled:
         audit = pal.check_forbidden_colors(img_f32)
         out = img.copy()
         return out, {
             "enabled": False,
-            "resolved_sky_id": int(sky_id or cfg.sky_id or infer_sky_id(img_f32)),
+            "resolved_sky_id": int(sky_id or cfg.sky_id or scene_info["inferred_sky_id"]),
+            "scene_lighting_mode": scene_lighting_mode,
+            "horizon_detected": horizon_detected,
             "paper_state": compute_paper_state(frame_idx, cfg.paper_hold_cadence),
             "used_depth": False,
             "palette_audit": audit,
@@ -567,24 +721,32 @@ def apply_painterly_post(
 
     H, W, _ = img_f32.shape
     resolved_sky_id = int(sky_id) if (sky_id is not None and int(sky_id) in pal.SKIES) else (
-        int(cfg.sky_id) if int(cfg.sky_id) in pal.SKIES else infer_sky_id(img_f32)
+        int(cfg.sky_id) if int(cfg.sky_id) in pal.SKIES else int(scene_info["inferred_sky_id"])
     )
     sky = pal.get_sky(resolved_sky_id)
+    # If caller explicitly forced a night/gold sky preset, honor its lighting mode
+    if sky_id is not None or int(cfg.sky_id) in pal.SKIES:
+        if resolved_sky_id in (4, 5):
+            scene_lighting_mode = "white_night"
+        elif resolved_sky_id == 3:
+            scene_lighting_mode = "dusk_twilight"
+        elif resolved_sky_id == 2:
+            scene_lighting_mode = "golden_afternoon"
 
-    # 1. Atmospheric depth veil
+    # 1. Atmospheric depth veil (depth-guided or horizon-aware fallback)
     used_depth = bool(depth is not None and depth.shape[:2] == (H, W))
-    out = apply_atmospheric_veil(img_f32, sky, cfg, depth=depth)
+    out = apply_atmospheric_veil(img_f32, sky, cfg, depth=depth, horizon_detected=horizon_detected)
 
-    # 2. Gentle warm sunlit halation on bright sky/rim highlights
-    out = apply_sunlit_halation(out, sky, cfg)
+    # 2. Warm sunlit cream/gold halation (daylight) or moonlit silver-blue bloom (night)
+    out = apply_sunlit_halation(out, sky, cfg, scene_lighting_mode=scene_lighting_mode)
 
-    # 3. Subtle warm-highlight / cool-shadow tonal cohesion
-    out = apply_tonal_cohesion(out, sky, cfg)
+    # 3. Luminous gouache tonal cohesion (anchored shadows, preserved saturation)
+    out = apply_tonal_cohesion(out, sky, cfg, scene_lighting_mode=scene_lighting_mode)
 
-    # 4. Gouache pigment edge richness (clamped, zero digital ringing)
+    # 4. Watercolor/gouache pigment edge pooling (edge-gated, clamped, zero ringing)
     out = apply_pigment_edge_richness(out, cfg)
 
-    # 5. Cold-press paper / gouache canvas tooth (sky-protected, temporally locked)
+    # 5. Edge-aware cold-press paper / gouache canvas tooth (temporally locked)
     paper_state = compute_paper_state(frame_idx, cfg.paper_hold_cadence)
     if cfg.paper_tooth_strength > 1e-6:
         tooth = generate_cold_press_paper(
@@ -597,12 +759,18 @@ def apply_painterly_post(
         luma, sat = _compute_luma_and_sat(out)
         # Protect bright, airy low-saturation skies from getting dirtied by paper troughs
         bright_sky_mask = np.clip((luma - 0.68) / 0.28, 0.0, 1.0) * np.clip(1.0 - sat * 1.8, 0.2, 1.0)
-        mod_w = 1.0 - cfg.paper_sky_protection * bright_sky_mask
-        # Slightly gentler darkening in sky valleys while keeping tactile midtone tooth
-        tooth_eff = np.where(tooth < 0.0, tooth * mod_w, tooth * (0.65 + 0.35 * mod_w))
+        sky_mod = 1.0 - cfg.paper_sky_protection * bright_sky_mask
+
+        # Edge-attenuation mask: full subtle weave in broad gouache washes/midtones,
+        # smoothly attenuated across crisp brush/ink edges so edge_coherence stays high
+        grad_mag = _sobel_grad_mag(luma)
+        g_ref = float(np.percentile(grad_mag, 85)) + 1e-5
+        edge_norm = np.clip(grad_mag / g_ref, 0.0, 1.0)
+        edge_mod = 1.0 - float(cfg.paper_edge_protection) * np.power(edge_norm, 0.75)
+
+        mod_w = sky_mod * edge_mod
+        tooth_eff = np.where(tooth < 0.0, tooth * mod_w, tooth * (0.55 + 0.45 * mod_w))
         out = out * (1.0 + (cfg.paper_tooth_strength * tooth_eff)[..., None])
-        # Subtle warm paper-ground unification kiss
-        out = out * 0.992 + pal.PAPER_COLOR[None, None, :] * 0.008
 
     # 6. Strict palette boundary safety
     if cfg.enforce_palette_safety:
@@ -617,6 +785,8 @@ def apply_painterly_post(
         "enabled": True,
         "resolved_sky_id": resolved_sky_id,
         "sky_name": sky["name"],
+        "scene_lighting_mode": scene_lighting_mode,
+        "horizon_detected": horizon_detected,
         "paper_state": paper_state,
         "used_depth": used_depth,
         "palette_audit": audit,
