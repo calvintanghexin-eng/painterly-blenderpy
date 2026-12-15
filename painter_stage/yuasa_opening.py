@@ -43,7 +43,7 @@ def _temp_shift_active() -> float:
 
 
 def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curved_stroke_fn,
-                  v_tex=None, v_str=0.0):
+                  v_tex=None, v_str=0.0, capillary_rim=None):
     """Draw a hand-brushed curved stroke passing cleanly through 3 2D points (p0, pm, p1)."""
     x0, y0 = float(p0[0]), float(p0[1])
     xm, ym = float(pm[0]), float(pm[1])
@@ -55,9 +55,12 @@ def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curv
     nx, ny = -dy / L, dx / L
     sag = (xm - 0.5 * (x0 + x1)) * nx + (ym - 0.5 * (y0 + y1)) * ny
     sag = float(np.clip(sag, -0.38 * L, 0.38 * L))
+    kwargs = {"val_mod_tex": v_tex, "val_strength": float(v_str)}
+    if capillary_rim is not None:
+        kwargs["capillary_rim"] = float(capillary_rim)
     draw_curved_stroke_fn(
         canvas, x0, y0, x1, y1, sag, float(hw_px), b_tex,
-        col0, col1, float(alpha), val_mod_tex=v_tex, val_strength=float(v_str),
+        col0, col1, float(alpha), **kwargs,
     )
 
 
@@ -284,6 +287,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             _draw_arc_3pt(
                 canvas, p0, pm, p1, hw_px, cloud_b[bi], col_s, None, 0.95, draw_curved_stroke_fn,
                 v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.055 if ts_now > 1e-4 else 0.035),
+                capillary_rim=0.0,
             )
 
         # 3b) Thick sculptural warm-cream cumulus body (organic stepped diagonal silhouettes, ZERO rigid flat bar!)
@@ -312,7 +316,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 col_l = np.clip(c_cld_lit * float(rng_c.uniform(0.975, 1.02)), 0.08, 0.955).astype(np.float32)
             _draw_arc_3pt(
                 canvas, p0, pm, p1, hw_px, bt, col_l, None, 0.96, draw_curved_stroke_fn,
-                v_tex=vt, v_str=(0.052 if ts_now > 1e-4 else 0.032),
+                v_tex=vt, v_str=(0.052 if ts_now > 1e-4 else 0.032), capillary_rim=0.0,
             )
 
         # 3c) Soft single-side dry-brush wind-feathering (broad_drag ONLY -> ZERO dotted drag_strands, ZERO double sawtooth!)
@@ -327,7 +331,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             _draw_arc_3pt(
                 canvas, p0, pm, p1, hw_w, broad_b[bi], c_cld_lit, None,
                 float(rng_c.uniform(0.56, 0.78)), draw_curved_stroke_fn,
-                v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.04,
+                v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.04, capillary_rim=0.0,
             )
 
 
@@ -595,13 +599,68 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
         p1 = (xc + 0.50 * dx_s, yc - 0.50 * dy_s)
         bi = (ki + (draw_idx // 3)) % len(cloud_b)
         is_dk = (ki % 2 == 0)
-        col_sw = (c_shd * 0.72 + c_mid * 0.28).astype(np.float32) if is_dk else (c_lit * 0.55 + c_sun * 0.45).astype(np.float32)
+        ts_now = _temp_shift_active()
+        if ts_now > 1e-4:
+            # Round 2: Stronger warm sunlit golden-olive ridges vs cool-olive cloud-shadow troughs
+            col_base = (c_shd * 0.76 + c_root * 0.24).astype(np.float32) if is_dk else (c_lit * 0.45 + c_sun * 0.55).astype(np.float32)
+            col_sw = pal.apply_painterly_temp_shift(col_base, -0.095 if is_dk else 0.090, temp_strength=ts_now, min_val=0.08, max_val=0.92)
+            col_sw1 = pal.apply_painterly_temp_shift(col_base, -0.040 if is_dk else 0.135, temp_strength=ts_now, min_val=0.08, max_val=0.93)
+            alp_sw = float(np.clip(0.40 + 0.34 * v_dp, 0.36, 0.76))
+            v_str_sw = 0.145
+        else:
+            col_sw = (c_shd * 0.72 + c_mid * 0.28).astype(np.float32) if is_dk else (c_lit * 0.55 + c_sun * 0.45).astype(np.float32)
+            col_sw1 = None
+            alp_sw = float(np.clip(0.30 + 0.32 * v_dp, 0.26, 0.64))
+            v_str_sw = 0.072
         hw_sw = float(np.clip((12.0 + 42.0 * v_dp) * float(rng_k.uniform(0.85, 1.22)), 10.0, 62.0)) * s
         _draw_arc_3pt(
-            canvas, p0, pm, p1, hw_sw, cloud_b[bi], col_sw, None,
-            float(np.clip(0.30 + 0.32 * v_dp, 0.26, 0.64)), draw_curved_stroke_fn,
-            v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.072,
+            canvas, p0, pm, p1, hw_sw, cloud_b[bi], col_sw, col_sw1,
+            alp_sw, draw_curved_stroke_fn,
+            v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=v_str_sw,
         )
+
+    # 2b) Track 1 Round 2: Tactile directional gouache midground ridges (gives unmistakable hand-painted brushwork
+    #     across the sweeping meadow bands both at full-frame and 200% macro, strictly Swedish olive-sage palette!)
+    ts_mid = _temp_shift_active()
+    if ts_mid > 1e-4:
+        rng_mg = np.random.default_rng(98327)
+        for mi in range(44):
+            v_mg = float(rng_mg.uniform(0.16, 0.84))
+            spd_mg = 0.56 + 2.45 * (v_mg ** 1.44)
+            cyc_mg = float(rng_mg.uniform(3.6, 5.2))
+            ph_mg = float(rng_mg.uniform(0.0, cyc_mg))
+            nx_m = ((ph_mg - spd_mg * scroll_s) % cyc_mg) - 1.65
+            if nx_m < -1.45 or nx_m > 1.45:
+                continue
+            xc_m, yc_m, yhc_m = _ground_pt(nx_m, v_mg)
+            if yc_m < yhc_m + 6.0 * s or yc_m > H + 36.0 * s:
+                continue
+            rng_mk = np.random.default_rng(98500 + mi * 71 + draw_idx * 2903)
+            x_fb = 0.62 + 0.65 * max(0.0, -nx_m) - 0.14 * max(0.0, nx_m)
+            fan_m = -(1.8 + 19.5 * (v_mg ** 1.30) * x_fb) + float(rng_mk.uniform(-1.5, 1.5))
+            ang_m = math.radians(fan_m)
+            span_m = float(np.clip((0.18 + 0.34 * v_mg) * speed_gain * W, 0.14 * W, 0.68 * W))
+            dx_m, dy_m = math.cos(ang_m) * span_m, -math.sin(ang_m) * span_m
+            p0_m = (xc_m - 0.50 * dx_m, yc_m + 0.50 * dy_m)
+            pm_m = (xc_m, yc_m - float(rng_mk.uniform(3.0, 11.0)) * (0.4 + 0.6 * v_mg) * s)
+            p1_m = (xc_m + 0.50 * dx_m, yc_m - 0.50 * dy_m)
+            bi_m = (mi + (draw_idx // 3)) % len(flat_b)
+            use_fl_m = (mi % 2 == 0)
+            bt_m = flat_b[bi_m] if use_fl_m else broad_b[bi_m % len(broad_b)]
+            vt_m = (flat_v[bi_m] if flat_v is not None else None) if use_fl_m else (broad_v[bi_m % len(broad_v)] if broad_v is not None else None)
+            is_cool_sh = (mi % 3 == 0)
+            if is_cool_sh:
+                c0_m = pal.apply_painterly_temp_shift(c_shd * 0.72 + c_root * 0.28, -0.10, temp_strength=ts_mid, min_val=0.08, max_val=0.90)
+                c1_m = pal.apply_painterly_temp_shift(c_shd * 0.85 + c_mid * 0.15, -0.04, temp_strength=ts_mid, min_val=0.08, max_val=0.90)
+            else:
+                c0_m = pal.apply_painterly_temp_shift(c_lit * 0.65 + c_mid * 0.35, 0.04, temp_strength=ts_mid, min_val=0.08, max_val=0.92)
+                c1_m = pal.apply_painterly_temp_shift(c_sun * 0.72 + c_lit * 0.28, 0.12, temp_strength=ts_mid, min_val=0.08, max_val=0.93)
+            hw_m = float(np.clip((10.5 + 22.0 * v_mg) * float(rng_mk.uniform(0.82, 1.24)), 10.0, 34.0)) * s
+            alp_m = float(np.clip(0.46 + 0.26 * v_mg, 0.42, 0.74))
+            _draw_arc_3pt(
+                canvas, p0_m, pm_m, p1_m, hw_m, bt_m, c0_m, c1_m, alp_m,
+                draw_curved_stroke_fn, v_tex=vt_m, v_str=0.165,
+            )
 
     # -------------------------------------------------------------------------
     # 3) HERO LAYER: CLUSTERED TRUE-PERSPECTIVE-FANNING GOUACHE SPEED STROKES!
@@ -706,9 +765,25 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
             hw_s = float(np.clip((7.5 + 26.0 * v_dp) * hw_mul, 6.5, 38.0)) * s
             alp_s = float(np.clip(0.46 + 0.36 * v_dp, 0.42, 0.84))
 
+        ts_h = _temp_shift_active()
+        col_s1 = None
+        v_str_h = 0.090
+        if ts_h > 1e-4:
+            if kind == "olive_gust":
+                col_s1 = pal.apply_painterly_temp_shift(col_s, -0.04, temp_strength=ts_h, min_val=0.08, max_val=0.92)
+                col_s = pal.apply_painterly_temp_shift(col_s, -0.11, temp_strength=ts_h, min_val=0.08, max_val=0.92)
+            elif kind == "sun_pull":
+                col_s1 = pal.apply_painterly_temp_shift(col_s, 0.12, temp_strength=ts_h, min_val=0.08, max_val=0.94)
+                col_s = pal.apply_painterly_temp_shift(col_s, 0.04, temp_strength=ts_h, min_val=0.08, max_val=0.93)
+            elif kind == "flower_bed":
+                col_s = pal.apply_painterly_temp_shift(col_s, 0.06, temp_strength=ts_h, min_val=0.08, max_val=0.94)
+            else:
+                col_s1 = pal.apply_painterly_temp_shift(col_s, 0.05, temp_strength=ts_h, min_val=0.08, max_val=0.92)
+                col_s = pal.apply_painterly_temp_shift(col_s, -0.06, temp_strength=ts_h, min_val=0.08, max_val=0.92)
+            v_str_h = 0.155
         _draw_arc_3pt(
-            canvas, p0, pm, p1, hw_s, bt, col_s, None, alp_s,
-            draw_curved_stroke_fn, v_tex=vt, v_str=0.090,
+            canvas, p0, pm, p1, hw_s, bt, col_s, col_s1, alp_s,
+            draw_curved_stroke_fn, v_tex=vt, v_str=v_str_h,
         )
 
     # -------------------------------------------------------------------------

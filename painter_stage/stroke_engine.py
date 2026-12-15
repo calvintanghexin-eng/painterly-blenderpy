@@ -78,7 +78,7 @@ DEFAULT_PARAMS = {
     # Track 1: Tactile gouache & watercolor brushwork physics (all toggleable for backward compatibility)
     "enable_tactile_paint": True,
     "canvas_tooth_strength": 0.44,
-    "capillary_rim_strength": 0.24,
+    "capillary_rim_strength": 0.14,
     "impasto_ridge_strength": 0.34,
     "wet_mix": 0.18,
     "temp_shift_strength": 0.42,
@@ -128,7 +128,40 @@ def paint_physics_context(params=None, paper_state=0):
 
 # Precomputed subtle woven paper texture (tileable/screen-sized)
 _PAPER_CACHE = {}
+_COLD_PRESS_TOOTH_CACHE = {}
 _MOTION_PROFILE_CACHE = {}
+
+
+def get_cold_press_tooth(H, W, state=0):
+    """Track 1 Round 2: Authentic Arches 300gsm cold-press watercolor paper tooth (~3-5px bump scale)
+    for stroke/stamp dry-brush & granulation interaction (avoids harsh 1px digital noise at 200% macro!).
+    """
+    if H < 240 or W < 240:
+        base = get_cold_press_tooth(720, 1280, state=state)
+        return base[:min(H, 720), :min(W, 1280)] if (H <= 720 and W <= 1280) else np.tile(
+            base, (int(math.ceil(H / 720.0)), int(math.ceil(W / 1280.0)))
+        )[:H, :W]
+    key = (H, W, state)
+    if key in _COLD_PRESS_TOOTH_CACHE:
+        return _COLD_PRESS_TOOTH_CACHE[key]
+    rng = np.random.default_rng(9100 + state * 173)
+    bh, bw = 720, 1280
+    # Arches 300gsm cold-press bumps: ~6-8px macro tooth + ~3-4px secondary pits, bicubic smoothed (ZERO 1px grain!)
+    g_macro = rng.normal(0.0, 1.0, (bh // 8, bw // 8)).astype(np.float32)
+    g_mid = rng.normal(0.0, 1.0, (bh // 4, bw // 4)).astype(np.float32)
+    p_macro = np.array(
+        Image.fromarray(np.clip((g_macro * 0.26 + 0.5) * 255, 0, 255).astype(np.uint8))
+        .resize((W, H), Image.BICUBIC),
+        dtype=np.float32,
+    ) / 255.0 - 0.5
+    p_mid = np.array(
+        Image.fromarray(np.clip((g_mid * 0.26 + 0.5) * 255, 0, 255).astype(np.uint8))
+        .resize((W, H), Image.BICUBIC),
+        dtype=np.float32,
+    ) / 255.0 - 0.5
+    tex = np.clip((0.58 * p_macro + 0.42 * p_mid) * 2.25, -1.0, 1.0).astype(np.float32)
+    _COLD_PRESS_TOOTH_CACHE[key] = tex
+    return tex
 
 
 def get_paper_texture(H, W, state=0):
@@ -580,14 +613,25 @@ def draw_curved_stroke(canvas, x0, y0, x1, y1, sag_px, hw_px, brush_mask, col0, 
     v_m = 0.5 * v[mask] + 0.5
     a_raw = _sample_bilinear(brush_mask, u_m, v_m)
 
+    # Gate paper-tooth break-up, impasto ridge micro-shading & capillary rim by stroke width so thin grass tips
+    # stay crisp and fluid without speckling, while wide/medium gouache strokes retain rich tooth & impasto!
+    width_factor = float(np.clip((hw_px - 4.0) / 10.0, 0.0, 1.0))
+    ridge_width_factor = float(np.clip((hw_px - 6.0) / 10.0, 0.0, 1.0))
+    ct_eff = ct * width_factor
+    ir_eff = ir * ridge_width_factor
+    # Attenuate default capillary rim on opaque gouache strokes (alpha_scale >= 0.85) so bright overlapping
+    # gouache bodies never develop dirty internal seam lines while watercolor washes keep organic edge pooling.
+    opaque_att = float(np.clip(1.35 - 0.85 * alpha_scale, 0.35, 1.0))
+    cr_eff = cr * width_factor * opaque_att
+
     # 1) Canvas-anchored cold-press paper tooth dry-brush break-up (peaks catch paint, valleys reveal underpainting)
     p_m = None
-    if ct > 1e-4:
-        paper = get_paper_texture(H, W, state=ps)
+    if ct_eff > 1e-4:
+        paper = get_cold_press_tooth(H, W, state=ps)
         p_m = paper[by0:by1, bx0:bx1][mask]
         # Dry-brush transition zone peaks where brush deposit is partial (feibai tail, bristle splits, edges)
         dry_zone = 4.0 * a_raw * (1.0 - a_raw) * (0.72 + 0.56 * u_m)
-        a_eff = np.clip(a_raw + ct * dry_zone * p_m * 0.68, 0.0, 1.0)
+        a_eff = np.clip(a_raw + ct_eff * dry_zone * p_m * 0.64, 0.0, 1.0)
     else:
         a_eff = a_raw
     a = a_eff * alpha_scale
@@ -605,26 +649,26 @@ def draw_curved_stroke(canvas, x0, y0, x1, y1, sag_px, hw_px, brush_mask, col0, 
     if val_mod_tex is not None and val_strength > 1e-4:
         vm = _sample_bilinear(val_mod_tex, u_m, v_m) * float(val_strength)
         vm_total = vm
-        if ir > 1e-4:
+        if ir_eff > 1e-4:
             # Cross-ridge slope dotted with upper-left Swedish summer sunlight (-0.65, -0.76)
             light_dot = nx * (-0.65) + ny * (-0.76)
             if abs(light_dot) > 0.04:
                 vm_p = _sample_bilinear(val_mod_tex, u_m, np.clip(v_m + 0.018, 0.0, 1.0))
                 vm_n = _sample_bilinear(val_mod_tex, u_m, np.clip(v_m - 0.018, 0.0, 1.0))
-                ridge_lit = (vm_p - vm_n) * (light_dot * ir * 0.42)
+                ridge_lit = (vm_p - vm_n) * (light_dot * ir_eff * 0.42)
                 vm_total = vm_total + ridge_lit
-    if p_m is not None and ct > 1e-4:
-        gran = p_m * (0.032 * ct)
+    if p_m is not None and ct_eff > 1e-4:
+        gran = p_m * (0.030 * ct_eff)
         vm_total = gran if vm_total is None else (vm_total + gran)
 
     if vm_total is not None:
         col = pal.apply_painterly_temp_shift(col, vm_total, temp_strength=ts, min_val=0.035, max_val=0.96)
 
     # 3) Capillary rim pigment pooling along drying stroke boundary & bristle splits
-    if cr > 1e-4:
+    if cr_eff > 1e-4:
         rim_w = np.clip(1.0 - np.abs(a_raw - 0.44) / 0.36, 0.0, 1.0) * (a_raw > 0.08)
         if np.any(rim_w > 0.02):
-            col = pal.capillary_rim_darken(col, rim_w * (cr * 0.65), temp_strength=ts)
+            col = pal.capillary_rim_darken(col, rim_w * (cr_eff * 0.62), temp_strength=ts)
 
     # 4) Controlled wet-on-wet pigment pickup (harmonizes overlapping washes without muddying complementary edges!)
     if wm > 1e-4:
@@ -673,35 +717,48 @@ def draw_stamp(canvas, cx, cy, rx, ry, angle_rad, alpha_tex, col_base, edge_tex=
     a_raw = _sample_bilinear(alpha_tex, uf, vf)
 
     p_m = None
+    has_wc_edge = (edge_tex is not None and col_edge is not None)
     if ct > 1e-4:
-        paper = get_paper_texture(H, W, state=ps)
+        paper = get_cold_press_tooth(H, W, state=ps)
         p_m = paper[by0:by1, bx0:bx1][mask]
         dry_zone = 4.0 * a_raw * (1.0 - a_raw)
-        a_eff = np.clip(a_raw + ct * dry_zone * p_m * 0.58, 0.0, 1.0)
+        a_eff = np.clip(a_raw + ct * dry_zone * p_m * 0.56, 0.0, 1.0)
+        if has_wc_edge:
+            # Translucent watercolor body: cold-press paper peaks slightly thin the interior wash while valleys hold richer pigment
+            body_mask = np.clip((a_raw - 0.55) / 0.45, 0.0, 1.0)
+            a_eff = np.clip(a_eff * (1.0 - 0.22 * ct * body_mask * np.maximum(p_m, 0.0)), 0.0, 1.0)
     else:
         a_eff = a_raw
     a = a_eff * alpha_scale
 
-    if edge_tex is not None and col_edge is not None:
-        e = _sample_bilinear(edge_tex, uf, vf)[:, None]
+    if has_wc_edge:
+        e_raw = _sample_bilinear(edge_tex, uf, vf)
+        if p_m is not None and (ct > 1e-4 or cr > 1e-4):
+            # Organic watercolor capillary drying rim: pigment settles deeper into paper valleys along drying boundary
+            e_eff = np.clip(e_raw * (1.28 + 0.85 * cr + 0.55 * ct * (-p_m)), 0.0, 0.96)
+        else:
+            e_eff = e_raw
+        e = e_eff[:, None]
         col = col_base[None, :] * (1.0 - e) + col_edge[None, :] * e
     else:
         col = np.broadcast_to(col_base[None, :], (len(uf), 3)).copy()
 
     vm_total = None
     if val_tex is not None and val_strength > 1e-4:
-        vm_total = _sample_bilinear(val_tex, uf, vf) * float(val_strength)
+        v_mul = float(val_strength) * (1.42 if (has_wc_edge and ct > 1e-4) else 1.0)
+        vm_total = _sample_bilinear(val_tex, uf, vf) * v_mul
     if p_m is not None and ct > 1e-4:
-        gran = p_m * (0.028 * ct)
+        gran_k = (0.115 * ct) if has_wc_edge else (0.028 * ct)
+        gran = p_m * gran_k
         vm_total = gran if vm_total is None else (vm_total + gran)
 
     if vm_total is not None:
         col = pal.apply_painterly_temp_shift(col, vm_total, temp_strength=ts, min_val=0.04, max_val=0.95)
 
-    # Subtle capillary rim pooling when stamp has no explicit external edge_tex (or softly reinforces it)
+    # Subtle capillary rim pooling along drying boundary (reinforces watercolor ink rim without glow/cyan)
     if cr > 1e-4:
-        rim_scale = 0.32 if (edge_tex is not None and col_edge is not None) else 0.58
-        rim_w = np.clip(1.0 - np.abs(a_raw - 0.44) / 0.36, 0.0, 1.0) * (a_raw > 0.08)
+        rim_scale = 0.88 if has_wc_edge else 0.52
+        rim_w = np.clip(1.0 - np.abs(a_raw - 0.46) / 0.38, 0.0, 1.0) * (a_raw > 0.08)
         if np.any(rim_w > 0.02):
             col = pal.capillary_rim_darken(col, rim_w * (cr * rim_scale), temp_strength=ts)
 
@@ -1857,7 +1914,7 @@ def _draw_opening_b_finite_clouds(sky_canvas, cam_pos, cam_R, focal_mm, sensor_w
         draw_curved_stroke(
             sky_canvas, sx0, sy0, sx1, sy1, sag, hw_px,
             b_tex, col, None, alp,
-            val_mod_tex=v_tex, val_strength=0.030,
+            val_mod_tex=v_tex, val_strength=0.030, capillary_rim=0.0,
         )
 
 
@@ -3036,7 +3093,7 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
             night_cld_fade = 0.72 if sa >= 4 else 1.0
             alp = (0.76 if is_fly else params["cloud_stroke_alpha"]) * (1.0 - 0.20 * eff_abstraction) * night_cld_fade
             draw_curved_stroke(sky_canvas, x0, y0, x1, y1, sag, hw, b_tex, col, None, alp,
-                               val_mod_tex=v_tex, val_strength=0.028)
+                               val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0)
 
     # Composite painted sky onto canvas strictly behind terrain!
     canvas = np.where(is_sky_pix[..., None], sky_canvas, canvas)

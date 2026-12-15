@@ -28,7 +28,7 @@ def _temp_shift_active() -> float:
 
 
 def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curved_stroke_fn,
-                  v_tex=None, v_str=0.0):
+                  v_tex=None, v_str=0.0, capillary_rim=None):
     """Draw a hand-brushed curved stroke passing cleanly through 3 2D points (p0, pm, p1)."""
     x0, y0 = float(p0[0]), float(p0[1])
     xm, ym = float(pm[0]), float(pm[1])
@@ -40,14 +40,17 @@ def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curv
     nx, ny = -dy / L, dx / L
     sag = (xm - 0.5 * (x0 + x1)) * nx + (ym - 0.5 * (y0 + y1)) * ny
     sag = float(np.clip(sag, -0.45 * L, 0.45 * L))
+    kwargs = {"val_mod_tex": v_tex, "val_strength": float(v_str)}
+    if capillary_rim is not None:
+        kwargs["capillary_rim"] = float(capillary_rim)
     draw_curved_stroke_fn(
         canvas, x0, y0, x1, y1, sag, float(hw_px), b_tex,
-        col0, col1, float(alpha), val_mod_tex=v_tex, val_strength=float(v_str),
+        col0, col1, float(alpha), **kwargs,
     )
 
 
 def _draw_circular_arc(canvas, cx, cy, r_px, th0, th1, hw_px, b_tex, col0, col1, alpha,
-                       draw_curved_stroke_fn, v_tex=None, v_str=0.0, r_mid_off=0.0):
+                       draw_curved_stroke_fn, v_tex=None, v_str=0.0, r_mid_off=0.0, capillary_rim=None):
     """Draw a smooth circular-arc brushstroke from angle th0 to th1 at radius r_px."""
     if r_px < 10.0 or abs(th1 - th0) < 1e-3:
         return
@@ -56,7 +59,7 @@ def _draw_circular_arc(canvas, cx, cy, r_px, th0, th1, hw_px, b_tex, col0, col1,
     pm = (cx + (r_px + r_mid_off) * math.cos(thm), cy + (r_px + r_mid_off) * math.sin(thm))
     p1 = (cx + r_px * math.cos(th1), cy + r_px * math.sin(th1))
     _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curved_stroke_fn,
-                  v_tex=v_tex, v_str=v_str)
+                  v_tex=v_tex, v_str=v_str, capillary_rim=capillary_rim)
 
 
 def _static02_palette():
@@ -233,6 +236,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
                 canvas, cx + sh_ox, cy + sh_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, cloud_b[bi],
                 col_s, None, float(rng_skel.uniform(0.70, 0.86)), draw_curved_stroke_fn,
                 v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.048 if ts_now > 1e-4 else 0.024),
+                capillary_rim=0.0,
             )
 
         # B) Lush organic billowing warm-cream cumulus body (smooth overlapping cloud_b domes!)
@@ -257,6 +261,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
                 canvas, cx, cy, r_l, th_l - d_arc, th_l + d_arc, hw_px, cloud_b[bi],
                 col_l, None, 0.94, draw_curved_stroke_fn,
                 v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.044 if ts_now > 1e-4 else 0.022), r_mid_off=r_puff,
+                capillary_rim=0.0,
             )
 
         # C) ONE-SIDED TRAILING-ONLY OVERLAPPING WIDE/MEDIUM DRY-BRUSH FEATHERED TRAILS (ZERO Wi-Fi quotes, ZERO fork tines!)
@@ -274,7 +279,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             _draw_circular_arc(
                 canvas, cx, cy, r_w, th_start, th_end, hw_w, broad_b[bi], c_lit, None,
                 alp_w, draw_curved_stroke_fn,
-                v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.036,
+                v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.036, capillary_rim=0.0,
             )
 
 

@@ -102,7 +102,7 @@ def _draw_tapered_blade(canvas, x0, y0, x1, y1, sag_px, hw_root, hw_tip, brush_t
         ct = float(_pcfg.get("canvas_tooth", 0.0))
         ts = float(_pcfg.get("temp_shift", 0.0))
         if ct > 1e-4:
-            paper = _se.get_paper_texture(H, W, state=int(_pcfg.get("paper_state", 0)))
+            paper = _se.get_cold_press_tooth(H, W, state=int(_pcfg.get("paper_state", 0)))
             p_k = paper[by0:by1, bx0:bx1][my_k, mx_k]
             gran = p_k * (0.030 * ct)
             vm_tot = gran if vm_tot is None else (vm_tot + gran)

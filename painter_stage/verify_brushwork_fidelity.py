@@ -183,7 +183,7 @@ def render_stress_test_plate(W, H, brush_lib, params, use_legacy_flowers=False):
             se.draw_curved_stroke(
                 canvas, cx - 95, 215, cx + 95, 198, 12.0, 34.0,
                 cloud_b[i % len(cloud_b)], sky1["cloud_dark"], None, 0.94,
-                val_mod_tex=cloud_v[i % len(cloud_v)], val_strength=0.08,
+                val_mod_tex=cloud_v[i % len(cloud_v)], val_strength=0.08, capillary_rim=0.0,
             )
         for i in range(10):
             cx = 140.0 + i * 38.0
@@ -191,7 +191,7 @@ def render_stress_test_plate(W, H, brush_lib, params, use_legacy_flowers=False):
             se.draw_curved_stroke(
                 canvas, cx - 82, cy, cx + 82, cy - 16, -14.0, 32.0,
                 cloud_b[(i + 2) % len(cloud_b)], sky1["cloud_light"], None, 0.95,
-                val_mod_tex=cloud_v[(i + 2) % len(cloud_v)], val_strength=0.08,
+                val_mod_tex=cloud_v[(i + 2) % len(cloud_v)], val_strength=0.08, capillary_rim=0.0,
             )
 
         # TR: Dry-brush grass sweeps over cold-press paper (shows canvas-anchored tooth across overlapping strokes!)
