@@ -10,7 +10,9 @@ import time
 import numpy as np
 from PIL import Image, ImageFilter
 
-ROOT = "/home/antigravity/chorus1_experiment"
+from pathlib import Path
+
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parent.parent)
 sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
 sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
 

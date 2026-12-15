@@ -10,20 +10,110 @@ import time
 import math
 import argparse
 import subprocess
+from pathlib import Path
+from typing import Optional, Tuple, Dict, Any
 import numpy as np
 from PIL import Image
 
-ROOT = "/home/antigravity/chorus1_experiment"
-sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
-sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
+
+def resolve_repo_root(root_override: Optional[str] = None) -> str:
+    """Resolve repository root dynamically (CLI override -> PAINTERLY_ROOT env -> repo parent)."""
+    if root_override:
+        return str(Path(root_override).expanduser().resolve())
+    env_root = os.environ.get("PAINTERLY_ROOT")
+    if env_root:
+        return str(Path(env_root).expanduser().resolve())
+    return str(Path(__file__).resolve().parent.parent)
+
+
+ROOT = resolve_repo_root()
+for _sub in ("blender_stage", "painter_stage"):
+    _p = os.path.join(ROOT, _sub)
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import terrain_math as tm
+import palette as pal
 from brushes import build_or_load_brush_library
 from stroke_engine import render_painterly_frame, DEFAULT_PARAMS, draw_curved_stroke
+from painterly_post import (
+    PainterlyPostParams,
+    PRESETS as POST_PRESETS,
+    apply_painterly_post,
+    get_preset as get_post_preset,
+    load_params_json as load_post_params_json,
+    params_from_dict as post_params_from_dict,
+)
+
+
+def make_placeholder_frame(height: int, width: int) -> np.ndarray:
+    """Create a resolution-independent neutral slate-grey placeholder frame (#525763)."""
+    rgb_u8 = np.clip(np.rint(pal.PLACEHOLDER_GREY * 255.0), 0, 255).astype(np.uint8)
+    frame = np.empty((int(height), int(width), 3), dtype=np.uint8)
+    frame[:, :, 0] = rgb_u8[0]
+    frame[:, :, 1] = rgb_u8[1]
+    frame[:, :, 2] = rgb_u8[2]
+    return frame
+
+
+def resolve_frame_resolution(
+    params: Optional[Dict[str, Any]] = None,
+    width: Optional[int] = None,
+    height: Optional[int] = None,
+    cache_dir: Optional[str] = None,
+    start_f: int = 0,
+    end_f: int = tm.TOTAL_FRAMES,
+) -> Tuple[int, int]:
+    """Resolve (height, width) cleanly for 720p, 1080p, or custom resolutions."""
+    if width is not None and height is not None:
+        return int(height), int(width)
+
+    if params:
+        if "height" in params and "width" in params:
+            return int(params["height"]), int(params["width"])
+        res = params.get("resolution")
+        if isinstance(res, (list, tuple)) and len(res) == 2:
+            # Accept (W, H) convention if first > second (e.g. [1920, 1080] or [1280, 720])
+            w_val, h_val = int(res[0]), int(res[1])
+            return (h_val, w_val) if w_val >= h_val else (w_val, h_val)
+
+    # Probe cached .npz frames if available to match native render resolution automatically
+    if cache_dir and os.path.isdir(cache_dir):
+        for f in range(start_f, min(end_f, tm.TOTAL_FRAMES)):
+            c_npz = os.path.join(cache_dir, f"frame_{f:04d}.npz")
+            if os.path.exists(c_npz):
+                try:
+                    with np.load(c_npz) as data:
+                        for key in ("depth", "z", "obj_id", "normal", "rgb"):
+                            if key in data and data[key].ndim >= 2:
+                                return int(data[key].shape[0]), int(data[key].shape[1])
+                except Exception:
+                    pass
+                break
+
+    return 720, 1280
+
+
+def _extract_depth_from_npz(npz_path: str) -> Optional[np.ndarray]:
+    """Load optional float32 depth buffer from a cached frame .npz if available."""
+    if not npz_path or not os.path.exists(npz_path):
+        return None
+    try:
+        with np.load(npz_path) as data:
+            for key in ("depth", "z", "z_cam"):
+                if key in data and data[key].ndim == 2:
+                    return data[key].astype(np.float32)
+    except Exception:
+        return None
+    return None
 
 
 def apply_brush_stroke_dissolve(img_a_u8, img_b_u8, progress, direction_x, brushes, seed=101):
     """Section 9: Brush-stroke dissolve (笔触溶解) during whip-pan blurriest 3-4 frames."""
+    if img_a_u8.shape != img_b_u8.shape:
+        raise ValueError(
+            f"apply_brush_stroke_dissolve requires matching frame shapes, got {img_a_u8.shape} vs {img_b_u8.shape}"
+        )
     H, W, _ = img_a_u8.shape
     mask = np.zeros((H, W, 3), dtype=np.float32)
     rng = np.random.default_rng(seed)
@@ -58,21 +148,46 @@ def apply_brush_stroke_dissolve(img_a_u8, img_b_u8, progress, direction_x, brush
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
 
-def render_all_frames(params_path, out_dir, start_f=0, end_f=tm.TOTAL_FRAMES, overwrite=False,
-                      mp4_name="chorus1_meadow_rev03_1280x720_24fps.mp4"):
+def render_all_frames(
+    params_path,
+    out_dir,
+    start_f=0,
+    end_f=tm.TOTAL_FRAMES,
+    overwrite=False,
+    mp4_name="chorus1_meadow_rev03_1280x720_24fps.mp4",
+    root_dir: Optional[str] = None,
+    width: Optional[int] = None,
+    height: Optional[int] = None,
+    post_params: Optional[PainterlyPostParams] = None,
+    enable_post: bool = True,
+):
+    repo_root = resolve_repo_root(root_dir)
     os.makedirs(out_dir, exist_ok=True)
     frames_dir = os.path.join(out_dir, "frames")
     os.makedirs(frames_dir, exist_ok=True)
 
     params = dict(DEFAULT_PARAMS)
     if params_path and os.path.exists(params_path):
-        with open(params_path, "r") as f:
+        with open(params_path, "r", encoding="utf-8") as f:
             params.update(json.load(f))
 
-    _anc_npz = np.load(os.path.join(ROOT, "blender_stage", "anchors", "world_anchors.npz"))
+    # Resolve painterly post-compositor configuration cleanly
+    if post_params is not None:
+        post_cfg = post_params
+    elif isinstance(params.get("painterly_post"), dict):
+        post_cfg = post_params_from_dict(params["painterly_post"])
+    else:
+        post_cfg = get_post_preset("default")
+    if not enable_post:
+        post_cfg = PainterlyPostParams(**{**post_cfg.to_dict(), "enabled": False})
+
+    _anc_npz = np.load(os.path.join(repo_root, "blender_stage", "anchors", "world_anchors.npz"))
     anchors = {k: _anc_npz[k] for k in _anc_npz.files}
     brushes = build_or_load_brush_library()
-    cache_dir = os.path.join(ROOT, "blender_stage", "cache")
+    cache_dir = os.path.join(repo_root, "blender_stage", "cache")
+    frame_h, frame_w = resolve_frame_resolution(
+        params=params, width=width, height=height, cache_dir=cache_dir, start_f=start_f, end_f=end_f
+    )
 
     t0 = time.time()
     bad_color_frames = []
@@ -86,10 +201,7 @@ def render_all_frames(params_path, out_dir, start_f=0, end_f=tm.TOTAL_FRAMES, ov
         if info["is_grey_placeholder"]:
             # Item 9 (photosensitivity luminance-jump reduction): softer neutral slate-grey #525763
             # reduces flash delta against Sky 4/5 (~20% luma) while remaining clearly neutral grey placeholder!
-            img_u8 = np.zeros((720, 1280, 3), dtype=np.uint8)
-            img_u8[:, :, 0] = 82
-            img_u8[:, :, 1] = 87
-            img_u8[:, :, 2] = 99
+            img_u8 = make_placeholder_frame(frame_h, frame_w)
             Image.fromarray(img_u8).save(out_png)
             continue
 
@@ -105,13 +217,29 @@ def render_all_frames(params_path, out_dir, start_f=0, end_f=tm.TOTAL_FRAMES, ov
 
         img_u8, audit = render_painterly_frame(
             c_npz, anchors, brushes, params, frame_idx=f,
-            prev_cam=prev_cam, prev2_cam=prev2_cam, out_png=out_png
+            prev_cam=prev_cam, prev2_cam=prev2_cam,
+            out_png=None if post_cfg.enabled else out_png,
         )
+        # Keep placeholder resolution synchronized with actual rendered frame size
+        frame_h, frame_w = img_u8.shape[0], img_u8.shape[1]
+
+        if post_cfg.enabled:
+            depth = _extract_depth_from_npz(c_npz)
+            img_u8, post_info = apply_painterly_post(
+                img_u8,
+                params=post_cfg,
+                depth=depth,
+                frame_idx=f,
+                sky_id=info.get("sky_id"),
+            )
+            audit = post_info["palette_audit"]
+            Image.fromarray(img_u8).save(out_png)
+
         if not audit.get("ok", True):
             bad_color_frames.append((f, audit))
 
         if (f + 1) % 12 == 0 or f == start_f:
-            print(f"[final] frame {f+1}/{tm.TOTAL_FRAMES} ({info['shot']}) elapsed={time.time()-t0:.1f}s color_ok={audit.get('ok')}", flush=True)
+            print(f"[final] frame {f+1}/{tm.TOTAL_FRAMES} ({info['shot']}) {frame_w}x{frame_h} elapsed={time.time()-t0:.1f}s color_ok={audit.get('ok')}", flush=True)
 
     # Full-sequence transitions + 24fps timeline assembly + <20MB H.264 encode (only when full range requested!)
     if start_f == 0 and end_f >= tm.TOTAL_FRAMES:
@@ -176,14 +304,42 @@ def render_all_frames(params_path, out_dir, start_f=0, end_f=tm.TOTAL_FRAMES, ov
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     ap = argparse.ArgumentParser()
-    ap.add_argument("--params", default=os.path.join(ROOT, "best", "params_rev02.json"))
-    ap.add_argument("--out", default=os.path.join(ROOT, "best", "final_video_rev03"))
+    ap.add_argument("--root", default=None, help="Optional repository root override (defaults to dynamic repo root).")
+    ap.add_argument("--params", default=None)
+    ap.add_argument("--out", default=None)
     ap.add_argument("--mp4-name", default="chorus1_meadow_rev03_1280x720_24fps.mp4")
+    ap.add_argument("--width", type=int, default=None, help="Optional frame width (e.g. 1280 or 1920).")
+    ap.add_argument("--height", type=int, default=None, help="Optional frame height (e.g. 720 or 1080).")
+    ap.add_argument("--post-preset", default="default", choices=sorted(POST_PRESETS.keys()))
+    ap.add_argument("--post-params", default=None, help="Optional JSON file overriding painterly_post parameters.")
+    ap.add_argument("--no-post", action="store_true", help="Disable painterly atmospheric/medium post-compositing.")
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--end", type=int, default=tm.TOTAL_FRAMES)
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
-    render_all_frames(args.params, args.out, args.start, args.end, args.overwrite, mp4_name=args.mp4_name)
+
+    repo_root = resolve_repo_root(args.root)
+    params_path = args.params or os.path.join(repo_root, "best", "params_rev02.json")
+    out_dir = args.out or os.path.join(repo_root, "best", "final_video_rev03")
+
+    post_cfg = (
+        load_post_params_json(args.post_params, base_preset=args.post_preset)
+        if args.post_params
+        else get_post_preset(args.post_preset)
+    )
+    render_all_frames(
+        params_path,
+        out_dir,
+        args.start,
+        args.end,
+        args.overwrite,
+        mp4_name=args.mp4_name,
+        root_dir=repo_root,
+        width=args.width,
+        height=args.height,
+        post_params=post_cfg,
+        enable_post=(not args.no_post),
+    )
 
 
 if __name__ == "__main__":

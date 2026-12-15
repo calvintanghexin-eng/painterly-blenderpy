@@ -1,0 +1,404 @@
+{
+  "mode": "batch_apply_post",
+  "post_preset": "default",
+  "post_params": {
+    "enabled": true,
+    "paper_tooth_strength": 0.028,
+    "paper_scale": 1.0,
+    "paper_sky_protection": 0.65,
+    "paper_hold_cadence": 2,
+    "seed": 20250501,
+    "atmosphere_strength": 0.08,
+    "atmosphere_near": 35.0,
+    "atmosphere_far": 280.0,
+    "atmosphere_horizon_y": 0.48,
+    "atmosphere_band_width": 0.24,
+    "halation_strength": 0.07,
+    "halation_threshold": 0.78,
+    "halation_radius_frac": 0.018,
+    "tonal_cohesion_strength": 0.045,
+    "sky_id": 0,
+    "pigment_edge_strength": 0.055,
+    "pigment_edge_radius_frac": 0.0042,
+    "pigment_edge_clamp": 0.055,
+    "min_value": 0.032,
+    "max_value": 0.962,
+    "enforce_palette_safety": true
+  },
+  "pairs": [
+    {
+      "name": "anchor_1",
+      "before": {
+        "name": "anchor_1_before",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.0,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.2078431397676468,
+          "max_val": 0.9647058844566345,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.022363,
+          "micro_texture_energy": 0.010974,
+          "high_freq_noise_ratio": 0.85897,
+          "edge_coherence": 0.17288
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.79157,
+          "luma_std": 0.07898,
+          "luma_p05": 0.67317,
+          "luma_p50": 0.78883,
+          "luma_p95": 0.92856,
+          "dynamic_range_p95_p05": 0.25539,
+          "sat_mean": 0.28018,
+          "sat_p95": 0.51,
+          "highlight_warmth": -0.00745,
+          "shadow_coolness": -0.11736
+        }
+      },
+      "after": {
+        "name": "anchor_1_after",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.0,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.2078431397676468,
+          "max_val": 0.95686274766922,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.022808,
+          "micro_texture_energy": 0.011483,
+          "high_freq_noise_ratio": 0.80886,
+          "edge_coherence": 0.16787
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.79838,
+          "luma_std": 0.07983,
+          "luma_p05": 0.67994,
+          "luma_p50": 0.79493,
+          "luma_p95": 0.93641,
+          "dynamic_range_p95_p05": 0.25646,
+          "sat_mean": 0.26743,
+          "sat_p95": 0.49239,
+          "highlight_warmth": -0.01067,
+          "shadow_coolness": -0.10776
+        }
+      },
+      "delta": {
+        "mae_rgb": 0.009964,
+        "rmse_rgb": 0.012505,
+        "max_abs_diff": 0.05098,
+        "luma_shift": 0.00681,
+        "edge_energy_delta_pct": 1.99,
+        "micro_texture_delta_pct": 4.638,
+        "edge_coherence_delta": -0.00501,
+        "high_freq_noise_ratio_delta": -0.05011,
+        "palette_preserved_ok": true
+      },
+      "source_path": "best/anchors/anchor_1.png",
+      "post_info": {
+        "resolved_sky_id": 1,
+        "sky_name": "EarlySummerClearBlue",
+        "paper_state": 0,
+        "used_depth": false
+      }
+    },
+    {
+      "name": "anchor_2",
+      "before": {
+        "name": "anchor_2_before",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.0,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.2235294133424759,
+          "max_val": 0.9647058844566345,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.018809,
+          "micro_texture_energy": 0.006732,
+          "high_freq_noise_ratio": 0.76519,
+          "edge_coherence": 0.18625
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.77064,
+          "luma_std": 0.06868,
+          "luma_p05": 0.62143,
+          "luma_p50": 0.78322,
+          "luma_p95": 0.86402,
+          "dynamic_range_p95_p05": 0.24258,
+          "sat_mean": 0.35867,
+          "sat_p95": 0.50711,
+          "highlight_warmth": -0.02626,
+          "shadow_coolness": -0.17436
+        }
+      },
+      "after": {
+        "name": "anchor_2_after",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.0,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.239215686917305,
+          "max_val": 0.95686274766922,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.019865,
+          "micro_texture_energy": 0.007391,
+          "high_freq_noise_ratio": 0.70026,
+          "edge_coherence": 0.17491
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.77795,
+          "luma_std": 0.0676,
+          "luma_p05": 0.63571,
+          "luma_p50": 0.788,
+          "luma_p95": 0.87411,
+          "dynamic_range_p95_p05": 0.2384,
+          "sat_mean": 0.34076,
+          "sat_p95": 0.48404,
+          "highlight_warmth": -0.02386,
+          "shadow_coolness": -0.13914
+        }
+      },
+      "delta": {
+        "mae_rgb": 0.01161,
+        "rmse_rgb": 0.014777,
+        "max_abs_diff": 0.05098,
+        "luma_shift": 0.00731,
+        "edge_energy_delta_pct": 5.614,
+        "micro_texture_delta_pct": 9.789,
+        "edge_coherence_delta": -0.01134,
+        "high_freq_noise_ratio_delta": -0.06493,
+        "palette_preserved_ok": true
+      },
+      "source_path": "best/rev01_deliverables/anchors/anchor_2.png",
+      "post_info": {
+        "resolved_sky_id": 1,
+        "sky_name": "EarlySummerClearBlue",
+        "paper_state": 1,
+        "used_depth": false
+      }
+    },
+    {
+      "name": "anchor_3",
+      "before": {
+        "name": "anchor_3_before",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.0,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.21176470816135406,
+          "max_val": 0.9647058844566345,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.033324,
+          "micro_texture_energy": 0.015899,
+          "high_freq_noise_ratio": 0.69919,
+          "edge_coherence": 0.44625
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.78941,
+          "luma_std": 0.10754,
+          "luma_p05": 0.53829,
+          "luma_p50": 0.8125,
+          "luma_p95": 0.92045,
+          "dynamic_range_p95_p05": 0.38216,
+          "sat_mean": 0.29084,
+          "sat_p95": 0.52041,
+          "highlight_warmth": -0.02964,
+          "shadow_coolness": -0.19075
+        }
+      },
+      "after": {
+        "name": "anchor_3_after",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.0,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.21568627655506134,
+          "max_val": 0.95686274766922,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.033665,
+          "micro_texture_energy": 0.01656,
+          "high_freq_noise_ratio": 0.6716,
+          "edge_coherence": 0.43345
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.79701,
+          "luma_std": 0.10903,
+          "luma_p05": 0.54275,
+          "luma_p50": 0.81953,
+          "luma_p95": 0.92968,
+          "dynamic_range_p95_p05": 0.38693,
+          "sat_mean": 0.27586,
+          "sat_p95": 0.49761,
+          "highlight_warmth": -0.02805,
+          "shadow_coolness": -0.18669
+        }
+      },
+      "delta": {
+        "mae_rgb": 0.010777,
+        "rmse_rgb": 0.013773,
+        "max_abs_diff": 0.05882,
+        "luma_shift": 0.0076,
+        "edge_energy_delta_pct": 1.023,
+        "micro_texture_delta_pct": 4.157,
+        "edge_coherence_delta": -0.0128,
+        "high_freq_noise_ratio_delta": -0.02759,
+        "palette_preserved_ok": true
+      },
+      "source_path": "best/rev01_deliverables/anchors/anchor_3.png",
+      "post_info": {
+        "resolved_sky_id": 1,
+        "sky_name": "EarlySummerClearBlue",
+        "paper_state": 2,
+        "used_depth": false
+      }
+    },
+    {
+      "name": "anchor_4",
+      "before": {
+        "name": "anchor_4_before",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.026584201388888888,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.20392157137393951,
+          "max_val": 0.9607843160629272,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.028164,
+          "micro_texture_energy": 0.013742,
+          "high_freq_noise_ratio": 0.86092,
+          "edge_coherence": 0.30432
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.58582,
+          "luma_std": 0.10323,
+          "luma_p05": 0.38548,
+          "luma_p50": 0.5926,
+          "luma_p95": 0.79247,
+          "dynamic_range_p95_p05": 0.40699,
+          "sat_mean": 0.47922,
+          "sat_p95": 0.52381,
+          "highlight_warmth": 0.33591,
+          "shadow_coolness": -0.07856
+        }
+      },
+      "after": {
+        "name": "anchor_4_after",
+        "resolution": {
+          "width": 1280,
+          "height": 720
+        },
+        "palette_audit": {
+          "pink_magenta_pct": 0.0,
+          "cyan_teal_pct": 0.0005425347222222222,
+          "pure_black_pct": 0.0,
+          "pure_white_pct": 0.0,
+          "min_val": 0.21176470816135406,
+          "max_val": 0.9529411792755127,
+          "ok": true
+        },
+        "texture_and_brushwork": {
+          "edge_energy": 0.029268,
+          "micro_texture_energy": 0.014332,
+          "high_freq_noise_ratio": 0.81933,
+          "edge_coherence": 0.2944
+        },
+        "tonal_distribution": {
+          "luma_mean": 0.59563,
+          "luma_std": 0.10186,
+          "luma_p05": 0.39863,
+          "luma_p50": 0.60183,
+          "luma_p95": 0.79834,
+          "dynamic_range_p95_p05": 0.39972,
+          "sat_mean": 0.47008,
+          "sat_p95": 0.51389,
+          "highlight_warmth": 0.33555,
+          "shadow_coolness": -0.08576
+        }
+      },
+      "delta": {
+        "mae_rgb": 0.011535,
+        "rmse_rgb": 0.013498,
+        "max_abs_diff": 0.0549,
+        "luma_shift": 0.00981,
+        "edge_energy_delta_pct": 3.92,
+        "micro_texture_delta_pct": 4.293,
+        "edge_coherence_delta": -0.00992,
+        "high_freq_noise_ratio_delta": -0.04159,
+        "palette_preserved_ok": true
+      },
+      "source_path": "best/anchors/anchor_4.png",
+      "post_info": {
+        "resolved_sky_id": 2,
+        "sky_name": "AfternoonWarmGold",
+        "paper_state": 3,
+        "used_depth": false
+      }
+    }
+  ],
+  "artifacts": {
+    "overview_sheet": "anchors_before_after_overview.png",
+    "comparison_sheets": [
+      "anchor_1_comparison.png",
+      "anchor_2_comparison.png",
+      "anchor_3_comparison.png",
+      "anchor_4_comparison.png"
+    ]
+  },
+  "summary": {
+    "num_pairs": 4,
+    "forbidden_color_warnings": 0,
+    "all_palette_ok": true,
+    "mean_mae_rgb": 0.010972,
+    "mean_micro_texture_delta_pct": 5.719,
+    "mean_edge_coherence_before": 0.27742,
+    "mean_edge_coherence_after": 0.26766
+  }
+}
