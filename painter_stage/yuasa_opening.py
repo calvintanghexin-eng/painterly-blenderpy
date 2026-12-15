@@ -32,6 +32,16 @@ import numpy as np
 import palette as pal
 
 
+def _temp_shift_active() -> float:
+    """Return active painterly temperature shift strength (0.0 when tactile paint is disabled)."""
+    try:
+        import stroke_engine as _se
+        cfg = _se.get_active_paint_physics()
+        return float(cfg.get("temp_shift", 0.0)) if cfg.get("enabled", False) else 0.0
+    except Exception:
+        return 0.0
+
+
 def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curved_stroke_fn,
                   v_tex=None, v_str=0.0):
     """Draw a hand-brushed curved stroke passing cleanly through 3 2D points (p0, pm, p1)."""
@@ -185,7 +195,11 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         t_v = float(np.clip(v_c / max(y_split_ref, 0.30), 0.0, 1.0))
         base_s = c_zen * (1.0 - t_v) + c_hor * t_v
         # Visible chalky gouache value contrast matching 05-01c's expressive sky brushwork!
-        col_s = np.clip(base_s * (1.0 + 0.088 * tone_s) + (0.024 if tone_s > 0 else -0.018), 0.08, 0.94).astype(np.float32)
+        ts_now = _temp_shift_active()
+        if ts_now > 1e-4:
+            col_s = pal.apply_painterly_temp_shift(base_s, 0.095 * tone_s, temp_strength=ts_now, min_val=0.08, max_val=0.94)
+        else:
+            col_s = np.clip(base_s * (1.0 + 0.088 * tone_s) + (0.024 if tone_s > 0 else -0.018), 0.08, 0.94).astype(np.float32)
         bi = int(rng_d.integers(0, len(flat_b)))
         hw_s = float(rng_d.uniform(0.036, 0.082)) * H
         _draw_arc_3pt(
@@ -259,10 +273,17 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             p1 = _cld_pt(uu_s + 0.10 + hl_u, vv_s + 0.14)
             hw_px = float(np.clip(th_b * H * float(rng_c.uniform(0.26, 0.38)), 14.0 * s, 42.0 * s))
             bi = int(rng_c.integers(0, len(cloud_b)))
-            col_s = np.clip(c_cld_shd * float(rng_c.uniform(0.97, 1.03)), 0.08, 0.94).astype(np.float32)
+            ts_now = _temp_shift_active()
+            if ts_now > 1e-4:
+                # Sculptural cool periwinkle-lavender cloud underside depth
+                col_s = pal.apply_painterly_temp_shift(
+                    c_cld_shd, float(rng_c.uniform(-0.075, 0.025)), temp_strength=ts_now, min_val=0.08, max_val=0.94
+                )
+            else:
+                col_s = np.clip(c_cld_shd * float(rng_c.uniform(0.97, 1.03)), 0.08, 0.94).astype(np.float32)
             _draw_arc_3pt(
                 canvas, p0, pm, p1, hw_px, cloud_b[bi], col_s, None, 0.95, draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.035,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.055 if ts_now > 1e-4 else 0.035),
             )
 
         # 3b) Thick sculptural warm-cream cumulus body (organic stepped diagonal silhouettes, ZERO rigid flat bar!)
@@ -282,10 +303,16 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             bi = int(rng_c.integers(0, len(flat_b if use_flat else cloud_b)))
             bt = flat_b[bi] if use_flat else cloud_b[bi]
             vt = (flat_v[bi] if flat_v is not None else None) if use_flat else (cloud_v[bi] if cloud_v is not None else None)
-            col_l = np.clip(c_cld_lit * float(rng_c.uniform(0.975, 1.02)), 0.08, 0.955).astype(np.float32)
+            ts_now = _temp_shift_active()
+            if ts_now > 1e-4:
+                # Upper sunlit cumulus domes shift warmer cream-ivory; lower belly shifts gently cooler
+                dome_bias = 0.055 * (vv_frac - 0.35) + float(rng_c.uniform(-0.025, 0.025))
+                col_l = pal.apply_painterly_temp_shift(c_cld_lit, dome_bias, temp_strength=ts_now, min_val=0.08, max_val=0.955)
+            else:
+                col_l = np.clip(c_cld_lit * float(rng_c.uniform(0.975, 1.02)), 0.08, 0.955).astype(np.float32)
             _draw_arc_3pt(
                 canvas, p0, pm, p1, hw_px, bt, col_l, None, 0.96, draw_curved_stroke_fn,
-                v_tex=vt, v_str=0.032,
+                v_tex=vt, v_str=(0.052 if ts_now > 1e-4 else 0.032),
             )
 
         # 3c) Soft single-side dry-brush wind-feathering (broad_drag ONLY -> ZERO dotted drag_strands, ZERO double sawtooth!)
@@ -408,9 +435,12 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 b_idx = int(rng_d.integers(0, len(sweep_b)))
                 bt = sweep_b[b_idx]
                 vt = sweep_v[b_idx] if sweep_v is not None else None
+                ts_now = _temp_shift_active()
+                c0_use = pal.apply_painterly_temp_shift(c0, -0.04, temp_strength=ts_now) if ts_now > 1e-4 else c0
+                c1_use = pal.apply_painterly_temp_shift(c1, 0.09 if is_fine else 0.04, temp_strength=ts_now) if ts_now > 1e-4 else c1
                 _draw_arc_3pt(
-                    canvas, (xr, yr), (xm, ym), (xt, yt), hw_px, bt, c0, c1, alp,
-                    draw_curved_stroke_fn, v_tex=vt, v_str=0.075,
+                    canvas, (xr, yr), (xm, ym), (xt, yt), hw_px, bt, c0_use, c1_use, alp,
+                    draw_curved_stroke_fn, v_tex=vt, v_str=(0.095 if ts_now > 1e-4 else 0.075),
                 )
 
 

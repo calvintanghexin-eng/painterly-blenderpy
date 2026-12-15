@@ -14,6 +14,17 @@ Combines Director's "先快后慢" (fast-to-slow ease-out whip-roll!) with clean
 """
 import math
 import numpy as np
+import palette as pal
+
+
+def _temp_shift_active() -> float:
+    """Return active painterly temperature shift strength (0.0 when tactile paint is disabled)."""
+    try:
+        import stroke_engine as _se
+        cfg = _se.get_active_paint_physics()
+        return float(cfg.get("temp_shift", 0.0)) if cfg.get("enabled", False) else 0.0
+    except Exception:
+        return 0.0
 
 
 def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curved_stroke_fn,
@@ -121,12 +132,16 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
         pm = (sx + float(rng_sky.uniform(-18.0, 18.0)) * s, sy + float(rng_sky.uniform(-18.0, 18.0)) * s)
         p1 = (sx + dx_p, sy + dy_p)
         tone_p = float(rng_sky.uniform(-1.0, 1.0))
-        col_p = np.clip((0.5 * c_ctr + 0.5 * c_rim) * (1.0 + 0.050 * tone_p), 0.18, 0.94).astype(np.float32)
+        ts_now = _temp_shift_active()
+        if ts_now > 1e-4:
+            col_p = pal.apply_painterly_temp_shift(0.5 * c_ctr + 0.5 * c_rim, 0.062 * tone_p, temp_strength=ts_now, min_val=0.18, max_val=0.94)
+        else:
+            col_p = np.clip((0.5 * c_ctr + 0.5 * c_rim) * (1.0 + 0.050 * tone_p), 0.18, 0.94).astype(np.float32)
         bi = int(rng_b.integers(0, len(cloud_b)))
         _draw_arc_3pt(
             canvas, p0, pm, p1, float(rng_sky.uniform(52.0, 96.0)) * s, cloud_b[bi], col_p, None,
             float(rng_sky.uniform(0.26, 0.42)), draw_curved_stroke_fn,
-            v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
+            v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.054 if ts_now > 1e-4 else 0.036),
         )
 
     # 2b) 42 expressive velocity-coupled sweeping swirl washes (stronger during fast launch, gentle when coasting!)
@@ -209,11 +224,15 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             d_arc = half_arc * float(rng_skel.uniform(0.18, 0.36)) * max(0.30, 1.0 - 0.42 * abs(u_s))
             hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.18, 0.30)) * (0.62 + 0.38 * env_s), 10.0 * s, 34.0 * s))
             bi = int(rng_c.integers(0, len(cloud_b)))
-            col_s = np.clip(c_shd * float(rng_c.uniform(0.98, 1.02)), 0.16, 0.94).astype(np.float32)
+            ts_now = _temp_shift_active()
+            if ts_now > 1e-4:
+                col_s = pal.apply_painterly_temp_shift(c_shd, float(rng_c.uniform(-0.070, 0.020)), temp_strength=ts_now, min_val=0.16, max_val=0.94)
+            else:
+                col_s = np.clip(c_shd * float(rng_c.uniform(0.98, 1.02)), 0.16, 0.94).astype(np.float32)
             _draw_circular_arc(
                 canvas, cx + sh_ox, cy + sh_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, cloud_b[bi],
                 col_s, None, float(rng_skel.uniform(0.70, 0.86)), draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.024,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.048 if ts_now > 1e-4 else 0.024),
             )
 
         # B) Lush organic billowing warm-cream cumulus body (smooth overlapping cloud_b domes!)
@@ -227,12 +246,17 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             d_arc = half_arc * float(rng_skel.uniform(0.16, 0.36)) * taper_u
             hw_px = float(np.clip(thick_px * float(rng_c.uniform(0.20, 0.36)) * (0.60 + 0.42 * env), 11.0 * s, 40.0 * s))
             bi = int(rng_c.integers(0, len(cloud_b)))
-            col_l = np.clip(c_lit * float(rng_c.uniform(0.985, 1.012)), 0.16, 0.955).astype(np.float32)
+            ts_now = _temp_shift_active()
+            if ts_now > 1e-4:
+                dome_v = float(np.clip(-v_r * 0.12 + rng_c.uniform(-0.02, 0.025), -0.05, 0.06))
+                col_l = pal.apply_painterly_temp_shift(c_lit, dome_v, temp_strength=ts_now, min_val=0.16, max_val=0.955)
+            else:
+                col_l = np.clip(c_lit * float(rng_c.uniform(0.985, 1.012)), 0.16, 0.955).astype(np.float32)
             r_puff = -float(rng_skel.uniform(2.0, 8.0)) * env * s
             _draw_circular_arc(
                 canvas, cx, cy, r_l, th_l - d_arc, th_l + d_arc, hw_px, cloud_b[bi],
                 col_l, None, 0.94, draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.022, r_mid_off=r_puff,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.044 if ts_now > 1e-4 else 0.022), r_mid_off=r_puff,
             )
 
         # C) ONE-SIDED TRAILING-ONLY OVERLAPPING WIDE/MEDIUM DRY-BRUSH FEATHERED TRAILS (ZERO Wi-Fi quotes, ZERO fork tines!)
@@ -368,11 +392,17 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                     alp = 0.74 if use_br else 0.95
 
                 b_id = (layer_idx * 17 + ci * 7 + bi * 3) % len(b_arr)
-                c0 = np.clip(c0 * float(rng_c.uniform(0.92, 1.06)), 0.06, 0.90).astype(np.float32)
-                c1 = np.clip(c1 * float(rng_c.uniform(0.94, 1.07)), 0.06, 0.93).astype(np.float32)
+                ts_now = _temp_shift_active()
+                if ts_now > 1e-4:
+                    c0 = pal.apply_painterly_temp_shift(c0, float(rng_c.uniform(-0.08, 0.04)), temp_strength=ts_now, min_val=0.06, max_val=0.90)
+                    tip_lift = 0.09 if layer_idx == 2 else 0.03
+                    c1 = pal.apply_painterly_temp_shift(c1, float(rng_c.uniform(-0.04, 0.07)) + tip_lift, temp_strength=ts_now, min_val=0.06, max_val=0.93)
+                else:
+                    c0 = np.clip(c0 * float(rng_c.uniform(0.92, 1.06)), 0.06, 0.90).astype(np.float32)
+                    c1 = np.clip(c1 * float(rng_c.uniform(0.94, 1.07)), 0.06, 0.93).astype(np.float32)
                 draw_curved_stroke_fn(
                     canvas, xr, yr, xt, yt, sag_px, hw_px, b_arr[b_id], c0, c1,
-                    alp, val_mod_tex=(v_arr[b_id] if v_arr is not None else None), val_strength=0.062,
+                    alp, val_mod_tex=(v_arr[b_id] if v_arr is not None else None), val_strength=(0.085 if ts_now > 1e-4 else 0.062),
                 )
 
 

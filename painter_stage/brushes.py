@@ -9,10 +9,11 @@ No isotropic random noise masquerading as dry brush — strictly directional bri
 """
 import os
 import math
+from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parents[1])
 BRUSH_CACHE = os.path.join(ROOT, "painter_stage", "brushes_cache")
 
 
@@ -379,27 +380,75 @@ def generate_petal(S, rng):
     return np.clip(alpha, 0.0, 1.0).astype(np.float32), np.clip(shade_var, -1.0, 1.0).astype(np.float32)
 
 
-def generate_flower_bloom(S, rng):
-    """Loose painterly wildflower gouache dab cluster (never crisp vector daisy stickers!)."""
+def generate_flower_bloom_shaded(S, rng):
+    """Track 1: Organically asymmetric painterly wildflower gouache dab cluster (eliminates symmetric 5-petal decals!).
+    Returns (petal_a [S,S], core_a [S,S], petal_val [S,S] in [-1, 1]) with directional hog-bristle streaks,
+    foreshortened overlapping petal dabs, concave petal cupping, and off-center warm pollen core.
+    """
     yy, xx = np.mgrid[-1.0:1.0:complex(S), -1.0:1.0:complex(S)].astype(np.float32)
     petal_a = np.zeros((S, S), dtype=np.float32)
+    petal_val = np.zeros((S, S), dtype=np.float32)
     rot0 = float(rng.uniform(0.0, 2.0 * math.pi))
-    tooth = _paper_tooth_2d(S, S, rng)
-    n_pet = int(rng.choice([4, 5, 5]))
+    tooth_c = _paper_tooth_2d(S, S, rng)
+    tooth_f = _paper_tooth_2d(S, S, rng)
+    tooth = 0.55 * tooth_c + 0.45 * tooth_f
+    bristle = _smooth_1d_noise(S, 14.0, rng)[:, None]
+
+    # Asymmetric perspective tilt (mimics real meadow flowers viewed at natural 3/4 angles, never flat top-down stickers!)
+    n_pet = int(rng.choice([3, 4, 5, 5, 6]))
+    # Irregular angular spacing with one slightly wider natural gap
+    raw_gaps = rng.uniform(0.72, 1.38, n_pet)
+    raw_gaps /= float(np.sum(raw_gaps))
+    angs = rot0 + np.cumsum(raw_gaps) * (2.0 * math.pi)
+    # Sunlit direction in stamp space (upper-left)
+    sun_x, sun_y = -0.65, -0.76
+
     for k in range(n_pet):
-        ang = rot0 + k * (2.0 * math.pi / n_pet) + float(rng.uniform(-0.28, 0.28))
+        ang = float(angs[k]) + float(rng.uniform(-0.18, 0.18))
         ca, sa = math.cos(ang), math.sin(ang)
-        px = xx * ca + yy * sa
-        py = -xx * sa + yy * ca
-        plen = float(rng.uniform(0.32, 0.48))
-        pwid = float(rng.uniform(0.18, 0.30))
-        d = np.sqrt(((px - 0.36) / plen) ** 2 + (py / pwid) ** 2)
-        pa = np.clip((1.0 - d + (tooth - 0.5) * 0.26) / 0.24, 0.0, 1.0)
+        # Slight per-petal center offset so petals overlap organically like loose gouache brush dabs
+        ox = float(rng.uniform(-0.07, 0.07))
+        oy = float(rng.uniform(-0.07, 0.07))
+        px = (xx - ox) * ca + (yy - oy) * sa
+        py = -(xx - ox) * sa + (yy - oy) * ca
+        # Subtle crescent bend along each petal dab
+        bend = float(rng.uniform(-0.22, 0.22))
+        py_c = py - bend * ((px - 0.34) ** 2)
+
+        plen = float(rng.uniform(0.28, 0.50))
+        pwid = float(rng.uniform(0.14, 0.28))
+        center_r = float(rng.uniform(0.28, 0.42))
+        # Tapered gouache dab (slightly fuller near outer tip, narrower at stem attachment)
+        t_p = np.clip((px - (center_r - plen)) / (2.0 * plen + 1e-5), 0.0, 1.0)
+        wid_mod = pwid * (0.68 + 0.48 * np.sin(math.pi * (t_p ** 0.72)))
+        d = np.sqrt(((px - center_r) / plen) ** 2 + (py_c / np.maximum(wid_mod, 0.05)) ** 2)
+
+        # Crisp painterly gouache edge with cold-press paper bite + bristle streak
+        pa = np.clip((1.0 - d + (tooth - 0.5) * 0.28 + (bristle - 0.5) * 0.10) / 0.16, 0.0, 1.0)
+
+        # Directional petal shading: sunlit side warmer/brighter, base & shaded petals cupped cooler
+        sun_align = ca * sun_x + sa * sun_y
+        cup_v = -0.35 * ((1.0 - t_p) ** 1.4) + 0.42 * sun_align + 0.38 * (tooth_f - 0.5) + float(rng.uniform(-0.16, 0.16))
+        petal_val = np.where(pa > petal_a * 0.92, cup_v, petal_val)
         petal_a = np.maximum(petal_a, pa)
 
-    r_core = np.sqrt((xx - float(rng.uniform(-0.06, 0.06))) ** 2 + (yy - float(rng.uniform(-0.06, 0.06))) ** 2)
-    core_a = np.clip((0.24 - r_core + (tooth - 0.5) * 0.08) / 0.10, 0.0, 1.0)
-    return np.clip(petal_a, 0.0, 1.0).astype(np.float32), np.clip(core_a, 0.0, 1.0).astype(np.float32)
+    # Off-center organic dabbed pollen core (never bullseye-centered circle!)
+    cx_c = float(rng.uniform(-0.09, 0.09))
+    cy_c = float(rng.uniform(-0.09, 0.09))
+    c_asp = float(rng.uniform(0.78, 1.25))
+    r_core = np.sqrt(((xx - cx_c) * c_asp) ** 2 + ((yy - cy_c) / c_asp) ** 2)
+    core_a = np.clip((0.23 - r_core + (tooth - 0.5) * 0.10) / 0.085, 0.0, 1.0)
+    return (
+        np.clip(petal_a, 0.0, 1.0).astype(np.float32),
+        np.clip(core_a, 0.0, 1.0).astype(np.float32),
+        np.clip(petal_val, -1.0, 1.0).astype(np.float32),
+    )
+
+
+def generate_flower_bloom(S, rng):
+    """Loose painterly wildflower gouache dab cluster (never crisp vector daisy stickers!)."""
+    pa, ca, _ = generate_flower_bloom_shaded(S, rng)
+    return pa, ca
 
 
 def generate_broad_dry_drag(H, W, rng):
@@ -496,7 +545,7 @@ def build_or_load_brush_library(force_rebuild=False):
     lib_path = os.path.join(BRUSH_CACHE, "brush_library.npz")
     if os.path.exists(lib_path) and not force_rebuild:
         data = np.load(lib_path)
-        if all(k in data.files for k in ("cloud", "ink_var", "petal_var", "broad_drag", "ink_streak_alpha")):
+        if all(k in data.files for k in ("cloud", "ink_var", "petal_var", "broad_drag", "ink_streak_alpha", "flower_val")):
             return {k: data[k] for k in data.files}
 
     rng = np.random.default_rng(19860819)
@@ -511,7 +560,7 @@ def build_or_load_brush_library(force_rebuild=False):
     ink_a, ink_e, ink_v = zip(*[generate_ink_drop(256, rng) for _ in range(n_var)])
     is_a, is_e, is_v = zip(*[generate_ink_streak(128, 256, rng) for _ in range(n_var)])
     pet_a, pet_v = zip(*[generate_petal(256, rng) for _ in range(n_var)])
-    fl_p, fl_c = zip(*[generate_flower_bloom(128, rng) for _ in range(8)])
+    flw_p, flw_c, flw_v = zip(*[generate_flower_bloom_shaded(128, rng) for _ in range(8)])
 
     lib = {
         "sweep": np.stack(sw_a, axis=0),
@@ -532,8 +581,9 @@ def build_or_load_brush_library(force_rebuild=False):
         "ink_streak_var": np.stack(is_v, axis=0),
         "petal": np.stack(pet_a, axis=0),
         "petal_var": np.stack(pet_v, axis=0),
-        "flower_petal": np.stack(fl_p, axis=0),
-        "flower_core": np.stack(fl_c, axis=0),
+        "flower_petal": np.stack(flw_p, axis=0),
+        "flower_core": np.stack(flw_c, axis=0),
+        "flower_val": np.stack(flw_v, axis=0),
     }
     np.savez_compressed(lib_path, **lib)
     save_contact_sheet(lib, os.path.join(BRUSH_CACHE, "brush_contact_sheet.png"))

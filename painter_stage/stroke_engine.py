@@ -7,10 +7,12 @@ import sys
 import math
 import json
 import time
+from contextlib import contextmanager
+from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parents[1])
 sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
 sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
 
@@ -72,7 +74,56 @@ DEFAULT_PARAMS = {
     "film_grain_strength": 0.012,
     "shadow_lift_blue": 0.035,
     "highlight_cap": 0.96,
+
+    # Track 1: Tactile gouache & watercolor brushwork physics (all toggleable for backward compatibility)
+    "enable_tactile_paint": True,
+    "canvas_tooth_strength": 0.44,
+    "capillary_rim_strength": 0.24,
+    "impasto_ridge_strength": 0.34,
+    "wet_mix": 0.18,
+    "temp_shift_strength": 0.42,
 }
+
+
+# Active brushstroke physics config (mirrors DEFAULT_PARAMS; overridden cleanly via paint_physics_context)
+_ACTIVE_PAINT_CFG = {
+    "enabled": True,
+    "canvas_tooth": DEFAULT_PARAMS["canvas_tooth_strength"],
+    "capillary_rim": DEFAULT_PARAMS["capillary_rim_strength"],
+    "impasto_ridge": DEFAULT_PARAMS["impasto_ridge_strength"],
+    "wet_mix": DEFAULT_PARAMS["wet_mix"],
+    "temp_shift": DEFAULT_PARAMS["temp_shift_strength"],
+    "paper_state": 0,
+}
+
+
+def get_active_paint_physics() -> dict:
+    """Return a copy of the active tactile paint physics settings."""
+    return dict(_ACTIVE_PAINT_CFG)
+
+
+def set_paint_physics_config(params=None, paper_state=0):
+    """Configure module-level tactile paint physics from a params dict (respects enable_tactile_paint)."""
+    p = DEFAULT_PARAMS if params is None else params
+    enabled = bool(p.get("enable_tactile_paint", DEFAULT_PARAMS["enable_tactile_paint"]))
+    _ACTIVE_PAINT_CFG["enabled"] = enabled
+    _ACTIVE_PAINT_CFG["canvas_tooth"] = float(p.get("canvas_tooth_strength", DEFAULT_PARAMS["canvas_tooth_strength"])) if enabled else 0.0
+    _ACTIVE_PAINT_CFG["capillary_rim"] = float(p.get("capillary_rim_strength", DEFAULT_PARAMS["capillary_rim_strength"])) if enabled else 0.0
+    _ACTIVE_PAINT_CFG["impasto_ridge"] = float(p.get("impasto_ridge_strength", DEFAULT_PARAMS["impasto_ridge_strength"])) if enabled else 0.0
+    _ACTIVE_PAINT_CFG["wet_mix"] = float(p.get("wet_mix", DEFAULT_PARAMS["wet_mix"])) if enabled else 0.0
+    _ACTIVE_PAINT_CFG["temp_shift"] = float(p.get("temp_shift_strength", DEFAULT_PARAMS["temp_shift_strength"])) if enabled else 0.0
+    _ACTIVE_PAINT_CFG["paper_state"] = int(paper_state)
+
+
+@contextmanager
+def paint_physics_context(params=None, paper_state=0):
+    """Context manager to temporarily bind tactile paint physics settings and restore previous state on exit."""
+    prev = dict(_ACTIVE_PAINT_CFG)
+    set_paint_physics_config(params=params, paper_state=paper_state)
+    try:
+        yield _ACTIVE_PAINT_CFG
+    finally:
+        _ACTIVE_PAINT_CFG.update(prev)
 
 
 # Precomputed subtle woven paper texture (tileable/screen-sized)
@@ -81,6 +132,13 @@ _MOTION_PROFILE_CACHE = {}
 
 
 def get_paper_texture(H, W, state=0):
+    # For small local sub-buffers (e.g. hat/skirt/petal local patches), slice the canonical 720p field
+    # to preserve physical cold-press tooth scale without polluting _PAPER_CACHE.
+    if H < 240 or W < 240:
+        base = get_paper_texture(720, 1280, state=state)
+        return base[:min(H, 720), :min(W, 1280)] if (H <= 720 and W <= 1280) else np.tile(
+            base, (int(math.ceil(H / 720.0)), int(math.ceil(W / 1280.0)))
+        )[:H, :W]
     key = (H, W, state)
     if key in _PAPER_CACHE:
         return _PAPER_CACHE[key]
@@ -451,9 +509,15 @@ def get_shot_motion_profile_24(f24, W, H, params, cut_overrides=None):
 
 def draw_curved_stroke(canvas, x0, y0, x1, y1, sag_px, hw_px, brush_mask, col0, col1=None, alpha_scale=1.0,
                        val_mod_tex=None, val_strength=0.0, char_mask=None, stroke_z=0.0, depth_buf=None,
-                       force_behind_char=False):
+                       force_behind_char=False, canvas_tooth=None, capillary_rim=None,
+                       impasto_ridge=None, wet_mix=None, temp_shift=None, paper_state=None):
     """High-speed vectorized quadratic curved ribbon rasterizer with BILINEAR Strassmann brush sampling
-    (Item 12: zero stair-stepping!) and optional character-blockout occlusion guard.
+    (Item 12: zero stair-stepping!), optional character-blockout occlusion guard, and Track 1 tactile gouache physics:
+      - Canvas-anchored cold-press paper tooth dry-brush break-up (unified across overlapping strokes)
+      - Impasto bristle-ridge directional lighting along stroke normal
+      - Capillary rim pigment pooling along drying stroke edges
+      - Controlled wet-on-wet pigment pickup (with chromatic similarity guard -> zero cyan muddying)
+      - Warm/cool painterly temperature shifting instead of flat scalar luminance scaling.
     """
     H, W, _ = canvas.shape
     dx = x1 - x0
@@ -504,9 +568,29 @@ def draw_curved_stroke(canvas, x0, y0, x1, y1, sag_px, hw_px, brush_mask, col0, 
     if not mask.any():
         return
 
+    cfg = _ACTIVE_PAINT_CFG
+    ct = cfg["canvas_tooth"] if canvas_tooth is None else float(canvas_tooth)
+    cr = cfg["capillary_rim"] if capillary_rim is None else float(capillary_rim)
+    ir = cfg["impasto_ridge"] if impasto_ridge is None else float(impasto_ridge)
+    wm = cfg["wet_mix"] if wet_mix is None else float(wet_mix)
+    ts = cfg["temp_shift"] if temp_shift is None else float(temp_shift)
+    ps = cfg["paper_state"] if paper_state is None else int(paper_state)
+
     u_m = u[mask]
     v_m = 0.5 * v[mask] + 0.5
-    a = _sample_bilinear(brush_mask, u_m, v_m) * alpha_scale
+    a_raw = _sample_bilinear(brush_mask, u_m, v_m)
+
+    # 1) Canvas-anchored cold-press paper tooth dry-brush break-up (peaks catch paint, valleys reveal underpainting)
+    p_m = None
+    if ct > 1e-4:
+        paper = get_paper_texture(H, W, state=ps)
+        p_m = paper[by0:by1, bx0:bx1][mask]
+        # Dry-brush transition zone peaks where brush deposit is partial (feibai tail, bristle splits, edges)
+        dry_zone = 4.0 * a_raw * (1.0 - a_raw) * (0.72 + 0.56 * u_m)
+        a_eff = np.clip(a_raw + ct * dry_zone * p_m * 0.68, 0.0, 1.0)
+    else:
+        a_eff = a_raw
+    a = a_eff * alpha_scale
 
     patch = canvas[by0:by1, bx0:bx1]
     dst = patch[mask]
@@ -514,18 +598,49 @@ def draw_curved_stroke(canvas, x0, y0, x1, y1, sag_px, hw_px, brush_mask, col0, 
         uk = u_m[:, None]
         col = col0[None, :] * (1.0 - uk) + col1[None, :] * uk
     else:
-        col = col0[None, :]
+        col = np.broadcast_to(col0[None, :], (len(u_m), 3)).copy()
 
+    # 2) Bristle value modulation + directional impasto bristle-ridge lighting + paper tooth micro-granulation
+    vm_total = None
     if val_mod_tex is not None and val_strength > 1e-4:
         vm = _sample_bilinear(val_mod_tex, u_m, v_m) * float(val_strength)
-        col = np.clip(col * (1.0 + vm[:, None]), 0.035, 0.96)
+        vm_total = vm
+        if ir > 1e-4:
+            # Cross-ridge slope dotted with upper-left Swedish summer sunlight (-0.65, -0.76)
+            light_dot = nx * (-0.65) + ny * (-0.76)
+            if abs(light_dot) > 0.04:
+                vm_p = _sample_bilinear(val_mod_tex, u_m, np.clip(v_m + 0.018, 0.0, 1.0))
+                vm_n = _sample_bilinear(val_mod_tex, u_m, np.clip(v_m - 0.018, 0.0, 1.0))
+                ridge_lit = (vm_p - vm_n) * (light_dot * ir * 0.42)
+                vm_total = vm_total + ridge_lit
+    if p_m is not None and ct > 1e-4:
+        gran = p_m * (0.032 * ct)
+        vm_total = gran if vm_total is None else (vm_total + gran)
+
+    if vm_total is not None:
+        col = pal.apply_painterly_temp_shift(col, vm_total, temp_strength=ts, min_val=0.035, max_val=0.96)
+
+    # 3) Capillary rim pigment pooling along drying stroke boundary & bristle splits
+    if cr > 1e-4:
+        rim_w = np.clip(1.0 - np.abs(a_raw - 0.44) / 0.36, 0.0, 1.0) * (a_raw > 0.08)
+        if np.any(rim_w > 0.02):
+            col = pal.capillary_rim_darken(col, rim_w * (cr * 0.65), temp_strength=ts)
+
+    # 4) Controlled wet-on-wet pigment pickup (harmonizes overlapping washes without muddying complementary edges!)
+    if wm > 1e-4:
+        diff_sq = np.sum((col - dst) ** 2, axis=1)
+        sim = np.exp(-3.2 * diff_sq)
+        pickup = np.clip(wm * sim * (0.38 + 0.62 * u_m) * (1.0 - 0.42 * a_eff), 0.0, 0.42)
+        col = col + (dst - col) * pickup[:, None]
 
     patch[mask] = dst + (col - dst) * a[:, None]
 
 
 def draw_stamp(canvas, cx, cy, rx, ry, angle_rad, alpha_tex, col_base, edge_tex=None, col_edge=None,
-               alpha_scale=1.0, val_tex=None, val_strength=0.0):
-    """Fast rotated elliptical stamp with BILINEAR sampling & tactile pigment/paper modulation (Item 12!)."""
+               alpha_scale=1.0, val_tex=None, val_strength=0.0,
+               canvas_tooth=None, capillary_rim=None, temp_shift=None, paper_state=None):
+    """Fast rotated elliptical stamp with BILINEAR sampling, canvas-anchored paper tooth,
+    capillary pigment pooling, and painterly warm/cool modulation (Item 12 + Track 1!)."""
     H, W, _ = canvas.shape
     rmax = max(rx, ry) + 1.5
     if rmax < 1.3 or alpha_scale < 0.02:
@@ -547,9 +662,25 @@ def draw_stamp(canvas, cx, cy, rx, ry, angle_rad, alpha_tex, col_base, edge_tex=
     if not mask.any():
         return
 
+    cfg = _ACTIVE_PAINT_CFG
+    ct = cfg["canvas_tooth"] if canvas_tooth is None else float(canvas_tooth)
+    cr = cfg["capillary_rim"] if capillary_rim is None else float(capillary_rim)
+    ts = cfg["temp_shift"] if temp_shift is None else float(temp_shift)
+    ps = cfg["paper_state"] if paper_state is None else int(paper_state)
+
     uf = 0.5 * lx[mask] + 0.5
     vf = 0.5 * ly[mask] + 0.5
-    a = _sample_bilinear(alpha_tex, uf, vf) * alpha_scale
+    a_raw = _sample_bilinear(alpha_tex, uf, vf)
+
+    p_m = None
+    if ct > 1e-4:
+        paper = get_paper_texture(H, W, state=ps)
+        p_m = paper[by0:by1, bx0:bx1][mask]
+        dry_zone = 4.0 * a_raw * (1.0 - a_raw)
+        a_eff = np.clip(a_raw + ct * dry_zone * p_m * 0.58, 0.0, 1.0)
+    else:
+        a_eff = a_raw
+    a = a_eff * alpha_scale
 
     if edge_tex is not None and col_edge is not None:
         e = _sample_bilinear(edge_tex, uf, vf)[:, None]
@@ -557,14 +688,63 @@ def draw_stamp(canvas, cx, cy, rx, ry, angle_rad, alpha_tex, col_base, edge_tex=
     else:
         col = np.broadcast_to(col_base[None, :], (len(uf), 3)).copy()
 
+    vm_total = None
     if val_tex is not None and val_strength > 1e-4:
-        vm = _sample_bilinear(val_tex, uf, vf) * float(val_strength)
-        # Apply subtle organic warm/cool pigment modulation (keeps matte watercolor look, NEVER pure white/black!)
-        col = np.clip(col * (1.0 + vm[:, None]), 0.04, 0.95)
+        vm_total = _sample_bilinear(val_tex, uf, vf) * float(val_strength)
+    if p_m is not None and ct > 1e-4:
+        gran = p_m * (0.028 * ct)
+        vm_total = gran if vm_total is None else (vm_total + gran)
+
+    if vm_total is not None:
+        col = pal.apply_painterly_temp_shift(col, vm_total, temp_strength=ts, min_val=0.04, max_val=0.95)
+
+    # Subtle capillary rim pooling when stamp has no explicit external edge_tex (or softly reinforces it)
+    if cr > 1e-4:
+        rim_scale = 0.32 if (edge_tex is not None and col_edge is not None) else 0.58
+        rim_w = np.clip(1.0 - np.abs(a_raw - 0.44) / 0.36, 0.0, 1.0) * (a_raw > 0.08)
+        if np.any(rim_w > 0.02):
+            col = pal.capillary_rim_darken(col, rim_w * (cr * rim_scale), temp_strength=ts)
 
     patch = canvas[by0:by1, bx0:bx1]
     dst = patch[mask]
     patch[mask] = dst + (col - dst) * a[:, None]
+
+
+def draw_painterly_wildflower(canvas, cx, cy, rx, ry, angle_rad, brushes, fi,
+                              col_petal, col_core, alpha_scale=0.92, col_shadow=None):
+    """Track 1: Paint an organic, asymmetric wildflower gouache dab cluster grounded into surrounding grass
+    with a subtle stem/nestle shadow dab, cupped warm/cool petal shading, and off-center warm pollen core.
+    Falls back cleanly to legacy stamp when tactile paint is disabled.
+    """
+    flw_p = brushes["flower_petal"]
+    flw_c = brushes["flower_core"]
+    flw_v = brushes.get("flower_val")
+    idx = int(fi) % len(flw_p)
+    cfg = _ACTIVE_PAINT_CFG
+
+    if not cfg["enabled"]:
+        draw_stamp(canvas, cx, cy, rx, ry, angle_rad, flw_p[idx], col_petal, alpha_scale=alpha_scale)
+        draw_stamp(canvas, cx, cy, rx, ry, angle_rad, flw_c[idx], col_core, alpha_scale=min(0.95, alpha_scale * 1.02))
+        return
+
+    # 1) Subtle grounded nestle shadow & short grass-stem tuck beneath bloom (anchors flower into meadow!)
+    sh_c = col_shadow if col_shadow is not None else (pal.GRASS_DARK * 0.72 + pal.MOON_BLUE * 0.22).astype(np.float32)
+    draw_stamp(
+        canvas, cx + 0.16 * rx, cy + 0.24 * ry, rx * 0.88, ry * 0.76, angle_rad + 0.2,
+        flw_p[idx], sh_c, alpha_scale=0.28 * alpha_scale, capillary_rim=0.0,
+    )
+    # 2) Organic asymmetric gouache petal cluster with warm/cool concave shading & canvas-tooth edges
+    v_tex = flw_v[idx] if flw_v is not None else None
+    draw_stamp(
+        canvas, cx, cy, rx, ry, angle_rad, flw_p[idx], col_petal,
+        alpha_scale=alpha_scale, val_tex=v_tex, val_strength=0.14,
+    )
+    # 3) Warm slightly-offset ochre-cream pollen core dab
+    draw_stamp(
+        canvas, cx - 0.04 * rx, cy - 0.03 * ry, rx * 0.92, ry * 0.90, angle_rad,
+        flw_c[idx], col_core, alpha_scale=min(0.96, alpha_scale * 1.04),
+        val_tex=v_tex, val_strength=0.08,
+    )
 
 
 def build_sky_background(H, W, cam_R, focal_mm, sensor_w_mm, sky):
@@ -2023,8 +2203,11 @@ def _draw_opening_b_corridor_grass_and_flowers(canvas, cam_pos, cam_R, focal_mm,
         rad_f = float(np.clip(float(f_sz[idx]) * f_px / max(z_v, 1.90), 5.0, 18.0))
         bi = int(idx) % len(flw_p)
         rot_f = float(f_rot[idx])
-        draw_stamp(canvas, x_v, y_v, rad_f * 1.10, rad_f * 0.78, rot_f, flw_p[bi], flw_w, alpha_scale=0.88 * f_fade)
-        draw_stamp(canvas, x_v, y_v, rad_f * 0.65, rad_f * 0.48, rot_f, flw_c_b[bi], flw_c, alpha_scale=0.86 * f_fade)
+        flw_sh = pal.grass_color_for_sky(pal.GRASS_DARK * 0.72 + pal.MOON_BLUE * 0.20, sky).astype(np.float32)
+        draw_painterly_wildflower(
+            canvas, x_v, y_v, rad_f * 1.10, rad_f * 0.78, rot_f,
+            brushes, bi, flw_w, flw_c, alpha_scale=0.88 * f_fade, col_shadow=flw_sh,
+        )
 
 
 
@@ -2323,6 +2506,10 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
     wind_state = info.get("wind_state", "gale")
     abstraction = float(info.get("abstraction", 0.0))
     cloud_speed = float(info.get("cloud_speed", 1.0))
+
+    # Bind Track 1 tactile paint physics config for this frame (respects params["enable_tactile_paint"])
+    _b_state_init = int(info.get("content_f12", frame_idx)) % 3 if params["enable_breathing"] else 0
+    set_paint_physics_config(params=params, paper_state=_b_state_init)
 
     # ------------------------------------------------------------------
     # PURE-2D WIDE-ANGLE YUASA BG ANIMATION (05-01a, 05-01b, 05-02 strictly on 12fps twos!)
@@ -3052,10 +3239,11 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                 ang_f = float(anchors["rand_angle"][idx]) * 3.14159
                 ry_f = rad_px * (0.78 + 0.22 * (((anc_id * 1664525) & 0xFF) / 255.0))
                 if not (has_char and char_mask[int(np.clip(round(y0), 0, H - 1)), int(np.clip(round(x0), 0, W - 1))]):
-                    draw_stamp(canvas, x0, y0, rad_px, ry_f, ang_f,
-                               brushes["flower_petal"][fi], fw, alpha_scale=0.94 * vis_a)
-                    draw_stamp(canvas, x0, y0, rad_px, ry_f, ang_f,
-                               brushes["flower_core"][fi], fc, alpha_scale=0.95 * vis_a)
+                    flw_sh = pal.grass_color_for_sky(pal.GRASS_DARK * 0.72 + pal.MOON_BLUE * 0.20, sky).astype(np.float32)
+                    draw_painterly_wildflower(
+                        canvas, x0, y0, rad_px, ry_f, ang_f,
+                        brushes, fi, fw, fc, alpha_scale=0.94 * vis_a, col_shadow=flw_sh,
+                    )
                 continue
 
             # Compute stroke width & length in screen pixels per Section 7.5 hierarchy!
