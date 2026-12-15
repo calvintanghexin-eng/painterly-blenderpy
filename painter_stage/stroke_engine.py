@@ -10,7 +10,7 @@ import time
 import numpy as np
 from PIL import Image, ImageFilter
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
 sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
 
@@ -78,6 +78,14 @@ DEFAULT_PARAMS = {
 # Precomputed subtle woven paper texture (tileable/screen-sized)
 _PAPER_CACHE = {}
 _MOTION_PROFILE_CACHE = {}
+
+
+def reciprocating_boil_state(step_idx: int) -> int:
+    """True 3-state reciprocating micro-boil cycle: 0 -> 1 -> 2 -> 1 -> 0 -> ...
+    Eliminates the sawtooth 2 -> 0 snap on static and frozen holds while staying
+    strictly anchored to world/object space (docs/self_review_protocol.md Section 2.1).
+    """
+    return (0, 1, 2, 1)[int(step_idx) % 4]
 
 
 def get_paper_texture(H, W, state=0):
@@ -2058,7 +2066,7 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
         xs, ys = pos[m0_broad, 0], pos[m0_broad, 1]
         hh = h[m0_broad]
         dx_b, dy_b = dxy[m0_broad, 0].copy(), dxy[m0_broad, 1].copy()
-        _, _, bw, _ = tm.grass_wave_at(xs, ys, frame_idx, wind_state)
+        _, _, bw, _ = tm.wind_gust_layer_at(xs, ys, frame_idx, wind_state, layer="bg")
         is_l3 = (lod_arr[m0_broad] == 3)
         if np.any(is_l3):
             if wind_state in ("gale", "aftermath"):
@@ -2103,7 +2111,18 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
 
         bb = bend[m0]
         is_med = (lod_arr[m0] == 1)
-        be, bn, bw, up_sc = tm.grass_wave_at(xs, ys, frame_idx, wind_state, lag_sec=w_lag[m0], stiff=w_stiff[m0])
+        # Depth-layered kinetic wind-field: near fine grass tips (lod=0) lead with whip sensitivity,
+        # midground meadow tufts (lod=1) carry primary wave with subtle overlapping-action lag!
+        be_fg, bn_fg, bw_fg, up_fg = tm.wind_gust_layer_at(
+            xs, ys, frame_idx, wind_state, layer="fg", lag_sec=w_lag[m0], stiff=w_stiff[m0]
+        )
+        be_md, bn_md, bw_md, up_md = tm.wind_gust_layer_at(
+            xs, ys, frame_idx, wind_state, layer="mid", lag_sec=w_lag[m0], stiff=w_stiff[m0]
+        )
+        be = np.where(is_med, be_md, be_fg)
+        bn = np.where(is_med, bn_md, bn_fg)
+        bw = np.where(is_med, bw_md, bw_fg)
+        up_sc = np.where(is_med, up_md, up_fg)
 
         fan_x = dxy[m0, 0] * 0.20 * hh
         fan_y = dxy[m0, 1] * 0.20 * hh
@@ -2176,12 +2195,16 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
         _, _, bw_f, _ = tm.grass_wave_at(pos[m2, 0], pos[m2, 1], frame_idx, wind_state)
         bright_wave[m2] = bw_f.astype(np.float32)
 
-    # 4. Wildflowers (type=3): sway gently with grass wind!
+    # 4. Wildflowers (type=3): flower heads lag stems with organic follow-through & gentle vertical nod!
     m3 = (typ == 3)
     if np.any(m3):
-        be, bn, _, _ = tm.grass_wave_at(pos[m3, 0], pos[m3, 1], frame_idx, wind_state, lag_sec=w_lag[m3], stiff=w_stiff[m3])
-        p_root[m3, 0] = pos[m3, 0] + be * 0.36
-        p_root[m3, 1] = pos[m3, 1] + bn * 0.36
+        he, hn, nod_z, _ = tm.secondary_follow_through_at(
+            pos[m3, 0], pos[m3, 1], frame_idx, wind_state,
+            lag_sec=w_lag[m3], stiff=w_stiff[m3], head_lag_sec=0.14, overshoot=0.22,
+        )
+        p_root[m3, 0] = pos[m3, 0] + he * 0.36
+        p_root[m3, 1] = pos[m3, 1] + hn * 0.36
+        p_root[m3, 2] = pos[m3, 2] + nod_z
         p_tip[m3] = p_root[m3] + np.array([0.0, 0.0, 0.05])
 
     # 5. Lone tree trunk (type=4): vertical brush strokes
@@ -2544,9 +2567,10 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
         is_old_ring_4b = ((typ == 0) & (anchors["aux"] > 2.25) & (anchors["aux"] < 2.75)) | clip_up
         vis = vis & (~is_old_ring_4b)
 
-    # Breathing state strictly locked to 12fps twos content cycle!
-    b_state = (int(info.get("content_f12", frame_idx)) // 2) % 3
-    b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
+    # Breathing state strictly locked to 12fps twos content cycle with true 3-state reciprocating ping-pong (0->1->2->1->0)
+    # and subtle +-1px world/object-anchored displacement cap!
+    b_state = reciprocating_boil_state(int(info.get("content_f12", frame_idx)) // 2)
+    b_pos_px = min(params["breath_pos_frac"] * H, 1.25 * (float(H) / 720.0)) if params["enable_breathing"] else 0.0
     b_ang_rad = math.radians(params["breath_angle_deg"]) if params["enable_breathing"] else 0.0
 
     vis_idx = np.where(vis)[0]
@@ -3696,8 +3720,8 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     ux_b, uy_b = -dvx / (vel_px + 1e-5), -dvy / (vel_px + 1e-5)
                     ang_s = math.atan2(uy_b, ux_b)
                     v_boost_s = float(fl.get("vel_boost", 1.0))
-                    rx_s = float(np.clip(rad_px * (0.42 + 0.64 * v_boost_s) + vel_px * 0.05, rad_px * 0.44, rad_px * 1.24))
-                    ry_s = rad_px * 0.60
+                    rx_s = float(np.clip(rad_px * (0.42 + 0.64 * v_boost_s) + vel_px * 0.05, rad_px * 0.44, min(rad_px * 1.24, rad_px * p_max_diam * 0.62)))
+                    ry_s = rad_px * 0.64
                     cx_s = fx + 0.66 * rx_s * ux_b
                     cy_s = fy + 0.66 * rx_s * uy_b
                     tail_col = (0.82 * c_b + 0.18 * c_r).astype(np.float32)

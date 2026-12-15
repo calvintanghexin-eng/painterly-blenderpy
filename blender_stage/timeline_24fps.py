@@ -476,6 +476,56 @@ def audit_24fps_constraints(cut_overrides=None):
     }
 
 
+def audit_case_25_continuity(cut_overrides=None):
+    """Verify Case 25 (docs/case_25_no_abrupt_braking_draft.md):
+      1. Fast moving shots carry kinetic momentum right into beat-locked cuts (end speed >= 0.70 * mid speed,
+         ZERO mid-shot abrupt braking before hard cuts).
+      2. Static shots following a moving cut land with crisp 0.0 velocity on frame 1.
+    """
+    ov = cut_overrides or {}
+    checks = {}
+
+    def _pose_speed(f_a, f_b):
+        pa = get_camera_pose_24(f_a, ov)
+        pb = get_camera_pose_24(f_b, ov)
+        dp = float(np.linalg.norm(pb["pos"] - pa["pos"]))
+        tr = float(np.clip((np.trace(pa["R"].T @ pb["R"]) - 1.0) * 0.5, -1.0, 1.0))
+        dang = math.degrees(math.acos(tr))
+        return dp, dang
+
+    # 1) Moving shots carrying momentum into cuts:
+    #    - 05-01b (f24=22..65, content on 2s -> unique frames step by 2): pos velocity must not brake before f=64!
+    dp_1b_mid, _ = _pose_speed(40, 42)
+    dp_1b_end, _ = _pose_speed(62, 64)
+    checks["05-01b_momentum_ratio"] = round(dp_1b_end / max(dp_1b_mid, 1e-6), 3)
+
+    #    - 05-04a (f24=178..275, on 1s): constant vertical ascent into Beat 25 cut
+    dp_4a_mid, _ = _pose_speed(220, 221)
+    dp_4a_end, _ = _pose_speed(274, 275)
+    checks["05-04a_momentum_ratio"] = round(dp_4a_end / max(dp_4a_mid, 1e-6), 3)
+
+    #    - 05-06a (f24=532..647, on 1s): constant pitch tilt into Beat 58.5 cut (Candidate A default)
+    _, da_6a_mid = _pose_speed(590, 591)
+    _, da_6a_end = _pose_speed(646, 647)
+    checks["05-06a_momentum_ratio"] = round(da_6a_end / max(da_6a_mid, 1e-6), 3)
+
+    # 2) Crisp stillness on frame 1 of static shots following dynamic cuts:
+    still_cuts = [("05-01c", 66), ("05-03a", 132), ("05-03b", 156), ("05-04b", 276), ("05-06e", 664)]
+    still_ok = {}
+    for sid, fs in still_cuts:
+        dp0, da0 = _pose_speed(fs, fs + 1)
+        still_ok[sid] = (dp0 < 1e-6 and da0 < 1e-3)
+    checks["static_frame1_still"] = still_ok
+    checks["ok"] = bool(
+        checks["05-01b_momentum_ratio"] >= 0.85
+        and checks["05-04a_momentum_ratio"] >= 0.90
+        and checks["05-06a_momentum_ratio"] >= 0.90
+        and all(still_ok.values())
+    )
+    return checks
+
+
 if __name__ == "__main__":
     import pprint
     pprint.pprint(audit_24fps_constraints())
+    pprint.pprint(audit_case_25_continuity())

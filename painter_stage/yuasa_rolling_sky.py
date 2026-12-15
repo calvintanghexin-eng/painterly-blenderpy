@@ -272,7 +272,11 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
     c_deep, c_mid, c_lit, c_sun = P["g_deep"], P["g_mid"], P["g_lit"], P["g_sun"]
     t_phys = float(draw_idx) / 12.0
     # Whip inertia bends tips gently along trailing spin direction during fast launch, relaxing gracefully as spin slows!
+    # Evaluate 1-sheet lagged omega_rel for overlapping-action tip follow-through!
+    _, _, omega_prev, _, _ = _get_rolling_sky_dynamics(max(0, draw_idx - 1), s=s)
     whip_bend = 0.14 * float(np.clip(omega_rel - 0.30, 0.0, 1.85))
+    whip_bend_lag = 0.15 * float(np.clip(omega_prev - 0.25, 0.0, 1.90))
+    layer_lags = (0.00, 0.08, 0.16)  # back roots lead -> mid blades -> backlit tips trail organically!
 
     # 12 dense organic meadow clumps seamlessly encircling the hollow rim with natural undulating sky contour
     # (denser lush hills + gentle sunlit dips — every corner, side, top & bottom edge has rich rotating meadow grass!)
@@ -319,10 +323,11 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                 if r_root <= r_tip + 90.0 * s:
                     r_root = r_tip + float(rng_c.uniform(115.0, 220.0)) * s
 
+                t_l = t_phys - layer_lags[layer_idx]
                 gale = (
-                    0.55 * math.sin(4.0 * t_phys - tuft_phase + 0.25 * ci)
-                    + 0.30 * math.cos(6.4 * t_phys - 1.2 * tuft_phase + 0.45 * bi)
-                    + 0.15 * math.sin(2.4 * t_phys + 0.75 * ci)
+                    0.55 * math.sin(4.0 * t_l - tuft_phase + 0.25 * ci)
+                    + 0.30 * math.cos(6.4 * t_l - 1.2 * tuft_phase + 0.45 * bi)
+                    + 0.15 * math.sin(2.4 * t_l + 0.75 * ci)
                 )
 
                 xr = cx + r_root * math.cos(th_w)
@@ -330,7 +335,9 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
 
                 # Cohesive radial fan (gentle +-10 deg natural cluster fan + unified spin/breeze sweep -> ZERO 90-deg sticks!)
                 fan_ang = u_b * 0.22 + float(rng_c.uniform(-0.09, 0.09))
-                tip_sweep = sway_dir * float(rng_c.uniform(0.08, 0.22)) + whip_bend + 0.065 * gale
+                # Outer backlit tips blend 1-sheet lagged whip_bend_lag for organic overlapping follow-through!
+                eff_whip = whip_bend if layer_idx == 0 else (0.55 * whip_bend + 0.45 * whip_bend_lag)
+                tip_sweep = sway_dir * float(rng_c.uniform(0.08, 0.22)) + eff_whip + 0.065 * gale
                 th_tip = th_w + fan_ang + tip_sweep
                 xt = cx + r_tip * math.cos(th_tip)
                 yt = cy + r_tip * math.sin(th_tip)
@@ -345,7 +352,7 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
 
                 # DIRECT supple Bezier sag -> unmistakable organic curved summer grass (NOT straight chords!)
                 sag_sign = 1.0 if (sway_dir >= 0.0) else -1.0
-                sag_px = sag_sign * L_bl * float(rng_c.uniform(0.11, 0.24)) * (1.0 + 0.35 * whip_bend + 0.18 * gale)
+                sag_px = sag_sign * L_bl * float(rng_c.uniform(0.11, 0.24)) * (1.0 + 0.36 * whip_bend_lag + 0.18 * gale)
 
                 if layer_idx == 0:
                     c0, c1 = c_deep, c_mid

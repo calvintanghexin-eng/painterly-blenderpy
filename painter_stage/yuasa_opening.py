@@ -374,19 +374,23 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
 
     # 3) DEEP SHADOW UNDER-TUFT LAYER + SUNLIT MID WAVE + CRISP FLYING SILHOUETTE TIPS BURSTING INTO SKY!
     # Every blade curves cleanly WITH the rushing leftward wind — ZERO perpendicular scratch lines!
+    # Depth-layered gust wavefront phase lag: roots lead -> mid surges -> sunlit tips whip-lag organically!
     tiers = [
-        # (n_clumps, b_per, spd, h_frac, hw_rng, c0, c1, alp, is_fine_tip)
-        (14, 4, 0.52, 0.16, (15.0, 28.0), c_root, c_shd,  0.96, False),  # Deep shaded grass root backing
-        (15, 4, 0.76, 0.21, (12.0, 24.0), c_shd,  c_mid,  0.97, False),  # Rich mid-olive surging wave
-        (14, 4, 1.02, 0.25, ( 8.0, 18.0), c_mid,  c_lit,  0.98, False),  # Sunlit golden-sage wind crest
-        (16, 3, 1.18, 0.29, ( 4.0, 10.5), c_lit,  c_sun,  0.95, True),   # Crisp delicate flying sunlit tips!
+        # (n_clumps, b_per, spd, h_frac, hw_rng, c0, c1, alp, is_fine_tip, tier_lag)
+        (14, 4, 0.52, 0.16, (15.0, 28.0), c_root, c_shd,  0.96, False, 0.00),  # Deep shaded grass root backing
+        (15, 4, 0.76, 0.21, (12.0, 24.0), c_shd,  c_mid,  0.97, False, 0.14),  # Rich mid-olive surging wave
+        (14, 4, 1.02, 0.25, ( 8.0, 18.0), c_mid,  c_lit,  0.98, False, 0.28),  # Sunlit golden-sage wind crest
+        (16, 3, 1.18, 0.29, ( 4.0, 10.5), c_lit,  c_sun,  0.95, True,  0.42),  # Crisp delicate flying sunlit tips!
     ]
-    for ti, (n_cl, b_per, spd, h_fr, hw_rng, c0, c1, alp, is_fine) in enumerate(tiers):
+    for ti, (n_cl, b_per, spd, h_fr, hw_rng, c0, c1, alp, is_fine, tier_lag) in enumerate(tiers):
         rng_t = np.random.default_rng(81200 + ti * 317)
+        s_g_tier = max(0.0, s_g - tier_lag)
         for ci in range(n_cl):
             s_cl = float(rng_t.uniform(0.0, 3.8))
             cl_height = float(rng_t.uniform(0.60, 1.48))
-            cl_lean = float(rng_t.uniform(1.45, 2.45)) * (0.90 + 0.28 * dive_acc)
+            # Traveling gust envelope modulates whip lean across the meadow wave
+            gust_wave = 0.5 + 0.5 * math.sin(s_cl * 2.1 + s_g_tier * 1.15 - 0.55 * ti)
+            cl_lean = float(rng_t.uniform(1.45, 2.45)) * (0.86 + 0.26 * dive_acc + 0.12 * gust_wave)
             nx_cl = ((s_cl - spd * s_g) % 3.8) - 1.60
             if nx_cl < -1.45 or nx_cl > 1.65:
                 continue

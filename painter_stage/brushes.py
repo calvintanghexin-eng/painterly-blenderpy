@@ -12,7 +12,7 @@ import math
 import numpy as np
 from PIL import Image
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BRUSH_CACHE = os.path.join(ROOT, "painter_stage", "brushes_cache")
 
 
