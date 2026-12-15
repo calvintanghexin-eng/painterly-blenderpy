@@ -91,10 +91,54 @@ def test_world_stroke_endpoints_with_anchors():
     assert np.all((bw >= -1.01) & (bw <= 1.01))
 
 
+def test_petal_tumble_foreshortening_bounds():
+    """Verify 3D aerodynamic petal tumble foreshortening stays in [0.40, 0.88] (never hair-thin) and varies smoothly."""
+    # Direct analytical helper check across a full period
+    vals = [wf.eval_petal_tumble_scale(0.3, 2.5, t) for t in np.linspace(0.0, 4.0, 120)]
+    assert min(vals) >= 0.40 - 1e-6
+    assert max(vals) <= 0.88 + 1e-6
+    assert (max(vals) - min(vals)) >= 0.45
+
+    # Live floater tracks in 05-05a and 05-06a
+    for f_start, f_end in [(430, 515), (550, 646)]:
+        per_petal = {}
+        for f24 in range(f_start, f_end, 2):
+            info = t24.get_shot_info_24(f24)
+            for fl in wf.get_floaters_for_info_24(info):
+                if fl["kind"] == "petal":
+                    ts = float(fl["tumble_scale"])
+                    assert 0.40 - 1e-6 <= ts <= 0.88 + 1e-6, f"Petal tumble_scale out of bounds: {ts}"
+                    per_petal.setdefault(fl["id"], []).append(ts)
+        assert len(per_petal) >= 4
+        max_span = max(max(v) - min(v) for v in per_petal.values() if len(v) >= 6)
+        assert max_span >= 0.25, f"Petals failed to tumble visibly (max_span={max_span:.3f})"
+
+
+def test_05_01b_foreground_kinetic_texture_contrast():
+    """Verify 05-01b lower foreground plane has rich kinetic grass tuft & wildflower texture contrast and 0 forbidden colors."""
+    from yuasa_opening import render_yuasa_opening_canvas
+
+    br = brushes.build_or_load_brush_library()
+    sky1 = pal.get_sky(1)
+    for f24 in (26, 64):
+        canv = render_yuasa_opening_canvas(640, 360, sky1, br, "05-01b", f24, se.draw_curved_stroke, se.draw_stamp)
+        fg_band = canv[int(0.60 * 360):, :, :]
+        luma = 0.2126 * fg_band[..., 0] + 0.7152 * fg_band[..., 1] + 0.0722 * fg_band[..., 2]
+        grad_x = np.abs(np.diff(luma, axis=1))
+        grad_y = np.abs(np.diff(luma, axis=0))
+        luma_std = float(np.std(luma))
+        grad_p90 = float(np.percentile(grad_x, 90) + np.percentile(grad_y, 90))
+        assert luma_std >= 0.045, f"05-01b f={f24} foreground too flat (luma_std={luma_std:.4f})"
+        assert grad_p90 >= 0.015, f"05-01b f={f24} foreground lacks kinetic brush edge energy (grad_p90={grad_p90:.4f})"
+        aud = pal.check_forbidden_colors(canv)
+        assert aud["ok"] is True, f"05-01b f={f24} forbidden color audit failed: {aud}"
+
+
 def test_rendered_keyframes_zero_forbidden_colors(tmp_path):
-    """Render lightweight keyframes across opening, rolling sky, and night upward grass and assert 0 forbidden colors."""
+    """Render lightweight keyframes across opening, rolling sky, night upward grass, and night finale and assert 0 forbidden colors."""
     rep = md.run_all_diagnostics(out_dir=str(tmp_path), render_visuals=True)
     assert rep["visual_proofs"] is not None
     assert rep["visual_proofs"]["all_colors_ok"] is True, f"Forbidden colors detected: {rep['visual_proofs']['color_audits']}"
+    assert len(rep["visual_proofs"]["artifacts"]) == 5
     for art in rep["visual_proofs"]["artifacts"]:
         assert os.path.exists(art) and os.path.getsize(art) > 10_000

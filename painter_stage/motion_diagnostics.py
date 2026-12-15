@@ -308,8 +308,8 @@ def _render_diagnostic_charts(wind_res, part_res, out_png):
     panels = [
         (20, 20, 620, 345, "1. Wind Gust Wavefront & Depth-Layered Phase Lag (Gale)"),
         (660, 20, 1260, 345, "2. Section 2A Visible Particle Population Curves"),
-        (20, 375, 620, 700, "3. 05-05a Birth (Green) / Exit (Blue) Screen Distribution"),
-        (660, 375, 1260, 700, "4. 05-06a Birth (Green) / Exit (Blue) Screen Distribution"),
+        (20, 375, 620, 700, "3. 05-05a Mid-Shot Birth (Grn) / Exit (Blu) vs f_start/f_end (Grey)"),
+        (660, 375, 1260, 700, "4. 05-06a Mid-Shot Birth (Grn) / Exit (Blu) vs f_start/f_end (Grey)"),
     ]
     for x0, y0, x1, y1, title in panels:
         d.rectangle([x0, y0, x1, y1], fill=(32, 37, 48), outline=(72, 82, 98), width=2)
@@ -349,24 +349,142 @@ def _render_diagnostic_charts(wind_res, part_res, out_png):
         lbl = f"{sname} (max d={sdata['max_delta_count']}, d/D={sdata['max_disp_over_diam']})"
         d.text((px0 + 10, py0 + 6 + k_idx * 18), lbl, fill=p_cols[sname])
 
-    # Panels 3 & 4: Birth / Exit spatial scatter
+    # Panels 3 & 4: Birth / Exit spatial scatter (distinguish mid-shot vs f_start/f_end!)
     for idx_p, (sname, (bx0, by0, bx1, by1)) in enumerate([
         ("05-05a", (50, 410, 590, 680)),
         ("05-06a", (690, 410, 1230, 680)),
     ]):
         d.rectangle([bx0, by0, bx1, by1], outline=(90, 100, 118))
         sdata = part_res["shots"][sname]
-        for x, y, _ in sdata["birth_pts"]:
+        # Draw already-present at f_start / still-visible at f_end first in muted grey
+        for x, y, at_start in sdata["birth_pts"]:
+            if not at_start:
+                continue
             sx = bx0 + (bx1 - bx0) * float(np.clip(x / 1280.0, 0.0, 1.0))
             sy = by0 + (by1 - by0) * float(np.clip(y / 720.0, 0.0, 1.0))
-            d.ellipse([sx - 3, sy - 3, sx + 3, sy + 3], fill=(156, 200, 96))
-        for x, y, _ in sdata["exit_pts"]:
+            d.ellipse([sx - 3, sy - 3, sx + 3, sy + 3], fill=(122, 130, 142))
+        for x, y, at_end in sdata["exit_pts"]:
+            if not at_end:
+                continue
             sx = bx0 + (bx1 - bx0) * float(np.clip(x / 1280.0, 0.0, 1.0))
             sy = by0 + (by1 - by0) * float(np.clip(y / 720.0, 0.0, 1.0))
-            d.ellipse([sx - 3, sy - 3, sx + 3, sy + 3], outline=(104, 148, 238), width=2)
-        d.text((bx0 + 8, by0 + 6), f"mid_sky_births={sdata['mid_sky_births']} mid_air_deaths={sdata['mid_air_deaths']}", fill=(230, 230, 220))
+            d.ellipse([sx - 3, sy - 3, sx + 3, sy + 3], outline=(112, 120, 134), width=1)
+        # Draw mid-shot births (bright green) and mid-shot exits (bright blue) on top
+        n_mid_b = 0
+        n_mid_e = 0
+        for x, y, at_start in sdata["birth_pts"]:
+            if at_start:
+                continue
+            n_mid_b += 1
+            sx = bx0 + (bx1 - bx0) * float(np.clip(x / 1280.0, 0.0, 1.0))
+            sy = by0 + (by1 - by0) * float(np.clip(y / 720.0, 0.0, 1.0))
+            d.ellipse([sx - 3.5, sy - 3.5, sx + 3.5, sy + 3.5], fill=(150, 214, 92))
+        for x, y, at_end in sdata["exit_pts"]:
+            if at_end:
+                continue
+            n_mid_e += 1
+            sx = bx0 + (bx1 - bx0) * float(np.clip(x / 1280.0, 0.0, 1.0))
+            sy = by0 + (by1 - by0) * float(np.clip(y / 720.0, 0.0, 1.0))
+            d.ellipse([sx - 3.5, sy - 3.5, sx + 3.5, sy + 3.5], outline=(104, 162, 246), width=2)
+        d.text(
+            (bx0 + 8, by0 + 6),
+            f"mid_sky_births={sdata['mid_sky_births']} mid_air_deaths={sdata['mid_air_deaths']} (mid B={n_mid_b}, E={n_mid_e})",
+            fill=(230, 230, 220),
+        )
 
     img.save(out_png)
+
+
+def _draw_proof_floaters(canv, fls, cam, sky, brushes, W, H, shot, b_state=0):
+    """Draw floaters in lightweight proof strips using the same 3D petal tumble foreshortening
+    and velocity-aligned matte-cobalt dry-brush drag as stroke_engine.py."""
+    s = float(H) / 720.0
+    broad_b = brushes.get("broad_drag", brushes["flat"])
+    broad_v = brushes.get("broad_drag_val")
+    ink_vars = brushes.get("ink_var")
+    pet_vars = brushes.get("petal_var")
+    pet_tint_k = (0.22 if shot == "F6" else 0.10) * float(sky["ambient_mix"])
+    pet_col = (pal.FLOWER_WHITE * (1.0 - pet_tint_k) + sky["cloud_light"] * pet_tint_k).astype(np.float32)
+    pet_shad = (pal.FLOWER_CORE * (1.0 - 0.14 * float(sky["ambient_mix"])) + sky["cloud_dark"] * (0.14 * float(sky["ambient_mix"]))).astype(np.float32)
+    b_pos_px = min(1.25 * s, 0.9 * s)
+
+    recs = []
+    for fl in fls:
+        pr = _project_pt(fl["pos_curr"], cam, W=W, H=H)
+        if pr is None:
+            continue
+        sx, sy, z, f_px = pr
+        if sx < -0.2 * W or sx > 1.2 * W or sy < -0.2 * H or sy > 1.2 * H:
+            continue
+        pr_p = _project_pt(fl["pos_prev"], cam, W=W, H=H)
+        dvx = (sx - pr_p[0]) if pr_p is not None else 0.0
+        dvy = (sy - pr_p[1]) if pr_p is not None else 0.0
+        vboost = float(fl.get("vel_boost", 1.0))
+        recs.append((z, fl, sx, sy, dvx * vboost, dvy * vboost, f_px))
+
+    recs.sort(key=lambda r: (1 if r[1]["kind"] == "petal" else 0, -r[0]))
+    for z, fl, sx, sy, dvx, dvy, f_px in recs:
+        fid_h = int(fl["id"])
+        rng_fl = np.random.default_rng(fid_h + b_state * 997)
+        sx += float(rng_fl.uniform(-1.0, 1.0)) * b_pos_px * 1.15
+        sy += float(rng_fl.uniform(-1.0, 1.0)) * b_pos_px * 1.15
+        rad = float(fl["size_m"]) * f_px / max(z, 0.08)
+        if shot == "F6" and fl["kind"] == "ink":
+            rad = float(np.clip(rad * 1.18, 7.6 * s, 0.052 * H))
+        elif shot == "F6" and fl["kind"] == "petal":
+            rad = float(np.clip(rad, 6.5 * s, 0.036 * H))
+        else:
+            rad = float(np.clip(rad * (1.25 if fl["kind"] == "ink" else 1.0), 2.5 * s, 0.050 * H))
+        bi = int(fl["brush_id"]) % 10
+        vel_px = math.hypot(dvx, dvy)
+        if fl["kind"] == "ink":
+            c_b = pal.INK_NIGHT_CORE.astype(np.float32)
+            c_r = pal.INK_NIGHT_RIM.astype(np.float32)
+            if vel_px > 0.35 * s:
+                ux_b, uy_b = -dvx / (vel_px + 1e-5), -dvy / (vel_px + 1e-5)
+                ang_s = math.atan2(uy_b, ux_b)
+                v_boost_s = float(fl.get("vel_boost", 1.0))
+                if shot == "F6":
+                    rx_s = float(np.clip(rad * (0.42 + 0.64 * v_boost_s) + vel_px * 0.05, rad * 0.44, rad * 1.24))
+                    ry_s = rad * 0.64
+                    alp_t = float(np.clip(0.40 + 0.28 * v_boost_s, 0.34, 0.68))
+                    off_k = 0.66
+                else:
+                    rx_s = float(np.clip(rad * (0.48 + 0.045 * vel_px / max(s, 1e-4)), rad * 0.48, rad * 1.06))
+                    ry_s = rad * 0.68
+                    alp_t = 0.44
+                    off_k = 0.56
+                tail_col = (0.80 * c_b + 0.20 * c_r).astype(np.float32)
+                se.draw_stamp(
+                    canv, sx + off_k * rx_s * ux_b, sy + off_k * rx_s * uy_b, rx_s, ry_s, ang_s,
+                    broad_b[bi], tail_col, edge_tex=None, col_edge=None, alpha_scale=alp_t,
+                    val_tex=(broad_v[bi] if broad_v is not None else None), val_strength=0.24,
+                )
+                i_rng = np.random.default_rng(fid_h * 19 + 3)
+                asp_vel = float(np.clip(1.06 + 0.013 * vel_px / max(s, 1e-4), 1.06, 1.20))
+                ang_h = math.atan2(dvy, dvx) + float(i_rng.uniform(-0.24, 0.24))
+                rx_h, ry_h = rad * asp_vel, rad / math.sqrt(asp_vel)
+            else:
+                rx_h, ry_h, ang_h = rad, rad, fl["rot_rad"]
+            se.draw_stamp(
+                canv, sx, sy, rx_h, ry_h, ang_h, brushes["ink_alpha"][bi], c_b,
+                edge_tex=brushes["ink_edge"][bi], col_edge=c_r, alpha_scale=0.95,
+                val_tex=(ink_vars[bi] if ink_vars is not None else None), val_strength=0.34,
+            )
+        else:
+            p_rng = np.random.default_rng(fid_h * 31 + 7)
+            p_len_mul = float(p_rng.uniform(1.18, 1.85))
+            p_sz_jit = float(p_rng.uniform(0.78, 1.34))
+            tumble_s = float(np.clip(fl.get("tumble_scale", 0.68), 0.40, 0.88))
+            rx_p = rad * p_len_mul * p_sz_jit
+            ry_p = rx_p * tumble_s
+            t_lit = float(np.clip((tumble_s - 0.40) / 0.48, 0.0, 1.0))
+            pet_col_t = (pet_col * (0.90 + 0.10 * t_lit) + pet_shad * (0.10 * (1.0 - t_lit))).astype(np.float32)
+            se.draw_stamp(
+                canv, sx, sy, rx_p, ry_p, fl["rot_rad"], brushes["petal"][bi], pet_col_t,
+                edge_tex=None, col_edge=pet_shad, alpha_scale=0.98,
+                val_tex=(pet_vars[bi] if pet_vars is not None else None), val_strength=0.08,
+            )
 
 
 def render_visual_proofs(out_dir: str, wind_res: dict, part_res: dict, W: int = 640, H: int = 360) -> dict:
@@ -419,27 +537,16 @@ def render_visual_proofs(out_dir: str, wind_res: dict, part_res: dict, W: int = 
     f_up = []
     l_up = []
     for f24, desc in [
-        (460, "05-05a f=460 (White Night + curved floaters)"),
-        (510, "05-05a f=510 (late F5a rising clusters)"),
+        (460, "05-05a f=460 (Anchor 5: rising cobalt + tumbling petals)"),
+        (510, "05-05a f=510 (late F5a rising clusters + dry-brush drag)"),
     ]:
         info = t24.get_shot_info_24(f24)
         cam = t24.get_camera_pose_24(f24)
         sky_f5 = pal.blend_skies(info["sky_a"], info["sky_b"], info["sky_blend"])
         canv = se.build_sky_background(H, W, cam["R"], cam["focal_mm"], cam["sensor_width_mm"], sky_f5)
         fls = wf.get_floaters_for_info_24(info)
-        for fl in fls:
-            pr = _project_pt(fl["pos_curr"], cam, W=W, H=H)
-            if pr is None:
-                continue
-            sx, sy, z, f_px = pr
-            rad = float(np.clip(fl["size_m"] * f_px / max(z, 0.08), 2.5, 0.05 * H))
-            bi = int(fl["brush_id"]) % 10
-            if fl["kind"] == "ink":
-                se.draw_stamp(canv, sx, sy, rad, rad, fl["rot_rad"], brushes["ink_alpha"][bi],
-                              pal.INK_NIGHT_CORE, brushes["ink_edge"][bi], pal.INK_NIGHT_RIM, 0.94)
-            else:
-                se.draw_stamp(canv, sx, sy, rad * 1.15, rad * 0.72, fl["rot_rad"], brushes["petal"][bi],
-                              pal.FLOWER_WHITE, None, None, 0.94)
+        b_st = se.reciprocating_boil_state((f24 // 2) // 2)
+        _draw_proof_floaters(canv, fls, cam, sky_f5, brushes, W, H, "F5", b_state=b_st)
         draw_upward_framing_grass(canv, W, H, sky_f5, brushes, info["content_f12"], "F5",
                                   sample_bilinear_fn=se._sample_bilinear)
         img_u8, aud = _finish_frame(canv, f24)
@@ -449,13 +556,36 @@ def render_visual_proofs(out_dir: str, wind_res: dict, part_res: dict, W: int = 
     p_up = os.path.join(out_dir, "strip_05_05a_floaters_grass.png")
     _make_labeled_strip(f_up, l_up, p_up, cols=2)
 
-    # 4. Quantitative diagnostic chart PNG
+    # 4. Night Finale visual proof strip (05-06a rising cobalt ink dry-brush trails -> 05-06e frozen hold micro-boil)
+    f_night = []
+    l_night = []
+    for f24, desc in [
+        (560, "05-06a f=560 (early tilt-up cobalt dry-brush trails)"),
+        (612, "05-06a f=612 (mid-sky varied-speed blots + tumbling petals)"),
+        (644, "05-06a f=644 (climax rising trails into freeze)"),
+        (676, "05-06e f=676 (frozen hold reciprocating micro-boil)"),
+    ]:
+        info = t24.get_shot_info_24(f24)
+        cam = t24.get_camera_pose_24(f24)
+        sky_f6 = pal.blend_skies(info["sky_a"], info["sky_b"], info["sky_blend"])
+        canv = se.build_sky_background(H, W, cam["R"], cam["focal_mm"], cam["sensor_width_mm"], sky_f6)
+        fls = wf.get_floaters_for_info_24(info)
+        b_st = se.reciprocating_boil_state((f24 // 2) // 2)
+        _draw_proof_floaters(canv, fls, cam, sky_f6, brushes, W, H, "F6", b_state=b_st)
+        img_u8, aud = _finish_frame(canv, f24)
+        color_audits[f"{info['shot_id']}_f{f24}"] = aud
+        f_night.append(img_u8)
+        l_night.append(desc)
+    p_night = os.path.join(out_dir, "strip_05_06a_06e_night_finale.png")
+    _make_labeled_strip(f_night, l_night, p_night, cols=2)
+
+    # 5. Quantitative diagnostic chart PNG
     p_chart = os.path.join(out_dir, "diagnostics_wind_and_particles.png")
     _render_diagnostic_charts(wind_res, part_res, p_chart)
 
     all_colors_ok = all(v["ok"] for v in color_audits.values())
     return {
-        "artifacts": [p_open, p_roll, p_up, p_chart],
+        "artifacts": [p_open, p_roll, p_up, p_night, p_chart],
         "color_audits": color_audits,
         "all_colors_ok": all_colors_ok,
     }

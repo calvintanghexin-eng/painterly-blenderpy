@@ -3731,12 +3731,13 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                                broad_drag[bi], tail_col,
                                edge_tex=None, col_edge=None, alpha_scale=alp_t,
                                val_tex=bd_v, val_strength=0.26)
-                    # 2) Leading irregular organic watercolor ink blotch (matching 05-05a / static_05 hand-dabbed DNA!)
+                    # 2) Leading irregular organic watercolor ink blotch with subtle velocity-aligned elongation
                     i_rng = np.random.default_rng(fid_h * 19 + 3)
-                    asp_i = float(i_rng.uniform(0.90, 1.12))
+                    asp_vel = float(np.clip(1.05 + 0.012 * vel_px / max(s, 1e-4), 1.05, 1.18))
+                    ang_head = math.atan2(dvy, dvx) + float(i_rng.uniform(-0.24, 0.24))
                     v_t = ink_vars[bi] if ink_vars is not None else None
                     alp_d = 0.96 if rad_px >= 12.0 * s else 0.91
-                    draw_stamp(canvas, fx, fy, rad_px * asp_i, rad_px / asp_i, fl["rot_rad"],
+                    draw_stamp(canvas, fx, fy, rad_px * asp_vel, rad_px / math.sqrt(asp_vel), ang_head,
                                brushes["ink_alpha"][bi], c_b,
                                edge_tex=brushes["ink_edge"][bi], col_edge=c_r, alpha_scale=alp_d,
                                val_tex=v_t, val_strength=0.34)
@@ -3746,7 +3747,26 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     else:
                         rad_use = rad_px
                     rx_d, ry_d, ang_d = rad_use, rad_use, fl["rot_rad"]
-                    if not is_mac and shot != "F6" and cam_spd_w > 0.015 and params["enable_motion_stretch"]:
+                    if shot == "F5" and not is_mac and vel_px > 0.35 * s:
+                        # Subtle matte-cobalt velocity-aligned painterly drag + organic elongation (ZERO glow/hair-thin tail!)
+                        ux_b, uy_b = -dvx / (vel_px + 1e-5), -dvy / (vel_px + 1e-5)
+                        ang_s = math.atan2(uy_b, ux_b)
+                        rx_s = float(np.clip(rad_use * (0.48 + 0.045 * vel_px / max(s, 1e-4)), rad_use * 0.48, rad_use * 1.06))
+                        ry_s = rad_use * 0.68
+                        cx_s = fx + 0.56 * rx_s * ux_b
+                        cy_s = fy + 0.56 * rx_s * uy_b
+                        tail_col = (0.80 * c_b + 0.20 * c_r).astype(np.float32)
+                        bd_v = broad_drag_vals[bi] if broad_drag_vals is not None else None
+                        draw_stamp(canvas, cx_s, cy_s, rx_s, ry_s, ang_s,
+                                   broad_drag[bi], tail_col,
+                                   edge_tex=None, col_edge=None, alpha_scale=0.44,
+                                   val_tex=bd_v, val_strength=0.24)
+                        i_rng = np.random.default_rng(fid_h * 23 + 5)
+                        asp_vel = float(np.clip(1.07 + 0.014 * vel_px / max(s, 1e-4), 1.07, 1.22))
+                        rx_d = rad_use * asp_vel
+                        ry_d = rad_use / math.sqrt(asp_vel)
+                        ang_d = math.atan2(dvy, dvx) + float(i_rng.uniform(-0.26, 0.26))
+                    elif not is_mac and shot != "F6" and cam_spd_w > 0.015 and params["enable_motion_stretch"]:
                         cu, cv, cloc = eval_camera_field_at(fx, fy, m_prof, W, H, is_sky=False)
                         if cloc > 2.0 * s:
                             extra = min(max_tail_px * 0.45, rad_use * max_obj_frac * 0.65, cloc * 0.12)
@@ -3830,16 +3850,19 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     continue
 
                 v_t = pet_vars[bi] if pet_vars is not None else None
-                # Round S4d/S9: Organic near-to-far size & slenderness variety per petal (ZERO trails on flowers!)
+                # Round S4d/S9 + 3D aerodynamic tumble foreshortening (never collapses to a thin hair!)
                 p_rng = np.random.default_rng(fid_h * 31 + 7)
-                p_len_mul = float(p_rng.uniform(1.18, 2.05))
-                p_wid_mul = float(p_rng.uniform(0.62, 0.96))
-                p_sz_jit = float(p_rng.uniform(0.76, 1.38)) if (shot in ("F5", "F6") and not is_mac) else 1.0
+                p_len_mul = float(p_rng.uniform(1.18, 1.85))
+                p_sz_jit = float(p_rng.uniform(0.78, 1.34)) if (shot in ("F5", "F6") and not is_mac) else 1.0
+                tumble_s = float(np.clip(fl.get("tumble_scale", 0.68), 0.40, 0.88))
                 rx_p = rad_px * p_len_mul * p_sz_jit
-                ry_p = rad_px * p_wid_mul * p_sz_jit
+                ry_p = rx_p * tumble_s
                 ang_p = fl["rot_rad"]
+                # Subtle aerodynamic tilt shading (edge-on picks up slight cool sky bounce)
+                t_lit = float(np.clip((tumble_s - 0.40) / 0.48, 0.0, 1.0))
+                pet_col_t = (pet_col * (0.90 + 0.10 * t_lit) + pet_shad * (0.10 * (1.0 - t_lit))).astype(np.float32)
                 draw_stamp(canvas, fx, fy, rx_p, ry_p, ang_p,
-                           brushes["petal"][bi], pet_col,
+                           brushes["petal"][bi], pet_col_t,
                            edge_tex=None, col_edge=pet_shad, alpha_scale=0.98,
                            val_tex=v_t, val_strength=(0.24 if is_mac else 0.08))
 
