@@ -82,6 +82,7 @@ DEFAULT_PARAMS = {
     "impasto_ridge_strength": 0.34,
     "wet_mix": 0.18,
     "temp_shift_strength": 0.42,
+    "anchor_cold_press_tooth": True,
 }
 
 
@@ -106,13 +107,14 @@ def set_paint_physics_config(params=None, paper_state=0):
     """Configure module-level tactile paint physics from a params dict (respects enable_tactile_paint)."""
     p = DEFAULT_PARAMS if params is None else params
     enabled = bool(p.get("enable_tactile_paint", DEFAULT_PARAMS["enable_tactile_paint"]))
+    anchor_tooth = bool(p.get("anchor_cold_press_tooth", DEFAULT_PARAMS["anchor_cold_press_tooth"]))
     _ACTIVE_PAINT_CFG["enabled"] = enabled
     _ACTIVE_PAINT_CFG["canvas_tooth"] = float(p.get("canvas_tooth_strength", DEFAULT_PARAMS["canvas_tooth_strength"])) if enabled else 0.0
     _ACTIVE_PAINT_CFG["capillary_rim"] = float(p.get("capillary_rim_strength", DEFAULT_PARAMS["capillary_rim_strength"])) if enabled else 0.0
     _ACTIVE_PAINT_CFG["impasto_ridge"] = float(p.get("impasto_ridge_strength", DEFAULT_PARAMS["impasto_ridge_strength"])) if enabled else 0.0
     _ACTIVE_PAINT_CFG["wet_mix"] = float(p.get("wet_mix", DEFAULT_PARAMS["wet_mix"])) if enabled else 0.0
     _ACTIVE_PAINT_CFG["temp_shift"] = float(p.get("temp_shift_strength", DEFAULT_PARAMS["temp_shift_strength"])) if enabled else 0.0
-    _ACTIVE_PAINT_CFG["paper_state"] = int(paper_state)
+    _ACTIVE_PAINT_CFG["paper_state"] = 0 if anchor_tooth else int(paper_state)
 
 
 @contextmanager
