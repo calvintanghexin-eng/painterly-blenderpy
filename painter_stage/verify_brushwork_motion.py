@@ -240,6 +240,21 @@ def _encode_mp4_24fps(frames_24fps, out_mp4):
     container.close()
 
 
+def _encode_webp_12fps(frames_12fps, out_webp):
+    """Encode unique 12fps drawings to a crisp, lightweight 24-bit inline-playable animated WebP (83ms/frame = 12fps)."""
+    os.makedirs(os.path.dirname(out_webp), exist_ok=True)
+    pil_frames = [Image.fromarray(rgb) for rgb in frames_12fps]
+    pil_frames[0].save(
+        out_webp,
+        save_all=True,
+        append_images=pil_frames[1:],
+        duration=83,
+        loop=0,
+        quality=80,
+        method=4,
+    )
+
+
 def _encode_gif_12fps(frames_12fps, out_gif):
     """Encode unique 12fps drawings to a smooth, lightweight inline-playable animated GIF (83ms/frame = 12fps)."""
     os.makedirs(os.path.dirname(out_gif), exist_ok=True)
@@ -532,8 +547,11 @@ def main():
 
         mp4_path = os.path.join(OUT_DIR, sp["mp4_name"])
         gif_path = os.path.join(OUT_DIR, sp["gif_name"])
+        webp_name = sp["gif_name"].replace(".gif", ".webp")
+        webp_path = os.path.join(OUT_DIR, webp_name)
         mp4_size_kb = None
         gif_size_kb = None
+        webp_size_kb = None
 
         if not args.skip_media:
             mp4_frames = []
@@ -548,7 +566,7 @@ def main():
                         panel_w=640, panel_h=360, header_h=44,
                     )
                     mp4_frames.append(sbs_hd)
-                # One 12fps frame per unique drawing for lightweight inline GIF (960px wide)
+                # One 12fps frame per unique drawing for lightweight inline WebP/GIF (960px wide)
                 sbs_gif = _compose_sbs_frame(
                     d["before"], d["after"], sp["title"], d["shot_id"],
                     d["draw_slot"] * 2 + 1, n_f24, d["draw_slot"] + 1,
@@ -557,8 +575,10 @@ def main():
                 gif_frames.append(sbs_gif)
 
             _encode_mp4_24fps(mp4_frames, mp4_path)
+            _encode_webp_12fps(gif_frames, webp_path)
             _encode_gif_12fps(gif_frames, gif_path)
             mp4_size_kb = round(os.path.getsize(mp4_path) / 1024.0, 1)
+            webp_size_kb = round(os.path.getsize(webp_path) / 1024.0, 1)
             gif_size_kb = round(os.path.getsize(gif_path) / 1024.0, 1)
 
         audit_report["sequences"][seq_id] = {
@@ -579,6 +599,8 @@ def main():
             "outputs": {
                 "mp4": sp["mp4_name"],
                 "mp4_size_kb": mp4_size_kb,
+                "webp": webp_name,
+                "webp_size_kb": webp_size_kb,
                 "gif": sp["gif_name"],
                 "gif_size_kb": gif_size_kb,
                 "temporal_strip": sp["strip_name"],
