@@ -2206,6 +2206,102 @@ def compute_sky_gradient_deband_profile(
     }
 
 
+def compute_05_01_grass_wave_hierarchy(
+    n_fg: int = 18,
+    n_mid: int = 36,
+    frame_idx: int = 0,
+    seed: int = 17010,
+):
+    """Round 17 pure-NumPy 3D foreground-vs-midground grass-blade geometry & coherent wind-gust
+    wave hierarchy for `05-01a/b` opening grass-skim (`build_world.build_05_01_grass_wave_clumps`).
+
+    Produces:
+      - Bold, sweeping foreground grass clump silhouettes with angled dry-brush taper (`fg_*`)
+      - Finer layered midground meadow sweep ribbons (`mid_*`) with clear `scale_ratio >= 2.2`
+      - Coherent traveling wind-gust wave crest/trough weights (`fg_gust_crest`, `mid_gust_crest`)
+        mapping warm sunlit olive-gold crest catchlights vs. cool slate-green trough shadows.
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    hold_step = int(frame_idx) // 2
+    t_wave = float(hold_step) / 12.0
+
+    def _build_tier(n_blades, x_rng, y_rng, len_rng, wid_rng, lean_mul):
+        verts = []
+        faces = []
+        scales = []
+        crests = []
+        v_off = 0
+        for _ in range(int(n_blades)):
+            bx = float(rng.uniform(x_rng[0], x_rng[1]))
+            by = float(rng.uniform(y_rng[0], y_rng[1]))
+            bz = float(terrain_height(bx, by))
+            b_len = float(rng.uniform(len_rng[0], len_rng[1]))
+            b_wid = float(rng.uniform(wid_rng[0], wid_rng[1]))
+            # Coherent traveling wind-gust wave along hillside
+            phase = bx * 0.24 + by * 0.16 + t_wave * 1.45
+            gust_c = float(np.clip(0.52 + 0.34 * math.sin(phase) + 0.16 * math.cos(phase * 1.85 + 0.7), 0.0, 1.0))
+            lean = lean_mul * (0.82 + 0.48 * gust_c) * b_len
+            yaw = float(rng.uniform(-0.28, 0.28))
+            ca, sa = math.cos(yaw), math.sin(yaw)
+
+            # 4-segment tapered blade with angled dry-brush tip
+            for seg in range(4):
+                t = seg / 3.0
+                # Tapered width (thick base -> sharp angled dry-brush tip)
+                w_t = b_wid * ((1.0 - t) ** 1.15)
+                dx_w = -lean * (t ** 1.45)
+                dz_w = b_len * (t - 0.24 * (t ** 2.2))
+                lx = bx + dx_w * ca
+                ly = by + dx_w * sa
+                lz = bz + dz_w
+                # Perpendicular width offset
+                px_off = -sa * w_t * 0.5
+                py_off = ca * w_t * 0.5
+                verts.append((lx - px_off, ly - py_off, lz))
+                verts.append((lx + px_off, ly + py_off, lz))
+            for seg in range(3):
+                r0 = v_off + seg * 2
+                r1 = r0 + 2
+                faces.append((r0, r0 + 1, r1 + 1, r1))
+            v_off += 8
+            scales.append(b_len * b_wid)
+            crests.append(gust_c)
+        return (
+            np.asarray(verts, dtype=np.float32),
+            faces,
+            np.asarray(scales, dtype=np.float32),
+            np.asarray(crests, dtype=np.float32),
+        )
+
+    fg_v, fg_f, fg_sc, fg_cr = _build_tier(
+        n_fg, x_rng=(-42.0, -14.0), y_rng=(-12.5, -7.2),
+        len_rng=(0.95, 1.55), wid_rng=(0.14, 0.24), lean_mul=1.18,
+    )
+    mid_v, mid_f, mid_sc, mid_cr = _build_tier(
+        n_mid, x_rng=(-36.0, -6.0), y_rng=(-7.0, 2.5),
+        len_rng=(0.45, 0.82), wid_rng=(0.055, 0.105), lean_mul=0.92,
+    )
+    scale_ratio = float(np.mean(fg_sc) / max(float(np.mean(mid_sc)), 1e-6))
+
+    return {
+        "fg_verts": fg_v,
+        "fg_faces": fg_f,
+        "fg_blade_scale": fg_sc,
+        "fg_gust_crest": fg_cr,
+        "mid_verts": mid_v,
+        "mid_faces": mid_f,
+        "mid_blade_scale": mid_sc,
+        "mid_gust_crest": mid_cr,
+        "scale_ratio": scale_ratio,
+        "pigments": {
+            "crest_olive_gold": np.array([0.912, 0.888, 0.435], dtype=np.float32),
+            "mid_olive_sage": np.array([0.625, 0.698, 0.318], dtype=np.float32),
+            "trough_slate_green": np.array([0.262, 0.356, 0.244], dtype=np.float32),
+            "fg_silhouette_root": np.array([0.245, 0.330, 0.165], dtype=np.float32),
+        },
+    }
+
+
 
 
 

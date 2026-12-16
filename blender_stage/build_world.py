@@ -670,6 +670,12 @@ def apply_camera_pose(cam_obj, pose):
     cam_obj.data.sensor_width = float(pose["sensor_width_mm"])
     cam_obj.data.clip_start = 0.04
     cam_obj.data.clip_end = 8000.0
+    if hasattr(cam_obj.data, "dof") and ("focus_distance" in pose or "aperture_fstop" in pose):
+        cam_obj.data.dof.use_dof = bool(pose.get("use_dof", True))
+        if "focus_distance" in pose:
+            cam_obj.data.dof.focus_distance = float(pose["focus_distance"])
+        if "aperture_fstop" in pose:
+            cam_obj.data.dof.aperture_fstop = float(pose["aperture_fstop"])
 
 
 def build_animated_camera():
@@ -684,6 +690,9 @@ def build_animated_camera():
         cam_obj.keyframe_insert(data_path="location", frame=f)
         cam_obj.keyframe_insert(data_path="rotation_euler", frame=f)
         cam_data.keyframe_insert(data_path="lens", frame=f)
+        if hasattr(cam_data, "dof") and "focus_distance" in pose:
+            cam_data.dof.keyframe_insert(data_path="focus_distance", frame=f)
+            cam_data.dof.keyframe_insert(data_path="aperture_fstop", frame=f)
 
     if cam_obj.animation_data and cam_obj.animation_data.action:
         for fc in cam_obj.animation_data.action.fcurves:
@@ -2001,6 +2010,65 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     }
 
 
+def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010):
+    """Round 17: Build 3D foreground-vs-midground `05-01a/b` grass-blade clump meshes with
+    coherent wind-gust wave Cycles shader (`Mat_05_01_GrassWave_Impasto`: warm sunlit
+    olive-gold crest catchlights vs. cool slate-green trough shadows).
+    """
+    geom = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=frame_idx, seed=seed)
+    pigs = geom["pigments"]
+
+    def _make_mesh_obj(name, verts, faces):
+        m = bpy.data.meshes.new(f"{name}_Mesh")
+        m.from_pydata([tuple(float(c) for c in v) for v in verts], [], faces)
+        m.update()
+        o = bpy.data.objects.new(name, m)
+        o.pass_index = 2
+        bpy.context.collection.objects.link(o)
+        return o
+
+    obj_fg = _make_mesh_obj("Meadow_05_01_FgGrassClumps", geom["fg_verts"], geom["fg_faces"])
+    obj_mid = _make_mesh_obj("Meadow_05_01_MidGrassSweeps", geom["mid_verts"], geom["mid_faces"])
+
+    mat = bpy.data.materials.new("Mat_05_01_GrassWave_Impasto")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.inputs["Scale"].default_value = 0.24
+    wave.inputs["Distortion"].default_value = 2.8
+    wave.inputs["Detail"].default_value = 2.5
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "B_SPLINE"
+    e0 = ramp.color_ramp.elements[0]
+    e0.position = 0.16
+    e0.color = (*_srgb_to_lin(pigs["trough_slate_green"]), 1.0)
+    em = ramp.color_ramp.elements.new(0.52)
+    em.color = (*_srgb_to_lin(pigs["mid_olive_sage"]), 1.0)
+    e1 = ramp.color_ramp.elements[1]
+    e1.position = 0.86
+    e1.color = (*_srgb_to_lin(pigs["crest_olive_gold"]), 1.0)
+
+    nt.links.new(geo.outputs["Position"], wave.inputs["Vector"])
+    nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    obj_fg.data.materials.append(mat)
+    obj_mid.data.materials.append(mat)
+    return {
+        "fg_clumps": obj_fg,
+        "mid_sweeps": obj_mid,
+        "material": mat,
+        "scale_ratio": geom["scale_ratio"],
+    }
+
+
 def main():
     t0 = time.time()
     clear_scene()
@@ -2051,6 +2119,7 @@ def main():
     build_backlit_cloud_plume_prop(sky1)
     build_white_night_particles_and_veils(pal.get_sky(5))
     build_twilight_backlit_grass_and_petals(pal.get_sky(3))
+    build_05_01_grass_wave_clumps(sky1)
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

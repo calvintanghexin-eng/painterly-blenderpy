@@ -134,31 +134,52 @@ def compute_cut_aware_post_cfg(
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_horizon_cumulus_sculpt"] = max(float(base_cfg.impasto_horizon_cumulus_sculpt), 0.90)
     elif shot_id == "05-02" or shot_grp == "F2" or smode == "f2_rolling_sky":
-        # Round 10: Volumetric rolling cloud-sea lighting drama (golden-cream rim bloom +
-        # creamy highlight roll-off + wind-swept hog-bristle / palette-knife cloud impasto)
+        # Round 10 & 17: Volumetric rolling cloud-sea lighting drama + velocity-gated tangential
+        # dry-brush kinetic smear wakes coupled to the -188 deg whip-pan deceleration curve!
+        local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
+        shot_len = max(2.0, float(shot_info.get("shot_len_24", 44.0)))
+        u_roll = float(np.clip(local_f / max(shot_len - 1.0, 1.0), 0.0, 1.0))
+        omega_rel = (0.18 + 0.82 * 2.45 * ((1.0 - u_roll) ** 1.45)) / 0.92
+        vel_whip = float(np.clip((omega_rel - 0.35) / 1.55, 0.0, 1.0))
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.04, 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.56)
         overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.018)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_rolling_sky_sculpt"] = max(float(base_cfg.impasto_rolling_sky_sculpt), 0.90)
+            overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.82)
+            overrides["impasto_kinetic_smear_mode"] = "whip_pan"
+            overrides["impasto_kinetic_smear_velocity"] = vel_whip
     elif shot_id == "05-03b" or smode == "f3b_hat_hold":
         # Crisp sunlit foreground clarity for Elma's straw hat & pleated linen skirt
         # + creamy gouache highlight-shoulder roll-off + Round 12 woven straw-hat & linen-skirt crease impasto
+        # + Round 17 subtle anticipation periphery dry-brush pull leading into 05-04a ascent
+        local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
+        shot_len = max(2.0, float(shot_info.get("shot_len_24", 22.0)))
+        u_3b = float(np.clip(local_f / max(shot_len - 1.0, 1.0), 0.0, 1.0))
+        vel_3b = 0.28 * float(tm.smoothstep(0.45, 1.0, u_3b))
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * 0.94, 0.0, 0.35))
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.68)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_straw_hat_skirt_sculpt"] = max(float(base_cfg.impasto_straw_hat_skirt_sculpt), 0.94)
+            overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.52)
+            overrides["impasto_kinetic_smear_mode"] = "ascent_periphery"
+            overrides["impasto_kinetic_smear_velocity"] = vel_3b
     elif shot_id == "05-04a" or smode == "f4a_ascent":
         # Slightly deeper aerial perspective haze on the vertical overhead meadow pullback
         # + Round 7 overhead figure/meadow integration & creamy sunlit slope highlight roll-off
+        # + Round 17 velocity-gated periphery dry-brush ascent pull (hero center stays crisp!)
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
         shot_len = max(1.0, float(shot_info.get("shot_len_24", 49.0)))
         u_ascent = float(np.clip(local_f / shot_len, 0.0, 1.0))
+        vel_4a = float(np.clip(0.40 + 0.38 * math.sin(math.pi * u_ascent), 0.0, 1.0))
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * (1.02 + 0.14 * u_ascent), 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.72)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_overhead_figure_integrate"] = max(float(base_cfg.impasto_overhead_figure_integrate), 0.96)
+            overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.68)
+            overrides["impasto_kinetic_smear_mode"] = "ascent_periphery"
+            overrides["impasto_kinetic_smear_velocity"] = vel_4a
     elif shot_id == "05-04b" or smode == "f4b_hand_pov":
         # Round 11: Volumetric impasto cloud plume + refined backlit finger-silhouette rim & warm sky glow
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
@@ -167,18 +188,24 @@ def compute_cut_aware_post_cfg(
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_backlit_plume_sculpt"] = max(float(base_cfg.impasto_backlit_plume_sculpt), 0.92)
     elif shot_id.startswith("05-05") or shot_grp == "F5":
-        # Round 8: Deepened twilight-to-white-night atmospheric & color-temperature bridge across 05-05a/b/c/d
+        # Round 8 & 17: Deepened twilight-to-white-night atmospheric bridge + rack-focus DoF cues across 05-05a -> 05-05b
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
         shot_len = max(1.0, float(shot_info.get("shot_len_24", 162.0)))
         if shot_id == "05-05b" or smode == "f5_petal_macro":
             u_twilight = 0.88
             bridge_p = 0.88
             overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 0.45, 0.0, 0.35))
+            overrides["rack_focus_dof_strength"] = max(float(base_cfg.rack_focus_dof_strength), 0.64)
+            overrides["rack_focus_mode"] = "macro_petal"
             if float(base_cfg.impasto_strength) > 1e-4:
                 overrides["impasto_macro_petal_sculpt"] = max(float(base_cfg.impasto_macro_petal_sculpt), 0.96)
         elif shot_id == "05-05a" or (not shot_id and shot_grp == "F5"):
             u_twilight = float(np.clip(local_f / shot_len, 0.0, 1.0))
             bridge_p = float(np.clip(0.12 + 0.72 * u_twilight, 0.12, 0.84))
+            rack_pull = 0.42 * float(tm.smoothstep(0.42, 0.96, u_twilight))
+            if rack_pull > 1e-4:
+                overrides["rack_focus_dof_strength"] = max(float(base_cfg.rack_focus_dof_strength), rack_pull)
+                overrides["rack_focus_mode"] = "twilight_pull"
             if float(base_cfg.impasto_strength) > 1e-4:
                 overrides["impasto_twilight_grass_petal_sculpt"] = max(
                     float(base_cfg.impasto_twilight_grass_petal_sculpt), 0.94

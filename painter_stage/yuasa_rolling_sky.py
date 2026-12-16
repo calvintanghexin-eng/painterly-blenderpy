@@ -207,23 +207,24 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
-    # 2c) Round 10: Subtle speed-coupled whip-roll wind streaks following the -188 deg ease-out curve!
-    #     Prominent airy hog-bristle sweeps during fast launch (omega_rel ~ 2.0), dissolving softly as spin coasts down.
-    streak_energy = float(np.clip((omega_rel - 0.28) / 1.55, 0.0, 1.0))
+    # 2c) Round 10 & 17: Velocity-gated whip-roll dry-brush kinetic smear wakes following the -188 deg ease-out curve!
+    #     Bold tangential wind-swept dry-brush motion wakes during fast launch (omega_rel ~ 2.0),
+    #     easing cleanly to crisp stillness (streak_energy -> 0.0) at the settle!
+    streak_energy = float(np.clip((omega_rel - 0.34) / 1.50, 0.0, 1.0))
     if streak_energy > 0.04:
         rng_ws = np.random.default_rng(20261052)
-        for wi in range(18):
-            r_ws = float(rng_ws.uniform(0.16, 0.62)) * H * fov_scale
+        for wi in range(26):
+            r_ws = float(rng_ws.uniform(0.18, 0.64)) * H * fov_scale
             th_ws = float(rng_ws.uniform(0.0, 2.0 * math.pi)) + roll_rad * float(rng_ws.uniform(0.94, 1.06))
-            arc_ws = math.radians(float(rng_ws.uniform(16.0, 34.0)) * (0.45 + 0.85 * streak_energy))
-            hw_ws = float(rng_ws.uniform(2.6, 6.2)) * s
-            alp_ws = float(rng_ws.uniform(0.12, 0.24)) * (0.35 + 0.65 * streak_energy)
-            col_w0 = c_streak if (wi % 3 != 0) else (P["cld_rim"] * 0.55 + c_rim * 0.45).astype(np.float32)
+            arc_ws = math.radians(float(rng_ws.uniform(18.0, 42.0)) * (0.40 + 0.95 * streak_energy))
+            hw_ws = float(rng_ws.uniform(2.4, 6.4)) * s
+            alp_ws = float(rng_ws.uniform(0.12, 0.25)) * (0.28 + 0.72 * streak_energy)
+            col_w0 = c_streak if (wi % 3 != 0) else (P["cld_rim"] * 0.58 + c_rim * 0.42).astype(np.float32)
             col_w1 = (c_ctr * 0.52 + c_rim * 0.48).astype(np.float32)
             _draw_circular_arc(
                 canvas, cx, cy, r_ws, th_ws, th_ws + arc_ws, hw_ws,
                 sweep_b[wi % len(sweep_b)], col_w0, col_w1, alp_ws,
-                draw_curved_stroke_fn, v_str=0.04, capillary_rim=0.0,
+                draw_curved_stroke_fn, v_str=0.045, capillary_rim=0.0,
             )
 
 
@@ -566,6 +567,25 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                     canvas, xr, yr, xt, yt, sag_px, hw_px, b_arr[b_id], c0, c1,
                     alp, val_mod_tex=(v_arr[b_id] if v_arr is not None else None), val_strength=(0.085 if ts_now > 1e-4 else 0.062),
                 )
+
+    # Round 17: Velocity-gated tangential dry-brush kinetic smear wakes along outer backlit grass tips
+    # during peak -188 deg whip-pan launch, easing cleanly to zero at the settle!
+    grass_wake_e = float(np.clip((omega_rel - 0.42) / 1.40, 0.0, 1.0))
+    if grass_wake_e > 0.04:
+        rng_gw = np.random.default_rng(20261752)
+        for gwi in range(18):
+            th_gw = float(rng_gw.uniform(0.0, 2.0 * math.pi)) + roll_rad
+            r_gw = float(rng_gw.uniform(0.42, 0.64)) * H
+            arc_gw = math.radians(float(rng_gw.uniform(12.0, 24.0)) * (0.45 + 0.80 * grass_wake_e))
+            hw_gw = float(rng_gw.uniform(2.8, 6.0)) * s
+            alp_gw = float(rng_gw.uniform(0.14, 0.26)) * grass_wake_e
+            c_gw0 = c_lit if (gwi % 2 == 0) else c_mid
+            c_gw1 = c_sun if (gwi % 3 == 0) else c_lit
+            _draw_circular_arc(
+                canvas, cx, cy, r_gw, th_gw, th_gw + arc_gw, hw_gw,
+                sweep_b[gwi % len(sweep_b)], c_gw0, c_gw1, alp_gw,
+                draw_curved_stroke_fn, v_str=0.05, capillary_rim=0.0,
+            )
 
 
 def _paint_spiraling_petals(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx,

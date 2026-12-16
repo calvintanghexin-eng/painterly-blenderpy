@@ -3358,6 +3358,254 @@ def test_round16_3d_horizon_cumulus_falloff_and_world_sky_debanding():
                 sys.modules[k] = v
 
 
+def test_round17_kinetic_smear_and_rack_focus_2d_and_3d(brush_lib):
+    """Verify Round 17 velocity-gated dry-brush kinetic smear (`05-02` whip-pan, `05-03b -> 05-04a` ascent)
+    and `05-05a -> 05-05b` rack-focus DoF choreography across both 2D (`impasto_engine`, `painterly_post`,
+    `compositor`, `yuasa_rolling_sky`) and 3D (`timeline_24fps`), strictly preserving on-2s cadence lock,
+    `audit_24fps_constraints()`, exact `05-06e` freeze, and 0 forbidden colors.
+    """
+    import compositor as comp_mod
+    import impasto_engine as imp_eng
+    import timeline_24fps as tl24
+    import yuasa_rolling_sky as yrs
+
+    # 1) Cut-aware choreography in compositor.py
+    base_day = ppost.get_preset("impasto_daylight")
+    c02_fast = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-02", "local_f24": 0, "shot_len_24": 44})
+    c02_settle = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-02", "local_f24": 42, "shot_len_24": 44})
+    assert c02_fast.impasto_kinetic_smear_mode == "whip_pan"
+    assert c02_fast.impasto_kinetic_smear_velocity > 0.75
+    assert c02_settle.impasto_kinetic_smear_velocity < 0.05, "05-02 whip-pan smear must ease to crisp stillness at settle"
+
+    c3b_early = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-03b", "local_f24": 0, "shot_len_24": 22})
+    c3b_late = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-03b", "local_f24": 20, "shot_len_24": 22})
+    c4a_mid = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-04a", "local_f24": 48, "shot_len_24": 98})
+    assert c3b_early.impasto_kinetic_smear_velocity == 0.0
+    assert c3b_late.impasto_kinetic_smear_velocity > 0.15
+    assert c4a_mid.impasto_kinetic_smear_mode == "ascent_periphery"
+    assert c4a_mid.impasto_kinetic_smear_velocity > 0.65
+
+    base_twi = ppost.get_preset("twilight_to_white_night")
+    c5a_early = comp_mod.compute_cut_aware_post_cfg(base_twi, {"shot_id": "05-05a", "shot": "F5", "local_f24": 10, "shot_len_24": 162})
+    c5a_late = comp_mod.compute_cut_aware_post_cfg(base_twi, {"shot_id": "05-05a", "shot": "F5", "local_f24": 152, "shot_len_24": 162})
+    c5b = comp_mod.compute_cut_aware_post_cfg(base_twi, {"shot_id": "05-05b", "shot": "F5", "local_f24": 0, "shot_len_24": 4})
+    assert c5a_early.rack_focus_dof_strength == 0.0
+    assert c5a_late.rack_focus_dof_strength > 0.30 and c5a_late.rack_focus_mode == "twilight_pull"
+    assert c5b.rack_focus_dof_strength >= 0.60 and c5b.rack_focus_mode == "macro_petal"
+
+    # 2) 2D kinetic smear gating & hero-center protection + bit-exact on-2s lock
+    W, H = 320, 180
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c_roll = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 88, se.draw_curved_stroke, se._sample_bilinear)
+    u8_roll, aud_r = se._finish_and_save_canvas(c_roll.copy(), H, W, 0, params, False, 88, out_png=None)
+    assert aud_r["ok"] is True
+
+    out88, inf88 = ppost.apply_painterly_post(u8_roll, c02_fast, frame_idx=88, sky_id=1)
+    out89, inf89 = ppost.apply_painterly_post(u8_roll, c02_fast, frame_idx=89, sky_id=1)
+    assert np.array_equal(out88, out89), "Expected bit-exact on-2s cadence lock on 05-02 kinetic smear"
+    assert inf88["palette_audit"]["ok"] is True
+
+    # Verify ascent_periphery keeps central hero box untouched while affecting outer periphery
+    ref = u8_roll.astype(np.float32) / 255.0
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    imp_br = imp_eng._get_impasto_brushes(8)
+    sm_out, _ = imp_eng.apply_kinetic_dry_brush_smear(
+        ref, h_buf, ref, tooth, imp_br, strength=0.75, mode="ascent_periphery", velocity=0.80, frame_idx=200
+    )
+    ctr_diff = float(np.abs(sm_out[H // 3: 2 * H // 3, W // 3: 2 * W // 3] - ref[H // 3: 2 * H // 3, W // 3: 2 * W // 3]).mean())
+    edge_diff = float(np.abs(sm_out[:24, :] - ref[:24, :]).mean())
+    assert ctr_diff < 1e-4, f"Center hero zone must stay crisp under ascent_periphery, got {ctr_diff}"
+    assert edge_diff > 0.002, f"Outer periphery should show kinetic dry-brush pull, got {edge_diff}"
+
+    # Verify 05-05b rack-focus keeps bright central petal crisp while softening nocturnal background
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    pet_img = np.full((H, W, 3), [0.10, 0.16, 0.36], dtype=np.float32)
+    # High-freq starry/grainy sky background
+    rng_bg = np.random.default_rng(17055)
+    pet_img += rng_bg.uniform(-0.04, 0.04, pet_img.shape).astype(np.float32)
+    pet_mask = ((xx - W * 0.50) / (W * 0.12)) ** 2 + ((yy - H * 0.54) / (H * 0.16)) ** 2 <= 1.0
+    pet_img[pet_mask] = np.array([0.86, 0.85, 0.82], dtype=np.float32)
+    u8_pet = np.clip(np.rint(pet_img * 255.0), 0, 255).astype(np.uint8)
+    out5b_0, inf5b_0 = ppost.apply_painterly_post(u8_pet, c5b, frame_idx=516, sky_id=5)
+    out5b_1, inf5b_1 = ppost.apply_painterly_post(u8_pet, c5b, frame_idx=517, sky_id=5)
+    assert np.array_equal(out5b_0, out5b_1), "Expected bit-exact on-2s lock on 05-05b rack-focus"
+    assert inf5b_0["palette_audit"]["ok"] is True
+
+    # 3) 3D timeline_24fps camera DoF choreography, audit_24fps_constraints(), and exact 05-06e freeze
+    aud24 = tl24.audit_24fps_constraints()
+    assert aud24["max_beat_err_frames"] <= 0.95
+    assert aud24["max_rot_deg_by_shot"]["05-03b"] <= 5.0
+    assert aud24["max_rot_deg_by_shot"]["05-04a"] <= 5.0
+    d5a_start = tl24.get_camera_dof_24(360)
+    d5a_end = tl24.get_camera_dof_24(514)
+    d5b = tl24.get_camera_dof_24(516)
+    assert d5a_start["focus_distance"] > d5a_end["focus_distance"] > d5b["focus_distance"]
+    assert d5a_start["aperture_fstop"] > d5a_end["aperture_fstop"] > d5b["aperture_fstop"]
+    p6e_a = tl24.get_camera_pose_24(664)
+    p6e_b = tl24.get_camera_pose_24(707)
+    assert np.allclose(p6e_a["pos"], p6e_b["pos"]) and np.allclose(p6e_a["R"], p6e_b["R"])
+    assert p6e_a["focus_distance"] == p6e_b["focus_distance"] and p6e_a["aperture_fstop"] == p6e_b["aperture_fstop"]
+
+
+def test_round17_05_01_grass_wave_hierarchy_2d(brush_lib):
+    """Verify Round 17 `05-01a/b` foreground-vs-midground grass-blade brushwork & coherent
+    wind-gust wave propagation (warm sunlit olive-gold crests vs cool slate-green troughs),
+    preserving Round 14 hill-crest morning haze, on-2s lock, and 0 forbidden colors.
+    """
+    import yuasa_opening as yo
+
+    # Coherent wind-gust wave field propagates across space and scroll_s
+    xs = np.linspace(-1.0, 1.0, 64, dtype=np.float32)
+    vs = np.full_like(xs, 0.5)
+    c0, l0 = yo._eval_wind_gust_wave(xs, vs, scroll_s=0.0, u_shot=0.4)
+    c1, l1 = yo._eval_wind_gust_wave(xs, vs, scroll_s=1.2, u_shot=0.4)
+    assert float(c0.max() - c0.min()) > 0.55, "Expected strong crest-to-trough wind-gust wave modulation"
+    assert float(np.abs(c1 - c0).mean()) > 0.12, "Expected coherent traveling wave propagation over time"
+    assert float(l0.max()) > float(l0.min())
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    for sid, f24_a, f24_b in [("05-01a", 8, 9), ("05-01b", 44, 45)]:
+        with se.paint_physics_context(params=params, paper_state=0):
+            ca = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_a, se.draw_curved_stroke, se.draw_stamp)
+            cb = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_b, se.draw_curved_stroke, se.draw_stamp)
+        assert np.allclose(ca, cb, atol=1e-6), f"Expected exact on-2s lock on {sid} ({f24_a} vs {f24_b})"
+        u8, aud = se._finish_and_save_canvas(ca.copy(), H, W, 0, params, False, f24_a, out_png=None)
+        assert aud["ok"] is True, f"Forbidden colors on {sid}: {aud}"
+        # Verify rich tonal dynamic range across lower meadow (trough shadows vs sunlit golden crests)
+        meadow = u8[int(H * 0.55):, :, :].astype(np.float32) / 255.0
+        luma_m = 0.2126 * meadow[..., 0] + 0.7152 * meadow[..., 1] + 0.0722 * meadow[..., 2]
+        assert float(np.percentile(luma_m, 95) - np.percentile(luma_m, 5)) > 0.28
+
+
+def test_round17_blender_stage_grass_wave_and_camera_dof_mock_bpy():
+    """Verify Round 17 3D `terrain_math.compute_05_01_grass_wave_hierarchy()`,
+    `build_world.build_05_01_grass_wave_clumps()`, and `build_world.apply_camera_pose()` DoF wiring.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+    import timeline_24fps as tl24
+
+    geom0 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=22, seed=17010)
+    geom1 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=23, seed=17010)
+    assert geom0["scale_ratio"] >= 2.2, f"Expected strong fg-vs-mid blade scale separation, got {geom0['scale_ratio']}"
+    assert np.allclose(geom0["fg_verts"], geom1["fg_verts"]), "Expected on-2s lock on 3D grass wave hierarchy"
+    assert float(geom0["mid_gust_crest"].max() - geom0["mid_gust_crest"].min()) > 0.35
+    for pname, prgb in geom0["pigments"].items():
+        assert pal.check_forbidden_colors(prgb[None, None, :])["ok"] is True, f"Forbidden pigment {pname}"
+
+    class _Sock:
+        def __init__(self, val=0.0):
+            self.default_value = val
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _RampElems(list):
+        def new(self, pos):
+            el = _RampElem(pos)
+            self.append(el)
+            return el
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = "LINEAR"
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.wave_type = ""
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in ("Vector", "Scale", "Distortion", "Detail", "Fac", "Color", "Surface")}
+            self.outputs = {k: _Sock() for k in ("Position", "Fac", "Color", "Emission")}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(new=lambda a, b: self._links.append((a, b)))
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.v = list(v); self.f = list(f)
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_Mat),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = lambda rows: rows
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        res = bw.build_05_01_grass_wave_clumps(pal.get_sky(1), frame_idx=22, seed=17010)
+        assert res["fg_clumps"].name == "Meadow_05_01_FgGrassClumps"
+        assert res["mid_sweeps"].name == "Meadow_05_01_MidGrassSweeps"
+        assert res["material"].name == "Mat_05_01_GrassWave_Impasto"
+        ntypes = {n.ntype for n in res["material"].node_tree._nodes}
+        assert {"ShaderNodeTexWave", "ShaderNodeValToRGB", "ShaderNodeEmission"}.issubset(ntypes)
+
+        cam_dof = types.SimpleNamespace(use_dof=False, focus_distance=10.0, aperture_fstop=5.6)
+        cam_obj = types.SimpleNamespace(
+            location=(0, 0, 0), matrix_world=None,
+            data=types.SimpleNamespace(lens=24.0, sensor_width=36.0, clip_start=0.1, clip_end=1000.0, dof=cam_dof),
+        )
+        pose_5b = tl24.get_camera_pose_24(516)
+        bw.apply_camera_pose(cam_obj, pose_5b)
+        assert cam_dof.use_dof is True
+        assert abs(cam_dof.focus_distance - 0.48) < 1e-4
+        assert abs(cam_dof.aperture_fstop - 1.8) < 1e-4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

@@ -2648,6 +2648,149 @@ def sculpt_twilight_grass_and_petals(
 # 5. Main Impasto Synthesis Entry Point
 # ---------------------------------------------------------------------------
 
+def apply_kinetic_dry_brush_smear(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 0.0,
+    mode: str = "whip_pan",
+    velocity: float = 0.0,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 17: Velocity-gated dry-brush kinetic smear / wake brushwork.
+
+    Strictly gated by `velocity` in [0, 1] and locked on-2s (`frame_idx // 2`) so:
+      - `mode="whip_pan"` (`05-02`): paints tangential wind-swept dry-brush motion wakes
+        around the rolling sky center coupled to rotational velocity, easing cleanly to
+        crisp stillness when `velocity -> 0` at the settle.
+      - `mode="ascent_periphery"` (`05-03b -> 05-04a`): paints subtle vertical/radial
+        velocity-gated dry-brush pull along the outer frame periphery while strictly
+        protecting the central hero straw hat, linen skirt, and Amy's overhead silhouette.
+    """
+    eff = float(np.clip(strength, 0.0, 1.0)) * float(np.clip(velocity, 0.0, 1.0))
+    if eff <= 0.025:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 17052 + hold_step * 1091) & 0xFFFFFFFF)
+
+    # Tooth-modulated dry-brush mask so smear reads like dry gouache dragged over Arches paper
+    tooth_dry = np.clip(0.55 + 0.90 * (tooth_buf - 0.5), 0.18, 1.0).astype(np.float32)
+
+    if mode == "whip_pan":
+        cx, cy = 0.47 * float(W), 0.45 * float(H)
+        dx = xx - cx
+        dy = yy - cy
+        rr = np.sqrt(dx * dx + dy * dy + 1e-6)
+        r_norm = np.clip(rr / (0.54 * float(W)), 0.0, 1.35)
+        # Stronger tangential drag toward outer/mid sky & grass tips; keep inner zenith airy
+        rad_gate = np.clip((r_norm - 0.22) / 0.62, 0.0, 1.0).astype(np.float32)
+        # Unit circular tangent (counter-clockwise / whip-roll direction)
+        tx = (-dy / rr).astype(np.float32)
+        ty = (dx / rr).astype(np.float32)
+
+        # 1) Subtle directional dry-brush tangential wake drag (3-tap trailing smear gated by tooth & velocity)
+        step_px = (3.2 + 7.5 * eff) * s
+        w_trail = (0.28 * eff * rad_gate * tooth_dry)[..., None]
+        s1 = _bilinear_sample_rgb(out, xx - tx * step_px * 0.55, yy - ty * step_px * 0.55)
+        s2 = _bilinear_sample_rgb(out, xx - tx * step_px * 1.15, yy - ty * step_px * 1.15)
+        s3 = _bilinear_sample_rgb(out, xx - tx * step_px * 1.85, yy - ty * step_px * 1.85)
+        smear_avg = (0.48 * s1 + 0.34 * s2 + 0.18 * s3).astype(np.float32)
+        out = out * (1.0 - w_trail) + smear_avg * w_trail
+
+        # 2) Tangential tapered dry-brush wake strokes anchored in mid-outer band
+        n_wakes = int(round(18 + 30 * eff))
+        for wi in range(n_wakes):
+            ang_pos = float(rng.uniform(0.0, 2.0 * math.pi))
+            rad_w = float(rng.uniform(0.24, 0.66)) * float(H)
+            px = float(np.clip(cx + rad_w * math.cos(ang_pos), 4.0, W - 5.0))
+            py = float(np.clip(cy + rad_w * math.sin(ang_pos), 4.0, H - 5.0))
+            ix, iy = int(round(px)), int(round(py))
+            base_c = ref_img[iy, ix]
+            luma_loc = float(0.2126 * base_c[0] + 0.7152 * base_c[1] + 0.0722 * base_c[2])
+            if luma_loc > 0.72:
+                # Warm golden-cream sunlit cloud wake
+                c_tip = np.array([0.944, 0.916, 0.798], dtype=np.float32)
+                c0 = (base_c * 0.64 + c_tip * 0.36).astype(np.float32)
+                c1 = (base_c * 0.78 + c_tip * 0.22).astype(np.float32)
+            else:
+                # Soft sky / cool periwinkle or sunlit grass wake
+                c0 = np.clip(base_c * 1.03, 0.04, 0.94).astype(np.float32)
+                c1 = np.clip(base_c * 0.96, 0.04, 0.94).astype(np.float32)
+            tang_ang = ang_pos + 0.5 * math.pi + float(rng.uniform(-0.08, 0.08))
+            b_a, b_h, b_v = brushes[(wi * 3 + 2) % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px, py,
+                float(rng.uniform(34.0, 68.0)) * (0.65 + 0.60 * eff) * s,
+                float(rng.uniform(3.2, 7.2)) * s,
+                tang_ang, c0, c1,
+                float(rng.uniform(0.14, 0.26)) * eff,
+                0.38 * eff,
+                b_a, b_h, b_v, edge_tol=0.24, tooth_strength=0.52,
+            )
+    else:
+        # mode == "ascent_periphery" (`05-03b -> 05-04a`):
+        # Radial/vertical periphery dry-brush pull while strictly protecting central hero zone!
+        cx, cy = 0.50 * float(W), 0.50 * float(H)
+        nx = (xx - cx) / (0.50 * float(W))
+        ny = (yy - cy) / (0.50 * float(H))
+        r_ell = np.sqrt(nx * nx * 0.92 + ny * ny * 1.08 + 1e-6)
+        # Zero inside r_ell <= 0.52 (hero straw hat, linen skirt & Amy's overhead silhouette stay 100% crisp!)
+        periph_gate = np.clip((r_ell - 0.52) / 0.44, 0.0, 1.0).astype(np.float32)
+        periph_gate = periph_gate * periph_gate * (3.0 - 2.0 * periph_gate)
+
+        # Blend radial outward pull with gentle vertical upward sweep
+        vx = (nx / r_ell) * 0.72
+        vy = (ny / r_ell) * 0.72 - 0.28
+        v_len = np.sqrt(vx * vx + vy * vy + 1e-6)
+        vx = (vx / v_len).astype(np.float32)
+        vy = (vy / v_len).astype(np.float32)
+
+        step_px = (2.4 + 5.2 * eff) * s
+        w_pull = (0.24 * eff * periph_gate * tooth_dry)[..., None]
+        s1 = _bilinear_sample_rgb(out, xx - vx * step_px * 0.65, yy - vy * step_px * 0.65)
+        s2 = _bilinear_sample_rgb(out, xx - vx * step_px * 1.40, yy - vy * step_px * 1.40)
+        out = out * (1.0 - w_pull) + (0.60 * s1 + 0.40 * s2) * w_pull
+
+        # Outer periphery dry-brush streaks (strictly outside r_ell > 0.60!)
+        n_periph = int(round(16 + 24 * eff))
+        for pi in range(n_periph):
+            ang_p = float(rng.uniform(0.0, 2.0 * math.pi))
+            rad_e = float(rng.uniform(0.66, 1.04))
+            px = float(np.clip(cx + rad_e * 0.50 * float(W) * math.cos(ang_p), 4.0, W - 5.0))
+            py = float(np.clip(cy + rad_e * 0.50 * float(H) * math.sin(ang_p), 4.0, H - 5.0))
+            ix, iy = int(round(px)), int(round(py))
+            if float(periph_gate[iy, ix]) < 0.18:
+                continue
+            base_c = ref_img[iy, ix]
+            c0 = np.clip(base_c * 1.02, 0.04, 0.94).astype(np.float32)
+            c1 = np.clip(base_c * 0.95, 0.04, 0.94).astype(np.float32)
+            pull_ang = math.atan2(float(vy[iy, ix]), float(vx[iy, ix])) + float(rng.uniform(-0.10, 0.10))
+            b_a, b_h, b_v = brushes[(pi * 5 + 1) % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px, py,
+                float(rng.uniform(24.0, 48.0)) * (0.65 + 0.50 * eff) * s,
+                float(rng.uniform(3.4, 7.5)) * s,
+                pull_ang, c0, c1,
+                float(rng.uniform(0.14, 0.25)) * eff * float(periph_gate[iy, ix]),
+                0.32 * eff,
+                b_a, b_h, b_v, edge_tol=0.22, tooth_strength=0.50,
+            )
+
+    return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
+
+
 def apply_impasto_brushwork(
     img_f32: np.ndarray,
     tooth_buf: np.ndarray,
@@ -2671,6 +2814,9 @@ def apply_impasto_brushwork(
     straw_hat_skirt_sculpt: float = 0.0,
     horizon_cumulus_sculpt: float = 0.0,
     twilight_grass_petal_sculpt: float = 0.0,
+    kinetic_smear_strength: float = 0.0,
+    kinetic_smear_mode: str = "whip_pan",
+    kinetic_smear_velocity: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -3000,6 +3146,18 @@ def apply_impasto_brushwork(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(twilight_grass_petal_sculpt),
             is_night=is_night,
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
+    # 3j. Round 17: Optional velocity-gated dry-brush kinetic smear / wake brushwork (`05-02`, `05-03b -> 05-04a`):
+    # tangential whip-pan wakes or periphery ascent pull strictly gated by velocity & locked on-2s!
+    if float(kinetic_smear_strength) > 1e-4 and float(kinetic_smear_velocity) > 0.025:
+        canvas, height_buf = apply_kinetic_dry_brush_smear(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(kinetic_smear_strength),
+            mode=str(kinetic_smear_mode),
+            velocity=float(kinetic_smear_velocity),
             seed=seed,
             frame_idx=frame_idx,
         )

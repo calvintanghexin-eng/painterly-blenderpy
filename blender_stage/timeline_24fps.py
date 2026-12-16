@@ -407,11 +407,92 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         R = tm.yaw_pitch_roll_matrix(-90.0, 60.0, 0.0)
         focal = 24.0
 
+    dof_cfg = get_camera_dof_24(f24, cut_overrides=ov)
     return {
         "pos": pos,
         "R": R,
         "focal_mm": float(focal),
         "sensor_width_mm": 36.0,
+        "use_dof": bool(dof_cfg["use_dof"]),
+        "focus_distance": float(dof_cfg["focus_distance"]),
+        "aperture_fstop": float(dof_cfg["aperture_fstop"]),
+        "kinetic_velocity": float(dof_cfg["kinetic_velocity"]),
+    }
+
+
+def get_camera_dof_24(f24: int, cut_overrides=None) -> dict:
+    """Round 17: Camera focal-length breathing, velocity-gated kinetic smear curve, and
+    rack-focus depth-of-field choreography (`focus_distance`, `aperture_fstop`) across 05-01..05-06.
+
+    Strictly preserves `audit_24fps_constraints()` and exact `05-06e` final freeze (zero drift across 664..707).
+    """
+    info = get_shot_info_24(f24, cut_overrides=cut_overrides)
+    sid = info["shot_id"]
+    lf = float(info["local_f24"])
+    slen = float(info["shot_len_24"])
+    u = float(np.clip(lf / max(slen - 1.0, 1.0), 0.0, 1.0))
+
+    if sid == "05-02":
+        # -188 deg whip-pan deceleration kinetic velocity easing cleanly to crisp stillness at settle
+        omega_rel = (0.18 + 0.82 * 2.45 * ((1.0 - u) ** 1.45)) / 0.92
+        vel = float(np.clip((omega_rel - 0.35) / 1.55, 0.0, 1.0))
+        focus_dist = 12.0 + 6.0 * u
+        fstop = 5.6 + 2.4 * u
+        return {
+            "use_dof": True,
+            "focus_distance": float(focus_dist),
+            "aperture_fstop": float(fstop),
+            "kinetic_velocity": vel,
+        }
+    if sid == "05-03b":
+        # Shallow-to-medium DoF locked onto Elma's straw hat & pleated linen skirt
+        u_s = u * u * (3.0 - 2.0 * u)
+        vel = 0.28 * float(tm.smoothstep(0.45, 1.0, u))
+        return {
+            "use_dof": True,
+            "focus_distance": float(1.65 + 0.30 * u_s),
+            "aperture_fstop": float(2.8 + 0.6 * u_s),
+            "kinetic_velocity": vel,
+        }
+    if sid == "05-04a":
+        # Tracks vertical overhead ascent altitude (3.20m -> 7.90m) keeping Amy & twin hollows crisp
+        vel = float(np.clip(0.40 + 0.38 * math.sin(math.pi * u), 0.0, 1.0))
+        return {
+            "use_dof": True,
+            "focus_distance": float(3.20 + 4.70 * u),
+            "aperture_fstop": float(4.0 + 2.4 * u),
+            "kinetic_velocity": vel,
+        }
+    if sid == "05-05a":
+        # Rack-focus choreography bridging twilight meadow horizon (14.0m, f/5.6) -> foreground petal pull (2.2m, f/2.4)
+        rack = float(tm.smoothstep(0.42, 0.96, u))
+        return {
+            "use_dof": True,
+            "focus_distance": float(14.0 * (1.0 - rack) + 2.2 * rack),
+            "aperture_fstop": float(5.6 * (1.0 - rack) + 2.4 * rack),
+            "kinetic_velocity": 0.0,
+        }
+    if sid == "05-05b":
+        # Macro white petal lock: razor-crisp 0.48m macro plane + lush f/1.8 nocturnal bokeh sky
+        return {
+            "use_dof": True,
+            "focus_distance": 0.48,
+            "aperture_fstop": 1.8,
+            "kinetic_velocity": 0.0,
+        }
+    if sid == "05-06e":
+        # Exact final freeze: bit-identical across all 05-06e frames (664..707)
+        return {
+            "use_dof": True,
+            "focus_distance": 22.0,
+            "aperture_fstop": 8.0,
+            "kinetic_velocity": 0.0,
+        }
+    return {
+        "use_dof": True,
+        "focus_distance": 16.0,
+        "aperture_fstop": 5.6,
+        "kinetic_velocity": 0.0,
     }
 
 

@@ -92,6 +92,9 @@ class PainterlyPostParams:
     impasto_straw_hat_skirt_sculpt: float = 0.0
     impasto_horizon_cumulus_sculpt: float = 0.0
     impasto_twilight_grass_petal_sculpt: float = 0.0
+    impasto_kinetic_smear_strength: float = 0.0
+    impasto_kinetic_smear_mode: str = "whip_pan"
+    impasto_kinetic_smear_velocity: float = 0.0
 
     # 3c. Filmic gouache highlight-shoulder roll-off (tames hot yellow-green sunlit peaks into creamy olive-ochre)
     highlight_shoulder_rolloff: float = 0.38
@@ -101,6 +104,10 @@ class PainterlyPostParams:
 
     # 3e. Round 16: Cross-cut sky-gradient de-banding & temporally locked paper-tooth atmospheric dithering
     sky_deband_dither_strength: float = 0.016
+
+    # 3f. Round 17: Rack-focus painterly depth-of-field cues (`05-05a -> 05-05b` bokeh-wash & focal breathing)
+    rack_focus_dof_strength: float = 0.0
+    rack_focus_mode: str = "twilight_pull"
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -973,6 +980,73 @@ def apply_sky_gradient_debanding_and_dither(
     return out.astype(np.float32)
 
 
+def apply_rack_focus_painterly_dof(
+    img_f32: np.ndarray,
+    params: PainterlyPostParams,
+    frame_idx: int = 0,
+    scene_lighting_mode: str = "white_night",
+) -> np.ndarray:
+    """Round 17: Subtle rack-focus depth-of-field cues (painterly bokeh-wash modulation +
+    focal breathing) bridging `05-05a` twilight meadow into `05-05b` veined macro white petal.
+
+    Strictly deterministic, temporally locked on-2s (`paper_hold_cadence=2`), preserving
+    zero forbidden colors and keeping Round 9's veined macro white petal razor-crisp.
+    """
+    strength = float(np.clip(params.rack_focus_dof_strength, 0.0, 1.0))
+    if strength <= 1e-4:
+        return img_f32
+
+    H, W, _ = img_f32.shape
+    yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :]
+    luma, sat = _compute_luma_and_sat(img_f32)
+
+    # Spatially locked cold-press tooth gives the out-of-focus wash a painterly watercolor/gouache feel
+    tooth = generate_cold_press_paper(
+        H, W,
+        seed=int(params.seed) + 17055,
+        scale=max(0.85, float(params.paper_scale)),
+        frame_idx=frame_idx,
+        hold_cadence=params.paper_hold_cadence,
+    )
+    tooth_mod = np.clip(0.82 + 0.36 * tooth, 0.55, 1.15).astype(np.float32)
+
+    if str(params.rack_focus_mode) == "macro_petal":
+        # `05-05b` macro white petal: keep bright veined petal 100% crisp while softening the
+        # surrounding midnight-indigo sky into a creamy painterly bokeh-wash!
+        petal_core = np.clip((luma - 0.36) / 0.24, 0.0, 1.0) * np.clip(1.0 - sat * 1.45, 0.15, 1.0)
+        petal_protect = np.clip(gaussian_blur_f32(petal_core.astype(np.float32), sigma=max(2.0, 0.009 * float(H))) * 1.65, 0.0, 1.0)
+        r_ctr = np.sqrt(((xx - 0.50) * 1.05) ** 2 + ((yy - 0.54) * 1.15) ** 2)
+        bg_mask = (1.0 - petal_protect) * np.clip(0.55 + 0.65 * r_ctr, 0.0, 1.0)
+        sigma_bokeh = max(2.2, 0.0085 * float(H) * (0.70 + 0.45 * strength))
+        bokeh_wash = gaussian_blur_f32(img_f32, sigma=sigma_bokeh)
+        # Subtle luminous moonlit-indigo bokeh bloom in soft background sky
+        bokeh_tint = np.array([0.145, 0.228, 0.465], dtype=np.float32)[None, None, :]
+        bokeh_wash = bokeh_wash * 0.92 + bokeh_tint * 0.08
+        blend_w = np.clip(bg_mask * (0.52 * strength) * tooth_mod, 0.0, 0.62)[..., None]
+        out = img_f32 * (1.0 - blend_w) + bokeh_wash * blend_w
+        # Gentle peripheral focal-breathing framing (never lifts shadows or darkens petal)
+        vig = np.clip((r_ctr - 0.42) / 0.52, 0.0, 1.0) * (1.0 - petal_protect)
+        out = out * (1.0 - (0.065 * strength * vig)[..., None])
+        return out.astype(np.float32)
+
+    # Default: `"twilight_pull"` (`05-05a` twilight meadow pulling focus forward toward floating petals & foreground rims)
+    # Keep foreground grass rims (bottom band) & bright floating petals sharp; soften upper distant sky & outer corners
+    petal_bright = np.clip((luma - 0.52) / 0.22, 0.0, 1.0)
+    petal_protect = np.clip(gaussian_blur_f32(petal_bright.astype(np.float32), sigma=max(1.5, 0.006 * float(H))) * 1.5, 0.0, 1.0)
+    fg_grass_protect = np.clip((yy - 0.62) / 0.22, 0.0, 1.0)
+    r_edge = np.sqrt(((xx - 0.50) * 1.10) ** 2 + ((yy - 0.56) * 1.10) ** 2)
+    sky_bg = np.clip((0.68 - yy) / 0.42, 0.0, 1.0)
+    dof_mask = np.clip((0.65 * sky_bg + 0.45 * np.clip((r_edge - 0.34) / 0.48, 0.0, 1.0)), 0.0, 1.0)
+    dof_mask = dof_mask * (1.0 - 0.85 * petal_protect) * (1.0 - 0.72 * fg_grass_protect)
+
+    sigma_twi = max(1.6, 0.0055 * float(H) * (0.75 + 0.50 * strength))
+    soft_bg = gaussian_blur_f32(img_f32, sigma=sigma_twi)
+    blend_w = np.clip(dof_mask * (0.44 * strength) * tooth_mod, 0.0, 0.50)[..., None]
+    out = img_f32 * (1.0 - blend_w) + soft_bg * blend_w
+    return out.astype(np.float32)
+
+
 # ---------------------------------------------------------------------------
 # Stage 4: Strict Palette Safety Guard
 # ---------------------------------------------------------------------------
@@ -1146,6 +1220,9 @@ def apply_painterly_post(
             straw_hat_skirt_sculpt=float(cfg.impasto_straw_hat_skirt_sculpt),
             horizon_cumulus_sculpt=float(cfg.impasto_horizon_cumulus_sculpt),
             twilight_grass_petal_sculpt=float(cfg.impasto_twilight_grass_petal_sculpt),
+            kinetic_smear_strength=float(cfg.impasto_kinetic_smear_strength),
+            kinetic_smear_mode=str(cfg.impasto_kinetic_smear_mode),
+            kinetic_smear_velocity=float(cfg.impasto_kinetic_smear_velocity),
         )
         used_impasto = True
 
@@ -1173,6 +1250,15 @@ def apply_painterly_post(
             out,
             progress=float(cfg.twilight_bridge_progress),
             sky=sky,
+            scene_lighting_mode=scene_lighting_mode,
+        )
+
+    # 3d. Round 17: Subtle rack-focus depth-of-field painterly bokeh-wash cues (`05-05a -> 05-05b`)
+    if float(cfg.rack_focus_dof_strength) > 1e-4:
+        out = apply_rack_focus_painterly_dof(
+            out,
+            cfg,
+            frame_idx=frame_idx,
             scene_lighting_mode=scene_lighting_mode,
         )
 
