@@ -314,23 +314,26 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         focal = 60.0
 
     elif sid == "05-03b":
-        # 100% STILL low storyboard camera (0.60m, -35 deg): crisp Cel white linen skirt & woven straw hat with cream ribbon!
+        # Low storyboard camera (0.60m, -35 deg) with subtle organic breathing & gentle focal-length swell
+        # so Elma's sculpted pleated linen skirt & woven straw hat feel alive in 3D space!
         g_w = float(tm.terrain_height(-0.45, 0.0))
-        pos = np.array([-0.15, -0.58, g_w + 0.60], dtype=np.float64)
-        R = tm.yaw_pitch_roll_matrix(122.0, -35.0, 0.0)
-        focal = 32.0
+        breath_z = 0.007 * math.sin(math.pi * u)
+        drift_x = -0.028 * u
+        pos = np.array([-0.15 + drift_x, -0.58 + 0.014 * u, g_w + 0.60 + breath_z], dtype=np.float64)
+        R = tm.yaw_pitch_roll_matrix(122.0 + 0.8 * u, -35.0 - 0.6 * u, 0.0)
+        focal = 32.0 + 2.2 * u
 
     elif sid == "05-04a":
-        # Round S8: Brief Section 6 — "镜头缓慢、匀速地往上升，不旋转，切走时仍在升"
-        # Pure constant-speed vertical pullback centered over twin hollows (West empty hollow + East Amy hollow), ZERO yaw rotation!
+        # Round S8 + Sculpted 3D upgrade: Constant-speed vertical pullback with subtle wide-angle lens breathing
+        # centered over twin hollows (West empty hollow + East Amy hollow), ZERO yaw rotation!
         g0 = float(tm.terrain_height(-0.45, 0.0))
         u_lin = float(lf) / float(max(slen - 1, 1))  # strictly linear 0.0 -> 1.0 straight through Beat 25 hard cut!
         x = -0.52 + 0.07 * u_lin
-        y = 0.0
-        z = (g0 + 3.25) + (4.45 * u_lin)  # smooth constant ascent 3.25m -> 7.70m (~0.046 m/f, never stops!)
+        y = 0.0 + 0.03 * math.sin(math.pi * u_lin)
+        z = (g0 + 3.25) + (4.55 * u_lin)  # smooth constant ascent 3.25m -> 7.80m (~0.047 m/f, never stops!)
         pos = np.array([x, y, z], dtype=np.float64)
         R = tm.yaw_pitch_roll_matrix(90.0, -89.5, 0.0)
-        focal = 28.0
+        focal = 28.0 - 2.4 * u_lin  # subtle widening during vertical rise for dramatic meadow reveal!
 
     elif sid == "05-04b":
         # Storyboard 018 static subjective upward POV matching 05-05a (camera 100% STILL; hand approaches lens on Beat 12-16!)

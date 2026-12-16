@@ -17,6 +17,7 @@ brushwork + cloth fold + contact shadow pass in stroke_engine.py!
 """
 import os
 import math
+from pathlib import Path
 import numpy as np
 import bpy
 from mathutils import Vector, Matrix, Euler
@@ -24,7 +25,7 @@ from mathutils import Vector, Matrix, Euler
 import terrain_math as tm
 import palette as pal
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parents[1])
 ASSETS_DIR = os.path.join(ROOT, "blender_stage", "assets")
 MALE_GLB = os.path.join(ASSETS_DIR, "ybot_male.glb")
 HAND_GLB = os.path.join(ASSETS_DIR, "blender_studio_hand_cc0.glb")
@@ -258,6 +259,23 @@ def _assign_amy_clothing_materials(amy_obj, mats):
             poly.material_index = 4  # dark shoes
 
 
+def _apply_painterly_cloth_facets(obj, amplitude=0.0065, scale=18.0, seed=6101):
+    """Apply subtle sculpted impasto brush-plane facets to clothed character meshes so
+    silhouettes and folds catch crisp 3-tier painterly planes instead of smooth CGI shading.
+    """
+    mesh = obj.data
+    if not mesh or len(mesh.vertices) == 0:
+        return
+    coords = np.array([[v.co.x, v.co.y, v.co.z] for v in mesh.vertices], dtype=np.float64)
+    disp = tm.painterly_facet_displacement(
+        coords[:, 0], coords[:, 1], coords[:, 2],
+        scale=scale, amplitude=amplitude, levels=4, seed=seed,
+    )
+    for v, d in zip(mesh.vertices, disp):
+        v.co += v.normal * float(d)
+    mesh.update()
+
+
 def _build_amy_lying(mats):
     """Import Mixamo Y-Bot slim male (ybot_male.glb), pose arms straight at his sides & feet relaxed supine,
     voxel-smooth armor seams into a natural slim young male clothed silhouette (F-7: narrow shoulders, ZERO
@@ -314,6 +332,7 @@ def _build_amy_lying(mats):
 
     # Voxel-remesh (1.4cm) + Smooth (14 iters) turns robot seams into natural clothed slim male body!
     amy_obj = _bake_posed_meshes(meshes, arm, "Amy_Lying", mats["shirt"], voxel_size=0.014, smooth_iters=14)
+    _apply_painterly_cloth_facets(amy_obj, amplitude=0.0065, scale=18.0, seed=6101)
     _assign_amy_clothing_materials(amy_obj, mats)
     return amy_obj
 

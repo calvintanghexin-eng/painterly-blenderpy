@@ -7,12 +7,13 @@ import os
 import sys
 import math
 import time
+from pathlib import Path
 import numpy as np
 import bpy
 import bmesh
 from mathutils import Vector, Matrix
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parents[1])
 sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
 sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
 
@@ -63,6 +64,11 @@ def build_terrain_mesh():
         xs = cx + r * np.cos(angles)
         ys = cy + r * np.sin(angles)
         zs = tm.terrain_height(xs, ys)
+        # Sculpted painterly contour micro-mounds in foreground/midground (r < 32m) to break smooth 3D planes
+        if r < 32.0:
+            env_f = float(tm.smoothstep(0.55, 2.2, r) * (1.0 - tm.smoothstep(18.0, 32.0, r)))
+            if env_f > 1e-4:
+                zs = zs + tm.painterly_facet_displacement(xs, ys, zs, scale=0.85, amplitude=0.055 * env_f, levels=5, seed=2026)
         ring_v = [bm.verts.new((float(xs[i]), float(ys[i]), float(zs[i]))) for i in range(n_ang)]
         rings.append(ring_v)
 
@@ -125,17 +131,119 @@ def build_lone_tree():
         ( 0.9,  1.8, 12.6, 4.2, 4.0, 2.7),  # gentle crown puff (top ~15.3m)
     ]
     bm_c = bmesh.new()
-    for ox, oy, oz, sx, sy, sz in lobes:
+    for li, (ox, oy, oz, sx, sy, sz) in enumerate(lobes):
         mat = Matrix.Translation((tx + ox, ty + oy, tz + oz)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
-        bmesh.ops.create_icosphere(bm_c, subdivisions=3, radius=1.0, matrix=mat)
+        ret = bmesh.ops.create_icosphere(bm_c, subdivisions=3, radius=1.0, matrix=mat)
+        # Sculpted impasto foliage planes so the canopy silhouette reads as hand-painted clusters, not smooth spheres
+        for v in ret["verts"]:
+            disp = float(tm.painterly_facet_displacement(
+                v.co.x - tx, v.co.y - ty, v.co.z - tz, scale=0.55, amplitude=0.42, levels=4, seed=5100 + li * 31
+            ))
+            n_dir = (v.co - Vector((tx + ox, ty + oy, tz + oz))).normalized()
+            v.co += n_dir * disp
     m_can = bpy.data.meshes.new("LoneTree_Canopy_Mesh")
     bm_c.to_mesh(m_can)
     bm_c.free()
-    m_can.polygons.foreach_set("use_smooth", [True] * len(m_can.polygons))
+    m_can.polygons.foreach_set("use_smooth", [False] * len(m_can.polygons))
     obj_can = bpy.data.objects.new("LoneTree_Canopy", m_can)
     obj_can.pass_index = 3
     bpy.context.collection.objects.link(obj_can)
     return obj_trunk, obj_can
+
+
+def build_sculpted_meadow_props(sky1):
+    """Build 3D sculpted painterly props for Shot 05-03b / 05-04:
+      - Elma_StrawHat: sculpted woven brim + faceted crown + fluttering ribbon (pass_index=7)
+      - Elma_LinenSkirt: sculpted pleated linen skirt hem with gouache fold planes (pass_index=8)
+      - Meadow_ForegroundTufts: multi-layered sculpted grass & wildflower tuft clusters around the hollow rim
+    """
+    props = {}
+
+    # 1. Sculpted 3D Straw Hat with fluttering ribbon
+    hat_geom = tm.sculpted_straw_hat_geometry(center=(-0.62, 0.14, 0.0))
+    m_hat = bpy.data.meshes.new("Elma_StrawHat_Mesh")
+    m_hat.from_pydata([tuple(v) for v in hat_geom["verts"]], [], hat_geom["faces"])
+    m_hat.polygons.foreach_set("use_smooth", [False] * len(m_hat.polygons))
+    m_hat.update()
+    obj_hat = bpy.data.objects.new("Elma_StrawHat", m_hat)
+    obj_hat.pass_index = 7
+    mat_hat = make_3tier_material(
+        "Mat_Elma_StrawHat_Impasto",
+        np.array([0.92, 0.84, 0.56], dtype=np.float32),
+        np.array([0.81, 0.70, 0.42], dtype=np.float32),
+        np.array([0.56, 0.48, 0.28], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=45.0, fog_far=1400.0, max_fog=0.70,
+        t_mid=0.18, t_bright=0.52,
+    )
+    mat_rib = make_3tier_material(
+        "Mat_Elma_HatRibbon_Impasto",
+        np.array([0.94, 0.92, 0.84], dtype=np.float32),
+        np.array([0.82, 0.80, 0.74], dtype=np.float32),
+        np.array([0.58, 0.60, 0.68], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=45.0, fog_far=1400.0, max_fog=0.70,
+        t_mid=0.15, t_bright=0.48,
+    )
+    obj_hat.data.materials.append(mat_hat)
+    obj_hat.data.materials.append(mat_rib)
+    for poly, pid in zip(m_hat.polygons, hat_geom["part_ids"]):
+        poly.material_index = 1 if int(pid) == 2 else 0
+    bpy.context.collection.objects.link(obj_hat)
+    props["Elma_StrawHat"] = obj_hat
+
+    # 2. Sculpted 3D Pleated Linen Skirt
+    skirt_geom = tm.sculpted_linen_skirt_geometry(origin=(-0.92, -0.22, 0.0))
+    m_sk = bpy.data.meshes.new("Elma_LinenSkirt_Mesh")
+    m_sk.from_pydata([tuple(v) for v in skirt_geom["verts"]], [], skirt_geom["faces"])
+    m_sk.polygons.foreach_set("use_smooth", [False] * len(m_sk.polygons))
+    m_sk.update()
+    obj_sk = bpy.data.objects.new("Elma_LinenSkirt", m_sk)
+    obj_sk.pass_index = 8
+    mat_sk = make_3tier_material(
+        "Mat_Elma_LinenSkirt_Impasto",
+        np.array([0.95, 0.93, 0.88], dtype=np.float32),
+        np.array([0.83, 0.83, 0.80], dtype=np.float32),
+        np.array([0.59, 0.63, 0.73], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=45.0, fog_far=1400.0, max_fog=0.70,
+        t_mid=0.22, t_bright=0.55,
+    )
+    obj_sk.data.materials.append(mat_sk)
+    bpy.context.collection.objects.link(obj_sk)
+    props["Elma_LinenSkirt"] = obj_sk
+
+    # 3. Sculpted Multi-Layered Foreground Grass & Wildflower Tuft Clusters around West Hollow
+    bm_t = bmesh.new()
+    rng_t = np.random.default_rng(77031)
+    for ti in range(42):
+        ang = float(rng_t.uniform(0.0, 2.0 * math.pi))
+        rad = float(rng_t.uniform(0.45, 2.10))
+        gx = -0.55 + rad * math.cos(ang)
+        gy = 0.02 + rad * math.sin(ang)
+        gz = float(tm.terrain_height(gx, gy))
+        bh = float(rng_t.uniform(0.28, 0.54))
+        bw = float(rng_t.uniform(0.028, 0.056))
+        lean_x = float(rng_t.uniform(0.06, 0.16))
+        lean_y = float(rng_t.uniform(-0.06, 0.06))
+        ca, sa = math.cos(ang + 1.57), math.sin(ang + 1.57)
+        v0 = bm_t.verts.new((gx - bw * ca, gy - bw * sa, gz - 0.02))
+        v1 = bm_t.verts.new((gx + bw * ca, gy + bw * sa, gz - 0.02))
+        v2 = bm_t.verts.new((gx + 0.55 * lean_x + 0.62 * bw * ca, gy + 0.55 * lean_y + 0.62 * bw * sa, gz + 0.54 * bh))
+        v3 = bm_t.verts.new((gx + 0.55 * lean_x - 0.62 * bw * ca, gy + 0.55 * lean_y - 0.62 * bw * sa, gz + 0.54 * bh))
+        v4 = bm_t.verts.new((gx + lean_x, gy + lean_y, gz + bh))
+        bm_t.faces.new((v0, v1, v2, v3))
+        bm_t.faces.new((v3, v2, v4))
+    m_tufts = bpy.data.meshes.new("Meadow_ForegroundTufts_Mesh")
+    bm_t.to_mesh(m_tufts)
+    bm_t.free()
+    m_tufts.polygons.foreach_set("use_smooth", [False] * len(m_tufts.polygons))
+    obj_tufts = bpy.data.objects.new("Meadow_ForegroundTufts", m_tufts)
+    obj_tufts.pass_index = 1
+    bpy.context.collection.objects.link(obj_tufts)
+    props["Meadow_ForegroundTufts"] = obj_tufts
+
+    return props
 
 
 def build_sea_line():
@@ -1174,6 +1282,10 @@ def main():
     trunk_obj.data.materials.append(mat_trunk)
     can_obj.data.materials.append(mat_canopy)
     sea_obj.data.materials.append(mat_sea)
+
+    # Sculpted 3D painterly props (straw hat, pleated linen skirt, foreground grass tufts)
+    props = build_sculpted_meadow_props(sky1)
+    props["Meadow_ForegroundTufts"].data.materials.append(mat_terrain)
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

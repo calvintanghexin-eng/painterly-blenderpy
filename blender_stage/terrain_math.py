@@ -814,3 +814,206 @@ def get_swimming_test_cameras(n_frames=12):
             "sky_id": 1,
         })
     return cams
+
+
+# ---------------------------------------------------------------------------
+# Sculpted Painterly 3D Geometry & Planar Brush-Facet Displacement Helpers
+# ---------------------------------------------------------------------------
+
+def painterly_facet_displacement(x, y, z=0.0, scale=2.5, amplitude=0.025, levels=5, seed=2026):
+    """Deterministic hand-sculpted planar brush-facet displacement field (pure NumPy).
+
+    Combines multi-orientation directional waves with soft stepped terrace quantization
+    so 3D meshes (terrain mounds, straw hat brim, linen skirt folds, canopy lobes)
+    break up smooth CGI silhouettes into sculpted impasto paint planes.
+    """
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    z = np.asarray(z, dtype=np.float64)
+    s = float(scale)
+    ph = float(seed % 997) * 0.137
+
+    w1 = np.sin(x * s * 1.15 + y * s * 0.72 + ph) * np.cos(y * s * 0.95 - z * s * 0.65 - ph * 0.7)
+    w2 = np.cos(x * s * 2.10 - y * s * 1.65 + z * s * 1.10 + ph * 1.3)
+    w3 = np.sin((x + y) * s * 3.35 - z * s * 2.15 + ph * 2.1)
+    raw = 0.52 * w1 + 0.31 * w2 + 0.17 * w3
+
+    # Soft planar-facet quantization (creates sculpted gouache brush-plane bevels without jagged aliasing)
+    lv = max(2, int(levels))
+    q_in = raw * float(lv)
+    q_step = np.floor(q_in) + smoothstep(0.18, 0.82, q_in - np.floor(q_in))
+    faceted = q_step / float(lv)
+    return (faceted * float(amplitude)).astype(np.float64)
+
+
+def sculpted_straw_hat_geometry(
+    center=(-0.62, 0.14, 0.0),
+    brim_radius=0.225,
+    crown_radius=0.105,
+    crown_height=0.092,
+    n_seg=48,
+    n_brim_rings=6,
+    n_crown_rings=5,
+    seed=3031,
+):
+    """Build a sculpted painterly 3D straw hat mesh (brim + crown + organic weave facets + flutter ribbon).
+
+    Returns a dict with:
+      - verts: (V, 3) float64 world-space vertices
+      - faces: list of quad/tri index tuples
+      - part_ids: (F,) int8 (0=brim, 1=crown, 2=ribbon)
+      - ribbon_verts / ribbon_faces: sculpted cream ribbon tails with organic wind-flutter folds
+    """
+    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+    if abs(cz) < 1e-6:
+        cz = float(terrain_height(cx, cy)) + 0.045
+
+    angles = np.linspace(0.0, 2.0 * math.pi, n_seg, endpoint=False)
+    verts = []
+    faces = []
+    part_ids = []
+
+    # 1. Sculpted organic brim rings (outer rim -> crown base) with gentle hand-shaped brim wave & weave facets
+    brim_rings = []
+    for ri in range(n_brim_rings):
+        t = float(ri) / float(max(n_brim_rings - 1, 1))
+        r_base = brim_radius * (1.0 - t) + crown_radius * t
+        ring = []
+        for ai, ang in enumerate(angles):
+            # Subtle organic hand-woven brim undulation + planar impasto facets
+            edge_w = 1.0 - t
+            wobble_r = 1.0 + 0.032 * edge_w * math.sin(3.0 * ang + 0.6) + 0.018 * edge_w * math.cos(7.0 * ang - 0.9)
+            r = r_base * wobble_r
+            lx = r * math.cos(ang)
+            ly = r * math.sin(ang)
+            # Sun-curved brim arch + planar brush-facet displacement
+            brim_arch = 0.014 * math.sin(2.0 * ang + 0.4) * edge_w + 0.008 * t
+            facet = float(painterly_facet_displacement(lx, ly, brim_arch, scale=22.0, amplitude=0.0045, levels=4, seed=seed))
+            ring.append(len(verts))
+            verts.append((cx + lx, cy + ly, cz + brim_arch + facet))
+        brim_rings.append(ring)
+
+    for ri in range(n_brim_rings - 1):
+        ra, rb = brim_rings[ri], brim_rings[ri + 1]
+        for ai in range(n_seg):
+            aj = (ai + 1) % n_seg
+            faces.append((ra[ai], rb[ai], rb[aj], ra[aj]))
+            part_ids.append(0)
+
+    # 2. Sculpted tapered boater crown with faceted side walls and softly indented crown top
+    crown_rings = [brim_rings[-1]]
+    for ri in range(1, n_crown_rings + 1):
+        u = float(ri) / float(n_crown_rings)
+        r_c = crown_radius * (1.0 - 0.08 * u)
+        z_c = 0.008 + crown_height * u
+        ring = []
+        for ai, ang in enumerate(angles):
+            # Subtle sculpted straw-weave planar bevels around crown circumference
+            facet_r = 1.0 + 0.016 * math.sin(11.0 * ang + ri * 0.4)
+            lx = r_c * facet_r * math.cos(ang)
+            ly = r_c * facet_r * math.sin(ang)
+            dz_f = float(painterly_facet_displacement(lx, ly, z_c, scale=28.0, amplitude=0.0032, levels=4, seed=seed + 17))
+            ring.append(len(verts))
+            verts.append((cx + lx, cy + ly, cz + z_c + dz_f))
+        crown_rings.append(ring)
+
+    for ri in range(len(crown_rings) - 1):
+        ra, rb = crown_rings[ri], crown_rings[ri + 1]
+        for ai in range(n_seg):
+            aj = (ai + 1) % n_seg
+            faces.append((ra[ai], rb[ai], rb[aj], ra[aj]))
+            part_ids.append(1)
+
+    # Crown top cap with subtle hand-sculpted dome depression
+    top_center_idx = len(verts)
+    verts.append((cx, cy, cz + 0.008 + crown_height - 0.0035))
+    top_ring = crown_rings[-1]
+    for ai in range(n_seg):
+        aj = (ai + 1) % n_seg
+        faces.append((top_ring[ai], top_ring[aj], top_center_idx))
+        part_ids.append(1)
+
+    # 3. Sculpted fluttering cream ribbon tails trailing downwind (+X / -Y)
+    rib_start = len(verts)
+    n_ru = 10
+    for tail_i, (ang_off, length_r, width_r) in enumerate([(0.12, 0.28, 0.024), (-0.18, 0.23, 0.020)]):
+        row_a, row_b = [], []
+        for ui in range(n_ru):
+            u = float(ui) / float(n_ru - 1)
+            dist = crown_radius * 0.98 + u * length_r
+            ang = ang_off + 0.14 * math.sin(u * math.pi * 1.4 + tail_i * 1.1)
+            px = cx + dist * math.cos(ang)
+            py = cy + dist * math.sin(ang)
+            pz = cz + 0.024 * (1.0 - 0.72 * u) + 0.010 * math.sin(u * math.pi * 2.2 + tail_i)
+            nx_r, ny_r = -math.sin(ang), math.cos(ang)
+            hw = 0.5 * width_r * (1.0 - 0.25 * u)
+            row_a.append(len(verts))
+            verts.append((px - nx_r * hw, py - ny_r * hw, pz))
+            row_b.append(len(verts))
+            verts.append((px + nx_r * hw, py + ny_r * hw, pz + 0.002 * math.cos(u * 5.0)))
+        for ui in range(n_ru - 1):
+            faces.append((row_a[ui], row_a[ui + 1], row_b[ui + 1], row_b[ui]))
+            part_ids.append(2)
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "part_ids": np.asarray(part_ids, dtype=np.int8),
+        "ribbon_vert_start": rib_start,
+    }
+
+
+def sculpted_linen_skirt_geometry(
+    origin=(-0.92, -0.22, 0.0),
+    length=0.58,
+    width=0.62,
+    n_pleats=6,
+    n_u=24,
+    n_v=18,
+    seed=4041,
+):
+    """Build an organic pleated linen skirt hem mesh with hand-sculpted gouache fold planes.
+
+    Replaces flat smooth cloth planes with asymmetric crisp/soft pleats and planar
+    brush-facet ridges that catch warm sunlit cream highlights and cool slate-violet shadows.
+    """
+    ox, oy, oz = float(origin[0]), float(origin[1]), float(origin[2])
+    if abs(oz) < 1e-6:
+        oz = float(terrain_height(ox, oy)) + 0.032
+
+    verts = []
+    faces = []
+    fold_crest = []
+
+    us = np.linspace(0.0, 1.0, n_u)
+    vs = np.linspace(-0.5, 0.5, n_v)
+    grid = []
+    for ui, u in enumerate(us):
+        row = []
+        fan_w = width * (0.42 + 0.58 * (u ** 0.85))
+        for vi, v in enumerate(vs):
+            # Fan skirt pleats naturally outward from hip toward hem
+            lx = u * length + 0.025 * math.sin(v * math.pi * n_pleats) * u
+            ly = v * fan_w
+            # Asymmetric sculptural linen pleats (deeper near hem, softer near hip)
+            pleat_phase = v * math.pi * n_pleats * 2.0 + 0.35 * math.sin(u * 3.1)
+            pleat_h = (0.012 + 0.034 * (u ** 0.9)) * (0.55 * math.sin(pleat_phase) + 0.25 * math.sin(2.0 * pleat_phase + 0.6))
+            facet = float(painterly_facet_displacement(lx, ly, pleat_h, scale=14.0, amplitude=0.0065, levels=4, seed=seed))
+            gx = ox + lx
+            gy = oy + ly
+            gz = float(terrain_height(gx, gy)) + 0.028 + max(-0.008, pleat_h) + facet
+            row.append(len(verts))
+            verts.append((gx, gy, gz))
+            fold_crest.append(float(pleat_h))
+        grid.append(row)
+
+    for ui in range(n_u - 1):
+        for vi in range(n_v - 1):
+            faces.append((grid[ui][vi], grid[ui + 1][vi], grid[ui + 1][vi + 1], grid[ui][vi + 1]))
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "fold_crest": np.asarray(fold_crest, dtype=np.float64),
+    }
+

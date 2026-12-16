@@ -55,15 +55,23 @@ def _get_worker_brushes():
     return _WORKER_BRUSHES
 
 
-def _finish_frame(canvas, params, frame_idx, b_state, apply_post=True, sky_id=None):
+def _finish_frame(canvas, params, frame_idx, b_state, apply_post=True, sky_id=None, impasto_strength=0.0):
     H, W, _ = canvas.shape
     img_u8, audit = se._finish_and_save_canvas(canvas.copy(), H, W, b_state, params, False, frame_idx, out_png=None)
     post_info = None
     if apply_post:
         preset_name = "white_night" if sky_id in (4, 5) else "daylight_meadow"
         cfg = ppost.get_preset(preset_name)
+        overrides = {}
         if sky_id in (1, 2, 3, 4, 5):
-            cfg = ppost.PainterlyPostParams(**{**cfg.to_dict(), "sky_id": int(sky_id)})
+            overrides["sky_id"] = int(sky_id)
+        if impasto_strength > 1e-4:
+            overrides["impasto_strength"] = float(impasto_strength)
+            overrides["impasto_brush_scale"] = 0.95
+            overrides["impasto_ridge_strength"] = 0.56
+            overrides["impasto_temp_split"] = 0.50
+        if overrides:
+            cfg = ppost.PainterlyPostParams(**{**cfg.to_dict(), **overrides})
         img_u8, post_info = ppost.apply_painterly_post(img_u8, params=cfg, frame_idx=frame_idx, sky_id=sky_id)
         audit = post_info["palette_audit"]
     return img_u8, audit, post_info
@@ -329,7 +337,7 @@ def _render_after_job(job):
     if shot_id in ("05-01a", "05-01b"):
         with se.paint_physics_context(params=params, paper_state=b_state):
             ca = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, shot_id, f24_idx, se.draw_curved_stroke, se.draw_stamp)
-        img_a, aud_a, pinfo = _finish_frame(ca, params, frame_idx=content_f12, b_state=b_state, apply_post=True, sky_id=1)
+        img_a, aud_a, pinfo = _finish_frame(ca, params, frame_idx=content_f12, b_state=b_state, apply_post=True, sky_id=1, impasto_strength=0.40)
     elif shot_id == "05-02":
         with se.paint_physics_context(params=params, paper_state=b_state):
             ca = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, f24_idx, se.draw_curved_stroke, se._sample_bilinear)
@@ -506,6 +514,47 @@ def _encode_webp_and_gif(frames_12fps, out_webp, out_gif, target_w=960):
     )
 
 
+def _save_macro200_sheet(pairs, seq_label, out_png, crop_centers=None):
+    """Save a 200% macro-crop Before vs After sheet for tactile impasto brushwork inspection."""
+    n = len(pairs)
+    idxs = sorted(set(int(round(i * (n - 1) / 3.0)) for i in range(4)))
+    cw, ch = 260, 150
+    pw, ph = cw * 2, ch * 2
+    pad, hdr = 10, 36
+    row_h = ph + 24
+    total_w = pw * 2 + pad * 3
+    total_h = hdr + len(idxs) * row_h + pad
+    sheet = Image.new("RGB", (total_w, total_h), (241, 237, 228))
+    draw = ImageDraw.Draw(sheet)
+    draw.rectangle([0, 0, total_w, hdr], fill=(28, 46, 102))
+    draw.text((14, 10), f"{seq_label}  -  200% MACRO BRUSHWORK CROP  (BEFORE vs. AFTER Impasto)", fill=(245, 242, 232))
+    for r, idx in enumerate(idxs):
+        shot_id, img_b, img_a = pairs[idx]
+        H, W, _ = img_b.shape
+        if crop_centers and r < len(crop_centers):
+            cx_f, cy_f = crop_centers[r]
+        else:
+            cx_f, cy_f = 0.50, 0.58
+        cx = int(np.clip(W * cx_f, cw // 2, W - cw // 2))
+        cy = int(np.clip(H * cy_f, ch // 2, H - ch // 2))
+        cb = img_b[cy - ch // 2 : cy + ch // 2, cx - cw // 2 : cx + cw // 2]
+        ca = img_a[cy - ch // 2 : cy + ch // 2, cx - cw // 2 : cx + cw // 2]
+        y0 = hdr + r * row_h + 6
+        draw.text((pad, y0), f"Keyframe #{idx:02d} ({shot_id}) 200% - BEFORE (main)", fill=(62, 70, 86))
+        draw.text((pw + pad * 2, y0), f"Keyframe #{idx:02d} ({shot_id}) 200% - AFTER (Thick-Paint Impasto)", fill=(28, 46, 102))
+        sheet.paste(Image.fromarray(cb).resize((pw, ph), Image.NEAREST), (pad, y0 + 18))
+        sheet.paste(Image.fromarray(ca).resize((pw, ph), Image.NEAREST), (pw + pad * 2, y0 + 18))
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    sheet.save(out_png)
+
+
+def _seq4_impasto_worker(job):
+    idx, fb, cfg_dict = job
+    cfg = ppost.PainterlyPostParams(**cfg_dict)
+    fa, pinfo = ppost.apply_painterly_post(fb, params=cfg, frame_idx=idx * 2)
+    return idx, fa, pinfo
+
+
 def _save_filmstrip(pairs, seq_label, out_png):
     """Save a 4-keyframe high-res Before vs After filmstrip PNG."""
     n = len(pairs)
@@ -673,6 +722,11 @@ def main():
             _encode_mp4_24fps(sbs_24, mp4_p)
             _encode_webp_and_gif(sbs_12, webp_p, gif_p, target_w=960)
             _save_filmstrip(pairs, label, fs_p)
+            if seq_key == "seq1":
+                _save_macro200_sheet(
+                    pairs, label, os.path.join(OUT_DIR, f"{stem}_macro200.png"),
+                    crop_centers=[(0.52, 0.36), (0.50, 0.62), (0.52, 0.64), (0.50, 0.66)],
+                )
 
             m = _compute_seq_metrics(b_list, a_list, aud_list, pi_list)
             # For seq3, sky1->sky5 has 1 intentional cut between slot 11 and 12; record per-subshot flips cleanly
@@ -681,22 +735,27 @@ def main():
             audit_all["sequences"][stem] = m
             print(f"  -> {stem}: MAE={m['mean_before_vs_after_mae']} DR={m['dynamic_range_before_p95_p05']}->{m['dynamic_range_after_p95_p05']} (+{m['dynamic_range_gain_pct']}%) warnings={m['forbidden_color_warnings']}", flush=True)
 
-        # Seq 4: Real footage post-compositor showcase (daylight meadow + white-night floaters)
+        # Seq 4: Real footage TRUE Thick-Paint Impasto Brushwork Showcase (daylight meadow + white-night floaters)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
         if (not args.only_seq3) and os.path.exists(real_mp4):
-            print("[4/4] Rendering Seq 4: Real Footage Bold Post-Compositor Showcase...", flush=True)
+            print("[4/4] Rendering Seq 4: Real Footage True Thick-Paint Impasto Brushwork Showcase...", flush=True)
             # 12 drawings (24f on-2s) from continuous daylight meadow (f=140..163) + 12 drawings (24f) from white-night (f=560..583)
             idx_day = list(range(140, 164, 2))
             idx_night = list(range(560, 584, 2))
             raw_frames = _extract_video_frames(real_mp4, idx_day + idx_night)
-            cfg_post = ppost.PainterlyPostParams(paper_hold_cadence=2)
+            cfg_base = ppost.get_preset("impasto_brushwork")
+            cfg_dict = {**cfg_base.to_dict(), "paper_hold_cadence": 2}
+            jobs4 = [(idx, fb, cfg_dict) for idx, fb in enumerate(raw_frames)]
+            with ProcessPoolExecutor(max_workers=args.workers) as ex4:
+                res4 = sorted(ex4.map(_seq4_impasto_worker, jobs4), key=lambda x: x[0])
+
             sbs_12, sbs_24, pairs = [], [], []
             b_list, a_list, aud_list, pi_list = [], [], [], []
-            label4 = "Seq 4: Real Footage Bold Post-Compositor (Daylight Meadow + White Night)"
+            label4 = "Seq 4: Real Footage Thick-Paint Impasto Brushwork (Daylight Meadow + White Night)"
             total_24 = len(raw_frames) * 2
-            for idx, fb in enumerate(raw_frames):
+            for idx, fa, pinfo in res4:
+                fb = raw_frames[idx]
                 shot_tag = "daylight_meadow" if idx < len(idx_day) else "white_night"
-                fa, pinfo = ppost.apply_painterly_post(fb, params=cfg_post, frame_idx=idx * 2)
                 b_list.append(fb)
                 a_list.append(fa)
                 aud_list.append(pinfo["palette_audit"])
@@ -711,6 +770,10 @@ def main():
             _encode_mp4_24fps(sbs_24, os.path.join(OUT_DIR, f"{stem4}_before_after_24fps.mp4"))
             _encode_webp_and_gif(sbs_12, os.path.join(OUT_DIR, f"{stem4}_before_after.webp"), os.path.join(OUT_DIR, f"{stem4}_before_after.gif"), target_w=960)
             _save_filmstrip(pairs, label4, os.path.join(OUT_DIR, f"{stem4}_filmstrip.png"))
+            _save_macro200_sheet(
+                pairs, label4, os.path.join(OUT_DIR, f"{stem4}_macro200.png"),
+                crop_centers=[(0.50, 0.62), (0.42, 0.52), (0.50, 0.55), (0.50, 0.55)],
+            )
             m4 = _compute_seq_metrics(b_list, a_list, aud_list, pi_list)
             m4["note"] = "Includes 1 intentional cut between daylight_meadow (slots 0..11) and white_night (slots 12..23)"
             audit_all["sequences"][stem4] = m4

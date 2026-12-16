@@ -77,6 +77,12 @@ class PainterlyPostParams:
     pigment_edge_radius_frac: float = 0.0042
     pigment_edge_clamp: float = 0.075
 
+    # 3b. Structure-tensor guided thick-paint impasto brushwork synthesis (opt-in or via impasto presets)
+    impasto_strength: float = 0.0
+    impasto_brush_scale: float = 1.0
+    impasto_ridge_strength: float = 0.58
+    impasto_temp_split: float = 0.54
+
     # 4. Palette & gamut safety
     min_value: float = 0.032
     max_value: float = 0.962
@@ -124,6 +130,47 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "halation_strength": 0.065,
         "tonal_cohesion_strength": 0.042,
         "pigment_edge_strength": 0.050,
+    },
+    "impasto_brushwork": {
+        "paper_tooth_strength": 0.044,
+        "paper_sky_protection": 0.58,
+        "atmosphere_strength": 0.130,
+        "halation_strength": 0.175,
+        "halation_threshold": 0.66,
+        "tonal_cohesion_strength": 0.145,
+        "pigment_edge_strength": 0.135,
+        "impasto_strength": 0.94,
+        "impasto_brush_scale": 1.0,
+        "impasto_ridge_strength": 0.66,
+        "impasto_temp_split": 0.58,
+    },
+    "impasto_daylight": {
+        "paper_tooth_strength": 0.045,
+        "paper_sky_protection": 0.62,
+        "atmosphere_strength": 0.145,
+        "halation_strength": 0.195,
+        "halation_threshold": 0.65,
+        "tonal_cohesion_strength": 0.145,
+        "pigment_edge_strength": 0.135,
+        "impasto_strength": 0.95,
+        "impasto_brush_scale": 1.0,
+        "impasto_ridge_strength": 0.68,
+        "impasto_temp_split": 0.60,
+        "sky_id": 1,
+    },
+    "impasto_white_night": {
+        "paper_tooth_strength": 0.036,
+        "paper_sky_protection": 0.45,
+        "atmosphere_strength": 0.110,
+        "halation_strength": 0.175,
+        "halation_threshold": 0.46,
+        "tonal_cohesion_strength": 0.135,
+        "pigment_edge_strength": 0.120,
+        "impasto_strength": 0.92,
+        "impasto_brush_scale": 1.05,
+        "impasto_ridge_strength": 0.62,
+        "impasto_temp_split": 0.52,
+        "sky_id": 4,
     },
 }
 
@@ -803,6 +850,29 @@ def apply_painterly_post(
             + t_night * pal.get_sky(4)["horizon"].astype(np.float32)
         )
 
+    # 0. Structure-tensor guided thick-paint impasto brushwork synthesis (when enabled)
+    used_impasto = False
+    if float(cfg.impasto_strength) > 1e-4:
+        import impasto_engine as imp_eng
+        tooth_imp = generate_cold_press_paper(
+            H, W,
+            seed=cfg.seed,
+            scale=cfg.paper_scale,
+            frame_idx=0,  # Spatially locked tooth for stroke interaction (zero temporal boil!)
+            hold_cadence=0,
+        )
+        img_f32 = imp_eng.apply_impasto_brushwork(
+            img_f32,
+            tooth_buf=tooth_imp,
+            strength=float(cfg.impasto_strength),
+            brush_scale=float(cfg.impasto_brush_scale),
+            ridge_strength=float(cfg.impasto_ridge_strength),
+            temp_split=float(cfg.impasto_temp_split),
+            scene_lighting_mode=scene_lighting_mode,
+            seed=cfg.seed,
+        )
+        used_impasto = True
+
     # 1. Atmospheric depth veil (depth-guided or horizon-aware fallback)
     used_depth = bool(depth is not None and depth.shape[:2] == (H, W))
     out = apply_atmospheric_veil(img_f32, sky, cfg, depth=depth, horizon_detected=horizon_detected)
@@ -859,6 +929,7 @@ def apply_painterly_post(
         "horizon_detected": horizon_detected,
         "paper_state": paper_state,
         "used_depth": used_depth,
+        "used_impasto": used_impasto,
         "palette_audit": audit,
     }
 
