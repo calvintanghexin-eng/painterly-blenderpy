@@ -1,0 +1,201 @@
+{
+  "mode": "animated_clips",
+  "post_preset": "default",
+  "post_params": {
+    "enabled": true,
+    "paper_tooth_strength": 0.024,
+    "paper_scale": 1.0,
+    "paper_sky_protection": 0.72,
+    "paper_edge_protection": 0.82,
+    "paper_hold_cadence": 2,
+    "seed": 20250501,
+    "atmosphere_strength": 0.065,
+    "atmosphere_near": 35.0,
+    "atmosphere_far": 280.0,
+    "atmosphere_horizon_y": 0.48,
+    "atmosphere_band_width": 0.14,
+    "halation_strength": 0.075,
+    "halation_threshold": 0.76,
+    "halation_radius_frac": 0.018,
+    "tonal_cohesion_strength": 0.048,
+    "sky_id": 0,
+    "pigment_edge_strength": 0.06,
+    "pigment_edge_radius_frac": 0.004,
+    "pigment_edge_clamp": 0.05,
+    "min_value": 0.032,
+    "max_value": 0.962,
+    "enforce_palette_safety": true
+  },
+  "clips": [
+    {
+      "clip_name": "clip1_daylight_meadow",
+      "clip_title": "Clip 1 Daylight Meadow",
+      "source_video": "best/chorus1_meadow_selfiter_1280x720_24fps.mp4",
+      "start_frame": 0,
+      "num_frames": 72,
+      "fps": 24.0,
+      "duration_sec": 3.0,
+      "temporal_stability": {
+        "num_frames": 72,
+        "forbidden_color_warnings": 0,
+        "all_palette_ok": true,
+        "mean_before_after_mae_rgb": 0.006129,
+        "lighting_modes_seen": [
+          "daylight"
+        ],
+        "lighting_mode_flips": 0,
+        "horizon_states_seen": [
+          true
+        ],
+        "horizon_flips": 0,
+        "sky_ids_seen": [
+          1
+        ],
+        "paper_states_count": 36,
+        "before_temporal": {
+          "mean_adj_luma_delta": 0.032484,
+          "max_adj_luma_delta": 0.132348,
+          "mean_adj_chroma_delta": 0.016534,
+          "max_adj_chroma_delta": 0.091636,
+          "mean_adj_rgb_mae": 0.032473,
+          "zero_delta_hold_ratio": 0.1549
+        },
+        "after_temporal": {
+          "mean_adj_luma_delta": 0.034088,
+          "max_adj_luma_delta": 0.139354,
+          "mean_adj_chroma_delta": 0.0174,
+          "max_adj_chroma_delta": 0.091956,
+          "mean_adj_rgb_mae": 0.033907,
+          "zero_delta_hold_ratio": 0.1408
+        },
+        "temporal_delta_ratio_luma": 1.0494,
+        "temporal_delta_ratio_chroma": 1.0524,
+        "temporal_flicker_free": true
+      },
+      "artifacts": {
+        "mp4": "clip1_daylight_meadow_before_after_24fps.mp4",
+        "mp4_bytes": 690621,
+        "gif": "clip1_daylight_meadow_before_after.gif",
+        "gif_bytes": 4523223,
+        "filmstrip": "clip1_daylight_meadow_filmstrip.png"
+      }
+    },
+    {
+      "clip_name": "clip2_nadir_hollow",
+      "clip_title": "Clip 2 Nadir Meadow Hollow",
+      "source_video": "best/chorus1_meadow_selfiter_1280x720_24fps.mp4",
+      "start_frame": 180,
+      "num_frames": 72,
+      "fps": 24.0,
+      "duration_sec": 3.0,
+      "temporal_stability": {
+        "num_frames": 72,
+        "forbidden_color_warnings": 0,
+        "all_palette_ok": true,
+        "mean_before_after_mae_rgb": 0.004303,
+        "lighting_modes_seen": [
+          "daylight"
+        ],
+        "lighting_mode_flips": 0,
+        "horizon_states_seen": [
+          false
+        ],
+        "horizon_flips": 0,
+        "sky_ids_seen": [
+          1
+        ],
+        "paper_states_count": 36,
+        "before_temporal": {
+          "mean_adj_luma_delta": 0.014242,
+          "max_adj_luma_delta": 0.020842,
+          "mean_adj_chroma_delta": 0.003464,
+          "max_adj_chroma_delta": 0.005675,
+          "mean_adj_rgb_mae": 0.0143,
+          "zero_delta_hold_ratio": 0.0
+        },
+        "after_temporal": {
+          "mean_adj_luma_delta": 0.015027,
+          "max_adj_luma_delta": 0.022054,
+          "mean_adj_chroma_delta": 0.004248,
+          "max_adj_chroma_delta": 0.00668,
+          "mean_adj_rgb_mae": 0.015009,
+          "zero_delta_hold_ratio": 0.0
+        },
+        "temporal_delta_ratio_luma": 1.0551,
+        "temporal_delta_ratio_chroma": 1.2263,
+        "temporal_flicker_free": true
+      },
+      "artifacts": {
+        "mp4": "clip2_nadir_hollow_before_after_24fps.mp4",
+        "mp4_bytes": 500653,
+        "gif": "clip2_nadir_hollow_before_after.gif",
+        "gif_bytes": 5949421,
+        "filmstrip": "clip2_nadir_hollow_filmstrip.png"
+      }
+    },
+    {
+      "clip_name": "clip3_white_night_floaters",
+      "clip_title": "Clip 3 White-Night & Floaters",
+      "source_video": "best/chorus1_meadow_selfiter_1280x720_24fps.mp4",
+      "start_frame": 432,
+      "num_frames": 72,
+      "fps": 24.0,
+      "duration_sec": 3.0,
+      "temporal_stability": {
+        "num_frames": 72,
+        "forbidden_color_warnings": 0,
+        "all_palette_ok": true,
+        "mean_before_after_mae_rgb": 0.006089,
+        "lighting_modes_seen": [
+          "white_night"
+        ],
+        "lighting_mode_flips": 0,
+        "horizon_states_seen": [
+          false
+        ],
+        "horizon_flips": 0,
+        "sky_ids_seen": [
+          4
+        ],
+        "paper_states_count": 36,
+        "before_temporal": {
+          "mean_adj_luma_delta": 0.007477,
+          "max_adj_luma_delta": 0.027512,
+          "mean_adj_chroma_delta": 0.001888,
+          "max_adj_chroma_delta": 0.00824,
+          "mean_adj_rgb_mae": 0.007829,
+          "zero_delta_hold_ratio": 0.1972
+        },
+        "after_temporal": {
+          "mean_adj_luma_delta": 0.007917,
+          "max_adj_luma_delta": 0.028396,
+          "mean_adj_chroma_delta": 0.002533,
+          "max_adj_chroma_delta": 0.008917,
+          "mean_adj_rgb_mae": 0.008342,
+          "zero_delta_hold_ratio": 0.1972
+        },
+        "temporal_delta_ratio_luma": 1.0588,
+        "temporal_delta_ratio_chroma": 1.3416,
+        "temporal_flicker_free": true
+      },
+      "artifacts": {
+        "mp4": "clip3_white_night_floaters_before_after_24fps.mp4",
+        "mp4_bytes": 364017,
+        "gif": "clip3_white_night_floaters_before_after.gif",
+        "gif_bytes": 5389076,
+        "filmstrip": "clip3_white_night_floaters_filmstrip.png"
+      }
+    }
+  ],
+  "summary": {
+    "num_clips": 3,
+    "total_frames_audited": 216,
+    "forbidden_color_warnings": 0,
+    "all_palette_ok": true,
+    "total_lighting_mode_flips": 0,
+    "total_horizon_flips": 0,
+    "all_clips_flicker_free": true,
+    "mean_temporal_delta_ratio_luma": 1.0544,
+    "mean_temporal_delta_ratio_chroma": 1.2068
+  }
+}
