@@ -1546,6 +1546,209 @@ def test_round9_blender_stage_sculpted_macro_petal_and_prop_mock_bpy():
                 sys.modules[k] = v
 
 
+def test_round10_05_02_rolling_cloud_sea_lighting_drama_and_impasto_lock(brush_lib):
+    """Verify Round 10 Shot 05-02 rolling cloud-sea volumetric lighting drama (golden-cream sunlit
+    rims vs cool slate-periwinkle / muted indigo underbellies), wind-swept impasto sculpting,
+    bit-exact on-2s cadence lock, dynamic range, and 0 forbidden colors.
+    """
+    import compositor as comp_mod
+    import impasto_engine as ie
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    # Render fast-launch sheet (f24=88) and settled coast sheet (f24=130)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c_launch = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 88, se.draw_curved_stroke, se._sample_bilinear)
+        c_coast = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 130, se.draw_curved_stroke, se._sample_bilinear)
+
+    # 1. Verify golden-cream sunlit cumulus rims AND cool slate-periwinkle/indigo underbellies exist
+    luma_l = 0.2126 * c_launch[..., 0] + 0.7152 * c_launch[..., 1] + 0.0722 * c_launch[..., 2]
+    warm_rim_px = (luma_l > 0.84) & ((c_launch[..., 0] - c_launch[..., 2]) > 0.06)
+    cool_under_px = (luma_l > 0.34) & (luma_l < 0.62) & ((c_launch[..., 2] - c_launch[..., 0]) > 0.16)
+    assert int(warm_rim_px.sum()) > 1500, f"Expected golden-cream sunlit cumulus rim pixels, got {int(warm_rim_px.sum())}"
+    assert int(cool_under_px.sum()) > 2000, f"Expected cool slate-periwinkle/indigo underbelly pixels, got {int(cool_under_px.sum())}"
+    dr_launch = float(np.percentile(luma_l, 95) - np.percentile(luma_l, 5))
+    assert dr_launch > 0.42, f"Expected strong dynamic range on 05-02 cloud sea, got {dr_launch:.4f}"
+    u8_l, aud_l = se._finish_and_save_canvas(c_launch.copy(), H, W, 0, params, False, 88, out_png=None)
+    _, aud_c = se._finish_and_save_canvas(c_coast.copy(), H, W, 0, params, False, 130, out_png=None)
+    assert aud_l["ok"] is True
+    assert aud_c["ok"] is True
+
+    # 2. Cut-aware compositor auto-activates impasto_rolling_sky_sculpt for 05-02 + bit-exact on-2s lock
+    base_cfg = ppost.PainterlyPostParams(**{**ppost.get_preset("daylight_meadow").to_dict(), "impasto_strength": 0.46, "paper_hold_cadence": 2})
+    cfg_02 = comp_mod.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-02"}, is_cut_start=False)
+    assert cfg_02.impasto_rolling_sky_sculpt >= 0.85
+
+    out88, inf88 = ppost.apply_painterly_post(u8_l, cfg_02, frame_idx=88, sky_id=1)
+    out89, inf89 = ppost.apply_painterly_post(u8_l, cfg_02, frame_idx=89, sky_id=1)
+    assert np.array_equal(out88, out89), "Expected bit-exact on-2s cadence lock on 05-02 rolling cloud-sea"
+    assert inf88["palette_audit"]["ok"] is True and inf89["palette_audit"]["ok"] is True
+
+    # 3. Verify sculpt_rolling_cloud_sea measurably enriches cumulus brushwork vs off
+    tooth = np.zeros((H, W), dtype=np.float32)
+    c_fin = u8_l.astype(np.float32) / 255.0
+    imp_off = ie.apply_impasto_brushwork(c_fin, tooth, strength=0.60, frame_idx=88, seed=1052, rolling_sky_sculpt=0.0)
+    imp_on = ie.apply_impasto_brushwork(c_fin, tooth, strength=0.60, frame_idx=88, seed=1052, rolling_sky_sculpt=0.90)
+    assert float(np.mean(np.abs(imp_on - imp_off))) > 0.0025
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(imp_on))["ok"] is True
+
+
+def test_round10_blender_stage_cumulus_billow_geometry_and_banks_mock_bpy():
+    """Verify Round 10 pure-NumPy sculpted_cumulus_billow_geometry in terrain_math.py and
+    3D build_rolling_sky_cumulus_banks in build_world.py via mock-bpy.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1. Pure-NumPy 3D sculpted volumetric cumulus billow geometry
+    geo = tm.sculpted_cumulus_billow_geometry(center=(0.0, 28.0, 32.0), radius_x=14.0, radius_y=7.5, height=9.0, n_u=24, n_v=14, seed=1052)
+    assert geo["verts"].shape == (24 * 14, 3)
+    assert len(geo["faces"]) == 24 * 13
+    assert geo["uv"].shape == (24 * 14, 2)
+    assert np.isfinite(geo["verts"]).all()
+    assert float(geo["rim_glow_weight"].max()) > 0.50
+    assert float(geo["underbelly_weight"].max()) > 0.50
+    assert geo["wind_streak_dir"].shape == (24 * 14, 3)
+    for name_p, rgb_p in geo["pigments"].items():
+        assert pal.check_forbidden_colors(rgb_p[None, None, :])["ok"] is True, f"Forbidden cumulus pigment in {name_p}"
+
+    # 2. Mock-bpy verification of build_world.build_rolling_sky_cumulus_banks
+    class _Sock:
+        def __init__(self, val=0.0):
+            self.default_value = val
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _RampElems(list):
+        def new(self, pos):
+            el = _RampElem(pos)
+            self.append(el)
+            return el
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = 'LINEAR'
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (0, 1, 2, "Value", "Vector", "Fac", "Color", "Surface",
+                                                 "From Min", "From Max", "To Min", "To Max", "Scale",
+                                                 "Detail", "Roughness", "Strength")}
+            self.outputs = {k: _Sock() for k in ("Value", "Vector", "Result", "Fac", "Color", "Normal",
+                                                  "Position", "Emission")}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(new=lambda a, b: self._links.append((a, b)))
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_Mat),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        objs, mat = bw.build_rolling_sky_cumulus_banks(pal.get_sky(1), n_banks=3, seed=1052)
+        assert len(objs) == 3
+        assert [o.name for o in objs] == ["RollingSky_CumulusBank_0", "RollingSky_CumulusBank_1", "RollingSky_CumulusBank_2"]
+        assert all(o.pass_index == 6 and o.data.updated for o in objs)
+        assert mat.name == "Mat_RollingSky_CumulusBank"
+        node_types = {n.ntype for n in mat.node_tree._nodes}
+        assert {"ShaderNodeNewGeometry", "ShaderNodeTexNoise", "ShaderNodeVectorMath", "ShaderNodeValToRGB", "ShaderNodeEmission"}.issubset(node_types)
+        assert all(o in linked for o in objs)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round10_full_chorus_05_01_to_05_06_master_reel_cut_cohesion_audit():
+    """Verify Round 10 full-chorus 05-01 -> 05-06 Master Showcase Reel artifacts and cross-cut
+    tonal/exposure & palette audit recorded in comparisons/unified_bold/unified_audit.json.
+    """
+    import json
+
+    audit_path = os.path.join(REPO_ROOT, "comparisons", "unified_bold", "unified_audit.json")
+    assert os.path.exists(audit_path)
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    assert audit["summary"]["total_forbidden_color_warnings"] == 0
+    assert audit["summary"]["all_palette_ok"] is True
+
+    mr = audit.get("master_reel_05_01_to_05_06")
+    assert mr is not None
+    assert mr["num_segments"] == 8
+    assert mr["forbidden_color_warnings"] == 0
+    assert mr["all_palette_ok"] is True
+    assert mr["emotional_arc_luma_monotonic_day_to_night"] is True
+    assert mr["daylight_arc_luma_std"] < 0.08
+    codes = [s["shot_code"] for s in mr["segments"]]
+    assert codes == ["05-01", "05-02", "05-03a", "05-03b", "05-04a", "05-04b", "05-05", "05-06"]
+
+    # Verify all Master Reel deliverables + Seq 2 200% macro crop exist and are non-empty
+    for rel_p in list(mr["artifacts"].values()) + ["comparisons/unified_bold/seq2_05_02_rolling_sky_macro200.png"]:
+        full_p = os.path.join(REPO_ROOT, rel_p)
+        assert os.path.exists(full_p) and os.path.getsize(full_p) > 4096, f"Missing or empty artifact: {rel_p}"
+
+
 
 
 

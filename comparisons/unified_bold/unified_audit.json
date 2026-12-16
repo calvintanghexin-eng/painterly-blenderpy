@@ -24,13 +24,13 @@
       "num_24fps_frames": 44,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.10061,
+      "mean_before_vs_after_mae": 0.10224,
       "max_before_vs_after_mae": 0.10562,
       "dynamic_range_before_p95_p05": 0.4137,
-      "dynamic_range_after_p95_p05": 0.5177,
-      "dynamic_range_gain_pct": 25.12,
+      "dynamic_range_after_p95_p05": 0.5062,
+      "dynamic_range_gain_pct": 22.35,
       "mean_adj_luma_delta_before": 0.04854,
-      "mean_adj_luma_delta_after": 0.07056,
+      "mean_adj_luma_delta_after": 0.07001,
       "lighting_mode_flips": 0,
       "horizon_flips": 0
     },
@@ -133,6 +133,158 @@
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 71.4
+    "elapsed_sec": 100.78
+  },
+  "master_reel_05_01_to_05_06": {
+    "num_segments": 8,
+    "num_24fps_frames": 112,
+    "duration_sec": 4.67,
+    "forbidden_color_warnings": 0,
+    "all_palette_ok": true,
+    "daylight_arc_mean_luma": 0.6324,
+    "daylight_arc_luma_std": 0.0432,
+    "twilight_mean_luma": 0.3172,
+    "white_night_mean_luma": 0.2086,
+    "emotional_arc_luma_monotonic_day_to_night": true,
+    "segments": [
+      {
+        "shot_code": "05-01",
+        "title": "Opening Sky-to-Meadow Skim",
+        "arc_phase": "daylight",
+        "num_24fps_frames": 16,
+        "mean_luma_before": 0.7075,
+        "mean_luma_after": 0.6823,
+        "dynamic_range_before": 0.3408,
+        "dynamic_range_after": 0.5072,
+        "mean_mae": 0.11061,
+        "forbidden_color_warnings": 0
+      },
+      {
+        "shot_code": "05-02",
+        "title": "Rolling Cloud-Sea (-188 deg)",
+        "arc_phase": "daylight",
+        "num_24fps_frames": 16,
+        "mean_luma_before": 0.6435,
+        "mean_luma_after": 0.639,
+        "dynamic_range_before": 0.4099,
+        "dynamic_range_after": 0.4876,
+        "mean_mae": 0.09246,
+        "forbidden_color_warnings": 0
+      },
+      {
+        "shot_code": "05-03a",
+        "title": "Meadow Portrait (Amy)",
+        "arc_phase": "daylight",
+        "num_24fps_frames": 12,
+        "mean_luma_before": 0.6748,
+        "mean_luma_after": 0.6844,
+        "dynamic_range_before": 0.4899,
+        "dynamic_range_after": 0.5508,
+        "mean_mae": 0.05447,
+        "forbidden_color_warnings": 0
+      },
+      {
+        "shot_code": "05-03b",
+        "title": "Straw Hat & Linen Skirt",
+        "arc_phase": "daylight",
+        "num_24fps_frames": 12,
+        "mean_luma_before": 0.6026,
+        "mean_luma_after": 0.6216,
+        "dynamic_range_before": 0.4909,
+        "dynamic_range_after": 0.5653,
+        "mean_mae": 0.04515,
+        "forbidden_color_warnings": 0
+      },
+      {
+        "shot_code": "05-04a",
+        "title": "Overhead Meadow Ascent",
+        "arc_phase": "daylight",
+        "num_24fps_frames": 14,
+        "mean_luma_before": 0.5893,
+        "mean_luma_after": 0.6064,
+        "dynamic_range_before": 0.2701,
+        "dynamic_range_after": 0.4047,
+        "mean_mae": 0.04509,
+        "forbidden_color_warnings": 0
+      },
+      {
+        "shot_code": "05-04b",
+        "title": "Backlit Hand & Cuff",
+        "arc_phase": "daylight",
+        "num_24fps_frames": 12,
+        "mean_luma_before": 0.5476,
+        "mean_luma_after": 0.5605,
+        "dynamic_range_before": 0.5821,
+        "dynamic_range_after": 0.6626,
+        "mean_mae": 0.05532,
+        "forbidden_color_warnings": 0
+      },
+      {
+        "shot_code": "05-05",
+        "title": "Twilight & Macro White Petal",
+        "arc_phase": "twilight",
+        "num_24fps_frames": 16,
+        "mean_luma_before": 0.2862,
+        "mean_luma_after": 0.3172,
+        "dynamic_range_before": 0.2384,
+        "dynamic_range_after": 0.314,
+        "mean_mae": 0.04794,
+        "forbidden_color_warnings": 0
+      },
+      {
+        "shot_code": "05-06",
+        "title": "White-Night Finale",
+        "arc_phase": "white_night",
+        "num_24fps_frames": 14,
+        "mean_luma_before": 0.202,
+        "mean_luma_after": 0.2086,
+        "dynamic_range_before": 0.1208,
+        "dynamic_range_after": 0.1708,
+        "mean_mae": 0.02202,
+        "forbidden_color_warnings": 0
+      }
+    ],
+    "cut_transitions": [
+      {
+        "from_shot": "05-01",
+        "to_shot": "05-02",
+        "luma_delta": -0.0133
+      },
+      {
+        "from_shot": "05-02",
+        "to_shot": "05-03a",
+        "luma_delta": 0.0395
+      },
+      {
+        "from_shot": "05-03a",
+        "to_shot": "05-03b",
+        "luma_delta": -0.0606
+      },
+      {
+        "from_shot": "05-03b",
+        "to_shot": "05-04a",
+        "luma_delta": 0.0159
+      },
+      {
+        "from_shot": "05-04a",
+        "to_shot": "05-04b",
+        "luma_delta": -0.033
+      },
+      {
+        "from_shot": "05-04b",
+        "to_shot": "05-05",
+        "luma_delta": 0.1093
+      },
+      {
+        "from_shot": "05-05",
+        "to_shot": "05-06",
+        "luma_delta": -0.0161
+      }
+    ],
+    "artifacts": {
+      "mp4": "comparisons/unified_bold/master_reel_05_01_to_05_06_before_after.mp4",
+      "webp": "comparisons/unified_bold/master_reel_05_01_to_05_06_before_after.webp",
+      "contact_sheet": "comparisons/unified_bold/master_reel_05_01_to_05_06_contact_sheet.png"
+    }
   }
 }

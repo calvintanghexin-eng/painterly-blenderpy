@@ -1458,6 +1458,101 @@ def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
     return obj, mat
 
 
+def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
+    """Round 10: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`) with
+    golden-cream sunlit rim-glow and cool slate-periwinkle / muted indigo underbelly
+    Cycles shader (`Mat_RollingSky_CumulusBank`).
+    """
+    sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
+    sun_dir = np.asarray(sun_dir, dtype=np.float64)
+    sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
+
+    # Shared volumetric sunlit-rim / cool-underbelly Cycles material for the cumulus cloud sea
+    ref_geo = tm.sculpted_cumulus_billow_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    pig = ref_geo["pigments"]
+
+    mat = bpy.data.materials.new("Mat_RollingSky_CumulusBank")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.6
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.62
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    # Dot(Normal, SunDir) modulated by painterly hog-bristle noise for volumetric lighting drama
+    dot_n = nt.nodes.new("ShaderNodeVectorMath")
+    dot_n.operation = 'DOT_PRODUCT'
+    dot_n.inputs[1].default_value = (float(sun_dir[0]), float(sun_dir[1]), float(sun_dir[2]))
+    nt.links.new(geom.outputs["Normal"], dot_n.inputs[0])
+
+    # Perturb NdotL slightly with painterly brush noise so shadow-to-rim boundary breaks up organically
+    n_mul = nt.nodes.new("ShaderNodeMath")
+    n_mul.operation = 'MULTIPLY'
+    n_mul.inputs[1].default_value = 0.22
+    nt.links.new(noise.outputs["Fac"], n_mul.inputs[0])
+
+    add_fac = nt.nodes.new("ShaderNodeMath")
+    add_fac.operation = 'ADD'
+    nt.links.new(dot_n.outputs["Value"], add_fac.inputs[0])
+    nt.links.new(n_mul.outputs["Value"], add_fac.inputs[1])
+
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.clamp = True
+    map_r.inputs["From Min"].default_value = -0.65
+    map_r.inputs["From Max"].default_value = 0.95
+    map_r.inputs["To Min"].default_value = 0.0
+    map_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(add_fac.outputs["Value"], map_r.inputs["Value"])
+
+    # 4-stop cumulus volumetric ColorRamp: muted indigo underbelly -> periwinkle -> warm cream -> golden-cream rim
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["under_indigo"])
+    el[1].position = 0.92
+    el[1].color = _srgb_to_lin(pig["rim_gold_cream"])
+    el_m1 = ramp.color_ramp.elements.new(0.36)
+    el_m1.color = _srgb_to_lin(pig["mid_periwinkle"])
+    el_m2 = ramp.color_ramp.elements.new(0.68)
+    el_m2.color = _srgb_to_lin(pig["crown_cream"])
+    nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    # Asymmetric 3-bank zenith layout mirroring 05-02 rolling cloud-sea staging
+    bank_specs = [
+        ((-12.0, 26.0, 32.0), 15.0, 8.2, 9.6),
+        (( 22.0, 18.0, 36.0), 18.5, 9.4, 10.8),
+        ((-26.0, -8.0, 40.0), 12.8, 6.8, 7.6),
+    ]
+    objs = []
+    for bi in range(max(1, int(n_banks))):
+        ctr, rx, ry, hh = bank_specs[bi % len(bank_specs)]
+        geo = tm.sculpted_cumulus_billow_geometry(
+            center=ctr, radius_x=rx, radius_y=ry, height=hh,
+            sun_dir=tuple(sun_dir), seed=seed + bi * 31,
+        )
+        mesh = bpy.data.meshes.new(f"RollingSky_CumulusBank_{bi}_Mesh")
+        mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])
+        mesh.update()
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(f"RollingSky_CumulusBank_{bi}", mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.pass_index = 6
+        objs.append(obj)
+
+    return objs, mat
+
+
 def main():
     t0 = time.time()
     clear_scene()
@@ -1502,6 +1597,7 @@ def main():
     props["Meadow_ForegroundTufts"].data.materials.append(mat_terrain)
     build_shadow_hollow_wisp_cards(sky1)
     build_macro_petal_prop(sky1)
+    build_rolling_sky_cumulus_banks(sky1)
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

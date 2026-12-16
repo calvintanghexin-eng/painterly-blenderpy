@@ -1399,6 +1399,110 @@ def sculpted_macro_petal_geometry(
     }
 
 
+def sculpted_cumulus_billow_geometry(
+    center=(0.0, 28.0, 32.0),
+    radius_x=14.0,
+    radius_y=7.5,
+    height=9.0,
+    n_u=24,
+    n_v=14,
+    sun_dir=(-0.58, -0.58, 0.57),
+    seed=1052,
+):
+    """Round 10 pure-NumPy sculpted 3D volumetric cumulus cloud-bank mesh for `05-02`.
+
+    Generates a multi-lobe billowing cumulus dome with:
+      - Multi-tier organic cumulus lobes + painterly planar brush-facet displacement
+      - `rim_glow_weight`: sun-facing upper crown rim mask for golden-cream sunlit rim-glow
+      - `underbelly_weight`: anti-sun lower belly mask for cool slate-periwinkle / muted indigo shading
+      - `wind_streak_dir`: tangential wind-swept impasto brush direction per vertex
+      - Strictly palette-safe cumulus gouache pigment RGBs (zero pure white/black, zero pink/cyan).
+    """
+    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+    nu = max(10, int(n_u))
+    nv = max(6, int(n_v))
+    sun_v = np.asarray(sun_dir, dtype=np.float64)
+    sun_v = sun_v / max(float(np.linalg.norm(sun_v)), 1e-8)
+
+    us = np.linspace(0.0, 2.0 * math.pi, nu, endpoint=False)
+    vs = np.linspace(-0.42 * math.pi, 0.48 * math.pi, nv)
+
+    verts = []
+    uvs = []
+    rim_weights = []
+    under_weights = []
+    streak_dirs = []
+    grid = []
+
+    for vi, phi in enumerate(vs):
+        row = []
+        v_frac = float(vi) / float(max(nv - 1, 1))
+        c_phi = math.cos(phi)
+        s_phi = math.sin(phi)
+        for ui, theta in enumerate(us):
+            u_frac = float(ui) / float(nu)
+            # Multi-lobe billowing cumulus silhouette (3 organic lobes + subtle wind-swept asymmetry)
+            lobe = (
+                1.0
+                + 0.24 * math.exp(-((math.sin(theta - 0.55)) ** 2) / 0.22)
+                + 0.18 * math.exp(-((math.cos(theta + 0.85)) ** 2) / 0.26)
+                + 0.12 * math.sin(3.0 * theta + 0.4 * seed) * max(0.0, c_phi)
+            )
+            # Flatten bottom belly slightly while lofting sunlit cumulus crown domes
+            z_env = (s_phi * 0.72 + 0.28 * max(0.0, s_phi) ** 1.4) if s_phi >= 0.0 else (s_phi * 0.42)
+            lx = radius_x * c_phi * math.cos(theta) * lobe
+            ly = radius_y * c_phi * math.sin(theta) * lobe
+            lz = height * z_env * (0.85 + 0.25 * lobe)
+
+            # Painterly planar brush-facet breakup
+            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.22, amplitude=0.45, levels=5, seed=seed))
+            nx = c_phi * math.cos(theta)
+            ny = c_phi * math.sin(theta)
+            nz = s_phi
+            n_len = max(math.sqrt(nx * nx + ny * ny + nz * nz), 1e-8)
+            nx, ny, nz = nx / n_len, ny / n_len, nz / n_len
+
+            wx = cx + lx + nx * facet
+            wy = cy + ly + ny * facet
+            wz = cz + lz + nz * facet
+
+            # Sun-facing golden-cream rim weight vs anti-sun cool indigo underbelly weight
+            ndotl = nx * sun_v[0] + ny * sun_v[1] + nz * sun_v[2]
+            rim_w = float(np.clip((ndotl - 0.15) / 0.85, 0.0, 1.0) * np.clip(0.35 + 0.65 * v_frac, 0.0, 1.0))
+            under_w = float(np.clip((0.18 - ndotl) / 0.95, 0.0, 1.0) * np.clip(1.15 - 0.85 * v_frac, 0.15, 1.0))
+
+            # Tangential whip-roll wind-streak direction around cloud dome
+            tx, ty = -math.sin(theta), math.cos(theta)
+            row.append(len(verts))
+            verts.append((wx, wy, wz))
+            uvs.append((u_frac, v_frac))
+            rim_weights.append(rim_w)
+            under_weights.append(under_w)
+            streak_dirs.append((tx, ty, 0.12 * c_phi))
+        grid.append(row)
+
+    faces = []
+    for vi in range(nv - 1):
+        for ui in range(nu):
+            ui_next = (ui + 1) % nu
+            faces.append((grid[vi][ui], grid[vi][ui_next], grid[vi + 1][ui_next], grid[vi + 1][ui]))
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "uv": np.asarray(uvs, dtype=np.float32),
+        "rim_glow_weight": np.asarray(rim_weights, dtype=np.float32),
+        "underbelly_weight": np.asarray(under_weights, dtype=np.float32),
+        "wind_streak_dir": np.asarray(streak_dirs, dtype=np.float32),
+        "pigments": {
+            "rim_gold_cream": np.array([0.955, 0.922, 0.772], dtype=np.float32),
+            "crown_cream": np.array([0.916, 0.902, 0.856], dtype=np.float32),
+            "mid_periwinkle": np.array([0.525, 0.595, 0.768], dtype=np.float32),
+            "under_indigo": np.array([0.348, 0.415, 0.618], dtype=np.float32),
+        },
+    }
+
+
 
 
 

@@ -1422,6 +1422,137 @@ def sculpt_macro_white_petal(
     return out.astype(np.float32), h_out.astype(np.float32)
 
 
+def sculpt_rolling_cloud_sea(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 0.90,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 10: Volumetric rolling cloud-sea impasto sculpting for `05-02`.
+
+    Adds tactile wind-swept hog-bristle / palette-knife impasto ridges across cumulus cloud
+    masses, crisp golden-cream sunlit rim catchlights along sun-facing cloud crowns, and
+    cool slate-periwinkle volumetric underbelly brushwork along shadowed cloud edges.
+    Strictly deterministic & locked on-2s (`frame_idx // 2`), zero flicker/boil, zero forbidden colors.
+    """
+    strength = float(np.clip(strength, 0.0, 1.0))
+    if strength <= 1e-4:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    r_ch = ref_img[..., 0]
+    g_ch = ref_img[..., 1]
+    b_ch = ref_img[..., 2]
+    luma = (0.2126 * r_ch + 0.7152 * g_ch + 0.0722 * b_ch).astype(np.float32)
+    cmax = np.maximum(np.maximum(r_ch, g_ch), b_ch)
+    cmin = np.minimum(np.minimum(r_ch, g_ch), b_ch)
+    sat = (cmax - cmin) / np.maximum(cmax, 1e-4)
+
+    # Identify cumulus cloud regions (lit cream crowns + cool periwinkle cloud bellies, excluding green grass)
+    is_not_grass = (b_ch > g_ch * 0.84) | (luma > 0.78)
+    cloud_lit = (luma > 0.74) & (sat < 0.28) & is_not_grass
+    cloud_shd = (luma > 0.42) & (luma <= 0.76) & (b_ch > r_ch + 0.06) & (sat > 0.14) & (sat < 0.48) & is_not_grass
+    cloud_any = cloud_lit | cloud_shd
+    if int(cloud_lit.sum()) < max(120, int(0.004 * H * W)):
+        return canvas, height_buf
+
+    # Smooth cloud mask & gradient to detect sun-facing rim edges vs anti-sun shadow edges
+    lit_f = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(1.2, 2.2 * s))
+    gx, gy = _sobel_xy(lit_f)
+    grad_c = np.sqrt(gx * gx + gy * gy + 1e-8)
+
+    # Circular swirl tangent field around rolling sky center (0.47*W, 0.45*H)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    cx_sky, cy_sky = 0.47 * float(W), 0.45 * float(H)
+    swirl_ang = np.arctan2(yy - cy_sky, xx - cx_sky) + 0.5 * math.pi
+
+    # On-2s deterministic seed (bit-exact across held on-2s frames!)
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 10052 + hold_step * 977) & 0xFFFFFFFF)
+
+    c_rim = np.array([0.952, 0.916, 0.768], dtype=np.float32)
+    c_crown = np.array([0.934, 0.908, 0.824], dtype=np.float32)
+    c_warm_mid = np.array([0.906, 0.858, 0.722], dtype=np.float32)
+    c_half = np.array([0.768, 0.806, 0.884], dtype=np.float32)
+    c_peri = np.array([0.518, 0.588, 0.764], dtype=np.float32)
+    c_indigo = np.array([0.376, 0.442, 0.648], dtype=np.float32)
+
+    # 1) Palette-knife golden-cream rim catchlights & hog-bristle crown ridges on sunlit cloud boundaries
+    rim_cand = cloud_lit & (grad_c > 0.045)
+    ry, rx = np.where(rim_cand)
+    if len(ry) >= 16:
+        n_rim = min(76, max(24, len(ry) // max(1, int(round(34.0 * s)))))
+        pick = rng.choice(len(ry), size=n_rim, replace=False) if len(ry) > n_rim else np.arange(len(ry))
+        for idx_i, pi in enumerate(pick):
+            px_i = float(rx[pi])
+            py_i = float(ry[pi])
+            ang_i = float(swirl_ang[int(ry[pi]), int(rx[pi])]) + float(rng.uniform(-0.22, 0.22))
+            b_a, b_h, b_v = brushes[idx_i % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px_i, py_i,
+                float(rng.uniform(18.0, 34.0)) * s,
+                float(rng.uniform(5.2, 10.5)) * s,
+                ang_i, c_rim, c_crown,
+                float(rng.uniform(0.60, 0.80)) * strength,
+                1.32 * strength,
+                b_a, b_h, b_v, edge_tol=0.22, tooth_strength=0.34,
+            )
+
+    # 2) Wind-swept hog-bristle impasto texture inside cumulus interiors & cool periwinkle underbellies
+    stride = max(9, int(round(14.5 * s)))
+    ys_g = np.arange(stride // 2, H, stride)
+    xs_g = np.arange(stride // 2, W, stride)
+    gy_g, gx_g = np.meshgrid(ys_g, xs_g, indexing="ij")
+    fy = gy_g.ravel()
+    fx = gx_g.ravel()
+    in_cld = cloud_any[fy, fx]
+    fy = fy[in_cld]
+    fx = fx[in_cld]
+    for idx_k, (yy_k, xx_k) in enumerate(zip(fy, fx)):
+        is_lit_k = bool(cloud_lit[yy_k, xx_k])
+        ang_k = float(swirl_ang[yy_k, xx_k]) + float(rng.uniform(-0.26, 0.26))
+        b_a, b_h, b_v = brushes[(idx_k * 3 + 1) % len(brushes)]
+        base_c = ref_img[yy_k, xx_k]
+        if is_lit_k:
+            if idx_k % 3 == 0:
+                c0 = (base_c * 0.56 + c_warm_mid * 0.44).astype(np.float32)
+                c1 = (base_c * 0.62 + c_rim * 0.38).astype(np.float32)
+            elif idx_k % 3 == 1:
+                c0 = (base_c * 0.64 + c_half * 0.36).astype(np.float32)
+                c1 = (base_c * 0.66 + c_crown * 0.34).astype(np.float32)
+            else:
+                c0 = (base_c * 0.60 + c_crown * 0.40).astype(np.float32)
+                c1 = (base_c * 0.66 + c_rim * 0.34).astype(np.float32)
+            h_m = 1.02 * strength
+            alp_k = 0.52 * strength
+        else:
+            c0 = (base_c * 0.60 + c_peri * 0.40).astype(np.float32)
+            c1 = (base_c * 0.66 + c_indigo * 0.34).astype(np.float32)
+            h_m = 0.84 * strength
+            alp_k = 0.50 * strength
+        _stamp_impasto_dab(
+            out, h_out, ref_img, tooth_buf,
+            float(xx_k) + float(rng.uniform(-3.0, 3.0)) * s,
+            float(yy_k) + float(rng.uniform(-3.0, 3.0)) * s,
+            float(rng.uniform(22.0, 42.0)) * s,
+            float(rng.uniform(6.8, 13.5)) * s,
+            ang_k, c0, c1,
+            alp_k, h_m,
+            b_a, b_h, b_v, edge_tol=0.18, tooth_strength=0.36,
+        )
+
+    return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
+
+
 # ---------------------------------------------------------------------------
 # 5. Main Impasto Synthesis Entry Point
 # ---------------------------------------------------------------------------
@@ -1443,6 +1574,7 @@ def apply_impasto_brushwork(
     velocity_energy: float = 0.55,
     overhead_figure_integrate: float = 0.0,
     macro_petal_sculpt: float = 0.0,
+    rolling_sky_sculpt: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -1705,6 +1837,17 @@ def apply_impasto_brushwork(
         canvas, height_buf = sculpt_macro_white_petal(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(macro_petal_sculpt),
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
+    # 3d. Round 10: Optional rolling cloud-sea volumetric impasto sculpting (`05-02`):
+    # adds tangential hog-bristle / palette-knife cumulus rim ridges and cool slate-periwinkle
+    # underbelly brushwork BEFORE 3D paint-ridge relief lighting (strictly on-2s locked)!
+    if (not is_night) and float(rolling_sky_sculpt) > 1e-4:
+        canvas, height_buf = sculpt_rolling_cloud_sea(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(rolling_sky_sculpt),
             seed=seed,
             frame_idx=frame_idx,
         )

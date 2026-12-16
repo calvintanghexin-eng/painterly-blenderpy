@@ -57,14 +57,14 @@ def _get_worker_brushes():
     return _WORKER_BRUSHES
 
 
-def _finish_frame(canvas, params, frame_idx, b_state, apply_post=True, sky_id=None, impasto_strength=0.0):
+def _finish_frame(canvas, params, frame_idx, b_state, apply_post=True, sky_id=None, impasto_strength=0.0, shot_id=None):
     H, W, _ = canvas.shape
     img_u8, audit = se._finish_and_save_canvas(canvas.copy(), H, W, b_state, params, False, frame_idx, out_png=None)
     post_info = None
     if apply_post:
         preset_name = "white_night" if sky_id in (4, 5) else "daylight_meadow"
         cfg = ppost.get_preset(preset_name)
-        overrides = {}
+        overrides = {"paper_hold_cadence": 2}
         if sky_id in (1, 2, 3, 4, 5):
             overrides["sky_id"] = int(sky_id)
         if impasto_strength > 1e-4:
@@ -74,6 +74,9 @@ def _finish_frame(canvas, params, frame_idx, b_state, apply_post=True, sky_id=No
             overrides["impasto_temp_split"] = 0.50
         if overrides:
             cfg = ppost.PainterlyPostParams(**{**cfg.to_dict(), **overrides})
+        if shot_id:
+            import compositor as comp_mod
+            cfg = comp_mod.compute_cut_aware_post_cfg(cfg, {"shot_id": str(shot_id)}, is_cut_start=False)
         img_u8, post_info = ppost.apply_painterly_post(img_u8, params=cfg, frame_idx=frame_idx, sky_id=sky_id)
         audit = post_info["palette_audit"]
     return img_u8, audit, post_info
@@ -343,7 +346,10 @@ def _render_after_job(job):
     elif shot_id == "05-02":
         with se.paint_physics_context(params=params, paper_state=b_state):
             ca = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, f24_idx, se.draw_curved_stroke, se._sample_bilinear)
-        img_a, aud_a, pinfo = _finish_frame(ca, params, frame_idx=content_f12, b_state=b_state, apply_post=True, sky_id=1)
+        img_a, aud_a, pinfo = _finish_frame(
+            ca, params, frame_idx=f24_idx, b_state=b_state,
+            apply_post=True, sky_id=1, impasto_strength=0.46, shot_id="05-02",
+        )
     elif shot_id == "sky1_grass":
         img_a, aud_a, pinfo = _render_sky1_upward_grass_bold(W, H, brush_lib, params, draw_slot, b_state)
     elif shot_id == "sky5_ink":
@@ -353,7 +359,7 @@ def _render_after_job(job):
     return (seq_id, draw_slot, shot_id, f24_idx, content_f12, img_a, aud_a, pinfo)
 
 
-def _render_main_baseline_frames(main_dir: str, out_cache_dir: str, W: int, H: int, workers: int, only_seq3: bool = False):
+def _render_main_baseline_frames(main_dir: str, out_cache_dir: str, W: int, H: int, workers: int, only_seq3: bool = False, only_seq2: bool = False):
     """Render TRUE unmodified `main` baseline frames in an isolated subprocess."""
     helper_code = f"""
 import os, sys, math
@@ -435,17 +441,21 @@ def _job(item):
     return (seq_id, draw_slot)
 
 jobs = []
-if not {only_seq3!r}:
-    for slot in range(11):
-        jobs.append(("seq1", slot, "05-01a", slot * 2, slot, {W}, {H}))
-    for slot in range(22):
-        jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, {W}, {H}))
+if {only_seq2!r}:
     for slot in range(22):
         jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, {W}, {H}))
-for slot in range(12):
-    jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, {W}, {H}))
-for slot in range(12):
-    jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, {W}, {H}))
+else:
+    if not {only_seq3!r}:
+        for slot in range(11):
+            jobs.append(("seq1", slot, "05-01a", slot * 2, slot, {W}, {H}))
+        for slot in range(22):
+            jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, {W}, {H}))
+        for slot in range(22):
+            jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, {W}, {H}))
+    for slot in range(12):
+        jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, {W}, {H}))
+    for slot in range(12):
+        jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, {W}, {H}))
 
 _get_br()
 with ProcessPoolExecutor(max_workers={workers}) as ex:
@@ -710,6 +720,242 @@ def _extract_video_frames(mp4_path: str, indices: list[int]) -> list[np.ndarray]
     return [out[i] for i in indices]
 
 
+def _extract_sbs_panels_from_mp4(mp4_path: str, indices: list[int], header_h: int = 46) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Extract (before_panel, after_panel) RGB pairs from an existing side-by-side 24fps comparison MP4."""
+    frames = _extract_video_frames(mp4_path, indices)
+    panels = []
+    for fr in frames:
+        H_f, W_f, _ = fr.shape
+        mid_x = W_f // 2
+        y0 = min(header_h + 2, H_f - 2)
+        b_p = fr[y0:, :mid_x - 2].copy()
+        a_p = fr[y0:, mid_x + 2:].copy()
+        panels.append((b_p, a_p))
+    return panels
+
+
+def _compose_master_reel_frame(
+    img_b: np.ndarray,
+    img_a: np.ndarray,
+    seg_idx: int,
+    total_segs: int,
+    seg_code: str,
+    seg_title: str,
+    f24_num: int,
+    total_f24: int,
+    panel_w: int = 640,
+    panel_h: int = 360,
+    header_h: int = 48,
+) -> np.ndarray:
+    """Compose a unified Master Showcase Reel frame with clean shot-boundary badge & Before/After panels."""
+    b_res = img_b if (img_b.shape[1] == panel_w and img_b.shape[0] == panel_h) else np.array(Image.fromarray(img_b).resize((panel_w, panel_h), Image.LANCZOS))
+    a_res = img_a if (img_a.shape[1] == panel_w and img_a.shape[0] == panel_h) else np.array(Image.fromarray(img_a).resize((panel_w, panel_h), Image.LANCZOS))
+    total_w = panel_w * 2
+    total_h = header_h + panel_h
+    if total_h % 2 == 1:
+        total_h += 1
+
+    frame = Image.new("RGB", (total_w, total_h), (26, 40, 88))
+    draw = ImageDraw.Draw(frame)
+    top_h = header_h // 2
+    draw.rectangle([0, 0, total_w, top_h], fill=(24, 42, 96))
+    draw.rectangle([0, top_h, total_w, header_h], fill=(241, 237, 228))
+    draw.text(
+        (12, 6),
+        f"MASTER REEL 05-01 -> 05-06  |  [{seg_idx}/{total_segs}] {seg_code}: {seg_title}",
+        fill=(245, 242, 232),
+    )
+    draw.text(
+        (total_w - 230, 6),
+        f"24fps Frame {f24_num:03d}/{total_f24:03d}",
+        fill=(244, 228, 182),
+    )
+    draw.text((12, top_h + 6), "BEFORE (main baseline)", fill=(62, 70, 86))
+    draw.text((panel_w + 12, top_h + 6), "AFTER (Unified Bold Rounds 1-10: Impasto + Volumetric Lighting + 3D Shaders)", fill=(24, 42, 96))
+
+    frame.paste(Image.fromarray(b_res), (0, header_h))
+    frame.paste(Image.fromarray(a_res), (panel_w, header_h))
+    draw.rectangle([panel_w - 1, header_h, panel_w + 1, total_h], fill=(240, 236, 226))
+    return np.array(frame, dtype=np.uint8)
+
+
+def _save_master_contact_sheet(seg_rep_items: list[dict], out_png: str):
+    """Save an 8-row cross-cut Before vs. After contact sheet across 05-01 -> 05-06 with tonal/exposure metrics."""
+    pw, ph = 520, 292
+    pad, hdr = 10, 40
+    row_h = ph + 26
+    total_w = pw * 2 + pad * 3
+    total_h = hdr + len(seg_rep_items) * row_h + pad
+    sheet = Image.new("RGB", (total_w, total_h), (241, 237, 228))
+    draw = ImageDraw.Draw(sheet)
+    draw.rectangle([0, 0, total_w, hdr], fill=(24, 42, 96))
+    draw.text(
+        (14, 12),
+        "MASTER SHOWCASE REEL CONTACT SHEET: 05-01 -> 05-06 Full Chorus Emotional Arc  (BEFORE main vs. AFTER Unified Bold R1-10)",
+        fill=(245, 242, 232),
+    )
+    for r, item in enumerate(seg_rep_items):
+        y0 = hdr + r * row_h + 6
+        code = item["shot_code"]
+        title = item["title"]
+        luma_a = item["mean_luma_after"]
+        dr_a = item["dynamic_range_after"]
+        mae = item["mean_mae"]
+        draw.text(
+            (pad, y0),
+            f"[{r + 1}/{len(seg_rep_items)}] {code} ({title}) - BEFORE (main)",
+            fill=(62, 70, 86),
+        )
+        draw.text(
+            (pw + pad * 2, y0),
+            f"[{r + 1}/{len(seg_rep_items)}] {code} AFTER  |  Luma={luma_a:.3f}  DR={dr_a:.3f}  MAE={mae:.4f}  Warn={item['forbidden_color_warnings']}",
+            fill=(24, 42, 96),
+        )
+        sheet.paste(Image.fromarray(item["rep_before"]).resize((pw, ph), Image.LANCZOS), (pad, y0 + 18))
+        sheet.paste(Image.fromarray(item["rep_after"]).resize((pw, ph), Image.LANCZOS), (pw + pad * 2, y0 + 18))
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    sheet.save(out_png)
+
+
+def assemble_master_showcase_reel(out_dir: str = OUT_DIR) -> dict:
+    """Round 10: Assemble the continuous `05-01 -> 05-06` Before (`main`) vs. After 24fps Master Showcase Reel
+    stitching representative segments across the full emotional arc with clean shot-boundary labels,
+    compact inline WebP preview, 8-segment cross-cut contact sheet, and cross-cut tonal/exposure audit.
+    """
+    # Chronological full-chorus emotional arc (8 segments, 112 frames @ 24fps = 4.67s on-2s!)
+    segment_specs = [
+        ("05-01",  "Opening Sky-to-Meadow Skim",   "seq1_05_01ab_opening_skim_before_after_24fps.mp4",           [2, 10, 18, 26, 36, 46, 56, 62], "daylight"),
+        ("05-02",  "Rolling Cloud-Sea (-188 deg)", "seq2_05_02_rolling_sky_before_after_24fps.mp4",              [0, 6, 12, 18, 24, 30, 36, 42],  "daylight"),
+        ("05-03a", "Meadow Portrait (Amy)",        "seq5_05_03a_meadow_chorus_before_after_24fps.mp4",           [0, 6, 12, 18, 21, 21],          "daylight"),
+        ("05-03b", "Straw Hat & Linen Skirt",      "seq7_05_03b_and_05_04a_overhead_pullback_before_after_24fps.mp4", [0, 4, 8, 12, 16, 20],      "daylight"),
+        ("05-04a", "Overhead Meadow Ascent",       "seq7_05_03b_and_05_04a_overhead_pullback_before_after_24fps.mp4", [24, 28, 32, 36, 40, 44, 46], "daylight"),
+        ("05-04b", "Backlit Hand & Cuff",          "seq6_05_04b_and_05_06_finale_before_after_24fps.mp4",        [0, 4, 8, 12, 16, 20],           "daylight"),
+        ("05-05",  "Twilight & Macro White Petal", "seq8_05_05_twilight_to_white_night.mp4",                     [0, 6, 12, 20, 26, 30, 32, 36],  "twilight"),
+        ("05-06",  "White-Night Finale",           "seq6_05_04b_and_05_06_finale_before_after_24fps.mp4",        [24, 28, 32, 36, 40, 44, 46],    "white_night"),
+    ]
+
+    total_drawings = sum(len(s[3]) for s in segment_specs)
+    total_24 = total_drawings * 2
+    reel_24 = []
+    reel_12 = []
+    seg_audits = []
+    seg_rep_items = []
+    cut_transitions = []
+    prev_seg_last_luma = None
+    prev_seg_code = None
+    f24_cursor = 0
+    total_warnings = 0
+
+    for seg_i, (code, title, mp4_name, frame_idxs, arc_phase) in enumerate(segment_specs, start=1):
+        mp4_path = os.path.join(out_dir, mp4_name)
+        if not os.path.exists(mp4_path):
+            raise FileNotFoundError(f"Master reel source MP4 missing: {mp4_path}")
+        panels = _extract_sbs_panels_from_mp4(mp4_path, frame_idxs)
+
+        seg_maes, seg_lumas_b, seg_lumas_a, seg_drs_b, seg_drs_a = [], [], [], [], []
+        seg_warns = 0
+        first_luma_a = None
+        last_luma_a = None
+        for b_p, a_p in panels:
+            bf = b_p.astype(np.float32) / 255.0
+            # Guard against H.264 yuv420p DCT ringing along panel edges when stitching from compressed MP4s
+            af = ppost.enforce_palette_safety(a_p.astype(np.float32) / 255.0, min_value=0.032, max_value=0.962)
+            a_p_clean = np.clip(np.rint(af * 255.0), 0, 255).astype(np.uint8)
+            aud = pal.check_forbidden_colors(af)
+            if not aud["ok"]:
+                seg_warns += 1
+            lb = 0.2126 * bf[..., 0] + 0.7152 * bf[..., 1] + 0.0722 * bf[..., 2]
+            la = 0.2126 * af[..., 0] + 0.7152 * af[..., 1] + 0.0722 * af[..., 2]
+            ml_a = float(np.mean(la))
+            if first_luma_a is None:
+                first_luma_a = ml_a
+            last_luma_a = ml_a
+            seg_maes.append(float(np.abs(af - bf).mean()))
+            seg_lumas_b.append(float(np.mean(lb)))
+            seg_lumas_a.append(ml_a)
+            seg_drs_b.append(float(np.percentile(lb, 95) - np.percentile(lb, 5)))
+            seg_drs_a.append(float(np.percentile(la, 95) - np.percentile(la, 5)))
+
+            f_even = _compose_master_reel_frame(b_p, a_p_clean, seg_i, len(segment_specs), code, title, f24_cursor + 1, total_24)
+            f_odd = _compose_master_reel_frame(b_p, a_p_clean, seg_i, len(segment_specs), code, title, f24_cursor + 2, total_24)
+            reel_12.append(f_even)
+            reel_24.extend([f_even, f_odd])
+            f24_cursor += 2
+
+        total_warnings += seg_warns
+        if prev_seg_last_luma is not None and first_luma_a is not None:
+            cut_transitions.append({
+                "from_shot": prev_seg_code,
+                "to_shot": code,
+                "luma_delta": round(first_luma_a - prev_seg_last_luma, 4),
+            })
+        prev_seg_last_luma = last_luma_a
+        prev_seg_code = code
+
+        rep_idx = len(panels) // 2
+        if code == "05-05":
+            # Show the iconic 05-05b macro white petal in the contact sheet (or twilight transition)
+            rep_idx = min(5, len(panels) - 1)
+        seg_summary = {
+            "shot_code": code,
+            "title": title,
+            "arc_phase": arc_phase,
+            "num_24fps_frames": len(panels) * 2,
+            "mean_luma_before": round(float(np.mean(seg_lumas_b)), 4),
+            "mean_luma_after": round(float(np.mean(seg_lumas_a)), 4),
+            "dynamic_range_before": round(float(np.mean(seg_drs_b)), 4),
+            "dynamic_range_after": round(float(np.mean(seg_drs_a)), 4),
+            "mean_mae": round(float(np.mean(seg_maes)), 5),
+            "forbidden_color_warnings": int(seg_warns),
+        }
+        seg_audits.append(seg_summary)
+        seg_rep_items.append({
+            **seg_summary,
+            "rep_before": panels[rep_idx][0],
+            "rep_after": panels[rep_idx][1],
+        })
+
+    stem_m = "master_reel_05_01_to_05_06"
+    mp4_out = os.path.join(out_dir, f"{stem_m}_before_after.mp4")
+    webp_out = os.path.join(out_dir, f"{stem_m}_before_after.webp")
+    sheet_out = os.path.join(out_dir, f"{stem_m}_contact_sheet.png")
+    _encode_mp4_24fps(reel_24, mp4_out, crf="19")
+
+    # Compact inline WebP preview (960px wide, 12fps on-2s, quality=82)
+    H0, W0, _ = reel_12[0].shape
+    tw = 960
+    th = int(round(H0 * (tw / float(W0))))
+    if th % 2 == 1:
+        th += 1
+    pil_m = [Image.fromarray(fr).resize((tw, th), Image.LANCZOS) for fr in reel_12]
+    pil_m[0].save(webp_out, save_all=True, append_images=pil_m[1:], duration=83, loop=0, quality=82, method=4)
+    _save_master_contact_sheet(seg_rep_items, sheet_out)
+
+    day_lumas = [s["mean_luma_after"] for s in seg_audits if s["arc_phase"] == "daylight"]
+    twi_luma = next(s["mean_luma_after"] for s in seg_audits if s["arc_phase"] == "twilight")
+    wn_luma = next(s["mean_luma_after"] for s in seg_audits if s["arc_phase"] == "white_night")
+    day_mean = float(np.mean(day_lumas))
+    return {
+        "num_segments": len(seg_audits),
+        "num_24fps_frames": total_24,
+        "duration_sec": round(total_24 / 24.0, 2),
+        "forbidden_color_warnings": int(total_warnings),
+        "all_palette_ok": bool(total_warnings == 0),
+        "daylight_arc_mean_luma": round(day_mean, 4),
+        "daylight_arc_luma_std": round(float(np.std(day_lumas)), 4),
+        "twilight_mean_luma": round(twi_luma, 4),
+        "white_night_mean_luma": round(wn_luma, 4),
+        "emotional_arc_luma_monotonic_day_to_night": bool(day_mean > twi_luma > wn_luma),
+        "segments": seg_audits,
+        "cut_transitions": cut_transitions,
+        "artifacts": {
+            "mp4": f"comparisons/unified_bold/{stem_m}_before_after.mp4",
+            "webp": f"comparisons/unified_bold/{stem_m}_before_after.webp",
+            "contact_sheet": f"comparisons/unified_bold/{stem_m}_contact_sheet.png",
+        },
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--main-dir", required=True, help="Path to isolated main git worktree")
@@ -724,6 +970,7 @@ def main():
     ap.add_argument("--only-round7", action="store_true", help="Regenerate Seq 4 + Seq 6 + Seq 7 (Round 7 overhead figure/meadow integration & gouache highlight roll-off) and merge into unified_audit.json")
     ap.add_argument("--only-round8", action="store_true", help="Regenerate Seq 7 (05-04a shadow hollow brushwork) + Seq 8 (05-05 -> 05-06 twilight-to-white-night) and merge into unified_audit.json")
     ap.add_argument("--only-round9", action="store_true", help="Regenerate Seq 8 (05-05b botanical petal veining & twilight-to-white-night cohesion) and merge into unified_audit.json")
+    ap.add_argument("--only-round10", action="store_true", help="Regenerate Seq 2 (05-02 rolling cloud-sea lighting drama + macro200) & assemble 05-01->05-06 Master Showcase Reel")
     ap.add_argument("--only-seq7", action="store_true", help="Regenerate only Seq 7 (05-03b & 05-04a) and merge into unified_audit.json")
     ap.add_argument("--only-seq5", action="store_true", help="Regenerate only Seq 5 (05-03a) and merge into unified_audit.json")
     args = ap.parse_args()
@@ -733,7 +980,7 @@ def main():
     W, H = args.width, args.height
 
     audit_path = os.path.join(OUT_DIR, "unified_audit.json")
-    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
+    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
         with open(audit_path, "r", encoding="utf-8") as f:
             audit_all = json.load(f)
     else:
@@ -742,22 +989,29 @@ def main():
     with tempfile.TemporaryDirectory(prefix="main_baseline_frames_") as tmp_before:
         if not (args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
             print(f"[1/4] Rendering TRUE main baseline frames ({W}x{H}) from {args.main_dir}...", flush=True)
-            _render_main_baseline_frames(args.main_dir, tmp_before, W, H, args.workers, only_seq3=args.only_seq3)
+            _render_main_baseline_frames(
+                args.main_dir, tmp_before, W, H, args.workers,
+                only_seq3=args.only_seq3, only_seq2=args.only_round10,
+            )
 
             print(f"[2/4] Rendering Unified Bold 1+3 frames ({W}x{H})...", flush=True)
             _get_worker_brushes()
             jobs = []
-            if not args.only_seq3:
-                for slot in range(11):
-                    jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
-                for slot in range(22):
-                    jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, W, H))
+            if args.only_round10:
                 for slot in range(22):
                     jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, W, H))
-            for slot in range(12):
-                jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, W, H))
-            for slot in range(12):
-                jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, W, H))
+            else:
+                if not args.only_seq3:
+                    for slot in range(11):
+                        jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
+                    for slot in range(22):
+                        jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, W, H))
+                    for slot in range(22):
+                        jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, W, H))
+                for slot in range(12):
+                    jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, W, H))
+                for slot in range(12):
+                    jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, W, H))
 
             with ProcessPoolExecutor(max_workers=args.workers) as ex:
                 results = list(ex.map(_render_after_job, jobs))
@@ -770,11 +1024,13 @@ def main():
 
             seq_meta = [
                 ("seq1", "seq1_05_01ab_opening_skim", "Seq 1: 05-01a + 05-01b Opening Sky-to-Meadow Skim"),
-                ("seq2", "seq2_05_02_rolling_sky", "Seq 2: 05-02 Rolling Sky + Backlit Curved Grass"),
+                ("seq2", "seq2_05_02_rolling_sky", "Seq 2: 05-02 Rolling Cloud-Sea + Backlit Curved Grass"),
                 ("seq3", "seq3_upward_grass_and_white_night", "Seq 3: Upward Backlit Grass (Sky 1) & White-Night Ink (Sky 5)"),
             ]
             if args.only_seq3:
                 seq_meta = [m for m in seq_meta if m[0] == "seq3"]
+            elif args.only_round10:
+                seq_meta = [m for m in seq_meta if m[0] == "seq2"]
 
             print("[3/4] Encoding 24fps MP4s, 960px WebP/GIF previews & filmstrips...", flush=True)
             for seq_key, stem, label in seq_meta:
@@ -808,6 +1064,11 @@ def main():
                         pairs, label, os.path.join(OUT_DIR, f"{stem}_macro200.png"),
                         crop_centers=[(0.52, 0.36), (0.50, 0.62), (0.52, 0.64), (0.50, 0.66)],
                     )
+                elif seq_key == "seq2":
+                    _save_macro200_sheet(
+                        pairs, label, os.path.join(OUT_DIR, f"{stem}_macro200.png"),
+                        crop_centers=[(0.62, 0.56), (0.56, 0.48), (0.48, 0.34), (0.52, 0.32)],
+                    )
 
                 m = _compute_seq_metrics(b_list, a_list, aud_list, pi_list)
                 if seq_key == "seq3":
@@ -817,7 +1078,7 @@ def main():
 
         # Seq 4: Real footage TRUE Thick-Paint Impasto Brushwork Showcase (multi-scale depth + cumulative optical-flow advection!)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
-        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[4/5] Rendering Seq 4: Real Footage Thick-Paint Impasto (Multi-Scale Depth + Optical-Flow Advection)...", flush=True)
             idx_day = list(range(140, 164, 2))
             idx_night = list(range(560, 584, 2))
@@ -878,7 +1139,7 @@ def main():
             print(f"  -> {stem4}: MAE={m4['mean_before_vs_after_mae']} DR={m4['dynamic_range_before_p95_p05']}->{m4['dynamic_range_after_p95_p05']} (+{m4['dynamic_range_gain_pct']}%) warnings={m4['forbidden_color_warnings']}", flush=True)
 
         # Seq 5: Shot 05-03a Chorus Meadow + Amy + Hero Petal (Round 3 Chorus Expansion, 24f @ 24fps on-3s!)
-        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_seq7):
+        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_seq7):
             print("[5/5] Rendering Seq 5: Shot 05-03a Chorus Meadow Impasto & Multi-Harmonic Breeze...", flush=True)
             _render_seq5_05_03a_main_baseline(args.main_dir, tmp_before, W, H)
             brush_lib = _get_worker_brushes()
@@ -923,7 +1184,7 @@ def main():
             print(f"  -> {stem5}: MAE={m5['mean_before_vs_after_mae']} DR={m5['dynamic_range_before_p95_p05']}->{m5['dynamic_range_after_p95_p05']} (+{m5['dynamic_range_gain_pct']}%) warnings={m5['forbidden_color_warnings']}", flush=True)
 
         # Seq 6: Shot 05-04b Backlit Hand + Shot 05-06a..e White-Night Finale Impasto Showcase (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[6/6] Rendering Seq 6: Shot 05-04b Backlit Hand & 05-06 White-Night Finale Impasto...", flush=True)
             idx_4b = list(range(284, 308, 2))                  # 12 unique on-2s drawings from 05-04b (backlit hand + cuff + meadow framing)
             idx_6f = list(range(600, 616, 2)) + [648, 650, 668, 672]  # 12 unique on-2s drawings from 05-06a, 05-06b macro, 05-06e freeze
@@ -992,7 +1253,7 @@ def main():
             print(f"  -> {stem6}: MAE={m6['mean_before_vs_after_mae']} DR={m6['dynamic_range_before_p95_p05']}->{m6['dynamic_range_after_p95_p05']} (+{m6['dynamic_range_gain_pct']}%) warnings={m6['forbidden_color_warnings']}", flush=True)
 
         # Seq 7: Round 6 Overhead & Pull-Back Chorus Showcase: 05-03b (Straw Hat + Linen Skirt) + 05-04a (Vertical Ascent) (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round9) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round9) and (not args.only_round10) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             print("[7/7] Rendering Seq 7: Shot 05-03b Straw Hat/Skirt & 05-04a Overhead Ascent Impasto...", flush=True)
             idx_3b = [156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 176]  # 12 slots from 05-03b (straw hat + skirt + tufts)
@@ -1063,7 +1324,7 @@ def main():
             print(f"  -> {stem7}: MAE={m7['mean_before_vs_after_mae']} DR={m7['dynamic_range_before_p95_p05']}->{m7['dynamic_range_after_p95_p05']} (+{m7['dynamic_range_gain_pct']}%) warnings={m7['forbidden_color_warnings']}", flush=True)
 
         # Seq 8: Round 8 Twilight-to-White-Night Emotional Transition Showcase (05-05a/b/d -> 05-06a, 48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_round10) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             print("[8/8] Rendering Seq 8: 05-05 -> 05-06 Twilight-to-White-Night Emotional Transition...", flush=True)
             idx_5a_twi = [398, 402, 406, 410, 414, 418, 422, 428]   # 8 slots: warm amber dusk twilight -> blue hour
@@ -1148,7 +1409,21 @@ def main():
             audit_all["sequences"][stem8] = m8
             print(f"  -> {stem8}: MAE={m8['mean_before_vs_after_mae']} DR={m8['dynamic_range_before_p95_p05']}->{m8['dynamic_range_after_p95_p05']} (+{m8['dynamic_range_gain_pct']}%) warnings={m8['forbidden_color_warnings']}", flush=True)
 
-    total_warnings = sum(v["forbidden_color_warnings"] for v in audit_all["sequences"].values())
+    # Round 10: Assemble Full Chorus 05-01 -> 05-06 Continuous 24fps Master Showcase Reel
+    if args.only_round10 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
+        print("[Master Reel] Assembling continuous 05-01 -> 05-06 Before vs. After 24fps Showcase Reel...", flush=True)
+        master_audit = assemble_master_showcase_reel(OUT_DIR)
+        audit_all["master_reel_05_01_to_05_06"] = master_audit
+        print(
+            f"  -> master_reel_05_01_to_05_06: {master_audit['num_24fps_frames']}f ({master_audit['duration_sec']}s @ 24fps) "
+            f"day_luma={master_audit['daylight_arc_mean_luma']} twi={master_audit['twilight_mean_luma']} wn={master_audit['white_night_mean_luma']} "
+            f"monotonic={master_audit['emotional_arc_luma_monotonic_day_to_night']} warnings={master_audit['forbidden_color_warnings']}",
+            flush=True,
+        )
+
+    seq_warnings = sum(v["forbidden_color_warnings"] for v in audit_all["sequences"].values())
+    master_warnings = int(audit_all.get("master_reel_05_01_to_05_06", {}).get("forbidden_color_warnings", 0))
+    total_warnings = seq_warnings + master_warnings
     audit_all["summary"] = {
         "total_forbidden_color_warnings": int(total_warnings),
         "all_palette_ok": bool(total_warnings == 0),
