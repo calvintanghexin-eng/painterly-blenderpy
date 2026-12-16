@@ -356,7 +356,12 @@ def detect_scene_lighting_and_horizon(img: np.ndarray) -> Dict[str, Any]:
         green_contrast > 0.10
         or (luma_contrast > 0.14 and abs(cool_contrast) > 0.08)
     )
-    horizon_detected = bool((not top_is_foliage) and (sky_ground_color_split or dusk_gold_split))
+    if scene_lighting_mode == "white_night":
+        # Upward white-night sky shots framed by dark ink-grass silhouettes have no
+        # sunlit sky-to-ground horizon unless genuine green ground foliage is present.
+        horizon_detected = bool((not top_is_foliage) and (bot_green > 0.04) and sky_ground_color_split)
+    else:
+        horizon_detected = bool((not top_is_foliage) and (sky_ground_color_split or dusk_gold_split))
 
     return {
         "scene_lighting_mode": scene_lighting_mode,
@@ -774,13 +779,24 @@ def apply_painterly_post(
     )
     sky = pal.get_sky(resolved_sky_id)
     # If caller explicitly forced a night/gold sky preset, honor its lighting mode
-    if sky_id is not None or int(cfg.sky_id) in pal.SKIES:
+    explicit_sky = (sky_id is not None and int(sky_id) in pal.SKIES) or (int(cfg.sky_id) in pal.SKIES)
+    if explicit_sky:
         if resolved_sky_id in (4, 5):
             scene_lighting_mode = "white_night"
         elif resolved_sky_id == 3:
             scene_lighting_mode = "dusk_twilight"
         elif resolved_sky_id == 2:
             scene_lighting_mode = "golden_afternoon"
+    elif scene_lighting_mode == "white_night":
+        # Smoothly blend night sky horizon tint between SKIES[5] (mean_luma <= 0.19)
+        # and SKIES[4] (mean_luma >= 0.25) so continuous night shots never pop when
+        # mean_luma drifts across 0.22.
+        t_night = float(np.clip((scene_info["mean_luma"] - 0.19) / 0.06, 0.0, 1.0))
+        sky = dict(sky)
+        sky["horizon"] = (
+            (1.0 - t_night) * pal.get_sky(5)["horizon"].astype(np.float32)
+            + t_night * pal.get_sky(4)["horizon"].astype(np.float32)
+        )
 
     # 1. Atmospheric depth veil (depth-guided or horizon-aware fallback)
     used_depth = bool(depth is not None and depth.shape[:2] == (H, W))

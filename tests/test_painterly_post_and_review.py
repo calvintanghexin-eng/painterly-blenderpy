@@ -360,3 +360,82 @@ def test_visual_self_review_cli_and_artifacts(tmp_path):
     assert "edge_coherence" in p0["after"]["texture_and_brushwork"]
     assert "dynamic_range_p95_p05" in p0["after"]["tonal_distribution"]
     assert p0["delta"]["mae_rgb"] > 0.0
+
+
+def test_animated_clip_comparison_and_temporal_stability(tmp_path):
+    """Verify MP4 + palettegen GIF + filmstrip generation and temporal stability audit."""
+    # Build a synthetic 8-frame 24fps mini-video with realistic horizontal pan motion
+    H, W = 180, 320
+    base = _make_synthetic_meadow(H, W)
+    # Add diagonal painterly grass/cloud strokes so horizontal pan has realistic luma & chroma motion
+    yy, xx = np.mgrid[0:H, 0:W]
+    stripe = (((xx + yy * 2) % 24) < 12).astype(np.int16) * 2 - 1
+    chroma_stroke = np.stack([stripe * 12, stripe * 18, -stripe * 10], axis=-1)
+    base = np.clip(base.astype(np.int16) + chroma_stroke, 20, 240).astype(np.uint8)
+    src_frames = [np.roll(base, shift=i * 6, axis=1) for i in range(8)]
+    src_mp4 = vsr.encode_mp4_h264(src_frames, tmp_path / "mini_meadow.mp4", fps=24, crf=18)
+    assert src_mp4.exists() and src_mp4.stat().st_size > 500
+
+    out_dir = tmp_path / "clip_out"
+    rep = vsr.render_before_after_clip(
+        video_path=src_mp4,
+        start_frame=0,
+        num_frames=8,
+        out_dir=out_dir,
+        clip_name="mini_meadow",
+        cfg=ppost.PainterlyPostParams(paper_hold_cadence=2),
+        clip_title="Mini Meadow Test",
+        mp4_width=480,
+        gif_width=360,
+        gif_fps=12,
+        crf=22,
+    )
+    assert rep["num_frames"] == 8
+    ts = rep["temporal_stability"]
+    assert ts["all_palette_ok"] is True
+    assert ts["forbidden_color_warnings"] == 0
+    assert ts["lighting_mode_flips"] == 0
+    assert ts["horizon_flips"] == 0
+    assert ts["lighting_modes_seen"] == ["daylight"]
+    assert ts["horizon_states_seen"] == [True]
+    assert ts["paper_states_count"] == 4  # 8 frames on-2s -> 4 paper states
+    assert ts["temporal_flicker_free"] is True
+
+    mp4_out = out_dir / rep["artifacts"]["mp4"]
+    gif_out = out_dir / rep["artifacts"]["gif"]
+    fs_out = out_dir / rep["artifacts"]["filmstrip"]
+    assert mp4_out.exists() and mp4_out.stat().st_size > 1000
+    assert gif_out.exists() and gif_out.stat().st_size > 1000
+    assert fs_out.exists() and fs_out.stat().st_size > 1000
+
+
+def test_white_night_temporal_horizon_and_tint_stability():
+    """Verify upward white-night sky with dark ink-grass perimeter has 0 horizon/mode flips
+    and smooth transition across mean_luma == 0.22."""
+    H, W = 180, 320
+    sky4 = pal.get_sky(4)
+    before_frames = []
+    after_frames = []
+    post_infos = []
+    cfg = ppost.PainterlyPostParams(paper_hold_cadence=2)
+
+    # Ramp sky brightness smoothly across mean_luma ~ 0.25 -> 0.19 with dark ink-grass bottom
+    for idx, scale in enumerate(np.linspace(1.02, 0.78, 8)):
+        f = np.zeros((H, W, 3), dtype=np.float32)
+        f[: int(H * 0.72)] = np.clip((sky4["zenith"] * 0.55 + pal.MOON_BLUE * 0.45) * scale, 0.0, 1.0)
+        # Dark ink-grass silhouette at bottom (non-green, dark indigo)
+        f[int(H * 0.72) :] = np.array([0.06, 0.09, 0.17], dtype=np.float32)
+        f_u8 = np.clip(np.rint(f * 255.0), 0, 255).astype(np.uint8)
+        af_u8, info = ppost.apply_painterly_post(f_u8, cfg, frame_idx=idx)
+        before_frames.append(f_u8)
+        after_frames.append(af_u8)
+        post_infos.append(info)
+
+    ts = vsr.compute_temporal_stability(before_frames, after_frames, post_infos=post_infos)
+    assert ts["all_palette_ok"] is True
+    assert ts["lighting_modes_seen"] == ["white_night"]
+    assert ts["lighting_mode_flips"] == 0
+    assert ts["horizon_states_seen"] == [False]
+    assert ts["horizon_flips"] == 0
+    assert ts["after_temporal"]["max_adj_luma_delta"] < 0.03
+
