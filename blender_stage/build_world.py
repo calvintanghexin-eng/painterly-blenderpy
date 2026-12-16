@@ -2413,6 +2413,7 @@ def build_05_01a_05_02_curved_framing_grass(sky, shot_id="05-01a", n_blades=36, 
         "hold_step": spec["hold_step"],
         "sky_circular_arc_count": spec["sky_circular_arc_count"],
         "cumulus_edge_mode": spec["cumulus_edge_mode"],
+        "corner_fan_mode": "bilateral_arched" if spec["shot_id"] == "05-01a" else "ring_vortex",
         "pigments": spec["pigments"],
     }
 

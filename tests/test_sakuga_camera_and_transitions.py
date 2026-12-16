@@ -1146,5 +1146,112 @@ def test_round5_05_05b_curved_sweeps_drift_and_on2s():
     assert pal.check_forbidden_colors(out_518)["ok"]
 
 
+# ===========================================================================
+# Round 6 Tests: 05-04a Seam-Free Mask, 05-05b Dry-Brush Vortex Contrast,
+# 05-06 Floating Petals & Hard-Cut Momentum Verification Strip
+# ===========================================================================
+
+
+def test_round6_05_04a_seam_free_height_and_meadow_mask():
+    """Verify 05-04a integrate_overhead_figure_and_meadow dampens heightfield relief ONLY inside
+    a smooth feathered figure mask (zero hard vertical ROI seam along x = x0_f beside the figure),
+    preserving on-2s lock and 0 forbidden colors.
+    """
+    H, W = 216, 384
+    ref = np.full((H, W, 3), np.array([0.48, 0.58, 0.26], dtype=np.float32), dtype=np.float32)
+    # Recessed dark-olive shadow hollow to the left of the lying figure
+    ref[46:172, 118:166] = np.array([0.24, 0.32, 0.16], dtype=np.float32)
+    # Lying figure with wide shoulders (x0_f=190) and narrow head/legs so meadow occupies the
+    # left corners inside [y0_f:y1_f, x0_f:x1_f] where a hard rectangular ROI cut would leave a seam!
+    ref[46:64, 212:228] = np.array([0.84, 0.75, 0.68], dtype=np.float32)   # head
+    ref[64:118, 190:250] = np.array([0.90, 0.90, 0.88], dtype=np.float32)  # wide shirt/arms (x0_f=190)
+    ref[118:172, 206:234] = np.array([0.30, 0.36, 0.50], dtype=np.float32) # narrower jeans
+
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_in = np.full((H, W), 0.70, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_a, h_out_a = imp_eng.integrate_overhead_figure_and_meadow(
+        ref, h_in, ref, tooth, brushes, strength=0.95, seed=20250501, frame_idx=10,
+    )
+    out_b, _ = imp_eng.integrate_overhead_figure_and_meadow(
+        ref, h_in, ref, tooth, brushes, strength=0.95, seed=20250501, frame_idx=11,
+    )
+
+    # Check the meadow strip right across x = x0_f (190) beside the narrower jeans (y=130..165):
+    # With a smooth feathered mask (no hard rectangular slice), the column-to-column delta at x=189->190
+    # matches normal neighboring meadow brushwork (zero excess vertical ROI step; old bug jumped ~0.45!).
+    col_left = h_out_a[132:164, 189]
+    col_right = h_out_a[132:164, 190]
+    vert_seam_jump = float(np.abs(col_right - col_left).mean())
+    neighbor_jump = float(np.abs(h_out_a[132:164, 188] - h_out_a[132:164, 187]).mean())
+    assert vert_seam_jump < 0.06 and abs(vert_seam_jump - neighbor_jump) < 0.04, (
+        f"Detected vertical ROI seam jump across x=x0_f: {vert_seam_jump:.4f} vs neighbor {neighbor_jump:.4f}"
+    )
+
+    # Inside the figure torso, heightfield is still smoothly dampened for clean planar readability
+    assert float(h_out_a[78:106, 208:232].mean()) < 0.30
+    assert np.allclose(out_a, out_b), "05-04a integration must stay strictly on-2s locked"
+    assert pal.check_forbidden_colors(out_a)["ok"]
+
+
+def test_round6_05_05b_bolder_dry_brush_vortex_contrast_and_05_06_petals():
+    """Verify 05-05b has richer Prussian-navy vs muted slate-cobalt tonal contrast along the vortex
+    sweeps (on-2s locked, crisp petal) and 05-06 carries crisp floating cream-white curved petals
+    while preserving bit-exact 05-06e stillness and 0 forbidden colors.
+    """
+    H, W = 180, 320
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_5b = np.full((H, W, 3), np.array([0.08, 0.14, 0.32], dtype=np.float32), dtype=np.float32)
+    pet = (((xx - 0.5 * W) / (0.16 * W)) ** 2 + ((yy - 0.52 * H) / (0.11 * H)) ** 2) <= 1.0
+    ref_5b[pet] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_5b, _ = imp_eng.sculpt_macro_white_petal(ref_5b, h_buf, ref_5b, tooth, brushes, strength=0.96, frame_idx=516)
+    bg_blue = out_5b[~pet, 2]
+    vortex_contrast = float(np.percentile(bg_blue, 95) - np.percentile(bg_blue, 5))
+    assert vortex_contrast > 0.08, f"Expected richer Prussian-navy vs slate-cobalt contrast (>0.08), got {vortex_contrast:.4f}"
+    assert float(out_5b[pet].mean()) > 0.72, "Macro white petal must remain crisp and luminous"
+    assert pal.check_forbidden_colors(out_5b)["ok"]
+
+    # 05-06 white-night floating cream-white curved petals + bit-exact 05-06e stillness
+    ref_6e = np.full((H, W, 3), np.array([0.11, 0.18, 0.38], dtype=np.float32), dtype=np.float32)
+    out_6e_0, _ = imp_eng.sculpt_white_night_particles_and_veils(ref_6e, h_buf, ref_6e, tooth, brushes, strength=0.92, frame_idx=660)
+    out_6e_1, _ = imp_eng.sculpt_white_night_particles_and_veils(ref_6e, h_buf, ref_6e, tooth, brushes, strength=0.92, frame_idx=663)
+    assert np.array_equal(out_6e_0, out_6e_1), "05-06e must maintain bit-exact 0-drift stillness"
+    luma_6e = 0.2126 * out_6e_0[..., 0] + 0.7152 * out_6e_0[..., 1] + 0.0722 * out_6e_0[..., 2]
+    cmax_6e = np.maximum(np.maximum(out_6e_0[..., 0], out_6e_0[..., 1]), out_6e_0[..., 2])
+    cmin_6e = np.minimum(np.minimum(out_6e_0[..., 0], out_6e_0[..., 1]), out_6e_0[..., 2])
+    sat_6e = (cmax_6e - cmin_6e) / np.maximum(cmax_6e, 1e-5)
+    cream_petals_px = int(((luma_6e > 0.68) & (sat_6e < 0.22)).sum())
+    assert cream_petals_px >= 24, f"Expected crisp floating cream-white petals in 05-06, got {cream_petals_px} px"
+    assert pal.check_forbidden_colors(out_6e_0)["ok"]
+
+
+def test_round6_hard_cut_momentum_strip_generation(tmp_path):
+    """Verify render_hard_cut_momentum_strip generates a valid 4x4 hard-cut diagnostic strip with
+    motion-energy and luminance metrics across all 4 pure hard cuts.
+    """
+    import verify_unified_bold as vub
+    from PIL import Image
+
+    out_png = tmp_path / "hard_cut_momentum_strip.png"
+    info = vub.render_hard_cut_momentum_strip(
+        out_dir=vub.OUT_DIR, panel_w=160, panel_h=90, out_path=str(out_png),
+    )
+    assert out_png.exists() and out_png.stat().st_size > 1000
+    assert info["grid_shape"] == [4, 4]
+    assert len(info["cuts"]) == 4
+    with Image.open(out_png) as im:
+        assert list(im.size) == info["image_size"]
+    for cm in info["cuts"]:
+        assert cm["motion_energy_hard_cut"] > 0.02
+        for lk in ("luma_t_minus_2", "luma_t_minus_1", "luma_t_plus_0", "luma_t_plus_1"):
+            assert 0.03 <= cm[lk] <= 0.96
+
+
+
 
 

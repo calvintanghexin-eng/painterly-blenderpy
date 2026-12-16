@@ -647,20 +647,30 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         sk_shade = np.clip(0.68 - 0.44 * su - 0.36 * sv_s + 0.14 * lum_s, 0.0, 1.0)
         t_sk1 = np.clip((sk_shade - 0.25) / 0.28, 0.0, 1.0)[..., None]
         t_sk2 = np.clip((sk_shade - 0.52) / 0.28, 0.0, 1.0)[..., None]
+        # Round 6: Broad, confident gouache face & cheek planes (warm cream-peach sunlit cheek +
+        # soft periwinkle-lavender shadow edge along chin/hairline, strictly locked to head/skin mask!)
+        skin_cheek_sun = np.array([0.948, 0.866, 0.762], dtype=np.float32)  # warm cream-peach sunlit cheek plane
+        skin_peach_mid = np.array([0.892, 0.788, 0.706], dtype=np.float32)  # warm peach gouache mid-plane
+        skin_peri_edge = np.array([0.658, 0.668, 0.788], dtype=np.float32)  # soft periwinkle-lavender shadow edge (hue ~235 deg, 0 forbidden colors!)
+
+        # Crisp 2-tier planar gouache foundation (replaces overly soft gradient with confident broad planes)
+        t_pl_hi = np.clip((t_sk2 - 0.38) / 0.24, 0.0, 1.0)
+        t_pl_lo = np.clip((t_sk1 - 0.28) / 0.28, 0.0, 1.0)
         skin_buf = (
-            skin_shd * (1.0 - t_sk1)
-            + skin_mid * (t_sk1 * (1.0 - t_sk2))
-            + skin_lit * (t_sk1 * t_sk2)
+            skin_shd * (1.0 - t_pl_lo)
+            + skin_peach_mid * (t_pl_lo * (1.0 - t_pl_hi))
+            + skin_cheek_sun * (t_pl_lo * t_pl_hi)
         ).astype(np.float32)
 
-        # Layered directional skin gouache strokes (warm brow/cheek impasto vs cool jaw/hairline shadow)
+        # Layered broad flat-brush gouache planes on cheek, brow, and jaw/chin shadow edge
         skin_strokes = [
-            (0.08, 0.24, 0.64, 0.14,  -6.0, 10.0, skin_sun,  0.84, "flat"),
-            (0.14, 0.46, 0.72, 0.32,  -5.0, 11.0, skin_lit,  0.82, "flat"),
-            (0.24, 0.68, 0.80, 0.56,  -4.0,  9.5, skin_mid,  0.78, "sweep"),
-            (0.42, 0.84, 0.94, 0.72,   5.0,  9.0, skin_shd,  0.82, "sweep"),
-            (0.68, 0.16, 0.95, 0.78,   6.0,  7.5, skin_cool, 0.64, "sweep"),
-            (0.06, 0.34, 0.48, 0.16,  -5.0,  6.0, skin_sun,  0.88, "sweep"),
+            (0.06, 0.22, 0.64, 0.14,  -5.5, 13.0, skin_cheek_sun, 0.90, "flat"),
+            (0.12, 0.42, 0.70, 0.30,  -4.5, 14.0, skin_cheek_sun, 0.86, "flat"),
+            (0.20, 0.60, 0.78, 0.50,  -3.5, 12.0, skin_peach_mid, 0.84, "flat"),
+            (0.36, 0.78, 0.92, 0.66,   4.5, 10.5, skin_shd,       0.84, "flat"),
+            (0.46, 0.88, 0.96, 0.76,   5.5,  8.5, skin_peri_edge, 0.66, "sweep"),
+            (0.66, 0.16, 0.95, 0.78,   6.0,  8.0, skin_peri_edge, 0.58, "sweep"),
+            (0.05, 0.32, 0.50, 0.16,  -5.0,  7.0, skin_sun,       0.90, "flat"),
         ]
         for si, (u0, v0, u1, v1, sag_k, hw_k, col_k, alp_k, bkind) in enumerate(skin_strokes):
             b_arr = flat_b if bkind == "flat" else sw_b
@@ -675,21 +685,25 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             )
 
         # Warm golden-cream sunlit rim highlight along upper-left brow/cheek silhouette
-        rim_skin = is_skin & (dist_in <= 5.0 * s) & (sv_s < 0.62) & (su < 0.75)
+        rim_skin = is_skin & (dist_in <= 5.5 * s) & (sv_s < 0.62) & (su < 0.76)
         if np.any(rim_skin):
-            rk_k = np.clip((5.0 * s - dist_in[rim_skin]) / (5.0 * s), 0.0, 1.0) ** 1.5 * 0.70
+            rk_k = np.clip((5.5 * s - dist_in[rim_skin]) / (5.5 * s), 0.0, 1.0) ** 1.45 * 0.74
             skin_buf[rim_skin] = skin_buf[rim_skin] * (1.0 - rk_k[:, None]) + shirt_cream_hi[None, :] * rk_k[:, None]
 
-        # Round 5: Soft cool-slate cast shadow from the curved bangs/hairline onto forehead & temple
+        # Round 5 + Round 6: Soft periwinkle-lavender shadow edge along lower chin/jaw & curved bangs hairline
+        chin_shd_m = is_skin & (dist_in <= 6.5 * s) & (sv_s > 0.62)
+        if np.any(chin_shd_m):
+            ck_k = np.clip((6.5 * s - dist_in[chin_shd_m]) / (6.5 * s), 0.0, 1.0) ** 1.4 * 0.44
+            skin_buf[chin_shd_m] = skin_buf[chin_shd_m] * (1.0 - ck_k[:, None]) + skin_peri_edge[None, :] * ck_k[:, None]
         if signed_hair_dist is not None:
-            bang_shd_m = is_skin & (signed_hair_dist > -12.0 * s)
+            bang_shd_m = is_skin & (signed_hair_dist > -13.5 * s)
             if np.any(bang_shd_m):
-                bk = np.clip((signed_hair_dist[bang_shd_m] + 12.0 * s) / (12.0 * s), 0.0, 1.0) ** 1.6 * 0.42
-                skin_buf[bang_shd_m] = skin_buf[bang_shd_m] * (1.0 - bk[:, None]) + skin_cool[None, :] * bk[:, None]
+                bk = np.clip((signed_hair_dist[bang_shd_m] + 13.5 * s) / (13.5 * s), 0.0, 1.0) ** 1.5 * 0.48
+                skin_buf[bang_shd_m] = skin_buf[bang_shd_m] * (1.0 - bk[:, None]) + skin_peri_edge[None, :] * bk[:, None]
 
         char_buf[is_skin] = np.clip(skin_buf[is_skin], 0.04, 0.955)
 
-    # 4) Expressive Layered Hair Brushwork + Sunlit Rim Highlight
+    # 4) Expressive Layered Hair Brushwork + Broad Gouache Crown Planes & Crisp Sunlit Rim Highlights
     hair_bounds = None
     if np.any(is_hair):
         hy_k, hx_k = np.where(is_hair)
@@ -705,7 +719,7 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         h_lit_k = np.clip(0.75 - 0.55 * hv - 0.30 * hu, 0.0, 1.0)[..., None]
         hair_buf = (hair_deep * (1.0 - h_lit_k) + hair_mid * h_lit_k).astype(np.float32)
 
-        # 18 layered curved directional hair-strand strokes following the crown, bangs & cheek curve
+        # Broad flat-brush indigo-slate gouache planes + layered curved hair-strand strokes
         rng_hr = np.random.default_rng(3050411)
         for hi in range(18):
             vh0 = float(rng_hr.uniform(0.00, 0.76))
@@ -714,23 +728,27 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             uh1 = float(np.clip(uh0 + rng_hr.uniform(0.18, 0.54), 0.04, 1.08))
             tier = hi % 3
             col_h = hair_deep if tier == 0 else (hair_mid if tier == 1 else hair_sheen)
-            alp_h = 0.90 if tier < 2 else 0.74
-            hw_h = float(rng_hr.uniform(3.4, 7.2)) * s
+            alp_h = 0.90 if tier < 2 else 0.76
+            hw_h = float(rng_hr.uniform(4.0, 8.2)) * s
             sag_h = float(rng_hr.uniform(4.5, 11.5)) * s
-            bi = hi % len(sw_b)
+            use_flat = (hi % 3 == 0)
+            b_arr_h = flat_b if use_flat else sw_b
+            v_arr_h = flat_v if use_flat else sw_v
+            bi = hi % len(b_arr_h)
             draw_curved_stroke(
                 hair_buf,
                 hr_x0 + uh0 * hr_w, hr_y0 + vh0 * hr_h,
                 hr_x0 + uh1 * hr_w, hr_y0 + vh1 * hr_h,
-                sag_h, hw_h, sw_b[bi], col_h, None, alp_h,
-                val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.064,
+                sag_h, hw_h, b_arr_h[bi], col_h, None, alp_h,
+                val_mod_tex=(v_arr_h[bi] if v_arr_h is not None else None), val_strength=0.064,
             )
 
-        # Warm golden-cream sunlit rim highlights along the upper-left crown & temple silhouette
+        # Crisp warm golden-cream sunlit hair-strand rim highlights along crown, temple & bangs (strictly locked!)
         for ri, (ru0, rv0, ru1, rv1, rhw, ralp) in enumerate([
-            (0.00, 0.04, 0.62, 0.16, 4.2, 0.78),
-            (0.02, 0.10, 0.48, 0.34, 3.2, 0.64),
-            (0.14, 0.02, 0.76, 0.24, 2.8, 0.58),
+            (0.00, 0.04, 0.64, 0.16, 4.4, 0.84),
+            (0.02, 0.10, 0.50, 0.36, 3.4, 0.72),
+            (0.14, 0.02, 0.78, 0.24, 3.0, 0.68),
+            (0.06, 0.22, 0.36, 0.58, 2.6, 0.62),
         ]):
             bi = (ri + 4) % len(sw_b)
             draw_curved_stroke(

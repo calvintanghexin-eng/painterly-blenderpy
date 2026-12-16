@@ -2593,9 +2593,14 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             by = rad_ring * math.sin(ang_ring)
             yaw = ang_ring + math.pi + 0.28
         else:
-            bx = -2.4 + 4.8 * u + float(rng.uniform(-0.18, 0.18))
-            by = -1.6 + float(rng.uniform(-0.45, 0.55))
-            yaw = math.radians(-14.0) + float(rng.uniform(-0.22, 0.22))
+            # Round 6: Bilateral corner-fanning arched framing blades rising from both left & right lower corners
+            # with an open central sky window so cerulean sky peeks generously between sunlit tips!
+            side = -1.0 if (bi % 2 == 0) else 1.0
+            u_side = float(bi // 2) / float(max((n_blades // 2) - 1, 1))
+            bx = side * (0.45 + 2.15 * u_side) + float(rng.uniform(-0.14, 0.14))
+            by = -1.6 + float(rng.uniform(-0.42, 0.50))
+            # Left corner fans gently upward-inward (+yaw), right corner fans upward-inward (-yaw)
+            yaw = (-side) * math.radians(16.0 + 18.0 * u_side) + float(rng.uniform(-0.18, 0.18))
         gz = float(terrain_height(bx, by))
         bz = gz - 0.015
         root_zs.append(bz)
