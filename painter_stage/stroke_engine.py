@@ -1615,6 +1615,64 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                             val_mod_tex=(sweep_v[bi_t] if sweep_v is not None else None),
                             val_strength=0.045, capillary_rim=0.0,
                         )
+    elif is_f3a:
+        # Round 14: Cold-press-tooth-modulated dry-brush contour feathering + delicate backlit golden-olive
+        # grass-tip overlap along 05-03a head/cheek/shoulder-to-meadow silhouette (keeps bangs & face clean!)
+        def _erode1_f3a(m_in):
+            out_e = m_in.copy()
+            for dy_e, dx_e in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                s_r0, s_r1 = max(0, -dy_e), bh - max(0, dy_e)
+                s_c0, s_c1 = max(0, -dx_e), bw - max(0, dx_e)
+                d_r0, d_r1 = max(0, dy_e), bh - max(0, -dy_e)
+                d_c0, d_c1 = max(0, dx_e), bw - max(0, -dx_e)
+                tmp = np.zeros_like(m_in, dtype=bool)
+                tmp[d_r0:d_r1, d_c0:d_c1] = m_in[s_r0:s_r1, s_c0:s_c1]
+                out_e &= tmp
+            return out_e
+
+        inner_1 = _erode1_f3a(local_mask)
+        inner_2 = _erode1_f3a(inner_1)
+        inner_3 = _erode1_f3a(inner_2)
+        edge_1px = local_mask & (~inner_1)
+        edge_2px = inner_1 & (~inner_2)
+        edge_3px = inner_2 & (~inner_3)
+        p_tooth_loc = get_cold_press_tooth(H, W, state=b_state)[by0:by1, bx0:bx1]
+        a_e1 = np.clip(0.38 + 0.22 * p_tooth_loc[edge_1px], 0.18, 0.64)[:, None]
+        a_e2 = np.clip(0.72 + 0.16 * p_tooth_loc[edge_2px], 0.54, 0.90)[:, None]
+        a_e3 = np.clip(0.90 + 0.08 * p_tooth_loc[edge_3px], 0.80, 0.98)[:, None]
+        patch_dst[inner_3] = char_buf[inner_3]
+        patch_dst[edge_3px] = patch_dst[edge_3px] * (1.0 - a_e3) + char_buf[edge_3px] * a_e3
+        patch_dst[edge_2px] = patch_dst[edge_2px] * (1.0 - a_e2) + char_buf[edge_2px] * a_e2
+        patch_dst[edge_1px] = patch_dst[edge_1px] * (1.0 - a_e1) + char_buf[edge_1px] * a_e1
+
+        # Delicate sunlit golden-olive backlit grass-tip blades gently overlapping upper-left head/shoulder perimeter
+        if max(bw, bh) >= 32 * s:
+            g_tip_b3 = np.array([0.592, 0.678, 0.292], dtype=np.float32)
+            g_tip_g3 = np.array([0.896, 0.882, 0.492], dtype=np.float32)
+            rng_p3 = np.random.default_rng(140309 + int(b_state))
+            for pi3, u_p3 in enumerate((0.08, 0.18, 0.28, 0.39, 0.50, 0.60, 0.68, 0.74, 0.80)):
+                col_i3 = int(np.clip(round(u_p3 * (bw - 1)), 0, bw - 1))
+                col_m3 = local_mask[:, col_i3]
+                if not np.any(col_m3):
+                    continue
+                top_ly3 = float(np.argmax(col_m3))
+                gx3 = float(bx0 + col_i3)
+                gy3 = float(by0) + top_ly3
+                root_out3 = float(rng_p3.uniform(9.0, 18.0)) * s
+                over_in3 = float(rng_p3.uniform(2.5, 6.0) if u_p3 >= 0.65 else rng_p3.uniform(4.0, 8.5)) * s
+                tilt3 = float(rng_p3.uniform(-8.0, 7.0)) * s
+                bi3 = (pi3 + 2) % len(sweep_b)
+                draw_curved_stroke(
+                    canvas,
+                    gx3 - tilt3 * 0.6, gy3 - root_out3,
+                    gx3 + tilt3 * 0.5 + boil_dx * 0.4, gy3 + over_in3,
+                    float(rng_p3.uniform(-2.6, 2.6)) * s,
+                    float(rng_p3.uniform(1.6, 2.8)) * s,
+                    sweep_b[bi3], g_tip_b3, g_tip_g3,
+                    float(rng_p3.uniform(0.70, 0.86)),
+                    val_mod_tex=(sweep_v[bi3] if sweep_v is not None else None),
+                    val_strength=0.052, capillary_rim=0.0, canvas_tooth=0.22,
+                )
     else:
         patch_dst[local_mask] = char_buf[local_mask]
 

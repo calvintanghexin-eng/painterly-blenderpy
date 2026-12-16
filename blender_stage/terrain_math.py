@@ -1881,6 +1881,146 @@ def compute_amy_dress_fold_and_bounce_relief(
     }
 
 
+def compute_portrait_perimeter_grass_tips(
+    center=(0.0, 0.0, 0.0),
+    n_tips=16,
+    radius_x=0.38,
+    radius_y=0.68,
+    seed=14030,
+):
+    """Round 14 pure-NumPy 3D backlit golden-olive grass-tip overlap cards framing `Amy_Lying` (`05-03a`).
+
+    Positions slender curved grass-tip cards rooted outside the head/cheek/shoulder perimeter
+    gently overlapping the outer silhouette edge while keeping the face and bangs clear.
+    Returns `verts`, `faces`, `uv`, `tip_backlit_weight`, and strictly palette-safe `pigments`.
+    """
+    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+    rng = np.random.default_rng(int(seed))
+    n_t = max(6, int(n_tips))
+
+    verts = []
+    faces = []
+    uvs = []
+    tip_weights = []
+
+    # Arc from upper shoulder through upper-left cheek/brow (avoiding inner face & right-side bangs)
+    angs = np.linspace(math.radians(105.0), math.radians(242.0), n_t)
+    for ti, ang in enumerate(angs):
+        ca, sa = math.cos(float(ang)), math.sin(float(ang))
+        # Root slightly outside the silhouette ellipse, curving softly inward across the rim
+        r_out = float(rng.uniform(1.06, 1.18))
+        rx_0 = cx + ca * radius_x * r_out
+        ry_0 = cy + sa * radius_y * r_out
+        rz_0 = cz - 0.02
+
+        blade_len = float(rng.uniform(0.11, 0.21))
+        blade_w = float(rng.uniform(0.012, 0.022))
+        in_x, in_y = -ca, -sa
+        tan_x, tan_y = -sa, ca
+
+        # 3-segment curved blade (6 verts, 2 quads)
+        base_idx = len(verts)
+        for seg_i, t_s in enumerate((0.0, 0.55, 1.0)):
+            w_s = blade_w * (1.0 - 0.78 * (t_s ** 1.1))
+            reach = blade_len * t_s
+            arch_z = 0.045 * math.sin(math.pi * t_s) + 0.022 * t_s
+            px = rx_0 + in_x * reach
+            py = ry_0 + in_y * reach
+            pz = rz_0 + arch_z
+            verts.append((px - tan_x * w_s, py - tan_y * w_s, pz))
+            verts.append((px + tan_x * w_s, py + tan_y * w_s, pz))
+            uvs.append((0.0, t_s))
+            uvs.append((1.0, t_s))
+            w_bl = float(np.clip(t_s ** 1.25, 0.0, 1.0))
+            tip_weights.append(w_bl)
+            tip_weights.append(w_bl)
+
+        faces.append((base_idx + 0, base_idx + 1, base_idx + 3, base_idx + 2))
+        faces.append((base_idx + 2, base_idx + 3, base_idx + 5, base_idx + 4))
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "uv": np.asarray(uvs, dtype=np.float32),
+        "tip_backlit_weight": np.asarray(tip_weights, dtype=np.float32),
+        "pigments": {
+            "stem_olive": np.array([0.592, 0.678, 0.292], dtype=np.float32),
+            "tip_golden_olive": np.array([0.896, 0.882, 0.492], dtype=np.float32),
+            "rim_warm_ivory": np.array([0.946, 0.922, 0.808], dtype=np.float32),
+        },
+    }
+
+
+def compute_hill_crest_haze_field(
+    span_x=240.0,
+    depth_y=36.0,
+    ridge_y=130.0,
+    base_z=8.0,
+    n_x=36,
+    n_y=10,
+    seed=14010,
+):
+    """Round 14 pure-NumPy 3D golden-ivory hill-crest morning haze & backlit grass-tip glint field (`05-01`).
+
+    Models an organic undulating atmospheric haze ribbon hugging the meadow hill crest
+    plus sunlit backlit grass-tip glint weights along the sunlit ridge, with strictly palette-safe pigments.
+    """
+    nx = max(12, int(n_x))
+    ny = max(4, int(n_y))
+    ph = float(seed % 97) * 0.043
+
+    xs = np.linspace(-0.5 * float(span_x), 0.5 * float(span_x), nx)
+    vs = np.linspace(0.0, 1.0, ny)
+
+    verts = []
+    uvs = []
+    haze_density = []
+    glint_weight = []
+    grid = []
+
+    for vi, v_f in enumerate(vs):
+        row = []
+        # Vertical bell-curve peaking near the crest rim (v ~ 0.35), tapering smoothly into sky & meadow
+        v_bell = math.exp(-((v_f - 0.35) / 0.34) ** 2)
+        g_bell = math.exp(-((v_f - 0.16) / 0.16) ** 2)
+        for ui, x_val in enumerate(xs):
+            u_f = float(ui) / float(max(nx - 1, 1))
+            undul_z = (
+                2.6 * math.sin(u_f * 2.0 * math.pi * 1.3 + ph)
+                + 1.4 * math.cos(u_f * 2.0 * math.pi * 2.4 - 0.7 * ph)
+            )
+            wy = float(ridge_y) + (v_f - 0.4) * float(depth_y)
+            wz = float(base_z) + undul_z + v_f * 6.5
+            wave_mod = 0.72 + 0.28 * math.cos(u_f * 2.0 * math.pi * 2.1 + 0.4)
+            h_d = float(np.clip(v_bell * wave_mod * 0.85, 0.0, 1.0))
+            g_w = float(np.clip(g_bell * (0.65 + 0.35 * math.sin(u_f * 2.0 * math.pi * 3.5 + ph)), 0.0, 1.0))
+
+            row.append(len(verts))
+            verts.append((float(x_val), wy, wz))
+            uvs.append((u_f, float(v_f)))
+            haze_density.append(h_d)
+            glint_weight.append(g_w)
+        grid.append(row)
+
+    faces = []
+    for vi in range(ny - 1):
+        for ui in range(nx - 1):
+            faces.append((grid[vi][ui], grid[vi][ui + 1], grid[vi + 1][ui + 1], grid[vi + 1][ui]))
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "uv": np.asarray(uvs, dtype=np.float32),
+        "haze_density": np.asarray(haze_density, dtype=np.float32),
+        "glint_weight": np.asarray(glint_weight, dtype=np.float32),
+        "pigments": {
+            "haze_golden_ivory": np.array([0.946, 0.922, 0.808], dtype=np.float32),
+            "glint_olive_gold": np.array([0.872, 0.878, 0.458], dtype=np.float32),
+            "glint_sun_tip": np.array([0.948, 0.922, 0.768], dtype=np.float32),
+        },
+    }
+
+
 
 
 

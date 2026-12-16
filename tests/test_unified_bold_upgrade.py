@@ -2569,6 +2569,267 @@ def test_round13_3d_horizon_cumulus_and_amy_dress_bounce_helpers():
                 sys.modules[k] = v
 
 
+def test_round14_05_03a_head_meadow_dry_brush_feather_and_grass_tips():
+    """Round 14: 05-03a upper-left head/cheek/shoulder-to-meadow boundary uses cold-press-tooth dry-brush
+    feathering & sunlit golden-olive backlit grass-tip overlap in both scene_05_03a_meadow.py and
+    stroke_engine.py, while strictly preserving cleanly rooted bangs, on-3s/on-2s lock & 0 forbidden colors.
+    """
+    import palette as pal
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    import verify_unified_bold as vub
+
+    W, H = 640, 360
+    brushes = vub._get_worker_brushes()
+    sky1 = pal.get_sky(1)
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+    char_mask = (obj_id == 9)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    with se.paint_physics_context(params=params, paper_state=0):
+        c0 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 132, se.draw_curved_stroke, se.draw_stamp)
+        c1 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 133, se.draw_curved_stroke, se.draw_stamp)
+    # Bit-exact on-3s temporal lock (f24=132 and f24=133 share step_8fps=0)
+    assert np.allclose(c0, c1, atol=1e-6), "05-03a must remain bit-exact within each 8fps hold"
+
+    img_u8, aud, _ = vub._finish_frame(c0, params, frame_idx=132, b_state=0, apply_post=True, sky_id=1, impasto_strength=0.44, shot_id="05-03a")
+    assert aud["ok"] is True, f"Forbidden colors in Round 14 05-03a: {aud}"
+
+    # Verify outer 1-2px antialiased fringe outside binary char_mask blends smoothly (no hard step jump!)
+    ys, xs = np.where(char_mask)
+    bx0, bx1 = int(xs.min()), int(xs.max()) + 1
+    by0, by1 = int(ys.min()), int(ys.max()) + 1
+    # Check cleanly rooted bangs invariant: upper-left sunlit cheek interior (away from hair cap) stays clean peach-cream
+    lum_c0 = 0.299 * c0[..., 0] + 0.587 * c0[..., 1] + 0.114 * c0[..., 2]
+    bw, bh = bx1 - bx0, by1 - by0
+    cheek_roi = lum_c0[by0 + int(0.32 * bh):by0 + int(0.62 * bh), bx0 + int(0.66 * bw):bx0 + int(0.76 * bw)]
+    assert float(np.mean(cheek_roi < 0.35)) < 0.01, "No detached dark hair/bang marks allowed on sunlit cheek"
+
+    # Verify stroke_engine._paint_cel_character_pass for 05-03a applies feathered edge & backlit grass tips
+    canvas_se = np.broadcast_to(pal.GRASS_MID[None, None, :], (H, W, 3)).copy()
+    info_3a = {"shot_id": "05-03a", "shot": "F3", "special_mode": None}
+    with se.paint_physics_context(params=params, paper_state=1):
+        se._paint_cel_character_pass(
+            canvas_se, base_rgb, char_mask, brushes, sky1, "F3", info_3a, 132, 1, (0.0, 0.0),
+        )
+    # Border 1px pixels inside char_mask should blend with meadow (not 100% hard blit of pure white shirt!)
+    local_m = char_mask[by0:by1, bx0:bx1]
+    er1 = local_m.copy()
+    er1[1:, :] &= local_m[:-1, :]
+    er1[:-1, :] &= local_m[1:, :]
+    er1[:, 1:] &= local_m[:, :-1]
+    er1[:, :-1] &= local_m[:, 1:]
+    edge1 = local_m & (~er1)
+    edge_rgb = canvas_se[by0:by1, bx0:bx1][edge1]
+    # Feathered edge should pull green-minus-blue slightly positive from meadow blend
+    assert float(np.mean(edge_rgb[:, 1] - edge_rgb[:, 2])) > 0.04, "stroke_engine 05-03a silhouette edge should feather with meadow"
+    assert pal.check_forbidden_colors(np.clip(canvas_se, 0.0, 1.0))["ok"] is True
+
+
+def test_round14_05_01_hill_crest_morning_haze_and_backlit_glints():
+    """Round 14: 05-01a & 05-01b feature organic golden-ivory hill-crest morning haze & backlit grass-tip
+    impasto glints without washing out the lush foreground meadow, locked on-2s with 0 forbidden colors.
+    """
+    import palette as pal
+    import stroke_engine as se
+    import verify_unified_bold as vub
+    import yuasa_opening as yo
+
+    W, H = 640, 360
+    brushes = vub._get_worker_brushes()
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    with se.paint_physics_context(params=params, paper_state=0):
+        c1a_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01a", 4, se.draw_curved_stroke, se.draw_stamp)
+        c1a_1 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01a", 5, se.draw_curved_stroke, se.draw_stamp)
+        c1b_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01b", 40, se.draw_curved_stroke, se.draw_stamp)
+        c1b_1 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01b", 41, se.draw_curved_stroke, se.draw_stamp)
+
+    # Bit-exact on-2s temporal cadence lock
+    assert np.allclose(c1a_0, c1a_1, atol=1e-6)
+    assert np.allclose(c1b_0, c1b_1, atol=1e-6)
+
+    # Zero forbidden colors through full post-compositor pipeline
+    _, aud_a, _ = vub._finish_frame(c1a_0, params, frame_idx=4, b_state=0, apply_post=True, sky_id=1, impasto_strength=0.40, shot_id="05-01a")
+    _, aud_b, _ = vub._finish_frame(c1b_0, params, frame_idx=40, b_state=0, apply_post=True, sky_id=1, impasto_strength=0.40, shot_id="05-01b")
+    assert aud_a["ok"] is True, f"Forbidden colors in Round 14 05-01a: {aud_a}"
+    assert aud_b["ok"] is True, f"Forbidden colors in Round 14 05-01b: {aud_b}"
+
+    # Verify golden-ivory crest haze stays luminous & warm near horizon while foreground meadow stays rich/saturated
+    crest_band = c1b_0[int(0.32 * H):int(0.46 * H), :, :]
+    fg_band = c1b_0[int(0.72 * H):int(0.95 * H), :, :]
+    crest_lum = float(np.mean(0.299 * crest_band[..., 0] + 0.587 * crest_band[..., 1] + 0.114 * crest_band[..., 2]))
+    fg_lum = float(np.mean(0.299 * fg_band[..., 0] + 0.587 * fg_band[..., 1] + 0.114 * fg_band[..., 2]))
+    fg_sat = float(np.mean(np.max(fg_band, axis=-1) - np.min(fg_band, axis=-1)))
+    assert crest_lum > fg_lum + 0.05, f"Hill-crest morning haze should separate luminously above foreground ({crest_lum:.3f} vs {fg_lum:.3f})"
+    assert fg_sat > 0.25, f"Foreground meadow must stay rich and un-washed-out (sat={fg_sat:.3f})"
+
+
+def test_round14_3d_portrait_grass_tips_and_hill_crest_haze_helpers():
+    """Round 14: Pure-NumPy & mock-bpy tests for 3D portrait-perimeter backlit grass-tip overlap cards,
+    soft-rim silhouette feathering shader on Mat_Cel_AmySkin, and 3D hill-crest morning haze strip.
+    """
+    import importlib
+    import types
+    import palette as pal
+    import terrain_math as tm
+
+    # 1) Pure-NumPy 3D portrait perimeter backlit grass-tip cards
+    pgeo = tm.compute_portrait_perimeter_grass_tips(center=(0.0, 0.0, 0.0), n_tips=16, seed=14030)
+    assert pgeo["verts"].shape == (16 * 6, 3)
+    assert len(pgeo["faces"]) == 16 * 2
+    assert float(pgeo["tip_backlit_weight"].max()) >= 0.99
+    assert float(pgeo["tip_backlit_weight"].min()) <= 0.01
+    for pname, rgb in pgeo["pigments"].items():
+        patch = np.broadcast_to(rgb[None, None, :], (8, 8, 3)).copy()
+        assert pal.check_forbidden_colors(patch)["ok"] is True, f"Forbidden color in {pname}"
+
+    # 2) Pure-NumPy 3D hill-crest morning haze & backlit glint field
+    hfield = tm.compute_hill_crest_haze_field(n_x=32, n_y=8, seed=14010)
+    assert hfield["verts"].shape == (32 * 8, 3)
+    assert len(hfield["faces"]) == 31 * 7
+    assert float(hfield["haze_density"].max()) > 0.65
+    assert float(hfield["glint_weight"].max()) > 0.70
+    for pname, rgb in hfield["pigments"].items():
+        patch = np.broadcast_to(rgb[None, None, :], (8, 8, 3)).copy()
+        assert pal.check_forbidden_colors(patch)["ok"] is True, f"Forbidden color in {pname}"
+
+    # 3) Mock-bpy verification of build_portrait_perimeter_grass_tips, silhouette_feather_strength & build_hill_crest_morning_haze
+    class _Sock:
+        def __init__(self):
+            self.default_value = None
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0, 0, 0, 1)
+
+    class _RampElems(list):
+        def new(self, pos):
+            e = _RampElem(pos)
+            self.append(e)
+            return e
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = "LINEAR"
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.use_clamp = False
+            self.clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (
+                0, 1, 2, "Value", "Vector", "Fac", "Factor", "Color", "Surface",
+                "From Min", "From Max", "To Min", "To Max", "Scale",
+                "Detail", "Roughness", "Strength", "A", "B", "Blend",
+            )}
+            self.outputs = {k: _Sock() for k in (
+                "Value", "Vector", "Result", "Fac", "Color", "Normal",
+                "Position", "Emission", "Facing", "Fresnel", "View Z Depth",
+            )}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(new=lambda a, b: self._links.append((a, b)))
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    mats_db = {}
+    def _new_mat(name):
+        m = _Mat(name)
+        mats_db[name] = m
+        return m
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_new_mat, get=lambda n: mats_db.get(n), remove=lambda m: mats_db.pop(m.name, None)),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_mathutils.Euler = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        sys.modules.pop("blockout_characters", None)
+        bw = importlib.import_module("build_world")
+        bc = importlib.import_module("blockout_characters")
+
+        # Portrait perimeter grass tips + soft-rim silhouette feathering shader
+        tips_obj, mat_tips = bc.build_portrait_perimeter_grass_tips(pal.get_sky(1), n_tips=16, seed=14030)
+        assert tips_obj.name == "Amy_Portrait_BacklitGrassTips"
+        assert mat_tips.name == "Mat_Portrait_BacklitGrassTips"
+        assert len(tips_obj.data.faces_data) == 32
+
+        m_plain = bc.make_grey_blockout_material(
+            "Mat_SkinPlain", (0.89, 0.83, 0.77), (0.76, 0.70, 0.66), (0.54, 0.52, 0.57),
+            sun_dir=pal.get_sky(1)["sun_dir"], silhouette_feather_strength=0.0,
+        )
+        m_feath = bc.make_grey_blockout_material(
+            "Mat_SkinFeath", (0.89, 0.83, 0.77), (0.76, 0.70, 0.66), (0.54, 0.52, 0.57),
+            sun_dir=pal.get_sky(1)["sun_dir"], silhouette_feather_strength=0.26,
+        )
+        assert len(m_feath.node_tree._nodes) == len(m_plain.node_tree._nodes) + 5
+
+        # Hill-crest morning haze 3D strip & shader
+        haze_obj, mat_haze = bw.build_hill_crest_morning_haze(pal.get_sky(1), seed=14010)
+        assert haze_obj.name == "HillCrest_MorningHaze"
+        assert mat_haze.name == "Mat_HillCrest_MorningHaze"
+        assert {"ShaderNodeNewGeometry", "ShaderNodeTexNoise", "ShaderNodeLayerWeight", "ShaderNodeValToRGB", "ShaderNodeEmission"}.issubset(
+            {n.ntype for n in mat_haze.node_tree._nodes}
+        )
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

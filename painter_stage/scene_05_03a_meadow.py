@@ -777,29 +777,79 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         else:
             char_buf[is_hair] = np.clip(hair_buf[is_hair], 0.04, 0.95)
 
-    # 5) Organic hand-drawn silhouette edge feathering (breaks up vector-elliptical outer boundary!)
-    edge_wobble = (
-        0.55 * np.sin(xx_l * (0.14 / max(s, 0.25)) + yy_l * (0.11 / max(s, 0.25)))
-        + 0.45 * np.cos(xx_l * (0.23 / max(s, 0.25)) - yy_l * (0.19 / max(s, 0.25)) + 0.7)
-    ).astype(np.float32)
-    dist_organic = np.maximum(0.0, dist_in + edge_wobble * (1.35 * s))
-    edge_soft = np.clip(dist_organic / max(3.6 * s, 1.0), 0.0, 1.0)
-    dst = canvas[by0:by1, bx0:bx1]
-    a_comp = np.where(local_m, np.clip(0.24 + 0.76 * (edge_soft ** 0.85), 0.0, 1.0), 0.0).astype(np.float32)
-    dst[:] = dst * (1.0 - a_comp[..., None]) + char_buf * a_comp[..., None]
+    # 5) Round 14: Cold-press-tooth-modulated sub-pixel dry-brush silhouette feathering
+    #    Dissolves the 1-2px elliptical stair-stepping along the upper-left head/cheek/shoulder-to-meadow boundary
+    #    while strictly preserving crisp interior brushwork and zero temporal boil/flicker!
+    soft_sub = sub_m.astype(np.float32)
+    for _ in range(2):
+        p_sm = np.pad(soft_sub, 1, mode="edge")
+        soft_sub = (
+            p_sm[:-2, :-2] + p_sm[:-2, 1:-1] + p_sm[:-2, 2:]
+            + p_sm[1:-1, :-2] + 2.0 * p_sm[1:-1, 1:-1] + p_sm[1:-1, 2:]
+            + p_sm[2:, :-2] + p_sm[2:, 1:-1] + p_sm[2:, 2:]
+        ) / 10.0
 
-    # 5b) Round 5: Subtle painterly dry-brush contour breakup along outer head & linen shoulder silhouette
+    # Pad char_buf by 2px outward into [sy0:sy1, sx0:sx1] via nearest-neighbor fill so antialiased outer
+    # fringe inherits exact local skin/shirt/hair pigment (never dark/zero!)
+    sh_h, sh_w = sub_m.shape
+    char_pad = np.zeros((sh_h, sh_w, 3), dtype=np.float32)
+    filled_pad = np.zeros((sh_h, sh_w), dtype=bool)
+    oy_off, ox_off = by0 - sy0, bx0 - sx0
+    char_pad[oy_off:oy_off + bh, ox_off:ox_off + bw] = char_buf
+    filled_pad[oy_off:oy_off + bh, ox_off:ox_off + bw] = local_m
+    for _ in range(3):
+        cur_f = filled_pad.copy()
+        cur_c = char_pad.copy()
+        for dy_p, dx_p in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            sr0, sr1 = max(0, -dy_p), sh_h - max(0, dy_p)
+            sc0, sc1 = max(0, -dx_p), sh_w - max(0, dx_p)
+            dr0, dr1 = max(0, dy_p), sh_h - max(0, -dy_p)
+            dc0, dc1 = max(0, dx_p), sh_w - max(0, -dx_p)
+            take = (~filled_pad[dr0:dr1, dc0:dc1]) & cur_f[sr0:sr1, sc0:sc1]
+            if np.any(take):
+                char_pad[dr0:dr1, dc0:dc1][take] = cur_c[sr0:sr1, sc0:sc1][take]
+                filled_pad[dr0:dr1, dc0:dc1][take] = True
+
+    dist_pad = np.zeros((sh_h, sh_w), dtype=np.float32)
+    dist_pad[oy_off:oy_off + bh, ox_off:ox_off + bw] = dist_in
+    yy_s, xx_s = np.mgrid[sy0:sy1, sx0:sx1].astype(np.float32)
+    inv_s = 1.0 / max(s, 0.25)
+    # Deterministic cold-press paper tooth (locked in screen space -> zero boil/flicker!)
+    tooth_feath = (
+        0.50 * np.sin(xx_s * (0.42 * inv_s) + yy_s * (0.31 * inv_s))
+        + 0.32 * np.cos(xx_s * (0.79 * inv_s) - yy_s * (0.67 * inv_s) + 1.1)
+        + 0.18 * np.sin(xx_s * (1.35 * inv_s) + yy_s * (1.18 * inv_s) - 0.6)
+    ).astype(np.float32)
+    edge_wobble = (
+        0.55 * np.sin((xx_s - bx0) * (0.14 * inv_s) + (yy_s - by0) * (0.11 * inv_s))
+        + 0.45 * np.cos((xx_s - bx0) * (0.23 * inv_s) - (yy_s - by0) * (0.19 * inv_s) + 0.7)
+    ).astype(np.float32)
+    dist_organic = np.maximum(0.0, dist_pad + (edge_wobble * 1.30 + tooth_feath * 0.85) * s)
+    edge_soft = np.clip(dist_organic / max(4.2 * s, 1.0), 0.0, 1.0)
+    a_core = np.clip(0.32 + 0.68 * (edge_soft ** 0.82), 0.0, 1.0)
+    a_aa = np.clip((soft_sub ** 1.08) * (0.90 + 0.18 * tooth_feath), 0.0, 1.0)
+    a_comp_pad = np.where(
+        filled_pad,
+        np.where(sub_m & (dist_pad >= 3.5 * s), 1.0, np.minimum(a_aa, a_core)),
+        0.0,
+    ).astype(np.float32)
+    dst_pad = canvas[sy0:sy1, sx0:sx1]
+    dst_pad[:] = dst_pad * (1.0 - a_comp_pad[..., None]) + char_pad * a_comp_pad[..., None]
+
+    # 5b) Round 5 + Round 14: Cold-press-tooth-modulated dry-brush contour feathering along outer head & shoulder silhouette
     if head_geom is not None:
         hd_x0, hd_y0, hd_w, hd_h, _ = head_geom
         hd_cx = float(bx0) + hd_x0 + 0.50 * hd_w
         hd_cy = float(by0) + hd_y0 + 0.50 * hd_h
-        # Soft sunlit skin/brow dry-brush rim dabs along upper-left oval contour
+        # Soft sunlit skin/brow dry-brush rim dabs hugging the upper-left oval contour (dissolves any residual 1-2px step!)
         for ci_c, (ang_deg, span_deg, hw_c, col_c, alp_c) in enumerate([
-            (-156.0, 26.0, 3.2, skin_sun,       0.62),
-            (-128.0, 28.0, 3.6, shirt_cream_hi, 0.58),
-            (-98.0,  24.0, 3.4, skin_lit,       0.56),
-            (158.0,  22.0, 3.0, skin_mid,       0.52),
-            (126.0,  24.0, 3.2, skin_shd,       0.54),
+            (-172.0, 22.0, 3.0, skin_sun,       0.52),
+            (-154.0, 26.0, 3.4, skin_sun,       0.58),
+            (-132.0, 28.0, 3.6, shirt_cream_hi, 0.56),
+            (-108.0, 24.0, 3.4, skin_lit,       0.54),
+            ( -88.0, 18.0, 3.0, skin_lit,       0.48),
+            ( 158.0, 22.0, 3.0, skin_mid,       0.50),
+            ( 126.0, 24.0, 3.2, skin_shd,       0.52),
         ]):
             a0 = math.radians(ang_deg)
             a1 = math.radians(ang_deg + span_deg)
@@ -813,21 +863,24 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
                 canvas, cx0, cy0, cx1, cy1,
                 -3.0 * s, hw_c * s, sw_b[bi_c], col_c, None, alp_c,
                 val_mod_tex=(sw_v[bi_c] if sw_v is not None else None), val_strength=0.055,
+                capillary_rim=0.0, canvas_tooth=0.30,
             )
     # Soft sunlit linen dry-brush rim dabs breaking up the upper shoulder/shirt geometric curve
     if np.any(is_shirt):
         for si_c, (fx0_c, fy0_c, fx1_c, fy1_c, hw_sc, col_sc, alp_sc) in enumerate([
-            (0.05, 0.44, 0.24, 0.29, 4.4, shirt_cream_hi, 0.64),
-            (0.22, 0.30, 0.43, 0.23, 4.6, shirt_lit,      0.60),
-            (0.42, 0.24, 0.60, 0.27, 4.2, shirt_cream_hi, 0.58),
+            (0.04, 0.46, 0.22, 0.30, 4.2, shirt_cream_hi, 0.60),
+            (0.20, 0.31, 0.42, 0.23, 4.4, shirt_lit,      0.58),
+            (0.40, 0.23, 0.58, 0.26, 4.0, shirt_cream_hi, 0.56),
+            (0.55, 0.26, 0.65, 0.32, 3.6, shirt_lit,      0.48),
         ]):
             bi_s = (si_c + 1) % len(br_b)
             draw_curved_stroke(
                 canvas,
                 float(bx0) + fx0_c * bw, float(by0) + fy0_c * bh,
                 float(bx0) + fx1_c * bw, float(by0) + fy1_c * bh,
-                -4.0 * s, hw_sc * s, br_b[bi_s], col_sc, None, alp_sc,
+                -3.8 * s, hw_sc * s, br_b[bi_s], col_sc, None, alp_sc,
                 val_mod_tex=(br_v[bi_s] if br_v is not None else None), val_strength=0.06,
+                capillary_rim=0.0, canvas_tooth=0.28,
             )
 
     # 6) Round 6: Cleanly rooted overlapping tapered hair bangs/locks + responsive 8fps wind-flutter wisps
@@ -960,6 +1013,49 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             len_t * 0.18 + 0.2 * sw_t, float(rng_tk.uniform(3.4, 5.6)) * s,
             sw_b[bi], g_tuck_dk, g_tuck_lt, 0.88,
             val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.065,
+        )
+
+    # 7b) Round 14: Delicate sunlit golden-olive backlit grass-tip blades gently overlapping the outer
+    #     upper-left head, cheek & shoulder-to-meadow silhouette (strictly outside bangs/inner face!)
+    g_tip_base = np.array([0.592, 0.678, 0.292], dtype=np.float32)   # sunlit olive meadow stem
+    g_tip_gold = np.array([0.896, 0.882, 0.492], dtype=np.float32)   # backlit golden-olive sunlit tip
+    rng_pt = np.random.default_rng(1405031)
+    # Compute exact top silhouette y for each column across shoulder & upper-left head (fx in 0.05..0.77)
+    perim_us = [
+        # Upper shoulder-to-meadow perimeter
+        0.07, 0.14, 0.22, 0.31, 0.40, 0.49, 0.57,
+        # Upper-left head & brow-to-meadow perimeter (strictly clear of bangs at fx >= 0.80!)
+        0.62, 0.65, 0.68, 0.71, 0.74, 0.76,
+    ]
+    for pi_g, u_p in enumerate(perim_us):
+        col_i = int(np.clip(round(u_p * (bw - 1)), 0, bw - 1))
+        col_mask = local_m[:, col_i]
+        if not np.any(col_mask):
+            continue
+        top_ly = float(np.argmax(col_mask))
+        # Root in the surrounding meadow above/outside the silhouette, arcing gently across the outer 3..9px rim
+        is_head_zone = (u_p >= 0.60)
+        root_out = float(rng_pt.uniform(11.0, 22.0)) * s
+        over_in = float(rng_pt.uniform(2.5, 6.2) if is_head_zone else rng_pt.uniform(4.5, 10.5)) * s
+        gx_p = float(bx0 + col_i)
+        gy_edge = float(by0) + top_ly
+        # Subtle multi-harmonic 8fps breeze synchronized with surrounding meadow grass
+        ph_p = (gx_p / max(float(W), 1.0)) * 5.4 + 3.9 + 0.31 * pi_g
+        sw_p = (3.4 * s) * (0.72 * math.sin(t_8fps * 4.6 + ph_p) + 0.34 * math.sin(t_8fps * 7.8 + ph_p * 1.4 - 0.5))
+        tilt_x = float(rng_pt.uniform(-11.0, 9.0)) * s
+        x0_p = gx_p - tilt_x * 0.65
+        y0_p = gy_edge - root_out
+        x1_p = gx_p + tilt_x * 0.55 + sw_p * 0.70
+        y1_p = gy_edge + over_in
+        hw_p = float(rng_pt.uniform(1.6, 2.7) if is_head_zone else rng_pt.uniform(2.0, 3.4)) * s
+        alp_p = float(rng_pt.uniform(0.72, 0.86) if is_head_zone else rng_pt.uniform(0.78, 0.90))
+        bi_p = (pi_g + 3) % len(sw_b)
+        draw_curved_stroke(
+            canvas, x0_p, y0_p, x1_p, y1_p,
+            float(rng_pt.uniform(-3.2, 3.2)) * s + 0.18 * sw_p, hw_p,
+            sw_b[bi_p], g_tip_base, g_tip_gold, alp_p,
+            val_mod_tex=(sw_v[bi_p] if sw_v is not None else None), val_strength=0.055,
+            capillary_rim=0.0, canvas_tooth=0.22,
         )
 
 

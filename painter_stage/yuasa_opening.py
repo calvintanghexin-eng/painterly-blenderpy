@@ -469,6 +469,13 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     top_col = c_mid[None, None, :] * (1.0 - 0.55 * sun_wave_a) + c_sun[None, None, :] * (0.55 * sun_wave_a)
     bot_col = c_shd[None, None, :] * 0.55 + c_root[None, None, :] * 0.45
     body_col = top_col * (1.0 - v_b) + bot_col * v_b
+    # 1b) Round 14: Soft organic golden-ivory morning haze hugging the rising 05-01a meadow crest
+    c_haze_gold = np.array([0.946, 0.922, 0.812], dtype=np.float32)
+    crest_dist_a = (yy_g - y_body[None, :]) / max(36.0 * s, 1.0)
+    haze_wave_a = 0.72 + 0.28 * np.sin(xs_f[None, :] * 2.6 + s_g * 0.95 + 0.4)
+    haze_band_a = (0.28 * np.exp(-((crest_dist_a + 0.35) / 0.85) ** 2) * haze_wave_a)[..., None].astype(np.float32)
+    canvas[:] = canvas * (1.0 - haze_band_a) + c_haze_gold[None, None, :] * haze_band_a
+
     canvas[:] = canvas * (1.0 - a_body[..., None]) + body_col * a_body[..., None]
 
     # 2) LUSH SWEPT GOUACHE MEADOW WAVE BANDS ACROSS THE RISING BODY (deep shadow + glowing sunlit crests!)
@@ -537,6 +544,28 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                     canvas, (xr, yr), (xm, ym), (xt, yt), hw_px, bt, c0_use, c1_use, alp,
                     draw_curved_stroke_fn, v_tex=vt, v_str=(0.115 if ts_now > 1e-4 else 0.075),
                 )
+
+    # 3b) Round 14: Delicate backlit golden-ivory grass-tip impasto glints catching morning sun along 05-01a crest
+    c_glint_0 = np.array([0.868, 0.874, 0.452], dtype=np.float32)
+    c_glint_1 = np.array([0.948, 0.922, 0.768], dtype=np.float32)
+    rng_ga = np.random.default_rng(81901 + draw_idx * 431)
+    for gi_a in range(18):
+        nx_ga = -0.96 + (gi_a + float(rng_ga.uniform(0.1, 0.9))) * (1.92 / 18.0)
+        yb_ga = float(_crest_at(np.clip(nx_ga, -1.0, 1.0)))
+        xr_ga = W * (0.5 + 0.5 * nx_ga)
+        yr_ga = yb_ga + float(rng_ga.uniform(2.0, 12.0)) * s
+        l_ga = float(rng_ga.uniform(22.0, 52.0)) * (0.75 + 0.40 * dive_acc) * s
+        xt_ga = xr_ga - l_ga * float(rng_ga.uniform(1.15, 1.85))
+        yt_ga = yr_ga - l_ga * float(rng_ga.uniform(0.32, 0.68))
+        xm_ga = 0.52 * xr_ga + 0.48 * xt_ga + float(rng_ga.uniform(6.0, 16.0)) * s
+        ym_ga = 0.52 * yr_ga + 0.48 * yt_ga - float(rng_ga.uniform(6.0, 14.0)) * s
+        bi_ga = gi_a % len(sweep_b)
+        _draw_arc_3pt(
+            canvas, (xr_ga, yr_ga), (xm_ga, ym_ga), (xt_ga, yt_ga),
+            float(rng_ga.uniform(2.2, 4.4)) * s, sweep_b[bi_ga], c_glint_0, c_glint_1,
+            float(rng_ga.uniform(0.76, 0.92)), draw_curved_stroke_fn,
+            v_tex=(sweep_v[bi_ga] if sweep_v is not None else None), v_str=0.06, capillary_rim=0.0,
+        )
 
     # 4) FOREGROUND PAINTERLY DoF SILHOUETTE BLADES (2.2x parallax rush past lower lens edges!)
     rng_fg = np.random.default_rng(82501)
@@ -678,8 +707,19 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
             0.82, draw_curved_stroke_fn, v_tex=(flat_v[bi] if flat_v is not None else None), v_str=0.055,
         )
 
-    # Main powdery Moebius olive-sage meadow base (EXACT 05-01c color harmony!)
+    # Round 14: Soft organic golden-ivory morning haze band hugging the meadow hill crest
+    # (separates undulating sunlit meadow cleanly from unified horizon cumulus without washing out foreground!)
+    c_haze_gold = np.array([0.946, 0.922, 0.808], dtype=np.float32)
+    c_haze_warm = (c_haze_gold * 0.72 + P["sky_hor"] * 0.28).astype(np.float32)
     y_main = _y_hill_at(xs_f, scroll_s)
+    haze_thick = (38.0 + 14.0 * np.sin(xs_f * 2.2 + scroll_s * 0.75 + 0.6)) * s
+    crest_dy = (yy_g - y_main[None, :]) / np.maximum(haze_thick[None, :], 12.0 * s)
+    haze_mod = (0.72 + 0.28 * np.cos(xs_f[None, :] * 3.1 + scroll_s * 1.1 - 0.4)).astype(np.float32)
+    # Sky-side & far-hill-side atmospheric glow right above the main hill crest
+    sky_haze_w = (0.34 * np.exp(-((crest_dy + 0.42) / 0.88) ** 2) * haze_mod)[..., None].astype(np.float32)
+    canvas[:] = canvas * (1.0 - sky_haze_w) + c_haze_warm[None, None, :] * sky_haze_w
+
+    # Main powdery Moebius olive-sage meadow base (EXACT 05-01c color harmony!)
     a_main = np.clip((yy_g - y_main[None, :] - 3.0 * s) / (3.5 * s), 0.0, 1.0)
     v_pix = np.clip((yy_g - y_main[None, :]) / np.maximum(H - y_main[None, :], 60.0 * s), 0.0, 1.0)
     persp_pix = 0.35 + 2.40 * (v_pix ** 1.48)
@@ -705,9 +745,10 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
         (c_shd * 0.72 + c_root * 0.28)[None, None, :] * (1.0 - t_d)
         + (c_lit * 0.48 + c_sun * 0.52)[None, None, :] * t_d
     ).astype(np.float32)
-    # Subtle warm sunlit horizon atmospheric mist right along the top ridge
-    hor_mist = (0.24 * np.exp(-((v_pix / 0.14) ** 2)))[..., None].astype(np.float32)
-    base_meadow = base_meadow * (1.0 - hor_mist) + P["sky_hor"][None, None, :] * hor_mist
+    # Golden-ivory atmospheric morning haze kissing only the top hill crest (modulated by sunlight, zero foreground washout!)
+    sun_ridge_mod = np.clip(1.0 - 0.52 * big_cloud_shd, 0.42, 1.0)
+    hor_mist = (0.32 * np.exp(-((v_pix / 0.13) ** 2)) * sun_ridge_mod * haze_mod)[..., None].astype(np.float32)
+    base_meadow = base_meadow * (1.0 - hor_mist) + c_haze_gold[None, None, :] * hor_mist
     base_meadow = base_meadow * (1.0 - fg_weight) + (c_root * 0.65 + c_shd * 0.35)[None, None, :] * fg_weight
     canvas[:] = canvas * (1.0 - a_main[..., None]) + base_meadow * a_main[..., None]
 
@@ -724,6 +765,41 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
             canvas, p0, pm, p1, float(rng_d.uniform(7.5, 14.5)) * s, broad_b[bi], col_h, None,
             0.84, draw_curved_stroke_fn,
             v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.06,
+        )
+
+    # Round 14: Delicate sunlit backlit grass-tip impasto glints catching the morning sun along the hill ridge!
+    sweep_b_gl = brushes["sweep"]
+    sweep_v_gl = brushes.get("sweep_val")
+    c_glint_b0 = np.array([0.872, 0.878, 0.458], dtype=np.float32)
+    c_glint_b1 = np.array([0.948, 0.922, 0.768], dtype=np.float32)
+    rng_gb = np.random.default_rng(91401)
+    for gi_b in range(26):
+        ph_gb = float(rng_gb.uniform(0.0, 3.6))
+        nx_gb = ((ph_gb - 0.52 * scroll_s) % 3.6) - 1.55
+        if nx_gb < -1.06 or nx_gb > 1.06:
+            continue
+        yh_gb = float(_y_hill_at(np.clip(nx_gb, -1.0, 1.0), scroll_s))
+        # Modulate glint intensity by sweeping cloud-shadow wave so sunlit ridge segments sparkle!
+        shd_at_g = float(np.clip(
+            0.92 * math.exp(-((nx_gb - big_shadow_pos1) / 0.52) ** 2)
+            + 0.72 * math.exp(-((nx_gb - big_shadow_pos2) / 0.48) ** 2),
+            0.0, 1.0,
+        ))
+        sun_g = max(0.30, 1.0 - 0.65 * shd_at_g)
+        rng_gk = np.random.default_rng(91600 + gi_b * 53 + draw_idx * 199)
+        xr_g = W * (0.5 + 0.5 * nx_gb)
+        yr_g = yh_gb + float(rng_gk.uniform(1.5, 8.5)) * s
+        len_g = float(rng_gk.uniform(14.0, 32.0)) * (0.85 + 0.25 * sun_g) * s
+        xt_g = xr_g - len_g * float(rng_gk.uniform(1.05, 1.65))
+        yt_g = yr_g - len_g * float(rng_gk.uniform(0.34, 0.72))
+        xm_g = 0.52 * xr_g + 0.48 * xt_g + float(rng_gk.uniform(4.0, 11.0)) * s
+        ym_g = 0.52 * yr_g + 0.48 * yt_g - float(rng_gk.uniform(4.0, 10.0)) * s
+        bi_gb = (gi_b + draw_idx // 3) % len(sweep_b_gl)
+        _draw_arc_3pt(
+            canvas, (xr_g, yr_g), (xm_g, ym_g), (xt_g, yt_g),
+            float(rng_gk.uniform(2.0, 4.2)) * s, sweep_b_gl[bi_gb], c_glint_b0, c_glint_b1,
+            float(np.clip(0.58 + 0.34 * sun_g, 0.50, 0.92)), draw_curved_stroke_fn,
+            v_tex=(sweep_v_gl[bi_gb] if sweep_v_gl is not None else None), v_str=0.065, capillary_rim=0.0,
         )
 
     # -------------------------------------------------------------------------

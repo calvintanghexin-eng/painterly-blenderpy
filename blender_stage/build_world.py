@@ -1664,6 +1664,61 @@ def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
     return objs, mat
 
 
+def build_hill_crest_morning_haze(sky, seed=14010):
+    """Round 14: Build 3D golden-ivory hill-crest morning haze & backlit grass-tip glint strip (`05-01`)
+    with soft atmospheric mist & sunlit ridge glint Cycles shader (`Mat_HillCrest_MorningHaze`).
+    """
+    hfield = tm.compute_hill_crest_haze_field(seed=seed)
+    pig = hfield["pigments"]
+
+    mat = bpy.data.materials.new("Mat_HillCrest_MorningHaze")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 4.6
+    noise.inputs["Detail"].default_value = 4.0
+    noise.inputs["Roughness"].default_value = 0.58
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.34
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["glint_olive_gold"])
+    el[1].position = 0.90
+    el[1].color = _srgb_to_lin(pig["haze_golden_ivory"])
+    el_m = ramp.color_ramp.elements.new(0.52)
+    el_m.color = _srgb_to_lin(pig["glint_sun_tip"])
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+
+    mix_g = nt.nodes.new("ShaderNodeMix")
+    mix_g.data_type = 'RGBA'
+    mix_g.inputs["B"].default_value = _srgb_to_lin(pig["haze_golden_ivory"])
+    nt.links.new(lw.outputs["Facing"], mix_g.inputs["Factor"])
+    nt.links.new(ramp.outputs["Color"], mix_g.inputs["A"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(mix_g.outputs["Result"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    mesh = bpy.data.meshes.new("HillCrest_MorningHaze_Mesh")
+    mesh.from_pydata([tuple(v) for v in hfield["verts"]], [], hfield["faces"])
+    mesh.update()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new("HillCrest_MorningHaze", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.pass_index = 7
+    return obj, mat
+
+
 def build_backlit_cloud_plume_prop(sky, base_center=(-4.5, 16.0, 26.0), seed=11048):
     """Round 11: Build sculpted 3D ascending cumulus cloud plume (`05-04b`) behind Amy's raised hand
     with a 4-stop volumetric sunlit-crown / cool slate-periwinkle impasto Cycles shader
@@ -1854,6 +1909,7 @@ def main():
     build_macro_petal_prop(sky1)
     build_rolling_sky_cumulus_banks(sky1)
     build_horizon_cumulus_banks(sky1)
+    build_hill_crest_morning_haze(sky1)
     build_backlit_cloud_plume_prop(sky1)
     build_white_night_particles_and_veils(pal.get_sky(5))
 

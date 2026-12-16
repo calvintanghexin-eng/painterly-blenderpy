@@ -50,6 +50,7 @@ def make_grey_blockout_material(
     backlit_rim_scatter=0.0,
     meadow_bounce_strength=0.0,
     fold_contrast=0.0,
+    silhouette_feather_strength=0.0,
 ):
     """Sculpted 3-tier painterly Cel Emission shader (warm sunlit / mid / cool shadow + procedural
     brush-normal perturbation + Fresnel backlit rim-light, zero outlines, zero pure black/white).
@@ -187,6 +188,33 @@ def make_grey_blockout_material(
         nt.links.new(b_clamp.outputs["Value"], b_mix.inputs["Factor"])
         nt.links.new(col_out, b_mix.inputs["A"])
         col_out = b_mix.outputs["Result"]
+
+    if float(silhouette_feather_strength) > 1e-4:
+        # Round 14: Cold-press-tooth-modulated soft-rim silhouette feathering (`05-03a` head/cheek-to-meadow)
+        lw_f = nt.nodes.new("ShaderNodeLayerWeight")
+        lw_f.inputs["Blend"].default_value = 0.28
+        tooth_f = nt.nodes.new("ShaderNodeTexNoise")
+        tooth_f.inputs["Scale"].default_value = 18.0
+        tooth_f.inputs["Detail"].default_value = 4.0
+        tooth_f.inputs["Roughness"].default_value = 0.65
+        nt.links.new(geom.outputs["Position"], tooth_f.inputs["Vector"])
+        f_mul = nt.nodes.new("ShaderNodeMath")
+        f_mul.operation = 'MULTIPLY'
+        f_mul.use_clamp = True
+        nt.links.new(lw_f.outputs["Facing"], f_mul.inputs[0])
+        nt.links.new(tooth_f.outputs["Fac"], f_mul.inputs[1])
+        f_scl = nt.nodes.new("ShaderNodeMath")
+        f_scl.operation = 'MULTIPLY'
+        f_scl.use_clamp = True
+        f_scl.inputs[1].default_value = float(np.clip(silhouette_feather_strength, 0.0, 0.70))
+        nt.links.new(f_mul.outputs["Value"], f_scl.inputs[0])
+        f_mix = nt.nodes.new("ShaderNodeMix")
+        f_mix.data_type = 'RGBA'
+        feather_rim_col = np.array([0.842, 0.838, 0.562], dtype=np.float32)  # warm sunlit golden-olive rim feather
+        f_mix.inputs["B"].default_value = _srgb_to_lin(feather_rim_col)
+        nt.links.new(f_scl.outputs["Value"], f_mix.inputs["Factor"])
+        nt.links.new(col_out, f_mix.inputs["A"])
+        col_out = f_mix.outputs["Result"]
 
     if sky_horizon is not None:
         cam_d = nt.nodes.new("ShaderNodeCameraData")
@@ -433,6 +461,64 @@ def build_overhead_hollow_grass_tuck_tufts(
     return obj
 
 
+def build_portrait_perimeter_grass_tips(
+    sky,
+    center=(0.0, 0.0, 0.0),
+    n_tips=16,
+    seed=14030,
+):
+    """Round 14: Build 3D backlit golden-olive grass-tip overlap cards around Amy_Lying's head/cheek/shoulder
+    perimeter (`05-03a`) with a warm backlit olive-to-ivory Cycles shader (`Mat_Portrait_BacklitGrassTips`).
+    """
+    geo = tm.compute_portrait_perimeter_grass_tips(center=center, n_tips=n_tips, seed=seed)
+    pig = geo["pigments"]
+
+    mat = bpy.data.materials.new("Mat_Portrait_BacklitGrassTips")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.30
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 14.0
+    noise.inputs["Detail"].default_value = 3.0
+    noise.inputs["Roughness"].default_value = 0.55
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["stem_olive"])
+    el[1].position = 0.92
+    el[1].color = _srgb_to_lin(pig["tip_golden_olive"])
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+
+    mix_r = nt.nodes.new("ShaderNodeMix")
+    mix_r.data_type = 'RGBA'
+    mix_r.inputs["B"].default_value = _srgb_to_lin(pig["rim_warm_ivory"])
+    nt.links.new(lw.outputs["Facing"], mix_r.inputs["Factor"])
+    nt.links.new(ramp.outputs["Color"], mix_r.inputs["A"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(mix_r.outputs["Result"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    mesh = bpy.data.meshes.new("Amy_Portrait_BacklitGrassTips_Mesh")
+    mesh.from_pydata([tuple(v) for v in geo["verts"]], [], [tuple(int(i) for i in f) for f in geo["faces"]])
+    mesh.update()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new("Amy_Portrait_BacklitGrassTips", mesh)
+    if getattr(bpy.context, "collection", None) is not None:
+        bpy.context.collection.objects.link(obj)
+    obj.pass_index = 2
+    return obj, mat
+
+
 def _build_amy_lying(mats):
     """Import Mixamo Y-Bot slim male (ybot_male.glb), pose arms straight at his sides & feet relaxed supine,
     voxel-smooth armor seams into a natural slim young male clothed silhouette (F-7: narrow shoulders, ZERO
@@ -657,13 +743,15 @@ def build_all_blockout_characters():
             c_dark=(0.18, 0.21, 0.30),
             sun_dir=sky1["sun_dir"], sky_horizon=sky1["horizon"], fog_far=1200.0,
         ),
-        # Pale male skin (face, neck/collarbone, hands — cool-neutral pale porcelain-beige, zero pink!)
+        # Pale male skin (face, neck/collarbone, hands — cool-neutral pale porcelain-beige, zero pink!
+        # Round 14: soft-rim cold-press silhouette feathering along head/cheek-to-meadow boundary)
         "skin": make_grey_blockout_material(
             "Mat_Cel_AmySkin",
             c_bright=(0.89, 0.83, 0.77),
             c_mid=(0.76, 0.70, 0.66),
             c_dark=(0.54, 0.52, 0.57),
             sun_dir=sky1["sun_dir"], sky_horizon=sky1["horizon"], fog_far=1200.0,
+            silhouette_feather_strength=0.26,
         ),
         # Short dark slate-charcoal male hair
         "hair": make_grey_blockout_material(
@@ -711,6 +799,7 @@ def build_all_blockout_characters():
     }
 
     amy_lying = _build_amy_lying(mats)
+    build_portrait_perimeter_grass_tips(sky1, center=(0.0, 0.0, 0.0), n_tips=16, seed=14030)
     amy_f4_arm = _build_f4_raised_hand(mats["hand_backlit"], mats["cuff"])
     f6c_tip = _build_f6c_fingertip(mats["night_skin"])
 
