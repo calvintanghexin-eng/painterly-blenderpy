@@ -147,11 +147,11 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
         c_mid  = pal.grass_color_for_sky(pal.GRASS_DARK * 0.36 + pal.GRASS_MID * 0.64, sky)
         c_lit  = pal.grass_color_for_sky(pal.GRASS_MID * 0.56 + pal.GRASS_BRIGHT * 0.44, sky)
         if is_twilight:
-            # Round 8: Dusk twilight — deeper cool slate-olive shaded stems contrasting warm amber-ochre backlit rims!
-            c_deep = np.clip(c_deep * np.array([0.86, 0.88, 1.08], dtype=np.float32), 0.045, 0.45)
-            c_mid  = np.clip(c_mid  * np.array([0.96, 0.92, 0.94], dtype=np.float32), 0.06, 0.65)
+            # Round 8/15: Dusk twilight — rich cool twilight indigo/violet meadow hollows contrasting warm-amber backlit rims!
+            c_deep = np.clip(c_deep * np.array([0.74, 0.78, 1.24], dtype=np.float32) + np.array([0.025, 0.028, 0.075], dtype=np.float32), 0.045, 0.42)
+            c_mid  = np.clip(c_mid  * np.array([0.92, 0.88, 0.98], dtype=np.float32), 0.06, 0.62)
             c_lit  = np.clip(c_lit  * np.array([1.08, 0.98, 0.72], dtype=np.float32), 0.08, 0.82)
-            c_rim  = np.array([0.90, 0.74, 0.38], dtype=np.float32)
+            c_rim  = np.array([0.915, 0.725, 0.345], dtype=np.float32)
         else:
             for arr in (c_deep, c_mid, c_lit):
                 arr[0] = min(0.92, max(arr[0] * (1.16 if is_sky2 else 1.12), arr[1] * (0.99 if is_sky2 else 0.94)))
@@ -162,13 +162,17 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
             else:
                 c_rim = np.clip(c_rim * np.array([1.18, 1.07, 0.38], dtype=np.float32) + np.array([0.05, 0.04, 0.01], dtype=np.float32), 0.10, 0.94)
     else:
-        # Sculptural deep velvet-indigo stems + luminous moonlit ultramarine-silver backlit rim highlight!
+        # Sculptural deep twilight indigo/violet stems + luminous backlit rim highlight!
         z_ref = np.minimum(sky["zenith"], np.array([0.14, 0.23, 0.44], dtype=np.float32))
-        c_deep = np.clip(z_ref * np.array([0.36, 0.36, 0.52], dtype=np.float32), 0.040, 0.15)
-        c_mid  = np.clip(z_ref * np.array([0.46, 0.46, 0.64], dtype=np.float32), 0.046, 0.20)
-        c_lit  = np.clip(z_ref * np.array([0.56, 0.56, 0.76], dtype=np.float32), 0.054, 0.25)
-        # Crisp cool moonlit ultramarine-silver rim (zero cyan/teal!)
-        c_rim  = np.clip(sky["mid_sky"] * np.array([0.90, 0.94, 1.16], dtype=np.float32) + np.array([0.09, 0.11, 0.15], dtype=np.float32), 0.24, 0.72)
+        c_deep = np.clip(z_ref * np.array([0.42, 0.38, 0.62], dtype=np.float32), 0.045, 0.18)
+        c_mid  = np.clip(z_ref * np.array([0.50, 0.48, 0.72], dtype=np.float32), 0.052, 0.23)
+        c_lit  = np.clip(z_ref * np.array([0.58, 0.56, 0.80], dtype=np.float32), 0.060, 0.28)
+        if shot == "F5" and not shallow_rim:
+            # Round 15: 05-05a twilight backlit warm-amber rim catchlights carved against indigo/violet hollows!
+            c_rim = np.array([0.875, 0.675, 0.330], dtype=np.float32)
+        else:
+            # Crisp cool moonlit ultramarine-silver rim (zero cyan/teal!)
+            c_rim  = np.clip(sky["mid_sky"] * np.array([0.90, 0.94, 1.16], dtype=np.float32) + np.array([0.09, 0.11, 0.15], dtype=np.float32), 0.24, 0.72)
 
     rot_rad = math.radians(roll_deg) if shot == "F2" else 0.0
     ca, sa_r = math.cos(rot_rad), math.sin(rot_rad)
@@ -340,11 +344,12 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
                 v_tex = (flat_v[b_id % len(flat_v)] if l_idx == 2 else sweep_v[b_id]) if (flat_v is not None and sweep_v is not None) else None
 
                 c_j = np.clip(c_body * float(rng.uniform(0.93, 1.07)), 0.040, 0.93).astype(np.float32)
-                use_rim = c_rim if (c_rim is not None and bi == 0 and (ci % 2 == 1)) else None
+                is_f5_twi_rim = (shot == "F5" and not shallow_rim)
+                use_rim = c_rim if (c_rim is not None and ((bi == 0 and (ci % 2 == 1)) or (is_f5_twi_rim and bi == 1 and (ci % 3 == 0)))) else None
                 _draw_tapered_blade(
                     canvas, x0, y0, x1, y1, sag, hw_r, hw_t, None, c_j,
-                    col_rim=use_rim, alpha=1.0, val_tex=v_tex, val_strength=(0.036 if is_night else 0.058),
-                    sample_bilinear_fn=sample_bilinear_fn, dry_tip=False,
+                    col_rim=use_rim, alpha=1.0, val_tex=v_tex, val_strength=(0.042 if is_night else 0.058),
+                    sample_bilinear_fn=sample_bilinear_fn, dry_tip=(is_f5_twi_rim and use_rim is not None),
                 )
 
 

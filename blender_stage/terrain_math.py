@@ -2021,6 +2021,131 @@ def compute_hill_crest_haze_field(
     }
 
 
+def compute_twilight_backlit_grass_and_petal_glow(
+    n_blades: int = 42,
+    n_petals: int = 14,
+    frame_idx: int = 468,
+    seed: int = 15050,
+):
+    """Round 15 pure-NumPy 3D geometry & shading helper for `05-05a` twilight backlit amber grass rims
+    and floating petal micro-glow (mirroring `impasto_engine.sculpt_twilight_grass_and_petals`).
+
+    Returns dict with:
+      - blade_verts, blade_faces, amber_rim_weight, indigo_hollow_weight, dry_tip_taper:
+        wind-swept tapered grass-blade cards around the 05-05a subjective upward meadow perimeter
+        (locked strictly on-2s via `frame_idx // 2`).
+      - petal_verts, petal_faces, micro_glow_weight:
+        floating twilight petals with feathered twilight-ivory / pale-amber micro-glow halo rings.
+      - pigments: strictly palette-safe RGB colors (zero pink/magenta, cyan/teal, pure black/white).
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    nb = max(12, int(n_blades))
+    np_cnt = max(4, int(n_petals))
+    hold_step = int(frame_idx) // 2
+    t_breeze = float(hold_step) / 12.0
+
+    # 1. Wind-swept tapered grass-blade cards around the 05-05a subjective horseshoe perimeter
+    blade_verts = []
+    blade_faces = []
+    amber_rim_weight = []
+    indigo_hollow_weight = []
+    dry_tip_taper = []
+
+    for i in range(nb):
+        u_arc = float(i) / float(max(nb - 1, 1))
+        ang = math.radians(-18.0 + 216.0 * u_arc) + float(rng.uniform(-0.04, 0.04))
+        rad = float(rng.uniform(0.78, 1.18))
+        bx = rad * math.cos(ang)
+        by = 0.60 + rad * math.sin(ang) * 0.65
+        bz = float(terrain_height(bx, by)) + 0.015
+
+        b_len = float(rng.uniform(0.24, 0.48))
+        b_wid = float(rng.uniform(0.016, 0.032))
+        sway = 0.08 * math.sin(2.4 * t_breeze + 0.35 * i)
+        in_x = -math.cos(ang) * 0.28 + sway
+        in_y = -math.sin(ang) * 0.22
+        tx = -math.sin(ang)
+        ty = math.cos(ang)
+
+        v0 = len(blade_verts)
+        # 3-ring tapered blade: base -> mid -> dry-brush tip
+        for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate((
+            (0.00, 1.00, 0.12, 0.92, 0.05),
+            (0.55, 0.62, 0.58, 0.42, 0.45),
+            (1.00, 0.14, 0.96, 0.08, 0.95),
+        )):
+            cx_r = bx + in_x * b_len * frac
+            cy_r = by + in_y * b_len * frac
+            cz_r = bz + b_len * frac
+            hw = 0.5 * b_wid * w_scale
+            blade_verts.append((cx_r - tx * hw, cy_r - ty * hw, cz_r))
+            blade_verts.append((cx_r + tx * hw, cy_r + ty * hw, cz_r))
+            for _ in range(2):
+                amber_rim_weight.append(float(rim_w))
+                indigo_hollow_weight.append(float(hol_w))
+                dry_tip_taper.append(float(tap_w))
+
+        blade_faces.append((v0, v0 + 1, v0 + 3, v0 + 2))
+        blade_faces.append((v0 + 2, v0 + 3, v0 + 5, v0 + 4))
+
+    # 2. Floating 05-05a twilight petals with feathered twilight-ivory / pale-amber micro-glow
+    petal_verts = []
+    petal_faces = []
+    micro_glow_weight = []
+    n_seg = 8
+    for pi in range(np_cnt):
+        px = float(rng.uniform(-1.35, 1.35))
+        py = float(rng.uniform(-0.35, 1.45))
+        pz = float(rng.uniform(1.15, 3.60)) + 0.04 * math.sin(1.8 * t_breeze + pi)
+        p_rx = float(rng.uniform(0.036, 0.072))
+        p_ry = p_rx * float(rng.uniform(0.45, 0.68))
+        rot = float(rng.uniform(0.0, 2.0 * math.pi)) + 0.05 * math.cos(t_breeze + pi)
+        cr, sr = math.cos(rot), math.sin(rot)
+
+        c_idx = len(petal_verts)
+        petal_verts.append((px, py, pz))
+        micro_glow_weight.append(1.0)
+        ring_inner = []
+        ring_outer = []
+        for si in range(n_seg):
+            a = (2.0 * math.pi * si) / float(n_seg)
+            lx_i = p_rx * math.cos(a)
+            ly_i = p_ry * math.sin(a)
+            wx_i = lx_i * cr - ly_i * sr
+            wy_i = lx_i * sr + ly_i * cr
+            ring_inner.append(len(petal_verts))
+            petal_verts.append((px + wx_i, py + wy_i, pz))
+            micro_glow_weight.append(0.68)
+
+            ring_outer.append(len(petal_verts))
+            petal_verts.append((px + wx_i * 1.75, py + wy_i * 1.75, pz - 0.004))
+            micro_glow_weight.append(0.18)
+
+        for si in range(n_seg):
+            sn = (si + 1) % n_seg
+            petal_faces.append((c_idx, ring_inner[si], ring_inner[sn]))
+            petal_faces.append((ring_inner[si], ring_outer[si], ring_outer[sn], ring_inner[sn]))
+
+    return {
+        "blade_verts": np.asarray(blade_verts, dtype=np.float64),
+        "blade_faces": blade_faces,
+        "amber_rim_weight": np.asarray(amber_rim_weight, dtype=np.float32),
+        "indigo_hollow_weight": np.asarray(indigo_hollow_weight, dtype=np.float32),
+        "dry_tip_taper": np.asarray(dry_tip_taper, dtype=np.float32),
+        "petal_verts": np.asarray(petal_verts, dtype=np.float64),
+        "petal_faces": petal_faces,
+        "micro_glow_weight": np.asarray(micro_glow_weight, dtype=np.float32),
+        "pigments": {
+            "indigo_hollow": np.array([0.088, 0.106, 0.275], dtype=np.float32),
+            "violet_shadow": np.array([0.132, 0.138, 0.335], dtype=np.float32),
+            "amber_rim": np.array([0.895, 0.695, 0.345], dtype=np.float32),
+            "amber_tip": np.array([0.935, 0.805, 0.485], dtype=np.float32),
+            "petal_ivory_glow": np.array([0.935, 0.885, 0.745], dtype=np.float32),
+            "petal_amber_halo": np.array([0.855, 0.745, 0.515], dtype=np.float32),
+        },
+    }
+
+
 
 
 

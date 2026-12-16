@@ -1863,6 +1863,92 @@ def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060
     return {"drops": obj_drop, "veils": obj_veil, "mat_drop": mat_drop, "mat_veil": mat_veil}
 
 
+def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame_idx=468, seed=15050):
+    """Round 15: Build 3D `05-05a` twilight backlit amber-rim grass blades & floating petals with
+    feathered twilight-ivory / pale-amber micro-glow Cycles materials, mirroring
+    `impasto_engine.sculpt_twilight_grass_and_petals`.
+    """
+    twi = tm.compute_twilight_backlit_grass_and_petal_glow(
+        n_blades=n_blades, n_petals=n_petals, frame_idx=frame_idx, seed=seed,
+    )
+    pigs = twi["pigments"]
+
+    # 1. Backlit Amber-Rim Twilight Grass Material (cool indigo/violet hollow + Fresnel warm-amber rim + paper tooth)
+    mat_grass = bpy.data.materials.new("Mat_Twilight_AmberBacklitGrass")
+    mat_grass.use_nodes = True
+    nt_g = mat_grass.node_tree
+    nt_g.nodes.clear()
+
+    out_g = nt_g.nodes.new("ShaderNodeOutputMaterial")
+    emit_g = nt_g.nodes.new("ShaderNodeEmission")
+    mix_col_g = nt_g.nodes.new("ShaderNodeMix")
+    mix_col_g.data_type = "RGBA"
+    fres_g = nt_g.nodes.new("ShaderNodeLayerWeight")
+    fres_g.inputs["Blend"].default_value = 0.42
+    tooth_g = nt_g.nodes.new("ShaderNodeTexNoise")
+    tooth_g.inputs["Scale"].default_value = 46.0
+    tooth_g.inputs["Detail"].default_value = 5.0
+    math_g = nt_g.nodes.new("ShaderNodeMath")
+    math_g.operation = "MULTIPLY"
+
+    mix_col_g.inputs["A"].default_value = (*[float(c) for c in pigs["indigo_hollow"]], 1.0)
+    mix_col_g.inputs["B"].default_value = (*[float(c) for c in pigs["amber_rim"]], 1.0)
+    nt_g.links.new(fres_g.outputs["Facing"], math_g.inputs[0])
+    nt_g.links.new(tooth_g.outputs["Fac"], math_g.inputs[1])
+    nt_g.links.new(math_g.outputs["Value"], mix_col_g.inputs["Factor"])
+    nt_g.links.new(mix_col_g.outputs["Result"], emit_g.inputs["Color"])
+    emit_g.inputs["Strength"].default_value = 1.08
+    nt_g.links.new(emit_g.outputs["Emission"], out_g.inputs["Surface"])
+
+    # 2. Floating Twilight Petal Micro-Glow Material (feathered twilight-ivory / pale-amber glow)
+    mat_petal = bpy.data.materials.new("Mat_Twilight_PetalMicroGlow")
+    mat_petal.use_nodes = True
+    nt_p = mat_petal.node_tree
+    nt_p.nodes.clear()
+
+    out_p = nt_p.nodes.new("ShaderNodeOutputMaterial")
+    mix_sh_p = nt_p.nodes.new("ShaderNodeMixShader")
+    transp_p = nt_p.nodes.new("ShaderNodeBsdfTransparent")
+    emit_p = nt_p.nodes.new("ShaderNodeEmission")
+    mix_col_p = nt_p.nodes.new("ShaderNodeMix")
+    mix_col_p.data_type = "RGBA"
+    lw_p = nt_p.nodes.new("ShaderNodeLayerWeight")
+    lw_p.inputs["Blend"].default_value = 0.36
+
+    mix_col_p.inputs["A"].default_value = (*[float(c) for c in pigs["petal_ivory_glow"]], 1.0)
+    mix_col_p.inputs["B"].default_value = (*[float(c) for c in pigs["petal_amber_halo"]], 1.0)
+    nt_p.links.new(lw_p.outputs["Facing"], mix_col_p.inputs["Factor"])
+    nt_p.links.new(mix_col_p.outputs["Result"], emit_p.inputs["Color"])
+    emit_p.inputs["Strength"].default_value = 1.15
+    mix_sh_p.inputs["Fac"].default_value = 0.78
+    nt_p.links.new(transp_p.outputs["BSDF"], mix_sh_p.inputs[1])
+    nt_p.links.new(emit_p.outputs["Emission"], mix_sh_p.inputs[2])
+    nt_p.links.new(mix_sh_p.outputs["Shader"], out_p.inputs["Surface"])
+
+    m_grass = bpy.data.meshes.new("Twilight_BacklitGrass_05_05a_Mesh")
+    m_grass.from_pydata([tuple(v) for v in twi["blade_verts"]], [], twi["blade_faces"])
+    m_grass.update()
+    m_grass.materials.append(mat_grass)
+    obj_grass = bpy.data.objects.new("Twilight_BacklitGrass_05_05a", m_grass)
+    bpy.context.collection.objects.link(obj_grass)
+    obj_grass.pass_index = 2
+
+    m_petal = bpy.data.meshes.new("Twilight_FloatingPetals_05_05a_Mesh")
+    m_petal.from_pydata([tuple(v) for v in twi["petal_verts"]], [], twi["petal_faces"])
+    m_petal.update()
+    m_petal.materials.append(mat_petal)
+    obj_petal = bpy.data.objects.new("Twilight_FloatingPetals_05_05a", m_petal)
+    bpy.context.collection.objects.link(obj_petal)
+    obj_petal.pass_index = 4
+
+    return {
+        "grass": obj_grass,
+        "petals": obj_petal,
+        "mat_grass": mat_grass,
+        "mat_petal": mat_petal,
+    }
+
+
 def main():
     t0 = time.time()
     clear_scene()
@@ -1912,6 +1998,7 @@ def main():
     build_hill_crest_morning_haze(sky1)
     build_backlit_cloud_plume_prop(sky1)
     build_white_night_particles_and_veils(pal.get_sky(5))
+    build_twilight_backlit_grass_and_petals(pal.get_sky(3))
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

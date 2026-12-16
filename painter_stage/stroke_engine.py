@@ -4633,6 +4633,18 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                                brushes["petal"][bi], c_pet_halo,
                                edge_tex=None, col_edge=None, alpha_scale=0.22,
                                val_tex=None, val_strength=0.10)
+                elif shot == "F5" and not is_mac:
+                    # Round 15: Delicate feathered twilight-ivory / pale-amber micro-glow around floating 05-05a petals
+                    c_twi_outer = np.array([0.855, 0.745, 0.515], dtype=np.float32)
+                    c_twi_inner = np.array([0.935, 0.885, 0.745], dtype=np.float32)
+                    draw_stamp(canvas, fx, fy, rx_p * 1.85, ry_p * 1.95, ang_p,
+                               brushes["petal"][bi], c_twi_outer,
+                               edge_tex=None, col_edge=None, alpha_scale=0.18,
+                               val_tex=None, val_strength=0.08)
+                    draw_stamp(canvas, fx, fy, rx_p * 1.38, ry_p * 1.45, ang_p,
+                               brushes["petal"][bi], c_twi_inner,
+                               edge_tex=None, col_edge=None, alpha_scale=0.28,
+                               val_tex=None, val_strength=0.10)
                 draw_stamp(canvas, fx, fy, rx_p, ry_p, ang_p,
                            brushes["petal"][bi], pet_col,
                            edge_tex=None, col_edge=pet_shad, alpha_scale=0.98,

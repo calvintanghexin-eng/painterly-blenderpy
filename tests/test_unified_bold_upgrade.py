@@ -2829,6 +2829,275 @@ def test_round14_3d_portrait_grass_tips_and_hill_crest_haze_helpers():
                 sys.modules[k] = v
 
 
+def test_round15_05_05a_twilight_amber_grass_rims_and_petal_micro_glow():
+    """Verify Round 15 `05-05a` twilight backlit amber grass-blade rim catchlights & floating petal
+    micro-glow across `impasto_engine`, `painterly_post`, `compositor`, and `upward_grass_and_props`:
+      - `compute_cut_aware_post_cfg` auto-activates `impasto_twilight_grass_petal_sculpt` on `05-05a`.
+      - Warm-amber backlit rim catchlights appear along the grass silhouette while deep meadow hollows
+        stay rich cool indigo/violet (B > R, never murky brown).
+      - Floating white petals gain a delicate feathered twilight-ivory / pale-amber micro-glow ring.
+      - Bit-exact on-2s temporal lock (`frame_idx=468` vs `469`) and 0 forbidden colors.
+    """
+    import compositor as comp_mod
+    import impasto_engine as imp_eng
+    import stroke_engine as se
+    import upward_grass_and_props as ugp
+
+    H, W = 270, 480
+    # Build synthetic 05-05a blue-hour twilight frame: twilight blue sky + dark indigo horseshoe grass + white petals + cobalt drop
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / float(W - 1)
+    v_y = yy / float(H - 1)
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[..., 0] = 0.22 + 0.08 * v_y
+    img[..., 1] = 0.34 + 0.08 * v_y
+    img[..., 2] = 0.62 + 0.08 * v_y
+
+    # Dark indigo framing grass along bottom & outer flanks
+    flank = np.abs(u_x - 0.50) * 2.0
+    grass_y_edge = 0.72 - 0.28 * np.power(flank, 1.4) + 0.03 * np.sin(u_x * 26.0)
+    grass_mask = v_y > grass_y_edge
+    img[grass_mask] = np.array([0.075, 0.095, 0.195], dtype=np.float32)
+
+    # Floating white petal in open twilight sky (center-right)
+    px_c, py_c = int(0.68 * W), int(0.46 * H)
+    pet_dist = ((xx - px_c) / 9.0) ** 2 + ((yy - py_c) / 3.5) ** 2
+    petal_mask = pet_dist <= 1.0
+    img[petal_mask] = np.array([0.92, 0.90, 0.85], dtype=np.float32)
+
+    # Cobalt ink drop in open twilight sky (center-left — must NOT get amber petal halo)
+    ix_c, iy_c = int(0.32 * W), int(0.42 * H)
+    ink_dist = ((xx - ix_c) / 8.0) ** 2 + ((yy - iy_c) / 8.0) ** 2
+    img[ink_dist <= 1.0] = np.array([0.36, 0.54, 0.88], dtype=np.float32)
+
+    img_u8 = np.clip(np.rint(img * 255.0), 0, 255).astype(np.uint8)
+
+    # 1) Auto-routing via compute_cut_aware_post_cfg
+    base_twi = ppost.get_preset("twilight_to_white_night")
+    cfg_5a = comp_mod.compute_cut_aware_post_cfg(
+        base_twi, {"shot_id": "05-05a", "shot": "F5", "local_f24": 114, "shot_len_24": 162}
+    )
+    assert cfg_5a.impasto_twilight_grass_petal_sculpt >= 0.90
+
+    # 2) Direct sculpt_twilight_grass_and_petals checks
+    tooth = ppost.generate_cold_press_paper(H, W, seed=20250501, scale=1.0, frame_idx=0, hold_cadence=0)
+    h0 = np.zeros((H, W), dtype=np.float32)
+    sc_out, sc_h = imp_eng.sculpt_twilight_grass_and_petals(
+        img.copy(), h0, img, tooth, imp_eng._get_impasto_brushes(8),
+        strength=0.94, is_night=True, seed=20250501, frame_idx=468,
+    )
+    assert pal.check_forbidden_colors(sc_out)["ok"] is True
+
+    # Rim zone along grass edge must gain warm-amber backlit catchlights (R > B)
+    rim_zone = (np.abs(v_y - grass_y_edge) < 0.025) & (v_y > 0.42)
+    warm_rim_px = (sc_out[rim_zone, 0] - sc_out[rim_zone, 2]) > 0.10
+    assert int(warm_rim_px.sum()) > 120, f"Expected warm-amber backlit grass rim catchlights, got {int(warm_rim_px.sum())} px"
+
+    # Deep interior grass hollows must stay rich cool twilight indigo/violet (B > R, not murky brown!)
+    deep_hollow = v_y > (grass_y_edge + 0.10)
+    assert float(np.mean(sc_out[deep_hollow, 2] - sc_out[deep_hollow, 0])) > 0.12, (
+        "Deep twilight grass hollows must remain cool indigo/violet (B > R)"
+    )
+
+    # Petal exterior ring must gain delicate feathered twilight-ivory / pale-amber micro-glow
+    halo_ring = (pet_dist > 1.25) & (pet_dist < 4.5)
+    assert float(np.mean(sc_out[halo_ring, 0])) > float(np.mean(img[halo_ring, 0])) + 0.04, (
+        "Floating 05-05a petal must gain feathered warm twilight-ivory / pale-amber micro-glow"
+    )
+    assert float(sc_h[petal_mask].max()) > 0.25
+
+    # 3) Full apply_painterly_post bit-exact on-2s lock & 0 forbidden colors
+    cfg_on2 = ppost.PainterlyPostParams(**{**cfg_5a.to_dict(), "paper_hold_cadence": 2})
+    out_468, info_468 = ppost.apply_painterly_post(img_u8, params=cfg_on2, frame_idx=468)
+    out_469, info_469 = ppost.apply_painterly_post(img_u8, params=cfg_on2, frame_idx=469)
+    assert info_468["palette_audit"]["ok"] is True
+    assert info_469["palette_audit"]["ok"] is True
+    assert np.array_equal(out_468, out_469), "05-05a twilight grass/petal sculpt must lock bit-exact on-2s!"
+
+    # 4) Procedural upward_grass_and_props check for F5 blue-hour twilight
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    sky4 = pal.get_sky(4)
+    c_proc = np.full((H, W, 3), np.array([0.20, 0.30, 0.56], dtype=np.float32), dtype=np.float32)
+    ugp.draw_upward_framing_grass(
+        c_proc, W, H, sky4, brushes, frame_idx=12, shot="F5",
+        sample_bilinear_fn=se._sample_bilinear, shallow_rim=False,
+    )
+    assert pal.check_forbidden_colors(np.clip(c_proc, 0.032, 0.962))["ok"] is True
+    amber_proc = (c_proc[..., 0] > 0.55) & ((c_proc[..., 0] - c_proc[..., 2]) > 0.12)
+    assert int(amber_proc.sum()) > 80, f"Expected procedural 05-05a warm-amber grass rim strokes, got {int(amber_proc.sum())} px"
+
+
+def test_round15_seq4_cut_aware_auto_routed_presets():
+    """Verify Round 15 `Seq 4` cut-aware auto-routing (`timeline_24fps.get_shot_record_24` ->
+    `compositor.compute_cut_aware_post_cfg`) activates the full Rounds 7-15 presets across
+    `05-03a`, `05-03b`, and `05-06a` with 0 forbidden colors and bit-exact on-2s lock.
+    """
+    import compositor as comp_mod
+    import timeline_24fps as tl24
+
+    cfg_base = ppost.get_preset("impasto_brushwork")
+
+    for f24, exp_sid, exp_field, exp_min in (
+        (140, "05-03a", "impasto_horizon_cumulus_sculpt", 0.85),
+        (156, "05-03b", "impasto_straw_hat_skirt_sculpt", 0.90),
+        (560, "05-06a", "impasto_white_night_particle_sculpt", 0.90),
+    ):
+        sid, sgrp, f0, f1, _, smode, _, _ = tl24.get_shot_record_24(f24)
+        assert sid == exp_sid, f"Expected frame {f24} to map to {exp_sid}, got {sid}"
+        s_info = {
+            "shot_id": sid,
+            "shot": sgrp,
+            "special_mode": smode,
+            "local_f24": f24 - f0,
+            "shot_len_24": max(1, f1 - f0),
+        }
+        cfg_out = comp_mod.compute_cut_aware_post_cfg(cfg_base, s_info, is_cut_start=(f24 == f0))
+        assert float(getattr(cfg_out, exp_field)) >= exp_min, (
+            f"Expected {exp_sid} to auto-activate {exp_field} >= {exp_min}, got {getattr(cfg_out, exp_field)}"
+        )
+
+    # Smoke-test apply_painterly_post on a synthetic 05-03b frame with on-2s lock & 0 forbidden colors
+    H, W = 180, 320
+    syn = np.full((H, W, 3), [145, 168, 92], dtype=np.uint8)
+    syn[:60] = [132, 168, 214]
+    cfg_3b = comp_mod.compute_cut_aware_post_cfg(cfg_base, {"shot_id": "05-03b", "special_mode": "f3b_hat_hold"})
+    cfg_3b = ppost.PainterlyPostParams(**{**cfg_3b.to_dict(), "paper_hold_cadence": 2})
+    o0, i0 = ppost.apply_painterly_post(syn, params=cfg_3b, frame_idx=156)
+    o1, i1 = ppost.apply_painterly_post(syn, params=cfg_3b, frame_idx=157)
+    assert i0["palette_audit"]["ok"] is True
+    assert i1["palette_audit"]["ok"] is True
+    assert np.array_equal(o0, o1)
+
+
+def test_round15_3d_twilight_grass_and_petal_glow_helpers():
+    """Verify Round 15 3D `blender_stage/` twilight backlit amber grass & floating petal micro-glow
+    helpers via pure-NumPy + mock-`bpy`:
+      - `terrain_math.compute_twilight_backlit_grass_and_petal_glow()`
+      - `build_world.build_twilight_backlit_grass_and_petals()`
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    twi_468 = tm.compute_twilight_backlit_grass_and_petal_glow(n_blades=36, n_petals=12, frame_idx=468, seed=15050)
+    twi_469 = tm.compute_twilight_backlit_grass_and_petal_glow(n_blades=36, n_petals=12, frame_idx=469, seed=15050)
+    assert twi_468["blade_verts"].ndim == 2 and twi_468["blade_verts"].shape[1] == 3
+    assert len(twi_468["blade_faces"]) == 72
+    assert twi_468["petal_verts"].ndim == 2 and twi_468["petal_verts"].shape[1] == 3
+    assert len(twi_468["petal_faces"]) == 12 * 16
+    assert np.array_equal(twi_468["blade_verts"], twi_469["blade_verts"]), "3D twilight grass must lock bit-exact on-2s!"
+    assert np.array_equal(twi_468["petal_verts"], twi_469["petal_verts"]), "3D twilight petals must lock bit-exact on-2s!"
+    assert float(twi_468["amber_rim_weight"].max()) > 0.90
+    assert float(twi_468["indigo_hollow_weight"].max()) > 0.90
+    assert float(twi_468["micro_glow_weight"].max()) == 1.0
+    for pname, rgb in twi_468["pigments"].items():
+        patch = np.broadcast_to(rgb[None, None, :], (8, 8, 3)).copy()
+        assert pal.check_forbidden_colors(patch)["ok"] is True, f"Forbidden color in {pname}"
+
+    # Mock-bpy check for build_world.build_twilight_backlit_grass_and_petals
+    class _Sock:
+        def __init__(self):
+            self.default_value = None
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.inputs = {k: _Sock() for k in (
+                0, 1, 2, "Value", "Vector", "Fac", "Factor", "Color", "Surface",
+                "Scale", "Detail", "Strength", "A", "B", "Blend",
+            )}
+            self.outputs = {k: _Sock() for k in (
+                "Value", "Result", "Fac", "Color", "Emission", "Facing", "BSDF", "Shader",
+            )}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(new=lambda a, b: self._links.append((a, b)))
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v)
+            self.faces_data = list(f)
+
+        def update(self):
+            pass
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name
+            self.data = data
+            self.pass_index = 0
+
+    linked = []
+    mats_db = {}
+
+    def _new_mat(name):
+        m = _Mat(name)
+        mats_db[name] = m
+        return m
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_new_mat, get=lambda n: mats_db.get(n)),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_mathutils.Euler = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        res = bw.build_twilight_backlit_grass_and_petals(pal.get_sky(3), n_blades=36, n_petals=12, frame_idx=468)
+        assert res["grass"].name == "Twilight_BacklitGrass_05_05a"
+        assert res["petals"].name == "Twilight_FloatingPetals_05_05a"
+        assert res["mat_grass"].name == "Mat_Twilight_AmberBacklitGrass"
+        assert res["mat_petal"].name == "Mat_Twilight_PetalMicroGlow"
+        assert {"ShaderNodeLayerWeight", "ShaderNodeTexNoise", "ShaderNodeMix", "ShaderNodeEmission"}.issubset(
+            {n.ntype for n in res["mat_grass"].node_tree._nodes}
+        )
+        assert {"ShaderNodeLayerWeight", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader", "ShaderNodeEmission"}.issubset(
+            {n.ntype for n in res["mat_petal"].node_tree._nodes}
+        )
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
 
 
 

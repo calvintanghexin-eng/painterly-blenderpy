@@ -176,6 +176,10 @@ def compute_cut_aware_post_cfg(
         elif shot_id == "05-05a" or (not shot_id and shot_grp == "F5"):
             u_twilight = float(np.clip(local_f / shot_len, 0.0, 1.0))
             bridge_p = float(np.clip(0.12 + 0.72 * u_twilight, 0.12, 0.84))
+            if float(base_cfg.impasto_strength) > 1e-4:
+                overrides["impasto_twilight_grass_petal_sculpt"] = max(
+                    float(base_cfg.impasto_twilight_grass_petal_sculpt), 0.94
+                )
         else:  # 05-05c / 05-05d
             u_twilight = 0.94
             bridge_p = 0.94

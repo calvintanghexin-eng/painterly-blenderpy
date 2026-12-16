@@ -55,16 +55,16 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.03311,
-      "max_before_vs_after_mae": 0.04711,
+      "mean_before_vs_after_mae": 0.05219,
+      "max_before_vs_after_mae": 0.06115,
       "dynamic_range_before_p95_p05": 0.3115,
-      "dynamic_range_after_p95_p05": 0.3641,
-      "dynamic_range_gain_pct": 16.87,
+      "dynamic_range_after_p95_p05": 0.3811,
+      "dynamic_range_gain_pct": 22.33,
       "mean_adj_luma_delta_before": 0.03847,
-      "mean_adj_luma_delta_after": 0.04423,
+      "mean_adj_luma_delta_after": 0.04466,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
-      "note": "Includes 1 intentional cut between daylight_meadow (slots 0..11) and white_night (slots 12..23)"
+      "note": "Cut-aware auto-routed Rounds 7-15 presets across 05-03a (slots 0..7), 05-03b (slots 8..11), and 05-06a white_night (slots 12..23)"
     },
     "seq5_05_03a_meadow_chorus": {
       "num_unique_drawings": 8,
@@ -118,22 +118,22 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.04106,
-      "max_before_vs_after_mae": 0.05282,
+      "mean_before_vs_after_mae": 0.04321,
+      "max_before_vs_after_mae": 0.05872,
       "dynamic_range_before_p95_p05": 0.241,
-      "dynamic_range_after_p95_p05": 0.3125,
-      "dynamic_range_gain_pct": 29.68,
+      "dynamic_range_after_p95_p05": 0.3135,
+      "dynamic_range_gain_pct": 30.08,
       "mean_adj_luma_delta_before": 0.04891,
-      "mean_adj_luma_delta_after": 0.05466,
+      "mean_adj_luma_delta_after": 0.05529,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
-      "note": "Intentional twilight-to-white-night emotional arc across 05-05a (dusk -> white-night), 05-05b (macro petal), 05-05d (midnight sky), and 05-06a (tilt-up)"
+      "note": "Intentional twilight-to-white-night emotional arc across 05-05a (dusk -> amber backlit grass rims & petal micro-glow), 05-05b (macro petal), 05-05d (midnight sky), and 05-06a (tilt-up)"
     }
   },
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 194.19
+    "elapsed_sec": 175.51
   },
   "master_reel_05_01_to_05_06": {
     "num_segments": 8,
@@ -143,7 +143,7 @@
     "all_palette_ok": true,
     "daylight_arc_mean_luma": 0.6286,
     "daylight_arc_luma_std": 0.0422,
-    "twilight_mean_luma": 0.3172,
+    "twilight_mean_luma": 0.3191,
     "white_night_mean_luma": 0.2582,
     "emotional_arc_luma_monotonic_day_to_night": true,
     "segments": [
@@ -225,10 +225,10 @@
         "arc_phase": "twilight",
         "num_24fps_frames": 16,
         "mean_luma_before": 0.2862,
-        "mean_luma_after": 0.3172,
-        "dynamic_range_before": 0.2384,
-        "dynamic_range_after": 0.314,
-        "mean_mae": 0.04794,
+        "mean_luma_after": 0.3191,
+        "dynamic_range_before": 0.2383,
+        "dynamic_range_after": 0.3138,
+        "mean_mae": 0.04859,
         "forbidden_color_warnings": 0
       },
       {
@@ -273,12 +273,12 @@
       {
         "from_shot": "05-04b",
         "to_shot": "05-05",
-        "luma_delta": 0.1151
+        "luma_delta": 0.1155
       },
       {
         "from_shot": "05-05",
         "to_shot": "05-06",
-        "luma_delta": 0.0367
+        "luma_delta": 0.0319
       }
     ],
     "artifacts": {

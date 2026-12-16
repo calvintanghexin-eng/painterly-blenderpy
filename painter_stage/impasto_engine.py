@@ -2409,6 +2409,209 @@ def sculpt_straw_hat_and_linen_skirt(
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
 
+def sculpt_twilight_grass_and_petals(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    img_f32: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 1.0,
+    is_night: bool = True,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 15: Elevate `05-05a` twilight meadow atmosphere with:
+      1) Rich warm-amber backlit grass-blade rim catchlights carved against cool twilight
+         indigo/violet meadow hollows (with directional wind-swept dry-brush taper and
+         cold-press paper tooth modulation — keeping shadows rich indigo/violet rather than murky brown).
+      2) Delicate feathered twilight-ivory / pale-amber micro-glow around floating petals in `05-05a`
+         bridging seamlessly into the `05-05b` veined macro petal and `05-06` white-night finale.
+
+    Strictly palette-safe (zero pink/magenta, cyan/teal, pure black/white) and bit-exact on-2s locked.
+    """
+    st = float(np.clip(strength, 0.0, 1.0))
+    if st <= 1e-4:
+        return canvas, height_buf
+
+    H, W, _ = img_f32.shape
+    s = float(H) / 540.0
+    hold_step = int(frame_idx) // 2  # Bit-exact on-2s lock!
+    t_breeze = float(hold_step) / 12.0
+    rng = np.random.default_rng((int(seed) ^ 0x1505A15) & 0xFFFFFFFF)
+
+    r_ch = img_f32[..., 0]
+    g_ch = img_f32[..., 1]
+    b_ch = img_f32[..., 2]
+    luma = (0.2126 * r_ch + 0.7152 * g_ch + 0.0722 * b_ch).astype(np.float32)
+    cmax = np.maximum(np.maximum(r_ch, g_ch), b_ch)
+    cmin = np.minimum(np.minimum(r_ch, g_ch), b_ch)
+    sat = np.where(cmax > 1e-5, (cmax - cmin) / (cmax + 1e-5), 0.0).astype(np.float32)
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / max(float(W - 1), 1.0)
+    v_y = yy / max(float(H - 1), 1.0)
+
+    # Horseshoe framing zone for 05-05a upward subjective meadow view (bottom & outer flanks)
+    flank_dist = np.abs(u_x - 0.50) * 2.0  # 0 at center, 1 at left/right edges
+    horseshoe_zone = (v_y > (0.64 - 0.34 * np.power(flank_dist, 1.35)))
+
+    # 1. Detect twilight framing grass silhouette
+    if is_night:
+        # Deep indigo/navy silhouette blades against brighter blue twilight sky
+        grass_raw = horseshoe_zone & (luma < 0.255)
+    else:
+        # Early dusk olive/gold grass along bottom & outer flanks
+        grass_raw = horseshoe_zone & (g_ch > b_ch + 0.035) & (luma < 0.66)
+
+    grass_f = grass_raw.astype(np.float32)
+    grass_area = float(np.mean(grass_f))
+
+    # Palette-safe twilight pigments (zero pink/magenta, cyan/teal, pure black/white)
+    c_indigo_hollow = np.array([0.088, 0.106, 0.275], dtype=np.float32)  # cool twilight indigo shadow
+    c_violet_hollow = np.array([0.132, 0.138, 0.335], dtype=np.float32)  # rich indigo-violet hollow
+    c_amber_deep    = np.array([0.785, 0.560, 0.255], dtype=np.float32)  # warm backlit burnished amber
+    c_amber_rim     = np.array([0.895, 0.695, 0.345], dtype=np.float32)  # luminous warm-amber rim catchlight
+    c_amber_tip     = np.array([0.935, 0.805, 0.485], dtype=np.float32)  # crisp golden-amber backlit tip
+    c_petal_outer   = np.array([0.855, 0.745, 0.515], dtype=np.float32)  # pale-amber outer micro-glow
+    c_petal_inner   = np.array([0.935, 0.885, 0.745], dtype=np.float32)  # twilight-ivory inner micro-glow
+
+    if grass_area > 0.015:
+        g_soft = _gauss_f32(grass_f, sigma=max(1.2, 2.2 * s))
+        g_wide = _gauss_f32(grass_f, sigma=max(3.5, 6.0 * s))
+        # Interior hollow mask (deep inside grass away from sky boundary)
+        hollow_w = np.clip((g_wide - 0.58) / 0.36, 0.0, 1.0) * grass_f
+        # Sky-facing rim band along the grass-blade silhouette edge
+        gx_g, gy_g = _sobel_xy(g_soft)
+        g_edge = np.sqrt(gx_g * gx_g + gy_g * gy_g + 1e-8)
+        rim_band = np.clip(g_edge * 2.6, 0.0, 1.0) * np.clip(g_soft * 1.45, 0.0, 1.0) * np.clip(1.25 - g_wide, 0.0, 1.0)
+
+        # Modulate with cold-press paper tooth (tactile dry-brush breakup, zero flat digital glow!)
+        tooth_pos = np.clip(0.58 + 0.52 * tooth_buf, 0.15, 1.15).astype(np.float32)
+
+        # 1a. Keep meadow hollows rich cool twilight indigo/violet (never murky brown!)
+        if is_night:
+            # Subtle cool indigo-violet depth modulation inside deep grass hollows
+            h_mix = (0.34 * st * hollow_w * np.clip(0.75 + 0.35 * tooth_buf, 0.35, 1.15))[..., None]
+            v_wave = np.clip(0.5 + 0.5 * np.sin(u_x * 9.0 + v_y * 6.0), 0.0, 1.0)[..., None]
+            hollow_col = c_indigo_hollow[None, None, :] * (1.0 - v_wave) + c_violet_hollow[None, None, :] * v_wave
+            canvas = canvas * (1.0 - h_mix) + hollow_col * h_mix
+        else:
+            # Early dusk: gently cool the deepest lower-stem meadow shadows toward twilight indigo-slate
+            deep_dusk = hollow_w * np.clip((0.34 - luma) / 0.24, 0.0, 1.0)
+            h_mix = (0.28 * st * deep_dusk)[..., None]
+            canvas = canvas * (1.0 - h_mix) + c_violet_hollow[None, None, :] * h_mix
+
+        # 1b. Continuous cold-press-tooth-modulated warm-amber backlit rim glaze along blade edges
+        rim_w = np.clip(rim_band * tooth_pos * (0.58 if is_night else 0.42) * st, 0.0, 0.62)
+        rim_mix = rim_w[..., None]
+        rim_base_col = (0.55 * c_amber_rim + 0.45 * c_amber_deep)[None, None, :]
+        canvas = canvas * (1.0 - rim_mix) + rim_base_col * rim_mix
+        height_buf = height_buf + rim_w * (0.35 * st)
+
+        # 1c. Directional wind-swept tapered dry-brush amber rim catchlight strokes!
+        # Sample rim contour pixels deterministically across the horseshoe
+        rim_pts = np.argwhere(rim_band > 0.22)
+        if len(rim_pts) > 8:
+            n_rim_strokes = min(140, max(28, int(len(rim_pts) // max(14, int(18 * s)))))
+            # Deterministic stratified selection so strokes stay 100% locked on-2s
+            step_idx = np.linspace(0, len(rim_pts) - 1, n_rim_strokes, dtype=np.int32)
+            sel_pts = rim_pts[step_idx]
+            for k_i, (py_i, px_i) in enumerate(sel_pts):
+                # Tangent along grass silhouette edge (perpendicular to gradient)
+                gxv = float(gx_g[py_i, px_i])
+                gyv = float(gy_g[py_i, px_i])
+                tang_ang = math.atan2(gxv, -gyv)
+                # Wind-swept harmonic lean (locked on-2s via t_breeze)
+                breeze_lean = 0.08 * math.sin(2.4 * t_breeze + 0.012 * float(px_i) + 0.31 * k_i)
+                ang_s = tang_ang + breeze_lean + float(rng.uniform(-0.14, 0.14))
+                # Tapered slender dry-brush blade rim
+                len_s = float(rng.uniform(11.0, 24.0)) * s
+                wid_s = float(rng.uniform(1.8, 3.8)) * s
+                b_a, b_h, b_v = brushes[k_i % len(brushes)]
+                is_tip = (k_i % 3 == 0)
+                c0 = c_amber_rim if is_tip else c_amber_deep
+                c1 = c_amber_tip if is_tip else c_amber_rim
+                alp_s = float(rng.uniform(0.46, 0.72) if is_night else rng.uniform(0.36, 0.58)) * st
+                _stamp_impasto_dab(
+                    canvas, height_buf, img_f32, tooth_buf,
+                    float(px_i), float(py_i),
+                    len_s, wid_s, ang_s,
+                    c0, c1,
+                    alp_s, 0.55 * st,
+                    b_a, b_h, b_v,
+                    0.65, 0.58,
+                )
+
+    # 2. Delicate feathered twilight-ivory / pale-amber micro-glow around floating petals in 05-05a
+    # Isolate bright neutral/warm floating petals in the open sky (strictly excluding blue cobalt ink drops & large clouds!)
+    sky_open = ~grass_raw
+    petal_cand = (
+        sky_open
+        & (luma > (0.48 if is_night else 0.78))
+        & (sat < 0.36)
+        & (r_ch >= b_ch * 0.80)
+        & (g_ch >= b_ch * 0.82)
+    )
+    if np.any(petal_cand):
+        # Connected-component filter on 2x downsampled mask for speed & exact cloud rejection
+        ds = 2 if min(H, W) >= 360 else 1
+        pm_ds = petal_cand[::ds, ::ds]
+        hd, wd = pm_ds.shape
+        visited = np.zeros((hd, wd), dtype=np.bool_)
+        ys_p, xs_p = np.where(pm_ds)
+        max_petal_area = max(12, int(0.0085 * hd * wd))  # Rejects large clouds (~3-8% area), keeps all petals!
+        min_petal_area = 2
+        petal_mask = np.zeros((H, W), dtype=np.float32)
+        petal_centers = []
+
+        for py0, px0 in zip(ys_p.tolist(), xs_p.tolist()):
+            if visited[py0, px0]:
+                continue
+            stack = [(py0, px0)]
+            visited[py0, px0] = True
+            comp = []
+            while stack:
+                cy_c, cx_c = stack.pop()
+                comp.append((cy_c, cx_c))
+                for dy_c, dx_c in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    ny_c, nx_c = cy_c + dy_c, cx_c + dx_c
+                    if 0 <= ny_c < hd and 0 <= nx_c < wd and (not visited[ny_c, nx_c]) and pm_ds[ny_c, nx_c]:
+                        visited[ny_c, nx_c] = True
+                        stack.append((ny_c, nx_c))
+            if min_petal_area <= len(comp) <= max_petal_area:
+                c_arr = np.asarray(comp, dtype=np.int32)
+                my_c = float(np.mean(c_arr[:, 0])) * ds
+                mx_c = float(np.mean(c_arr[:, 1])) * ds
+                y_min = max(0, int(np.min(c_arr[:, 0])) * ds - ds)
+                y_max = min(H, int(np.max(c_arr[:, 0])) * ds + ds * 2)
+                x_min = max(0, int(np.min(c_arr[:, 1])) * ds - ds)
+                x_max = min(W, int(np.max(c_arr[:, 1])) * ds + ds * 2)
+                petal_mask[y_min:y_max, x_min:x_max] = np.maximum(
+                    petal_mask[y_min:y_max, x_min:x_max],
+                    petal_cand[y_min:y_max, x_min:x_max].astype(np.float32),
+                )
+                petal_centers.append((mx_c, my_c, math.sqrt(float(len(comp)) * ds * ds)))
+
+        if petal_centers:
+            # Feathered two-ring twilight-ivory / pale-amber micro-glow modulated by cold-press paper tooth
+            glow_inner = _gauss_f32(petal_mask, sigma=max(1.8, 3.0 * s))
+            glow_outer = _gauss_f32(petal_mask, sigma=max(4.0, 6.8 * s))
+            ext_gate = np.clip(1.0 - petal_mask * 0.88, 0.12, 1.0)
+            tooth_g = np.clip(0.74 + 0.34 * tooth_buf, 0.42, 1.10).astype(np.float32)
+
+            w_out = np.clip(glow_outer * 1.35 * ext_gate * tooth_g * (0.44 if is_night else 0.24) * st, 0.0, 0.46)[..., None]
+            w_in = np.clip(glow_inner * 1.55 * ext_gate * tooth_g * (0.54 if is_night else 0.30) * st, 0.0, 0.56)[..., None]
+            canvas = canvas * (1.0 - w_out) + c_petal_outer[None, None, :] * w_out
+            canvas = canvas * (1.0 - w_in) + c_petal_inner[None, None, :] * w_in
+
+            # Gently warm the petal core rim & add delicate impasto height so petals bridge into 05-05b!
+            w_core = (petal_mask * (0.28 if is_night else 0.16) * st)[..., None]
+            canvas = canvas * (1.0 - w_core) + c_petal_inner[None, None, :] * w_core
+            height_buf = height_buf + petal_mask * (0.42 * st)
+
+    return np.clip(canvas, 0.032, 0.962).astype(np.float32), height_buf
+
+
 # ---------------------------------------------------------------------------
 # 5. Main Impasto Synthesis Entry Point
 # ---------------------------------------------------------------------------
@@ -2435,6 +2638,7 @@ def apply_impasto_brushwork(
     white_night_particle_sculpt: float = 0.0,
     straw_hat_skirt_sculpt: float = 0.0,
     horizon_cumulus_sculpt: float = 0.0,
+    twilight_grass_petal_sculpt: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -2752,6 +2956,18 @@ def apply_impasto_brushwork(
         canvas, height_buf = sculpt_daylight_horizon_cumulus(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(horizon_cumulus_sculpt),
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
+    # 3i. Round 15: Optional twilight backlit amber grass rims & floating petal micro-glow (`05-05a`):
+    # carves warm-amber wind-swept dry-brush rim catchlights against cool indigo/violet hollows and adds
+    # feathered twilight-ivory / pale-amber micro-glow around floating petals BEFORE 3D relief lighting!
+    if float(twilight_grass_petal_sculpt) > 1e-4:
+        canvas, height_buf = sculpt_twilight_grass_and_petals(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(twilight_grass_petal_sculpt),
+            is_night=is_night,
             seed=seed,
             frame_idx=frame_idx,
         )
