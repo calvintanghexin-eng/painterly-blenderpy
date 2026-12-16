@@ -2011,9 +2011,9 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
 
 
 def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010):
-    """Round 17: Build 3D foreground-vs-midground `05-01a/b` grass-blade clump meshes with
-    coherent wind-gust wave Cycles shader (`Mat_05_01_GrassWave_Impasto`: warm sunlit
-    olive-gold crest catchlights vs. cool slate-green trough shadows).
+    """Round 17/18: Build 3D wind-flattened foreground-vs-midground `05-01a/b` lateral/horizontal
+    skimming grass-ribbon meshes with coherent wind-gust wave Cycles shader (`Mat_05_01_GrassWave_Impasto`:
+    warm sunlit olive-gold crest catchlights vs. cool slate-green trough shadows).
     """
     geom = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=frame_idx, seed=seed)
     pigs = geom["pigments"]
@@ -2039,8 +2039,9 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010):
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     wave = nt.nodes.new("ShaderNodeTexWave")
     wave.wave_type = "BANDS"
+    wave.bands_direction = "X"
     wave.inputs["Scale"].default_value = 0.24
-    wave.inputs["Distortion"].default_value = 2.8
+    wave.inputs["Distortion"].default_value = 2.4
     wave.inputs["Detail"].default_value = 2.5
 
     ramp = nt.nodes.new("ShaderNodeValToRGB")
@@ -2066,6 +2067,7 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010):
         "mid_sweeps": obj_mid,
         "material": mat,
         "scale_ratio": geom["scale_ratio"],
+        "mean_pitch_deg": geom["mean_pitch_deg"],
     }
 
 

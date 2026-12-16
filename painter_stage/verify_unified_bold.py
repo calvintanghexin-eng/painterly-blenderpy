@@ -819,7 +819,7 @@ def _save_master_contact_sheet(seg_rep_items: list[dict], out_png: str):
     draw.rectangle([0, 0, total_w, hdr], fill=(24, 42, 96))
     draw.text(
         (14, 12),
-        "MASTER SHOWCASE REEL CONTACT SHEET: 05-01 -> 05-06 Full Chorus Emotional Arc  (BEFORE main vs. AFTER Unified Bold R1-17)",
+        "MASTER SHOWCASE REEL CONTACT SHEET: 05-01 -> 05-06 Full Chorus Emotional Arc  (BEFORE main vs. AFTER Unified Bold R1-18)",
         fill=(245, 242, 232),
     )
     for r, item in enumerate(seg_rep_items):
@@ -1006,6 +1006,7 @@ def main():
     ap.add_argument("--only-round15", action="store_true", help="Regenerate Seq 4 (auto-routed cut-aware presets), Seq 8 (05-05a twilight backlit amber grass rims & petal micro-glow) & re-assemble 05-01->05-06 Master Showcase Reel")
     ap.add_argument("--only-round16", action="store_true", help="Regenerate Seq 1, Seq 3, Seq 4 (05-03a clean horizon sky), Seq 5 & re-assemble 05-01->05-06 Master Showcase Reel (R1-16)")
     ap.add_argument("--only-round17", action="store_true", help="Regenerate Seq 1 (05-01 grass wave hierarchy), Seq 2 (05-02 kinetic whip-pan wakes), Seq 7 (05-03b->05-04a ascent periphery), Seq 8 (05-05a->05-05b rack-focus) & Master Showcase Reel (R1-17)")
+    ap.add_argument("--only-round18", action="store_true", help="Regenerate Seq 1 (05-01a/b horizontal lateral skimming grass motion + preserved volumetric clouds) & Master Showcase Reel (R1-18)")
     ap.add_argument("--only-seq7", action="store_true", help="Regenerate only Seq 7 (05-03b & 05-04a) and merge into unified_audit.json")
     ap.add_argument("--only-seq5", action="store_true", help="Regenerate only Seq 5 (05-03a) and merge into unified_audit.json")
     args = ap.parse_args()
@@ -1015,7 +1016,7 @@ def main():
     W, H = args.width, args.height
 
     audit_path = os.path.join(OUT_DIR, "unified_audit.json")
-    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
+    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
         with open(audit_path, "r", encoding="utf-8") as f:
             audit_all = json.load(f)
     else:
@@ -1027,7 +1028,7 @@ def main():
             _render_main_baseline_frames(
                 args.main_dir, tmp_before, W, H, args.workers,
                 only_seq3=args.only_seq3, only_seq2=args.only_round10,
-                only_seq1=(args.only_round13 or args.only_round14),
+                only_seq1=(args.only_round13 or args.only_round14 or args.only_round18),
                 only_seq1_and_seq3=args.only_round16,
                 only_seq1_and_seq2=args.only_round17,
             )
@@ -1035,7 +1036,7 @@ def main():
             print(f"[2/4] Rendering Unified Bold 1+3 frames ({W}x{H})...", flush=True)
             _get_worker_brushes()
             jobs = []
-            if args.only_round13 or args.only_round14:
+            if args.only_round13 or args.only_round14 or args.only_round18:
                 for slot in range(11):
                     jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
                 for slot in range(22):
@@ -1090,7 +1091,7 @@ def main():
                 seq_meta = [m for m in seq_meta if m[0] == "seq3"]
             elif args.only_round10:
                 seq_meta = [m for m in seq_meta if m[0] == "seq2"]
-            elif args.only_round13 or args.only_round14:
+            elif args.only_round13 or args.only_round14 or args.only_round18:
                 seq_meta = [m for m in seq_meta if m[0] == "seq1"]
             elif args.only_round16:
                 seq_meta = [m for m in seq_meta if m[0] in ("seq1", "seq3")]
@@ -1143,7 +1144,7 @@ def main():
 
         # Seq 4: Real footage TRUE Thick-Paint Impasto Brushwork Showcase (Round 15: Cut-Aware Auto-Routed Rounds 7-15 Presets!)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
-        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round17) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round17) and (not args.only_round18) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             import timeline_24fps as tl24
             print("[4/5] Rendering Seq 4: Real Footage Thick-Paint Impasto (Cut-Aware Auto-Routed Presets + Optical-Flow Advection)...", flush=True)
@@ -1225,7 +1226,7 @@ def main():
             print(f"  -> {stem4}: MAE={m4['mean_before_vs_after_mae']} DR={m4['dynamic_range_before_p95_p05']}->{m4['dynamic_range_after_p95_p05']} (+{m4['dynamic_range_gain_pct']}%) warnings={m4['forbidden_color_warnings']}", flush=True)
 
         # Seq 5: Shot 05-03a Chorus Meadow + Amy + Hero Petal (Round 3 Chorus Expansion, 24f @ 24fps on-3s!)
-        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round15) and (not args.only_round17) and (not args.only_seq7):
+        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round15) and (not args.only_round17) and (not args.only_round18) and (not args.only_seq7):
             print("[5/5] Rendering Seq 5: Shot 05-03a Chorus Meadow Impasto & Multi-Harmonic Breeze...", flush=True)
             _render_seq5_05_03a_main_baseline(args.main_dir, tmp_before, W, H)
             brush_lib = _get_worker_brushes()
@@ -1270,7 +1271,7 @@ def main():
             print(f"  -> {stem5}: MAE={m5['mean_before_vs_after_mae']} DR={m5['dynamic_range_before_p95_p05']}->{m5['dynamic_range_after_p95_p05']} (+{m5['dynamic_range_gain_pct']}%) warnings={m5['forbidden_color_warnings']}", flush=True)
 
         # Seq 6: Shot 05-04b Backlit Hand + Shot 05-06a..e White-Night Finale Impasto Showcase (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round17) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round17) and (not args.only_round18) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[6/6] Rendering Seq 6: Shot 05-04b Backlit Hand & 05-06 White-Night Finale Impasto...", flush=True)
             idx_4b = list(range(284, 308, 2))                  # 12 unique on-2s drawings from 05-04b (backlit hand + cuff + meadow framing)
             idx_6f = list(range(600, 616, 2)) + [648, 650, 668, 672]  # 12 unique on-2s drawings from 05-06a, 05-06b macro, 05-06e freeze
@@ -1346,7 +1347,7 @@ def main():
             print(f"  -> {stem6}: MAE={m6['mean_before_vs_after_mae']} DR={m6['dynamic_range_before_p95_p05']}->{m6['dynamic_range_after_p95_p05']} (+{m6['dynamic_range_gain_pct']}%) warnings={m6['forbidden_color_warnings']}", flush=True)
 
         # Seq 7: Round 6 Overhead & Pull-Back Chorus Showcase: 05-03b (Straw Hat + Linen Skirt) + 05-04a (Vertical Ascent) (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round18) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             print("[7/7] Rendering Seq 7: Shot 05-03b Straw Hat/Skirt & 05-04a Overhead Ascent Impasto...", flush=True)
             idx_3b = [156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 176]  # 12 slots from 05-03b (straw hat + skirt + tufts)
@@ -1418,7 +1419,7 @@ def main():
             print(f"  -> {stem7}: MAE={m7['mean_before_vs_after_mae']} DR={m7['dynamic_range_before_p95_p05']}->{m7['dynamic_range_after_p95_p05']} (+{m7['dynamic_range_gain_pct']}%) warnings={m7['forbidden_color_warnings']}", flush=True)
 
         # Seq 8: Round 8 Twilight-to-White-Night Emotional Transition Showcase (05-05a/b/d -> 05-06a, 48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round16) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round16) and (not args.only_round18) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             print("[8/8] Rendering Seq 8: 05-05 -> 05-06 Twilight-to-White-Night Emotional Transition...", flush=True)
             idx_5a_twi = [398, 402, 406, 410, 414, 418, 422, 428]   # 8 slots: warm amber dusk twilight -> blue hour
@@ -1503,8 +1504,8 @@ def main():
             audit_all["sequences"][stem8] = m8
             print(f"  -> {stem8}: MAE={m8['mean_before_vs_after_mae']} DR={m8['dynamic_range_before_p95_p05']}->{m8['dynamic_range_after_p95_p05']} (+{m8['dynamic_range_gain_pct']}%) warnings={m8['forbidden_color_warnings']}", flush=True)
 
-    # Round 10/11/12/13/14/15/16/17: Assemble Full Chorus 05-01 -> 05-06 Continuous 24fps Master Showcase Reel
-    if args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
+    # Round 10/11/12/13/14/15/16/17/18: Assemble Full Chorus 05-01 -> 05-06 Continuous 24fps Master Showcase Reel
+    if args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
         print("[Master Reel] Assembling continuous 05-01 -> 05-06 Before vs. After 24fps Showcase Reel...", flush=True)
         master_audit = assemble_master_showcase_reel(OUT_DIR)
         audit_all["master_reel_05_01_to_05_06"] = master_audit

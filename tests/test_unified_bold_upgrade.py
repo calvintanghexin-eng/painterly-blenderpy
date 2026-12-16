@@ -3605,6 +3605,64 @@ def test_round17_blender_stage_grass_wave_and_camera_dof_mock_bpy():
                 sys.modules[k] = v
 
 
+def test_round18_05_01_horizontal_skimming_grass_motion_2d(brush_lib):
+    """Verify Round 18 `05-01a/b` replaces upright standing grass blades with dynamic
+    horizontal/low-angled (~0..14 deg) lateral skimming gouache & impasto grass flow,
+    preserving wind-gust crest/trough contrast, upgraded clouds, on-2s lock, and 0 forbidden colors.
+    """
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    for sid, f24_a, f24_b, y_start in [("05-01a", 16, 17, 0.62), ("05-01b", 44, 45, 0.50)]:
+        with se.paint_physics_context(params=params, paper_state=0):
+            ca = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_a, se.draw_curved_stroke, se.draw_stamp)
+            cb = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_b, se.draw_curved_stroke, se.draw_stamp)
+        assert np.allclose(ca, cb, atol=1e-6), f"Expected exact on-2s lock on {sid}"
+        u8, aud = se._finish_and_save_canvas(ca.copy(), H, W, 0, params, False, f24_a, out_png=None)
+        assert aud["ok"] is True, f"Forbidden colors on {sid}: {aud}"
+
+        # Analyze gradient orientation across the meadow region:
+        # Predominantly horizontal/low-angled lateral strokes produce much higher vertical gradient
+        # energy (|dI/dy|, edges of horizontal ribbons) than horizontal gradient energy (|dI/dx|, vertical spikes).
+        meadow = u8[int(H * y_start):, :, :].astype(np.float32) / 255.0
+        luma_m = 0.2126 * meadow[..., 0] + 0.7152 * meadow[..., 1] + 0.0722 * meadow[..., 2]
+        gx = np.abs(np.diff(luma_m, axis=1))[:, :-1]
+        gy = np.abs(np.diff(luma_m, axis=0))[:-1, :]
+        # Match shapes
+        h_min = min(gx.shape[0], gy.shape[0])
+        w_min = min(gx.shape[1], gy.shape[1])
+        horiz_flow_ratio = float(gy[:h_min, :w_min].mean() / max(gx[:h_min, :w_min].mean(), 1e-6))
+        assert horiz_flow_ratio >= 1.65, (
+            f"Expected predominantly horizontal/lateral skimming grass flow on {sid} "
+            f"(gy/gx >= 1.65), got {horiz_flow_ratio:.3f}"
+        )
+        # Preserve strong wind-gust crest-to-trough tonal range
+        dr = float(np.percentile(luma_m, 95) - np.percentile(luma_m, 5))
+        assert dr >= 0.28, f"Expected rich wind-gust crest/trough contrast on {sid}, got {dr:.3f}"
+
+
+def test_round18_05_01_horizontal_grass_geometry_3d():
+    """Verify Round 18 3D `terrain_math.compute_05_01_grass_wave_hierarchy()` generates
+    wind-flattened, low-angled lateral/horizontal motion-aligned ribbons (`mean_pitch_deg <= 12 deg`,
+    `max_pitch_deg <= 15 deg`) rather than tall upright tufts, while preserving scale hierarchy,
+    wind-gust wave contrast, on-2s lock, and palette safety.
+    """
+    import terrain_math as tm
+
+    geom0 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=22, seed=17010)
+    geom1 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=23, seed=17010)
+    assert np.allclose(geom0["fg_verts"], geom1["fg_verts"]), "Expected exact on-2s lock on 3D grass ribbons"
+    assert geom0["mean_pitch_deg"] <= 12.0, f"Expected wind-flattened horizontal pitch <= 12 deg, got {geom0['mean_pitch_deg']:.2f}"
+    assert geom0["max_pitch_deg"] <= 15.0, f"Expected max pitch <= 15 deg, got {geom0['max_pitch_deg']:.2f}"
+    assert geom0["scale_ratio"] >= 2.2, f"Expected fg-vs-mid scale ratio >= 2.2, got {geom0['scale_ratio']:.2f}"
+    assert float(geom0["mid_gust_crest"].max() - geom0["mid_gust_crest"].min()) > 0.35
+    for pname, prgb in geom0["pigments"].items():
+        assert pal.check_forbidden_colors(prgb[None, None, :])["ok"] is True, f"Forbidden pigment {pname}"
+
+
 
 
 

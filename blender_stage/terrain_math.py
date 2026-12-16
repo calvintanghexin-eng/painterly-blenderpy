@@ -2212,12 +2212,14 @@ def compute_05_01_grass_wave_hierarchy(
     frame_idx: int = 0,
     seed: int = 17010,
 ):
-    """Round 17 pure-NumPy 3D foreground-vs-midground grass-blade geometry & coherent wind-gust
-    wave hierarchy for `05-01a/b` opening grass-skim (`build_world.build_05_01_grass_wave_clumps`).
+    """Round 17/18 pure-NumPy 3D foreground-vs-midground wind-flattened lateral/horizontal grass-ribbon
+    geometry & coherent wind-gust wave hierarchy for `05-01a/b` opening grass-skim
+    (`build_world.build_05_01_grass_wave_clumps`).
 
-    Produces:
-      - Bold, sweeping foreground grass clump silhouettes with angled dry-brush taper (`fg_*`)
-      - Finer layered midground meadow sweep ribbons (`mid_*`) with clear `scale_ratio >= 2.2`
+    Round 18 aligns all `05-01` grass geometry predominantly with the camera's lateral horizontal skim
+    direction (~2°–12° low pitch, wind-flattened swept planes/strands rather than upright standing tufts):
+      - Bold, low-slung foreground lateral parallax sweep ribbons (`fg_*`)
+      - Finer layered midground horizontal meadow sweep ribbons (`mid_*`) with clear `scale_ratio >= 2.2`
       - Coherent traveling wind-gust wave crest/trough weights (`fg_gust_crest`, `mid_gust_crest`)
         mapping warm sunlit olive-gold crest catchlights vs. cool slate-green trough shadows.
     """
@@ -2225,11 +2227,12 @@ def compute_05_01_grass_wave_hierarchy(
     hold_step = int(frame_idx) // 2
     t_wave = float(hold_step) / 12.0
 
-    def _build_tier(n_blades, x_rng, y_rng, len_rng, wid_rng, lean_mul):
+    def _build_tier(n_blades, x_rng, y_rng, len_rng, wid_rng, lean_mul, pitch_mul):
         verts = []
         faces = []
         scales = []
         crests = []
+        pitches = []
         v_off = 0
         for _ in range(int(n_blades)):
             bx = float(rng.uniform(x_rng[0], x_rng[1]))
@@ -2240,17 +2243,18 @@ def compute_05_01_grass_wave_hierarchy(
             # Coherent traveling wind-gust wave along hillside
             phase = bx * 0.24 + by * 0.16 + t_wave * 1.45
             gust_c = float(np.clip(0.52 + 0.34 * math.sin(phase) + 0.16 * math.cos(phase * 1.85 + 0.7), 0.0, 1.0))
-            lean = lean_mul * (0.82 + 0.48 * gust_c) * b_len
-            yaw = float(rng.uniform(-0.28, 0.28))
+            horiz_span = lean_mul * (1.28 + 0.42 * gust_c) * b_len
+            # Low wind-flattened vertical rise (~2..11 deg pitch, strictly horizontal/lateral skim!)
+            vert_rise = pitch_mul * (0.10 + 0.06 * (1.0 - gust_c)) * b_len
+            yaw = float(rng.uniform(-0.14, 0.14))
             ca, sa = math.cos(yaw), math.sin(yaw)
 
-            # 4-segment tapered blade with angled dry-brush tip
+            # 4-segment tapered wind-flattened horizontal ribbon hugging the hill contour
             for seg in range(4):
                 t = seg / 3.0
-                # Tapered width (thick base -> sharp angled dry-brush tip)
-                w_t = b_wid * ((1.0 - t) ** 1.15)
-                dx_w = -lean * (t ** 1.45)
-                dz_w = b_len * (t - 0.24 * (t ** 2.2))
+                w_t = b_wid * ((1.0 - 0.88 * t) ** 1.05)
+                dx_w = -horiz_span * (t ** 1.08)
+                dz_w = vert_rise * (t - 0.35 * (t ** 1.8))
                 lx = bx + dx_w * ca
                 ly = by + dx_w * sa
                 lz = bz + dz_w
@@ -2264,35 +2268,43 @@ def compute_05_01_grass_wave_hierarchy(
                 r1 = r0 + 2
                 faces.append((r0, r0 + 1, r1 + 1, r1))
             v_off += 8
-            scales.append(b_len * b_wid)
+            scales.append(horiz_span * b_wid)
             crests.append(gust_c)
+            tip_dz = vert_rise * (1.0 - 0.35)
+            pitches.append(math.degrees(math.atan2(abs(tip_dz), max(abs(horiz_span), 1e-6))))
         return (
             np.asarray(verts, dtype=np.float32),
             faces,
             np.asarray(scales, dtype=np.float32),
             np.asarray(crests, dtype=np.float32),
+            np.asarray(pitches, dtype=np.float32),
         )
 
-    fg_v, fg_f, fg_sc, fg_cr = _build_tier(
+    fg_v, fg_f, fg_sc, fg_cr, fg_pt = _build_tier(
         n_fg, x_rng=(-42.0, -14.0), y_rng=(-12.5, -7.2),
-        len_rng=(0.95, 1.55), wid_rng=(0.14, 0.24), lean_mul=1.18,
+        len_rng=(1.10, 1.75), wid_rng=(0.15, 0.25), lean_mul=1.35, pitch_mul=1.05,
     )
-    mid_v, mid_f, mid_sc, mid_cr = _build_tier(
+    mid_v, mid_f, mid_sc, mid_cr, mid_pt = _build_tier(
         n_mid, x_rng=(-36.0, -6.0), y_rng=(-7.0, 2.5),
-        len_rng=(0.45, 0.82), wid_rng=(0.055, 0.105), lean_mul=0.92,
+        len_rng=(0.50, 0.88), wid_rng=(0.055, 0.105), lean_mul=1.18, pitch_mul=0.85,
     )
     scale_ratio = float(np.mean(fg_sc) / max(float(np.mean(mid_sc)), 1e-6))
+    all_pt = np.concatenate([fg_pt, mid_pt])
 
     return {
         "fg_verts": fg_v,
         "fg_faces": fg_f,
         "fg_blade_scale": fg_sc,
         "fg_gust_crest": fg_cr,
+        "fg_pitch_deg": fg_pt,
         "mid_verts": mid_v,
         "mid_faces": mid_f,
         "mid_blade_scale": mid_sc,
         "mid_gust_crest": mid_cr,
+        "mid_pitch_deg": mid_pt,
         "scale_ratio": scale_ratio,
+        "mean_pitch_deg": float(np.mean(all_pt)),
+        "max_pitch_deg": float(np.max(all_pt)),
         "pigments": {
             "crest_olive_gold": np.array([0.912, 0.888, 0.435], dtype=np.float32),
             "mid_olive_sage": np.array([0.625, 0.698, 0.318], dtype=np.float32),
