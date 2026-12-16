@@ -718,6 +718,7 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--only-seq3", action="store_true", help="Regenerate only Seq 3 and merge into unified_audit.json")
     ap.add_argument("--only-round3", action="store_true", help="Regenerate Seq 4 (refined) + Seq 5 (05-03a chorus) and merge into unified_audit.json")
+    ap.add_argument("--only-round4", action="store_true", help="Regenerate Seq 5 (05-03a sculpted character) + Seq 6 (05-04b & 05-06 finale) and merge into unified_audit.json")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -725,14 +726,14 @@ def main():
     W, H = args.width, args.height
 
     audit_path = os.path.join(OUT_DIR, "unified_audit.json")
-    if (args.only_seq3 or args.only_round3) and os.path.exists(audit_path):
+    if (args.only_seq3 or args.only_round3 or args.only_round4) and os.path.exists(audit_path):
         with open(audit_path, "r", encoding="utf-8") as f:
             audit_all = json.load(f)
     else:
         audit_all = {"resolution": [W, H], "sequences": {}}
 
     with tempfile.TemporaryDirectory(prefix="main_baseline_frames_") as tmp_before:
-        if not args.only_round3:
+        if not (args.only_round3 or args.only_round4):
             print(f"[1/4] Rendering TRUE main baseline frames ({W}x{H}) from {args.main_dir}...", flush=True)
             _render_main_baseline_frames(args.main_dir, tmp_before, W, H, args.workers, only_seq3=args.only_seq3)
 
@@ -809,7 +810,7 @@ def main():
 
         # Seq 4: Real footage TRUE Thick-Paint Impasto Brushwork Showcase (multi-scale depth + cumulative optical-flow advection!)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
-        if (not args.only_seq3) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round4) and os.path.exists(real_mp4):
             print("[4/5] Rendering Seq 4: Real Footage Thick-Paint Impasto (Multi-Scale Depth + Optical-Flow Advection)...", flush=True)
             idx_day = list(range(140, 164, 2))
             idx_night = list(range(560, 584, 2))
@@ -879,7 +880,7 @@ def main():
             params5 = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
             sbs_8, sbs_24, pairs5 = [], [], []
             b5_list, a5_list, aud5_list, pi5_list = [], [], [], []
-            label5 = "Seq 5: Shot 05-03a Chorus Meadow (Impasto Temperature Split + Harmonic Breeze)"
+            label5 = "Seq 5: Shot 05-03a Chorus Meadow + Sculpted Painterly Character (Cloth/Hair/Rim-Light)"
             total5_24 = 24
             for step in range(8):
                 f24 = 132 + step * 3
@@ -907,12 +908,81 @@ def main():
             _save_filmstrip(pairs5, label5, os.path.join(OUT_DIR, f"{stem5}_filmstrip.png"))
             _save_macro200_sheet(
                 pairs5, label5, os.path.join(OUT_DIR, f"{stem5}_macro200.png"),
-                crop_centers=[(0.55, 0.56), (0.60, 0.45), (0.35, 0.65), (0.58, 0.28)],
+                crop_centers=[(0.66, 0.76), (0.44, 0.78), (0.56, 0.66), (0.68, 0.75)],
             )
             m5 = _compute_seq_metrics(b5_list, a5_list, aud5_list, pi5_list)
             m5["num_24fps_frames"] = 24
             audit_all["sequences"][stem5] = m5
             print(f"  -> {stem5}: MAE={m5['mean_before_vs_after_mae']} DR={m5['dynamic_range_before_p95_p05']}->{m5['dynamic_range_after_p95_p05']} (+{m5['dynamic_range_gain_pct']}%) warnings={m5['forbidden_color_warnings']}", flush=True)
+
+        # Seq 6: Shot 05-04b Backlit Hand + Shot 05-06a..e White-Night Finale Impasto Showcase (48f @ 24fps on-2s!)
+        if (not args.only_seq3) and (not args.only_round3) and os.path.exists(real_mp4):
+            print("[6/6] Rendering Seq 6: Shot 05-04b Backlit Hand & 05-06 White-Night Finale Impasto...", flush=True)
+            idx_4b = list(range(284, 308, 2))                  # 12 unique on-2s drawings from 05-04b (backlit hand + cuff + meadow framing)
+            idx_6f = list(range(600, 616, 2)) + [648, 650, 668, 672]  # 12 unique on-2s drawings from 05-06a, 05-06b macro, 05-06e freeze
+            raw_frames6 = _extract_video_frames(real_mp4, idx_4b + idx_6f)
+
+            H6, W6 = raw_frames6[0].shape[:2]
+            cum_u6 = np.zeros((H6, W6), dtype=np.float32)
+            cum_v6 = np.zeros((H6, W6), dtype=np.float32)
+            flow_list6 = [(cum_u6.copy(), cum_v6.copy())]
+            for idx in range(1, len(raw_frames6)):
+                prev_f = raw_frames6[idx - 1].astype(np.float32) / 255.0
+                curr_f = raw_frames6[idx].astype(np.float32) / 255.0
+                du, dv, is_cut = imp_eng.estimate_coarse_optical_flow(prev_f, curr_f, max_disp_px=14.0)
+                if is_cut:
+                    cum_u6[:] = 0.0
+                    cum_v6[:] = 0.0
+                else:
+                    cum_u6 = cum_u6 * 0.88 + du
+                    cum_v6 = cum_v6 * 0.88 + dv
+                flow_list6.append((cum_u6.copy(), cum_v6.copy()))
+
+            cfg_day6 = {**ppost.get_preset("impasto_daylight").to_dict(), "paper_hold_cadence": 2}
+            cfg_night6 = {**ppost.get_preset("impasto_white_night").to_dict(), "paper_hold_cadence": 2}
+            jobs6 = [
+                (idx, fb, cfg_day6 if idx < len(idx_4b) else cfg_night6, flow_list6[idx])
+                for idx, fb in enumerate(raw_frames6)
+            ]
+            with ProcessPoolExecutor(max_workers=args.workers) as ex6:
+                res6 = sorted(ex6.map(_seq4_impasto_worker, jobs6), key=lambda x: x[0])
+
+            sbs6_12, sbs6_24, pairs6 = [], [], []
+            b6_list, a6_list, aud6_list, pi6_list = [], [], [], []
+            label6 = "Seq 6: 05-04b Backlit Hand + 05-06a..e White-Night Finale (Cohesive Impasto)"
+            total6_24 = len(raw_frames6) * 2
+            for idx, fa, pinfo in res6:
+                fb = raw_frames6[idx]
+                if idx < len(idx_4b):
+                    shot_tag = "05-04b"
+                elif idx < len(idx_4b) + 8:
+                    shot_tag = "05-06a"
+                elif idx < len(idx_4b) + 10:
+                    shot_tag = "05-06b"
+                else:
+                    shot_tag = "05-06e"
+                b6_list.append(fb)
+                a6_list.append(fa)
+                aud6_list.append(pinfo["palette_audit"])
+                pi6_list.append(pinfo)
+                pairs6.append((shot_tag, fb, fa))
+                f_even = _compose_sbs_frame(fb, fa, label6, shot_tag, idx * 2 + 1, total6_24, idx + 1)
+                f_odd = _compose_sbs_frame(fb, fa, label6, shot_tag, idx * 2 + 2, total6_24, idx + 1)
+                sbs6_12.append(f_even)
+                sbs6_24.extend([f_even, f_odd])
+
+            stem6 = "seq6_05_04b_and_05_06_finale"
+            _encode_mp4_24fps(sbs6_24, os.path.join(OUT_DIR, f"{stem6}_before_after_24fps.mp4"))
+            _encode_webp_and_gif(sbs6_12, os.path.join(OUT_DIR, f"{stem6}_before_after.webp"), os.path.join(OUT_DIR, f"{stem6}_before_after.gif"), target_w=960)
+            _save_filmstrip(pairs6, label6, os.path.join(OUT_DIR, f"{stem6}_filmstrip.png"))
+            _save_macro200_sheet(
+                pairs6, label6, os.path.join(OUT_DIR, f"{stem6}_macro200.png"),
+                crop_centers=[(0.30, 0.58), (0.56, 0.66), (0.50, 0.52), (0.50, 0.50)],
+            )
+            m6 = _compute_seq_metrics(b6_list, a6_list, aud6_list, pi6_list)
+            m6["note"] = "Includes 1 intentional cut between 05-04b daylight_meadow (slots 0..11) and 05-06a/b/e white_night (slots 12..23)"
+            audit_all["sequences"][stem6] = m6
+            print(f"  -> {stem6}: MAE={m6['mean_before_vs_after_mae']} DR={m6['dynamic_range_before_p95_p05']}->{m6['dynamic_range_after_p95_p05']} (+{m6['dynamic_range_gain_pct']}%) warnings={m6['forbidden_color_warnings']}", flush=True)
 
     total_warnings = sum(v["forbidden_color_warnings"] for v in audit_all["sequences"].values())
     audit_all["summary"] = {

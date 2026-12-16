@@ -362,11 +362,12 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
 
     elif sid == "05-06a":
         # Candidate A (匀速带速硬切 #2): gentle 6f ease-in, then CONSTANT speed 0.50 deg/f straight to +60.0 deg at Beat 58.5!
+        # Round 4: Subtle wide-angle sky-opening focal breath (24.0 -> 22.2mm) amplifies the nocturnal zenith reveal!
         # Candidate B: eases out to stop at Beat 58.1 before cutting.
         x, y = 0.60, 0.90
         z = float(tm.terrain_height(x, y)) + 0.34
         pos = np.array([x, y, z], dtype=np.float64)
-        focal = 24.0
+        focal = 24.0 - 1.8 * u
         if ov.get("cut7_f6a_f6b", "A") == "A":
             # Soft 6-frame quadratic ramp-in, then pure constant speed carrying clean upward momentum into Beat 58.5 cut!
             n_tot = slen - 1.0  # 115.0

@@ -427,3 +427,236 @@ def test_round3_chorus_shot_05_03a_impasto_and_motion(brush_lib):
     assert pinfo0["palette_audit"]["ok"] is True
 
 
+def test_round4_05_03a_character_sculpted_brushwork_and_rim_light(brush_lib):
+    """Verify Round 4 05-03a character pass paints sculpted cloth folds, hair brushwork + wind flutter,
+    warm-to-cool skin shading, and passes strict forbidden-color audit with 0 warnings.
+    """
+    import scene_05_03a_meadow as s03a
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / float(W), yy / float(H)
+    torso = (((u - 0.42) / 0.28) ** 2 + ((v - 0.84) / 0.17) ** 2) < 1.0
+    head = (((u - 0.67) / 0.085) ** 2 + ((v - 0.77) / 0.115) ** 2) < 1.0
+    char_mask = torso | head
+    skin_m = head & (u < 0.71)
+    hair_m = head & (u >= 0.71)
+    base_rgb = np.full((H, W, 3), 0.78, dtype=np.float32)
+    base_rgb[torso] = np.array([0.88, 0.87, 0.84], dtype=np.float32)
+    base_rgb[skin_m] = np.array([0.88, 0.78, 0.72], dtype=np.float32)
+    base_rgb[hair_m] = np.array([0.16, 0.19, 0.28], dtype=np.float32)
+
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    canvas0 = np.full((H, W, 3), 0.48, dtype=np.float32)
+    canvas1 = canvas0.copy()
+    with se.paint_physics_context(params=params, paper_state=0):
+        s03a._paint_amy_placeholder(canvas0, base_rgb, char_mask, sky1, brush_lib, se.draw_curved_stroke, t_8fps=0.0)
+        s03a._paint_amy_placeholder(canvas1, base_rgb, char_mask, sky1, brush_lib, se.draw_curved_stroke, t_8fps=0.5)
+
+    # Sculpted cloth folds & hair brushwork must produce real tonal variance (not flat fills!)
+    shirt_std = float(np.std(canvas0[torso]))
+    skin_std = float(np.std(canvas0[skin_m]))
+    hair_std = float(np.std(canvas0[hair_m]))
+    assert shirt_std > 0.045, f"Expected sculpted cloth tonal variance, got {shirt_std:.4f}"
+    assert skin_std > 0.030, f"Expected warm-to-cool skin shading variance, got {skin_std:.4f}"
+    assert hair_std > 0.035, f"Expected layered hair brushwork + rim variance, got {hair_std:.4f}"
+
+    # Wind-flutter hair strands & mid-tuck grass blades animate cleanly between t=0.0 and t=0.5
+    roi_diff = float(np.mean(np.abs(canvas1[int(H * 0.60):] - canvas0[int(H * 0.60):])))
+    assert roi_diff > 0.0004, f"Expected animated hair/grass motion in character ROI, got {roi_diff:.6f}"
+
+    # Strict palette audit (0 forbidden colors)
+    img0, aud0 = se._finish_and_save_canvas(canvas0, H, W, 0, params, False, 66, out_png=None)
+    assert aud0["ok"] is True
+
+
+def test_round4_stroke_engine_character_passes_05_04b_and_05_06c(brush_lib):
+    """Verify upgraded _paint_cel_character_pass for 05-04b backlit hand/cuff and 05-06c moonlit fingertips."""
+    W, H = 320, 180
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / float(W), yy / float(H)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    # 1) 05-04b backlit hand + white cotton cuff
+    hand_m = (((u - 0.45) / 0.14) ** 2 + ((v - 0.56) / 0.24) ** 2) < 1.0
+    cuff_m = hand_m & (v > 0.72)
+    base_4b = np.full((H, W, 3), 0.72, dtype=np.float32)
+    base_4b[hand_m & (~cuff_m)] = np.array([0.84, 0.74, 0.68], dtype=np.float32)
+    base_4b[cuff_m] = np.array([0.68, 0.72, 0.88], dtype=np.float32)  # B - R > 0.12 triggers cuff detection
+    sky1 = pal.get_sky(1)
+    canvas_4b = np.full((H, W, 3), 0.55, dtype=np.float32)
+    info_4b = {"shot_id": "05-04b", "local_beat": 10.0, "special_mode": "f4b_hand_pov"}
+    with se.paint_physics_context(params=params, paper_state=0):
+        se._paint_cel_character_pass(
+            canvas_4b, base_4b, hand_m, brush_lib, sky1, "F4", info_4b, 145, 0, 0.0,
+        )
+    assert float(np.std(canvas_4b[hand_m])) > 0.04
+    _, aud_4b = se._finish_and_save_canvas(canvas_4b, H, W, 0, params, False, 145, out_png=None)
+    assert aud_4b["ok"] is True
+
+    # 2) 05-06c nocturnal reaching fingertips
+    tip_m = (((u - 0.68) / 0.14) ** 2 + ((v - 0.74) / 0.20) ** 2) < 1.0
+    base_6c = np.full((H, W, 3), 0.16, dtype=np.float32)
+    base_6c[tip_m] = np.array([0.32, 0.36, 0.48], dtype=np.float32)
+    sky5 = pal.get_sky(5)
+    canvas_6c = np.full((H, W, 3), 0.12, dtype=np.float32)
+    info_6c = {"shot_id": "05-06c", "local_beat": 0.2, "special_mode": "f6_tip_macro"}
+    with se.paint_physics_context(params=params, paper_state=0):
+        se._paint_cel_character_pass(
+            canvas_6c, base_6c, tip_m, brush_lib, sky5, "F6", info_6c, 328, 0, 0.0,
+        )
+    assert float(np.std(canvas_6c[tip_m])) > 0.04
+    _, aud_6c = se._finish_and_save_canvas(canvas_6c, H, W, 0, params, False, 328, out_png=None)
+    assert aud_6c["ok"] is True
+
+
+def test_round4_blockout_characters_sculpted_displacement_and_shader_mock_bpy():
+    """Verify sculpted_character_silhouette_displacement and blockout_characters.py shader/facet upgrades via mock bpy."""
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1. Pure-NumPy sculpted character displacement (hair + shirt/collar + trousers)
+    ys = np.linspace(-0.85, 0.85, 120)
+    xs = 0.12 * np.sin(ys * 5.0)
+    zs = 0.08 * np.cos(ys * 3.0)
+    disp = tm.sculpted_character_silhouette_displacement(xs, ys, zs, amplitude=0.0085, seed=6101)
+    assert disp.shape == (120,)
+    assert np.isfinite(disp).all()
+    assert float(np.std(disp)) > 0.001
+    assert float(np.max(np.abs(disp))) <= 0.02
+
+    # 2. Mock-bpy node-graph & _apply_painterly_cloth_facets smoke test for blockout_characters.py
+    class _Sock:
+        def __init__(self, name):
+            self.name = name
+            self.default_value = None
+
+    class _SockDict(dict):
+        def __getitem__(self, k):
+            if k not in self:
+                self[k] = _Sock(str(k))
+            return super().__getitem__(k)
+
+    class _Node:
+        def __init__(self, kind):
+            self.kind = kind
+            self.inputs = _SockDict()
+            self.outputs = _SockDict()
+            self.operation = ""
+            self.data_type = ""
+            self.use_clamp = False
+
+    class _Nodes(list):
+        def clear(self):
+            super().clear()
+
+        def new(self, kind):
+            n = _Node(kind)
+            self.append(n)
+            return n
+
+    class _Links(list):
+        def new(self, src, dst):
+            self.append((src, dst))
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = types.SimpleNamespace(nodes=_Nodes(), links=_Links())
+
+    class _Vec3:
+        def __init__(self, x, y, z):
+            self.x, self.y, self.z = float(x), float(y), float(z)
+
+        def __mul__(self, s):
+            return _Vec3(self.x * s, self.y * s, self.z * s)
+
+        def __iadd__(self, other):
+            self.x += other.x
+            self.y += other.y
+            self.z += other.z
+            return self
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        materials=types.SimpleNamespace(get=lambda n: None, remove=lambda m: None, new=_Mat)
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_mathutils.Euler = object
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("blockout_characters", None)
+        bc = importlib.import_module("blockout_characters")
+        sky1 = pal.get_sky(1)
+        mat = bc.make_grey_blockout_material(
+            "Mat_Test_Shirt",
+            np.array([0.94, 0.92, 0.88]),
+            np.array([0.85, 0.86, 0.89]),
+            np.array([0.66, 0.71, 0.81]),
+            sky1["sun_dir"],
+            normal_perturb_strength=0.14,
+            rim_light_strength=0.22,
+        )
+        kinds = [n.kind for n in mat.node_tree.nodes]
+        assert "ShaderNodeTexNoise" in kinds
+        assert "ShaderNodeLayerWeight" in kinds
+        assert len(mat.node_tree.links) > 15
+
+        # Smoke test _apply_painterly_cloth_facets on a mock mesh
+        verts = [
+            types.SimpleNamespace(co=_Vec3(x, y, z), normal=_Vec3(0.0, 0.0, 1.0))
+            for x, y, z in zip(xs[:24], ys[:24], zs[:24])
+        ]
+        updated = {"flag": False}
+        mock_mesh = types.SimpleNamespace(vertices=verts, update=lambda: updated.__setitem__("flag", True))
+        mock_obj = types.SimpleNamespace(data=mock_mesh)
+        z_before = [v.co.z for v in verts]
+        bc._apply_painterly_cloth_facets(mock_obj, amplitude=0.0085, seed=6101, include_silhouette_folds=True)
+        assert updated["flag"] is True
+        assert any(abs(v.co.z - zb) > 1e-6 for v, zb in zip(verts, z_before))
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round4_finale_05_06a_camera_breathing_and_white_night_impasto():
+    """Verify 05-06a wide-angle focal breathing passes 24fps audit and white-night impasto is deterministic & safe."""
+    import timeline_24fps as tl
+
+    audit = tl.audit_24fps_constraints()
+    assert audit["max_beat_err_frames"] < 1.0
+    assert audit["max_rot_deg_by_shot"]["05-06a"] <= 5.0
+    shots_by_id = {s[0]: (s[2], s[3]) for s in tl.SHOTS_24}
+    f0_6a, f1_6a = shots_by_id["05-06a"]
+    st_start = tl.get_camera_pose_24(f0_6a)
+    st_end = tl.get_camera_pose_24(f1_6a - 1)
+    assert st_end["focal_mm"] < st_start["focal_mm"] - 1.2
+
+    # White-night impasto on-2s determinism + 0 forbidden colors
+    H, W = 180, 320
+    yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None, None]
+    night = (
+        np.array([0.08, 0.15, 0.36], dtype=np.float32) * (1.0 - yy)
+        + np.array([0.14, 0.25, 0.50], dtype=np.float32) * yy
+    )
+    night_u8 = np.clip(night * 255.0, 0, 255).astype(np.uint8)
+    cfg = ppost.get_preset("impasto_white_night")
+    out0, info0 = ppost.apply_painterly_post(night_u8, cfg, frame_idx=600, sky_id=5)
+    out1, info1 = ppost.apply_painterly_post(night_u8, cfg, frame_idx=601, sky_id=5)
+    assert np.array_equal(out0, out1)
+    assert info0["palette_audit"]["ok"] is True
+    assert info1["palette_audit"]["ok"] is True
+
+
+

@@ -35,8 +35,22 @@ def _srgb_to_lin(rgb):
     return (float(rgb[0]) ** 2.2, float(rgb[1]) ** 2.2, float(rgb[2]) ** 2.2, 1.0)
 
 
-def make_grey_blockout_material(name, c_bright, c_mid, c_dark, sun_dir, sky_horizon=None, fog_far=1200.0):
-    """Crisp 3-tier matte Cel Emission shader (lit / mid / cool shadow, zero outlines, zero pure black/white)."""
+def make_grey_blockout_material(
+    name,
+    c_bright,
+    c_mid,
+    c_dark,
+    sun_dir,
+    sky_horizon=None,
+    fog_far=1200.0,
+    normal_perturb_strength=0.14,
+    rim_light_strength=0.22,
+    warm_sun_tint=0.10,
+    cool_shadow_tint=0.14,
+):
+    """Sculpted 3-tier painterly Cel Emission shader (warm sunlit / mid / cool shadow + procedural
+    brush-normal perturbation + Fresnel backlit rim-light, zero outlines, zero pure black/white).
+    """
     old = bpy.data.materials.get(name)
     if old is not None:
         bpy.data.materials.remove(old)
@@ -45,16 +59,51 @@ def make_grey_blockout_material(name, c_bright, c_mid, c_dark, sun_dir, sky_hori
     nt = mat.node_tree
     nt.nodes.clear()
 
+    cb_p, cm_p, cd_p = tm.compute_painterly_cel_triad(
+        c_bright, c_mid, c_dark,
+        warm_sun_tint=warm_sun_tint,
+        cool_shadow_tint=cool_shadow_tint,
+        shadow_mode="indigo",
+    )
+
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     emit = nt.nodes.new("ShaderNodeEmission")
     geom = nt.nodes.new("ShaderNodeNewGeometry")
+
+    normal_sock = geom.outputs["Normal"]
+    if float(normal_perturb_strength) > 1e-4:
+        noise_n = nt.nodes.new("ShaderNodeTexNoise")
+        noise_n.inputs["Scale"].default_value = 9.5
+        noise_n.inputs["Detail"].default_value = 3.0
+        noise_n.inputs["Roughness"].default_value = 0.55
+        nt.links.new(geom.outputs["Position"], noise_n.inputs["Vector"])
+
+        sub_n = nt.nodes.new("ShaderNodeVectorMath")
+        sub_n.operation = 'SUBTRACT'
+        sub_n.inputs[1].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(noise_n.outputs["Color"], sub_n.inputs[0])
+
+        scale_n = nt.nodes.new("ShaderNodeVectorMath")
+        scale_n.operation = 'SCALE'
+        scale_n.inputs["Scale"].default_value = float(normal_perturb_strength)
+        nt.links.new(sub_n.outputs["Vector"], scale_n.inputs[0])
+
+        add_n = nt.nodes.new("ShaderNodeVectorMath")
+        add_n.operation = 'ADD'
+        nt.links.new(geom.outputs["Normal"], add_n.inputs[0])
+        nt.links.new(scale_n.outputs["Vector"], add_n.inputs[1])
+
+        norm_n = nt.nodes.new("ShaderNodeVectorMath")
+        norm_n.operation = 'NORMALIZE'
+        nt.links.new(add_n.outputs["Vector"], norm_n.inputs[0])
+        normal_sock = norm_n.outputs["Vector"]
 
     dot = nt.nodes.new("ShaderNodeVectorMath")
     dot.operation = 'DOT_PRODUCT'
     sd = np.asarray(sun_dir, dtype=np.float64)
     sd /= (np.linalg.norm(sd) + 1e-8)
     dot.inputs[1].default_value = (float(sd[0]), float(sd[1]), float(sd[2]))
-    nt.links.new(geom.outputs["Normal"], dot.inputs[0])
+    nt.links.new(normal_sock, dot.inputs[0])
 
     gt_b = nt.nodes.new("ShaderNodeMath")
     gt_b.operation = 'GREATER_THAN'
@@ -68,17 +117,33 @@ def make_grey_blockout_material(name, c_bright, c_mid, c_dark, sun_dir, sky_hori
 
     mix1 = nt.nodes.new("ShaderNodeMix")
     mix1.data_type = 'RGBA'
-    mix1.inputs["A"].default_value = _srgb_to_lin(c_dark)
-    mix1.inputs["B"].default_value = _srgb_to_lin(c_mid)
+    mix1.inputs["A"].default_value = _srgb_to_lin(cd_p)
+    mix1.inputs["B"].default_value = _srgb_to_lin(cm_p)
     nt.links.new(gt_m.outputs["Value"], mix1.inputs["Factor"])
 
     mix2 = nt.nodes.new("ShaderNodeMix")
     mix2.data_type = 'RGBA'
-    mix2.inputs["B"].default_value = _srgb_to_lin(c_bright)
+    mix2.inputs["B"].default_value = _srgb_to_lin(cb_p)
     nt.links.new(gt_b.outputs["Value"], mix2.inputs["Factor"])
     nt.links.new(mix1.outputs["Result"], mix2.inputs["A"])
 
     col_out = mix2.outputs["Result"]
+    if float(rim_light_strength) > 1e-4:
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.28
+        rim_mul = nt.nodes.new("ShaderNodeMath")
+        rim_mul.operation = 'MULTIPLY'
+        rim_mul.use_clamp = True
+        rim_mul.inputs[1].default_value = float(rim_light_strength)
+        nt.links.new(lw.outputs["Facing"], rim_mul.inputs[0])
+        rim_mix = nt.nodes.new("ShaderNodeMix")
+        rim_mix.data_type = 'RGBA'
+        rim_col = np.clip(cb_p * 0.62 + np.array([0.955, 0.920, 0.785], dtype=np.float32) * 0.38, 0.05, 0.955)
+        rim_mix.inputs["B"].default_value = _srgb_to_lin(rim_col)
+        nt.links.new(rim_mul.outputs["Value"], rim_mix.inputs["Factor"])
+        nt.links.new(col_out, rim_mix.inputs["A"])
+        col_out = rim_mix.outputs["Result"]
+
     if sky_horizon is not None:
         cam_d = nt.nodes.new("ShaderNodeCameraData")
         sub = nt.nodes.new("ShaderNodeMath")
@@ -259,18 +324,24 @@ def _assign_amy_clothing_materials(amy_obj, mats):
             poly.material_index = 4  # dark shoes
 
 
-def _apply_painterly_cloth_facets(obj, amplitude=0.0065, scale=18.0, seed=6101):
-    """Apply subtle sculpted impasto brush-plane facets to clothed character meshes so
-    silhouettes and folds catch crisp 3-tier painterly planes instead of smooth CGI shading.
+def _apply_painterly_cloth_facets(obj, amplitude=0.0075, scale=18.0, seed=6101, include_silhouette_folds=True):
+    """Apply sculpted impasto brush-plane facets + region-aware collar/cloth-fold and hair-tuft
+    silhouette displacement so character meshes catch rich 3-tier painterly planes instead of smooth CGI shading.
     """
     mesh = obj.data
     if not mesh or len(mesh.vertices) == 0:
         return
     coords = np.array([[v.co.x, v.co.y, v.co.z] for v in mesh.vertices], dtype=np.float64)
-    disp = tm.painterly_facet_displacement(
-        coords[:, 0], coords[:, 1], coords[:, 2],
-        scale=scale, amplitude=amplitude, levels=4, seed=seed,
-    )
+    if include_silhouette_folds:
+        disp = tm.sculpted_character_silhouette_displacement(
+            coords[:, 0], coords[:, 1], coords[:, 2],
+            amplitude=amplitude, seed=seed,
+        )
+    else:
+        disp = tm.painterly_facet_displacement(
+            coords[:, 0], coords[:, 1], coords[:, 2],
+            scale=scale, amplitude=amplitude, levels=4, seed=seed,
+        )
     for v, d in zip(mesh.vertices, disp):
         v.co += v.normal * float(d)
     mesh.update()
@@ -422,6 +493,7 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     bpy.context.view_layer.update()
 
     hand_obj = _bake_posed_meshes([m_obj], arm, "Amy_F4_RaisedArm", mat_skin)
+    _apply_painterly_cloth_facets(hand_obj, amplitude=0.0022, scale=26.0, seed=6202, include_silhouette_folds=False)
     _assign_hand_cuff_materials(hand_obj, mat_skin, mat_cuff, fwd_c, z_hand)
     return hand_obj
 

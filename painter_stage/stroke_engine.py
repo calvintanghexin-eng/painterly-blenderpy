@@ -1112,6 +1112,30 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
             mottle = 0.016 * (np.sin(u_g + 0.7 * np.cos(v_g)) * np.cos(v_g * 0.8 - 0.5 * u_g))
             char_buf[is_hand] = np.clip(char_buf[is_hand] * (1.0 + mottle[is_hand, None]), 0.06, 0.96)
 
+            # Round 4: Directional dorsal gouache brushwork & sunlit finger-rim strokes strictly masked inside is_hand!
+            hand_paint = char_buf.copy()
+            sw_h = brushes["sweep"]
+            sw_hv = brushes.get("sweep_val")
+            fl_h = brushes["flat"]
+            fl_hv = brushes.get("flat_val")
+            for hi, (hx0, hy0, hx1, hy1, hsag, hhw, hcol, halp, hflat) in enumerate([
+                (0.24, 0.62, 0.42, 0.24, -6.0,  7.5, hand_mid,  0.52, True),
+                (0.46, 0.68, 0.58, 0.26, -5.0,  8.5, hand_shd,  0.48, True),
+                (0.56, 0.74, 0.74, 0.40,  6.0,  7.5, hand_deep, 0.44, False),
+                (0.18, 0.50, 0.34, 0.16, -4.0,  4.2, hand_rim,  0.62, False),
+                (0.36, 0.44, 0.48, 0.12, -3.0,  3.8, hand_rim,  0.58, False),
+                (0.52, 0.46, 0.64, 0.18,  4.0,  3.6, hand_rim,  0.54, False),
+            ]):
+                b_a = fl_h if hflat else sw_h
+                v_a = fl_hv if hflat else sw_hv
+                bi_h = hi % len(b_a)
+                draw_curved_stroke(
+                    hand_paint, hx0 * bw, hy0 * bh, hx1 * bw, hy1 * bh,
+                    hsag * s, hhw * s, b_a[bi_h], hcol, None, halp,
+                    val_mod_tex=(v_a[bi_h] if v_a is not None else None), val_strength=0.052,
+                )
+            char_buf[is_hand] = np.clip(hand_paint[is_hand], 0.05, 0.955)
+
             # Delicate 1.5*s px Moebius outer hand contour
             edge_h = is_hand & (dist_in <= 1.5 * s) & (fy_h < 0.98)
             char_buf[edge_h] = char_buf[edge_h] * 0.66 + hand_line[None, :] * 0.34
@@ -1136,9 +1160,31 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                 + cuff_lit[None, None, :] * t_cl[..., None]
                 + cuff_shd[None, None, :] * t_cs[..., None]
             )
+            # Round 4: Directional impasto linen-fold strokes on cotton cuff (warm sunlit ridge vs cool periwinkle hollow!)
+            cy_c, cx_c = np.where(is_cuff)
+            cx0_c, cx1_c = float(cx_c.min()), float(cx_c.max())
+            cy0_c, cy1_c = float(cy_c.min()), float(cy_c.max())
+            cw_c = max(cx1_c - cx0_c, 6.0 * s)
+            ch_c = max(cy1_c - cy0_c, 6.0 * s)
+            sw_c = brushes["sweep"]
+            sw_cv = brushes.get("sweep_val")
+            for ci_f, (u0, v0, u1, v1, csag, chw, ccol, calp) in enumerate([
+                (0.18, 0.10, 0.26, 0.94, -4.0, 5.5, cuff_lit,  0.76),
+                (0.46, 0.12, 0.52, 0.94,  3.0, 5.0, cuff_mid,  0.64),
+                (0.68, 0.10, 0.78, 0.96,  4.0, 6.5, cuff_shd,  0.78),
+                (0.32, 0.18, 0.40, 0.90, -3.0, 3.8, cuff_shd,  0.54),
+            ]):
+                bi_c = ci_f % len(sw_c)
+                draw_curved_stroke(
+                    cuff_col,
+                    cx0_c + u0 * cw_c, cy0_c + v0 * ch_c,
+                    cx0_c + u1 * cw_c, cy0_c + v1 * ch_c,
+                    csag * s, chw * s, sw_c[bi_c], ccol, None, calp,
+                    val_mod_tex=(sw_cv[bi_c] if sw_cv is not None else None), val_strength=0.055,
+                )
             # Soft warm sunlit rim along outer sleeve silhouette edges (strictly away from bottom viewport crop)
             c_rim = is_cuff & (dist_in <= 3.5 * s)
-            char_buf[is_cuff] = cuff_col[is_cuff]
+            char_buf[is_cuff] = np.clip(cuff_col[is_cuff], 0.05, 0.955)
             char_buf[c_rim] = char_buf[c_rim] * 0.45 + cuff_lit[None, :] * 0.55
             # Crisp 2*s px Moebius wrist cuff hem seam + tailored top band
             if cuff_y_line is not None:
@@ -1251,6 +1297,24 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
         # Subtle UV-locked gouache paper warmth (matches 05-04b craft, zero noisy stippling!)
         p_hand = get_paper_texture(H, W, state=b_state)[by0:by1, bx0:bx1]
         char_buf[local_mask] = np.clip(char_buf[local_mask] * (1.0 + 0.035 * p_hand[local_mask, None]), 0.06, 0.95)
+
+        # Round 4: Subtle directional moonlit gouache brushwork & ultramarine catchlight accents along reaching fingers
+        tip_paint = char_buf.copy()
+        sw_t = brushes["sweep"]
+        sw_tv = brushes.get("sweep_val")
+        tip_ultra = np.array([0.525, 0.680, 0.945], dtype=np.float32)
+        for ti_s, (tx0, ty0, tx1, ty1, tsag, thw, tcol, talp) in enumerate([
+            (0.18, 0.45, 0.52, 0.16, -4.0, 4.5, tip_lit,   0.46),
+            (0.32, 0.62, 0.68, 0.28, -3.0, 5.0, tip_mid,   0.42),
+            (0.14, 0.36, 0.42, 0.10, -3.5, 3.0, tip_ultra, 0.52),
+        ]):
+            bi_t = ti_s % len(sw_t)
+            draw_curved_stroke(
+                tip_paint, tx0 * bw, ty0 * bh, tx1 * bw, ty1 * bh,
+                tsag * s, thw * s, sw_t[bi_t], tcol, None, talp,
+                val_mod_tex=(sw_tv[bi_t] if sw_tv is not None else None), val_strength=0.05,
+            )
+        char_buf[local_mask] = np.clip(tip_paint[local_mask], 0.06, 0.95)
 
         # Delicate 1.5*s px Moebius contour line along shadowed back/right edge of fingers (never overwrites lit cobalt rim!)
         shd_edge = local_mask & (dist_t <= 1.5 * s) & (facing_ink < 0.22)
@@ -1377,6 +1441,26 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
         ear_fix = local_mask & (fx_f3 > 0.875) & (fy_f3 < 0.72) & (lum_cb > 0.34) & (char_buf[..., 2] >= char_buf[..., 0] - 0.03)
         if np.any(ear_fix):
             char_buf[ear_fix] = skin_sh * 0.55 + skin_c * 0.45
+
+        # Round 4: Expressive directional hair-strand strokes + warm golden-cream crown rim & meadow bounce-light
+        hair_rim_c = np.array([0.855, 0.805, 0.655], dtype=np.float32)
+        hair_shn_c = np.array([0.320, 0.372, 0.495], dtype=np.float32)
+        for hi_3, (hx0, hy0, hx1, hy1, hhw, hcol, halp) in enumerate([
+            (0.88, 0.14, 0.98, 0.48, 3.8, hair_shn_c, 0.64),
+            (0.86, 0.08, 0.96, 0.28, 3.0, hair_rim_c, 0.68),
+            (0.90, 0.32, 0.99, 0.66, 3.5, hair_shn_c, 0.56),
+        ]):
+            draw_curved_stroke(
+                char_buf, hx0 * bw + boil_dx, hy0 * bh + boil_dy, hx1 * bw + boil_dx, hy1 * bh + boil_dy,
+                4.5 * s, hhw * s, sweep_b[hi_3 % len(sweep_b)], hcol, None, halp,
+                val_mod_tex=(sweep_v[hi_3 % len(sweep_v)] if sweep_v is not None else None), val_strength=0.05,
+            )
+        # Ambient green meadow bounce-light hugging lower shirt hem
+        b_k3 = np.clip((fy_f3 - 0.62) / 0.38, 0.0, 1.0) * 0.16
+        g_b3 = np.array([0.65, 0.76, 0.42], dtype=np.float32)
+        m_b3 = local_mask & (fx_f3 < 0.76) & (b_k3 > 0.01)
+        if np.any(m_b3):
+            char_buf[m_b3] = char_buf[m_b3] * (1.0 - b_k3[m_b3, None]) + g_b3[None, :] * b_k3[m_b3, None]
 
     patch_dst = canvas[by0:by1, bx0:bx1]
     if (shot == "F1" or sid_c == "05-04a") and not is_f3a:
@@ -3920,11 +4004,16 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                         col_mid  = np.array([0.275, 0.435, 0.820], dtype=np.float32)  # bottled cobalt body
                         col_pool = np.array([0.145, 0.270, 0.655], dtype=np.float32)  # dense settled ultramarine ink lobe
                         col_edge = np.array([0.095, 0.195, 0.515], dtype=np.float32)  # crisp capillary drying edge!
+                        col_moon = np.array([0.555, 0.695, 0.945], dtype=np.float32)  # luminous moonlit ultramarine rim accent!
 
                         w_lo = np.clip((pool_grad - 0.22) / 0.48, 0.0, 1.0)[..., None]
                         w_hi = np.clip((pool_grad - 0.58) / 0.36, 0.0, 1.0)[..., None]
                         m_col = col_wash * (1.0 - w_lo) + col_mid * (w_lo * (1.0 - w_hi)) + col_pool * (w_lo * w_hi)
                         m_col = m_col * (1.0 - cap_ring[..., None]) + col_edge * cap_ring[..., None]
+                        # Round 4: Subtle luminous moonlit ultramarine crescent along upper-left interior rim (zero outer halo!)
+                        moon_dir = np.clip(np.cos(ang_m + 2.35), 0.0, 1.0)
+                        moon_cres = np.exp(-(((r_n - 0.84) / 0.075) ** 2)) * (moon_dir ** 1.4) * 0.58
+                        m_col = m_col * (1.0 - moon_cres[..., None]) + col_moon * moon_cres[..., None]
                         # Visible watercolor pigment granulation + cold-press paper valleys (ZERO uniform airbrush!)
                         gran_mod = 0.16 * swirl_v + 0.14 * paper_p * (1.0 - 0.45 * pool_grad)
                         m_col = np.clip(m_col * (1.0 + gran_mod[..., None]), 0.05, 0.94)
@@ -3953,7 +4042,7 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     draw_stamp(canvas, cx_s, cy_s, rx_s, ry_s, ang_s,
                                broad_drag[bi], tail_col,
                                edge_tex=None, col_edge=None, alpha_scale=alp_t,
-                               val_tex=bd_v, val_strength=0.26)
+                               val_tex=bd_v, val_strength=0.30)
                     # 2) Leading irregular organic watercolor ink blotch (matching 05-05a / static_05 hand-dabbed DNA!)
                     i_rng = np.random.default_rng(fid_h * 19 + 3)
                     asp_i = float(i_rng.uniform(0.90, 1.12))
@@ -3962,7 +4051,17 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     draw_stamp(canvas, fx, fy, rad_px * asp_i, rad_px / asp_i, fl["rot_rad"],
                                brushes["ink_alpha"][bi], c_b,
                                edge_tex=brushes["ink_edge"][bi], col_edge=c_r, alpha_scale=alp_d,
-                               val_tex=v_t, val_strength=0.34)
+                               val_tex=v_t, val_strength=0.36)
+                    # Round 4: Luminous moonlit ultramarine rim catchlight on upper-left crown of hero white-night drops
+                    if rad_px >= 12.0 * s:
+                        c_moon_rim = np.array([0.560, 0.700, 0.948], dtype=np.float32)
+                        draw_stamp(
+                            canvas,
+                            fx - 0.22 * rad_px, fy - 0.22 * rad_px,
+                            rad_px * 0.46, rad_px * 0.30, fl["rot_rad"] - 0.35,
+                            brushes["ink_alpha"][bi], c_moon_rim,
+                            alpha_scale=0.42, val_tex=v_t, val_strength=0.22,
+                        )
                 else:
                     if shot == "F5" and not is_mac:
                         rad_use = float(np.clip(rad_px * (1.40 if rad_px >= 9.0 * s else 1.18), 2.4 * s, 0.052 * H))

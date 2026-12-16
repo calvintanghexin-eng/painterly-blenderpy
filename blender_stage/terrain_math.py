@@ -1056,3 +1056,59 @@ def compute_painterly_cel_triad(
     )
 
 
+def sculpted_character_silhouette_displacement(
+    xs,
+    ys,
+    zs,
+    amplitude=0.0085,
+    seed=6101,
+):
+    """Region-aware 3D painterly displacement for clothed character meshes (pure-NumPy):
+      - Crown / hair zone (ty > 0.87): organic directional hair-tuft silhouette breakup
+      - Collar / shirt torso zone (0.52 <= ty <= 0.87): diagonal draped linen fold ridges & collar lip
+      - Trouser zone (0.06 <= ty < 0.52): subtle vertical-diagonal fabric drape creases
+    Returns deterministic, finite normal-offset amplitudes in meters.
+    """
+    x = np.asarray(xs, dtype=np.float64)
+    y = np.asarray(ys, dtype=np.float64)
+    z = np.asarray(zs, dtype=np.float64)
+    if x.size == 0:
+        return np.zeros_like(x, dtype=np.float64)
+
+    y_min = float(np.min(y))
+    y_max = float(np.max(y))
+    h_span = max(y_max - y_min, 1e-4)
+    ty = np.clip((y - y_min) / h_span, 0.0, 1.0)
+    cx = 0.5 * (float(np.min(x)) + float(np.max(x)))
+    dx = x - cx
+
+    ph = float((int(seed) % 997) * 0.017)
+
+    # 1) Torso & collar draped linen fold waves (diagonal cloth pleats + standing collar ridge near ty=0.82)
+    in_shirt = (ty >= 0.52) & (ty <= 0.87)
+    cloth_folds = (
+        0.55 * np.sin(dx * 22.0 + ty * 34.0 + ph)
+        + 0.30 * np.cos(dx * 36.0 - ty * 24.0 + ph * 1.4)
+    )
+    collar_lip = 0.65 * np.exp(-(((ty - 0.825) / 0.022) ** 2)) * np.clip(np.abs(dx) / 0.08, 0.25, 1.0)
+    shirt_disp = np.where(in_shirt, (cloth_folds * 0.72 + collar_lip) * amplitude, 0.0)
+
+    # 2) Hair crown & temple tuft silhouette breakup (organic painterly lock ridges)
+    in_hair = ty > 0.87
+    hair_locks = (
+        0.60 * np.sin(dx * 42.0 + z * 28.0 + ph * 0.8)
+        + 0.40 * np.cos(ty * 85.0 - dx * 30.0 + ph * 1.7)
+    )
+    hair_disp = np.where(in_hair, hair_locks * (amplitude * 1.15), 0.0)
+
+    # 3) Trouser subtle drape creases
+    in_trouser = (ty >= 0.06) & (ty < 0.52)
+    trou_folds = 0.48 * np.sin(dx * 26.0 + ty * 18.0 - ph * 0.6)
+    trou_disp = np.where(in_trouser, trou_folds * (amplitude * 0.65), 0.0)
+
+    # Combine with subtle base planar facet breakup
+    base_facets = painterly_facet_displacement(x, y, z, scale=18.0, amplitude=amplitude * 0.45, levels=4, seed=seed)
+    return np.clip(shirt_disp + hair_disp + trou_disp + base_facets, -amplitude * 1.85, amplitude * 1.85)
+
+
+
