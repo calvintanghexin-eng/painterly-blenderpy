@@ -626,8 +626,15 @@ def main():
     ap = argparse.ArgumentParser(description="Run automated motion-quality & visual self-review diagnostics.")
     ap.add_argument("--out", default="/tmp/motion_proof", help="Output directory for JSON report & PNG strips")
     ap.add_argument("--no-visuals", action="store_true", help="Skip PNG strip rendering (fast physics/timing check)")
+    ap.add_argument("--render-clips", action="store_true", help="Also render 24fps Before-vs-After MP4 + animated GIF clips")
+    ap.add_argument("--clips-out", default="/tmp/motion_clips", help="Output directory for Before-vs-After MP4/GIF clips")
+    ap.add_argument("--baseline-ref", default="main", help="Git ref for BEFORE baseline when --render-clips is set")
     args = ap.parse_args()
     rep = run_all_diagnostics(out_dir=args.out, render_visuals=(not args.no_visuals))
+    clips_res = None
+    if args.render_clips:
+        from render_motion_clips import render_before_vs_after_clips
+        clips_res = render_before_vs_after_clips(out_dir=args.clips_out, baseline_ref=args.baseline_ref)
     print(json.dumps({
         "all_ok": rep["all_ok"],
         "wind_ok": rep["wind_physics"]["ok"],
@@ -635,6 +642,7 @@ def main():
         "timing_ok": rep["timing_and_boil"]["ok"],
         "colors_ok": rep["visual_proofs"]["all_colors_ok"] if rep["visual_proofs"] else True,
         "particles_summary": rep["particles_section_2a"]["shots"],
+        "clips_summary": clips_res,
     }, indent=2))
     sys.exit(0 if rep["all_ok"] else 1)
 

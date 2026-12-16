@@ -736,17 +736,19 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
         xw, yw, yhw = _ground_pt(nx_wf, v_wf)
         if yw < yhw + 10.0 * s or yw > H + 24.0 * s:
             continue
-        rng_k = np.random.default_rng(98900 + wfi * 53 + draw_idx * 1733)
+        # Persistent per-fleck identity (ZERO per-frame shape/brush strobing as flecks rush past!)
+        rng_k = np.random.default_rng(98900 + wfi * 53)
+        flutter_w = math.sin(draw_idx * 0.62 + wfi * 1.17)
         x_fb = 0.64 + 0.66 * max(0.0, -nx_wf) - 0.14 * max(0.0, nx_wf)
-        ang_wf = math.radians(-(2.4 + 21.0 * (v_wf ** 1.30) * x_fb) + float(rng_k.uniform(-2.0, 2.0)))
+        ang_wf = math.radians(-(2.4 + 21.0 * (v_wf ** 1.30) * x_fb) + float(rng_k.uniform(-2.0, 2.0)) + 1.1 * flutter_w)
         hw_wf = float(np.clip((3.6 + 6.8 * (v_wf ** 1.15)) * float(rng_k.uniform(0.84, 1.18)), 3.5, 11.5)) * s
         # Short broad velocity-coupled dry-brush fleck (aspect 2.4x..3.6x, NEVER hair-thin!)
         len_wf = hw_wf * float(2.4 + 1.15 * speed_gain * (0.45 + 0.55 * v_wf))
         dx_w, dy_w = math.cos(ang_wf) * len_wf, -math.sin(ang_wf) * len_wf
         p0 = (xw - 0.50 * dx_w, yw + 0.50 * dy_w)
-        pm = (xw,               yw - float(rng_k.uniform(1.5, 5.0)) * s)
+        pm = (xw,               yw - (float(rng_k.uniform(1.8, 4.6)) + 0.8 * flutter_w) * s)
         p1 = (xw + 0.50 * dx_w, yw - 0.50 * dy_w)
-        bi = (wfi + draw_idx) % len(broad_b)
+        bi = wfi % len(broad_b)
         col_w = col_wf_lit if (wfi % 3 != 0) else col_wf_soft
         bt_w = cloud_b[bi % len(cloud_b)] if (wfi % 2 == 0) else broad_b[bi]
         vt_w = (cloud_v[bi % len(cloud_v)] if cloud_v is not None else None) if (wfi % 2 == 0) else (broad_v[bi] if broad_v is not None else None)
@@ -777,27 +779,31 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
             ph_t = float(rng_ft.uniform(0.0, cyc_t))
             spd_t = spd_b * (0.86 + 0.34 * v_cl) * float(rng_ft.uniform(0.92, 1.08))
             nx_cl = ((ph_t - spd_t * scroll_s) % cyc_t) - 1.55
+            # Pre-sample blade offsets deterministically per clump before culling so RNG never shifts
+            b_offs = [(float(rng_ft.uniform(-0.045, 0.045)), float(rng_ft.uniform(-0.035, 0.035))) for _ in range(b_per)]
             if nx_cl < -1.42 or nx_cl > 1.42:
                 continue
             for bi_t in range(b_per):
-                rng_b = np.random.default_rng(t_seed + ci * 97 + bi_t * 17 + draw_idx * 1301)
-                nx_r = nx_cl + float(rng_ft.uniform(-0.045, 0.045))
-                v_r = float(np.clip(v_cl + float(rng_ft.uniform(-0.035, 0.035)), v_lo, 1.04))
+                # Persistent per-blade identity (ZERO per-frame strobing!) + smooth wind-whip oscillation
+                rng_b = np.random.default_rng(t_seed + ci * 97 + bi_t * 17)
+                whip_osc = math.sin(draw_idx * 0.58 + ci * 0.93 + bi_t * 0.41)
+                nx_r = nx_cl + b_offs[bi_t][0]
+                v_r = float(np.clip(v_cl + b_offs[bi_t][1], v_lo, 1.04))
                 xr, yr, yhr = _ground_pt(nx_r, v_r)
                 if yr < yhr + 18.0 * s or yr > H + 54.0 * s:
                     continue
                 x_fb = 0.65 + 0.68 * max(0.0, -nx_r) - 0.14 * max(0.0, nx_r)
                 # Sweeping steeply left-and-up off the ground plane along the low-altitude perspective flow
-                flow_deg = -(15.5 + 12.5 * (v_r ** 1.15) * x_fb) + float(rng_b.uniform(-3.0, 3.0))
+                flow_deg = -(15.5 + 12.5 * (v_r ** 1.15) * x_fb) + float(rng_b.uniform(-3.0, 3.0)) + 1.8 * whip_osc
                 ang_t = math.radians(flow_deg)
                 L_t = W * float(rng_b.uniform(len_r[0], len_r[1])) * (0.78 + 0.38 * speed_gain)
                 # Tip whips backward (left) and lifts gracefully above root so blades read as lush grass tufts!
                 xt = xr - math.cos(ang_t) * L_t
-                yt = yr + math.sin(ang_t) * L_t * 0.42 - float(rng_b.uniform(16.0, 44.0)) * (0.55 + 0.65 * v_r) * s
+                yt = yr + math.sin(ang_t) * L_t * 0.42 - (float(rng_b.uniform(16.0, 44.0)) + 3.5 * whip_osc) * (0.55 + 0.65 * v_r) * s
                 xm = 0.52 * xr + 0.48 * xt + float(rng_b.uniform(8.0, 22.0)) * s
-                ym = 0.52 * yr + 0.48 * yt - float(rng_b.uniform(10.0, 26.0)) * s
+                ym = 0.52 * yr + 0.48 * yt - (float(rng_b.uniform(10.0, 26.0)) + 2.5 * whip_osc) * s
                 hw_t = float(rng_b.uniform(hw_r[0], hw_r[1])) * (0.85 + 0.25 * speed_gain) * s
-                b_idx = (ci + bi_t + draw_idx) % len(sweep_b)
+                b_idx = (ci + bi_t) % len(sweep_b)
                 _draw_arc_3pt(
                     canvas, (xr, yr), (xm, ym), (xt, yt), hw_t, sweep_b[b_idx], c_b0, c_t1, alp_t,
                     draw_curved_stroke_fn, v_tex=(sweep_v[b_idx] if sweep_v is not None else None), v_str=0.082,
