@@ -1722,11 +1722,25 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
         bw_mod.build_05_01a_05_02_curved_framing_grass(sky1, shot_id="05-02", n_blades=16, frame_idx=88),
     ]
     assert len(builder_results) == 19
-    # Verify Round 8 05-03b hat-rim grass 3D mirror is on-3s locked and has varied blade lengths
+    # Verify Round 8 + Round 9 05-03b hat-rim grass & ribbon-tail breeze 3D mirror (on-3s locked, varied lengths)
     r_3b_156 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=156)
     r_3b_158 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=158)
+    r_3b_162 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=162)
     assert r_3b_156["hold_step"] == r_3b_158["hold_step"] == 52
+    assert r_3b_162["hold_step"] == 54
     assert float(r_3b_156["blade_lengths"].max() - r_3b_156["blade_lengths"].min()) > 0.10
+    assert r_3b_156["ribbon_tail_curve"].shape == (6, 3)
+    assert np.allclose(r_3b_156["ribbon_tail_curve"], r_3b_158["ribbon_tail_curve"])
+    assert not np.allclose(r_3b_156["ribbon_tail_curve"], r_3b_162["ribbon_tail_curve"])
+
+    # Verify Round 9 3D mirrors for 05-01b sunlight sweep, 05-02 cumulus parallax, and 05-05a twilight motes
+    r_01a = bw_mod.build_05_01_grass_wave_clumps(sky1, frame_idx=10, shot_id="05-01a")
+    r_01b = bw_mod.build_05_01_grass_wave_clumps(sky1, frame_idx=44, shot_id="05-01b")
+    assert r_01a["cloud_shadow_sweep_phase"] == 0.0 and r_01b["cloud_shadow_sweep_phase"] > 0.0
+    objs_02, mat_02 = bw_mod.build_rolling_sky_cumulus_banks(sky1, n_banks=2, frame_idx=112)
+    assert len(objs_02) == 2 and mat_02 is not None
+    r_twi = bw_mod.build_twilight_backlit_grass_and_petals(sky3, n_blades=16, n_petals=6, frame_idx=468)
+    assert r_twi["mote_trails"] is not None and r_twi["dusk_cloud_drift_phase"] > 0.0
 
     # 3. Exercise blockout_characters.make_05_04b_backlit_hand_gouache_material
     mat_hand, hand_pigs = bc_mod.make_05_04b_backlit_hand_gouache_material()
@@ -1750,6 +1764,134 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
                 )
                 checked_colors += 1
     assert checked_colors >= 40, f"Expected >= 40 RGBA color checks, got {checked_colors}"
+
+
+# ===========================================================================
+# Round 9 Tests: 24fps Living-Motion Elevation (05-03b Meadow Breeze, 05-01b
+# Sunlight Parallax, 05-02 Multi-Plane Cumulus Parallax, 05-05a Twilight Flow)
+# & Per-Shot 24fps Motion-Readability Audit
+# ===========================================================================
+
+
+def test_round9_05_03b_living_meadow_breeze_and_cadence_lock():
+    """Verify Round 9 05-03b living meadow breeze:
+      1. Bit-exact cadence lock across both on-2s (164==165) and on-3s (156==157==158) holds.
+      2. Unmistakable organic breeze motion across distinct breeze steps (f=0 vs f=12) on
+         ribbon tails, pleated linen skirt hem, and surrounding meadow/grass clusters.
+      3. Zero forbidden colors across all breeze phases.
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_3b = np.full((H, W, 3), np.array([0.46, 0.56, 0.24], dtype=np.float32), dtype=np.float32)
+    # Straw hat in upper-center
+    hat_m = (((xx - 0.50 * W) / (0.20 * W)) ** 2 + ((yy - 0.36 * H) / (0.14 * H)) ** 2) <= 1.0
+    ref_3b[hat_m] = np.array([0.84, 0.72, 0.44], dtype=np.float32)
+    # Cream ribbon band + trailing right-side ribbon tails
+    rib_m = (yy > 0.36 * H) & (yy < 0.42 * H) & (xx > 0.44 * W) & (xx < 0.78 * W)
+    ref_3b[rib_m] = np.array([0.92, 0.90, 0.84], dtype=np.float32)
+    # Pleated white linen skirt in lower-left
+    skirt_m = (((xx + 0.04 * W) / (0.36 * W)) ** 2 + ((yy - 1.08 * H) / (0.50 * H)) ** 2) <= 1.0
+    ref_3b[skirt_m] = np.array([0.89, 0.90, 0.92], dtype=np.float32)
+    ref_3b = ppost.enforce_palette_safety(ref_3b)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_156, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=156)
+    out_157, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=157)
+    out_158, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=158)
+    out_164, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=164)
+    out_165, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=165)
+    assert np.array_equal(out_156, out_157) and np.array_equal(out_156, out_158), "05-03b must be on-3s locked"
+    assert np.array_equal(out_164, out_165), "05-03b must be on-2s locked"
+
+    out_f0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=0)
+    out_f12, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=12)
+    assert pal.check_forbidden_colors(out_f0)["ok"]
+    assert pal.check_forbidden_colors(out_f12)["ok"]
+
+    diff_total = float(np.abs(out_f12 - out_f0).mean())
+    diff_rib = float(np.abs(out_f12[rib_m] - out_f0[rib_m]).mean())
+    diff_skirt = float(np.abs(out_f12[skirt_m] - out_f0[skirt_m]).mean())
+    assert diff_total > 0.008, f"05-03b breeze motion too static: mean_diff={diff_total:.5f}"
+    assert diff_rib > 0.015, f"05-03b ribbon tail flutter too static: rib_diff={diff_rib:.5f}"
+    assert diff_skirt > 0.004, f"05-03b linen skirt hem ripple too static: skirt_diff={diff_skirt:.5f}"
+
+
+def test_round9_05_01b_sunlight_05_02_cumulus_parallax_and_05_05a_twilight_flow():
+    """Verify Round 9 living motion across 05-01b, 05-02, and 05-05a with 0 forbidden colors:
+      - 05-01b sweeping dappled sunlight bands produce strong ground-speed parallax (distinct from 05-01a).
+      - 05-02 multi-plane cumulus cloud parallax moves cleanly across the -188 deg roll.
+      - 05-05a layered dusk-cloud brushwork & drifting luminous twilight pollen/mote trails
+        are bit-exact on-2s locked (f=0==1) and visibly drift across active steps (f=0 vs f=12).
+    """
+    H, W = 216, 384
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+
+    # 1. 05-01a vs 05-01b distinctness + 05-01b sunlight parallax sweep
+    c_01a = ppost.enforce_palette_safety(yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 4, se.draw_curved_stroke, se.draw_stamp))
+    c_01b_early = ppost.enforce_palette_safety(yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 26, se.draw_curved_stroke, se.draw_stamp))
+    c_01b_late = ppost.enforce_palette_safety(yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 48, se.draw_curved_stroke, se.draw_stamp))
+    assert pal.check_forbidden_colors(c_01a)["ok"]
+    assert pal.check_forbidden_colors(c_01b_early)["ok"]
+    assert pal.check_forbidden_colors(c_01b_late)["ok"]
+    assert float(np.abs(c_01b_late - c_01b_early).mean()) > 0.03
+
+    # 2. 05-02 multi-plane cumulus cloud parallax across the -188 deg roll
+    c_02_a = ppost.enforce_palette_safety(yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 92, se.draw_curved_stroke))
+    c_02_b = ppost.enforce_palette_safety(yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 114, se.draw_curved_stroke))
+    assert pal.check_forbidden_colors(c_02_a)["ok"]
+    assert pal.check_forbidden_colors(c_02_b)["ok"]
+    assert float(np.abs(c_02_b - c_02_a).mean()) > 0.04
+
+    # 3. 05-05a twilight atmospheric flow (layered dusk-cloud brushwork + drifting pollen/mote trails)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_5a = np.full((H, W, 3), np.array([0.16, 0.25, 0.48], dtype=np.float32), dtype=np.float32)
+    grass_5a = (yy > 0.72 * H)
+    ref_5a[grass_5a] = np.array([0.07, 0.09, 0.18], dtype=np.float32)
+    ref_5a = ppost.enforce_palette_safety(ref_5a)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    twi_0, _ = imp_eng.sculpt_twilight_grass_and_petals(ref_5a, h_buf, ref_5a, tooth, brushes, strength=0.92, is_night=True, frame_idx=0)
+    twi_1, _ = imp_eng.sculpt_twilight_grass_and_petals(ref_5a, h_buf, ref_5a, tooth, brushes, strength=0.92, is_night=True, frame_idx=1)
+    twi_12, _ = imp_eng.sculpt_twilight_grass_and_petals(ref_5a, h_buf, ref_5a, tooth, brushes, strength=0.92, is_night=True, frame_idx=12)
+    assert np.array_equal(twi_0, twi_1), "05-05a twilight atmospheric flow must stay on-2s locked"
+    assert pal.check_forbidden_colors(twi_0)["ok"]
+    assert pal.check_forbidden_colors(twi_12)["ok"]
+    sky_m = ~grass_5a
+    sky_drift_diff = float(np.abs(twi_12[sky_m] - twi_0[sky_m]).mean())
+    assert sky_drift_diff > 0.0025, f"05-05a dusk-cloud & mote trail drift too static: {sky_drift_diff:.5f}"
+
+
+def test_round9_per_shot_motion_readability_audit_in_unified_audit():
+    """Verify Round 9 per_shot_motion_readability audit in comparisons/unified_bold/unified_audit.json:
+      - Covers all 10 active shots (05-01a..05-06a..d) with healthy, bounded 24fps motion.
+      - 05-03b shows clear gentle breeze life (active_step_mean_mae >= 0.004).
+      - 05-06e remains bit-exact still (max_abs_diff == 0.0) & all_checks_ok is True.
+    """
+    import json
+    audit_path = ROOT / "comparisons" / "unified_bold" / "unified_audit.json"
+    assert audit_path.exists()
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    tsa = audit.get("temporal_stability_audit", {})
+    assert tsa.get("all_checks_ok") is True
+    assert tsa["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+
+    psmr = tsa.get("per_shot_motion_readability", {})
+    assert psmr.get("all_active_shots_readable_ok") is True
+    shots_by_id = {s["shot"]: s for s in psmr.get("shots", [])}
+    expected_shots = ["05-01a", "05-01b", "05-02", "05-03a", "05-03b", "05-04a", "05-04b", "05-05a", "05-05b", "05-06a..d"]
+    for sid in expected_shots:
+        assert sid in shots_by_id, f"Missing active shot {sid} in per_shot_motion_readability"
+        assert shots_by_id[sid]["readable_ok"] is True, f"Shot {sid} failed motion readability: {shots_by_id[sid]}"
+    assert shots_by_id["05-03b"]["active_step_mean_mae"] >= 0.004
+    assert shots_by_id["05-03b"]["active_transitions"] >= 2
 
 
 

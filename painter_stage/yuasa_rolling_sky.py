@@ -335,6 +335,13 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
 
         r_mid_b = r_mid + float(rng_c.uniform(-1.8, 1.8)) * s
         th_c_b = th_c + float(rng_c.uniform(-0.006, 0.006))
+        # Round 9: Multi-plane cumulus cloud parallax depth across the -188 deg roll!
+        # Distant periwinkle-slate underbellies trail slightly slower (0.94x roll), while
+        # foreground warm-cream gouache wisps drift slightly faster (1.07x roll) with crisp edges.
+        th_c_far = th_c_b - 0.060 * roll_rad
+        r_mid_far = max(14.0 * s, r_mid_b * 0.972)
+        th_c_fg = th_c_b + 0.072 * roll_rad
+        r_mid_fg = r_mid_b * 1.036
 
         def _billow_env(u_a):
             edge = max(0.0, 1.0 - (abs(u_a) / 0.96) ** 2.05)
@@ -343,15 +350,15 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             d3 = 0.40 * math.exp(-((u_a - p3u) / 0.23) ** 2)
             return edge * (0.20 + d1 + d2 + d3)
 
-        # A) CRISP FLAT PERIWINKLE-SLATE UNDERBELLY BASE (offset +0.34*thick_px anti-sun — crisp blocky gouache!)
+        # A) CRISP FLAT PERIWINKLE-SLATE UNDERBELLY BASE (distant parallax plane: 0.94x roll, offset anti-sun!)
         ub_ox = shd_dx_unit * thick_px * 0.34
         ub_oy = shd_dy_unit * thick_px * 0.34
         for ui in range(18):
             u_s = float(rng_skel.uniform(-0.76, 0.76)) + float(rng_c.uniform(-0.015, 0.015))
             env_s = max(0.16, _billow_env(u_s))
-            th_s = th_c_b + u_s * half_arc
+            th_s = th_c_far + u_s * half_arc
             v_r = float(rng_skel.uniform(-0.26, 0.24)) * env_s
-            r_s = max(14.0 * s, r_mid_b + v_r * thick_px)
+            r_s = max(14.0 * s, r_mid_far + v_r * thick_px)
             d_arc = half_arc * float(rng_skel.uniform(0.18, 0.36)) * max(0.32, 1.0 - 0.40 * abs(u_s))
             hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.18, 0.29)) * (0.62 + 0.38 * env_s), 10.0 * s, 34.0 * s))
             bi = int(rng_c.integers(0, len(flat_b)))
@@ -490,6 +497,25 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
                 canvas, cx + ox_w, cy + oy_w, r_w, th_start, th_end, hw_w, b_tex_w, c_w0, c_w1,
                 alp_w, draw_curved_stroke_fn,
                 v_tex=v_tex_w, v_str=0.044, capillary_rim=0.0,
+            )
+
+        # F) ROUND 9 FOREGROUND WARM-CREAM GOUACHE PARALLAX WISPS (1.07x roll speed, crisp hand-painted edges!)
+        rng_fgw = np.random.default_rng(cseed * 193 + 9052)
+        for fi_w in range(6):
+            u_fg = float(rng_fgw.uniform(-0.68, 0.68))
+            env_fg = max(0.22, _billow_env(u_fg))
+            th_fg = th_c_fg + u_fg * half_arc * 1.06
+            r_fg = max(14.0 * s, r_mid_fg + float(rng_fgw.uniform(-0.34, 0.16)) * env_fg * thick_px)
+            d_arc_fg = half_arc * float(rng_fgw.uniform(0.10, 0.22)) * (0.75 + 0.25 * min(omega_rel, 1.8))
+            hw_fg = float(np.clip(thick_px * float(rng_fgw.uniform(0.055, 0.115)), 4.5 * s, 13.5 * s))
+            bi_fg = (fi_w * 3 + cseed) % len(flat_b)
+            _draw_circular_arc(
+                canvas, cx + rim_ox * 0.72, cy + rim_oy * 0.72, r_fg,
+                th_fg - d_arc_fg, th_fg + d_arc_fg, hw_fg,
+                flat_b[bi_fg], c_rim, c_top,
+                float(rng_fgw.uniform(0.58, 0.78)), draw_curved_stroke_fn,
+                v_tex=(flat_v[bi_fg] if flat_v is not None else None), v_str=0.052,
+                r_mid_off=-float(rng_fgw.uniform(2.0, 5.2)) * s, capillary_rim=0.0,
             )
 
 

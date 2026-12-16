@@ -837,12 +837,17 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
     persp_pix = 0.35 + 2.40 * (v_pix ** 1.48)
     s_world_pix = scroll_s + xs_f[None, :] / persp_pix
 
-    # BOLD SWEEPING CLOUD-SHADOW WAVES (unmistakable Ghibli/Shinkai golden-sunlit crests vs deep cool-olive troughs!)
+    # BOLD SWEEPING CLOUD-SHADOW WAVES & ROUND 9 PERSPECTIVE-COUPLED GOLDEN SUNLIGHT BANDS
+    # (unmistakable Ghibli/Shinkai golden-sunlit crests vs deep cool-olive troughs gliding at true ground speed!)
     big_shadow_pos1 = 1.55 - 3.80 * ((u_shot - 0.08) / 0.68)
     big_shadow_pos2 = 2.65 - 3.90 * ((u_shot - 0.25) / 0.65)
     big_cloud_shd1 = np.exp(-(((xs_f[None, :] - big_shadow_pos1 + 0.42 * v_pix) / 0.52) ** 2)).astype(np.float32)
     big_cloud_shd2 = np.exp(-(((xs_f[None, :] - big_shadow_pos2 + 0.36 * v_pix) / 0.48) ** 2)).astype(np.float32)
-    big_cloud_shd = np.clip(0.92 * big_cloud_shd1 + 0.72 * big_cloud_shd2, 0.0, 1.0)
+    # Perspective-locked diagonal sunlit/shadow ground-speed bands sweeping across the meadow
+    sun_band_phase = (s_world_pix * 1.42 + v_pix * 1.95 - scroll_s * 0.48).astype(np.float32)
+    sweeping_sun_band = np.clip(0.50 + 0.50 * np.sin(sun_band_phase), 0.0, 1.0) ** 1.45
+    sweeping_shd_band = np.clip(0.50 - 0.50 * np.sin(sun_band_phase + 0.55), 0.0, 1.0) ** 1.55
+    big_cloud_shd = np.clip(0.86 * big_cloud_shd1 + 0.66 * big_cloud_shd2 + 0.34 * sweeping_shd_band, 0.0, 1.0)
 
     # Coherent traveling wind-gust wave modulating warm sunlit olive-gold crests vs cool slate-green troughs!
     gust_wave_pix, _ = _eval_wind_gust_wave(xs_f[None, :], v_pix, scroll_s, u_shot=u_shot)
@@ -850,15 +855,20 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
         0.54
         + 0.34 * np.sin(s_world_pix * 2.4 + v_pix * 2.3 + 0.4)
         + 0.16 * np.cos(s_world_pix * 1.4 - v_pix * 3.0 - 0.7)
-        + 0.24 * (gust_wave_pix - 0.5)
-        - 0.78 * big_cloud_shd
+        + 0.26 * (gust_wave_pix - 0.5)
+        + 0.28 * (sweeping_sun_band - 0.42)
+        - 0.76 * big_cloud_shd
     ).astype(np.float32)
     t_d = np.clip((dapple + 0.08) / 1.08, 0.0, 1.0)[..., None]
     fg_weight = (0.22 * (0.35 + 0.65 * (u_shot ** 1.2)) * (v_pix ** 1.9))[..., None]
     base_meadow = (
         (c_trough_cool * 0.48 + c_shd * 0.34 + c_root * 0.18)[None, None, :] * (1.0 - t_d)
-        + (c_lit * 0.42 + c_crest_gold * 0.58)[None, None, :] * t_d
+        + (c_lit * 0.38 + c_crest_gold * 0.62)[None, None, :] * t_d
     ).astype(np.float32)
+    # Warm golden sunlight ribbon glaze on the sweeping sunlit bands (ground-speed parallax!)
+    c_sun_glaze = np.array([0.928, 0.896, 0.452], dtype=np.float32)
+    sun_glaze_w = (0.18 * sweeping_sun_band * (1.0 - 0.65 * big_cloud_shd) * np.clip((v_pix - 0.04) / 0.22, 0.0, 1.0))[..., None].astype(np.float32)
+    base_meadow = base_meadow * (1.0 - sun_glaze_w) + c_sun_glaze[None, None, :] * sun_glaze_w
     # Golden-ivory atmospheric morning haze kissing only the top hill crest (modulated by sunlight, zero foreground washout!)
     sun_ridge_mod = np.clip(1.0 - 0.52 * big_cloud_shd, 0.42, 1.0)
     hor_mist = (0.32 * np.exp(-((v_pix / 0.13) ** 2)) * sun_ridge_mod * haze_mod)[..., None].astype(np.float32)

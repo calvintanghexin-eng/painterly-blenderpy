@@ -1520,10 +1520,11 @@ def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
     return obj, mat
 
 
-def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
-    """Round 10: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`) with
-    golden-cream sunlit rim-glow and cool slate-periwinkle / muted indigo underbelly
-    Cycles shader (`Mat_RollingSky_CumulusBank`).
+def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88):
+    """Round 10 + Round 9: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`) with
+    golden-cream sunlit rim-glow, cool slate-periwinkle / muted indigo underbelly
+    Cycles shader (`Mat_RollingSky_CumulusBank`), and multi-plane cumulus parallax depth
+    (distant underbellies trailing at 0.94x vs. foreground warm-cream wisps at 1.07x).
     """
     sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
     sun_dir = np.asarray(sun_dir, dtype=np.float64)
@@ -1590,7 +1591,8 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
     nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
-    # Asymmetric 3-bank zenith layout mirroring 05-02 rolling cloud-sea staging
+    # Asymmetric 3-bank zenith layout mirroring 05-02 rolling cloud-sea staging + Round 9 multi-plane parallax
+    roll_phase = float(max(0, int(frame_idx) - 88)) / 44.0
     bank_specs = [
         ((-12.0, 26.0, 32.0), 15.0, 8.2, 9.6),
         (( 22.0, 18.0, 36.0), 18.5, 9.4, 10.8),
@@ -1599,8 +1601,10 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
     objs = []
     for bi in range(max(1, int(n_banks))):
         ctr, rx, ry, hh = bank_specs[bi % len(bank_specs)]
+        # Distant underbelly parallax depth shift (0.94x vs foreground wisps 1.07x)
+        ctr_p = (ctr[0] - 0.65 * roll_phase, ctr[1] + 0.42 * roll_phase, ctr[2])
         geo = tm.sculpted_cumulus_billow_geometry(
-            center=ctr, radius_x=rx, radius_y=ry, height=hh,
+            center=ctr_p, radius_x=rx, radius_y=ry, height=hh,
             sun_dir=tuple(sun_dir), seed=seed + bi * 31,
         )
         mesh = bpy.data.meshes.new(f"RollingSky_CumulusBank_{bi}_Mesh")
@@ -1611,6 +1615,40 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
         bpy.context.collection.objects.link(obj)
         obj.pass_index = 6
         objs.append(obj)
+
+    # Round 9: Foreground warm-cream gouache wisp plane (1.07x parallax speed, closer zenith altitude)
+    mat_wisp = bpy.data.materials.new("Mat_RollingSky_FgWisps")
+    mat_wisp.use_nodes = True
+    nt_w = mat_wisp.node_tree
+    nt_w.nodes.clear()
+    out_w = nt_w.nodes.new("ShaderNodeOutputMaterial")
+    emit_w = nt_w.nodes.new("ShaderNodeEmission")
+    emit_w.inputs["Color"].default_value = _srgb_to_lin(pig["rim_gold_cream"])
+    emit_w.inputs["Strength"].default_value = 1.02
+    nt_w.links.new(emit_w.outputs["Emission"], out_w.inputs["Surface"])
+
+    w_verts, w_faces = [], []
+    rng_w = np.random.default_rng((int(seed) + 9052) & 0xFFFFFFFF)
+    for wi in range(6):
+        ang_w = math.radians(wi * 60.0 + 18.0 * roll_phase)
+        rad_w = float(rng_w.uniform(9.0, 22.0))
+        wx = rad_w * math.cos(ang_w)
+        wy = rad_w * math.sin(ang_w) + 12.0
+        wz = 27.5 + float(rng_w.uniform(-1.2, 1.2))
+        wl, ww = float(rng_w.uniform(4.2, 7.5)), float(rng_w.uniform(1.4, 2.6))
+        v0 = len(w_verts)
+        w_verts.extend([
+            (wx - wl, wy - ww, wz), (wx + wl, wy - ww, wz),
+            (wx + wl, wy + ww, wz), (wx - wl, wy + ww, wz),
+        ])
+        w_faces.append((v0, v0 + 1, v0 + 2, v0 + 3))
+    m_wisp = bpy.data.meshes.new("RollingSky_ForegroundWisps_Mesh")
+    m_wisp.from_pydata(w_verts, [], w_faces)
+    m_wisp.update()
+    m_wisp.materials.append(mat_wisp)
+    obj_wisp = bpy.data.objects.new("RollingSky_ForegroundWisps", m_wisp)
+    bpy.context.collection.objects.link(obj_wisp)
+    obj_wisp.pass_index = 6
 
     return objs, mat
 
@@ -2006,11 +2044,48 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     bpy.context.collection.objects.link(obj_petal)
     obj_petal.pass_index = 4
 
+    # 3. Round 9: Softly drifting luminous twilight pollen/mote trail cards + dusk-cloud drift phase
+    hold_step_twi = int(frame_idx) // 2
+    t_twi_drift = float(hold_step_twi) / 12.0
+    mat_mote = bpy.data.materials.new("Mat_Twilight_MoteTrails")
+    mat_mote.use_nodes = True
+    nt_m = mat_mote.node_tree
+    nt_m.nodes.clear()
+    out_m = nt_m.nodes.new("ShaderNodeOutputMaterial")
+    emit_m = nt_m.nodes.new("ShaderNodeEmission")
+    emit_m.inputs["Color"].default_value = (*[float(c) for c in pigs["petal_ivory_glow"]], 1.0)
+    emit_m.inputs["Strength"].default_value = 1.12
+    nt_m.links.new(emit_m.outputs["Emission"], out_m.inputs["Surface"])
+
+    mote_verts, mote_faces = [], []
+    rng_mt = np.random.default_rng((int(seed) + 9505) & 0xFFFFFFFF)
+    for mi in range(12):
+        mx = float(rng_mt.uniform(-3.2, 3.2)) + 0.18 * t_twi_drift
+        my = float(rng_mt.uniform(-2.0, 3.5)) + 0.10 * math.sin(t_twi_drift + mi * 0.7)
+        mz = float(tm.terrain_height(mx, my)) + float(rng_mt.uniform(1.2, 4.2)) + 0.12 * t_twi_drift
+        ml, mw = float(rng_mt.uniform(0.18, 0.34)), float(rng_mt.uniform(0.03, 0.06))
+        v0 = len(mote_verts)
+        mote_verts.extend([
+            (mx - ml * 0.5, my, mz - mw), (mx + ml * 0.5, my, mz - mw),
+            (mx + ml * 0.5, my, mz + mw), (mx - ml * 0.5, my, mz + mw),
+        ])
+        mote_faces.append((v0, v0 + 1, v0 + 2, v0 + 3))
+    m_mote = bpy.data.meshes.new("Twilight_MoteTrails_05_05a_Mesh")
+    m_mote.from_pydata(mote_verts, [], mote_faces)
+    m_mote.update()
+    m_mote.materials.append(mat_mote)
+    obj_mote = bpy.data.objects.new("Twilight_MoteTrails_05_05a", m_mote)
+    bpy.context.collection.objects.link(obj_mote)
+    obj_mote.pass_index = 4
+
     return {
         "grass": obj_grass,
         "petals": obj_petal,
+        "mote_trails": obj_mote,
         "mat_grass": mat_grass,
         "mat_petal": mat_petal,
+        "mat_mote": mat_mote,
+        "dusk_cloud_drift_phase": round(t_twi_drift, 4),
     }
 
 
@@ -2050,6 +2125,10 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010, shot_id="05-01b"
     wave.inputs["Scale"].default_value = 0.24
     wave.inputs["Distortion"].default_value = 2.4
     wave.inputs["Detail"].default_value = 2.5
+    # Round 9: Sweeping cloud-shadow / golden sunlight band phase on 05-01b lateral rush (05-01a stays distinct!)
+    sweep_phase = 0.0 if str(shot_id) == "05-01a" else round(float(int(frame_idx) // 2) * 0.22, 4)
+    if "Phase Offset" in wave.inputs:
+        wave.inputs["Phase Offset"].default_value = sweep_phase
 
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.interpolation = "B_SPLINE"
@@ -2076,6 +2155,7 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010, shot_id="05-01b"
         "material": mat,
         "scale_ratio": geom["scale_ratio"],
         "mean_pitch_deg": geom["mean_pitch_deg"],
+        "cloud_shadow_sweep_phase": sweep_phase,
     }
 
 
@@ -2258,7 +2338,7 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
     blade_lengths = []
     v_off = 0
     n_blades = max(8, int(n_tufts))
-    t_wind = float(hold_step) / 8.0
+    t_wind = float(hold_step) * 0.45
     for ti in range(n_blades):
         # Root organically in the surrounding meadow OUTSIDE the lower/side brim edge (rad 1.04..1.32)
         ang = math.radians(-165.0 + (330.0 * float(ti) / float(max(n_blades - 1, 1)))) + float(rng.uniform(-0.10, 0.10))
@@ -2275,7 +2355,7 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         t_len = float(rng.uniform(0.20, 0.34)) if tier == 0 else (float(rng.uniform(0.13, 0.22)) if tier == 1 else float(rng.uniform(0.08, 0.14)))
         blade_lengths.append(t_len)
         t_wid = float(rng.uniform(0.014, 0.028))
-        sway = 0.06 * math.sin(t_wind * 1.15 + ti * 0.55)
+        sway = 0.14 * math.sin(t_wind * 1.15 + ti * 0.55)
         # Arch organically inward/windward in front of the brim
         ux, uy = math.cos(ang + math.pi * 0.82 + sway), math.sin(ang + math.pi * 0.82 + sway)
         arch_z = float(rng.uniform(0.12, 0.24)) * (t_len / 0.22)
@@ -2297,6 +2377,15 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
             faces.append((r0, r0 + 1, r1 + 1, r1))
         v_off += (n_segs + 1) * 2
 
+    # Round 9: Mirror sinuous on-3s ribbon-tail breeze curve & linen-skirt hem ripple on shared macro terrain
+    ribbon_tail_curve = []
+    for ri in range(6):
+        u_r = float(ri) / 5.0
+        rx_p = cx + 0.18 + u_r * 0.42
+        ry_p = cy + 0.035 * (u_r ** 1.15) * math.sin(t_wind * 1.15 - u_r * 2.8 + 0.35)
+        rz_p = float(tm.terrain_height(rx_p, ry_p)) + 0.08 + 0.02 * u_r * math.cos(t_wind * 1.15 - u_r * 2.2)
+        ribbon_tail_curve.append((rx_p, ry_p, rz_p))
+
     mesh = bpy.data.meshes.new("Grass_05_03b_HatRimTufts_Mesh")
     mesh.from_pydata(verts, [], faces)
     mesh.update()
@@ -2315,6 +2404,8 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         "material": mat,
         "num_tufts": len(root_zs),
         "hold_step": hold_step,
+        "breeze_phase": round(t_wind, 4),
+        "ribbon_tail_curve": np.asarray(ribbon_tail_curve, dtype=np.float32),
         "blade_lengths": np.asarray(blade_lengths, dtype=np.float32),
         "root_z": np.asarray(root_zs, dtype=np.float32),
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
