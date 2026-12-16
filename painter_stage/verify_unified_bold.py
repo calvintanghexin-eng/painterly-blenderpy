@@ -94,22 +94,33 @@ def _render_sky1_upward_grass_bold(W, H, brush_lib, params, draw_idx, b_state):
     b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
 
     with se.paint_physics_context(params=params, paper_state=b_state):
-        # Expressive diagonal gouache sky brushwork drifting gently across the summer sky
+        # Cohesive, overlapping full-sky diagonal gouache wash (matching 05-01a's seamless sky technique:
+        # subtle value/temperature modulation around the local sky gradient + sun glow, wide overlapping sweeps)
         rng_s = np.random.default_rng(71001)
-        drift_x = draw_idx * 4.8 * (W / 1280.0)
-        for i in range(20):
-            x0 = float(rng_s.uniform(-60, W - 120)) + drift_x
-            y0 = float(rng_s.uniform(18, H * 0.58))
+        drift_x = draw_idx * 3.6 * (W / 1280.0)
+        for i in range(56):
+            span_x = float(rng_s.uniform(0.36, 0.68)) * W
+            xc = ((float(rng_s.uniform(-0.20, 1.35)) * W + drift_x + 0.25 * W) % (1.55 * W)) - 0.25 * W
+            yc = float(rng_s.uniform(-0.02, 0.88)) * H
+            diag_dy = float(rng_s.uniform(-0.11, -0.055)) * span_x
+            tone_s = float(rng_s.uniform(-1.0, 1.0))
+            nx_m = float(np.clip((xc / float(W)) * 2.0 - 1.0, -1.0, 1.0))
+            ny_m = float(np.clip(yc / float(H), 0.0, 1.0))
+            local_bg = c_zen * (1.0 - ny_m) + c_hor * ny_m
+            local_sw = float(0.34 * math.exp(-(((nx_m + 0.62) * 0.85) ** 2 + ((ny_m - 0.16) * 1.15) ** 2) / 0.48))
+            local_sky = (local_bg * (1.0 - local_sw) + c_sun * local_sw).astype(np.float32)
             col = pal.apply_painterly_temp_shift(
-                sky1["mid_sky"] if (i % 2 == 0) else (c_zen * 0.55 + sky1["mid_sky"] * 0.45),
-                0.08 if (i % 3 == 0) else -0.06, temp_strength=0.45,
+                local_sky, 0.068 * tone_s, temp_strength=0.35, min_val=0.08, max_val=0.95,
             )
+            hw_s = float(rng_s.uniform(0.042, 0.086)) * H
+            sag_s = float(rng_s.uniform(-10.0, 10.0)) * s
+            alpha_s = float(rng_s.uniform(0.22, 0.28))
+            bi = i % len(flat_b)
             se.draw_curved_stroke(
-                canvas, x0, y0, x0 + 300.0 * (W / 1280.0), y0 - 44.0 * s,
-                float(rng_s.uniform(-14.0, 14.0)) * s, 44.0 * s,
-                flat_b[i % len(flat_b)], col, None, 0.52,
-                val_mod_tex=(flat_v[i % len(flat_v)] if flat_v is not None else None),
-                val_strength=0.085, capillary_rim=0.0,
+                canvas, xc - 0.5 * span_x, yc - 0.5 * diag_dy, xc + 0.5 * span_x, yc + 0.5 * diag_dy,
+                sag_s, hw_s, flat_b[bi], col, None, alpha_s,
+                val_mod_tex=(flat_v[bi] if flat_v is not None else None),
+                val_strength=0.055, capillary_rim=0.0,
             )
 
         # Sculpted sunlit cumulus clouds drifting overhead!
@@ -183,8 +194,9 @@ def _render_sky5_night_ink_bold(W, H, brush_lib, params, draw_idx, b_state):
     c_moon_atm = np.array([0.34, 0.50, 0.82], dtype=np.float32)
     canvas[:] = sky_bg * (1.0 - moon_glow) + c_moon_atm[None, None, :] * moon_glow
 
-    cloud_b = brush_lib.get("cloud", brush_lib["flat"])
-    cloud_v = brush_lib.get("cloud_val", brush_lib.get("flat_val"))
+    broad_b = brush_lib.get("broad_drag", brush_lib["flat"])
+    broad_v = brush_lib.get("broad_drag_val", brush_lib.get("flat_val"))
+    sweep_b = brush_lib["sweep"]
     ink_a, ink_e, ink_v = brush_lib["ink_alpha"], brush_lib["ink_edge"], brush_lib["ink_var"]
     is_a, is_e, is_v = brush_lib["ink_streak_alpha"], brush_lib["ink_streak_edge"], brush_lib["ink_streak_var"]
     b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
@@ -213,18 +225,52 @@ def _render_sky5_night_ink_bold(W, H, brush_lib, params, draw_idx, b_state):
     ]
 
     with se.paint_physics_context(params=params, paper_state=b_state):
-        # Soft drifting nocturnal gouache cloud wisps catching the moonlight
+        # Soft, wide, feathered multi-stroke nocturnal atmospheric veils catching the moonlight
+        # (layered low-opacity broad_drag + tapered sweep ribbons close to local night-sky luminance)
         rng_nc = np.random.default_rng(75201)
-        c_ncld = np.array([0.23, 0.38, 0.72], dtype=np.float32)
-        for ni in range(10):
-            x_n = ((float(rng_nc.uniform(-0.1, 1.1)) + 0.08 * t) % 1.2 - 0.1) * W
-            y_n = float(rng_nc.uniform(0.10, 0.58)) * H
-            se.draw_curved_stroke(
-                canvas, x_n - 160.0 * s, y_n + 14.0 * s, x_n + 160.0 * s, y_n - 18.0 * s,
-                16.0 * s, float(rng_nc.uniform(26.0, 48.0)) * s, cloud_b[ni % len(cloud_b)],
-                c_ncld, None, 0.34, val_mod_tex=(cloud_v[ni % len(cloud_v)] if cloud_v is not None else None),
-                val_strength=0.05, capillary_rim=0.0,
-            )
+        c_veil_hi = np.array([0.23, 0.37, 0.67], dtype=np.float32)
+        veil_bands = [
+            (0.22, 0.16, 0.56),
+            (0.68, 0.23, 0.64),
+            (0.38, 0.34, 0.68),
+            (0.80, 0.44, 0.58),
+            (0.18, 0.50, 0.60),
+        ]
+        for vi, (x_base, y_base, span_f) in enumerate(veil_bands):
+            xc_band = ((x_base + 0.055 * t + 0.15) % 1.30 - 0.15) * W
+            yc_band = y_base * H
+            nx_v = float(np.clip((xc_band / float(W)) * 2.0 - 1.0, -1.0, 1.0))
+            ny_v = float(np.clip(yc_band / float(H), 0.0, 1.0))
+            local_n_bg = sky5["zenith"] * (1.0 - ny_v) + sky5["horizon"] * ny_v
+            local_mg = float(0.34 * math.exp(-(((nx_v - 0.04) * 0.95) ** 2 + ((ny_v - 0.34) * 1.15) ** 2) / 0.42))
+            local_n = (local_n_bg * (1.0 - local_mg) + c_moon_atm * local_mg).astype(np.float32)
+            # 3 staggered wide feathered wisps + 2 tapered sweep highlights per veil band
+            for wi in range(5):
+                is_taper = wi >= 3
+                ox = float(rng_nc.uniform(-0.14, 0.14)) * W
+                oy = float(rng_nc.uniform(-0.028, 0.028)) * H
+                half_l = 0.5 * span_f * float(rng_nc.uniform(0.75, 1.15)) * W
+                tilt_y = float(rng_nc.uniform(-22.0, -8.0)) * s
+                sag_v = float(rng_nc.uniform(-12.0, 14.0)) * s
+                blend_k = 0.24 if not is_taper else 0.32
+                col_v = (local_n * (1.0 - blend_k) + c_veil_hi * blend_k).astype(np.float32)
+                if is_taper:
+                    b_tex = sweep_b[(vi * 3 + wi) % len(sweep_b)]
+                    v_tex = None
+                    hw_v = float(rng_nc.uniform(14.0, 24.0)) * s
+                    alp_v = float(rng_nc.uniform(0.12, 0.16))
+                else:
+                    bi_b = (vi * 2 + wi) % len(broad_b)
+                    b_tex = broad_b[bi_b]
+                    v_tex = broad_v[bi_b] if broad_v is not None else None
+                    hw_v = float(rng_nc.uniform(22.0, 38.0)) * s
+                    alp_v = float(rng_nc.uniform(0.11, 0.15))
+                se.draw_curved_stroke(
+                    canvas, xc_band + ox - half_l, yc_band + oy - 0.5 * tilt_y,
+                    xc_band + ox + half_l, yc_band + oy + 0.5 * tilt_y,
+                    sag_v, hw_v, b_tex, col_v, None, alp_v,
+                    val_mod_tex=v_tex, val_strength=0.035, capillary_rim=0.0,
+                )
 
         ugp.draw_upward_framing_grass(
             canvas, W, H, sky5, brush_lib,
@@ -234,15 +280,22 @@ def _render_sky5_night_ink_bold(W, H, brush_lib, params, draw_idx, b_state):
             shallow_rim=True,
         )
 
-        # Luminous matte cobalt streaks + soft trailing wakes
-        c_wake = np.array([0.36, 0.54, 0.88], dtype=np.float32)
+        # Luminous matte cobalt streaks + gracefully tapered gossamer rising wakes
+        c_wake_tail = np.array([0.22, 0.36, 0.68], dtype=np.float32)
+        c_wake_mid = np.array([0.34, 0.52, 0.86], dtype=np.float32)
         for i, (xf, yf, rx, ry, rise, ang0, bi) in enumerate(streaks):
             cx = (xf + 0.028 * math.cos(t * math.pi * 1.2 + i)) * W
             cy = (yf - rise * t) * H
-            # Soft vertical rising watercolor wake below each hero streak
+            sway_dx = -4.5 * math.sin(t * math.pi * 1.2 + i) * s
+            # Slender tapered outer wake + delicate inner filament so ink drops remain the crisp focal point
             se.draw_curved_stroke(
-                canvas, cx, cy + 44.0 * s, cx, cy - 8.0 * s,
-                6.0 * s, 9.0 * s, cloud_b[i % len(cloud_b)], c_wake, pal.INK_NIGHT_CORE, 0.36,
+                canvas, cx + sway_dx, cy + 36.0 * s, cx, cy - 2.0 * s,
+                3.2 * s, 3.2 * s, sweep_b[i % len(sweep_b)], c_wake_tail, c_wake_mid, 0.18,
+                capillary_rim=0.0,
+            )
+            se.draw_curved_stroke(
+                canvas, cx + 0.5 * sway_dx, cy + 26.0 * s, cx, cy,
+                -2.0 * s, 1.7 * s, sweep_b[(i + 2) % len(sweep_b)], c_wake_mid, pal.INK_NIGHT_RIM, 0.26,
                 capillary_rim=0.0,
             )
             se.draw_stamp(
@@ -290,7 +343,7 @@ def _render_after_job(job):
     return (seq_id, draw_slot, shot_id, f24_idx, content_f12, img_a, aud_a, pinfo)
 
 
-def _render_main_baseline_frames(main_dir: str, out_cache_dir: str, W: int, H: int, workers: int):
+def _render_main_baseline_frames(main_dir: str, out_cache_dir: str, W: int, H: int, workers: int, only_seq3: bool = False):
     """Render TRUE unmodified `main` baseline frames in an isolated subprocess."""
     helper_code = f"""
 import os, sys, math
@@ -372,12 +425,13 @@ def _job(item):
     return (seq_id, draw_slot)
 
 jobs = []
-for slot in range(11):
-    jobs.append(("seq1", slot, "05-01a", slot * 2, slot, {W}, {H}))
-for slot in range(22):
-    jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, {W}, {H}))
-for slot in range(22):
-    jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, {W}, {H}))
+if not {only_seq3!r}:
+    for slot in range(11):
+        jobs.append(("seq1", slot, "05-01a", slot * 2, slot, {W}, {H}))
+    for slot in range(22):
+        jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, {W}, {H}))
+    for slot in range(22):
+        jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, {W}, {H}))
 for slot in range(12):
     jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, {W}, {H}))
 for slot in range(12):
@@ -542,6 +596,7 @@ def main():
     ap.add_argument("--width", type=int, default=960)
     ap.add_argument("--height", type=int, default=540)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--only-seq3", action="store_true", help="Regenerate only Seq 3 and merge into unified_audit.json")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -550,17 +605,18 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="main_baseline_frames_") as tmp_before:
         print(f"[1/4] Rendering TRUE main baseline frames ({W}x{H}) from {args.main_dir}...", flush=True)
-        _render_main_baseline_frames(args.main_dir, tmp_before, W, H, args.workers)
+        _render_main_baseline_frames(args.main_dir, tmp_before, W, H, args.workers, only_seq3=args.only_seq3)
 
         print(f"[2/4] Rendering Unified Bold 1+3 frames ({W}x{H})...", flush=True)
         _get_worker_brushes()
         jobs = []
-        for slot in range(11):
-            jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
-        for slot in range(22):
-            jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, W, H))
-        for slot in range(22):
-            jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, W, H))
+        if not args.only_seq3:
+            for slot in range(11):
+                jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
+            for slot in range(22):
+                jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, W, H))
+            for slot in range(22):
+                jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, W, H))
         for slot in range(12):
             jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, W, H))
         for slot in range(12):
@@ -580,8 +636,15 @@ def main():
             ("seq2", "seq2_05_02_rolling_sky", "Seq 2: 05-02 Rolling Sky + Backlit Curved Grass"),
             ("seq3", "seq3_upward_grass_and_white_night", "Seq 3: Upward Backlit Grass (Sky 1) & White-Night Ink (Sky 5)"),
         ]
+        if args.only_seq3:
+            seq_meta = [m for m in seq_meta if m[0] == "seq3"]
 
-        audit_all = {"resolution": [W, H], "sequences": {}}
+        audit_path = os.path.join(OUT_DIR, "unified_audit.json")
+        if args.only_seq3 and os.path.exists(audit_path):
+            with open(audit_path, "r", encoding="utf-8") as f:
+                audit_all = json.load(f)
+        else:
+            audit_all = {"resolution": [W, H], "sequences": {}}
 
         print("[3/4] Encoding 24fps MP4s, 960px WebP/GIF previews & filmstrips...", flush=True)
         for seq_key, stem, label in seq_meta:
@@ -620,7 +683,7 @@ def main():
 
         # Seq 4: Real footage post-compositor showcase (daylight meadow + white-night floaters)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
-        if os.path.exists(real_mp4):
+        if (not args.only_seq3) and os.path.exists(real_mp4):
             print("[4/4] Rendering Seq 4: Real Footage Bold Post-Compositor Showcase...", flush=True)
             # 12 drawings (24f on-2s) from continuous daylight meadow (f=140..163) + 12 drawings (24f) from white-night (f=560..583)
             idx_day = list(range(140, 164, 2))
