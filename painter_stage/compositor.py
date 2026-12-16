@@ -127,9 +127,10 @@ def compute_cut_aware_post_cfg(
     overrides: Dict[str, Any] = {}
 
     if shot_id.startswith("05-01") or shot_id == "05-03a" or (not shot_id and shot_grp == "F3" and smode != "f3b_hat_hold"):
-        # Round 13: Unified daylight horizon/upper-sky volumetric cumulus impasto (`05-01a/b` & `05-03a`)
-        # matching `05-02` & `05-04b` warm-cream/golden-ivory crowns and cool slate-periwinkle underbellies
+        # Round 13 & 16: Unified daylight horizon/upper-sky volumetric cumulus impasto (`05-01a/b` & `05-03a`)
+        # with clean horizon-sky fleck elimination & fine paper-tooth atmospheric sky de-banding
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.56)
+        overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.018)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_horizon_cumulus_sculpt"] = max(float(base_cfg.impasto_horizon_cumulus_sculpt), 0.90)
     elif shot_id == "05-02" or shot_grp == "F2" or smode == "f2_rolling_sky":
@@ -137,6 +138,7 @@ def compute_cut_aware_post_cfg(
         # creamy highlight roll-off + wind-swept hog-bristle / palette-knife cloud impasto)
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.04, 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.56)
+        overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.018)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_rolling_sky_sculpt"] = max(float(base_cfg.impasto_rolling_sky_sculpt), 0.90)
     elif shot_id == "05-03b" or smode == "f3b_hat_hold":
@@ -161,6 +163,7 @@ def compute_cut_aware_post_cfg(
         # Round 11: Volumetric impasto cloud plume + refined backlit finger-silhouette rim & warm sky glow
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.56)
+        overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.018)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_backlit_plume_sculpt"] = max(float(base_cfg.impasto_backlit_plume_sculpt), 0.92)
     elif shot_id.startswith("05-05") or shot_grp == "F5":
@@ -186,6 +189,7 @@ def compute_cut_aware_post_cfg(
         overrides["twilight_bridge_progress"] = max(float(base_cfg.twilight_bridge_progress), bridge_p)
         overrides["tonal_cohesion_strength"] = float(np.clip(base_cfg.tonal_cohesion_strength * (1.00 + 0.06 * u_twilight), 0.0, 0.30))
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * (1.04 + 0.10 * u_twilight), 0.0, 0.35))
+        overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.019)
         if "halation_strength" not in overrides:
             overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * (1.06 + 0.08 * math.sin(math.pi * u_twilight)), 0.0, 0.35))
     elif shot_id.startswith("05-06") or shot_grp == "F6":
@@ -193,6 +197,7 @@ def compute_cut_aware_post_cfg(
         # + Round 12 feathered gouache droplet/petal edges, trailing ink blooms & nocturnal cloud-veil depth
         overrides["twilight_bridge_progress"] = max(float(base_cfg.twilight_bridge_progress), 0.98)
         overrides["tonal_cohesion_strength"] = float(np.clip(base_cfg.tonal_cohesion_strength * 1.05, 0.0, 0.30))
+        overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.020)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_white_night_particle_sculpt"] = max(float(base_cfg.impasto_white_night_particle_sculpt), 0.92)
 

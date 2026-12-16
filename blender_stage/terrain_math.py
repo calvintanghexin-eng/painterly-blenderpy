@@ -1764,6 +1764,7 @@ def sculpted_horizon_cumulus_bank_geometry(
     uvs = []
     rim_weights = []
     under_weights = []
+    horizon_fade_weights = []
     grid = []
 
     for vi, phi in enumerate(vs):
@@ -1802,7 +1803,10 @@ def sculpted_horizon_cumulus_bank_geometry(
             wz = cz + lz + nz * facet
 
             ndotl = nx * sun_v[0] + ny * sun_v[1] + nz * sun_v[2]
-            rim_w = float(np.clip((ndotl - 0.12) / 0.88, 0.0, 1.0) * np.clip(0.32 + 0.68 * v_frac, 0.0, 1.0))
+            # Round 16: Smooth horizon-skirt falloff clamps stray bright underside flecks near horizon base
+            hf_raw = float(np.clip((v_frac - 0.08) / 0.42, 0.0, 1.0))
+            hf_w = hf_raw * hf_raw * (3.0 - 2.0 * hf_raw)
+            rim_w = float(np.clip((ndotl - 0.12) / 0.88, 0.0, 1.0) * np.clip(0.32 + 0.68 * v_frac, 0.0, 1.0) * (0.25 + 0.75 * hf_w))
             under_w = float(np.clip((0.20 - ndotl) / 0.95, 0.0, 1.0) * np.clip(1.18 - 0.88 * v_frac, 0.12, 1.0))
 
             row.append(len(verts))
@@ -1810,6 +1814,7 @@ def sculpted_horizon_cumulus_bank_geometry(
             uvs.append((u_frac, v_frac))
             rim_weights.append(rim_w)
             under_weights.append(under_w)
+            horizon_fade_weights.append(hf_w)
         grid.append(row)
 
     faces = []
@@ -1824,6 +1829,7 @@ def sculpted_horizon_cumulus_bank_geometry(
         "uv": np.asarray(uvs, dtype=np.float32),
         "rim_glow_weight": np.asarray(rim_weights, dtype=np.float32),
         "underbelly_weight": np.asarray(under_weights, dtype=np.float32),
+        "horizon_fade_weight": np.asarray(horizon_fade_weights, dtype=np.float32),
         "pigments": {
             "rim_gold_cream": np.array([0.954, 0.918, 0.772], dtype=np.float32),
             "crown_cream": np.array([0.938, 0.912, 0.822], dtype=np.float32),
@@ -2143,6 +2149,60 @@ def compute_twilight_backlit_grass_and_petal_glow(
             "petal_ivory_glow": np.array([0.935, 0.885, 0.745], dtype=np.float32),
             "petal_amber_halo": np.array([0.855, 0.745, 0.515], dtype=np.float32),
         },
+    }
+
+
+def compute_sky_gradient_deband_profile(
+    horizon_rgb,
+    zenith_rgb,
+    n_stops=64,
+    dither_strength=0.014,
+    frame_idx=0,
+    hold_cadence=2,
+    seed=16020,
+):
+    """Round 16 pure-NumPy smooth multi-stop sky gradient & spatially/temporally locked
+    cold-press paper-tooth atmospheric dither profile mirroring `build_world.setup_world_sky()`.
+
+    Returns a dict with:
+      - `elev`: (n_stops,) float32 elevation coordinate in [0, 1]
+      - `smooth_rgb`: (n_stops, 3) float32 smooth 4-stop Hermite sky curve
+      - `dithered_rgb`: (n_stops, 3) float32 palette-safe dithered curve (zero-mean, locked on-2s)
+      - `dither_offset`: (n_stops,) float32 zero-mean paper-tooth offset locked by `frame_idx // hold_cadence`.
+    """
+    n = max(8, int(n_stops))
+    c_hor = np.asarray(horizon_rgb, dtype=np.float32)
+    c_zen = np.asarray(zenith_rgb, dtype=np.float32)
+    c_low_mid = np.clip(0.68 * c_hor + 0.32 * c_zen, 0.032, 0.962)
+    c_hi_mid = np.clip(0.28 * c_hor + 0.72 * c_zen, 0.032, 0.962)
+
+    elev = np.linspace(0.0, 1.0, n, dtype=np.float32)
+    t = np.power(np.clip(elev / 0.85, 0.0, 1.0), 0.72).astype(np.float32)
+
+    # Smooth cubic Bezier / 4-stop B-spline-like interpolation across (hor, low_mid, hi_mid, zen)
+    om = 1.0 - t
+    smooth_rgb = (
+        (om ** 3)[:, None] * c_hor[None, :]
+        + (3.0 * (om ** 2) * t)[:, None] * c_low_mid[None, :]
+        + (3.0 * om * (t ** 2))[:, None] * c_hi_mid[None, :]
+        + (t ** 3)[:, None] * c_zen[None, :]
+    ).astype(np.float32)
+
+    state = 0 if int(hold_cadence) <= 0 else (int(frame_idx) // int(hold_cadence))
+    rng = np.random.default_rng((int(seed) + state * 9973) & 0xFFFFFFFF)
+    raw = rng.normal(0.0, 1.0, n).astype(np.float32)
+    raw = raw - float(raw.mean())
+    std = float(raw.std())
+    if std > 1e-6:
+        raw = np.clip(raw / (2.5 * std), -1.0, 1.0)
+    dither_offset = (raw * float(np.clip(dither_strength, 0.0, 0.05))).astype(np.float32)
+    dithered_rgb = np.clip(smooth_rgb + dither_offset[:, None], 0.032, 0.962).astype(np.float32)
+
+    return {
+        "elev": elev,
+        "smooth_rgb": np.clip(smooth_rgb, 0.032, 0.962).astype(np.float32),
+        "dithered_rgb": dithered_rgb,
+        "dither_offset": dither_offset,
     }
 
 

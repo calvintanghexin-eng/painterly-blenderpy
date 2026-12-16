@@ -612,16 +612,47 @@ def setup_world_sky(sky_id=1):
     pw = nt.nodes.new("ShaderNodeMath"); pw.operation = 'POWER'
     pw.inputs[1].default_value = 0.72
 
-    mix = nt.nodes.new("ShaderNodeMix")
-    mix.data_type = 'RGBA'
-    mix.inputs["A"].default_value = _srgb_to_lin(sky["horizon"])
-    mix.inputs["B"].default_value = _srgb_to_lin(sky["zenith"])
+    # Round 16: Spatially locked fine cold-press paper-tooth atmospheric dithering to eliminate 3D sky banding
+    tooth_noise = nt.nodes.new("ShaderNodeTexNoise")
+    tooth_noise.inputs["Scale"].default_value = 48.0
+    tooth_noise.inputs["Detail"].default_value = 6.0
+    tooth_noise.inputs["Roughness"].default_value = 0.62
+
+    tooth_sub = nt.nodes.new("ShaderNodeMath"); tooth_sub.operation = 'SUBTRACT'
+    tooth_sub.inputs[1].default_value = 0.5
+    tooth_mul = nt.nodes.new("ShaderNodeMath"); tooth_mul.operation = 'MULTIPLY'
+    tooth_mul.inputs[1].default_value = 0.022
+    fac_dither = nt.nodes.new("ShaderNodeMath"); fac_dither.operation = 'ADD'
+    fac_dither.use_clamp = True
+
+    # Smooth 4-stop B_SPLINE tonal gradient (horizon -> lower-mid sky -> upper-mid sky -> zenith)
+    c_hor = np.asarray(sky["horizon"], dtype=np.float32)
+    c_zen = np.asarray(sky["zenith"], dtype=np.float32)
+    c_low_mid = np.clip(0.68 * c_hor + 0.32 * c_zen, 0.032, 0.962)
+    c_hi_mid = np.clip(0.28 * c_hor + 0.72 * c_zen, 0.032, 0.962)
+
+    sky_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    sky_ramp.color_ramp.interpolation = 'B_SPLINE'
+    el = sky_ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(c_hor)
+    el[1].position = 1.0
+    el[1].color = _srgb_to_lin(c_zen)
+    el_m1 = sky_ramp.color_ramp.elements.new(0.32)
+    el_m1.color = _srgb_to_lin(c_low_mid)
+    el_m2 = sky_ramp.color_ramp.elements.new(0.68)
+    el_m2.color = _srgb_to_lin(c_hi_mid)
 
     nt.links.new(tex_coord.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(tex_coord.outputs["Generated"], tooth_noise.inputs["Vector"])
     nt.links.new(sep.outputs["Z"], map_r.inputs["Value"])
     nt.links.new(map_r.outputs["Result"], pw.inputs[0])
-    nt.links.new(pw.outputs["Value"], mix.inputs["Factor"])
-    nt.links.new(mix.outputs["Result"], bg.inputs["Color"])
+    nt.links.new(tooth_noise.outputs["Fac"], tooth_sub.inputs[0])
+    nt.links.new(tooth_sub.outputs["Value"], tooth_mul.inputs[0])
+    nt.links.new(pw.outputs["Value"], fac_dither.inputs[0])
+    nt.links.new(tooth_mul.outputs["Value"], fac_dither.inputs[1])
+    nt.links.new(fac_dither.outputs["Value"], sky_ramp.inputs["Fac"])
+    nt.links.new(sky_ramp.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
 
@@ -1633,9 +1664,30 @@ def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
     el_m2.color = _srgb_to_lin(pig["warm_mid_ochre"])
     nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
 
+    # Round 16: Smooth horizon-band Z-falloff so lower cloud skirts blend softly into the horizon sky
+    # without stray bright flecks while preserving crisp warm golden-ivory sunlit crowns above!
+    dot_z = nt.nodes.new("ShaderNodeVectorMath")
+    dot_z.operation = 'DOT_PRODUCT'
+    dot_z.inputs[1].default_value = (0.0, 0.0, 1.0)
+    nt.links.new(geom.outputs["Position"], dot_z.inputs[0])
+    hor_fade = nt.nodes.new("ShaderNodeMapRange")
+    hor_fade.clamp = True
+    hor_fade.inputs["From Min"].default_value = 42.0
+    hor_fade.inputs["From Max"].default_value = 60.0
+    hor_fade.inputs["To Min"].default_value = 0.35
+    hor_fade.inputs["To Max"].default_value = 1.0
+    nt.links.new(dot_z.outputs["Value"], hor_fade.inputs["Value"])
+
+    mix_hor = nt.nodes.new("ShaderNodeMix")
+    mix_hor.data_type = 'RGBA'
+    c_hor_sky = np.asarray(sky.get("horizon", np.array([0.74, 0.83, 0.92], dtype=np.float32)), dtype=np.float32)
+    mix_hor.inputs["A"].default_value = _srgb_to_lin(c_hor_sky)
+    nt.links.new(hor_fade.outputs["Result"], mix_hor.inputs["Factor"])
+    nt.links.new(ramp.outputs["Color"], mix_hor.inputs["B"])
+
     emit = nt.nodes.new("ShaderNodeEmission")
     emit.inputs["Strength"].default_value = 1.0
-    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(mix_hor.outputs["Result"], emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
     # 4 horizon cumulus banks framing 05-01 opening sky-to-meadow skim & 05-03a portrait horizon

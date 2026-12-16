@@ -1598,19 +1598,40 @@ def sculpt_daylight_horizon_cumulus(
         horizon_y[has_meadow] = np.minimum(horizon_y[has_meadow], np.maximum(0, first_grass - int(round(4 * s))))
     above_horizon = yy_idx < horizon_y[None, :]
 
-    # Isolate cumulus clouds in the upper sky (bright cream bodies + cool periwinkle undersides)
+    # Round 16: Tighter cumulus cloud-mask gating + smooth density & horizon-band highlight clamping.
+    # Clear pale-blue horizon sky in real 05-03a footage has luma up to ~0.82 and sat down to ~0.165
+    # with (b - r) >= 0.145, whereas real sunlit cumulus clouds have (b - r) < 0.125 and higher cohesive
+    # spatial density. Gating on (b - r) < 0.125 + Gaussian density opening eliminates stray bright
+    # horizontal flecks in clear blue horizon sky without dulling sunlit cloud crowns or touching the meadow.
     is_not_grass = (b_ch >= g_ch * 0.86) | (luma > 0.80)
-    cloud_lit = above_horizon & (luma > 0.77) & (sat < 0.24) & is_not_grass
+    cloud_lit_raw = above_horizon & (luma > 0.79) & (sat < 0.21) & ((b_ch - r_ch) < 0.125) & is_not_grass
+    lit_density = _gauss_f32(cloud_lit_raw.astype(np.float32), sigma=max(1.8, 3.2 * s))
+    cloud_lit = cloud_lit_raw & (lit_density > 0.34)
+
+    # Smooth horizon-band fade: gently clamps stray highlights near the meadow horizon unless
+    # solidly inside a cohesive volumetric cloud deck, keeping clear horizon sky velvety clean.
+    dist_above_hor = (horizon_y[None, :] - yy_idx).astype(np.float32)
+    hor_band_fade = np.clip((dist_above_hor - 4.0 * s) / max(24.0 * s, 1.0), 0.0, 1.0)
+    hor_band_fade = hor_band_fade * hor_band_fade * (3.0 - 2.0 * hor_band_fade)
+    cloud_deck_w = np.clip((lit_density - 0.22) / 0.44, 0.0, 1.0)
+    cloud_deck_w = cloud_deck_w * cloud_deck_w * (3.0 - 2.0 * cloud_deck_w)
+    horizon_highlight_gate = np.maximum(
+        hor_band_fade * cloud_deck_w,
+        np.clip((lit_density - 0.50) / 0.35, 0.0, 1.0) * 0.92,
+    )
+
     cloud_shd = above_horizon & (luma > 0.48) & (luma <= 0.79) & (b_ch > r_ch + 0.045) & (sat > 0.12) & (sat < 0.44) & is_not_grass
-    # Only include cloud_shd pixels that are near cloud_lit (avoids touching open blue sky!)
-    lit_dil = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(2.5, 6.5 * s))
-    cloud_shd = cloud_shd & (lit_dil > 0.08)
+    # Only include cloud_shd pixels tightly coupled to cohesive cloud_lit bodies (never clear blue horizon sky!)
+    lit_dil = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(2.2, 5.5 * s))
+    cloud_shd = cloud_shd & (lit_dil > 0.14) & (hor_band_fade > 0.22)
     cloud_any = cloud_lit | cloud_shd
     if int(cloud_lit.sum()) < max(80, int(0.0025 * H * W)):
         return canvas, height_buf
 
-    # Smooth cloud envelope gradient to separate upper-left sunlit crowns from lower-right volumetric underbellies
-    lit_f = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(1.4, 2.6 * s))
+    # Smooth multi-octave billow envelope gradient separating upper-left sunlit crowns from volumetric underbellies
+    lit_f_fine = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(1.4, 2.6 * s))
+    lit_f_broad = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(3.2, 6.4 * s))
+    lit_f = 0.62 * lit_f_fine + 0.38 * lit_f_broad
     gx, gy = _sobel_xy(lit_f)
     grad_c = np.sqrt(gx * gx + gy * gy + 1e-8)
     # Sun comes from upper-left (-0.72, -0.69): sunward edges have positive inward gradient along (+0.72, +0.69)
@@ -1632,13 +1653,16 @@ def sculpt_daylight_horizon_cumulus(
     base_ang = math.radians(-11.0)
 
     # 1) Volumetric cool slate-periwinkle underbelly brushwork along lower/anti-sun cloud bellies
-    under_cand = cloud_any & ((sun_dot < -0.18) | cloud_shd) & (grad_c > 0.025)
+    under_cand = cloud_any & ((sun_dot < -0.18) | cloud_shd) & (grad_c > 0.025) & (lit_dil > 0.14)
     uy, ux = np.where(under_cand)
     if len(uy) >= 12:
         n_und = min(64, max(18, len(uy) // max(1, int(round(36.0 * s)))))
         pick_u = rng.choice(len(uy), size=n_und, replace=False) if len(uy) > n_und else np.arange(len(uy))
         for idx_u, pi in enumerate(pick_u):
             py_u, px_u = int(uy[pi]), int(ux[pi])
+            gate_u = float(hor_band_fade[py_u, px_u])
+            if gate_u < 0.20:
+                continue
             ang_u = base_ang + float(rng.uniform(-0.18, 0.18))
             b_a, b_h, b_v = brushes[(idx_u * 2) % len(brushes)]
             base_c = ref_img[py_u, px_u]
@@ -1650,8 +1674,8 @@ def sculpt_daylight_horizon_cumulus(
                 float(rng.uniform(22.0, 40.0)) * s,
                 float(rng.uniform(6.5, 12.5)) * s,
                 ang_u, c0_u, c1_u,
-                float(rng.uniform(0.56, 0.74)) * strength,
-                0.96 * strength,
+                float(rng.uniform(0.56, 0.74)) * strength * (0.45 + 0.55 * gate_u),
+                0.96 * strength * (0.50 + 0.50 * gate_u),
                 b_a, b_h, b_v, edge_tol=0.22, tooth_strength=0.34,
             )
 
@@ -1668,6 +1692,9 @@ def sculpt_daylight_horizon_cumulus(
     for idx_k, (yy_k, xx_k) in enumerate(zip(fy, fx)):
         is_lit_k = bool(cloud_lit[yy_k, xx_k])
         sd_k = float(sun_dot[yy_k, xx_k])
+        gate_k = float(horizon_highlight_gate[yy_k, xx_k]) if is_lit_k else float(hor_band_fade[yy_k, xx_k])
+        if gate_k < 0.18:
+            continue
         ang_k = base_ang + float(rng.uniform(-0.24, 0.24))
         b_a, b_h, b_v = brushes[(idx_k * 3 + 1) % len(brushes)]
         base_c = ref_img[yy_k, xx_k]
@@ -1681,13 +1708,13 @@ def sculpt_daylight_horizon_cumulus(
             else:
                 c0 = (base_c * 0.52 + c_crown * 0.48).astype(np.float32)
                 c1 = (base_c * 0.58 + c_rim * 0.42).astype(np.float32)
-            h_m = 1.08 * strength
-            alp_k = 0.56 * strength
+            h_m = 1.08 * strength * (0.45 + 0.55 * gate_k)
+            alp_k = 0.56 * strength * (0.38 + 0.62 * gate_k)
         else:
             c0 = (base_c * 0.50 + c_peri * 0.50).astype(np.float32)
             c1 = (base_c * 0.54 + c_indigo * 0.46).astype(np.float32)
-            h_m = 0.88 * strength
-            alp_k = 0.54 * strength
+            h_m = 0.88 * strength * (0.45 + 0.55 * gate_k)
+            alp_k = 0.54 * strength * (0.40 + 0.60 * gate_k)
         _stamp_impasto_dab(
             out, h_out, ref_img, tooth_buf,
             float(xx_k) + float(rng.uniform(-2.5, 2.5)) * s,
@@ -1700,24 +1727,29 @@ def sculpt_daylight_horizon_cumulus(
         )
 
     # 3) Crisp warm-cream / golden-ivory palette-knife rim catchlights on upper-left sunlit crowns
-    rim_cand = cloud_lit & (grad_c > 0.040) & (sun_dot > 0.10)
+    rim_cand = cloud_lit & (lit_density > 0.38) & (grad_c > 0.042) & (sun_dot > 0.12) & (horizon_highlight_gate > 0.25)
     ry, rx = np.where(rim_cand)
     if len(ry) >= 12:
         n_rim = min(72, max(20, len(ry) // max(1, int(round(30.0 * s)))))
         pick_r = rng.choice(len(ry), size=n_rim, replace=False) if len(ry) > n_rim else np.arange(len(ry))
         for idx_i, pi in enumerate(pick_r):
-            px_i = float(rx[pi])
-            py_i = float(ry[pi])
+            py_ri, px_ri = int(ry[pi]), int(rx[pi])
+            gate_r = float(horizon_highlight_gate[py_ri, px_ri])
+            px_i = float(px_ri)
+            py_i = float(py_ri)
             ang_i = base_ang + float(rng.uniform(-0.20, 0.20))
             b_a, b_h, b_v = brushes[idx_i % len(brushes)]
+            base_r = ref_img[py_ri, px_ri]
+            c_rim_eff = (base_r * 0.20 + c_rim * 0.80).astype(np.float32)
+            c_crown_eff = (base_r * 0.22 + c_crown * 0.78).astype(np.float32)
             _stamp_impasto_dab(
                 out, h_out, ref_img, tooth_buf,
                 px_i, py_i,
                 float(rng.uniform(16.0, 30.0)) * s,
                 float(rng.uniform(4.8, 9.6)) * s,
-                ang_i, c_rim, c_crown,
-                float(rng.uniform(0.62, 0.82)) * strength,
-                1.30 * strength,
+                ang_i, c_rim_eff, c_crown_eff,
+                float(rng.uniform(0.60, 0.80)) * strength * (0.40 + 0.60 * gate_r),
+                1.26 * strength * (0.45 + 0.55 * gate_r),
                 b_a, b_h, b_v, edge_tol=0.22, tooth_strength=0.34,
             )
 

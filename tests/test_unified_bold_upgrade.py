@@ -3098,6 +3098,267 @@ def test_round15_3d_twilight_grass_and_petal_glow_helpers():
                 sys.modules[k] = v
 
 
+def test_round16_05_03a_horizon_sky_fleck_elimination():
+    """Verify Round 16 eliminates sparse bright warm-white flecks in the pale-blue horizon sky
+    of real-footage `05-03a` (`sculpt_daylight_horizon_cumulus`) while keeping sunlit cumulus crowns
+    sculptural, leaving the meadow untouched, locking bit-exact on-2s, and producing 0 forbidden colors.
+    """
+    import impasto_engine as imp_eng
+
+    H, W = 270, 480
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / float(W), yy / float(H)
+
+    # Upper clear cobalt sky -> pale-blue horizon sky matching real-footage 05-03a stats
+    # (horizon clear sky has luma ~0.78..0.81, sat ~0.19, b - r ~0.175!)
+    sky_t = np.clip(v / 0.36, 0.0, 1.0)
+    img[..., 0] = 0.44 + 0.25 * sky_t
+    img[..., 1] = 0.61 + 0.18 * sky_t
+    img[..., 2] = 0.80 + 0.07 * sky_t
+
+    # Real sunlit cumulus cloud on the right (bright cream, b - r ~ 0.03)
+    cloud_m = (((u - 0.78) / 0.16) ** 2 + ((v - 0.12) / 0.065) ** 2) < 1.0
+    img[cloud_m] = np.array([0.89, 0.90, 0.92], dtype=np.float32)
+
+    # Green meadow below v = 0.36
+    meadow_m = v >= 0.36
+    img[meadow_m] = np.array([0.46, 0.59, 0.24], dtype=np.float32)
+
+    tooth = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out0, h0 = imp_eng.sculpt_daylight_horizon_cumulus(
+        img.copy(), np.zeros((H, W), dtype=np.float32), img, tooth, brushes,
+        strength=0.92, seed=16010, frame_idx=140,
+    )
+    out1, h1 = imp_eng.sculpt_daylight_horizon_cumulus(
+        img.copy(), np.zeros((H, W), dtype=np.float32), img, tooth, brushes,
+        strength=0.92, seed=16010, frame_idx=141,
+    )
+
+    # 1) Bit-exact on-2s cadence lock & 0 forbidden colors
+    assert np.array_equal(out0, out1)
+    assert np.array_equal(h0, h1)
+    assert pal.check_forbidden_colors(out0)["ok"] is True
+
+    # 2) Clear pale-blue horizon sky band (between clouds, right above meadow) must stay completely clean (zero flecks!)
+    hor_clear = (v >= 0.22) & (v <= 0.34) & (u >= 0.15) & (u <= 0.58)
+    max_fleck_delta = float(np.max(np.abs(out0[hor_clear] - img[hor_clear])))
+    assert max_fleck_delta < 1e-4, f"Clear pale-blue horizon sky should have zero stray flecks, got max delta={max_fleck_delta:.5f}"
+
+    # 3) Sunlit cumulus cloud still receives rich volumetric impasto relief & color modeling
+    assert float(h0[cloud_m].max()) > 0.30, "Real cumulus cloud must retain sculptural impasto height relief"
+    assert float(np.mean(np.abs(out0[cloud_m] - img[cloud_m]))) > 0.015
+
+    # 4) Meadow below horizon stays 100% untouched
+    assert np.allclose(out0[meadow_m], img[meadow_m], atol=1e-6)
+
+
+def test_round16_cross_cut_sky_gradient_debanding_and_paper_tooth_dither():
+    """Verify Round 16 `apply_sky_gradient_debanding_and_dither()` & `apply_painterly_post()`
+    dissolve subtle 8-bit sky-gradient banding across daylight, twilight, and white-night cuts
+    with strictly on-2s locked cold-press paper-tooth dithering, zero shimmer/boil, preserved
+    exact freeze (`hold_cadence=0`), monotonic exposure (`day > twilight > white-night`), and 0 forbidden colors.
+    """
+    H, W = 180, 320
+    yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+
+    # Build stepped 8-bit sky gradients (simulating subtle banding) for daylight, twilight, and white-night
+    def _make_banded_sky(c_top, c_bot):
+        grad = (1.0 - yy)[..., None] * np.array(c_top, dtype=np.float32) + yy[..., None] * np.array(c_bot, dtype=np.float32)
+        # Quantize coarsely into 16 discrete bands to verify de-banding + paper-tooth dithering
+        banded = np.round(grad * 32.0) / 32.0
+        return np.broadcast_to(banded, (H, W, 3)).astype(np.float32).copy()
+
+    sky_day = _make_banded_sky([0.42, 0.62, 0.86], [0.72, 0.82, 0.90])
+    sky_twi = _make_banded_sky([0.22, 0.28, 0.48], [0.78, 0.62, 0.36])
+    sky_wn = _make_banded_sky([0.09, 0.16, 0.36], [0.18, 0.28, 0.54])
+
+    cfg = ppost.PainterlyPostParams(paper_hold_cadence=2, sky_deband_dither_strength=0.018)
+    mean_lumas = []
+    for mode, sky_img in (("daylight", sky_day), ("dusk_twilight", sky_twi), ("white_night", sky_wn)):
+        out0 = ppost.apply_sky_gradient_debanding_and_dither(sky_img, cfg, frame_idx=20, scene_lighting_mode=mode)
+        out1 = ppost.apply_sky_gradient_debanding_and_dither(sky_img, cfg, frame_idx=21, scene_lighting_mode=mode)
+        # Bit-exact on-2s lock
+        assert np.array_equal(out0, out1), f"{mode} sky de-band dither must lock bit-exact on-2s!"
+        # Mean luma preserved tightly (zero exposure shift!)
+        l_in = float(np.mean(0.2126 * sky_img[..., 0] + 0.7152 * sky_img[..., 1] + 0.0722 * sky_img[..., 2]))
+        l_out = float(np.mean(0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]))
+        assert abs(l_out - l_in) < 0.004, f"{mode} mean luma drifted: {l_in:.5f} -> {l_out:.5f}"
+        # Fine paper-tooth dithering adds subtle spatial micro-grain breaking flat horizontal bands
+        row_std_in = float(np.mean(np.std(sky_img, axis=1)))
+        row_std_out = float(np.mean(np.std(out0, axis=1)))
+        assert row_std_out > row_std_in + 0.0015, f"{mode} expected paper-tooth atmospheric dithering, got {row_std_out:.5f}"
+        assert pal.check_forbidden_colors(np.clip(out0, 0.032, 0.962))["ok"] is True
+        mean_lumas.append(l_out)
+
+    # Monotonic cross-cut exposure: day > twilight > white-night
+    assert mean_lumas[0] > mean_lumas[1] > mean_lumas[2], f"Expected monotonic day>twi>wn, got {mean_lumas}"
+
+    # Static hold_cadence=0 preserves exact freeze across arbitrary frame indices (e.g. 05-06e freeze)
+    cfg_freeze = ppost.PainterlyPostParams(paper_hold_cadence=0, sky_deband_dither_strength=0.020)
+    f_a = ppost.apply_sky_gradient_debanding_and_dither(sky_wn, cfg_freeze, frame_idx=620, scene_lighting_mode="white_night")
+    f_b = ppost.apply_sky_gradient_debanding_and_dither(sky_wn, cfg_freeze, frame_idx=639, scene_lighting_mode="white_night")
+    assert np.array_equal(f_a, f_b), "Static hold_cadence=0 must preserve exact 05-06e freeze!"
+
+
+def test_round16_3d_horizon_cumulus_falloff_and_world_sky_debanding():
+    """Verify Round 16 3D `blender_stage/` horizon-cumulus falloff & multi-stop paper-tooth world sky
+    de-banding helpers via pure-NumPy + mock-`bpy`:
+      - `terrain_math.sculpted_horizon_cumulus_bank_geometry()` (`horizon_fade_weight`)
+      - `terrain_math.compute_sky_gradient_deband_profile()` (multi-stop curve + on-2s locked dither)
+      - `build_world.setup_world_sky()` (4-stop `B_SPLINE` `ShaderNodeValToRGB` + `ShaderNodeTexNoise`)
+      - `build_world.build_horizon_cumulus_banks()` (horizon-band Z-falloff on `Mat_Horizon_CumulusBank`)
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1) Pure-NumPy horizon_fade_weight on sculpted_horizon_cumulus_bank_geometry
+    geo = tm.sculpted_horizon_cumulus_bank_geometry(seed=16010)
+    assert "horizon_fade_weight" in geo
+    hf = geo["horizon_fade_weight"]
+    uv_v = geo["uv"][:, 1]
+    assert hf.shape == (len(geo["verts"]),)
+    assert float(hf[uv_v < 0.10].max()) < 0.05, "Lower horizon skirt must fade smoothly near 0"
+    assert float(hf[uv_v > 0.60].min()) > 0.95, "Upper sunlit cloud crown must retain full weight"
+
+    # 2) Pure-NumPy multi-stop sky gradient & on-2s locked paper-tooth dither across daylight/twilight/white-night
+    for sky_id in (1, 3, 5):
+        sky = pal.get_sky(sky_id)
+        p0 = tm.compute_sky_gradient_deband_profile(sky["horizon"], sky["zenith"], n_stops=64, frame_idx=12, hold_cadence=2)
+        p1 = tm.compute_sky_gradient_deband_profile(sky["horizon"], sky["zenith"], n_stops=64, frame_idx=13, hold_cadence=2)
+        assert np.array_equal(p0["dithered_rgb"], p1["dithered_rgb"]), "3D sky dither profile must lock on-2s"
+        assert abs(float(p0["dither_offset"].mean())) < 1e-4
+        patch = np.broadcast_to(p0["dithered_rgb"][:, None, :], (64, 8, 3)).copy()
+        assert pal.check_forbidden_colors(patch)["ok"] is True
+
+    # 3) Mock-bpy verification of build_world.setup_world_sky & build_horizon_cumulus_banks
+    class _Sock:
+        def __init__(self):
+            self.default_value = None
+
+    class _RampElem:
+        def __init__(self, pos):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _RampElems(list):
+        def new(self, pos):
+            e = _RampElem(pos)
+            self.append(e)
+            return e
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = "LINEAR"
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.use_clamp = False
+            self.clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (
+                0, 1, 2, "Value", "Vector", "Fac", "Factor", "Color", "Surface",
+                "From Min", "From Max", "To Min", "To Max", "Scale",
+                "Detail", "Roughness", "Strength", "A", "B", "Blend",
+            )}
+            self.outputs = {k: _Sock() for k in (
+                "Value", "Vector", "Result", "Fac", "Color", "Normal",
+                "Position", "Emission", "Generated", "Background", "X", "Y", "Z",
+            )}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(new=lambda a, b: self._links.append((a, b)))
+
+    class _WorldOrMat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v)
+            self.faces_data = list(f)
+
+        def update(self):
+            pass
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name
+            self.data = data
+            self.pass_index = 0
+
+    scene = types.SimpleNamespace(world=None)
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        worlds=types.SimpleNamespace(new=_WorldOrMat),
+        materials=types.SimpleNamespace(new=_WorldOrMat),
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        scene=scene,
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: None)),
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        bw.setup_world_sky(sky_id=1)
+        w_nodes = scene.world.node_tree._nodes
+        w_types = {n.ntype for n in w_nodes}
+        assert {"ShaderNodeTexNoise", "ShaderNodeValToRGB", "ShaderNodeBackground"}.issubset(w_types)
+        ramp_nodes = [n for n in w_nodes if n.ntype == "ShaderNodeValToRGB"]
+        assert ramp_nodes[0].color_ramp.interpolation == "B_SPLINE"
+        assert len(ramp_nodes[0].color_ramp.elements) == 4
+
+        _, mat_hc = bw.build_horizon_cumulus_banks(pal.get_sky(1), n_banks=2, seed=16010)
+        hc_nodes = mat_hc.node_tree._nodes
+        hc_types = {n.ntype for n in hc_nodes}
+        assert {"ShaderNodeVectorMath", "ShaderNodeMapRange", "ShaderNodeMix", "ShaderNodeValToRGB"}.issubset(hc_types)
+        assert any(
+            n.ntype == "ShaderNodeVectorMath" and n.operation == "DOT_PRODUCT" and n.inputs[1].default_value == (0.0, 0.0, 1.0)
+            for n in hc_nodes
+        )
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

@@ -99,6 +99,9 @@ class PainterlyPostParams:
     # 3d. Round 8: Twilight-to-white-night emotional atmospheric color-temperature bridge (0.0 = off, (0..1] = progress)
     twilight_bridge_progress: float = 0.0
 
+    # 3e. Round 16: Cross-cut sky-gradient de-banding & temporally locked paper-tooth atmospheric dithering
+    sky_deband_dither_strength: float = 0.016
+
     # 4. Palette & gamut safety
     min_value: float = 0.032
     max_value: float = 0.962
@@ -883,6 +886,93 @@ def apply_pigment_edge_richness(
     return out
 
 
+def apply_sky_gradient_debanding_and_dither(
+    img_f32: np.ndarray,
+    params: PainterlyPostParams,
+    frame_idx: int = 0,
+    scene_lighting_mode: str = "daylight",
+) -> np.ndarray:
+    """Round 16: Eliminate subtle 8-bit sky-gradient banding & enrich paper-tooth atmospheric dithering.
+
+    Operates strictly in smooth, low-gradient atmospheric sky washes across daylight, twilight,
+    and white-night cuts:
+      1. Smooth multi-stop tonal micro-smoothing dissolves subtle 8-bit contour steps without
+         softening clouds, petals, ink drops, silhouettes, or grass edges (strictly residual-gated).
+      2. Fine, zero-mean, temporally locked cold-press paper-tooth atmospheric dithering (honoring
+         `paper_hold_cadence`, e.g. bit-exact on-2s lock when `paper_hold_cadence=2` or static lock
+         when `0`) breaks up quantization bands across daylight, dusk/twilight, and white-night skies
+         with zero shimmer/boil while preserving mean exposure, shadow anchoring, and edge coherence.
+    """
+    strength = float(np.clip(params.sky_deband_dither_strength, 0.0, 0.08))
+    if strength <= 1e-6:
+        return img_f32
+
+    H, W, _ = img_f32.shape
+    r, g, b = img_f32[..., 0], img_f32[..., 1], img_f32[..., 2]
+    luma, sat = _compute_luma_and_sat(img_f32)
+    grad_mag = _sobel_grad_mag(luma)
+
+    # Smooth low-gradient atmospheric wash gate (zero effect on crisp brush/character/grass edges!)
+    flat_gate = np.clip(1.0 - grad_mag / 0.024, 0.0, 1.0)
+    flat_gate = flat_gate * flat_gate * (3.0 - 2.0 * flat_gate)
+
+    is_night = scene_lighting_mode == "white_night"
+    is_twilight = scene_lighting_mode in ("dusk_twilight", "golden_afternoon")
+    if is_night:
+        # Smooth ultramarine/indigo night sky washes (protects dark ink silhouettes & bright petals/drops)
+        sky_gate = (
+            np.clip((b - r - 0.04) / 0.12, 0.0, 1.0)
+            * np.clip((luma - 0.06) / 0.14, 0.0, 1.0)
+            * np.clip((0.62 - luma) / 0.24, 0.0, 1.0)
+        )
+        chroma_bias = np.array([0.86, 0.96, 1.14], dtype=np.float32)
+    elif is_twilight:
+        # Smooth amber-horizon to cool-slate twilight sky washes (protects dark backlit grass)
+        sky_gate = (
+            np.clip((luma - 0.16) / 0.22, 0.0, 1.0)
+            * np.clip((0.92 - luma) / 0.18, 0.25, 1.0)
+            * np.clip(1.0 - np.clip((g - np.maximum(r, b) - 0.03) / 0.10, 0.0, 1.0), 0.0, 1.0)
+        )
+        chroma_bias = np.array([1.06, 1.00, 0.94], dtype=np.float32)
+    else:
+        # Smooth daylight blue/horizon sky washes (strictly excludes green meadow grass!)
+        not_grass = np.clip((b - g * 0.88 + 0.04) / 0.12, 0.0, 1.0)
+        sky_gate = not_grass * np.clip((luma - 0.42) / 0.24, 0.0, 1.0)
+        chroma_bias = np.array([0.96, 1.00, 1.06], dtype=np.float32)
+
+    eff_mask = (flat_gate * sky_gate).astype(np.float32)
+    if float(eff_mask.max()) < 1e-4:
+        return img_f32
+
+    # 1) Residual-gated smooth multi-stop tonal de-banding (dissolves faint 1-3 LSB gradient steps only)
+    sigma_db = max(1.6, 0.0040 * float(H))
+    blurred = gaussian_blur_f32(img_f32, sigma=sigma_db)
+    diff = blurred - img_f32
+    max_abs_diff = np.max(np.abs(diff), axis=2)
+    # Only smooth tiny quantization steps (< 0.022); real cloud edges & details stay 100% crisp!
+    step_gate = np.clip(1.0 - max_abs_diff / 0.022, 0.0, 1.0)
+    deband_w = (eff_mask * step_gate * 0.32)[..., None]
+    out = img_f32 + diff * deband_w
+
+    # 2) Fine, zero-mean, temporally locked cold-press paper-tooth atmospheric dithering
+    tooth = generate_cold_press_paper(
+        H, W,
+        seed=int(params.seed) + 16021,
+        scale=max(0.65, float(params.paper_scale) * 0.82),
+        frame_idx=frame_idx,
+        hold_cadence=params.paper_hold_cadence,
+    )
+    tooth_fine = tooth - gaussian_blur_f32(tooth, sigma=1.45)
+    tooth_fine = tooth_fine - float(tooth_fine.mean())
+    tf_std = float(tooth_fine.std())
+    if tf_std > 1e-6:
+        tooth_fine = np.clip(tooth_fine / (2.6 * tf_std), -1.0, 1.0).astype(np.float32)
+
+    dither = (tooth_fine * eff_mask * strength)[..., None] * chroma_bias[None, None, :]
+    out = out + dither
+    return out.astype(np.float32)
+
+
 # ---------------------------------------------------------------------------
 # Stage 4: Strict Palette Safety Guard
 # ---------------------------------------------------------------------------
@@ -1114,6 +1204,15 @@ def apply_painterly_post(
         mod_w = sky_mod * edge_mod
         tooth_eff = np.where(tooth < 0.0, tooth * mod_w, tooth * (0.55 + 0.45 * mod_w))
         out = out * (1.0 + (cfg.paper_tooth_strength * tooth_eff)[..., None])
+
+    # 5b. Round 16: Cross-cut sky-gradient de-banding & temporally locked paper-tooth atmospheric dithering
+    if float(cfg.sky_deband_dither_strength) > 1e-6:
+        out = apply_sky_gradient_debanding_and_dither(
+            out,
+            cfg,
+            frame_idx=frame_idx,
+            scene_lighting_mode=scene_lighting_mode,
+        )
 
     # 6. Strict palette boundary safety
     if cfg.enforce_palette_safety:
