@@ -2044,7 +2044,7 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     bpy.context.collection.objects.link(obj_petal)
     obj_petal.pass_index = 4
 
-    # 3. Round 9: Softly drifting luminous twilight pollen/mote trail cards + dusk-cloud drift phase
+    # 3. Round 10: Soft, short, gently curved luminous pale-blue/warm-cream twilight pollen drift & firefly cards
     hold_step_twi = int(frame_idx) // 2
     t_twi_drift = float(hold_step_twi) / 12.0
     mat_mote = bpy.data.materials.new("Mat_Twilight_MoteTrails")
@@ -2054,22 +2054,29 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     out_m = nt_m.nodes.new("ShaderNodeOutputMaterial")
     emit_m = nt_m.nodes.new("ShaderNodeEmission")
     emit_m.inputs["Color"].default_value = (*[float(c) for c in pigs["petal_ivory_glow"]], 1.0)
-    emit_m.inputs["Strength"].default_value = 1.12
+    emit_m.inputs["Strength"].default_value = 0.86
     nt_m.links.new(emit_m.outputs["Emission"], out_m.inputs["Surface"])
 
     mote_verts, mote_faces = [], []
     rng_mt = np.random.default_rng((int(seed) + 9505) & 0xFFFFFFFF)
-    for mi in range(12):
-        mx = float(rng_mt.uniform(-3.2, 3.2)) + 0.18 * t_twi_drift
-        my = float(rng_mt.uniform(-2.0, 3.5)) + 0.10 * math.sin(t_twi_drift + mi * 0.7)
-        mz = float(tm.terrain_height(mx, my)) + float(rng_mt.uniform(1.2, 4.2)) + 0.12 * t_twi_drift
-        ml, mw = float(rng_mt.uniform(0.18, 0.34)), float(rng_mt.uniform(0.03, 0.06))
+    for mi in range(14):
+        mx = float(rng_mt.uniform(-3.2, 3.2)) + 0.14 * t_twi_drift + 0.08 * math.sin(t_twi_drift + mi * 0.8)
+        my = float(rng_mt.uniform(-2.0, 3.5)) + 0.09 * math.cos(t_twi_drift + mi * 0.7)
+        mz = float(tm.terrain_height(mx, my)) + float(rng_mt.uniform(1.2, 4.2)) + 0.07 * t_twi_drift
+        # Short, gently curved pollen drift / soft firefly card (no long straight vertical rain streaks!)
+        ml, mw = float(rng_mt.uniform(0.08, 0.16)), float(rng_mt.uniform(0.045, 0.085))
+        bend_z = float(rng_mt.uniform(-0.025, 0.025))
         v0 = len(mote_verts)
         mote_verts.extend([
-            (mx - ml * 0.5, my, mz - mw), (mx + ml * 0.5, my, mz - mw),
-            (mx + ml * 0.5, my, mz + mw), (mx - ml * 0.5, my, mz + mw),
+            (mx - ml * 0.5, my, mz - mw),
+            (mx, my + 0.015, mz - mw * 0.85 + bend_z),
+            (mx + ml * 0.5, my, mz - mw),
+            (mx + ml * 0.5, my, mz + mw),
+            (mx, my + 0.015, mz + mw * 0.85 + bend_z),
+            (mx - ml * 0.5, my, mz + mw),
         ])
-        mote_faces.append((v0, v0 + 1, v0 + 2, v0 + 3))
+        mote_faces.append((v0, v0 + 1, v0 + 4, v0 + 5))
+        mote_faces.append((v0 + 1, v0 + 2, v0 + 3, v0 + 4))
     m_mote = bpy.data.meshes.new("Twilight_MoteTrails_05_05a_Mesh")
     m_mote.from_pydata(mote_verts, [], mote_faces)
     m_mote.update()

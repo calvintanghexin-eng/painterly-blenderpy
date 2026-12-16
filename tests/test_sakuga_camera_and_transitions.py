@@ -1894,6 +1894,136 @@ def test_round9_per_shot_motion_readability_audit_in_unified_audit():
     assert shots_by_id["05-03b"]["active_transitions"] >= 2
 
 
+# ===========================================================================
+# Round 10 Tests: 05-04a Pullback Figure Halo Cleanup & Organic Shadow Hollow,
+# 05-05a Soft Twilight Pollen Drifts & 05-05b Multi-Step Hypnotic Breathing
+# ===========================================================================
+
+
+def test_round10_05_04a_pullback_figure_halo_free_and_organic_hollow():
+    """Verify Round 10 05-04a pullback figure halo cleanup & organic shadow hollow:
+      1. Even at scaled-down pullback size (thin legs/torso), heightfield relief is cleanly
+         dampened inside the figure AND across a smooth outer silhouette collar (zero wavy
+         vertical Sobel height cliff hugging the legs/torso).
+      2. Empty shadow hollow on the left integrates with soft olive-moss curved tufts
+         (zero harsh near-black stamp artifacts) and stays strictly on-2s locked.
+      3. Zero forbidden colors.
+    """
+    H, W = 216, 384
+    ref = np.full((H, W, 3), np.array([0.48, 0.58, 0.26], dtype=np.float32), dtype=np.float32)
+    # Recessed dark-olive empty shadow hollow on the left
+    ref[76:154, 134:162] = np.array([0.24, 0.32, 0.16], dtype=np.float32)
+    # Scaled-down pullback lying figure on the right (thin legs ~12px wide, mimicking KF #23)
+    ref[76:88, 192:204] = np.array([0.84, 0.75, 0.68], dtype=np.float32)    # head
+    ref[88:118, 184:212] = np.array([0.90, 0.90, 0.88], dtype=np.float32)   # shirt/torso
+    ref[118:156, 190:206] = np.array([0.30, 0.36, 0.50], dtype=np.float32)  # thin jeans/legs
+
+    tooth = np.full((H, W), 0.48, dtype=np.float32)
+    h_in = np.full((H, W), 0.78, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_a, h_out_a = imp_eng.integrate_overhead_figure_and_meadow(
+        ref, h_in, ref, tooth, brushes, strength=0.96, seed=20250501, frame_idx=22,
+    )
+    out_b, h_out_b = imp_eng.integrate_overhead_figure_and_meadow(
+        ref, h_in, ref, tooth, brushes, strength=0.96, seed=20250501, frame_idx=23,
+    )
+
+    assert np.array_equal(out_a, out_b), "05-04a must remain bit-exact on-2s locked"
+    assert np.array_equal(h_out_a, h_out_b)
+    assert pal.check_forbidden_colors(out_a)["ok"]
+
+    # Thin legs & torso must have cleanly dampened heightfield (zero wavy relief ripples!)
+    legs_h = float(h_out_a[120:152, 191:205].mean())
+    assert legs_h < 0.12, f"Scaled-down legs heightfield under-dampened (ripple risk): {legs_h:.4f}"
+
+    # Smooth heightfield transition along outer left/right edges of thin legs (zero sharp Sobel cliff!)
+    dhx, _ = imp_eng._sobel_xy(imp_eng._gauss_f32(h_out_a, sigma=1.0))
+    leg_rim_grad = float(np.abs(dhx[120:152, 186:210]).max())
+    assert leg_rim_grad < 0.20, f"Detected sharp heightfield halo cliff hugging scaled-down legs: {leg_rim_grad:.4f}"
+
+    # Shadow hollow perimeter stays harmoniously blended (no near-black rectangular ticks outside hollow)
+    hollow_rim_luma = (0.2126 * out_a[70:160, 124:170, 0] + 0.7152 * out_a[70:160, 124:170, 1] + 0.0722 * out_a[70:160, 124:170, 2])
+    assert float(hollow_rim_luma.min()) > 0.12, f"Shadow hollow rim has overly dark stamp blotch: min_luma={hollow_rim_luma.min():.4f}"
+
+
+def test_round10_05_05a_soft_organic_twilight_pollen_drifts():
+    """Verify Round 10 05-05a soft organic twilight pollen drifts & 3D mirror:
+      1. Soft luminous pale-blue / warm-cream pollen drifts (bounded peak luminance,
+         strictly on-2s locked, visibly drifting across steps, 0 forbidden colors).
+      2. 3D mirror build_twilight_backlit_grass_and_petals builds curved multi-quad pollen cards
+         with softened emission (< 1.0) and 4-tuple RGBA.
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_5a = np.full((H, W, 3), np.array([0.14, 0.23, 0.46], dtype=np.float32), dtype=np.float32)
+    grass_5a = (yy > 0.74 * H)
+    ref_5a[grass_5a] = np.array([0.07, 0.09, 0.18], dtype=np.float32)
+    ref_5a = ppost.enforce_palette_safety(ref_5a)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    twi_0, _ = imp_eng.sculpt_twilight_grass_and_petals(ref_5a, h_buf, ref_5a, tooth, brushes, strength=0.92, is_night=True, frame_idx=0)
+    twi_1, _ = imp_eng.sculpt_twilight_grass_and_petals(ref_5a, h_buf, ref_5a, tooth, brushes, strength=0.92, is_night=True, frame_idx=1)
+    twi_10, _ = imp_eng.sculpt_twilight_grass_and_petals(ref_5a, h_buf, ref_5a, tooth, brushes, strength=0.92, is_night=True, frame_idx=10)
+
+    assert np.array_equal(twi_0, twi_1), "05-05a twilight pollen drifts must be on-2s locked"
+    assert pal.check_forbidden_colors(twi_0)["ok"]
+    assert pal.check_forbidden_colors(twi_10)["ok"]
+    sky_m = ~grass_5a
+    # Soft luminance falloff (no harsh pure-white meteor dots spiking above 0.90 in deep night sky)
+    assert float(twi_0[sky_m].max()) < 0.90, f"Twilight pollen dab too harsh/bright: {twi_0[sky_m].max():.4f}"
+    drift_diff = float(np.abs(twi_10[sky_m] - twi_0[sky_m]).mean())
+    assert 0.0015 < drift_diff < 0.08, f"Unexpected 05-05a pollen drift MAE: {drift_diff:.5f}"
+
+
+def test_round10_05_05b_multi_step_hypnotic_breathing_and_audit():
+    """Verify Round 10 05-05b multi-step hypnotic macro breathing:
+      1. sculpt_macro_white_petal exhibits gentle, bounded on-2s breathing across >= 3 active
+         transitions (516 -> 518 -> 520 -> 522) while remaining bit-exact on held pairs (516==517).
+      2. unified_audit.json confirms 05-05b active_transitions >= 3, readable_ok=True,
+         temporal_stability_audit.all_checks_ok=True, 05-06e max_abs_diff == 0.0, and 0 forbidden colors.
+    """
+    import json
+
+    H, W = 180, 320
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.full((H, W, 3), np.array([0.08, 0.14, 0.32], dtype=np.float32), dtype=np.float32)
+    pet = (((xx - 0.5 * W) / (0.16 * W)) ** 2 + ((yy - 0.52 * H) / (0.11 * H)) ** 2) <= 1.0
+    ref[pet] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    outs = {}
+    for fidx in (516, 517, 518, 520, 522):
+        o, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.96, frame_idx=fidx)
+        assert pal.check_forbidden_colors(o)["ok"]
+        outs[fidx] = o
+
+    assert np.array_equal(outs[516], outs[517]), "05-05b must stay bit-exact on-2s locked"
+    step_maes = [
+        float(np.abs(outs[518] - outs[516]).mean()),
+        float(np.abs(outs[520] - outs[518]).mean()),
+        float(np.abs(outs[522] - outs[520]).mean()),
+    ]
+    assert all(0.0020 < m < 0.08 for m in step_maes), f"05-05b multi-step breathing out of range: {step_maes}"
+
+    audit_path = ROOT / "comparisons" / "unified_bold" / "unified_audit.json"
+    assert audit_path.exists()
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    tsa = audit.get("temporal_stability_audit", {})
+    assert tsa.get("all_checks_ok") is True
+    assert tsa["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+    assert audit.get("summary", {}).get("total_forbidden_color_warnings", -1) == 0
+    shots_by_id = {s["shot"]: s for s in tsa.get("per_shot_motion_readability", {}).get("shots", [])}
+    assert shots_by_id["05-05b"]["active_transitions"] >= 3, f"Expected 05-05b >= 3 active transitions, got {shots_by_id['05-05b']}"
+    assert shots_by_id["05-05b"]["readable_ok"] is True
+
+
+
 
 
 

@@ -609,7 +609,7 @@ def integrate_overhead_figure_and_meadow(
     green_exc = g - 0.5 * (r + b)
     is_meadow = (green_exc > 0.045) & (g > b + 0.075)
     shirt_raw = (~is_meadow) & (luma > 0.68) & (sat < 0.24) & ((g - b) < 0.13)
-    jeans_raw = (~is_meadow) & (b > g + 0.010) & (b > r + 0.010) & (luma < 0.68)
+    jeans_raw = (~is_meadow) & (b >= g + 0.004) & (b >= r + 0.004) & (luma < 0.70)
     skin_raw = (~is_meadow) & (~shirt_raw) & (~jeans_raw) & (r > b + 0.025) & (r >= g - 0.01) & (luma > 0.48)
     hair_raw = (~is_meadow) & (luma < 0.36) & (b >= r - 0.03) & ((g - b) < 0.065)
 
@@ -646,14 +646,21 @@ def integrate_overhead_figure_and_meadow(
     out = canvas.copy()
     h_out = height_buf.copy()
 
-    # 0) Round 2: Replace fine noisy hatching on the overhead meadow with BROAD multi-directional
+    # 0) Round 2 + Round 10: Replace fine noisy hatching on the overhead meadow with BROAD multi-directional
     #    flat-brush gouache patches (warm olive-gold, sage, deep moss) + crisp tiny white wildflowers!
+    #    Include the narrow AA fringe hugging fig_mask inside meadow_bg so scaled-down pullback frames
+    #    never retain a noisy Pass 1-3 ripple collar outside the figure silhouette.
     #    Strictly on-2s locked (`hold_step = frame_idx // 2`) for zero frame-to-frame boiling.
-    meadow_bg = is_meadow & (~fig_mask)
+    fig_aa_fringe = (_gauss_f32(fig_mask.astype(np.float32), sigma=max(1.4, 2.2 * s)) > 0.06) & (~fig_mask)
+    meadow_bg = (is_meadow | fig_aa_fringe) & (~fig_mask)
     if int(meadow_bg.sum()) >= max(200, int(0.05 * H * W)):
-        smooth_m = _gauss_f32(ref_img, sigma=max(2.0, 3.2 * s))
-        out[meadow_bg] = out[meadow_bg] * (1.0 - 0.72 * strength) + smooth_m[meadow_bg] * (0.72 * strength)
-        h_out[meadow_bg] *= (1.0 - 0.74 * strength)
+        # Masked normalized meadow-only blur so white shirt & dark jeans NEVER bleed outward into meadow_bg!
+        m_pure = (is_meadow & (~fig_mask)).astype(np.float32)
+        m_num_s = _gauss_f32(np.where(m_pure[..., None] > 0.5, ref_img, 0.0).astype(np.float32), sigma=max(2.0, 3.2 * s))
+        m_den_s = np.maximum(_gauss_f32(m_pure, sigma=max(2.0, 3.2 * s)), 1e-4)
+        smooth_m = (m_num_s / m_den_s[..., None]).astype(np.float32)
+        out[meadow_bg] = out[meadow_bg] * (1.0 - 0.88 * strength) + smooth_m[meadow_bg] * (0.88 * strength)
+        h_out[meadow_bg] *= (1.0 - 0.82 * strength)
 
         hold_step_m = int(frame_idx) // 2
         t_wind_m = float(hold_step_m) / 12.0
@@ -705,7 +712,7 @@ def integrate_overhead_figure_and_meadow(
                 alpha_scale=float(rng_m.uniform(0.58, 0.78)) * strength,
                 height_scale=0.38,
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=0.26, tooth_strength=0.16,
+                edge_tol=0.45, tooth_strength=0.16,
             )
         out[meadow_bg] = m_canvas[meadow_bg]
         h_out[meadow_bg] = m_h[meadow_bg]
@@ -732,27 +739,30 @@ def integrate_overhead_figure_and_meadow(
             patch_w[:] = patch_w * (1.0 - pet_a[..., None]) + c_fl_w[None, None, :] * pet_a[..., None]
             patch_w[:] = patch_w * (1.0 - core_a[..., None]) + c_fl_c[None, None, :] * core_a[..., None]
 
-    # 1) Ground-contact shadow occlusion around the figure perimeter (nests figure recessed in the hollow!)
-    pad_sh = max(12, int(round(18.0 * fig_s * s)))
+    # 1) Ground-contact shadow occlusion around the figure perimeter (subtle grounding, zero dark ring halo!)
+    pad_sh = max(14, int(round(20.0 * max(fig_s, 0.75) * s)))
     sy0, sy1 = max(0, y0_f - pad_sh), min(H, y1_f + pad_sh)
     sx0, sx1 = max(0, x0_f - pad_sh), min(W, x1_f + pad_sh)
     sub_fig = fig_mask[sy0:sy1, sx0:sx1].astype(np.float32)
-    # Shift slightly down-right (+2.2*s, +2.0*s) opposite upper-left summer sun
-    ox_sh = max(1, int(round(2.2 * s * fig_s)))
-    oy_sh = max(1, int(round(2.0 * s * fig_s)))
+    # Shift slightly down-right (+1.8*s, +1.6*s) opposite upper-left summer sun
+    ox_sh = max(1, int(round(1.8 * s * fig_s)))
+    oy_sh = max(1, int(round(1.6 * s * fig_s)))
     shifted = np.zeros_like(sub_fig)
     shifted[oy_sh:, ox_sh:] = sub_fig[:-oy_sh, :-ox_sh]
-    sh_halo = _gauss_f32(np.maximum(sub_fig, shifted), sigma=max(2.0, 4.2 * s * fig_s))
-    sh_alpha = np.clip((sh_halo * 1.45) * (1.0 - sub_fig) * (0.34 * strength), 0.0, 0.36)
-    sh_col = np.array([0.235, 0.292, 0.215], dtype=np.float32)[None, None, :]
+    sh_halo = _gauss_f32(np.maximum(sub_fig, shifted), sigma=max(1.4, 2.2 * s * fig_s))
+    sh_alpha = np.clip((sh_halo * 0.95) * (1.0 - sub_fig) * (0.14 * strength), 0.0, 0.15)
+    sh_col = np.array([0.255, 0.315, 0.222], dtype=np.float32)[None, None, :]
     out[sy0:sy1, sx0:sx1] = out[sy0:sy1, sx0:sx1] * (1.0 - sh_alpha[..., None]) + sh_col * sh_alpha[..., None]
 
-    # 2) Round 2 + Round 6: Clean, simplified gouache clothing planes inside the lying figure (off-white tee,
-    #    slate-indigo trousers, warm skin, dark hair) — removes blotchy impasto noise & dampens
-    #    heightfield relief ONLY inside a smooth feathered figure mask (ZERO hard rectangular ROI box seam!)
+    # 2) Round 2 + Round 6 + Round 10: Clean, simplified gouache clothing planes inside the lying figure
+    #    (off-white tee, slate-indigo trousers, warm skin, dark hair) — removes blotchy impasto noise &
+    #    dampens heightfield relief UNIFORMLY inside the figure (including thin legs/arms at max pullback!)
+    #    and across a wide smooth transition collar outside the silhouette (ZERO Sobel height cliff / wavy halo,
+    #    ZERO hard rectangular ROI box seam!).
     fig_canvas = out[y0_f:y1_f, x0_f:x1_f].copy()
-    fig_h_soft = np.clip(_gauss_f32(sub_fig, sigma=max(2.2, 3.8 * s)), 0.0, 1.0)
-    h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.82 * strength * fig_h_soft)
+    fig_h_collar = np.clip(_gauss_f32(sub_fig, sigma=max(4.2, 6.8 * s)) * 1.90, 0.0, 1.0)
+    fig_h_soft = np.maximum(sub_fig, fig_h_collar)
+    h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.92 * strength * fig_h_soft)
     fig_ref = ref_img[y0_f:y1_f, x0_f:x1_f]
     fig_tooth = tooth_buf[y0_f:y1_f, x0_f:x1_f]
 
@@ -807,16 +817,16 @@ def integrate_overhead_figure_and_meadow(
     out_box = out[y0_f:y1_f, x0_f:x1_f]
     out_box[sub_fig_box] = fig_canvas[sub_fig_box]
 
-    # 3) Dry-brush contour softening along the figure silhouette (dissolves stair-stepped pixel edges!)
+    # 3) Subtle dry-brush contour softening along the figure silhouette (crisp edge, zero blurry halo ring!)
     fig_f = fig_mask[sy0:sy1, sx0:sx1].astype(np.float32)
-    soft_m = _gauss_f32(fig_f, sigma=max(0.85, 1.35 * s))
+    soft_m = _gauss_f32(fig_f, sigma=max(0.65, 0.90 * s))
     edge_band = np.clip(4.0 * soft_m * (1.0 - soft_m), 0.0, 1.0)
-    # Modulate edge softness slightly with cold-press tooth so silhouette reads as dry-brush gouache, not digital blur
-    edge_tooth = np.clip(0.72 + 0.36 * tooth_buf[sy0:sy1, sx0:sx1], 0.35, 1.15)
-    edge_w = np.clip(edge_band * edge_tooth * (0.76 * strength), 0.0, 0.80)
+    # Modulate edge softness slightly with cold-press tooth so silhouette reads as crisp gouache, not halo blur
+    edge_tooth = np.clip(0.72 + 0.32 * tooth_buf[sy0:sy1, sx0:sx1], 0.40, 1.10)
+    edge_w = np.clip(edge_band * edge_tooth * (0.42 * strength), 0.0, 0.45)
     if np.any(edge_w > 0.02):
         sub_out = out[sy0:sy1, sx0:sx1]
-        sub_blur = _gauss_f32(sub_out, sigma=max(0.95, 1.45 * s))
+        sub_blur = _gauss_f32(sub_out, sigma=max(0.75, 1.05 * s))
         out[sy0:sy1, sx0:sx1] = sub_out * (1.0 - edge_w[..., None]) + sub_blur * edge_w[..., None]
 
     # 4) Figure-locked overlapping painted grass tufts weaving across shoulders, shirt hem, arms & jeans edges!
@@ -843,7 +853,10 @@ def integrate_overhead_figure_and_meadow(
             by_k = by_k[ord_b]
             bx_k = bx_k[ord_b]
 
-            n_tufts = min(54, max(28, int(round(44 * fig_s))))
+            # Round 10: Scale tuft count, opacity & height cleanly with fig_s so scaled-down pullback
+            # figures never develop a wavy scalloped halo ring hugging thin legs and torso!
+            pullback_scale = float(np.clip((fig_s - 0.35) / 0.55, 0.25, 1.0))
+            n_tufts = min(40, max(14, int(round(32 * fig_s * pullback_scale))))
             sample_idx = np.linspace(0, len(by_k) - 1, n_tufts, dtype=np.int32)
             rng_t = np.random.default_rng((int(seed) + 70404) & 0xFFFFFFFF)
             hold_step = int(frame_idx) // 2
@@ -881,8 +894,8 @@ def integrate_overhead_figure_and_meadow(
                 # Pick tangent sign aligned with the rightward/upward breeze
                 if tx_tan * 0.85 + ty_tan * (-0.35) < 0.0:
                     tx_tan, ty_tan = -tx_tan, -ty_tan
-                dir_x = 0.42 * vx_in + 0.58 * tx_tan
-                dir_y = 0.42 * vy_in + 0.58 * ty_tan
+                dir_x = 0.36 * vx_in + 0.64 * tx_tan
+                dir_y = 0.36 * vy_in + 0.64 * ty_tan
                 tuft_ang = math.atan2(dir_y, dir_x) + sway + float(rng_t.uniform(-0.18, 0.18))
 
                 # Sample local meadow color just outside the silhouette
@@ -892,27 +905,31 @@ def integrate_overhead_figure_and_meadow(
                 if float(base_g[1]) < float(base_g[2]) + 0.04:
                     base_g = np.array([0.46, 0.56, 0.27], dtype=np.float32)
 
-                dv_t = float(rng_t.uniform(-0.055, 0.075))
-                col0 = pal.apply_painterly_temp_shift(base_g * 0.94, dv_t - 0.03, temp_strength=0.42, min_val=0.06, max_val=0.88)
-                col1 = pal.apply_painterly_temp_shift(base_g * 1.08, dv_t + 0.05, temp_strength=0.42, min_val=0.08, max_val=0.90)
+                dv_t = float(rng_t.uniform(-0.045, 0.055))
+                col0 = pal.apply_painterly_temp_shift(base_g * 0.96, dv_t - 0.02, temp_strength=0.36, min_val=0.06, max_val=0.88)
+                col1 = pal.apply_painterly_temp_shift(base_g * 1.06, dv_t + 0.04, temp_strength=0.36, min_val=0.08, max_val=0.90)
 
-                tuft_len = float(rng_t.uniform(6.5, 11.5)) * s * fig_s
-                tuft_wid = float(rng_t.uniform(2.0, 3.6)) * s * fig_s
-                # Anchor center outside the boundary so ONLY the soft feathered tip (outer ~2-3px) kisses the silhouette!
-                tcx = bx_p - vx_in * (0.42 * tuft_len)
-                tcy = by_p - vy_in * (0.42 * tuft_len)
+                tuft_len = float(rng_t.uniform(5.5, 9.5)) * s * fig_s
+                tuft_wid = float(rng_t.uniform(1.8, 3.0)) * s * fig_s
+                # Anchor center outside the boundary so ONLY the soft feathered tip kisses the silhouette!
+                tcx = bx_p - vx_in * (0.46 * tuft_len)
+                tcy = by_p - vy_in * (0.46 * tuft_len)
 
                 b_a, b_h, b_v = brushes[ti % len(brushes)]
                 _stamp_impasto_dab(
                     out, h_out, ref_img, tooth_buf,
                     tcx, tcy, tuft_len, tuft_wid, tuft_ang,
                     col0, col1,
-                    alpha_scale=float(rng_t.uniform(0.45, 0.66)) * strength,
-                    height_scale=0.72 * fig_s,
+                    alpha_scale=float(rng_t.uniform(0.30, 0.48)) * strength * pullback_scale,
+                    height_scale=0.10 * fig_s,
                     b_alpha=b_a, b_height=b_h, b_val=b_v,
                     edge_tol=1.8,  # Intentionally feather across the grass-to-figure silhouette!
-                    tooth_strength=0.34,
+                    tooth_strength=0.28,
                 )
+
+    # Round 10: Re-dampen heightfield smoothly across the figure silhouette collar after Step 4 tufts
+    # so the downstream 3D impasto relief pass NEVER produces a wavy vertical halo/ripple around legs/torso!
+    h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.88 * strength * fig_h_soft)
 
     # 5) Round 8: Enrich the dark human-shaped meadow shadow hollow next to the lying figure
     #    with directional wind-swept grass-blade brushwork, cool-olive / muted slate-indigo
@@ -1033,73 +1050,78 @@ def _enrich_overhead_shadow_hollow(
     core_wave = 0.5 + 0.5 * np.sin(u_h * 7.5 + v_h * 11.0 + 0.4 * math.sin(t_wind * 0.8))
     slate_bias = np.clip(0.75 - 0.85 * u_h + 0.25 * (core_wave - 0.5), 0.0, 1.0)[..., None]
     core_tint = c_cool_olive[None, None, :] * (1.0 - slate_bias) + c_slate_core[None, None, :] * slate_bias
-    core_blend = (core_w * (0.34 * strength))[..., None]
+    core_blend = (core_w * (0.39 * strength))[..., None]
     out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - core_blend) + core_tint * core_blend
 
-    # 2) Warm dappled sunlit-edge modulation around the hollow perimeter (catching upper-left/east summer light!)
-    rim_band = np.clip(4.0 * soft_hol * (1.0 - soft_hol), 0.0, 1.0) * sub_fig_excl
+    # 2) Subtle warm dappled sunlit-edge modulation around the hollow perimeter (broad & organic, zero glowing contour ring!)
+    soft_hol_rim = _gauss_f32(sub_hol, sigma=max(3.8, 6.8 * s * fig_s))
+    rim_band = np.clip(4.0 * soft_hol_rim * (1.0 - soft_hol_rim), 0.0, 1.0) * sub_fig_excl
     dapple_pat = (
         0.52
         + 0.30 * np.sin(u_h * 9.5 - v_h * 13.5 + 0.35 * t_wind)
         + 0.18 * np.cos(u_h * 15.0 + v_h * 8.5 - 0.25 * t_wind)
     )
     sun_side = np.clip(0.35 + 0.65 * u_h, 0.15, 1.0)
-    dapple_w = np.clip(rim_band * np.clip((dapple_pat - 0.34) / 0.56, 0.0, 1.0) * sun_side * (0.42 * strength), 0.0, 0.42)
+    dapple_w = np.clip(rim_band * np.clip((dapple_pat - 0.42) / 0.50, 0.0, 1.0) * sun_side * (0.14 * strength), 0.0, 0.15)
     dapple_tooth = np.clip(0.78 + 0.32 * tooth_buf[py0:py1, px0:px1], 0.42, 1.15)
     dapple_eff = (dapple_w * dapple_tooth)[..., None]
     out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - dapple_eff) + c_dapple_warm[None, None, :] * dapple_eff
 
-    # 3) Directional wind-swept grass-blade gouache brushwork INSIDE the shadow hollow
+    # 3) Round 10: Broad cohesive directional gouache grass brushwork INSIDE the shadow hollow
+    #    (replaces choppy short dark rectangles with broad, painterly olive-moss sweeps!)
     hol_ys, hol_xs = np.where(hol_mask)
-    n_inner = min(56, max(28, int(round(44 * fig_s))))
+    n_inner = min(46, max(24, int(round(36 * fig_s))))
+    bristle_ids_h = (0, 1, 2, 4, 5, 6)
     if len(hol_ys) >= 16:
         inner_canvas = out.copy()
         inner_h = h_out.copy()
-        # Stratified vertical sampling along the human-shaped hollow so head, torso, and legs all get lively strokes
+        # Stratified vertical sampling along the human-shaped hollow so head, torso, and legs all get lively sweeps
         ord_y = np.argsort(hol_ys * W + hol_xs)
         pick_idx = np.linspace(0, len(ord_y) - 1, n_inner, dtype=np.int32)
         for ki, pi_idx in enumerate(pick_idx):
             idx_p = ord_y[pi_idx]
-            px_i = float(hol_xs[idx_p]) + float(rng_h.uniform(-2.0, 2.0)) * s
-            py_i = float(hol_ys[idx_p]) + float(rng_h.uniform(-2.0, 2.0)) * s
+            px_i = float(hol_xs[idx_p]) + float(rng_h.uniform(-2.2, 2.2)) * s
+            py_i = float(hol_ys[idx_p]) + float(rng_h.uniform(-2.2, 2.2)) * s
             uf_i = (px_i - float(hx0)) / float(hw_h)
             vf_i = (py_i - float(hy0)) / float(hh_h)
 
             # Wind-swept pressed grass flow: curving gently ENE across the recessed hollow with on-2s locked sway
             sway_i = 0.10 * math.sin(t_wind * 1.15 + uf_i * 3.2 + vf_i * 4.0)
-            base_ang = math.radians(-24.0 + 28.0 * (vf_i - 0.5) - 16.0 * (uf_i - 0.5)) + sway_i + float(rng_h.uniform(-0.18, 0.18))
-            st_len = float(rng_h.uniform(11.0, 20.0)) * s * fig_s
-            st_wid = float(rng_h.uniform(2.6, 5.0)) * s * fig_s
+            base_ang = math.radians(-26.0 + 30.0 * (vf_i - 0.5) - 16.0 * (uf_i - 0.5)) + sway_i + float(rng_h.uniform(-0.22, 0.22))
+            st_len = float(rng_h.uniform(18.0, 32.0)) * s * fig_s
+            st_wid = float(rng_h.uniform(6.5, 12.5)) * s * fig_s
 
-            # Alternate cool slate-indigo core blades, cool-olive pressed blades, and subtle mid-olive catch blades
-            if uf_i < 0.44 and (ki % 3 != 2):
-                c0, c1 = c_slate_core, c_cool_olive
-            elif ki % 4 == 0:
+            # Harmonious olive-moss / cool-olive / sage-olive painterly tones (zero choppy dark blocks)
+            if uf_i < 0.42 and (ki % 3 == 0):
+                c0, c1 = c_slate_core * 0.55 + c_cool_olive * 0.45, c_cool_olive
+            elif ki % 3 == 1:
                 c0, c1 = c_cool_olive, c_mid_olive
             else:
-                c0, c1 = c_cool_olive * 0.94, c_slate_core * 1.06
+                c0, c1 = c_cool_olive * 0.96, c_mid_olive * 0.92
 
-            dv_h = float(rng_h.uniform(-0.04, 0.05))
-            c0 = pal.apply_painterly_temp_shift(c0, dv_h - 0.02, temp_strength=0.38, min_val=0.05, max_val=0.82)
-            c1 = pal.apply_painterly_temp_shift(c1, dv_h + 0.03, temp_strength=0.38, min_val=0.05, max_val=0.84)
+            dv_h = float(rng_h.uniform(-0.035, 0.045))
+            c0 = pal.apply_painterly_temp_shift(c0, dv_h - 0.015, temp_strength=0.34, min_val=0.06, max_val=0.82)
+            c1 = pal.apply_painterly_temp_shift(c1, dv_h + 0.025, temp_strength=0.34, min_val=0.06, max_val=0.84)
 
-            b_a, b_h, b_v = brushes[ki % len(brushes)]
+            b_a, b_h, b_v = brushes[bristle_ids_h[ki % len(bristle_ids_h)] % len(brushes)]
             _stamp_impasto_dab(
                 inner_canvas, inner_h, ref_img, tooth_buf,
                 px_i, py_i, st_len, st_wid, base_ang,
                 c0, c1,
-                alpha_scale=float(rng_h.uniform(0.46, 0.68)) * strength,
-                height_scale=0.82 * fig_s,
+                alpha_scale=float(rng_h.uniform(0.30, 0.46)) * strength,
+                height_scale=0.30 * fig_s,
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=0.34,
-                tooth_strength=0.36,
+                edge_tol=0.42,
+                tooth_strength=0.32,
             )
-        # Keep dark interior grass blades cleanly contained inside the recessed hollow (wisps handle perimeter!)
-        contain_w = np.clip(soft_hol * 1.25, 0.0, 1.0) * sub_fig_excl
+        # Keep interior grass brushwork seamlessly feathered inside the recessed hollow
+        contain_w = np.clip(soft_hol * 1.15, 0.0, 1.0) * sub_fig_excl
         out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - contain_w[..., None]) + inner_canvas[py0:py1, px0:px1] * contain_w[..., None]
         h_out[py0:py1, px0:px1] = h_out[py0:py1, px0:px1] * (1.0 - contain_w) + inner_h[py0:py1, px0:px1] * contain_w
 
-    # 4) Feathered dry-brush grass wisps along the shadow hollow's perimeter (organic meadow integration!)
+    # 4) Round 10: Cohesive, organic, multi-directional CURVED tapering gouache grass tufts along the
+    #    shadow hollow perimeter (replaces small dark rectangular stamp-like ticks with slightly larger,
+    #    tapering curved olive-moss brushwork matching broad meadow gouache!).
     er_h = hol_mask.copy()
     er_h[1:, :] &= hol_mask[:-1, :]
     er_h[:-1, :] &= hol_mask[1:, :]
@@ -1114,7 +1136,7 @@ def _enrich_overhead_shadow_hollow(
         ord_h = np.argsort(ang_h)
         by_h, bx_h = by_h[ord_h], bx_h[ord_h]
 
-        n_wisps = min(64, max(36, int(round(52 * fig_s))))
+        n_wisps = min(44, max(24, int(round(36 * fig_s))))
         w_idx = np.linspace(0, len(by_h) - 1, n_wisps, dtype=np.int32)
         for wi, bi_h in enumerate(w_idx):
             bx_p = float(bx_h[bi_h])
@@ -1128,48 +1150,68 @@ def _enrich_overhead_shadow_hollow(
             vx_out /= vlen
             vy_out /= vlen
 
-            # Organic grass-tuft blades breaking up the shadow hollow's oval silhouette!
-            # Alternate outward-spiking dark-olive shadow tufts and sunlit-tip meadow tufts biting inward.
+            # Multi-directional organic curved gouache grass tufts sweeping smoothly across the hollow rim
             tx_w, ty_w = -vy_out, vx_out
             if tx_w * 0.85 + ty_w * (-0.35) < 0.0:
                 tx_w, ty_w = -tx_w, -ty_w
             sway_w = 0.10 * math.sin(t_wind * 1.2 + wi * 0.58)
-            is_dark_spike = (wi % 2 == 0)
-            if is_dark_spike:
-                wisp_ang = math.atan2(0.72 * vy_out + 0.28 * ty_w, 0.72 * vx_out + 0.28 * tx_w) + sway_w + float(rng_h.uniform(-0.24, 0.24))
-                c0_w, c1_w = c_cool_olive * 0.90, c_cool_olive
-                w_len = float(rng_h.uniform(11.5, 22.0)) * s * fig_s
-                w_wid = float(rng_h.uniform(3.2, 6.2)) * s * fig_s
-                alp_w = float(rng_h.uniform(0.62, 0.82)) * strength
-                cx_t = bx_p + vx_out * (0.28 * w_len)
-                cy_t = by_p + vy_out * (0.28 * w_len)
+            is_moss_tuft = (wi % 2 == 0)
+            if is_moss_tuft:
+                # Olive-moss curved tuft bridging from recessed hollow into surrounding meadow
+                base_ang = math.atan2(0.46 * vy_out + 0.54 * ty_w, 0.46 * vx_out + 0.54 * tx_w) + sway_w + float(rng_h.uniform(-0.34, 0.34))
+                c_root = (c_cool_olive * 0.65 + c_mid_olive * 0.35).astype(np.float32)
+                c_tip = (c_mid_olive * 0.72 + c_rim_sun * 0.28).astype(np.float32)
+                tuft_len = float(rng_h.uniform(20.0, 34.0)) * s * fig_s
+                tuft_wid = float(rng_h.uniform(4.8, 8.2)) * s * fig_s
+                alp_base = float(rng_h.uniform(0.36, 0.52)) * strength
+                rx_0 = bx_p - vx_out * (0.14 * tuft_len)
+                ry_0 = by_p - vy_out * (0.14 * tuft_len)
             else:
-                wisp_ang = math.atan2(-0.55 * vy_out + 0.45 * ty_w, -0.55 * vx_out + 0.45 * tx_w) + sway_w + float(rng_h.uniform(-0.22, 0.22))
-                c0_w, c1_w = c_mid_olive, c_dapple_warm
-                w_len = float(rng_h.uniform(10.0, 19.0)) * s * fig_s
-                w_wid = float(rng_h.uniform(2.6, 5.2)) * s * fig_s
-                alp_w = float(rng_h.uniform(0.54, 0.74)) * strength
-                cx_t = bx_p + vx_out * (0.05 * w_len)
-                cy_t = by_p + vy_out * (0.05 * w_len)
+                # Warm olive-sage sunlit tuft sweeping gently inward over the hollow rim
+                base_ang = math.atan2(-0.42 * vy_out + 0.58 * ty_w, -0.42 * vx_out + 0.58 * tx_w) + sway_w + float(rng_h.uniform(-0.32, 0.32))
+                c_root = c_mid_olive
+                c_tip = (c_rim_sun * 0.68 + c_dapple_warm * 0.32).astype(np.float32)
+                tuft_len = float(rng_h.uniform(18.0, 30.0)) * s * fig_s
+                tuft_wid = float(rng_h.uniform(4.4, 7.6)) * s * fig_s
+                alp_base = float(rng_h.uniform(0.34, 0.50)) * strength
+                rx_0 = bx_p + vx_out * (0.12 * tuft_len)
+                ry_0 = by_p + vy_out * (0.12 * tuft_len)
 
-            # Check endpoint doesn't collide with fig_mask
-            ex_chk = int(np.clip(round(cx_t + math.cos(wisp_ang) * 0.45 * w_len), 0, W - 1))
-            ey_chk = int(np.clip(round(cy_t + math.sin(wisp_ang) * 0.45 * w_len), 0, H - 1))
-            if fig_mask[ey_chk, ex_chk]:
-                continue
-
-            b_a, b_h, b_v = brushes[(wi + 3) % len(brushes)]
-            _stamp_impasto_dab(
-                out, h_out, ref_img, tooth_buf,
-                cx_t, cy_t,
-                w_len, w_wid, wisp_ang,
-                c0_w, c1_w,
-                alpha_scale=alp_w,
-                height_scale=0.52 * fig_s,
-                b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=1.65,
-                tooth_strength=0.28,
-            )
+            curve_bend = float(rng_h.uniform(-0.52, 0.52))
+            b_a, b_h, b_v = brushes[bristle_ids_h[(wi + 2) % len(bristle_ids_h)] % len(brushes)]
+            n_tseg = 4
+            seg_step = tuft_len / float(n_tseg)
+            cx_cur, cy_cur = rx_0, ry_0
+            for si_t in range(n_tseg):
+                t_s = (float(si_t) + 0.5) / float(n_tseg)
+                ang_s = base_ang + curve_bend * (t_s - 0.25)
+                nx_cur = cx_cur + math.cos(ang_s) * seg_step
+                ny_cur = cy_cur + math.sin(ang_s) * seg_step
+                mx_s = 0.5 * (cx_cur + nx_cur)
+                my_s = 0.5 * (cy_cur + ny_cur)
+                ix_s = int(np.clip(round(mx_s), 0, W - 1))
+                iy_s = int(np.clip(round(my_s), 0, H - 1))
+                if fig_mask[iy_s, ix_s]:
+                    break
+                # Smooth taper from fuller root to fine painted tip + soft root/tip alpha envelope
+                w_taper = max(0.28, (1.0 - 0.70 * t_s) ** 0.85)
+                a_taper = math.sin(math.pi * (0.15 + 0.78 * t_s)) ** 0.80
+                c_s0 = (c_root * (1.0 - t_s) + c_tip * t_s).astype(np.float32)
+                c_s1 = (c_root * (1.0 - min(1.0, t_s + 0.25)) + c_tip * min(1.0, t_s + 0.25)).astype(np.float32)
+                _stamp_impasto_dab(
+                    out, h_out, ref_img, tooth_buf,
+                    mx_s, my_s,
+                    seg_step * 1.55,
+                    max(1.8 * s, tuft_wid * w_taper),
+                    ang_s,
+                    c_s0, c_s1,
+                    alpha_scale=alp_base * a_taper,
+                    height_scale=0.22 * fig_s * w_taper,
+                    b_alpha=b_a, b_height=b_h, b_val=b_v,
+                    edge_tol=1.65,
+                    tooth_strength=0.26,
+                )
+                cx_cur, cy_cur = nx_cur, ny_cur
 
     return out.astype(np.float32), h_out.astype(np.float32)
 
@@ -1320,10 +1362,14 @@ def sculpt_macro_white_petal(
     h_out = h_out * (1.0 - 0.88 * strength * bg_weight)
 
     # Subtle luminous slate-indigo radial halo centered around the floating white petal -> deep Prussian corners
+    # Round 10: Gentle hypnotic on-2s macro breathing on radial halo + circular Prussian-navy vortex drift
+    hold_step_bg = int(frame_idx) // 2
+    breath_phase = math.sin(float(hold_step_bg) * 0.78)
     rx_n = (xx_all - float(cx_p)) / max(0.46 * float(W), 1.0)
     ry_n = (yy_all - float(cy_p)) / max(0.56 * float(H), 1.0)
     rad_n = np.sqrt(rx_n * rx_n + ry_n * ry_n + 1e-6).astype(np.float32)
-    halo_w = np.exp(-((rad_n / 0.82) ** 2)).astype(np.float32)
+    halo_rad = 0.82 * (1.0 + 0.055 * breath_phase)
+    halo_w = np.exp(-((rad_n / halo_rad) ** 2)).astype(np.float32)
     corner_w = np.clip((rad_n - 0.62) / 0.85, 0.0, 1.0).astype(np.float32)
 
     c_pruss_deep = np.array([0.068, 0.118, 0.278], dtype=np.float32)  # deep Prussian-navy corners
@@ -1335,23 +1381,23 @@ def sculpt_macro_white_petal(
         c_pruss_mid[None, None, :] * (1.0 - 0.55 * corner_w[..., None])
         + c_pruss_deep[None, None, :] * (0.55 * corner_w[..., None])
     )
-    bg_grad = bg_grad * (1.0 - 0.62 * halo_w[..., None]) + c_slate_halo[None, None, :] * (0.62 * halo_w[..., None])
+    halo_gain = float(0.62 + 0.065 * breath_phase)
+    bg_grad = bg_grad * (1.0 - halo_gain * halo_w[..., None]) + c_slate_halo[None, None, :] * (halo_gain * halo_w[..., None])
     w_bg_grad = (0.68 * strength * bg_weight)[..., None]
     out = out * (1.0 - w_bg_grad) + bg_grad * w_bg_grad
 
-    # Round 5 + Round 6: Bolder, more tactile overlapping multi-width dry-brush curved hog-bristle sweeps
+    # Round 5 + Round 6 + Round 10: Bolder, more tactile overlapping multi-width dry-brush curved hog-bristle sweeps
     # (28..68 deg arc spans, broken paint ends, richer Prussian-navy vs muted slate-cobalt tonal contrast,
-    # multi-width bristle striations, and gentle hypnotic on-2s rotational drift + subtle macro push!).
-    # Strictly on-2s locked via hold_step = int(frame_idx) // 2 (zero boiling/flickering!)
-    hold_step_bg = int(frame_idx) // 2
+    # multi-width bristle striations, and gentle hypnotic on-2s rotational drift + subtle macro push & breathing!).
+    # Strictly on-2s locked via hold_step_bg = int(frame_idx) // 2 (zero boiling/flickering!)
     rng_bg = np.random.default_rng((int(seed) + 30552) & 0xFFFFFFFF)
     bg_arc_canvas = out.copy()
     bg_arc_h = h_out.copy()
 
-    # Gentle, hypnotic on-2s rotational drift + subtle macro push (strictly on-2s locked)
+    # Gentle, hypnotic on-2s rotational drift + subtle macro breathing push (strictly on-2s locked)
     local_drift_step = float(hold_step_bg % 12)
-    vortex_drift_rad = 0.042 * local_drift_step
-    macro_push_scale = 1.0 + 0.012 * min(4.0, local_drift_step)
+    vortex_drift_rad = 0.056 * local_drift_step
+    macro_push_scale = 1.0 + 0.015 * min(5.0, local_drift_step) + 0.008 * breath_phase
 
     c_pruss_velvet = np.array([0.046, 0.082, 0.218], dtype=np.float32)  # rich deep Prussian navy (palette-safe > 0.032)
     c_indigo_layer = np.array([0.132, 0.216, 0.458], dtype=np.float32)  # mid slate-indigo glaze
@@ -1515,6 +1561,9 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - cool_vein_w[..., None]) + p_periwinkle[None, None, :] * cool_vein_w[..., None]
 
     # Blend sculpted botanical base cleanly inside petal_mask (wiping out flat horizontal stripes!)
+    # Round 10: Subtle on-2s buoyant petal luminance breath (+-2.5% cream crown shimmer)
+    breath_lum = 1.0 + 0.025 * breath_phase
+    pet_col = np.clip(pet_col * breath_lum, 0.032, 0.958).astype(np.float32)
     sub_canvas = out[py0:py1, px0:px1].copy()
     sub_h = h_out[py0:py1, px0:px1].copy()
     blend_base = 0.86 * strength
@@ -3422,59 +3471,84 @@ def sculpt_twilight_grass_and_petals(
             canvas = canvas * (1.0 - w_core) + c_petal_inner[None, None, :] * w_core
             height_buf = height_buf + petal_mask * (0.42 * st)
 
-    # 3. Round 9: Softly drifting luminous twilight pollen/mote trails building natural atmospheric
-    #    momentum into 05-05b's circular Prussian-navy vortex and curved veined petal (on-2s locked!).
+    # 3. Round 10: Gentle, short, softly curved luminous pale-blue / warm-cream painterly pollen drifts
+    #    and soft floating firefly-like dabs (replaces thin straight vertical rain/meteor streaks with
+    #    magical floating meadow pollen/petals building soft atmospheric flow into 05-05b, on-2s locked!).
     rng_mt = np.random.default_rng((int(seed) ^ 0x9505A77) & 0xFFFFFFFF)
-    c_mote_head = (
-        np.array([0.925, 0.878, 0.725], dtype=np.float32) if is_night
-        else np.array([0.942, 0.872, 0.628], dtype=np.float32)
+    c_pollen_cream = (
+        np.array([0.862, 0.838, 0.728], dtype=np.float32) if is_night
+        else np.array([0.924, 0.858, 0.618], dtype=np.float32)
     )
-    c_mote_tail = (
-        np.array([0.625, 0.695, 0.885], dtype=np.float32) if is_night
-        else np.array([0.855, 0.768, 0.545], dtype=np.float32)
+    c_pollen_blue = (
+        np.array([0.568, 0.678, 0.892], dtype=np.float32) if is_night
+        else np.array([0.848, 0.772, 0.565], dtype=np.float32)
+    )
+    c_pollen_glow = (
+        np.array([0.468, 0.585, 0.835], dtype=np.float32) if is_night
+        else np.array([0.868, 0.798, 0.592], dtype=np.float32)
     )
     mote_canvas = canvas.copy()
     mote_h = height_buf.copy()
-    n_motes = 26 if is_night else 18
+    n_motes = 24 if is_night else 16
+    bristle_ids_p = (0, 1, 2, 4, 5, 6)
     for mi_t in range(n_motes):
         u0_m = float(rng_mt.uniform(0.08, 0.92))
         v0_m = float(rng_mt.uniform(0.12, 0.78))
-        spd_m = float(rng_mt.uniform(0.090, 0.165))
-        # Gentle upward-rightward arc curving softly toward the upper-center vortex focus
-        u_m = (u0_m + spd_m * t_breeze * 0.95 + 0.028 * math.sin(t_breeze * 1.5 + mi_t * 0.8)) % 0.94 + 0.03
-        v_m = (v0_m - spd_m * t_breeze * 0.72 + 0.022 * math.cos(t_breeze * 1.3 + mi_t * 0.6)) % 0.74 + 0.06
+        spd_m = float(rng_mt.uniform(0.065, 0.125))
+        # Gentle floating breeze arc curving softly upward-rightward (organic meadow pollen buoyancy!)
+        u_m = (u0_m + spd_m * t_breeze * 0.85 + 0.032 * math.sin(t_breeze * 1.35 + mi_t * 0.85)) % 0.94 + 0.03
+        v_m = (v0_m - spd_m * t_breeze * 0.45 + 0.026 * math.cos(t_breeze * 1.15 + mi_t * 0.65)) % 0.74 + 0.06
         mx_t = u_m * float(W)
         my_t = v_m * float(H)
         imx, imy = int(np.clip(round(mx_t), 0, W - 1)), int(np.clip(round(my_t), 0, H - 1))
         if grass_raw[imy, imx]:
             continue
-        # Subtle swirl tangent angle around frame center (0.50*W, 0.44*H)
-        dx_c = mx_t - 0.50 * float(W)
-        dy_c = my_t - 0.44 * float(H)
-        swirl_ang = math.atan2(dy_c, dx_c) + math.pi * 0.44
-        trail_len = float(rng_mt.uniform(18.0, 38.0)) * s
-        trail_wid = float(rng_mt.uniform(2.8, 5.4)) * s
-        b_a, b_h, b_v = brushes[mi_t % len(brushes)]
-        # Soft luminous trailing wisp
-        _stamp_impasto_dab(
-            mote_canvas, mote_h, img_f32, tooth_buf,
-            mx_t - math.cos(swirl_ang) * trail_len * 0.32,
-            my_t - math.sin(swirl_ang) * trail_len * 0.32,
-            trail_len, trail_wid, swirl_ang,
-            c_mote_tail, c_mote_head,
-            float(rng_mt.uniform(0.32, 0.52) if is_night else rng_mt.uniform(0.24, 0.40)) * st,
-            0.18 * st,
-            b_a, b_h, b_v, edge_tol=0.68, tooth_strength=0.22,
-        )
-        # Luminous pollen/mote core dab
-        core_r = float(rng_mt.uniform(4.0, 7.4)) * s
+        # Gentle horizontal-diagonal organic breeze angle (avoiding vertical falling rain-streak alignment!)
+        breeze_ang = math.radians(float(rng_mt.uniform(-38.0, 18.0))) + 0.24 * math.sin(t_breeze * 1.1 + mi_t * 0.9)
+        curve_bend = float(rng_mt.uniform(-0.55, 0.55))
+        drift_len = float(rng_mt.uniform(7.5, 14.5)) * s
+        drift_wid = float(rng_mt.uniform(3.2, 5.8)) * s
+        is_warm_dab = (mi_t % 3 != 0)
+        c_core = c_pollen_cream if is_warm_dab else c_pollen_blue
+        c_tail = c_pollen_blue if is_warm_dab else c_pollen_glow
+        b_a, b_h, b_v = brushes[bristle_ids_p[mi_t % len(bristle_ids_p)] % len(brushes)]
+
+        # 3a) Short, softly curved 2-segment luminous pollen drift wisp (soft luminance falloff, never a straight streak!)
+        for si_p in range(2):
+            t_p = (float(si_p) + 0.5) / 2.0
+            ang_p = breeze_ang + curve_bend * (t_p - 0.5)
+            dx_p = -math.cos(ang_p) * drift_len * (0.28 + 0.34 * t_p)
+            dy_p = -math.sin(ang_p) * drift_len * (0.28 + 0.34 * t_p)
+            w_alp = float(rng_mt.uniform(0.13, 0.22) if is_night else rng_mt.uniform(0.11, 0.19)) * (1.0 - 0.35 * t_p) * st
+            _stamp_impasto_dab(
+                mote_canvas, mote_h, img_f32, tooth_buf,
+                mx_t + dx_p, my_t + dy_p,
+                drift_len * 0.62, drift_wid * (1.05 - 0.28 * t_p), ang_p,
+                c_tail, c_core,
+                w_alp,
+                0.08 * st,
+                b_a, b_h, b_v, edge_tol=0.72, tooth_strength=0.20,
+            )
+
+        # 3b) Soft floating firefly-like painterly halo + gentle warm-cream/pale-blue pollen dab
+        glow_r = float(rng_mt.uniform(6.2, 10.6)) * s
         _stamp_impasto_dab(
             mote_canvas, mote_h, img_f32, tooth_buf,
             mx_t, my_t,
-            core_r * 1.45, core_r, swirl_ang,
-            c_mote_head, c_mote_tail,
-            float(rng_mt.uniform(0.52, 0.76) if is_night else rng_mt.uniform(0.38, 0.58)) * st,
-            0.30 * st,
+            glow_r * 1.15, glow_r, breeze_ang,
+            c_pollen_glow, c_tail,
+            float(rng_mt.uniform(0.14, 0.23) if is_night else rng_mt.uniform(0.11, 0.18)) * st,
+            0.06 * st,
+            b_a, b_h, b_v, edge_tol=0.78, tooth_strength=0.16,
+        )
+        core_r = float(rng_mt.uniform(2.8, 4.8)) * s
+        _stamp_impasto_dab(
+            mote_canvas, mote_h, img_f32, tooth_buf,
+            mx_t, my_t,
+            core_r * 1.25, core_r, breeze_ang,
+            c_core, c_tail,
+            float(rng_mt.uniform(0.28, 0.44) if is_night else rng_mt.uniform(0.22, 0.36)) * st,
+            0.12 * st,
             b_a, b_h, b_v, edge_tol=0.75, tooth_strength=0.18,
         )
     canvas = canvas * (1.0 - sky_twi_soft[..., None]) + mote_canvas * sky_twi_soft[..., None]
