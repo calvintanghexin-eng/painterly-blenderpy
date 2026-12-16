@@ -128,6 +128,22 @@
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Intentional twilight-to-white-night emotional arc across 05-05a (dusk -> amber backlit grass rims & petal micro-glow), 05-05b (macro petal), 05-05d (midnight sky), and 05-06a (tilt-up)"
+    },
+    "seq9_sakuga_camera_tension_and_transitions": {
+      "num_unique_drawings": 48,
+      "num_24fps_frames": 48,
+      "forbidden_color_warnings": 0,
+      "all_palette_ok": true,
+      "mean_before_vs_after_mae": 0.09164,
+      "max_before_vs_after_mae": 0.19106,
+      "dynamic_range_before_p95_p05": 0.3362,
+      "dynamic_range_after_p95_p05": 0.4119,
+      "dynamic_range_gain_pct": 22.53,
+      "mean_adj_luma_delta_before": 0.03846,
+      "mean_adj_luma_delta_after": 0.0795,
+      "lighting_mode_flips": 0,
+      "horizon_flips": 0,
+      "note": "48f @ 24fps dedicated showcase of sakuga camera tension + 4 motion-driven abstract hand-drawn transitions (ribbon_whip_morph, ink_burst_silhouette_match, arc_ribbon_gouache_plane, nocturnal_petal_gouache_burst)"
     }
   },
   "summary": {
@@ -137,12 +153,12 @@
   },
   "master_reel_05_01_to_05_06": {
     "num_segments": 8,
-    "num_24fps_frames": 112,
-    "duration_sec": 4.67,
+    "num_24fps_frames": 136,
+    "duration_sec": 5.67,
     "forbidden_color_warnings": 0,
     "all_palette_ok": true,
     "daylight_arc_mean_luma": 0.6283,
-    "daylight_arc_luma_std": 0.0418,
+    "daylight_arc_luma_std": 0.0419,
     "twilight_mean_luma": 0.3191,
     "white_night_mean_luma": 0.2582,
     "emotional_arc_luma_monotonic_day_to_night": true,
@@ -153,10 +169,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 16,
         "mean_luma_before": 0.7075,
-        "mean_luma_after": 0.6728,
+        "mean_luma_after": 0.6729,
         "dynamic_range_before": 0.3413,
-        "dynamic_range_after": 0.5423,
-        "mean_mae": 0.12164,
+        "dynamic_range_after": 0.54,
+        "mean_mae": 0.12201,
         "forbidden_color_warnings": 0
       },
       {
@@ -165,10 +181,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 16,
         "mean_luma_before": 0.6435,
-        "mean_luma_after": 0.639,
-        "dynamic_range_before": 0.41,
-        "dynamic_range_after": 0.487,
-        "mean_mae": 0.09214,
+        "mean_luma_after": 0.6389,
+        "dynamic_range_before": 0.4099,
+        "dynamic_range_after": 0.4867,
+        "mean_mae": 0.09712,
         "forbidden_color_warnings": 0
       },
       {
@@ -201,10 +217,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 14,
         "mean_luma_before": 0.5893,
-        "mean_luma_after": 0.6064,
+        "mean_luma_after": 0.6063,
         "dynamic_range_before": 0.27,
-        "dynamic_range_after": 0.4046,
-        "mean_mae": 0.04502,
+        "dynamic_range_after": 0.4045,
+        "mean_mae": 0.04498,
         "forbidden_color_warnings": 0
       },
       {
@@ -248,12 +264,12 @@
       {
         "from_shot": "05-01",
         "to_shot": "05-02",
-        "luma_delta": -0.0269
+        "luma_delta": -0.0279
       },
       {
         "from_shot": "05-02",
         "to_shot": "05-03a",
-        "luma_delta": 0.0323
+        "luma_delta": 0.0306
       },
       {
         "from_shot": "05-03a",
@@ -268,7 +284,7 @@
       {
         "from_shot": "05-04a",
         "to_shot": "05-04b",
-        "luma_delta": -0.0395
+        "luma_delta": -0.0394
       },
       {
         "from_shot": "05-04b",
@@ -279,6 +295,44 @@
         "from_shot": "05-05",
         "to_shot": "05-06",
         "luma_delta": 0.0318
+      }
+    ],
+    "abstract_transitions": [
+      {
+        "from_shot": "05-01",
+        "to_shot": "05-02",
+        "style": "ribbon_whip_morph",
+        "sky_id": 1,
+        "num_24fps_frames": 6,
+        "forbidden_color_warnings": 0,
+        "all_palette_ok": true
+      },
+      {
+        "from_shot": "05-02",
+        "to_shot": "05-03a",
+        "style": "ink_burst_silhouette_match",
+        "sky_id": 1,
+        "num_24fps_frames": 6,
+        "forbidden_color_warnings": 0,
+        "all_palette_ok": true
+      },
+      {
+        "from_shot": "05-04a",
+        "to_shot": "05-04b",
+        "style": "arc_ribbon_gouache_plane",
+        "sky_id": 1,
+        "num_24fps_frames": 6,
+        "forbidden_color_warnings": 0,
+        "all_palette_ok": true
+      },
+      {
+        "from_shot": "05-05",
+        "to_shot": "05-06",
+        "style": "nocturnal_petal_gouache_burst",
+        "sky_id": 5,
+        "num_24fps_frames": 6,
+        "forbidden_color_warnings": 0,
+        "all_palette_ok": true
       }
     ],
     "artifacts": {

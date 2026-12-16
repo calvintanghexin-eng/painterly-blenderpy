@@ -44,6 +44,7 @@ import upward_grass_and_props as ugp
 import scene_05_03a_meadow as s03a
 import impasto_engine as imp_eng
 import painterly_post as ppost
+import sakuga_transitions as sk_trans
 
 OUT_DIR = os.path.join(ROOT, "comparisons", "unified_bold")
 
@@ -77,9 +78,15 @@ def _finish_frame(canvas, params, frame_idx, b_state, apply_post=True, sky_id=No
         if shot_id:
             import compositor as comp_mod
             s_info = {"shot_id": str(shot_id)}
-            if str(shot_id) == "05-02":
+            if str(shot_id) == "05-01b":
+                s_info["local_f24"] = max(0, int(frame_idx) - 22)
+                s_info["shot_len_24"] = 44
+            elif str(shot_id) == "05-02":
                 s_info["local_f24"] = max(0, int(frame_idx) - 88)
                 s_info["shot_len_24"] = 44
+            elif str(shot_id) == "05-04a":
+                s_info["local_f24"] = max(0, int(frame_idx) - 178)
+                s_info["shot_len_24"] = 98
             cfg = comp_mod.compute_cut_aware_post_cfg(cfg, s_info, is_cut_start=False)
         img_u8, post_info = ppost.apply_painterly_post(img_u8, params=cfg, frame_idx=frame_idx, sky_id=sky_id)
         audit = post_info["palette_audit"]
@@ -799,7 +806,7 @@ def _compose_master_reel_frame(
         fill=(244, 228, 182),
     )
     draw.text((12, top_h + 6), "BEFORE (main baseline)", fill=(62, 70, 86))
-    draw.text((panel_w + 12, top_h + 6), "AFTER (Unified Bold Rounds 1-15: Impasto + Twilight Amber Rims/Petals + 3D Shaders)", fill=(24, 42, 96))
+    draw.text((panel_w + 12, top_h + 6), "AFTER (Unified Bold R1-19 + Sakuga Camera Tension & Abstract Transitions)", fill=(24, 42, 96))
 
     frame.paste(Image.fromarray(b_res), (0, header_h))
     frame.paste(Image.fromarray(a_res), (panel_w, header_h))
@@ -819,7 +826,7 @@ def _save_master_contact_sheet(seg_rep_items: list[dict], out_png: str):
     draw.rectangle([0, 0, total_w, hdr], fill=(24, 42, 96))
     draw.text(
         (14, 12),
-        "MASTER SHOWCASE REEL CONTACT SHEET: 05-01 -> 05-06 Full Chorus Emotional Arc  (BEFORE main vs. AFTER Unified Bold R1-19)",
+        "MASTER SHOWCASE REEL CONTACT SHEET: 05-01 -> 05-06 Full Chorus Emotional Arc  (BEFORE main vs. AFTER Sakuga + Abstract Transitions)",
         fill=(245, 242, 232),
     )
     for r, item in enumerate(seg_rep_items):
@@ -862,33 +869,101 @@ def assemble_master_showcase_reel(out_dir: str = OUT_DIR) -> dict:
         ("05-06",  "White-Night Finale",           "seq6_05_04b_and_05_06_finale_before_after_24fps.mp4",        [24, 28, 32, 36, 40, 44, 46],    "white_night"),
     ]
 
-    total_drawings = sum(len(s[3]) for s in segment_specs)
-    total_24 = total_drawings * 2
+    # Motion-driven abstract hand-drawn transition bridges across 4 key cut boundaries
+    transition_specs = {
+        ("05-01", "05-02"):   ("ribbon_whip_morph",             1, 6, "05-01 -> 05-02 Ribbon Whip Morph"),
+        ("05-02", "05-03a"):  ("ink_burst_silhouette_match",    1, 6, "05-02 -> 05-03a Ink-Burst Silhouette Match"),
+        ("05-04a", "05-04b"): ("arc_ribbon_gouache_plane",      1, 6, "05-04a -> 05-04b Arc-Ribbon Gouache Plane"),
+        ("05-05", "05-06"):   ("nocturnal_petal_gouache_burst", 5, 6, "05-05 -> 05-06 Nocturnal Petal Gouache Burst"),
+    }
+
+    # Pre-extract all 8 segment panels so we can bridge boundaries cleanly and know exact total_24
+    extracted_segments = []
+    for code, title, mp4_name, frame_idxs, arc_phase in segment_specs:
+        mp4_path = os.path.join(out_dir, mp4_name)
+        if not os.path.exists(mp4_path):
+            raise FileNotFoundError(f"Master reel source MP4 missing: {mp4_path}")
+        panels = _extract_sbs_panels_from_mp4(mp4_path, frame_idxs)
+        cleaned_panels = []
+        for b_p, a_p in panels:
+            af = ppost.enforce_palette_safety(a_p.astype(np.float32) / 255.0, min_value=0.032, max_value=0.962)
+            a_p_clean = np.clip(np.rint(af * 255.0), 0, 255).astype(np.uint8)
+            cleaned_panels.append((b_p, a_p_clean, af))
+        extracted_segments.append((code, title, arc_phase, cleaned_panels))
+
+    total_drawings = sum(len(s[3]) for s in extracted_segments)
+    total_trans_frames = sum(
+        transition_specs[(extracted_segments[i - 1][0], extracted_segments[i][0])][2]
+        for i in range(1, len(extracted_segments))
+        if (extracted_segments[i - 1][0], extracted_segments[i][0]) in transition_specs
+    )
+    total_24 = total_drawings * 2 + total_trans_frames
     reel_24 = []
     reel_12 = []
     seg_audits = []
     seg_rep_items = []
     cut_transitions = []
+    abstract_transition_audits = []
     prev_seg_last_luma = None
     prev_seg_code = None
+    prev_last_pair = None
     f24_cursor = 0
     total_warnings = 0
 
-    for seg_i, (code, title, mp4_name, frame_idxs, arc_phase) in enumerate(segment_specs, start=1):
-        mp4_path = os.path.join(out_dir, mp4_name)
-        if not os.path.exists(mp4_path):
-            raise FileNotFoundError(f"Master reel source MP4 missing: {mp4_path}")
-        panels = _extract_sbs_panels_from_mp4(mp4_path, frame_idxs)
+    for seg_i, (code, title, arc_phase, cleaned_panels) in enumerate(extracted_segments, start=1):
+        # Insert motion-driven abstract hand-drawn transition bridge on key cut boundaries
+        if prev_seg_code is not None and (prev_seg_code, code) in transition_specs and prev_last_pair is not None:
+            t_style, t_sky, t_nf, t_label = transition_specs[(prev_seg_code, code)]
+            prev_b, prev_a = prev_last_pair
+            next_b, next_a = cleaned_panels[0][0], cleaned_panels[0][1]
+            # Resize prev_a/next_a to matching 640x360 panel size for crisp bridge rendering
+            if prev_a.shape[:2] != (360, 640):
+                prev_a_r = np.array(Image.fromarray(prev_a).resize((640, 360), Image.LANCZOS))
+            else:
+                prev_a_r = prev_a
+            if next_a.shape[:2] != (360, 640):
+                next_a_r = np.array(Image.fromarray(next_a).resize((640, 360), Image.LANCZOS))
+            else:
+                next_a_r = next_a
+
+            bridge_frames, bridge_infos = sk_trans.render_transition_bridge(
+                prev_a_r, next_a_r,
+                num_frames=t_nf,
+                style=t_style,
+                seed=202601 + seg_i * 100,
+            )
+            t_warns = 0
+            for ti, (t_u8, t_info) in enumerate(zip(bridge_frames, bridge_infos)):
+                if not t_info["palette_audit"]["ok"]:
+                    t_warns += 1
+                # BEFORE panel shows the original hard cut; AFTER panel shows the abstract morph
+                b_hard = prev_b if ti < (t_nf // 2) else next_b
+                f_tr = _compose_master_reel_frame(
+                    b_hard, t_u8, seg_i, len(extracted_segments),
+                    f"TRANS {prev_seg_code}->{code}", t_label,
+                    f24_cursor + 1, total_24,
+                )
+                reel_24.append(f_tr)
+                if ti % 2 == 0:
+                    reel_12.append(f_tr)
+                f24_cursor += 1
+            total_warnings += t_warns
+            abstract_transition_audits.append({
+                "from_shot": prev_seg_code,
+                "to_shot": code,
+                "style": t_style,
+                "sky_id": int(t_sky),
+                "num_24fps_frames": int(t_nf),
+                "forbidden_color_warnings": int(t_warns),
+                "all_palette_ok": bool(t_warns == 0),
+            })
 
         seg_maes, seg_lumas_b, seg_lumas_a, seg_drs_b, seg_drs_a = [], [], [], [], []
         seg_warns = 0
         first_luma_a = None
         last_luma_a = None
-        for b_p, a_p in panels:
+        for b_p, a_p_clean, af in cleaned_panels:
             bf = b_p.astype(np.float32) / 255.0
-            # Guard against H.264 yuv420p DCT ringing along panel edges when stitching from compressed MP4s
-            af = ppost.enforce_palette_safety(a_p.astype(np.float32) / 255.0, min_value=0.032, max_value=0.962)
-            a_p_clean = np.clip(np.rint(af * 255.0), 0, 255).astype(np.uint8)
             aud = pal.check_forbidden_colors(af)
             if not aud["ok"]:
                 seg_warns += 1
@@ -904,8 +979,8 @@ def assemble_master_showcase_reel(out_dir: str = OUT_DIR) -> dict:
             seg_drs_b.append(float(np.percentile(lb, 95) - np.percentile(lb, 5)))
             seg_drs_a.append(float(np.percentile(la, 95) - np.percentile(la, 5)))
 
-            f_even = _compose_master_reel_frame(b_p, a_p_clean, seg_i, len(segment_specs), code, title, f24_cursor + 1, total_24)
-            f_odd = _compose_master_reel_frame(b_p, a_p_clean, seg_i, len(segment_specs), code, title, f24_cursor + 2, total_24)
+            f_even = _compose_master_reel_frame(b_p, a_p_clean, seg_i, len(extracted_segments), code, title, f24_cursor + 1, total_24)
+            f_odd = _compose_master_reel_frame(b_p, a_p_clean, seg_i, len(extracted_segments), code, title, f24_cursor + 2, total_24)
             reel_12.append(f_even)
             reel_24.extend([f_even, f_odd])
             f24_cursor += 2
@@ -919,16 +994,17 @@ def assemble_master_showcase_reel(out_dir: str = OUT_DIR) -> dict:
             })
         prev_seg_last_luma = last_luma_a
         prev_seg_code = code
+        prev_last_pair = (cleaned_panels[-1][0], cleaned_panels[-1][1])
 
-        rep_idx = len(panels) // 2
+        rep_idx = len(cleaned_panels) // 2
         if code == "05-05":
             # Show the iconic 05-05b macro white petal in the contact sheet (or twilight transition)
-            rep_idx = min(5, len(panels) - 1)
+            rep_idx = min(5, len(cleaned_panels) - 1)
         seg_summary = {
             "shot_code": code,
             "title": title,
             "arc_phase": arc_phase,
-            "num_24fps_frames": len(panels) * 2,
+            "num_24fps_frames": len(cleaned_panels) * 2,
             "mean_luma_before": round(float(np.mean(seg_lumas_b)), 4),
             "mean_luma_after": round(float(np.mean(seg_lumas_a)), 4),
             "dynamic_range_before": round(float(np.mean(seg_drs_b)), 4),
@@ -939,8 +1015,8 @@ def assemble_master_showcase_reel(out_dir: str = OUT_DIR) -> dict:
         seg_audits.append(seg_summary)
         seg_rep_items.append({
             **seg_summary,
-            "rep_before": panels[rep_idx][0],
-            "rep_after": panels[rep_idx][1],
+            "rep_before": cleaned_panels[rep_idx][0],
+            "rep_after": cleaned_panels[rep_idx][1],
         })
 
     stem_m = "master_reel_05_01_to_05_06"
@@ -976,12 +1052,129 @@ def assemble_master_showcase_reel(out_dir: str = OUT_DIR) -> dict:
         "emotional_arc_luma_monotonic_day_to_night": bool(day_mean > twi_luma > wn_luma),
         "segments": seg_audits,
         "cut_transitions": cut_transitions,
+        "abstract_transitions": abstract_transition_audits,
         "artifacts": {
             "mp4": f"comparisons/unified_bold/{stem_m}_before_after.mp4",
             "webp": f"comparisons/unified_bold/{stem_m}_before_after.webp",
             "contact_sheet": f"comparisons/unified_bold/{stem_m}_contact_sheet.png",
         },
     }
+
+
+def render_seq9_sakuga_showcase(out_dir: str = OUT_DIR, panel_w: int = 640, panel_h: int = 360) -> dict:
+    """Seq 9: Dedicated 24fps Sakuga Camera Tension + 4 Motion-Driven Abstract Hand-Drawn Transitions Showcase.
+
+    Compares hard-cut BEFORE panels against sakuga dynamic camera tension & multi-frame abstract
+    hand-drawn morph transitions across 4 iconic cut boundaries (48 frames @ 24fps = 2.0s).
+    """
+    beats = [
+        (
+            "05-01b -> 05-02 (Ribbon Whip Morph)",
+            "ribbon_whip_morph", 1,
+            "seq1_05_01ab_opening_skim_before_after_24fps.mp4", [56, 60, 64],
+            "seq2_05_02_rolling_sky_before_after_24fps.mp4", [4, 10, 16],
+        ),
+        (
+            "05-02 -> 05-03a (Ink-Burst Silhouette)",
+            "ink_burst_silhouette_match", 1,
+            "seq2_05_02_rolling_sky_before_after_24fps.mp4", [18, 24, 30],
+            "seq5_05_03a_meadow_chorus_before_after_24fps.mp4", [0, 6, 12],
+        ),
+        (
+            "05-04a -> 05-04b (Arc-Ribbon Gouache)",
+            "arc_ribbon_gouache_plane", 1,
+            "seq7_05_03b_and_05_04a_overhead_pullback_before_after_24fps.mp4", [32, 38, 44],
+            "seq6_05_04b_and_05_06_finale_before_after_24fps.mp4", [2, 8, 14],
+        ),
+        (
+            "05-05 -> 05-06 (Nocturnal Petal Burst)",
+            "nocturnal_petal_gouache_burst", 5,
+            "seq8_05_05_twilight_to_white_night.mp4", [26, 30, 34],
+            "seq6_05_04b_and_05_06_finale_before_after_24fps.mp4", [26, 32, 38],
+        ),
+    ]
+
+    def _fit(img: np.ndarray) -> np.ndarray:
+        if img.shape[1] == panel_w and img.shape[0] == panel_h:
+            return img
+        return np.array(Image.fromarray(img).resize((panel_w, panel_h), Image.LANCZOS))
+
+    label9 = "Seq 9: Sakuga Dynamic Camera Tension & 4 Abstract Hand-Drawn Transitions"
+    sbs_24, sbs_12 = [], []
+    b_list, a_list, aud_list, pi_list = [], [], [], []
+    filmstrip_pairs = []
+    total_24 = len(beats) * 12
+    f_cursor = 0
+
+    for beat_title, t_style, t_sky, mp4_a, idxs_a, mp4_b, idxs_b in beats:
+        pa = _extract_sbs_panels_from_mp4(os.path.join(out_dir, mp4_a), idxs_a)
+        pb = _extract_sbs_panels_from_mp4(os.path.join(out_dir, mp4_b), idxs_b)
+
+        # 3 lead-in frames from shot A
+        for b_p, a_p in pa:
+            b_r = _fit(b_p)
+            af = ppost.enforce_palette_safety(_fit(a_p).astype(np.float32) / 255.0, min_value=0.032, max_value=0.962)
+            a_r = np.clip(np.rint(af * 255.0), 0, 255).astype(np.uint8)
+            aud = pal.check_forbidden_colors(af)
+            b_list.append(b_r)
+            a_list.append(a_r)
+            aud_list.append(aud)
+            pi_list.append(None)
+            f_sbs = _compose_sbs_frame(b_r, a_r, label9, beat_title, f_cursor + 1, total_24, (f_cursor // 2) + 1)
+            sbs_24.append(f_sbs)
+            if f_cursor % 2 == 0:
+                sbs_12.append(f_sbs)
+            f_cursor += 1
+
+        # 6-frame motion-driven abstract hand-drawn morph bridge
+        prev_b, prev_a = _fit(pa[-1][0]), _fit(pa[-1][1])
+        next_b, next_a = _fit(pb[0][0]), _fit(pb[0][1])
+        bridge_frames, bridge_infos = sk_trans.render_transition_bridge(
+            prev_a, next_a, num_frames=6, style=t_style, seed=202601 + f_cursor,
+        )
+        for ti, (t_u8, t_info) in enumerate(zip(bridge_frames, bridge_infos)):
+            b_hard = prev_b if ti < 3 else next_b
+            b_list.append(b_hard)
+            a_list.append(t_u8)
+            aud_list.append(t_info["palette_audit"])
+            pi_list.append(None)
+            if ti == 2:
+                # Peak mid-transition abstract morph frame for the 4-row filmstrip & 200% macro crop!
+                filmstrip_pairs.append((beat_title, b_hard, t_u8))
+            f_sbs = _compose_sbs_frame(b_hard, t_u8, label9, f"{beat_title} [MORPH {ti + 1}/6]", f_cursor + 1, total_24, (f_cursor // 2) + 1)
+            sbs_24.append(f_sbs)
+            if f_cursor % 2 == 0:
+                sbs_12.append(f_sbs)
+            f_cursor += 1
+
+        # 3 arrival frames into shot B
+        for b_p, a_p in pb:
+            b_r = _fit(b_p)
+            af = ppost.enforce_palette_safety(_fit(a_p).astype(np.float32) / 255.0, min_value=0.032, max_value=0.962)
+            a_r = np.clip(np.rint(af * 255.0), 0, 255).astype(np.uint8)
+            aud = pal.check_forbidden_colors(af)
+            b_list.append(b_r)
+            a_list.append(a_r)
+            aud_list.append(aud)
+            pi_list.append(None)
+            f_sbs = _compose_sbs_frame(b_r, a_r, label9, beat_title, f_cursor + 1, total_24, (f_cursor // 2) + 1)
+            sbs_24.append(f_sbs)
+            if f_cursor % 2 == 0:
+                sbs_12.append(f_sbs)
+            f_cursor += 1
+
+    stem9 = "seq9_sakuga_camera_tension_and_transitions"
+    _encode_mp4_24fps(sbs_24, os.path.join(out_dir, f"{stem9}_before_after_24fps.mp4"))
+    _encode_webp_and_gif(sbs_12, os.path.join(out_dir, f"{stem9}_before_after.webp"), os.path.join(out_dir, f"{stem9}_before_after.gif"), target_w=960)
+    _save_filmstrip(filmstrip_pairs, label9, os.path.join(out_dir, f"{stem9}_filmstrip.png"))
+    _save_macro200_sheet(
+        filmstrip_pairs, label9, os.path.join(out_dir, f"{stem9}_macro200.png"),
+        crop_centers=[(0.50, 0.48), (0.50, 0.50), (0.48, 0.48), (0.52, 0.50)],
+    )
+    m9 = _compute_seq_metrics(b_list, a_list, aud_list, pi_list)
+    m9["num_24fps_frames"] = total_24
+    m9["note"] = "48f @ 24fps dedicated showcase of sakuga camera tension + 4 motion-driven abstract hand-drawn transitions (ribbon_whip_morph, ink_burst_silhouette_match, arc_ribbon_gouache_plane, nocturnal_petal_gouache_burst)"
+    return m9
 
 
 def main():
@@ -1008,6 +1201,7 @@ def main():
     ap.add_argument("--only-round17", action="store_true", help="Regenerate Seq 1 (05-01 grass wave hierarchy), Seq 2 (05-02 kinetic whip-pan wakes), Seq 7 (05-03b->05-04a ascent periphery), Seq 8 (05-05a->05-05b rack-focus) & Master Showcase Reel (R1-17)")
     ap.add_argument("--only-round18", action="store_true", help="Regenerate Seq 1 (05-01a/b horizontal lateral skimming grass motion + preserved volumetric clouds) & Master Showcase Reel (R1-18)")
     ap.add_argument("--only-round19", action="store_true", help="Regenerate Seq 1 (05-01a restored upright grass looking up + 05-01b horizontal lateral skimming grass) & Master Showcase Reel (R1-19)")
+    ap.add_argument("--only-sakuga", action="store_true", help="Regenerate Seq 1, Seq 2, Seq 7 (sakuga camera tension), Seq 9 (sakuga + 4 abstract transitions) & Master Showcase Reel")
     ap.add_argument("--only-seq7", action="store_true", help="Regenerate only Seq 7 (05-03b & 05-04a) and merge into unified_audit.json")
     ap.add_argument("--only-seq5", action="store_true", help="Regenerate only Seq 5 (05-03a) and merge into unified_audit.json")
     args = ap.parse_args()
@@ -1017,7 +1211,7 @@ def main():
     W, H = args.width, args.height
 
     audit_path = os.path.join(OUT_DIR, "unified_audit.json")
-    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
+    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
         with open(audit_path, "r", encoding="utf-8") as f:
             audit_all = json.load(f)
     else:
@@ -1031,7 +1225,7 @@ def main():
                 only_seq3=args.only_seq3, only_seq2=args.only_round10,
                 only_seq1=(args.only_round13 or args.only_round14 or args.only_round18 or args.only_round19),
                 only_seq1_and_seq3=args.only_round16,
-                only_seq1_and_seq2=args.only_round17,
+                only_seq1_and_seq2=(args.only_round17 or args.only_sakuga),
             )
 
             print(f"[2/4] Rendering Unified Bold 1+3 frames ({W}x{H})...", flush=True)
@@ -1051,7 +1245,7 @@ def main():
                     jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, W, H))
                 for slot in range(12):
                     jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, W, H))
-            elif args.only_round17:
+            elif args.only_round17 or args.only_sakuga:
                 for slot in range(11):
                     jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
                 for slot in range(22):
@@ -1096,7 +1290,7 @@ def main():
                 seq_meta = [m for m in seq_meta if m[0] == "seq1"]
             elif args.only_round16:
                 seq_meta = [m for m in seq_meta if m[0] in ("seq1", "seq3")]
-            elif args.only_round17:
+            elif args.only_round17 or args.only_sakuga:
                 seq_meta = [m for m in seq_meta if m[0] in ("seq1", "seq2")]
 
             print("[3/4] Encoding 24fps MP4s, 960px WebP/GIF previews & filmstrips...", flush=True)
@@ -1145,7 +1339,7 @@ def main():
 
         # Seq 4: Real footage TRUE Thick-Paint Impasto Brushwork Showcase (Round 15: Cut-Aware Auto-Routed Rounds 7-15 Presets!)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
-        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             import timeline_24fps as tl24
             print("[4/5] Rendering Seq 4: Real Footage Thick-Paint Impasto (Cut-Aware Auto-Routed Presets + Optical-Flow Advection)...", flush=True)
@@ -1227,7 +1421,7 @@ def main():
             print(f"  -> {stem4}: MAE={m4['mean_before_vs_after_mae']} DR={m4['dynamic_range_before_p95_p05']}->{m4['dynamic_range_after_p95_p05']} (+{m4['dynamic_range_gain_pct']}%) warnings={m4['forbidden_color_warnings']}", flush=True)
 
         # Seq 5: Shot 05-03a Chorus Meadow + Amy + Hero Petal (Round 3 Chorus Expansion, 24f @ 24fps on-3s!)
-        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round15) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_seq7):
+        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round15) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_seq7):
             print("[5/5] Rendering Seq 5: Shot 05-03a Chorus Meadow Impasto & Multi-Harmonic Breeze...", flush=True)
             _render_seq5_05_03a_main_baseline(args.main_dir, tmp_before, W, H)
             brush_lib = _get_worker_brushes()
@@ -1272,7 +1466,7 @@ def main():
             print(f"  -> {stem5}: MAE={m5['mean_before_vs_after_mae']} DR={m5['dynamic_range_before_p95_p05']}->{m5['dynamic_range_after_p95_p05']} (+{m5['dynamic_range_gain_pct']}%) warnings={m5['forbidden_color_warnings']}", flush=True)
 
         # Seq 6: Shot 05-04b Backlit Hand + Shot 05-06a..e White-Night Finale Impasto Showcase (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[6/6] Rendering Seq 6: Shot 05-04b Backlit Hand & 05-06 White-Night Finale Impasto...", flush=True)
             idx_4b = list(range(284, 308, 2))                  # 12 unique on-2s drawings from 05-04b (backlit hand + cuff + meadow framing)
             idx_6f = list(range(600, 616, 2)) + [648, 650, 668, 672]  # 12 unique on-2s drawings from 05-06a, 05-06b macro, 05-06e freeze
@@ -1420,7 +1614,7 @@ def main():
             print(f"  -> {stem7}: MAE={m7['mean_before_vs_after_mae']} DR={m7['dynamic_range_before_p95_p05']}->{m7['dynamic_range_after_p95_p05']} (+{m7['dynamic_range_gain_pct']}%) warnings={m7['forbidden_color_warnings']}", flush=True)
 
         # Seq 8: Round 8 Twilight-to-White-Night Emotional Transition Showcase (05-05a/b/d -> 05-06a, 48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round16) and (not args.only_round18) and (not args.only_round19) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round16) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             print("[8/8] Rendering Seq 8: 05-05 -> 05-06 Twilight-to-White-Night Emotional Transition...", flush=True)
             idx_5a_twi = [398, 402, 406, 410, 414, 418, 422, 428]   # 8 slots: warm amber dusk twilight -> blue hour
@@ -1505,8 +1699,20 @@ def main():
             audit_all["sequences"][stem8] = m8
             print(f"  -> {stem8}: MAE={m8['mean_before_vs_after_mae']} DR={m8['dynamic_range_before_p95_p05']}->{m8['dynamic_range_after_p95_p05']} (+{m8['dynamic_range_gain_pct']}%) warnings={m8['forbidden_color_warnings']}", flush=True)
 
-    # Round 10/11/12/13/14/15/16/17/18/19: Assemble Full Chorus 05-01 -> 05-06 Continuous 24fps Master Showcase Reel
-    if args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
+    # Seq 9: Sakuga Dynamic Camera Tension & 4 Motion-Driven Abstract Hand-Drawn Transitions Showcase
+    if args.only_sakuga or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_seq7 or args.only_seq5):
+        print("[Seq 9] Rendering Sakuga Dynamic Camera Tension & 4 Abstract Hand-Drawn Transitions Showcase...", flush=True)
+        m9 = render_seq9_sakuga_showcase(OUT_DIR)
+        audit_all["sequences"]["seq9_sakuga_camera_tension_and_transitions"] = m9
+        print(
+            f"  -> seq9_sakuga_camera_tension_and_transitions: MAE={m9['mean_before_vs_after_mae']} "
+            f"DR={m9['dynamic_range_before_p95_p05']}->{m9['dynamic_range_after_p95_p05']} "
+            f"(+{m9['dynamic_range_gain_pct']}%) warnings={m9['forbidden_color_warnings']}",
+            flush=True,
+        )
+
+    # Round 10/11/12/13/14/15/16/17/18/19 + Sakuga: Assemble Full Chorus 05-01 -> 05-06 Continuous 24fps Master Showcase Reel
+    if args.only_sakuga or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
         print("[Master Reel] Assembling continuous 05-01 -> 05-06 Before vs. After 24fps Showcase Reel...", flush=True)
         master_audit = assemble_master_showcase_reel(OUT_DIR)
         audit_all["master_reel_05_01_to_05_06"] = master_audit

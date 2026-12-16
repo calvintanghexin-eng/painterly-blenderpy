@@ -99,10 +99,10 @@ def _get_rolling_sky_dynamics(draw_idx, s=1.0):
     roll_deg = -188.0 * ease_fast_slow
     omega_rel = (0.18 + 0.82 * 2.45 * ((1.0 - u) ** 1.45)) / 0.92
     # Dynamic lens breathing: wide exhilarating launch -> dreamy push-in settle
-    fov_scale = 0.90 + 0.24 * (1.0 - (1.0 - u) ** 1.75)
+    fov_scale = 0.84 + 0.34 * (1.0 - (1.0 - u) ** 1.72)
     drift_amp = (1.0 - u) ** 1.25
-    cx_off = 32.0 * drift_amp * math.cos(math.radians(roll_deg) * 1.15) * s
-    cy_off = 24.0 * drift_amp * math.sin(math.radians(roll_deg) * 1.15) * s
+    cx_off = 38.0 * drift_amp * math.cos(math.radians(roll_deg) * 1.15) * s
+    cy_off = 28.0 * drift_amp * math.sin(math.radians(roll_deg) * 1.15) * s
     return roll_deg, math.radians(roll_deg), omega_rel, cx_off, cy_off, fov_scale
 
 
@@ -207,25 +207,48 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
-    # 2c) Round 10 & 17: Velocity-gated whip-roll dry-brush kinetic smear wakes following the -188 deg ease-out curve!
-    #     Bold tangential wind-swept dry-brush motion wakes during fast launch (omega_rel ~ 2.0),
-    #     easing cleanly to crisp stillness (streak_energy -> 0.0) at the settle!
+    # 2c) Round 10 & 17 + Sakuga Exploration: Velocity-gated whip-roll dry-brush kinetic smear wakes
+    #     & radial acceleration speed-lines following the -188 deg ease-out curve!
+    #     Bold during fast launch (omega_rel ~ 2.0), easing cleanly to crisp stillness at the settle!
     streak_energy = float(np.clip((omega_rel - 0.34) / 1.50, 0.0, 1.0))
     if streak_energy > 0.04:
         rng_ws = np.random.default_rng(20261052)
-        for wi in range(26):
+        for wi in range(28):
             r_ws = float(rng_ws.uniform(0.18, 0.64)) * H * fov_scale
             th_ws = float(rng_ws.uniform(0.0, 2.0 * math.pi)) + roll_rad * float(rng_ws.uniform(0.94, 1.06))
-            arc_ws = math.radians(float(rng_ws.uniform(18.0, 42.0)) * (0.40 + 0.95 * streak_energy))
-            hw_ws = float(rng_ws.uniform(2.4, 6.4)) * s
-            alp_ws = float(rng_ws.uniform(0.12, 0.25)) * (0.28 + 0.72 * streak_energy)
-            col_w0 = c_streak if (wi % 3 != 0) else (P["cld_rim"] * 0.58 + c_rim * 0.42).astype(np.float32)
+            arc_ws = math.radians(float(rng_ws.uniform(20.0, 48.0)) * (0.42 + 1.05 * streak_energy))
+            hw_ws = float(rng_ws.uniform(2.4, 6.8)) * s
+            alp_ws = float(rng_ws.uniform(0.14, 0.28)) * (0.28 + 0.72 * streak_energy)
+            col_w0 = c_streak if (wi % 3 != 0) else (P["cld_rim"] * 0.64 + c_rim * 0.36).astype(np.float32)
             col_w1 = (c_ctr * 0.52 + c_rim * 0.48).astype(np.float32)
             _draw_circular_arc(
                 canvas, cx, cy, r_ws, th_ws, th_ws + arc_ws, hw_ws,
                 sweep_b[wi % len(sweep_b)], col_w0, col_w1, alp_ws,
-                draw_curved_stroke_fn, v_str=0.045, capillary_rim=0.0,
+                draw_curved_stroke_fn, v_str=0.048, capillary_rim=0.0,
             )
+        # Radial-spiral sakuga acceleration lines anchored along the outer perimeter at peak whip velocity
+        if streak_energy > 0.25:
+            rad_e = float(np.clip((streak_energy - 0.25) / 0.75, 0.0, 1.0))
+            rng_rad = np.random.default_rng(20262052 + draw_idx * 419)
+            for ri_s in range(int(round(10 + 14 * rad_e))):
+                th_r = float(rng_rad.uniform(0.0, 2.0 * math.pi)) + roll_rad * 0.92
+                r_out = float(rng_rad.uniform(0.62, 0.88)) * W
+                r_in = r_out - float(rng_rad.uniform(0.16, 0.34)) * W * (0.55 + 0.55 * rad_e)
+                th_in = th_r + math.radians(float(rng_rad.uniform(6.0, 16.0)) * rad_e)
+                p0_r = (cx + r_out * math.cos(th_r), cy + r_out * math.sin(th_r))
+                p1_r = (cx + r_in * math.cos(th_in), cy + r_in * math.sin(th_in))
+                pm_r = (
+                    0.5 * (p0_r[0] + p1_r[0]) - 8.0 * s * math.sin(th_r),
+                    0.5 * (p0_r[1] + p1_r[1]) + 8.0 * s * math.cos(th_r),
+                )
+                c_rad0 = P["cld_rim"] if (ri_s % 2 == 0) else c_streak
+                c_rad1 = (c_ctr * 0.45 + c_rim * 0.55).astype(np.float32)
+                _draw_arc_3pt(
+                    canvas, p0_r, pm_r, p1_r, float(rng_rad.uniform(1.8, 4.2)) * s,
+                    sweep_b[ri_s % len(sweep_b)], c_rad0, c_rad1,
+                    float(rng_rad.uniform(0.16, 0.32)) * rad_e,
+                    draw_curved_stroke_fn, v_str=0.04, capillary_rim=0.0,
+                )
 
 
 def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx,
@@ -458,8 +481,10 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
     cx, cy = 0.49 * W + cx_off * 1.15, 0.48 * H + cy_off * 1.15
     c_deep, c_mid, c_lit, c_sun = P["g_deep"], P["g_mid"], P["g_lit"], P["g_sun"]
     t_phys = float(draw_idx) / 12.0
-    # Whip inertia bends tips gently along trailing spin direction during fast launch, relaxing gracefully as spin slows!
-    whip_bend = 0.14 * float(np.clip(omega_rel - 0.30, 0.0, 1.85))
+    # Whip inertia bends tips boldly along trailing spin direction during fast launch, relaxing gracefully as spin slows!
+    whip_bend = 0.20 * float(np.clip(omega_rel - 0.30, 0.0, 1.85))
+    # Velocity-coupled silhouette foreshortening/stretch at peak launch (opens sky slightly & stretches grass tips)
+    launch_stretch = 0.055 * float(np.clip((omega_rel - 0.65) / 1.35, 0.0, 1.0))
 
     # 12 dense organic meadow clumps seamlessly encircling the hollow rim with natural undulating sky contour
     # (denser lush hills + gentle sunlit dips — every corner, side, top & bottom edge has rich rotating meadow grass!)
@@ -502,7 +527,7 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                 else:
                     r_root = float(rng_c.uniform(0.76, 1.08)) * H
                     r_tip = float(rng_c.uniform(r_in_H - 0.07, r_in_H + 0.10)) * H
-                r_tip = float(np.clip(r_tip, 0.365 * H, 0.78 * H))
+                r_tip = float(np.clip(r_tip * (1.0 - launch_stretch), 0.345 * H, 0.78 * H))
                 if r_root <= r_tip + 90.0 * s:
                     r_root = r_tip + float(rng_c.uniform(115.0, 220.0)) * s
 

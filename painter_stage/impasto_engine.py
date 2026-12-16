@@ -2791,6 +2791,179 @@ def apply_kinetic_dry_brush_smear(
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
 
+def apply_sakuga_speed_lines_and_smear(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 0.0,
+    mode: str = "whip_roll",
+    velocity: float = 0.0,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Anime sakuga velocity-coupled directional speed-lines, kinetic smear ribbons & radial acceleration.
+
+    Strictly gated by `velocity` in [0, 1] and locked on-2s (`frame_idx // 2`) so calm/settled
+    frames remain 100% crisp painterly stillness while peak-velocity action cuts gain unmistakable
+    hand-painted anime kinetic energy:
+      - `mode="lateral_rush"` (`05-01b`): low-angled horizontal gouache speed-lines & smear ribbons
+        along the sky/meadow skim vector.
+      - `mode="whip_roll"` (`05-02`): spiral-tangential + radial-inward anime speed-lines & smear
+        ribbons coupled to the -188 deg whip-roll velocity.
+      - `mode="radial_ascent"` (`05-03b -> 05-04a`): radial outward periphery speed-lines & kinetic
+        pull ribbons strictly protecting the central hero silhouette (r_ell <= 0.50).
+    """
+    eff = float(np.clip(strength, 0.0, 1.0)) * float(np.clip(velocity, 0.0, 1.0))
+    if eff <= 0.025:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 20105 + hold_step * 1361) & 0xFFFFFFFF)
+
+    c_cream_hi = np.array([0.946, 0.916, 0.774], dtype=np.float32)
+    c_sky_peri = np.array([0.625, 0.728, 0.878], dtype=np.float32)
+    c_olive_dk = np.array([0.232, 0.318, 0.168], dtype=np.float32)
+    c_indigo_dk = np.array([0.165, 0.232, 0.445], dtype=np.float32)
+
+    if mode == "lateral_rush":
+        n_lines = int(round(14 + 26 * eff))
+        for i in range(n_lines):
+            # Focus speed ribbons on outer upper/lower bands + occasional mid-meadow streak
+            if i % 4 == 0:
+                py = float(rng.uniform(0.05, 0.26)) * float(H)
+                c0, c1 = c_cream_hi, c_sky_peri
+            elif i % 4 == 1:
+                py = float(rng.uniform(0.74, 0.96)) * float(H)
+                c0, c1 = c_olive_dk, c_cream_hi
+            else:
+                py = float(rng.uniform(0.28, 0.72)) * float(H)
+                ix_s = int(np.clip(rng.uniform(0.1, 0.9) * (W - 1), 0, W - 1))
+                iy_s = int(np.clip(py, 0, H - 1))
+                loc = ref_img[iy_s, ix_s]
+                c0 = (loc * 0.52 + c_cream_hi * 0.48).astype(np.float32)
+                c1 = np.clip(loc * 0.94, 0.04, 0.94).astype(np.float32)
+            px = float(rng.uniform(0.04, 0.96)) * float(W)
+            ang = math.radians(-float(rng.uniform(2.5, 9.5)))
+            length_px = float(rng.uniform(70.0, 165.0)) * (0.65 + 0.60 * eff) * s
+            width_px = float(rng.uniform(2.2, 6.2)) * s
+            b_a, b_h, b_v = brushes[(i * 3) % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px, py, length_px, width_px, ang, c0, c1,
+                float(rng.uniform(0.20, 0.38)) * eff,
+                0.42 * eff,
+                b_a, b_h, b_v, edge_tol=0.45, tooth_strength=0.46,
+            )
+    elif mode == "whip_roll":
+        cx, cy = 0.47 * float(W), 0.45 * float(H)
+        n_lines = int(round(18 + 30 * eff))
+        for i in range(n_lines):
+            ang_p = float(rng.uniform(0.0, 2.0 * math.pi))
+            is_radial = (i % 3 == 0)
+            rad_px = float(rng.uniform(0.32, 0.68) if not is_radial else rng.uniform(0.42, 0.72)) * float(H)
+            px = float(np.clip(cx + rad_px * math.cos(ang_p), 6.0, W - 7.0))
+            py = float(np.clip(cy + rad_px * math.sin(ang_p), 6.0, H - 7.0))
+            if is_radial:
+                stroke_ang = ang_p + math.radians(float(rng.uniform(14.0, 28.0)))
+                length_px = float(rng.uniform(54.0, 118.0)) * (0.65 + 0.60 * eff) * s
+                width_px = float(rng.uniform(2.0, 4.8)) * s
+                c0, c1 = c_cream_hi, c_sky_peri
+            else:
+                stroke_ang = ang_p + 0.5 * math.pi + float(rng.uniform(-0.08, 0.08))
+                length_px = float(rng.uniform(62.0, 138.0)) * (0.65 + 0.65 * eff) * s
+                width_px = float(rng.uniform(2.8, 7.6)) * s
+                c0 = c_cream_hi if (i % 2 == 0) else c_indigo_dk
+                c1 = c_sky_peri if (i % 2 == 0) else c_olive_dk
+            b_a, b_h, b_v = brushes[(i * 5 + 1) % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px, py, length_px, width_px, stroke_ang, c0, c1,
+                float(rng.uniform(0.18, 0.34)) * eff,
+                0.44 * eff,
+                b_a, b_h, b_v, edge_tol=0.42, tooth_strength=0.48,
+            )
+    else:
+        # mode == "radial_ascent" (`05-03b -> 05-04a`):
+        # Energetic radial outward anime speed-lines along the frame periphery, strictly protecting hero center!
+        cx, cy = 0.50 * float(W), 0.50 * float(H)
+        n_lines = int(round(16 + 28 * eff))
+        for i in range(n_lines):
+            ang_p = float(rng.uniform(0.0, 2.0 * math.pi))
+            rad_e = float(rng.uniform(0.64, 1.04))
+            px = float(np.clip(cx + rad_e * 0.50 * float(W) * math.cos(ang_p), 6.0, W - 7.0))
+            py = float(np.clip(cy + rad_e * 0.50 * float(H) * math.sin(ang_p), 6.0, H - 7.0))
+            ix, iy = int(round(px)), int(round(py))
+            loc = ref_img[iy, ix]
+            c0 = (loc * 0.45 + c_cream_hi * 0.55).astype(np.float32) if (i % 2 == 0) else (loc * 0.55 + c_olive_dk * 0.45).astype(np.float32)
+            c1 = np.clip(loc * 0.94, 0.04, 0.94).astype(np.float32)
+            stroke_ang = math.atan2(py - cy, px - cx) + float(rng.uniform(-0.07, 0.07))
+            length_px = float(rng.uniform(46.0, 108.0)) * (0.65 + 0.55 * eff) * s
+            width_px = float(rng.uniform(2.2, 5.6)) * s
+            b_a, b_h, b_v = brushes[(i * 3 + 2) % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px, py, length_px, width_px, stroke_ang, c0, c1,
+                float(rng.uniform(0.18, 0.34)) * eff,
+                0.38 * eff,
+                b_a, b_h, b_v, edge_tol=0.38, tooth_strength=0.48,
+            )
+
+    return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
+
+
+def apply_sakuga_impact_frame_accent(
+    img_f32: np.ndarray,
+    strength: float = 0.0,
+    mode: str = "daylight_gold",
+    frame_idx: int = 0,
+) -> np.ndarray:
+    """Brief, punchy anime sakuga high-contrast tonal snap, rim-light flare & negative-space silhouette beat.
+
+    Strictly palette-safe (`0` forbidden colors: deep indigo-olive shadows >= 0.045, warm sunlit
+    cream-gold / moonlit silver-blue highlights <= 0.955, zero pure #000000/#FFFFFF, zero pink/cyan).
+    Locked deterministically so on-2s frames remain stable.
+    """
+    st = float(np.clip(strength, 0.0, 1.0))
+    if st <= 1e-4:
+        return img_f32
+
+    H, W, _ = img_f32.shape
+    luma = (0.2126 * img_f32[..., 0] + 0.7152 * img_f32[..., 1] + 0.0722 * img_f32[..., 2]).astype(np.float32)
+    gx, gy = _sobel_xy(luma)
+    edge_mag = np.sqrt(gx * gx + gy * gy + 1e-8)
+    edge_norm = np.clip(edge_mag / (float(np.percentile(edge_mag, 88)) + 1e-5), 0.0, 1.0)
+
+    if mode == "nocturnal_indigo":
+        c_neg = np.array([0.055, 0.088, 0.245], dtype=np.float32)[None, None, :]
+        c_rim = np.array([0.845, 0.885, 0.952], dtype=np.float32)[None, None, :]
+        c_hi  = np.array([0.925, 0.875, 0.725], dtype=np.float32)[None, None, :]
+        shd_thr, hi_thr = 0.28, 0.56
+    else:
+        c_neg = np.array([0.138, 0.195, 0.145], dtype=np.float32)[None, None, :]
+        c_rim = np.array([0.952, 0.916, 0.758], dtype=np.float32)[None, None, :]
+        c_hi  = np.array([0.954, 0.928, 0.812], dtype=np.float32)[None, None, :]
+        shd_thr, hi_thr = 0.46, 0.72
+
+    # 1) High-contrast S-curve silhouette snap (deepens dark troughs toward negative-space ink, lifts bright crests)
+    neg_w = (np.clip((shd_thr - luma) / max(shd_thr, 0.12), 0.0, 1.0) ** 1.35 * (0.48 * st))[..., None]
+    hi_w = (np.clip((luma - hi_thr) / max(1.0 - hi_thr, 0.12), 0.0, 1.0) ** 1.20 * (0.42 * st))[..., None]
+    out = img_f32 * (1.0 - neg_w) + c_neg * neg_w
+    out = out * (1.0 - hi_w) + c_hi * hi_w
+
+    # 2) Crisp backlit rim-light flare along high-gradient silhouette edges
+    rim_w = (np.clip((edge_norm - 0.35) / 0.65, 0.0, 1.0) * (0.46 * st))[..., None]
+    out = out * (1.0 - rim_w) + c_rim * rim_w
+
+    return np.clip(out, 0.036, 0.956).astype(np.float32)
+
+
 def apply_impasto_brushwork(
     img_f32: np.ndarray,
     tooth_buf: np.ndarray,
@@ -2817,6 +2990,9 @@ def apply_impasto_brushwork(
     kinetic_smear_strength: float = 0.0,
     kinetic_smear_mode: str = "whip_pan",
     kinetic_smear_velocity: float = 0.0,
+    sakuga_speed_lines_strength: float = 0.0,
+    sakuga_speed_lines_mode: str = "whip_roll",
+    sakuga_speed_lines_velocity: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -3158,6 +3334,17 @@ def apply_impasto_brushwork(
             strength=float(kinetic_smear_strength),
             mode=str(kinetic_smear_mode),
             velocity=float(kinetic_smear_velocity),
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
+    # 3k. Sakuga Exploration: Velocity-coupled directional speed-lines, kinetic smear ribbons & radial acceleration
+    if float(sakuga_speed_lines_strength) > 1e-4 and float(sakuga_speed_lines_velocity) > 0.025:
+        canvas, height_buf = apply_sakuga_speed_lines_and_smear(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(sakuga_speed_lines_strength),
+            mode=str(sakuga_speed_lines_mode),
+            velocity=float(sakuga_speed_lines_velocity),
             seed=seed,
             frame_idx=frame_idx,
         )

@@ -676,6 +676,10 @@ def apply_camera_pose(cam_obj, pose):
             cam_obj.data.dof.focus_distance = float(pose["focus_distance"])
         if "aperture_fstop" in pose:
             cam_obj.data.dof.aperture_fstop = float(pose["aperture_fstop"])
+    if "shift_x" in pose and hasattr(cam_obj.data, "shift_x"):
+        cam_obj.data.shift_x = float(pose["shift_x"])
+    if "shift_y" in pose and hasattr(cam_obj.data, "shift_y"):
+        cam_obj.data.shift_y = float(pose["shift_y"])
 
 
 def build_animated_camera():
@@ -2072,6 +2076,112 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010, shot_id="05-01b"
         "material": mat,
         "scale_ratio": geom["scale_ratio"],
         "mean_pitch_deg": geom["mean_pitch_deg"],
+    }
+
+
+def build_sakuga_speed_ribbon_cards(sky, shot_id="05-01b", n_ribbons=16, frame_idx=44, seed=20010):
+    """Build 3D velocity-aligned anime sakuga speed-ribbon cards & palette-safe Cycles shader
+    (`Mat_Sakuga_SpeedRibbon_Impasto`) for high-velocity moves (`05-01b`, `05-02`, `05-04a`).
+
+    Strictly honors on-2s hold locking (`frame_idx // 2`) and palette-safe pigments
+    (warm sunlit cream-gold, airy sky periwinkle, deep cool-olive — zero pure black/white,
+    zero pink/magenta, zero cyan/teal).
+    """
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + hold_step * 97) & 0xFFFFFFFF)
+
+    pigs = {
+        "ribbon_sun_cream": np.array([0.946, 0.916, 0.778], dtype=np.float32),
+        "ribbon_sky_peri": np.array([0.568, 0.658, 0.838], dtype=np.float32),
+        "ribbon_olive_dark": np.array([0.278, 0.362, 0.184], dtype=np.float32),
+    }
+
+    verts = []
+    faces = []
+    v_offset = 0
+    for ri in range(max(4, int(n_ribbons))):
+        if str(shot_id) == "05-02":
+            # Tangential whip-roll arc ribbons encircling the overhead sky vault
+            ang = float(rng.uniform(0.0, 2.0 * math.pi))
+            rad = float(rng.uniform(3.2, 8.5))
+            arc_len = float(rng.uniform(1.4, 3.6))
+            width = float(rng.uniform(0.08, 0.22))
+            z_h = float(rng.uniform(4.5, 11.5))
+            d_th = arc_len / max(rad, 1.0)
+            p0 = (rad * math.cos(ang), rad * math.sin(ang), z_h)
+            p1 = (rad * math.cos(ang + d_th), rad * math.sin(ang + d_th), z_h + 0.12)
+            nx, ny = math.cos(ang + 0.5 * d_th) * width, math.sin(ang + 0.5 * d_th) * width
+            quad = [
+                (p0[0] - nx, p0[1] - ny, p0[2]),
+                (p0[0] + nx, p0[1] + ny, p0[2]),
+                (p1[0] + nx * 0.35, p1[1] + ny * 0.35, p1[2]),
+                (p1[0] - nx * 0.35, p1[1] - ny * 0.35, p1[2]),
+            ]
+        elif str(shot_id) == "05-04a":
+            # Vertical/radial periphery ascent ribbons framing the overhead twin hollows
+            ang = float(rng.uniform(0.0, 2.0 * math.pi))
+            rad = float(rng.uniform(2.4, 5.2))
+            z0 = float(rng.uniform(1.2, 6.2))
+            z_len = float(rng.uniform(1.2, 2.8))
+            width = float(rng.uniform(0.06, 0.16))
+            cx = -0.45 + rad * math.cos(ang)
+            cy = rad * math.sin(ang)
+            tx, ty = -math.sin(ang) * width, math.cos(ang) * width
+            quad = [
+                (cx - tx, cy - ty, z0),
+                (cx + tx, cy + ty, z0),
+                (cx + tx * 0.30, cy + ty * 0.30, z0 + z_len),
+                (cx - tx * 0.30, cy - ty * 0.30, z0 + z_len),
+            ]
+        else:
+            # 05-01b: low-slung horizontal lateral skim ribbons aligned with meadow flight vector
+            x0 = float(rng.uniform(-42.0, -8.0))
+            y0 = float(rng.uniform(-14.0, -2.5))
+            gz = float(tm.terrain_height(x0, y0))
+            z0 = gz + float(rng.uniform(0.28, 1.35))
+            span = float(rng.uniform(2.6, 6.2))
+            width = float(rng.uniform(0.05, 0.14))
+            quad = [
+                (x0, y0, z0 - width),
+                (x0, y0, z0 + width),
+                (x0 + span, y0 + 0.20 * span, z0 + width * 0.25),
+                (x0 + span, y0 + 0.20 * span, z0 - width * 0.25),
+            ]
+        verts.extend(quad)
+        faces.append((v_offset, v_offset + 1, v_offset + 2, v_offset + 3))
+        v_offset += 4
+
+    mesh = bpy.data.meshes.new(f"Sakuga_SpeedRibbons_{shot_id}_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(f"Sakuga_SpeedRibbons_{shot_id}", mesh)
+    obj.pass_index = 6
+    bpy.context.collection.objects.link(obj)
+
+    mat = bpy.data.materials.new("Mat_Sakuga_SpeedRibbon_Impasto")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.32
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = (*_srgb_to_lin(pigs["ribbon_sun_cream"]), 1.0)
+    emit.inputs["Strength"].default_value = 1.05
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+    nt.links.new(emit.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(transp.outputs["BSDF"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    obj.data.materials.append(mat)
+
+    return {
+        "shot_id": str(shot_id),
+        "ribbons": obj,
+        "material": mat,
+        "num_ribbons": len(faces),
+        "pigments": pigs,
     }
 
 

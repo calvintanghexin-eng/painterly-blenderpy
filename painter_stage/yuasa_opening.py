@@ -127,26 +127,26 @@ def _get_05_01b_cam_dynamics(draw_idx, u_shot, H=720.0):
     s_scroll = 0.42 * d + 0.285 * d * (u ** 1.38)
     speed_gain = 0.85 + 1.30 * (u ** 1.32)
 
-    # Dynamic wide-angle FOV rush factor (1.00 -> 1.24 across Act I -> III)
-    fov_scale = 1.0 + 0.06 * math.sin(math.pi * u) + 0.22 * (u ** 1.45)
+    # Dynamic wide-angle FOV rush factor (1.00 -> 1.32 across Act I -> III for anime action-cut velocity!)
+    fov_scale = 1.0 + 0.07 * math.sin(math.pi * u) + 0.30 * (u ** 1.42)
 
     # Sky pan synchronized with accelerating flight
     sky_du = -0.175 * d - 0.088 * d * (u ** 1.28)
 
     # 3-Act vertical horizon choreography with expressive valley breath & climactic ground compression
-    act_press = 0.235 * (u ** 1.28)
+    act_press = 0.245 * (u ** 1.28)
     valley_breath = 0.056 * math.sin(math.pi * 1.45 * u) * (1.0 - 0.65 * u)
     y_hor_norm = 0.500 - act_press + valley_breath
-    sky_dv = -0.205 * (u ** 1.22) + valley_breath * 0.50
+    sky_dv = -0.215 * (u ** 1.22) + valley_breath * 0.50
 
     # Whole-frame aerodynamic skim buoyancy (builds with speed in Act II -> Act III)
     rng_t = np.random.default_rng(90400 + draw_idx * 7907)
-    turb_amp = 0.005 + 0.013 * (u ** 1.35)
+    turb_amp = 0.005 + 0.015 * (u ** 1.35)
     cam_turb_y = float(rng_t.uniform(-turb_amp, turb_amp)) * float(H)
-    turb_tilt = float(rng_t.uniform(-0.008, 0.008)) * (0.5 + 1.0 * u)
+    turb_tilt = float(rng_t.uniform(-0.009, 0.009)) * (0.5 + 1.0 * u)
 
     # Dynamic sweeping hillside banking (carves gracefully into the turn -> intensifies in Act III)
-    slope_norm = -0.055 - 0.048 * math.sin(math.pi * (u ** 0.85)) - 0.025 * (u ** 1.5) + turb_tilt
+    slope_norm = -0.058 - 0.056 * math.sin(math.pi * (u ** 0.85)) - 0.032 * (u ** 1.48) + turb_tilt
     return s_scroll, sky_du, sky_dv, y_hor_norm, slope_norm, speed_gain, cam_turb_y, fov_scale
 
 
@@ -1063,6 +1063,57 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
             hw_p, sweep_b[pi % len(sweep_b)], col_p, c_flw, 0.86, draw_curved_stroke_fn,
             v_str=0.04, capillary_rim=0.0,
         )
+
+    # 6) SAKUGA ACTION-CUT DIRECTIONAL SPEED-LINES, KINETIC SMEAR RIBBONS & ACT III CLIMAX RIM ACCENT
+    #    Strictly velocity-gated (`u_shot > 0.28`), low-angled horizontal (-3..-11 deg) to amplify
+    #    lateral skim energy & preserve horiz_flow_ratio >= 1.65, and 100% palette-safe!
+    sakuga_vel = float(np.clip((u_shot - 0.26) / 0.74, 0.0, 1.0))
+    if sakuga_vel > 0.04:
+        rng_sk = np.random.default_rng(99981 + draw_idx * 1009)
+        n_speed_lines = int(round(10 + 18 * sakuga_vel))
+        c_sl_sun = np.array([0.948, 0.916, 0.774], dtype=np.float32)  # sunlit cream-gold speed-line
+        c_sl_sky = np.array([0.742, 0.822, 0.912], dtype=np.float32)  # airy sky speed-line
+        c_sl_dk  = np.array([0.238, 0.326, 0.162], dtype=np.float32)  # deep cool-olive kinetic smear accent
+        for si in range(n_speed_lines):
+            # Concentrate speed-lines along upper/lower periphery & fast foreground skim band
+            band_pick = si % 3
+            if band_pick == 0:
+                y_sl = float(rng_sk.uniform(0.06, 0.30)) * H
+                c0_sl, c1_sl = c_sl_sun, c_sl_sky
+            elif band_pick == 1:
+                y_sl = float(rng_sk.uniform(0.68, 0.96)) * H
+                c0_sl, c1_sl = c_sl_dk, c_crest_gold
+            else:
+                y_sl = float(rng_sk.uniform(0.32, 0.68)) * H
+                c0_sl, c1_sl = c_sl_sun, c_flw
+            x_sl = float(rng_sk.uniform(0.02, 0.98)) * W
+            span_sl = float(rng_sk.uniform(0.24, 0.62)) * (0.65 + 0.55 * sakuga_vel) * W
+            ang_sl = math.radians(-(3.5 + 6.5 * sakuga_vel + float(rng_sk.uniform(-2.0, 2.0))))
+            dx_sl, dy_sl = math.cos(ang_sl) * span_sl, -math.sin(ang_sl) * span_sl
+            hw_sl = float(rng_sk.uniform(1.6, 4.4 if band_pick != 1 else 6.8)) * s
+            alp_sl = float(rng_sk.uniform(0.18, 0.36)) * (0.35 + 0.65 * sakuga_vel)
+            _draw_arc_3pt(
+                canvas,
+                (x_sl - 0.52 * dx_sl, y_sl + 0.52 * dy_sl),
+                (x_sl, y_sl - float(rng_sk.uniform(1.0, 4.5)) * s),
+                (x_sl + 0.48 * dx_sl, y_sl - 0.48 * dy_sl),
+                hw_sl, sweep_b[si % len(sweep_b)], c0_sl, c1_sl, alp_sl,
+                draw_curved_stroke_fn, v_str=0.055, capillary_rim=0.0,
+            )
+
+        # Brief, punchy Act III climax rim-light & high-contrast silhouette snap on final 2 sheets (draw_idx >= 20)
+        if draw_idx >= 20:
+            imp_w = 0.55 if draw_idx == 20 else 0.85
+            luma_c = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2])
+            # Deepen cool-olive foreground shadow troughs & lift warm sunlit rim crests (strictly palette-safe!)
+            shd_m = np.clip((0.46 - luma_c) / 0.28, 0.0, 1.0)[..., None] * (0.24 * imp_w)
+            hi_m = np.clip((luma_c - 0.72) / 0.22, 0.0, 1.0)[..., None] * (0.22 * imp_w)
+            c_snap_dk = np.array([0.165, 0.228, 0.142], dtype=np.float32)[None, None, :]
+            c_snap_hi = np.array([0.952, 0.918, 0.768], dtype=np.float32)[None, None, :]
+            canvas[:] = np.clip(
+                canvas * (1.0 - shd_m) + c_snap_dk * shd_m + (c_snap_hi - canvas) * hi_m,
+                0.036, 0.956,
+            ).astype(np.float32)
 
 
 def render_yuasa_opening_canvas(W, H, sky, brushes, shot_id, f24_idx,

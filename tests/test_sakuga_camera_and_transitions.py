@@ -1,0 +1,467 @@
+"""Unit and integration tests for Anime Sakuga Dynamic Camera Tension & Motion-Driven Abstract Transitions.
+
+Validates:
+  1. 3D timeline_24fps sakuga FOV sweeps, perspective shift, roll tension, calm-shot zeroing, 05-06e freeze,
+     and mock-bpy build_world.apply_camera_pose + build_sakuga_speed_ribbon_cards.
+  2. 2D yuasa_opening (05-01b sakuga rush vs 05-01a upright grass preservation) and yuasa_rolling_sky
+     (peak whip-roll speed-lines vs settle stillness), plus upward_grass_and_props sakuga_tension.
+  3. impasto_engine apply_sakuga_speed_lines_and_smear (lateral_rush, whip_roll, radial_ascent; velocity gating;
+     on-2s cadence lock) and apply_sakuga_impact_frame_accent (0 forbidden colors, high-contrast snap).
+  4. sakuga_transitions all 4 abstract morph styles across progress in [0..1], render_transition_bridge
+     temporal coherence, resolution independence, and strict 0 forbidden colors on 100% of frames.
+  5. compositor cut-aware sakuga routing and apply_sakuga_abstract_transition wrapper.
+"""
+from __future__ import annotations
+
+import sys
+import types
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "painter_stage"))
+sys.path.insert(0, str(ROOT / "blender_stage"))
+
+import palette as pal
+import brushes as br
+import stroke_engine as se
+import timeline_24fps as tl24
+import yuasa_opening as yo
+import yuasa_rolling_sky as yrs
+import upward_grass_and_props as ugp
+import impasto_engine as imp_eng
+import painterly_post as ppost
+import sakuga_transitions as sk_trans
+import compositor as comp_mod
+
+
+# ---------------------------------------------------------------------------
+# 1. 3D Sakuga Camera Tension & Mock-bpy World/Shader Tests
+# ---------------------------------------------------------------------------
+
+def test_timeline_24fps_sakuga_fov_sweeps_and_constraints():
+    """Verify wide-angle FOV rush on 05-01b, 05-02, 05-04a, calm stillness on held shots, and 05-06e freeze."""
+    audit = tl24.audit_24fps_constraints()
+    assert audit["total_frames_24"] == 708
+    assert audit["max_beat_err_frames"] < 1.0
+    assert audit["max_rot_deg_by_shot"]["05-06e"] == 0.0
+
+    # 05-01b: FOV rushes wide from ~25.5mm down toward ~15.8mm
+    p_1b_start = tl24.get_camera_pose_24(22)
+    p_1b_end = tl24.get_camera_pose_24(64)
+    assert p_1b_start["focal_mm"] > p_1b_end["focal_mm"] + 6.0
+    assert p_1b_end["focal_mm"] <= 17.5
+
+    # 05-02: ultra-wide whip launch (~15.2mm) relaxing to ~22.8mm
+    p_02_start = tl24.get_camera_pose_24(88)
+    p_02_end = tl24.get_camera_pose_24(130)
+    assert p_02_start["focal_mm"] < 16.5
+    assert p_02_end["focal_mm"] > p_02_start["focal_mm"] + 5.0
+
+    # 05-04a: overhead vertical pull-back widening from ~31mm to ~19.5mm
+    p_4a_start = tl24.get_camera_pose_24(178)
+    p_4a_end = tl24.get_camera_pose_24(274)
+    assert p_4a_start["focal_mm"] > p_4a_end["focal_mm"] + 8.0
+
+    # Sakuga tension telemetry active on dynamic shots, strictly neutral on calm/held shots & 05-06e
+    t_1b_peak = tl24.get_sakuga_camera_tension_24(62)
+    t_02_peak = tl24.get_sakuga_camera_tension_24(104)
+    t_4a_peak = tl24.get_sakuga_camera_tension_24(224)
+    assert t_1b_peak["fov_rush_factor"] > 1.2
+    assert t_1b_peak["speed_line_energy"] > 0.4
+    assert t_02_peak["speed_line_energy"] > 0.5
+    assert t_4a_peak["fov_rush_factor"] > 1.05
+
+    for calm_f24 in (0, 10, 140, 290, 560, 668, 671):
+        t_calm = tl24.get_sakuga_camera_tension_24(calm_f24)
+        assert t_calm["fov_rush_factor"] == pytest.approx(1.0)
+        assert t_calm["perspective_stretch"] == 0.0
+        assert t_calm["speed_line_energy"] == 0.0
+        assert t_calm["impact_accent"] == 0.0
+
+    # 05-06e exact freeze
+    p_f0 = tl24.get_camera_pose_24(668)
+    p_f1 = tl24.get_camera_pose_24(671)
+    assert np.allclose(p_f0["pos"], p_f1["pos"])
+    assert np.allclose(p_f0["R"], p_f1["R"])
+    assert p_f0["focal_mm"] == p_f1["focal_mm"]
+
+
+def test_build_world_sakuga_camera_shift_and_speed_ribbons_mock_bpy(monkeypatch):
+    """Verify build_world.apply_camera_pose lens shift and build_sakuga_speed_ribbon_cards with mocked bpy."""
+    class _Vec:
+        def __init__(self, vals=(0.0, 0.0, 0.0)):
+            self.vals = list(vals)
+
+        def __sub__(self, other):
+            return _Vec([a - b for a, b in zip(self.vals, other.vals)])
+
+        def to_track_quat(self, _a, _b):
+            class _Q:
+                def to_euler(self_q):
+                    return _Euler()
+            return _Q()
+
+    class _Mat4:
+        def __init__(self, rows=None):
+            self.rows = rows
+
+        def to_euler(self):
+            return _Euler()
+
+    class _Euler:
+        def __init__(self):
+            self.x = 0.0
+            self.y = 0.0
+            self.z = 0.0
+
+        def rotate_axis(self, _ax, _rad):
+            pass
+
+    class _Socket:
+        def __init__(self):
+            self.default_value = None
+
+    from collections import defaultdict
+
+    class _Node:
+        def __init__(self, ntype):
+            self.type = ntype
+            self.location = (0, 0)
+            self.inputs = defaultdict(_Socket)
+            self.outputs = defaultdict(_Socket)
+            self.color_ramp = types.SimpleNamespace(
+                elements=[
+                    types.SimpleNamespace(position=0.0, color=(0, 0, 0, 1)),
+                    types.SimpleNamespace(position=1.0, color=(1, 1, 1, 1)),
+                ]
+            )
+
+    class _Nodes:
+        def __init__(self):
+            self._list = []
+
+        def clear(self):
+            self._list.clear()
+
+        def new(self, ntype):
+            n = _Node(ntype)
+            self._list.append(n)
+            return n
+
+    class _Links:
+        def __init__(self):
+            self._links = []
+
+        def new(self, a, b):
+            self._links.append((a, b))
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = types.SimpleNamespace(nodes=_Nodes(), links=_Links())
+
+    class _Obj:
+        def __init__(self, name, data=None):
+            self.name = name
+            self.data = data if data is not None else types.SimpleNamespace(
+                materials=[], lens=28.0, clip_start=0.1, clip_end=1000.0,
+                shift_x=0.0, shift_y=0.0,
+            )
+            self.location = (0.0, 0.0, 0.0)
+            self.rotation_euler = _Euler()
+            self.pass_index = 0
+            self.visible_shadow = True
+            self.visible_diffuse = True
+
+    class _BM:
+        def __init__(self):
+            self.verts = types.SimpleNamespace(new=lambda co: co)
+            self.faces = types.SimpleNamespace(new=lambda vs: vs)
+
+        def to_mesh(self, _mesh):
+            pass
+
+        def free(self):
+            pass
+
+    created_objs = []
+    materials_dict = {}
+
+    def _new_mat(name):
+        m = _Mat(name)
+        materials_dict[name] = m
+        return m
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+            self.verts = []
+            self.faces = []
+
+        def from_pydata(self, verts, edges, faces):
+            self.verts = list(verts)
+            self.faces = list(faces)
+
+        def update(self):
+            pass
+
+    fake_bpy = types.SimpleNamespace(
+        data=types.SimpleNamespace(
+            materials=types.SimpleNamespace(get=lambda n: materials_dict.get(n), new=_new_mat),
+            meshes=types.SimpleNamespace(new=lambda n: _Mesh(n)),
+            objects=types.SimpleNamespace(new=lambda n, d: _Obj(n, d)),
+        ),
+        context=types.SimpleNamespace(
+            collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: created_objs.append(o))),
+            scene=types.SimpleNamespace(
+                collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: created_objs.append(o)))
+            ),
+        ),
+    )
+    fake_bmesh = types.SimpleNamespace(new=lambda: _BM())
+    fake_mathutils = types.SimpleNamespace(Vector=_Vec, Matrix=_Mat4)
+
+    monkeypatch.setitem(sys.modules, "bpy", fake_bpy)
+    monkeypatch.setitem(sys.modules, "bmesh", fake_bmesh)
+    monkeypatch.setitem(sys.modules, "mathutils", fake_mathutils)
+    if "build_world" in sys.modules:
+        del sys.modules["build_world"]
+    import build_world as bw
+
+    cam = _Obj("Cam")
+    cam.data.dof = types.SimpleNamespace(use_dof=False, focus_distance=10.0, aperture_fstop=5.6)
+    pose_62 = tl24.get_camera_pose_24(62)
+    bw.apply_camera_pose(cam, pose_62)
+    assert cam.data.lens == pytest.approx(pose_62["focal_mm"])
+    assert cam.data.shift_x == pytest.approx(pose_62["shift_x"])
+    assert cam.data.shift_y == pytest.approx(pose_62["shift_y"])
+
+    ribbons_info = bw.build_sakuga_speed_ribbon_cards(pal.get_sky(1), shot_id="05-01b")
+    assert isinstance(ribbons_info, dict)
+    assert len(created_objs) == 1
+    assert len(created_objs[0].data.faces) >= 12
+    assert "Mat_Sakuga_SpeedRibbon_Impasto" in materials_dict
+
+
+# ---------------------------------------------------------------------------
+# 2. 2D Sakuga Dynamics & Round 19 Invariant Preservation
+# ---------------------------------------------------------------------------
+
+def test_2d_sakuga_opening_and_rolling_sky_preserve_invariants():
+    """Verify 05-01a upright grass vs 05-01b horizontal sakuga rush, and 05-02 whip-roll speed-lines."""
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    W, H = 480, 270
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    # 05-01a vs 05-01b distinct grass orientation
+    with se.paint_physics_context(params=params, paper_state=0):
+        c_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 10, se.draw_curved_stroke, se.draw_stamp)
+        c_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 62, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(c_1a)["ok"]
+    assert pal.check_forbidden_colors(c_1b)["ok"]
+
+    # Horizontal flow ratio must stay strongly horizontal on 05-01b and strictly lower on 05-01a
+    def _hflow(rgb):
+        g = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
+        roi = g[int(H * 0.58):, :]
+        gx = np.abs(np.diff(roi, axis=1)).mean()
+        gy = np.abs(np.diff(roi, axis=0)).mean()
+        return float(gy / max(gx, 1e-6))
+
+    assert _hflow(c_1b) > _hflow(c_1a)
+    assert _hflow(c_1b) >= 1.50
+
+    # 05-02 rolling sky peak whip vs settle (finished through painterly_post as in production pipeline)
+    cfg_day = ppost.get_preset("daylight_meadow")
+    with se.paint_physics_context(params=params, paper_state=1):
+        c_02_peak = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 102, se.draw_curved_stroke, se._sample_bilinear)
+        c_02_settle = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 130, se.draw_curved_stroke, se._sample_bilinear)
+    u8_peak, info_peak = ppost.apply_painterly_post(np.clip(c_02_peak * 255.0, 0, 255).astype(np.uint8), params=cfg_day, frame_idx=102, sky_id=1)
+    u8_settle, info_settle = ppost.apply_painterly_post(np.clip(c_02_settle * 255.0, 0, 255).astype(np.uint8), params=cfg_day, frame_idx=130, sky_id=1)
+    assert info_peak["palette_audit"]["ok"]
+    assert info_settle["palette_audit"]["ok"]
+    assert float(np.abs(u8_peak.astype(np.float32) - u8_settle.astype(np.float32)).mean()) > 4.0
+
+    # upward_grass_and_props accepts sakuga_tension cleanly
+    canvas_u = np.full((H, W, 3), 0.72, dtype=np.float32)
+    with se.paint_physics_context(params=params, paper_state=0):
+        ugp.draw_upward_framing_grass(
+            canvas_u, W, H, sky1, brush_lib, frame_idx=12, shot="F5",
+            b_state=0, b_pos_px=0.0, sample_bilinear_fn=se._sample_bilinear,
+            sakuga_tension=0.75,
+        )
+    assert pal.check_forbidden_colors(canvas_u)["ok"]
+
+
+# ---------------------------------------------------------------------------
+# 3. Impasto Engine: Sakuga Speed-Lines, Smear & Impact-Frame Accents
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("mode", ["lateral_rush", "whip_roll", "radial_ascent"])
+def test_impasto_sakuga_speed_lines_modes_velocity_gating_and_on2s(mode):
+    """All 3 speed-line modes activate above velocity threshold, remain no-op at zero velocity, and lock on-2s."""
+    rng = np.random.default_rng(42)
+    H, W = 180, 320
+    # Palette-safe base meadow/sky canvas with gentle tonal texture
+    base = np.full((H, W, 3), [0.42, 0.56, 0.34], dtype=np.float32)
+    noise = 0.06 * rng.normal(size=(H, W, 1)).astype(np.float32)
+    img = ppost.enforce_palette_safety(np.clip(base + noise, 0.14, 0.85))
+    assert pal.check_forbidden_colors(img)["ok"]
+    height_buf = np.zeros((H, W), dtype=np.float32)
+    tooth_buf = np.full((H, W), 0.5, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Zero velocity -> exact no-op
+    noop_c, noop_h = imp_eng.apply_sakuga_speed_lines_and_smear(
+        img.copy(), height_buf.copy(), img, tooth_buf, brushes,
+        strength=0.6, mode=mode, velocity=0.0, frame_idx=10,
+    )
+    assert np.allclose(noop_c, img)
+    assert np.allclose(noop_h, height_buf)
+
+    # High velocity -> visible kinetic streaks & palette-safe
+    out_even, h_even = imp_eng.apply_sakuga_speed_lines_and_smear(
+        img.copy(), height_buf.copy(), img, tooth_buf, brushes,
+        strength=0.65, mode=mode, velocity=0.85, frame_idx=10,
+    )
+    out_odd, _ = imp_eng.apply_sakuga_speed_lines_and_smear(
+        img.copy(), height_buf.copy(), img, tooth_buf, brushes,
+        strength=0.65, mode=mode, velocity=0.85, frame_idx=11,
+    )
+    out_next, _ = imp_eng.apply_sakuga_speed_lines_and_smear(
+        img.copy(), height_buf.copy(), img, tooth_buf, brushes,
+        strength=0.65, mode=mode, velocity=0.85, frame_idx=12,
+    )
+
+    diff = float(np.abs(out_even - img).mean())
+    max_diff = float(np.abs(out_even - img).max())
+    assert diff > 0.00015 and max_diff > 0.04, (
+        f"Expected visible peripheral speed-line brushwork for mode={mode}, got diff={diff}, max_diff={max_diff}"
+    )
+    assert float(h_even.max()) > 0.0
+    # On-2s lock: frame 10 and 11 share identical streak seed; frame 12 steps
+    assert np.allclose(out_even, out_odd)
+    assert not np.allclose(out_even, out_next)
+    assert pal.check_forbidden_colors(out_even)["ok"]
+
+
+def test_impasto_sakuga_impact_frame_accent_palette_safe():
+    """Impact-frame accent boosts dramatic contrast & silhouette edge snap while preserving 0 forbidden colors."""
+    H, W = 180, 320
+    y = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :]
+    # Palette-safe daylight sky + sunlit meadow + dark foreground silhouette
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[..., 0] = np.where(y < 0.55, 0.42 + 0.30 * y, 0.28 + 0.16 * x)
+    img[..., 1] = np.where(y < 0.55, 0.58 + 0.20 * y, 0.50 + 0.14 * (1.0 - y))
+    img[..., 2] = np.where(y < 0.55, 0.82, 0.22 + 0.10 * x)
+    img[int(H * 0.55):, int(W * 0.3):int(W * 0.7)] = np.array([0.16, 0.28, 0.14], dtype=np.float32)
+    img = ppost.enforce_palette_safety(img)
+    assert pal.check_forbidden_colors(img)["ok"]
+
+    for imode in ("daylight_gold", "white_night_cobalt"):
+        out = imp_eng.apply_sakuga_impact_frame_accent(img, strength=0.75, mode=imode, frame_idx=62)
+        assert float(np.abs(out - img).mean()) > 0.008
+        aud = pal.check_forbidden_colors(out)
+        assert aud["ok"], f"Impact accent {imode} produced forbidden colors: {aud}"
+
+
+# ---------------------------------------------------------------------------
+# 4. Motion-Driven Abstract Hand-Drawn Transitions (All 4 Styles)
+# ---------------------------------------------------------------------------
+
+def _make_synthetic_shot_pair(H: int = 180, W: int = 320):
+    y = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :]
+    # Shot A: bright daylight sky + lush meadow
+    a = np.zeros((H, W, 3), dtype=np.float32)
+    a[..., 0] = np.where(y < 0.55, 0.42 + 0.38 * y, 0.28 + 0.18 * x)
+    a[..., 1] = np.where(y < 0.55, 0.62 + 0.25 * y, 0.54 + 0.16 * (1.0 - y))
+    a[..., 2] = np.where(y < 0.55, 0.84, 0.20 + 0.10 * x)
+    # Shot B: twilight / white-night cobalt sky + silver rim
+    b = np.zeros((H, W, 3), dtype=np.float32)
+    b[..., 0] = 0.10 + 0.18 * (1.0 - y)
+    b[..., 1] = 0.16 + 0.24 * x
+    b[..., 2] = 0.38 + 0.30 * (1.0 - y)
+    return (np.clip(a * 255.0, 0, 255).astype(np.uint8), np.clip(b * 255.0, 0, 255).astype(np.uint8))
+
+
+@pytest.mark.parametrize("style", [
+    "ribbon_whip_morph",
+    "ink_burst_silhouette_match",
+    "arc_ribbon_gouache_plane",
+    "nocturnal_petal_gouache_burst",
+])
+def test_sakuga_abstract_transitions_all_styles_palette_safe_and_coherent(style):
+    """All 4 abstract transition styles morph smoothly from A -> B with 0 forbidden colors on 100% of frames."""
+    img_a, img_b = _make_synthetic_shot_pair(180, 320)
+    bridge_frames, bridge_infos = sk_trans.render_transition_bridge(
+        img_a, img_b, num_frames=6, style=style, seed=202601,
+    )
+    assert len(bridge_frames) == 6
+    assert len(bridge_infos) == 6
+    frames = []
+    for i, (fr_u8, info) in enumerate(zip(bridge_frames, bridge_infos)):
+        assert fr_u8.shape == img_a.shape
+        assert fr_u8.dtype == np.uint8
+        assert info["style"] == style
+        assert info["palette_audit"]["ok"], f"Forbidden colors in {style} frame {i}: {info['palette_audit']}"
+        frames.append(fr_u8.astype(np.float32) / 255.0)
+
+    # First frame is closer to shot A; last frame is closer to shot B; mid frame differs boldly from both
+    fa = img_a.astype(np.float32) / 255.0
+    fb = img_b.astype(np.float32) / 255.0
+    assert float(np.abs(frames[0] - fa).mean()) < float(np.abs(frames[-1] - fa).mean())
+    assert float(np.abs(frames[-1] - fb).mean()) < float(np.abs(frames[0] - fb).mean())
+    # Mid-transition has genuine hand-drawn abstract energy (not a trivial linear crossfade)
+    lin_mid = 0.5 * fa + 0.5 * fb
+    assert float(np.abs(frames[2] - lin_mid).mean()) > 0.03
+
+
+# ---------------------------------------------------------------------------
+# 5. Compositor Cut-Aware Sakuga Routing & Transition Wrapper
+# ---------------------------------------------------------------------------
+
+def test_compositor_cut_aware_sakuga_routing_and_transition_wrapper():
+    """Verify cut-aware sakuga speed-line/impact routing on 05-01b, 05-02, 05-04a and calm stillness on 05-06e."""
+    base = ppost.get_preset("impasto_daylight")
+
+    cfg_1b = comp_mod.compute_cut_aware_post_cfg(
+        base, {"shot_id": "05-01b", "local_f24": 40, "shot_len_24": 44}, is_cut_start=False,
+    )
+    assert cfg_1b.sakuga_speed_lines_mode == "lateral_rush"
+    assert cfg_1b.sakuga_speed_lines_strength > 0.25
+    assert cfg_1b.sakuga_impact_accent > 0.1
+
+    cfg_02 = comp_mod.compute_cut_aware_post_cfg(
+        base, {"shot_id": "05-02", "local_f24": 14, "shot_len_24": 44}, is_cut_start=False,
+    )
+    assert cfg_02.sakuga_speed_lines_mode == "whip_roll"
+    assert cfg_02.sakuga_speed_lines_velocity > 0.5
+
+    cfg_4a = comp_mod.compute_cut_aware_post_cfg(
+        base, {"shot_id": "05-04a", "local_f24": 48, "shot_len_24": 98}, is_cut_start=False,
+    )
+    assert cfg_4a.sakuga_speed_lines_mode == "radial_ascent"
+    assert cfg_4a.sakuga_speed_lines_strength > 0.15
+
+    # Calm / held 05-06e must remain strictly free of speed-lines and impact accents
+    cfg_6e = comp_mod.compute_cut_aware_post_cfg(
+        ppost.get_preset("impasto_white_night"), {"shot_id": "05-06e", "local_f24": 2, "shot_len_24": 4}, is_cut_start=False,
+    )
+    assert cfg_6e.sakuga_speed_lines_strength == 0.0
+    assert cfg_6e.sakuga_impact_accent == 0.0
+
+    # Compositor wrapper for abstract transition
+    img_a, img_b = _make_synthetic_shot_pair(120, 214)
+    out_u8, info = comp_mod.apply_sakuga_abstract_transition(
+        img_a, img_b, progress=0.5, style="ribbon_whip_morph", frame_idx=66,
+    )
+    assert out_u8.shape == img_a.shape
+    assert info["palette_audit"]["ok"]

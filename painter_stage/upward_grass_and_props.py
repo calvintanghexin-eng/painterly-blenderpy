@@ -128,7 +128,8 @@ def _draw_tapered_blade(canvas, x0, y0, x1, y1, sag_px, hw_root, hw_tip, brush_t
 
 def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
                               roll_deg=0.0, cam_field=None, abstraction=0.0,
-                              b_state=0, b_pos_px=1.0, sample_bilinear_fn=None, shallow_rim=False):
+                              b_state=0, b_pos_px=1.0, sample_bilinear_fn=None, shallow_rim=False,
+                              sakuga_tension=0.0):
     """Round S4f: Authentic 100% OPAQUE sculpted meadow-grass tuft framing matching static_04 & static_05!
       - Continuous horseshoe angular perimeter (upper-right -> bottom -> upper-left; ZERO diagonal corner gaps,
         ZERO top-center hanging palm bangs, ZERO square blunt fence planks, ZERO soft blurry faded tips!)
@@ -229,7 +230,12 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
 
     t_phys = float(frame_idx) / 12.0  # content_f12 (strictly 12fps twos!)
     is_gale = (shot == "F2")
-    wind_amp = 1.05 if is_gale else (0.38 if shot == "F5" else 0.14)
+    st_val = float(np.clip(sakuga_tension, 0.0, 1.0))
+    wind_amp = (1.05 if is_gale else (0.38 if shot == "F5" else 0.14)) * (1.0 + 0.45 * st_val)
+    # Velocity-coupled perspective foreshortening: expands sky opening slightly while stretching peripheral tips
+    if st_val > 1e-4:
+        base_rx = base_rx * (1.0 + 0.06 * st_val)
+        base_ry = base_ry * (1.0 + 0.06 * st_val)
 
     rng = np.random.default_rng(16202073 if shot != "F2" else 16202022)
 
@@ -355,7 +361,8 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
 
 def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
                            sky, brushes, local_beat, b_state, b_pos_px,
-                           project_points_fn, draw_curved_stroke_fn, draw_stamp_fn):
+                           project_points_fn, draw_curved_stroke_fn, draw_stamp_fn,
+                           sakuga_tension=0.0):
     """Item 15.1 & C4 (chorus1_urgent_rev02_001.md):
     Hand-painted Elma partial white linen skirt hem & woven straw hat with fluttering ribbon
     strictly on 05-03b (Beat 2.0-4.0, f=77..88 — ZERO pixels in F4!).
@@ -606,7 +613,8 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     # 3) Delicate light warm-cream silk ribbon tails emerging cleanly from right side of hatband,
     #    LIFTING ONCE with subtle secondary breeze ripple and SETTLING smoothly!
     t_hold = float(np.clip((local_beat - 2.25) / 1.40, 0.0, 1.0))
-    flutter = (math.sin(math.pi * t_hold) ** 1.45) + 0.12 * math.sin(2.0 * math.pi * t_hold) * math.sin(math.pi * t_hold)
+    st_3b = float(np.clip(sakuga_tension, 0.0, 1.0))
+    flutter = ((math.sin(math.pi * t_hold) ** 1.45) + 0.12 * math.sin(2.0 * math.pi * t_hold) * math.sin(math.pi * t_hold)) * (1.0 + 0.35 * st_3b)
     rib_x0 = hx + rx_c * 0.88
     rib_y0 = hy_c_base + ry_c * 0.08
     for r_i, (len_m, ang_base, lift_m) in enumerate([(1.48, 0.06, -0.34), (1.16, 0.28, -0.22)]):

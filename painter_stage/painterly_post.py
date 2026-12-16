@@ -109,6 +109,13 @@ class PainterlyPostParams:
     rack_focus_dof_strength: float = 0.0
     rack_focus_mode: str = "twilight_pull"
 
+    # 3g. Sakuga Exploration: Velocity-coupled directional speed-lines & cut-climax impact-frame accent
+    sakuga_speed_lines_strength: float = 0.0
+    sakuga_speed_lines_mode: str = "whip_roll"
+    sakuga_speed_lines_velocity: float = 0.0
+    sakuga_impact_accent: float = 0.0
+    sakuga_impact_mode: str = "daylight_gold"
+
     # 4. Palette & gamut safety
     min_value: float = 0.032
     max_value: float = 0.962
@@ -1223,6 +1230,9 @@ def apply_painterly_post(
             kinetic_smear_strength=float(cfg.impasto_kinetic_smear_strength),
             kinetic_smear_mode=str(cfg.impasto_kinetic_smear_mode),
             kinetic_smear_velocity=float(cfg.impasto_kinetic_smear_velocity),
+            sakuga_speed_lines_strength=float(cfg.sakuga_speed_lines_strength),
+            sakuga_speed_lines_mode=str(cfg.sakuga_speed_lines_mode),
+            sakuga_speed_lines_velocity=float(cfg.sakuga_speed_lines_velocity),
         )
         used_impasto = True
 
@@ -1298,6 +1308,16 @@ def apply_painterly_post(
             cfg,
             frame_idx=frame_idx,
             scene_lighting_mode=scene_lighting_mode,
+        )
+
+    # 5c. Sakuga Exploration: Optional cut-climax high-contrast tonal snap & rim-light impact accent
+    if float(cfg.sakuga_impact_accent) > 1e-4:
+        import impasto_engine as imp_eng
+        out = imp_eng.apply_sakuga_impact_frame_accent(
+            out,
+            strength=float(cfg.sakuga_impact_accent),
+            mode=str(cfg.sakuga_impact_mode),
+            frame_idx=frame_idx,
         )
 
     # 6. Strict palette boundary safety
