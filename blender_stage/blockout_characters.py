@@ -48,6 +48,8 @@ def make_grey_blockout_material(
     warm_sun_tint=0.10,
     cool_shadow_tint=0.14,
     backlit_rim_scatter=0.0,
+    meadow_bounce_strength=0.0,
+    fold_contrast=0.0,
 ):
     """Sculpted 3-tier painterly Cel Emission shader (warm sunlit / mid / cool shadow + procedural
     brush-normal perturbation + Fresnel backlit rim-light, zero outlines, zero pure black/white).
@@ -62,8 +64,8 @@ def make_grey_blockout_material(
 
     cb_p, cm_p, cd_p = tm.compute_painterly_cel_triad(
         c_bright, c_mid, c_dark,
-        warm_sun_tint=warm_sun_tint,
-        cool_shadow_tint=cool_shadow_tint,
+        warm_sun_tint=float(warm_sun_tint) + 0.14 * float(np.clip(fold_contrast, 0.0, 1.0)),
+        cool_shadow_tint=float(cool_shadow_tint) + 0.22 * float(np.clip(fold_contrast, 0.0, 1.0)),
         shadow_mode="indigo",
     )
 
@@ -166,6 +168,25 @@ def make_grey_blockout_material(
         nt.links.new(sc_mul.outputs["Value"], sc_mix.inputs["Factor"])
         nt.links.new(col_out, sc_mix.inputs["A"])
         col_out = sc_mix.outputs["Result"]
+
+    if float(meadow_bounce_strength) > 1e-4:
+        # Round 13: Warm sunlit olive-meadow underside bounce-light on lower cloth folds & hem (`05-03a`)
+        dot_b = nt.nodes.new("ShaderNodeVectorMath")
+        dot_b.operation = 'DOT_PRODUCT'
+        dot_b.inputs[1].default_value = (0.0, 0.0, -1.0)
+        nt.links.new(normal_sock, dot_b.inputs[0])
+        b_clamp = nt.nodes.new("ShaderNodeMath")
+        b_clamp.operation = 'MULTIPLY'
+        b_clamp.use_clamp = True
+        b_clamp.inputs[1].default_value = float(np.clip(meadow_bounce_strength, 0.0, 0.65))
+        nt.links.new(dot_b.outputs["Value"], b_clamp.inputs[0])
+        b_mix = nt.nodes.new("ShaderNodeMix")
+        b_mix.data_type = 'RGBA'
+        bounce_olive = np.array([0.708, 0.768, 0.382], dtype=np.float32)
+        b_mix.inputs["B"].default_value = _srgb_to_lin(bounce_olive)
+        nt.links.new(b_clamp.outputs["Value"], b_mix.inputs["Factor"])
+        nt.links.new(col_out, b_mix.inputs["A"])
+        col_out = b_mix.outputs["Result"]
 
     if sky_horizon is not None:
         cam_d = nt.nodes.new("ShaderNodeCameraData")
@@ -373,6 +394,12 @@ def _apply_painterly_cloth_facets(
                 coords[:, 0], coords[:, 1], coords[:, 2],
                 amplitude=amplitude, seed=seed + 6,
             )
+        # Round 13: Sculpted diagonal dress-fold ridges & hollows matching 05-03b linen skirt relief
+        dress_rel = tm.compute_amy_dress_fold_and_bounce_relief(
+            coords[:, 0], coords[:, 1], coords[:, 2],
+            amplitude=amplitude * 1.15, seed=seed + 13,
+        )
+        disp = disp + 0.65 * dress_rel["fold_disp"]
     else:
         disp = tm.painterly_facet_displacement(
             coords[:, 0], coords[:, 1], coords[:, 2],
@@ -612,13 +639,15 @@ def build_all_blockout_characters():
     sky5 = pal.get_sky(5)
 
     mats = {
-        # Light-colored collared shirt (warm paper-ivory lit / cool linen mid / slate shadow) — Item 1 & Item 6!
+        # Light-colored collared shirt/dress (Round 13: enhanced warm/cool linen fold contrast + olive meadow bounce!)
         "shirt": make_grey_blockout_material(
             "Mat_Cel_AmyShirt",
-            c_bright=(0.91, 0.89, 0.85),
-            c_mid=(0.79, 0.78, 0.75),
-            c_dark=(0.56, 0.59, 0.67),
+            c_bright=(0.94, 0.915, 0.845),
+            c_mid=(0.81, 0.835, 0.88),
+            c_dark=(0.48, 0.54, 0.69),
             sun_dir=sky1["sun_dir"], sky_horizon=sky1["horizon"], fog_far=1200.0,
+            meadow_bounce_strength=0.34,
+            fold_contrast=0.28,
         ),
         # Slim cool dark-slate trousers (clearly contrasts against light shirt -> unmistakable young man in clothes!)
         "trousers": make_grey_blockout_material(

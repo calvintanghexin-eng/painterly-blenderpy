@@ -1458,40 +1458,45 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                 val_mod_tex=(flat_v[bi] if flat_v is not None else None), val_strength=0.04,
             )
 
-    # 4) On 05-03a (Anchor 3, Round S7): UNMISTAKABLE crisp summer cotton shirt, folded collar, shoulder seam & cloth folds!
+    # 4) On 05-03a (Anchor 3, Round S7 + Round 13): UNMISTAKABLE crisp summer cotton dress/shirt folds matching 05-03b + warm meadow bounce!
     if is_f3a:
-        # Clean tailored white cotton shirt palette (warm sunlit ivory + crisp periwinkle-slate cloth fold shadows!)
-        sh_lit  = np.array([0.945, 0.930, 0.892], dtype=np.float32)
-        sh_mid  = np.array([0.855, 0.858, 0.870], dtype=np.float32)
-        sh_fold = np.array([0.650, 0.685, 0.768], dtype=np.float32)
-        sh_deep = np.array([0.460, 0.505, 0.618], dtype=np.float32)
-        skin_c  = np.array([0.895, 0.815, 0.760], dtype=np.float32)
-        skin_sh = np.array([0.750, 0.665, 0.618], dtype=np.float32)
+        # Clean tailored white cotton shirt/dress palette (warm sunlit cream-ivory ridges + rich slate-periwinkle hollows matching 05-03b!)
+        sh_cream = np.array([0.956, 0.930, 0.838], dtype=np.float32)
+        sh_lit   = np.array([0.938, 0.922, 0.874], dtype=np.float32)
+        sh_mid   = np.array([0.825, 0.846, 0.888], dtype=np.float32)
+        sh_fold  = np.array([0.585, 0.642, 0.774], dtype=np.float32)
+        sh_deep  = np.array([0.440, 0.498, 0.662], dtype=np.float32)
+        skin_c   = np.array([0.895, 0.815, 0.760], dtype=np.float32)
+        skin_sh  = np.array([0.750, 0.665, 0.618], dtype=np.float32)
 
         # Crisp flat cotton planes + tailored seams/folds aligned strictly to char_mask (fx=0..0.72 shirt, 0.72..0.89 neck/jaw, 0.89..1.0 hair)
         for fi, (fx0, fy0, fx1, fy1, sag_f, hw_f, col_f, alp_f, use_fl) in enumerate([
             # Broad sunlit upper shoulder & sleeve cotton plane (kills stone/snowdrift shading!)
-            (0.02, 0.66, 0.54, 0.44,  12.0, 28.0, sh_lit,  0.86, True),
-            (0.10, 0.88, 0.64, 0.64,  10.0, 26.0, sh_mid,  0.80, True),
-            # Soft cotton drape shadow planes along lower sleeve & side chest
-            (0.22, 0.94, 0.66, 0.80,   8.0, 20.0, sh_fold, 0.76, True),
-            (0.04, 0.76, 0.36, 0.54,   9.0,  6.5, sh_fold, 0.82, False),
-            (0.08, 0.92, 0.46, 0.68,  10.0,  7.0, sh_fold, 0.84, False),
-            (0.36, 0.80, 0.64, 0.58,   8.0,  5.8, sh_fold, 0.80, False),
-            # Crisp sunlit cotton fold crests riding right beside shadow folds
-            (0.06, 0.68, 0.38, 0.46,   9.0,  9.5, sh_lit,  0.88, False),
-            (0.14, 0.84, 0.50, 0.60,  10.0,  8.5, sh_lit,  0.85, False),
+            (0.02, 0.66, 0.54, 0.44,  12.0, 28.0, sh_lit,   0.86, True),
+            (0.10, 0.88, 0.64, 0.64,  10.0, 26.0, sh_mid,   0.82, True),
+            # Rich slate-periwinkle & deep indigo cloth-fold shadow hollows along lower sleeve & side chest
+            (0.20, 0.94, 0.66, 0.78,   8.0, 22.0, sh_fold,  0.86, True),
+            (0.04, 0.76, 0.36, 0.54,   9.0,  7.5, sh_fold,  0.88, False),
+            (0.06, 0.79, 0.37, 0.57,   9.0,  4.2, sh_deep,  0.74, False),
+            (0.08, 0.92, 0.46, 0.68,  10.0,  8.0, sh_fold,  0.90, False),
+            (0.11, 0.95, 0.48, 0.71,  10.0,  4.4, sh_deep,  0.78, False),
+            (0.36, 0.80, 0.64, 0.58,   8.0,  6.8, sh_fold,  0.86, False),
+            (0.39, 0.83, 0.66, 0.61,   8.0,  3.8, sh_deep,  0.74, False),
+            # Crisp warm sunlit cream-ivory fold crests riding right beside shadow hollows
+            (0.05, 0.67, 0.38, 0.45,   9.0, 10.5, sh_cream, 0.92, False),
+            (0.13, 0.83, 0.50, 0.59,  10.0,  9.5, sh_cream, 0.90, False),
+            (0.33, 0.72, 0.62, 0.50,   8.0,  8.5, sh_cream, 0.88, False),
             # Tailored SHOULDER SEAM line (Moebius delicate stitch + subtle shadow — immediately reads as shirt!)
-            (0.29, 0.30, 0.45, 0.92, -12.0,  2.8, sh_deep, 0.86, False),
-            (0.31, 0.30, 0.47, 0.92, -12.0,  5.2, sh_lit,  0.82, False),
+            (0.29, 0.30, 0.45, 0.92, -12.0,  3.2, sh_deep,  0.88, False),
+            (0.31, 0.30, 0.47, 0.92, -12.0,  5.6, sh_cream, 0.86, False),
             # FOLDED OPEN SHIRT COLLAR & V-LAPEL cleanly framing neck/collarbone transition (fx=0.60..0.75)
-            (0.58, 0.24, 0.74, 0.86, -18.0, 14.0, sh_lit,  0.96, True),   # crisp standing white collar flap
-            (0.55, 0.34, 0.70, 0.92, -16.0,  7.5, sh_mid,  0.88, False),  # inner collar turn
-            (0.62, 0.22, 0.77, 0.84, -18.0,  3.4, sh_deep, 0.94, False),  # sharp Moebius collar edge & shadow!
-            (0.64, 0.40, 0.79, 0.88, -12.0,  9.0, sh_fold, 0.74, False),  # cast shadow of collar onto collarbone
+            (0.58, 0.24, 0.74, 0.86, -18.0, 14.0, sh_cream, 0.96, True),   # crisp standing white collar flap
+            (0.55, 0.34, 0.70, 0.92, -16.0,  7.5, sh_mid,   0.88, False),  # inner collar turn
+            (0.62, 0.22, 0.77, 0.84, -18.0,  3.8, sh_deep,  0.94, False),  # sharp Moebius collar edge & shadow!
+            (0.64, 0.40, 0.79, 0.88, -12.0,  9.5, sh_fold,  0.80, False),  # cast shadow of collar onto collarbone
             # Clean sunlit pale neck / collarbone / jaw highlight (strictly inside neck fx=0.73..0.89!)
-            (0.74, 0.24, 0.88, 0.58,  -8.0, 11.0, skin_c,  0.84, True),
-            (0.76, 0.48, 0.89, 0.72,  -6.0,  4.2, skin_sh, 0.78, False),  # delicate collarbone hollow line
+            (0.74, 0.24, 0.88, 0.58,  -8.0, 11.0, skin_c,   0.84, True),
+            (0.76, 0.48, 0.89, 0.72,  -6.0,  4.2, skin_sh,  0.78, False),  # delicate collarbone hollow line
         ]):
             b_arr = flat_b if use_fl else sweep_b
             v_arr = flat_v if use_fl else sweep_v
@@ -1500,7 +1505,7 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                 fx0 * bw + boil_dx, fy0 * bh + boil_dy,
                 fx1 * bw + boil_dx, fy1 * bh + boil_dy,
                 sag_f * s, hw_f * s, b_arr[fi % len(b_arr)], col_f, None, alp_f,
-                val_mod_tex=(v_arr[fi % len(v_arr)] if v_arr is not None else None), val_strength=0.042,
+                val_mod_tex=(v_arr[fi % len(v_arr)] if v_arr is not None else None), val_strength=0.052,
             )
         # Clean up small quantized cool-grey triangle at ear/cheek beside dark hair (strictly above shirt collar!)
         yy_f3, xx_f3 = np.mgrid[0:bh, 0:bw].astype(np.float32)
@@ -1533,9 +1538,9 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                 val_mod_tex=(sweep_v[hi_3 % len(sweep_v)] if sweep_v is not None else None), val_strength=0.048,
                 capillary_rim=0.0,
             )
-        # Ambient green meadow bounce-light hugging lower shirt hem
-        b_k3 = np.clip((fy_f3 - 0.62) / 0.38, 0.0, 1.0) * 0.16
-        g_b3 = np.array([0.65, 0.76, 0.42], dtype=np.float32)
+        # Round 13: Warm sunlit olive-meadow bounce-light hugging lower shirt hem & grass-tucked folds
+        b_k3 = np.clip((fy_f3 - 0.54) / 0.46, 0.0, 1.0) * 0.38
+        g_b3 = np.array([0.695, 0.762, 0.388], dtype=np.float32)
         m_b3 = local_mask & (fx_f3 < 0.76) & (b_k3 > 0.01)
         if np.any(m_b3):
             char_buf[m_b3] = char_buf[m_b3] * (1.0 - b_k3[m_b3, None]) + g_b3[None, :] * b_k3[m_b3, None]

@@ -126,7 +126,13 @@ def compute_cut_aware_post_cfg(
     smode = str(shot_info.get("special_mode") or "")
     overrides: Dict[str, Any] = {}
 
-    if shot_id == "05-02" or shot_grp == "F2" or smode == "f2_rolling_sky":
+    if shot_id.startswith("05-01") or shot_id == "05-03a" or (not shot_id and shot_grp == "F3" and smode != "f3b_hat_hold"):
+        # Round 13: Unified daylight horizon/upper-sky volumetric cumulus impasto (`05-01a/b` & `05-03a`)
+        # matching `05-02` & `05-04b` warm-cream/golden-ivory crowns and cool slate-periwinkle underbellies
+        overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.56)
+        if float(base_cfg.impasto_strength) > 1e-4:
+            overrides["impasto_horizon_cumulus_sculpt"] = max(float(base_cfg.impasto_horizon_cumulus_sculpt), 0.90)
+    elif shot_id == "05-02" or shot_grp == "F2" or smode == "f2_rolling_sky":
         # Round 10: Volumetric rolling cloud-sea lighting drama (golden-cream rim bloom +
         # creamy highlight roll-off + wind-swept hog-bristle / palette-knife cloud impasto)
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.04, 0.0, 0.35))

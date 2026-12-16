@@ -1571,6 +1571,99 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
     return objs, mat
 
 
+def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
+    """Round 13: Build sculpted 3D daylight horizon cumulus cloud banks (`05-01` & `05-03a`)
+    with unified golden-ivory sunlit crowns, pale-ochre mid-billows, and cool slate-periwinkle /
+    muted-indigo volumetric underbellies (`Mat_Horizon_CumulusBank`), matching `05-02` & `05-04b`.
+    """
+    sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
+    sun_dir = np.asarray(sun_dir, dtype=np.float64)
+    sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
+
+    ref_geo = tm.sculpted_horizon_cumulus_bank_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    pig = ref_geo["pigments"]
+
+    mat = bpy.data.materials.new("Mat_Horizon_CumulusBank")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.2
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.60
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    dot_n = nt.nodes.new("ShaderNodeVectorMath")
+    dot_n.operation = 'DOT_PRODUCT'
+    dot_n.inputs[1].default_value = (float(sun_dir[0]), float(sun_dir[1]), float(sun_dir[2]))
+    nt.links.new(geom.outputs["Normal"], dot_n.inputs[0])
+
+    n_mul = nt.nodes.new("ShaderNodeMath")
+    n_mul.operation = 'MULTIPLY'
+    n_mul.inputs[1].default_value = 0.24
+    nt.links.new(noise.outputs["Fac"], n_mul.inputs[0])
+
+    add_fac = nt.nodes.new("ShaderNodeMath")
+    add_fac.operation = 'ADD'
+    nt.links.new(dot_n.outputs["Value"], add_fac.inputs[0])
+    nt.links.new(n_mul.outputs["Value"], add_fac.inputs[1])
+
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.clamp = True
+    map_r.inputs["From Min"].default_value = -0.62
+    map_r.inputs["From Max"].default_value = 0.94
+    map_r.inputs["To Min"].default_value = 0.0
+    map_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(add_fac.outputs["Value"], map_r.inputs["Value"])
+
+    # 4-stop unified daylight cumulus ColorRamp: muted indigo underbelly -> slate-periwinkle -> warm ochre-cream -> golden-ivory rim
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["under_indigo"])
+    el[1].position = 0.92
+    el[1].color = _srgb_to_lin(pig["rim_gold_cream"])
+    el_m1 = ramp.color_ramp.elements.new(0.35)
+    el_m1.color = _srgb_to_lin(pig["mid_periwinkle"])
+    el_m2 = ramp.color_ramp.elements.new(0.66)
+    el_m2.color = _srgb_to_lin(pig["warm_mid_ochre"])
+    nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    # 4 horizon cumulus banks framing 05-01 opening sky-to-meadow skim & 05-03a portrait horizon
+    horizon_specs = [
+        ((-115.0, 240.0, 56.0), 52.0, 18.0, 20.0, 10.5),
+        (( -18.0, 280.0, 66.0), 60.0, 20.0, 22.0, 12.0),
+        ((  96.0, 255.0, 58.0), 54.0, 18.0, 19.0, 11.0),
+        (( 195.0, 270.0, 62.0), 48.0, 16.0, 18.0, 10.0),
+    ]
+    objs = []
+    for bi in range(max(1, int(n_banks))):
+        ctr, sx, dy, hh, tdeg = horizon_specs[bi % len(horizon_specs)]
+        geo = tm.sculpted_horizon_cumulus_bank_geometry(
+            center=ctr, span_x=sx, depth_y=dy, height=hh, tilt_deg=tdeg,
+            sun_dir=tuple(sun_dir), seed=seed + bi * 37,
+        )
+        mesh = bpy.data.meshes.new(f"Horizon_CumulusBank_{bi}_Mesh")
+        mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])
+        mesh.update()
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(f"Horizon_CumulusBank_{bi}", mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.pass_index = 6
+        objs.append(obj)
+
+    return objs, mat
+
+
 def build_backlit_cloud_plume_prop(sky, base_center=(-4.5, 16.0, 26.0), seed=11048):
     """Round 11: Build sculpted 3D ascending cumulus cloud plume (`05-04b`) behind Amy's raised hand
     with a 4-stop volumetric sunlit-crown / cool slate-periwinkle impasto Cycles shader
@@ -1760,6 +1853,7 @@ def main():
     build_shadow_hollow_wisp_cards(sky1)
     build_macro_petal_prop(sky1)
     build_rolling_sky_cumulus_banks(sky1)
+    build_horizon_cumulus_banks(sky1)
     build_backlit_cloud_plume_prop(sky1)
     build_white_night_particles_and_veils(pal.get_sky(5))
 

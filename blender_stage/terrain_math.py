@@ -1728,6 +1728,160 @@ def sculpted_white_night_veil_and_drop_geometry(
     }
 
 
+def sculpted_horizon_cumulus_bank_geometry(
+    center=(0.0, 260.0, 58.0),
+    span_x=48.0,
+    depth_y=16.0,
+    height=18.0,
+    tilt_deg=11.0,
+    n_u=28,
+    n_v=12,
+    sun_dir=(-0.58, -0.58, 0.57),
+    seed=13010,
+):
+    """Round 13 pure-NumPy sculpted 3D horizon cumulus cloud-bank mesh for `05-01` & `05-03a`.
+
+    Mirrors the unified daylight cumulus language of `05-02` and `05-04b`:
+      - Diagonal-sweeping multi-dome cumulus silhouette (`tilt_deg`) matching 05-01 / 05-03a composition
+      - Painterly planar brush-facet breakup
+      - `rim_glow_weight`: sunward golden-ivory crown rim weight
+      - `underbelly_weight`: anti-sun cool slate-periwinkle / muted-indigo underbelly weight
+      - Unified palette-safe daylight cumulus pigments (zero pure white/black, zero pink/cyan).
+    """
+    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+    nu = max(12, int(n_u))
+    nv = max(6, int(n_v))
+    sun_v = np.asarray(sun_dir, dtype=np.float64)
+    sun_v = sun_v / max(float(np.linalg.norm(sun_v)), 1e-8)
+
+    tilt_rad = math.radians(float(tilt_deg))
+    ct, st = math.cos(tilt_rad), math.sin(tilt_rad)
+
+    us = np.linspace(0.0, 2.0 * math.pi, nu, endpoint=False)
+    vs = np.linspace(-0.40 * math.pi, 0.48 * math.pi, nv)
+
+    verts = []
+    uvs = []
+    rim_weights = []
+    under_weights = []
+    grid = []
+
+    for vi, phi in enumerate(vs):
+        row = []
+        v_frac = float(vi) / float(max(nv - 1, 1))
+        c_phi = math.cos(phi)
+        s_phi = math.sin(phi)
+        for ui, theta in enumerate(us):
+            u_frac = float(ui) / float(nu)
+            # Multi-dome cauliflower cumulus silhouette (3 organic sunlit domes along horizon bank)
+            dome = (
+                1.0
+                + 0.28 * math.exp(-((math.sin(theta - 0.42)) ** 2) / 0.20)
+                + 0.22 * math.exp(-((math.cos(theta + 0.72)) ** 2) / 0.24)
+                + 0.14 * math.sin(4.0 * theta + 0.3 * seed) * max(0.0, c_phi)
+            )
+            z_env = (s_phi * 0.78 + 0.24 * max(0.0, s_phi) ** 1.35) if s_phi >= 0.0 else (s_phi * 0.36)
+            lx0 = 0.5 * span_x * c_phi * math.cos(theta) * dome
+            ly0 = 0.5 * depth_y * c_phi * math.sin(theta) * dome
+            lz0 = height * z_env * (0.84 + 0.24 * dome)
+
+            # Expressive diagonal upward sweep matching 05-01 / 05-03a cloud bloodline
+            lx = lx0 * ct - lz0 * st * 0.35
+            ly = ly0
+            lz = lx0 * st * 0.28 + lz0 * ct
+
+            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.14, amplitude=0.62, levels=5, seed=seed))
+            nx = c_phi * math.cos(theta)
+            ny = c_phi * math.sin(theta)
+            nz = s_phi
+            n_len = max(math.sqrt(nx * nx + ny * ny + nz * nz), 1e-8)
+            nx, ny, nz = nx / n_len, ny / n_len, nz / n_len
+
+            wx = cx + lx + nx * facet
+            wy = cy + ly + ny * facet
+            wz = cz + lz + nz * facet
+
+            ndotl = nx * sun_v[0] + ny * sun_v[1] + nz * sun_v[2]
+            rim_w = float(np.clip((ndotl - 0.12) / 0.88, 0.0, 1.0) * np.clip(0.32 + 0.68 * v_frac, 0.0, 1.0))
+            under_w = float(np.clip((0.20 - ndotl) / 0.95, 0.0, 1.0) * np.clip(1.18 - 0.88 * v_frac, 0.12, 1.0))
+
+            row.append(len(verts))
+            verts.append((wx, wy, wz))
+            uvs.append((u_frac, v_frac))
+            rim_weights.append(rim_w)
+            under_weights.append(under_w)
+        grid.append(row)
+
+    faces = []
+    for vi in range(nv - 1):
+        for ui in range(nu):
+            ui_next = (ui + 1) % nu
+            faces.append((grid[vi][ui], grid[vi][ui_next], grid[vi + 1][ui_next], grid[vi + 1][ui]))
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "uv": np.asarray(uvs, dtype=np.float32),
+        "rim_glow_weight": np.asarray(rim_weights, dtype=np.float32),
+        "underbelly_weight": np.asarray(under_weights, dtype=np.float32),
+        "pigments": {
+            "rim_gold_cream": np.array([0.954, 0.918, 0.772], dtype=np.float32),
+            "crown_cream": np.array([0.938, 0.912, 0.822], dtype=np.float32),
+            "warm_mid_ochre": np.array([0.896, 0.854, 0.736], dtype=np.float32),
+            "mid_periwinkle": np.array([0.525, 0.596, 0.768], dtype=np.float32),
+            "under_indigo": np.array([0.388, 0.454, 0.654], dtype=np.float32),
+        },
+    }
+
+
+def compute_amy_dress_fold_and_bounce_relief(
+    x,
+    y,
+    z,
+    amplitude=0.0085,
+    seed=13030,
+):
+    """Round 13 pure-NumPy sculpted diagonal dress-fold relief & meadow bounce-light weight for `Amy_Lying` (`05-03a`).
+
+    Returns a dict with:
+      - `fold_disp`: deterministic float64 vertex displacement carving diagonal linen fold ridges & hollows
+        matching `05-03b`'s pleated linen skirt language
+      - `bounce_weight`: float32 [0, 1] lower-hem / grass-tucked meadow bounce-light weight
+      - `pigments`: palette-safe warm cream ridge, cool slate-periwinkle hollow, and warm sunlit olive bounce RGBs.
+    """
+    x_a = np.asarray(x, dtype=np.float64)
+    y_a = np.asarray(y, dtype=np.float64)
+    z_a = np.asarray(z, dtype=np.float64)
+
+    # Diagonal cloth drape folds running across torso/shoulder/hem (matching 2D _paint_amy_placeholder)
+    ph = float(seed % 97) * 0.031
+    primary_fold = np.sin(y_a * 16.5 + x_a * 11.2 + ph)
+    secondary_fold = np.cos(y_a * 27.5 - x_a * 14.0 - 0.7 * ph)
+    # Sharpen ridge/trough contrast gently so Cycles normal-dot catches crisp warm/cool linen creases
+    ridge = np.sign(primary_fold) * (np.abs(primary_fold) ** 0.82)
+    # Restrict strongest fold relief to torso/dress zone (y in [-0.45, +0.55]) while keeping head smooth
+    dress_zone = smoothstep(-0.55, -0.35, y_a) * (1.0 - smoothstep(0.45, 0.65, y_a))
+    fold_disp = float(amplitude) * dress_zone * (0.68 * ridge + 0.32 * secondary_fold)
+
+    # Lower-hem & underside grass-tucked meadow bounce-light weight (strongest near ground contact z)
+    z_min = float(np.min(z_a)) if z_a.size else 0.0
+    z_span = max(float(np.max(z_a) - z_min) if z_a.size else 0.25, 0.08)
+    z_norm = np.clip((z_a - z_min) / z_span, 0.0, 1.0)
+    bounce_w = np.clip((1.0 - z_norm) ** 1.35 * (0.78 + 0.22 * primary_fold) * dress_zone, 0.0, 1.0).astype(np.float32)
+
+    return {
+        "fold_disp": fold_disp.astype(np.float64),
+        "bounce_weight": bounce_w,
+        "pigments": {
+            "ridge_cream": np.array([0.956, 0.930, 0.836], dtype=np.float32),
+            "hollow_periwinkle": np.array([0.585, 0.642, 0.774], dtype=np.float32),
+            "deep_crease_indigo": np.array([0.442, 0.502, 0.668], dtype=np.float32),
+            "meadow_bounce_olive": np.array([0.708, 0.768, 0.382], dtype=np.float32),
+        },
+    }
+
+
+
 
 
 

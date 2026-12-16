@@ -2268,6 +2268,308 @@ def test_round12_blender_stage_woven_hat_skirt_and_white_night_mock_bpy():
                 sys.modules[k] = v
 
 
+def test_round13_unified_volumetric_cumulus_clouds_05_01_and_05_03a():
+    """Verify Round 13 unified volumetric impasto cumulus clouds across `05-01a/b` & `05-03a`:
+      - `compositor.compute_cut_aware_post_cfg` auto-activates `impasto_horizon_cumulus_sculpt`
+      - Warm-cream/golden-ivory sunlit crowns vs cool slate-periwinkle underbellies show strong tonal/temperature contrast
+      - Bit-exact on-2s cadence lock (`frame_idx=0` vs `frame_idx=1`) with zero flicker/boil
+      - Zero forbidden colors across both `05-01` and `05-03a`.
+    """
+    import compositor as comp_mod
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    import verify_unified_bold as vub
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    # 1) Cut-aware auto-activation for 05-01a, 05-01b, and 05-03a
+    base_cfg = ppost.PainterlyPostParams(**{**ppost.get_preset("daylight_meadow").to_dict(), "impasto_strength": 0.42})
+    for sid in ("05-01a", "05-01b", "05-03a"):
+        cfg_s = comp_mod.compute_cut_aware_post_cfg(base_cfg, {"shot_id": sid}, is_cut_start=False)
+        assert cfg_s.impasto_horizon_cumulus_sculpt >= 0.85, f"Expected horizon cumulus sculpt active for {sid}"
+        assert cfg_s.highlight_shoulder_rolloff >= 0.50
+
+    # 2) 05-01a volumetric cumulus render + impasto on-2s lock + 0 forbidden colors
+    with se.paint_physics_context(params=params, paper_state=0):
+        c01 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    img01_raw, _ = se._finish_and_save_canvas(c01.copy(), H, W, 0, params, False, 0, out_png=None)
+    cfg01 = comp_mod.compute_cut_aware_post_cfg(
+        ppost.PainterlyPostParams(**{**ppost.get_preset("daylight_meadow").to_dict(), "impasto_strength": 0.42, "paper_hold_cadence": 2}),
+        {"shot_id": "05-01a"},
+    )
+    out01_f0, info01_f0 = ppost.apply_painterly_post(img01_raw, params=cfg01, frame_idx=0, sky_id=1)
+    out01_f1, _ = ppost.apply_painterly_post(img01_raw, params=cfg01, frame_idx=1, sky_id=1)
+    assert info01_f0["palette_audit"]["ok"] is True
+    assert np.array_equal(out01_f0, out01_f1), "05-01a horizon cumulus impasto must lock bit-exact on-2s!"
+
+    # Check warm crown vs cool underbelly separation in 05-01a upper sky
+    f01 = out01_f0[: int(0.65 * H)].astype(np.float32) / 255.0
+    lum01 = 0.2126 * f01[..., 0] + 0.7152 * f01[..., 1] + 0.0722 * f01[..., 2]
+    warm_crowns = (lum01 > 0.82) & ((f01[..., 0] - f01[..., 2]) > 0.025)
+    cool_bellies = (lum01 > 0.40) & (lum01 < 0.72) & ((f01[..., 2] - f01[..., 0]) > 0.12)
+    assert int(warm_crowns.sum()) > 180, f"Expected rich warm-cream sunlit cumulus crowns in 05-01a, got {int(warm_crowns.sum())}"
+    assert int(cool_bellies.sum()) > 300, f"Expected cool slate-periwinkle underbellies in 05-01a, got {int(cool_bellies.sum())}"
+
+    # 3) Direct sculpt_daylight_horizon_cumulus height & color sculpting on 05-03a upper sky (without touching lower meadow/dress)
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c03 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 132, se.draw_curved_stroke, se.draw_stamp)
+    img03_raw, _ = se._finish_and_save_canvas(c03.copy(), H, W, 0, params, False, 132, out_png=None)
+    ref03 = img03_raw.astype(np.float32) / 255.0
+    tooth03 = ppost.generate_cold_press_paper(H, W, seed=20250501, scale=1.0, frame_idx=0, hold_cadence=0)
+    h0 = np.zeros((H, W), dtype=np.float32)
+    sc_out, sc_h = imp_eng.sculpt_daylight_horizon_cumulus(
+        ref03.copy(), h0, ref03, tooth03, imp_eng._get_impasto_brushes(8), strength=0.90, seed=20250501, frame_idx=132
+    )
+    assert pal.check_forbidden_colors(sc_out)["ok"] is True
+    # Upper sky clouds must receive impasto height & color sculpting, while lower dress area (y > 0.62*H) stays untouched!
+    assert float(sc_h[: int(0.32 * H)].max()) > 0.15, "Expected impasto height relief on 05-03a upper-sky cumulus clouds"
+    assert float(sc_h[int(0.62 * H):].max()) == 0.0, "Horizon cumulus sculpt must not stamp impasto height onto Amy's dress!"
+    assert float(np.abs(sc_out[int(0.62 * H):] - np.clip(ref03[int(0.62 * H):], 0.032, 0.962)).max()) < 1e-5, (
+        "Horizon cumulus sculpt must not alter Amy's dress!"
+    )
+
+
+def test_round13_05_03a_dress_fold_contrast_meadow_bounce_and_rooted_bangs():
+    """Verify Round 13 deepened `05-03a` Amy white dress impasto fold contrast & warm olive-meadow
+    bounce-light across both `scene_05_03a_meadow.py` and `stroke_engine.py`, while strictly
+    re-asserting zero detached cheek/crown bang marks and zero forbidden colors.
+    """
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    import verify_unified_bold as vub
+
+    W, H = 640, 360
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+    char_mask = (obj_id == 9)
+
+    # 1) scene_05_03a_meadow._paint_amy_placeholder via render_05_03a_canvas
+    with se.paint_physics_context(params=params, paper_state=0):
+        canvas = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 132, se.draw_curved_stroke, se.draw_stamp)
+    img_u8, aud = se._finish_and_save_canvas(canvas.copy(), H, W, 0, params, False, 132, out_png=None)
+    assert aud["ok"] is True
+
+    # Isolate Amy's white dress zone inside char_mask (left 64% of character bbox)
+    ys, xs = np.where(char_mask)
+    bx0, bx1 = int(xs.min()), int(xs.max()) + 1
+    by0, by1 = int(ys.min()), int(ys.max()) + 1
+    bw, bh = bx1 - bx0, by1 - by0
+    sub_f = img_u8[by0:by1, bx0:bx1].astype(np.float32) / 255.0
+    loc_m = char_mask[by0:by1, bx0:bx1]
+    yy_l, xx_l = np.mgrid[0:bh, 0:bw].astype(np.float32)
+    fx_l = xx_l / float(bw)
+    fy_l = yy_l / float(bh)
+
+    dress_m = loc_m & (fx_l < 0.64)
+    dress_rgb = sub_f[dress_m]
+    dress_luma = 0.2126 * dress_rgb[:, 0] + 0.7152 * dress_rgb[:, 1] + 0.0722 * dress_rgb[:, 2]
+    # Strong sculpted fold contrast between warm sunlit cream ridges and cool slate-periwinkle shadow hollows
+    fold_dr = float(np.percentile(dress_luma, 95) - np.percentile(dress_luma, 5))
+    assert fold_dr >= 0.16, f"Expected deepened 05-03a dress fold dynamic range >= 0.16, got {fold_dr:.4f}"
+    cool_hollows = (dress_rgb[:, 2] - dress_rgb[:, 0]) > 0.05
+    warm_ridges = (dress_luma > 0.86) & ((dress_rgb[:, 0] - dress_rgb[:, 2]) > 0.03)
+    assert int(cool_hollows.sum()) > 120, f"Expected rich cool slate-periwinkle dress hollows, got {int(cool_hollows.sum())}"
+    assert int(warm_ridges.sum()) > 150, f"Expected warm sunlit cream dress ridges, got {int(warm_ridges.sum())}"
+
+    # Warm olive-meadow bounce-light along the lower dress hem (G > B significantly stronger at bottom than top!)
+    upper_dress = loc_m & (fx_l < 0.62) & (fy_l < 0.42)
+    lower_hem = loc_m & (fx_l < 0.62) & (fy_l > 0.72)
+    gb_upper = float(np.mean(sub_f[upper_dress, 1] - sub_f[upper_dress, 2]))
+    gb_lower = float(np.mean(sub_f[lower_hem, 1] - sub_f[lower_hem, 2]))
+    assert gb_lower > gb_upper + 0.015, f"Expected warm olive meadow bounce along lower dress hem ({gb_lower:.4f} vs {gb_upper:.4f})"
+
+    # Strictly re-assert zero detached dark bang marks on upper-left cheek (fx in [0.68, 0.78], fy in [0.22, 0.58])
+    cheek_m = loc_m & (fx_l >= 0.68) & (fx_l <= 0.78) & (fy_l >= 0.22) & (fy_l <= 0.58)
+    cheek_lum = 0.2126 * sub_f[cheek_m, 0] + 0.7152 * sub_f[cheek_m, 1] + 0.0722 * sub_f[cheek_m, 2]
+    assert int((cheek_lum < 0.35).sum()) == 0, "Detached dark bang mark detected on Amy's cheek!"
+
+    # 2) Mirror check in stroke_engine._paint_cel_character_pass for 05-03a
+    canvas_se = np.full((H, W, 3), 0.55, dtype=np.float32)
+    se._paint_cel_character_pass(
+        canvas_se, base_rgb, char_mask, brushes, sky1, "F3",
+        {"shot_id": "05-03a", "special_mode": None, "local_beat": 4.0},
+        frame_idx=132, b_state=0, b_pos_px=0.0,
+    )
+    assert pal.check_forbidden_colors(np.clip(canvas_se, 0.0, 1.0))["ok"] is True
+    sub_se = canvas_se[by0:by1, bx0:bx1]
+    se_hem = sub_se[lower_hem]
+    se_top = sub_se[upper_dress]
+    assert float(np.mean(se_hem[:, 1] - se_hem[:, 2])) > float(np.mean(se_top[:, 1] - se_top[:, 2])) + 0.010
+
+
+def test_round13_3d_horizon_cumulus_and_amy_dress_bounce_helpers():
+    """Verify Round 13 3D `blender_stage/` helpers via pure-NumPy + mock-`bpy`:
+      - `terrain_math.sculpted_horizon_cumulus_bank_geometry()` & `build_world.build_horizon_cumulus_banks()`
+      - `terrain_math.compute_amy_dress_fold_and_bounce_relief()` & `blockout_characters.make_grey_blockout_material()`
+        with `meadow_bounce_strength` + `fold_contrast`.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1) Pure-NumPy 3D horizon cumulus bank geometry
+    hgeo = tm.sculpted_horizon_cumulus_bank_geometry(center=(0.0, 260.0, 58.0), span_x=50.0, height=20.0, tilt_deg=11.0, seed=13010)
+    assert hgeo["verts"].ndim == 2 and hgeo["verts"].shape[1] == 3 and len(hgeo["faces"]) > 200
+    assert float(hgeo["rim_glow_weight"].max()) > 0.55
+    assert float(hgeo["underbelly_weight"].max()) > 0.45
+    for pname, rgb in hgeo["pigments"].items():
+        patch = np.broadcast_to(rgb[None, None, :], (8, 8, 3)).copy()
+        assert pal.check_forbidden_colors(patch)["ok"] is True, f"Forbidden color in {pname}"
+
+    # 2) Pure-NumPy 3D Amy dress fold & meadow bounce relief
+    xs = np.linspace(-0.25, 0.25, 24)
+    ys = np.linspace(-0.40, 0.45, 24)
+    gx, gy = np.meshgrid(xs, ys)
+    gz = 0.08 + 0.16 * np.cos(gx * 4.0)
+    drel = tm.compute_amy_dress_fold_and_bounce_relief(gx, gy, gz, amplitude=0.0085, seed=13030)
+    assert float(np.max(np.abs(drel["fold_disp"]))) > 0.004
+    assert float(drel["bounce_weight"].max()) > 0.55
+    assert float(drel["bounce_weight"].min()) >= 0.0
+    for pname, rgb in drel["pigments"].items():
+        patch = np.broadcast_to(rgb[None, None, :], (8, 8, 3)).copy()
+        assert pal.check_forbidden_colors(patch)["ok"] is True, f"Forbidden color in {pname}"
+
+    # 3) Mock-bpy verification of build_horizon_cumulus_banks & Mat_Cel_AmyShirt meadow bounce shader
+    class _Sock:
+        def __init__(self):
+            self.default_value = None
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0, 0, 0, 1)
+
+    class _RampElems(list):
+        def new(self, pos):
+            e = _RampElem(pos)
+            self.append(e)
+            return e
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = "LINEAR"
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.use_clamp = False
+            self.clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (
+                0, 1, 2, "Value", "Vector", "Fac", "Factor", "Color", "Surface",
+                "From Min", "From Max", "To Min", "To Max", "Scale",
+                "Detail", "Roughness", "Strength", "A", "B", "Blend",
+            )}
+            self.outputs = {k: _Sock() for k in (
+                "Value", "Vector", "Result", "Fac", "Color", "Normal",
+                "Position", "Emission", "Facing", "Fresnel", "View Z Depth",
+            )}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(new=lambda a, b: self._links.append((a, b)))
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    mats_db = {}
+    def _new_mat(name):
+        m = _Mat(name)
+        mats_db[name] = m
+        return m
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_new_mat, get=lambda n: mats_db.get(n), remove=lambda m: mats_db.pop(m.name, None)),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_mathutils.Euler = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        sys.modules.pop("blockout_characters", None)
+        bw = importlib.import_module("build_world")
+        bc = importlib.import_module("blockout_characters")
+
+        objs, mat_hc = bw.build_horizon_cumulus_banks(pal.get_sky(1), n_banks=4, seed=13010)
+        assert len(objs) == 4
+        assert [o.name for o in objs] == [f"Horizon_CumulusBank_{i}" for i in range(4)]
+        assert mat_hc.name == "Mat_Horizon_CumulusBank"
+        assert {"ShaderNodeNewGeometry", "ShaderNodeTexNoise", "ShaderNodeValToRGB", "ShaderNodeEmission"}.issubset(
+            {n.ntype for n in mat_hc.node_tree._nodes}
+        )
+
+        # Verify Mat_Cel_AmyShirt with meadow_bounce_strength adds underside DOT_PRODUCT & Mix node
+        m_plain = bc.make_grey_blockout_material(
+            "Mat_Plain", (0.94, 0.915, 0.845), (0.81, 0.835, 0.88), (0.48, 0.54, 0.69),
+            sun_dir=pal.get_sky(1)["sun_dir"], meadow_bounce_strength=0.0, fold_contrast=0.0,
+        )
+        m_bounce = bc.make_grey_blockout_material(
+            "Mat_Bounce", (0.94, 0.915, 0.845), (0.81, 0.835, 0.88), (0.48, 0.54, 0.69),
+            sun_dir=pal.get_sky(1)["sun_dir"], meadow_bounce_strength=0.34, fold_contrast=0.28,
+        )
+        assert len(m_bounce.node_tree._nodes) == len(m_plain.node_tree._nodes) + 3
+        dot_nodes = [n for n in m_bounce.node_tree._nodes if n.ntype == "ShaderNodeVectorMath" and n.operation == "DOT_PRODUCT"]
+        assert any(n.inputs[1].default_value == (0.0, 0.0, -1.0) for n in dot_nodes)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

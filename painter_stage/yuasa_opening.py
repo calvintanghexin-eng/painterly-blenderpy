@@ -76,9 +76,12 @@ def _unified_palette(sky):
         "sky_mid":  np.array([0.578, 0.724, 0.866], dtype=np.float32),
         "sky_hor":  np.array([0.842, 0.874, 0.888], dtype=np.float32),
         "sun_glow": np.array([0.948, 0.922, 0.818], dtype=np.float32),
-        "cld_top":  np.array([0.955, 0.938, 0.872], dtype=np.float32),  # sunlit warm golden-cream crown
-        "cld_lit":  np.array([0.936, 0.926, 0.882], dtype=np.float32),  # warm cream cumulus body
-        "cld_shd":  np.array([0.575, 0.648, 0.798], dtype=np.float32),  # rich sculptural periwinkle-indigo underside
+        "cld_rim":  np.array([0.954, 0.918, 0.772], dtype=np.float32),  # golden-ivory sunlit crown catchlight (unified w/ 05-02/05-04b)
+        "cld_top":  np.array([0.946, 0.924, 0.838], dtype=np.float32),  # sunlit warm golden-cream crown
+        "cld_lit":  np.array([0.922, 0.906, 0.848], dtype=np.float32),  # warm cream cumulus body
+        "cld_warm": np.array([0.896, 0.854, 0.736], dtype=np.float32),  # warm pale-ochre mid-lit billow
+        "cld_shd":  np.array([0.525, 0.596, 0.768], dtype=np.float32),  # sculptural slate-periwinkle volumetric belly
+        "cld_under": np.array([0.388, 0.454, 0.654], dtype=np.float32), # deep muted-indigo volumetric underbelly anchor
         # Dramatic sunlit golden-sage vs cool-olive shadow meadow (strictly zero cyan/neon!)
         "g_root":   np.array([0.275, 0.358, 0.168], dtype=np.float32),  # deep foreground DoF silhouette & shadow root
         "g_shd":    np.array([0.405, 0.492, 0.232], dtype=np.float32),  # rich cool-olive cloud-shadow trough
@@ -155,7 +158,10 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     rng_d = np.random.default_rng(70100 + (0 if shot_id == "05-01a" else 500) + draw_idx * 7919)
 
     c_zen, c_mid, c_hor = P["sky_zen"], P["sky_mid"], P["sky_hor"]
+    c_cld_rim = P.get("cld_rim", P["cld_top"])
     c_cld_top, c_cld_lit, c_cld_shd = P["cld_top"], P["cld_lit"], P["cld_shd"]
+    c_cld_warm = P.get("cld_warm", (c_cld_top * 0.72 + c_cld_lit * 0.28).astype(np.float32))
+    c_cld_under = P.get("cld_under", (c_cld_shd * 0.78 + np.array([0.32, 0.38, 0.58], dtype=np.float32) * 0.22).astype(np.float32))
     c_sun_glow = P["sun_glow"]
 
     if shot_id == "05-01a":
@@ -295,46 +301,48 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             d2 = 0.56 * math.exp(-((uu - p2u) / 0.30) ** 2)
             return edge * (0.28 + d1 + d2)
 
-        # 3a) Chunky grounded cool-periwinkle shadow base tucked snugly along bottom-right
-        for si in range(11):
-            uu_s = float(rng_skel.uniform(-0.66, 0.74)) + float(rng_c.uniform(-0.04, 0.04))
-            vv_s = float(rng_skel.uniform(0.02, 0.28)) + float(rng_c.uniform(-0.03, 0.03))
+        # 3a) Volumetric 2-tier cool slate-periwinkle & muted-indigo underbelly anchored along lower-right
+        for si in range(13):
+            uu_s = float(rng_skel.uniform(-0.68, 0.76)) + float(rng_c.uniform(-0.04, 0.04))
+            vv_s = float(rng_skel.uniform(0.00, 0.30)) + float(rng_c.uniform(-0.03, 0.03))
             hl_u = float(rng_skel.uniform(0.24, 0.44)) * float(rng_c.uniform(0.92, 1.08))
             p0 = _cld_pt(uu_s + 0.08 - hl_u, vv_s + 0.14)
             pm = _cld_pt(uu_s + 0.08,        vv_s + 0.14 + float(rng_c.uniform(-0.05, 0.05)))
             p1 = _cld_pt(uu_s + 0.08 + hl_u, vv_s + 0.14)
-            hw_px = float(np.clip(th_b * H * float(rng_c.uniform(0.28, 0.42)), 14.0 * s, 44.0 * s))
+            hw_px = float(np.clip(th_b * H * float(rng_c.uniform(0.30, 0.46)), 15.0 * s, 46.0 * s))
             bi = int(rng_c.integers(0, len(cloud_b)))
+            base_under = c_cld_under if (si % 3 == 0 or vv_s > 0.15) else c_cld_shd
             ts_now = _temp_shift_active()
             if ts_now > 1e-4:
                 col_s = pal.apply_painterly_temp_shift(
-                    c_cld_shd, float(rng_c.uniform(-0.10, 0.01)), temp_strength=ts_now, min_val=0.08, max_val=0.94
+                    base_under, float(rng_c.uniform(-0.10, 0.01)), temp_strength=ts_now, min_val=0.08, max_val=0.94
                 )
             else:
-                col_s = np.clip(c_cld_shd * float(rng_c.uniform(0.96, 1.03)), 0.08, 0.94).astype(np.float32)
+                col_s = np.clip(base_under * float(rng_c.uniform(0.96, 1.03)), 0.08, 0.94).astype(np.float32)
             _draw_arc_3pt(
-                canvas, p0, pm, p1, hw_px, cloud_b[bi], col_s, None, 0.95, draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.085 if ts_now > 1e-4 else 0.045),
+                canvas, p0, pm, p1, hw_px, cloud_b[bi], col_s, c_cld_shd, 0.95, draw_curved_stroke_fn,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.090 if ts_now > 1e-4 else 0.050),
                 capillary_rim=0.0,
             )
 
-        # 3a2) Sculptural mid-belly lavender-cream transition puffs (gives true 3D painterly cumulus volume!)
-        c_cld_mid = (c_cld_shd * 0.44 + c_cld_lit * 0.56).astype(np.float32)
-        for mi_c in range(10):
-            uu_m = float(rng_skel.uniform(-0.68, 0.70)) + float(rng_c.uniform(-0.04, 0.04))
-            vv_m = float(rng_skel.uniform(-0.16, 0.14)) + float(rng_c.uniform(-0.03, 0.03))
+        # 3a2) Sculptural mid-belly slate-periwinkle -> warm pale-ochre transition puffs (true 3D cumulus volume!)
+        c_cld_mid = (c_cld_shd * 0.50 + c_cld_lit * 0.50).astype(np.float32)
+        for mi_c in range(12):
+            uu_m = float(rng_skel.uniform(-0.68, 0.72)) + float(rng_c.uniform(-0.04, 0.04))
+            vv_m = float(rng_skel.uniform(-0.18, 0.16)) + float(rng_c.uniform(-0.03, 0.03))
             hl_m = float(rng_skel.uniform(0.20, 0.36))
             p0 = _cld_pt(uu_m - hl_m, vv_m + 0.04)
             pm = _cld_pt(uu_m,        vv_m - 0.06)
             p1 = _cld_pt(uu_m + hl_m, vv_m + 0.02)
-            hw_m = float(np.clip(th_b * H * float(rng_c.uniform(0.26, 0.40)), 14.0 * s, 42.0 * s))
+            hw_m = float(np.clip(th_b * H * float(rng_c.uniform(0.26, 0.42)), 14.0 * s, 44.0 * s))
             bi = int(rng_c.integers(0, len(cloud_b)))
+            c_m1 = c_cld_warm if (mi_c % 2 == 0) else c_cld_lit
             _draw_arc_3pt(
-                canvas, p0, pm, p1, hw_m, cloud_b[bi], c_cld_mid, c_cld_lit, 0.88, draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.075, capillary_rim=0.0,
+                canvas, p0, pm, p1, hw_m, cloud_b[bi], c_cld_mid, c_m1, 0.90, draw_curved_stroke_fn,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.080, capillary_rim=0.0,
             )
 
-        # 3b) Thick sculptural impasto cumulus body (chunky billowing gouache puffs + warm golden-cream crowns!)
+        # 3b) Thick sculptural impasto cumulus body (warm pale-ochre billows + sunlit golden-cream domes!)
         for li in range(28):
             uu_l = float(rng_skel.uniform(-0.76, 0.76)) + float(rng_c.uniform(-0.04, 0.04))
             h_top = max(0.26, _top_env(uu_l))
@@ -355,31 +363,48 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             vt = (flat_v[bi] if flat_v is not None else None) if use_flat else (cloud_v[bi] if cloud_v is not None else None)
             ts_now = _temp_shift_active()
             if ts_now > 1e-4:
-                dome_bias = 0.115 * (vv_frac - 0.26) + float(rng_c.uniform(-0.03, 0.035))
-                base_c = c_cld_top if vv_frac > 0.48 else c_cld_lit
+                dome_bias = 0.125 * (vv_frac - 0.26) + float(rng_c.uniform(-0.03, 0.035))
+                base_c = c_cld_top if vv_frac > 0.46 else (c_cld_warm if (li % 3 == 1) else c_cld_lit)
                 col_l = pal.apply_painterly_temp_shift(base_c, dome_bias, temp_strength=ts_now, min_val=0.08, max_val=0.958)
             else:
-                col_l = np.clip(c_cld_lit * float(rng_c.uniform(0.975, 1.02)), 0.08, 0.955).astype(np.float32)
+                base_c = c_cld_top if vv_frac > 0.50 else c_cld_lit
+                col_l = np.clip(base_c * float(rng_c.uniform(0.975, 1.02)), 0.08, 0.955).astype(np.float32)
             _draw_arc_3pt(
-                canvas, p0, pm, p1, hw_px, bt, col_l, None, 0.96, draw_curved_stroke_fn,
-                v_tex=vt, v_str=(0.075 if ts_now > 1e-4 else 0.038), capillary_rim=0.0,
+                canvas, p0, pm, p1, hw_px, bt, col_l, None, 0.95, draw_curved_stroke_fn,
+                v_tex=vt, v_str=(0.080 if ts_now > 1e-4 else 0.042), capillary_rim=0.0,
             )
 
-        # 3b2) Crisp sunlit impasto golden-cream crown ridge dabs along upper-left sun-facing domes!
-        for hi_c in range(9):
-            uu_h = float(rng_skel.uniform(-0.56, 0.42)) + float(rng_c.uniform(-0.03, 0.03))
+        # 3b1) Internal billow-crevice cool-periwinkle shadows separating sunlit cauliflower lobes!
+        for cr_i in range(5):
+            uu_cr = float(rng_skel.uniform(-0.42, 0.48))
+            h_cr = max(0.28, _top_env(uu_cr))
+            vv_cr = -h_cr * float(rng_skel.uniform(0.18, 0.54))
+            hl_cr = float(rng_skel.uniform(0.12, 0.22))
+            p0 = _cld_pt(uu_cr - hl_cr, vv_cr + 0.06)
+            pm = _cld_pt(uu_cr,         vv_cr + 0.02)
+            p1 = _cld_pt(uu_cr + hl_cr, vv_cr - 0.03)
+            hw_cr = float(np.clip(th_b * H * float(rng_c.uniform(0.14, 0.22)), 8.0 * s, 22.0 * s))
+            bi = int(rng_c.integers(0, len(cloud_b)))
+            _draw_arc_3pt(
+                canvas, p0, pm, p1, hw_cr, cloud_b[bi], c_cld_shd, c_cld_mid, 0.64, draw_curved_stroke_fn,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.070, capillary_rim=0.0,
+            )
+
+        # 3b2) Crisp sunlit impasto golden-ivory crown ridge dabs along upper-left sun-facing domes!
+        for hi_c in range(11):
+            uu_h = float(rng_skel.uniform(-0.60, 0.44)) + float(rng_c.uniform(-0.03, 0.03))
             h_top = max(0.32, _top_env(uu_h))
-            vv_h = -h_top * float(rng_skel.uniform(0.72, 0.98))
+            vv_h = -h_top * float(rng_skel.uniform(0.70, 0.98))
             hl_h = float(rng_skel.uniform(0.14, 0.26))
             p0 = _cld_pt(uu_h - hl_h, vv_h + 0.04)
             pm = _cld_pt(uu_h,        vv_h - 0.08)
             p1 = _cld_pt(uu_h + hl_h, vv_h + 0.02)
             hw_h = float(np.clip(th_b * H * float(rng_c.uniform(0.16, 0.26)), 10.0 * s, 26.0 * s))
             bi = int(rng_c.integers(0, len(flat_b)))
-            col_hi = np.clip(c_cld_top * np.array([1.01, 1.00, 0.97], dtype=np.float32), 0.10, 0.962)
+            col_hi = np.clip(c_cld_rim, 0.10, 0.960)
             _draw_arc_3pt(
-                canvas, p0, pm, p1, hw_h, flat_b[bi], col_hi, None, 0.92, draw_curved_stroke_fn,
-                v_tex=(flat_v[bi] if flat_v is not None else None), v_str=0.065, capillary_rim=0.0,
+                canvas, p0, pm, p1, hw_h, flat_b[bi], col_hi, c_cld_top, 0.94, draw_curved_stroke_fn,
+                v_tex=(flat_v[bi] if flat_v is not None else None), v_str=0.072, capillary_rim=0.0,
             )
 
         # 3c) Soft single-side dry-brush wind-feathering (broad_drag ONLY -> ZERO dotted drag_strands, ZERO double sawtooth!)

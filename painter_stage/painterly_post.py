@@ -90,6 +90,7 @@ class PainterlyPostParams:
     impasto_backlit_plume_sculpt: float = 0.0
     impasto_white_night_particle_sculpt: float = 0.0
     impasto_straw_hat_skirt_sculpt: float = 0.0
+    impasto_horizon_cumulus_sculpt: float = 0.0
 
     # 3c. Filmic gouache highlight-shoulder roll-off (tames hot yellow-green sunlit peaks into creamy olive-ochre)
     highlight_shoulder_rolloff: float = 0.38
@@ -1052,6 +1053,7 @@ def apply_painterly_post(
             backlit_plume_sculpt=float(cfg.impasto_backlit_plume_sculpt),
             white_night_particle_sculpt=float(cfg.impasto_white_night_particle_sculpt),
             straw_hat_skirt_sculpt=float(cfg.impasto_straw_hat_skirt_sculpt),
+            horizon_cumulus_sculpt=float(cfg.impasto_horizon_cumulus_sculpt),
         )
         used_impasto = True
 

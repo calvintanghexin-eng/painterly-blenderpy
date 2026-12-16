@@ -1553,6 +1553,177 @@ def sculpt_rolling_cloud_sea(
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
 
+def sculpt_daylight_horizon_cumulus(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 0.90,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 13: Reusable volumetric daylight horizon/upper-sky cumulus impasto sculpting for `05-01` & `05-03a`.
+
+    Unifies the upper-sky cumulus language across the full daylight arc (`05-01`, `05-02`, `05-03a`, `05-04b`):
+      - Isolates upper-sky cumulus clouds strictly above the meadow horizon (never touching meadow grass or Amy's dress)
+      - Carves directional hog-bristle / palette-knife warm-cream & golden-ivory sunlit crown ridges on upper-left domes
+      - Models warm pale-ochre mid-lit billow volumes and rich cool slate-periwinkle / muted-indigo volumetric underbellies
+      - Strictly deterministic & locked on-2s (`frame_idx // 2`), zero flicker/boil, zero forbidden colors.
+    """
+    strength = float(np.clip(strength, 0.0, 1.0))
+    if strength <= 1e-4:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    r_ch = ref_img[..., 0]
+    g_ch = ref_img[..., 1]
+    b_ch = ref_img[..., 2]
+    luma = (0.2126 * r_ch + 0.7152 * g_ch + 0.0722 * b_ch).astype(np.float32)
+    cmax = np.maximum(np.maximum(r_ch, g_ch), b_ch)
+    cmin = np.minimum(np.minimum(r_ch, g_ch), b_ch)
+    sat = (cmax - cmin) / np.maximum(cmax, 1e-4)
+
+    # Detect per-column meadow horizon so Amy's white dress / lower-frame props are strictly excluded!
+    is_meadow_px = (g_ch > b_ch + 0.045) & (g_ch > r_ch * 0.88) & (luma < 0.86)
+    yy_idx = np.arange(H, dtype=np.int32)[:, None]
+    horizon_y = np.full(W, int(round(0.76 * H)), dtype=np.int32)
+    has_meadow = np.any(is_meadow_px, axis=0)
+    if np.any(has_meadow):
+        first_grass = np.argmax(is_meadow_px[:, has_meadow], axis=0)
+        horizon_y[has_meadow] = np.minimum(horizon_y[has_meadow], np.maximum(0, first_grass - int(round(4 * s))))
+    above_horizon = yy_idx < horizon_y[None, :]
+
+    # Isolate cumulus clouds in the upper sky (bright cream bodies + cool periwinkle undersides)
+    is_not_grass = (b_ch >= g_ch * 0.86) | (luma > 0.80)
+    cloud_lit = above_horizon & (luma > 0.77) & (sat < 0.24) & is_not_grass
+    cloud_shd = above_horizon & (luma > 0.48) & (luma <= 0.79) & (b_ch > r_ch + 0.045) & (sat > 0.12) & (sat < 0.44) & is_not_grass
+    # Only include cloud_shd pixels that are near cloud_lit (avoids touching open blue sky!)
+    lit_dil = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(2.5, 6.5 * s))
+    cloud_shd = cloud_shd & (lit_dil > 0.08)
+    cloud_any = cloud_lit | cloud_shd
+    if int(cloud_lit.sum()) < max(80, int(0.0025 * H * W)):
+        return canvas, height_buf
+
+    # Smooth cloud envelope gradient to separate upper-left sunlit crowns from lower-right volumetric underbellies
+    lit_f = _gauss_f32(cloud_lit.astype(np.float32), sigma=max(1.4, 2.6 * s))
+    gx, gy = _sobel_xy(lit_f)
+    grad_c = np.sqrt(gx * gx + gy * gy + 1e-8)
+    # Sun comes from upper-left (-0.72, -0.69): sunward edges have positive inward gradient along (+0.72, +0.69)
+    sun_dot = (0.72 * gx + 0.69 * gy) / np.maximum(grad_c, 1e-5)
+
+    # On-2s deterministic seed (bit-exact across held on-2s frames!)
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 13013 + hold_step * 997) & 0xFFFFFFFF)
+
+    # Exact unified daylight cumulus palette matching 05-02 & 05-04b (strictly palette-safe!)
+    c_rim = np.array([0.954, 0.920, 0.774], dtype=np.float32)       # golden-ivory sunlit crown catchlight
+    c_crown = np.array([0.938, 0.912, 0.822], dtype=np.float32)     # warm sunlit cream crown
+    c_warm_mid = np.array([0.908, 0.864, 0.734], dtype=np.float32)  # warm pale-ochre mid-lit billow
+    c_half = np.array([0.758, 0.798, 0.882], dtype=np.float32)      # cool periwinkle halftone
+    c_peri = np.array([0.525, 0.594, 0.768], dtype=np.float32)      # sculptural slate-periwinkle underbelly
+    c_indigo = np.array([0.392, 0.456, 0.654], dtype=np.float32)    # deep volumetric underbelly anchor
+
+    # Diagonal-upward sweep angle (~ -11 deg) matching 05-01 / 05-03a cloud bloodline
+    base_ang = math.radians(-11.0)
+
+    # 1) Volumetric cool slate-periwinkle underbelly brushwork along lower/anti-sun cloud bellies
+    under_cand = cloud_any & ((sun_dot < -0.18) | cloud_shd) & (grad_c > 0.025)
+    uy, ux = np.where(under_cand)
+    if len(uy) >= 12:
+        n_und = min(64, max(18, len(uy) // max(1, int(round(36.0 * s)))))
+        pick_u = rng.choice(len(uy), size=n_und, replace=False) if len(uy) > n_und else np.arange(len(uy))
+        for idx_u, pi in enumerate(pick_u):
+            py_u, px_u = int(uy[pi]), int(ux[pi])
+            ang_u = base_ang + float(rng.uniform(-0.18, 0.18))
+            b_a, b_h, b_v = brushes[(idx_u * 2) % len(brushes)]
+            base_c = ref_img[py_u, px_u]
+            c0_u = (base_c * 0.46 + c_peri * 0.54).astype(np.float32)
+            c1_u = (base_c * 0.42 + c_indigo * 0.58).astype(np.float32)
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                float(px_u), float(py_u) + 1.5 * s,
+                float(rng.uniform(22.0, 40.0)) * s,
+                float(rng.uniform(6.5, 12.5)) * s,
+                ang_u, c0_u, c1_u,
+                float(rng.uniform(0.56, 0.74)) * strength,
+                0.96 * strength,
+                b_a, b_h, b_v, edge_tol=0.22, tooth_strength=0.34,
+            )
+
+    # 2) Sculptural warm pale-ochre / golden-ivory hog-bristle billows inside cumulus interiors
+    stride = max(9, int(round(13.5 * s)))
+    ys_g = np.arange(stride // 2, H, stride)
+    xs_g = np.arange(stride // 2, W, stride)
+    gy_g, gx_g = np.meshgrid(ys_g, xs_g, indexing="ij")
+    fy = gy_g.ravel()
+    fx = gx_g.ravel()
+    in_cld = cloud_any[fy, fx]
+    fy = fy[in_cld]
+    fx = fx[in_cld]
+    for idx_k, (yy_k, xx_k) in enumerate(zip(fy, fx)):
+        is_lit_k = bool(cloud_lit[yy_k, xx_k])
+        sd_k = float(sun_dot[yy_k, xx_k])
+        ang_k = base_ang + float(rng.uniform(-0.24, 0.24))
+        b_a, b_h, b_v = brushes[(idx_k * 3 + 1) % len(brushes)]
+        base_c = ref_img[yy_k, xx_k]
+        if is_lit_k and sd_k >= -0.15:
+            if idx_k % 3 == 0:
+                c0 = (base_c * 0.50 + c_warm_mid * 0.50).astype(np.float32)
+                c1 = (base_c * 0.54 + c_rim * 0.46).astype(np.float32)
+            elif idx_k % 3 == 1:
+                c0 = (base_c * 0.58 + c_half * 0.42).astype(np.float32)
+                c1 = (base_c * 0.56 + c_crown * 0.44).astype(np.float32)
+            else:
+                c0 = (base_c * 0.52 + c_crown * 0.48).astype(np.float32)
+                c1 = (base_c * 0.58 + c_rim * 0.42).astype(np.float32)
+            h_m = 1.08 * strength
+            alp_k = 0.56 * strength
+        else:
+            c0 = (base_c * 0.50 + c_peri * 0.50).astype(np.float32)
+            c1 = (base_c * 0.54 + c_indigo * 0.46).astype(np.float32)
+            h_m = 0.88 * strength
+            alp_k = 0.54 * strength
+        _stamp_impasto_dab(
+            out, h_out, ref_img, tooth_buf,
+            float(xx_k) + float(rng.uniform(-2.5, 2.5)) * s,
+            float(yy_k) + float(rng.uniform(-2.5, 2.5)) * s,
+            float(rng.uniform(20.0, 38.0)) * s,
+            float(rng.uniform(6.4, 12.8)) * s,
+            ang_k, c0, c1,
+            alp_k, h_m,
+            b_a, b_h, b_v, edge_tol=0.20, tooth_strength=0.36,
+        )
+
+    # 3) Crisp warm-cream / golden-ivory palette-knife rim catchlights on upper-left sunlit crowns
+    rim_cand = cloud_lit & (grad_c > 0.040) & (sun_dot > 0.10)
+    ry, rx = np.where(rim_cand)
+    if len(ry) >= 12:
+        n_rim = min(72, max(20, len(ry) // max(1, int(round(30.0 * s)))))
+        pick_r = rng.choice(len(ry), size=n_rim, replace=False) if len(ry) > n_rim else np.arange(len(ry))
+        for idx_i, pi in enumerate(pick_r):
+            px_i = float(rx[pi])
+            py_i = float(ry[pi])
+            ang_i = base_ang + float(rng.uniform(-0.20, 0.20))
+            b_a, b_h, b_v = brushes[idx_i % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px_i, py_i,
+                float(rng.uniform(16.0, 30.0)) * s,
+                float(rng.uniform(4.8, 9.6)) * s,
+                ang_i, c_rim, c_crown,
+                float(rng.uniform(0.62, 0.82)) * strength,
+                1.30 * strength,
+                b_a, b_h, b_v, edge_tol=0.22, tooth_strength=0.34,
+            )
+
+    return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
+
+
 def sculpt_backlit_cloud_plume_and_hand_rim(
     canvas: np.ndarray,
     height_buf: np.ndarray,
@@ -2263,6 +2434,7 @@ def apply_impasto_brushwork(
     backlit_plume_sculpt: float = 0.0,
     white_night_particle_sculpt: float = 0.0,
     straw_hat_skirt_sculpt: float = 0.0,
+    horizon_cumulus_sculpt: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -2569,6 +2741,17 @@ def apply_impasto_brushwork(
         canvas, height_buf = sculpt_straw_hat_and_linen_skirt(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(straw_hat_skirt_sculpt),
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
+    # 3h. Round 13: Optional unified daylight horizon/upper-sky volumetric cumulus impasto (`05-01` & `05-03a`):
+    # unifies warm-cream/golden-ivory sunlit crowns, pale-ochre mid-billows, and cool slate-periwinkle
+    # volumetric underbellies with directional hog-bristle impasto BEFORE 3D relief lighting (on-2s locked)!
+    if (not is_night) and float(horizon_cumulus_sculpt) > 1e-4:
+        canvas, height_buf = sculpt_daylight_horizon_cumulus(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(horizon_cumulus_sculpt),
             seed=seed,
             frame_idx=frame_idx,
         )
