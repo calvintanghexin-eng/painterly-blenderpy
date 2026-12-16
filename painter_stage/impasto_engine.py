@@ -17,7 +17,7 @@ thick-paint impasto gouache/oil brushwork with:
 from __future__ import annotations
 
 import math
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 from PIL import Image
@@ -138,6 +138,143 @@ def compute_structure_orientation(
         "grad_mag": grad_mag,
         "luma": luma,
     }
+
+
+# ---------------------------------------------------------------------------
+# 1b. Pure-NumPy Coarse Optical Flow & Multi-Scale Depth/Focal Salience Map
+# ---------------------------------------------------------------------------
+
+def _bilinear_sample_2d(arr: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    H, W = arr.shape
+    xc = np.clip(x, 0.0, float(W - 1) - 1e-4)
+    yc = np.clip(y, 0.0, float(H - 1) - 1e-4)
+    x0 = np.floor(xc).astype(np.int32)
+    y0 = np.floor(yc).astype(np.int32)
+    x1 = np.minimum(x0 + 1, W - 1)
+    y1 = np.minimum(y0 + 1, H - 1)
+    fx = xc - x0
+    fy = yc - y0
+    return (
+        (arr[y0, x0] * (1.0 - fx) + arr[y0, x1] * fx) * (1.0 - fy)
+        + (arr[y1, x0] * (1.0 - fx) + arr[y1, x1] * fx) * fy
+    ).astype(np.float32)
+
+
+def estimate_coarse_optical_flow(
+    prev_f32: np.ndarray,
+    curr_f32: np.ndarray,
+    max_disp_px: float = 18.0,
+    cut_threshold: float = 0.14,
+) -> Tuple[np.ndarray, np.ndarray, bool]:
+    """Fast pure-NumPy regularized Lucas-Kanade coarse optical flow `(u, v, is_cut)`.
+
+    Computes a heavily smoothed, noise-free motion field on an 8x downsampled luminance grid
+    so impasto stroke anchors ride physically with moving grass, camera drift, and rising floaters
+    instead of sitting on a static screen grid ("shower-door effect").
+    Automatically resets to zero flow across shot cuts (`mean(|curr - prev|) > cut_threshold`).
+    """
+    H, W = curr_f32.shape[:2]
+    if prev_f32 is None or prev_f32.shape[:2] != (H, W):
+        z = np.zeros((H, W), dtype=np.float32)
+        return z, z, False
+
+    mean_diff = float(np.mean(np.abs(curr_f32 - prev_f32)))
+    if mean_diff > float(cut_threshold):
+        z = np.zeros((H, W), dtype=np.float32)
+        return z, z, True
+    if mean_diff < 1e-5:
+        z = np.zeros((H, W), dtype=np.float32)
+        return z, z, False
+
+    l_prev = (0.2126 * prev_f32[..., 0] + 0.7152 * prev_f32[..., 1] + 0.0722 * prev_f32[..., 2]).astype(np.float32)
+    l_curr = (0.2126 * curr_f32[..., 0] + 0.7152 * curr_f32[..., 1] + 0.0722 * curr_f32[..., 2]).astype(np.float32)
+
+    ds = max(4, int(round(min(H, W) / 90.0)))
+    hs = max(12, H // ds)
+    ws = max(16, W // ds)
+    ys_ds = np.linspace(0.0, H - 1.0, hs, dtype=np.float32)[:, None]
+    xs_ds = np.linspace(0.0, W - 1.0, ws, dtype=np.float32)[None, :]
+    p_ds = _gauss_f32(_bilinear_sample_2d(l_prev, xs_ds, ys_ds), sigma=1.1)
+    c_ds = _gauss_f32(_bilinear_sample_2d(l_curr, xs_ds, ys_ds), sigma=1.1)
+
+    ix, iy = _sobel_xy(0.5 * (p_ds + c_ds))
+    it = (c_ds - p_ds).astype(np.float32)
+
+    win_sig = 2.4
+    sxx = _gauss_f32(ix * ix, sigma=win_sig)
+    syy = _gauss_f32(iy * iy, sigma=win_sig)
+    sxy = _gauss_f32(ix * iy, sigma=win_sig)
+    sxt = _gauss_f32(ix * it, sigma=win_sig)
+    syt = _gauss_f32(iy * it, sigma=win_sig)
+
+    # Adaptive Tikhonov-regularized 2x2 Lucas-Kanade solve:
+    # flat skies safely decay to 0 without noise spikes, while textured meadow/hat/clouds recover accurate motion!
+    grad_energy = sxx + syy
+    lam = max(2.5e-4, 0.06 * float(np.percentile(grad_energy, 75)))
+    a11 = sxx + lam
+    a22 = syy + lam
+    det = np.maximum(a11 * a22 - sxy * sxy, 1e-8)
+    u_ds = (-(a22 * sxt - sxy * syt) / det) * float(ds)
+    v_ds = (-(-sxy * sxt + a11 * syt) / det) * float(ds)
+
+    mag = np.sqrt(u_ds * u_ds + v_ds * v_ds + 1e-8)
+    scale_cap = np.minimum(1.0, float(max_disp_px) / np.maximum(mag, 1e-5))
+    u_ds = _gauss_f32(u_ds * scale_cap, sigma=1.8)
+    v_ds = _gauss_f32(v_ds * scale_cap, sigma=1.8)
+
+    yy_up = np.linspace(0.0, hs - 1.0, H, dtype=np.float32)[:, None]
+    xx_up = np.linspace(0.0, ws - 1.0, W, dtype=np.float32)[None, :]
+    u_full = _bilinear_sample_2d(u_ds, xx_up, yy_up)
+    v_full = _bilinear_sample_2d(v_ds, xx_up, yy_up)
+    return u_full, v_full, False
+
+
+def compute_focal_depth_map(
+    img_f32: np.ndarray,
+    detail_map: np.ndarray,
+    luma: np.ndarray,
+    is_night: bool = False,
+    depth: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """Compute smooth foreground-vs-background focal weight `fg_weight` in [0, 1].
+
+    - Distant sky / open background -> low fg_weight (~0.08..0.28): broader, creamier, calmer washes.
+    - Foreground grass, straw hat, linen skirt, glowing night floaters -> high fg_weight (~0.65..1.0):
+      bolder, thicker impasto strokes and crisp catchlight ridges.
+    """
+    H, W = luma.shape
+    s = float(H) / 540.0
+    yy = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+
+    if depth is not None and depth.shape == (H, W):
+        d = np.asarray(depth, dtype=np.float32)
+        valid = np.isfinite(d) & (d > 0.0) & (d < 900.0)
+        if np.any(valid):
+            d_near = float(np.percentile(d[valid], 12))
+            d_far = max(d_near + 2.0, float(np.percentile(d[valid], 85)))
+            prox = np.where(valid, 1.0 - np.clip((d - d_near) / (d_far - d_near), 0.0, 1.0), 0.10)
+            fg_raw = np.clip(0.68 * prox + 0.32 * detail_map, 0.06, 1.0).astype(np.float32)
+            return np.clip(_gauss_f32(fg_raw, sigma=max(5.0, 9.0 * s)), 0.06, 1.0)
+
+    r, g, b = img_f32[..., 0], img_f32[..., 1], img_f32[..., 2]
+    if is_night:
+        # Open night sky stays dreamy & broad; glowing lanterns/petals & bottom horizon ground pop!
+        luma_hi = float(np.percentile(luma, 86))
+        glow_sal = np.clip((luma - luma_hi) / max(0.18, 0.92 - luma_hi), 0.0, 1.0)
+        ground_band = np.clip((yy - 0.78) / 0.22, 0.0, 1.0) * 0.45
+        fg_raw = np.clip(0.18 + 0.65 * detail_map + 0.75 * glow_sal + ground_band, 0.14, 1.0).astype(np.float32)
+        return np.clip(_gauss_f32(fg_raw, sigma=max(5.5, 9.5 * s)), 0.14, 1.0)
+
+    # Daylight: identify calm open sky (upper region, cool/blue-dominant or bright low-detail)
+    # vs. active foreground/midground meadow, hat, and linen skirt.
+    sky_blue_like = np.clip((b - r * 0.90) * 3.8 + 0.25, 0.0, 1.0)
+    upper_bias = np.clip((0.56 - yy) / 0.36, 0.0, 1.0)
+    calm_sky = upper_bias * np.clip(1.0 - detail_map * 1.9, 0.0, 1.0) * np.clip(0.45 + 0.55 * sky_blue_like, 0.0, 1.0)
+
+    # Lower foreground boost (grass/skirt/hat occupy mid-to-bottom frame) + detail salience
+    lower_fg = np.clip((yy - 0.34) / 0.52, 0.0, 1.0)
+    fg_raw = np.clip(0.28 + 0.48 * lower_fg + 0.46 * detail_map - 0.58 * calm_sky, 0.08, 1.0).astype(np.float32)
+    return np.clip(_gauss_f32(fg_raw, sigma=max(6.0, 10.5 * s)), 0.08, 1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -376,11 +513,21 @@ def apply_impasto_brushwork(
     temp_split: float = 0.52,
     scene_lighting_mode: str = "daylight",
     seed: int = 20250501,
+    frame_idx: int = 0,
+    prev_img: Optional[np.ndarray] = None,
+    flow_uv: Optional[Tuple[np.ndarray, np.ndarray]] = None,
+    wind_advect_strength: float = 1.0,
+    depth: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
-    All stroke anchor coordinates & brush assignments are deterministically locked to `seed`
-    so static and moving shots have ZERO temporal boil or random frame-to-frame jitter.
+    Round 3 upgrades:
+      - Multi-scale foreground-vs-background focal hierarchy (`compute_focal_depth_map`):
+        bolder, chunkier sculptural impasto strokes & catchlights on foreground grass/hat/skirt/floaters;
+        broader, softer, creamier directional washes on distant sky/horizon.
+      - Wind-coupled + coarse optical-flow-aware temporally coherent stroke advection on-2s
+        so strokes physically ride with moving grass/camera/sky (eliminating static "shower-door effect")
+        while keeping bit-exact determinism on held on-2s pairs and zero temporal boil.
     """
     strength = float(np.clip(strength, 0.0, 1.0))
     if strength <= 1e-4:
@@ -394,6 +541,16 @@ def apply_impasto_brushwork(
     ori = compute_structure_orientation(img_f32, is_night=is_night)
     theta, tx, ty = ori["theta"], ori["tx"], ori["ty"]
     coherence, grad_mag, luma = ori["coherence"], ori["grad_mag"], ori["luma"]
+
+    # 1b. Optional coarse optical-flow field (for moving-shot stroke advection, auto-resets on shot cuts)
+    if flow_uv is not None and flow_uv[0].shape == (H, W) and flow_uv[1].shape == (H, W):
+        flow_u, flow_v = flow_uv[0].astype(np.float32, copy=False), flow_uv[1].astype(np.float32, copy=False)
+    elif prev_img is not None:
+        prev_f32 = (prev_img.astype(np.float32) / 255.0) if prev_img.dtype == np.uint8 else prev_img.astype(np.float32)
+        flow_u, flow_v, _ = estimate_coarse_optical_flow(prev_f32, img_f32)
+    else:
+        flow_u = None
+        flow_v = None
 
     # 2. Edge-preserving anisotropic streamline underpainting base (dissolves flat 3D shading planes!)
     underpaint = _anisotropic_underpaint(
@@ -414,8 +571,14 @@ def apply_impasto_brushwork(
     grad_p65 = float(np.percentile(grad_mag, 65)) + 1e-5
     grad_p82 = float(np.percentile(grad_mag, 82)) + 1e-5
 
-    # Smooth detail-activity map: broad calm brushwork in open skies vs rich layered impasto in grass/hat/skirt/floaters
+    # Smooth detail-activity map + multi-scale foreground-vs-background focal depth weight
     detail_map = _gauss_f32(np.clip(grad_mag / grad_p82, 0.0, 1.0), sigma=max(4.0, 7.0 * s))
+    fg_map = compute_focal_depth_map(img_f32, detail_map, luma, is_night=is_night, depth=depth)
+
+    # On-2s locked wind phase so held frames (e.g. f=10, 11) stay 100% bit-exact while moving shots breathe naturally!
+    hold_step = int(frame_idx) // 2
+    t_wind = float(hold_step) / 12.0
+    w_adv = float(np.clip(wind_advect_strength, 0.0, 2.0))
 
     def _run_stroke_tier(
         stride_y: float,
@@ -429,24 +592,64 @@ def apply_impasto_brushwork(
         tooth_k: float,
         min_detail: float = 0.0,
         hero_only: bool = False,
+        tier_id: int = 0,
     ) -> None:
         ys_grid = np.arange(stride_y * 0.45, H - stride_y * 0.2, stride_y, dtype=np.float32)
         xs_grid = np.arange(stride_x * 0.45, W - stride_x * 0.2, stride_x, dtype=np.float32)
         gy, gx = np.meshgrid(ys_grid, xs_grid, indexing="ij")
-        cy_arr = np.clip(gy.ravel() + rng.uniform(-0.46 * stride_y, 0.46 * stride_y, gy.size).astype(np.float32), 1.0, H - 2.0)
-        cx_arr = np.clip(gx.ravel() + rng.uniform(-0.46 * stride_x, 0.46 * stride_x, gx.size).astype(np.float32), 1.0, W - 2.0)
+        cy_base = np.clip(gy.ravel() + rng.uniform(-0.46 * stride_y, 0.46 * stride_y, gy.size).astype(np.float32), 1.0, H - 2.0)
+        cx_base = np.clip(gx.ravel() + rng.uniform(-0.46 * stride_x, 0.46 * stride_x, gx.size).astype(np.float32), 1.0, W - 2.0)
 
         # Deterministic shuffled painter order so overlapping brush layers look organically hand-painted
-        order = rng.permutation(len(cx_arr))
-        cx_arr = cx_arr[order]
-        cy_arr = cy_arr[order]
+        order = rng.permutation(len(cx_base))
+        cx_base = cx_base[order]
+        cy_base = cy_base[order]
+
+        # Advect stroke anchors smoothly with optical flow + wind-coupled harmonic sway (kills shower-door feel!)
+        iy0 = np.rint(cx_base * 0.0 + cy_base).astype(np.int32)
+        ix0 = np.rint(cx_base).astype(np.int32)
+        fg_0 = fg_map[iy0, ix0]
+        tx_0 = tx[iy0, ix0]
+        ty_0 = ty[iy0, ix0]
+
+        dx_adv = np.zeros_like(cx_base)
+        dy_adv = np.zeros_like(cy_base)
+        if w_adv > 1e-4 and hold_step != 0:
+            # Gentle silky harmonic wind wave along local brush tangent (zero boil on still frames!)
+            phase = t_wind * 1.15 + (cx_base / float(W)) * 4.0 + (cy_base / float(H)) * 2.4
+            sway_fg = (1.8 * s * w_adv) * np.sin(phase) * np.clip((fg_0 - 0.22) / 0.65, 0.0, 1.0)
+            drift_sky = (0.7 * s * w_adv) * np.sin(t_wind * 0.65 + (cy_base / float(H)) * 2.0) * (1.0 - fg_0)
+            dx_adv += sway_fg * tx_0 + drift_sky
+            dy_adv += sway_fg * ty_0
+
+        if flow_u is not None and flow_v is not None:
+            dx_adv += flow_u[iy0, ix0]
+            dy_adv += flow_v[iy0, ix0]
+
+        # Wrap smoothly inside [1, W-2] x [1, H-2] so advected anchors never bunch up at borders
+        cx_arr = (1.0 + np.mod(cx_base + dx_adv - 1.0, max(float(W - 3), 1.0))).astype(np.float32)
+        cy_arr = (1.0 + np.mod(cy_base + dy_adv - 1.0, max(float(H - 3), 1.0))).astype(np.float32)
 
         iy_arr = np.rint(cy_arr).astype(np.int32)
         ix_arr = np.rint(cx_arr).astype(np.int32)
+        fg_arr = fg_map[iy_arr, ix_arr]
 
-        ang_arr = theta[iy_arr, ix_arr] + rng.uniform(-0.11, 0.11, len(cx_arr)).astype(np.float32)
-        len_arr = rng.uniform(len_range[0], len_range[1], len(cx_arr)).astype(np.float32) * s
-        wid_arr = rng.uniform(wid_range[0], wid_range[1], len(cx_arr)).astype(np.float32) * s
+        # Subtle wind-coupled orientation nudge so strokes lean gently into the breeze/motion
+        wind_ang_nudge = (0.020 * w_adv * np.sin(t_wind * 1.15 + (cx_arr / float(W)) * 4.0) * fg_arr) if hold_step != 0 else 0.0
+        ang_arr = (theta[iy_arr, ix_arr] + rng.uniform(-0.11, 0.11, len(cx_arr)).astype(np.float32) + wind_ang_nudge).astype(np.float32)
+
+        # Multi-scale focal sizing:
+        #   - Pass 1 (broad): distant sky gets longer, broader creamy washes; foreground gets structured planes
+        #   - Pass 2/3 (medium/hero): foreground gets bolder expressive strokes while distant background stays soft
+        if tier_id == 0:
+            len_mul = 1.0 + 0.36 * (1.0 - fg_arr)
+            wid_mul = 1.0 + 0.24 * (1.0 - fg_arr)
+        else:
+            len_mul = 0.88 + 0.26 * fg_arr
+            wid_mul = 0.88 + 0.22 * fg_arr
+
+        len_arr = rng.uniform(len_range[0], len_range[1], len(cx_arr)).astype(np.float32) * s * len_mul
+        wid_arr = rng.uniform(wid_range[0], wid_range[1], len(cx_arr)).astype(np.float32) * s * wid_mul
         alp_arr = rng.uniform(alpha_range[0], alpha_range[1], len(cx_arr)).astype(np.float32)
         bid_arr = rng.integers(0, len(brushes), len(cx_arr))
         jitter_v = rng.uniform(-1.0, 1.0, len(cx_arr)).astype(np.float32)
@@ -455,13 +658,13 @@ def apply_impasto_brushwork(
             g_loc = grad_mag[iy_arr, ix_arr]
             l_loc = luma[iy_arr, ix_arr]
             d_loc = detail_map[iy_arr, ix_arr]
-            # Focus hero impasto highlights on sunlit crests, hat/skirt pleats, grass arcs, and glowing night floaters
-            keep_h = (g_loc > grad_p65 * 0.90) | ((l_loc > luma_p72) & (d_loc > 0.16))
+            # Strictly focus hero impasto highlights on foreground/hero structures (hat, skirt, grass, floaters)
+            keep_h = (fg_arr >= 0.34) & ((g_loc > grad_p65 * 0.88) | ((l_loc > luma_p72) & (d_loc > 0.15)))
             idxs = np.where(keep_h)[0]
         elif min_detail > 0.0:
             d_loc = detail_map[iy_arr, ix_arr]
-            # Keep 100% in active detail zones (grass, hat, skirt, clouds), sparse 32% in calm open sky
-            keep_d = (d_loc >= min_detail) | (rng.random(len(cx_arr)) < 0.32)
+            # Keep 100% in foreground & active detail zones; keep only 16% calm strokes in open distant sky
+            keep_d = (d_loc >= min_detail) | (fg_arr >= 0.48) | (rng.random(len(cx_arr)) < 0.16)
             idxs = np.where(keep_d)[0]
         else:
             idxs = np.arange(len(cx_arr))
@@ -472,21 +675,24 @@ def apply_impasto_brushwork(
             base_col = underpaint[iy, ix]
             l_val = float(luma[iy, ix])
             d_val = float(detail_map[iy, ix])
+            fg_val = float(fg_arr[idx])
 
-            # Calm open skies get slightly gentler height relief so they read as broad creamy gouache washes
-            h_local = height_mul * (0.42 + 0.58 * min(1.0, d_val * 2.2))
+            # Strong foreground-vs-background relief hierarchy:
+            # Distant sky stays creamy & calm (0.20..0.35x relief); foreground grass/hat/skirt gets bold sculptural ridges!
+            h_local = height_mul * (0.20 + 0.92 * fg_val * (0.45 + 0.55 * min(1.0, d_val * 2.0)))
+            alp_local = float(alp_arr[idx]) * (0.76 + 0.24 * fg_val) if tier_id == 0 else float(alp_arr[idx]) * (0.68 + 0.34 * fg_val)
 
-            # Wet-on-wet warm/cool color-temperature shift:
-            # Sunlit planes push warm golden-ochre/cream; shadow troughs push cool olive/cobalt-violet!
+            # Wet-on-wet warm/cool color-temperature shift (richer in foreground, gentler in distant sky)
+            t_amp_loc = temp_amp * (0.58 + 0.52 * fg_val)
             if is_night:
-                dv0 = temp_amp * (0.50 * float(jitter_v[idx]) + (0.42 if l_val > luma_p72 else -0.32))
-                dv1 = dv0 + temp_amp * 0.38 * float(jitter_v[idx])
+                dv0 = t_amp_loc * (0.50 * float(jitter_v[idx]) + (0.42 if l_val > luma_p72 else -0.32))
+                dv1 = dv0 + t_amp_loc * 0.38 * float(jitter_v[idx])
                 col0 = pal.apply_painterly_temp_shift(base_col, dv0, temp_strength=temp_split * 0.72, min_val=0.032, max_val=0.955)
                 col1 = pal.apply_painterly_temp_shift(base_col, dv1, temp_strength=temp_split * 0.72, min_val=0.032, max_val=0.955)
             else:
-                lit_bias = 0.52 if l_val >= luma_p72 else (-0.48 if l_val <= luma_p35 else 0.08)
-                dv0 = temp_amp * (lit_bias + 0.48 * float(jitter_v[idx]))
-                dv1 = temp_amp * (lit_bias - 0.32 * float(jitter_v[idx]) + 0.24)
+                lit_bias = 0.54 if l_val >= luma_p72 else (-0.48 if l_val <= luma_p35 else 0.08)
+                dv0 = t_amp_loc * (lit_bias + 0.48 * float(jitter_v[idx]))
+                dv1 = t_amp_loc * (lit_bias - 0.32 * float(jitter_v[idx]) + 0.24)
                 col0 = pal.apply_painterly_temp_shift(base_col, dv0, temp_strength=temp_split, min_val=0.035, max_val=0.960)
                 col1 = pal.apply_painterly_temp_shift(base_col, dv1, temp_strength=temp_split, min_val=0.035, max_val=0.960)
 
@@ -496,62 +702,62 @@ def apply_impasto_brushwork(
                 float(cx_arr[idx]), float(cy_arr[idx]),
                 float(len_arr[idx]), float(wid_arr[idx]),
                 float(ang_arr[idx]), col0, col1,
-                float(alp_arr[idx]), h_local,
-                b_a, b_h, b_v, edge_tol, tooth_k,
+                alp_local, h_local,
+                b_a, b_h, b_v, edge_tol, tooth_k * (0.65 + 0.45 * fg_val),
             )
 
-    # Pass 1: Broad expressive oil/gouache underpainting planes (sweeping skies + breaking flat 3D hat/skirt facets!)
+    # Pass 1: Broad expressive oil/gouache underpainting planes (creamy directional sky washes + broad meadow/hat planes)
     _run_stroke_tier(
         stride_y=26.0 * s, stride_x=30.0 * s,
-        len_range=(56.0, 96.0), wid_range=(20.0, 34.0),
-        alpha_range=(0.58, 0.78), height_mul=0.52,
+        len_range=(58.0, 98.0), wid_range=(20.0, 34.0),
+        alpha_range=(0.56, 0.76), height_mul=0.52,
         edge_tol=0.23 if not is_night else 0.16,
-        temp_amp=0.088 if not is_night else 0.072,
-        tooth_k=0.28, min_detail=0.0, hero_only=False,
+        temp_amp=0.088 if not is_night else 0.070,
+        tooth_k=0.26, min_detail=0.0, hero_only=False, tier_id=0,
     )
 
-    # Pass 2: Medium directional hog-bristle gouache dabs (rich varied brushwork in meadow/hat/skirt/clouds, airy in sky!)
+    # Pass 2: Medium directional hog-bristle gouache dabs (rich foreground brushwork in meadow/hat/skirt; airy in sky!)
     _run_stroke_tier(
-        stride_y=15.5 * s, stride_x=17.5 * s,
-        len_range=(28.0, 48.0), wid_range=(9.5, 16.5),
-        alpha_range=(0.66, 0.86), height_mul=0.80,
+        stride_y=15.0 * s, stride_x=17.0 * s,
+        len_range=(28.0, 50.0), wid_range=(9.5, 17.0),
+        alpha_range=(0.66, 0.88), height_mul=0.84,
         edge_tol=0.19 if not is_night else 0.13,
-        temp_amp=0.112 if not is_night else 0.088,
-        tooth_k=0.38, min_detail=0.14, hero_only=False,
+        temp_amp=0.118 if not is_night else 0.088,
+        tooth_k=0.38, min_detail=0.16, hero_only=False, tier_id=1,
     )
 
-    # Pass 3: Focused hero impasto highlights & palette-knife edge ridges (crisp tactile thick-paint peaks!)
+    # Pass 3: Focused hero impasto highlights & palette-knife edge ridges (crisp foreground tactile peaks!)
     _run_stroke_tier(
-        stride_y=10.5 * s, stride_x=11.5 * s,
-        len_range=(15.0, 28.0), wid_range=(4.5, 8.2),
-        alpha_range=(0.72, 0.92), height_mul=1.18,
+        stride_y=10.2 * s, stride_x=11.2 * s,
+        len_range=(15.0, 29.0), wid_range=(4.6, 8.6),
+        alpha_range=(0.74, 0.94), height_mul=1.26,
         edge_tol=0.13 if not is_night else 0.095,
-        temp_amp=0.138 if not is_night else 0.105,
-        tooth_k=0.32, hero_only=True,
+        temp_amp=0.144 if not is_night else 0.110,
+        tooth_k=0.34, hero_only=True, tier_id=2,
     )
 
-    # 4. Physical 3D Impasto Paint-Ridge Relief Lighting (top-left warm key light on accumulated paint heightfield!)
+    # 4. Physical 3D Impasto Paint-Ridge Relief Lighting (foreground-weighted so sky stays creamy & hero ridges pop!)
     if ridge_strength > 1e-4:
         h_smooth = _gauss_f32(height_buf, sigma=max(0.75, 1.05 * s))
         dhx, dhy = _sobel_xy(h_smooth)
         # Key light from upper-left (-0.72, -0.69) -> warm catchlights on paint ridges, cool micro-shadows in troughs
-        relief = np.clip((-0.72 * dhx - 0.69 * dhy) * 2.0, -0.32, 0.32).astype(np.float32)
+        relief = np.clip((-0.72 * dhx - 0.69 * dhy) * 2.1, -0.34, 0.34).astype(np.float32)
 
-        # Modulate relief gently so open skies stay creamy & atmospheric while grass/hat/skirt ridges pop!
-        relief_gate = (0.45 + 0.55 * np.clip(detail_map * 2.0, 0.0, 1.0))[..., None]
+        # Multi-scale focal relief gate: distant sky gets ~16-24% soft gouache texture, foreground gets 90-100% impasto!
+        relief_gate = (0.16 + 0.84 * fg_map * (0.45 + 0.55 * np.clip(detail_map * 1.8, 0.0, 1.0)))[..., None]
         pos_r = np.maximum(relief, 0.0)[..., None] * relief_gate
         neg_r = np.maximum(-relief, 0.0)[..., None] * relief_gate
 
         if is_night:
-            hi_tint = np.array([0.48, 0.64, 0.94], dtype=np.float32)[None, None, :]
+            hi_tint = np.array([0.48, 0.66, 0.95], dtype=np.float32)[None, None, :]
             sh_tint = np.array([0.05, 0.07, 0.18], dtype=np.float32)[None, None, :]
-            r_gain = float(ridge_strength) * 0.34
+            r_gain = float(ridge_strength) * 0.36
         else:
-            hi_tint = np.array([0.98, 0.94, 0.80], dtype=np.float32)[None, None, :]
+            hi_tint = np.array([0.98, 0.94, 0.78], dtype=np.float32)[None, None, :]
             sh_tint = np.array([0.16, 0.21, 0.18], dtype=np.float32)[None, None, :]
-            r_gain = float(ridge_strength) * 0.44
+            r_gain = float(ridge_strength) * 0.48
 
-        canvas = canvas + pos_r * r_gain * (hi_tint - canvas * 0.35) - neg_r * (r_gain * 0.72) * (canvas - sh_tint * 0.45)
+        canvas = canvas + pos_r * r_gain * (hi_tint - canvas * 0.34) - neg_r * (r_gain * 0.74) * (canvas - sh_tint * 0.45)
 
     # Blend impasto canvas with original by `strength`
     out = img_f32 * (1.0 - strength) + np.clip(canvas, 0.032, 0.962) * strength

@@ -15,12 +15,27 @@ import wave
 import struct
 import argparse
 import subprocess
+from pathlib import Path
+from typing import Optional, Tuple, Dict, Any
 import numpy as np
 from PIL import Image
 
-ROOT = "/home/antigravity/chorus1_experiment"
-sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
-sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
+
+def resolve_repo_root(root_override: Optional[str] = None) -> str:
+    """Resolve repository root dynamically (CLI override -> PAINTERLY_ROOT env -> repo parent)."""
+    if root_override:
+        return str(Path(root_override).expanduser().resolve())
+    env_root = os.environ.get("PAINTERLY_ROOT")
+    if env_root:
+        return str(Path(env_root).expanduser().resolve())
+    return str(Path(__file__).resolve().parent.parent)
+
+
+ROOT = resolve_repo_root()
+for _sub in ("blender_stage", "painter_stage"):
+    _p = os.path.join(ROOT, _sub)
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 import terrain_math as tm
 import timeline_24fps as t24
@@ -32,6 +47,48 @@ from stroke_engine import (
     draw_curved_stroke,
 )
 from wind_and_floaters import get_floaters_for_info_24
+from compositor import make_placeholder_frame, _extract_depth_from_npz
+from painterly_post import (
+    PainterlyPostParams,
+    PRESETS as POST_PRESETS,
+    apply_painterly_post,
+    get_preset as get_post_preset,
+    load_params_json as load_post_params_json,
+    params_from_dict as post_params_from_dict,
+)
+
+
+def resolve_24fps_resolution(
+    params: Optional[Dict[str, Any]] = None,
+    width: Optional[int] = None,
+    height: Optional[int] = None,
+    cache_dir: Optional[str] = None,
+    start_f: int = 0,
+    end_f: int = t24.TOTAL_FRAMES_24,
+) -> Tuple[int, int]:
+    """Resolve (height, width) cleanly for 720p, 1080p, or custom 24fps cache resolutions."""
+    if width is not None and height is not None:
+        return int(height), int(width)
+    if params:
+        if "height" in params and "width" in params:
+            return int(params["height"]), int(params["width"])
+        res = params.get("resolution")
+        if isinstance(res, (list, tuple)) and len(res) == 2:
+            w_val, h_val = int(res[0]), int(res[1])
+            return (h_val, w_val) if w_val >= h_val else (w_val, h_val)
+    if cache_dir and os.path.isdir(cache_dir):
+        for f in range(start_f, min(end_f, t24.TOTAL_FRAMES_24)):
+            c_npz = os.path.join(cache_dir, f"f24_{f:04d}.npz")
+            if os.path.exists(c_npz):
+                try:
+                    with np.load(c_npz) as data:
+                        for key in ("depth", "z", "obj_id", "normal", "rgb"):
+                            if key in data and data[key].ndim >= 2:
+                                return int(data[key].shape[0]), int(data[key].shape[1])
+                except Exception:
+                    pass
+                break
+    return 720, 1280
 
 
 def apply_single_brush_wipe(img_prev_u8, img_next_u8, progress, dir_x, brushes, seed=314):
@@ -190,20 +247,46 @@ def generate_130bpm_click_wav(duration_s, out_wav, start_beat=0.0, cut_beat=None
         wf.writeframes(pcm.tobytes())
 
 
-def render_range_24(params_path, cache_dir, out_dir, start_f=0, end_f=t24.TOTAL_FRAMES_24,
-                    cut_overrides=None, overwrite=False, explicit_frames=None):
+def render_range_24(
+    params_path,
+    cache_dir,
+    out_dir,
+    start_f=0,
+    end_f=t24.TOTAL_FRAMES_24,
+    cut_overrides=None,
+    overwrite=False,
+    explicit_frames=None,
+    root_dir: Optional[str] = None,
+    width: Optional[int] = None,
+    height: Optional[int] = None,
+    post_params: Optional[PainterlyPostParams] = None,
+    enable_post: bool = True,
+):
+    repo_root = resolve_repo_root(root_dir)
     ov = cut_overrides or {}
     frames_dir = os.path.join(out_dir, "frames_unique")
     os.makedirs(frames_dir, exist_ok=True)
 
     params = dict(DEFAULT_PARAMS)
     if params_path and os.path.exists(params_path):
-        with open(params_path, "r") as fp:
+        with open(params_path, "r", encoding="utf-8") as fp:
             params.update(json.load(fp))
 
-    _anc_npz = np.load(os.path.join(ROOT, "blender_stage", "anchors", "world_anchors.npz"))
+    if post_params is not None:
+        post_cfg = post_params
+    elif isinstance(params.get("painterly_post"), dict):
+        post_cfg = post_params_from_dict(params["painterly_post"])
+    else:
+        post_cfg = get_post_preset("default")
+    if not enable_post:
+        post_cfg = PainterlyPostParams(**{**post_cfg.to_dict(), "enabled": False})
+
+    _anc_npz = np.load(os.path.join(repo_root, "blender_stage", "anchors", "world_anchors.npz"))
     anchors = {k: _anc_npz[k] for k in _anc_npz.files}
     brushes = build_or_load_brush_library()
+    frame_h, frame_w = resolve_24fps_resolution(
+        params=params, width=width, height=height, cache_dir=cache_dir, start_f=start_f, end_f=end_f
+    )
 
     if explicit_frames is not None:
         frame_list = sorted(set(t24.canonical_render_frame_24(f, ov) for f in explicit_frames))
@@ -212,29 +295,56 @@ def render_range_24(params_path, cache_dir, out_dir, start_f=0, end_f=t24.TOTAL_
 
     t0 = time.time()
     bad_colors = []
+    prev_shot_id = None
+    prev_raw_img = None
     for k, f24 in enumerate(frame_list):
         out_png = os.path.join(frames_dir, f"f24_{f24:04d}.png")
         if os.path.exists(out_png) and not overwrite:
+            prev_raw_img = None
             continue
         info = t24.get_shot_info_24(f24, cut_overrides=ov)
+        if info["shot_id"] != prev_shot_id:
+            prev_raw_img = None
+            prev_shot_id = info["shot_id"]
+
         if info["is_grey_placeholder"]:
-            img_u8 = np.zeros((720, 1280, 3), dtype=np.uint8)
-            img_u8[:, :, 0] = 82; img_u8[:, :, 1] = 87; img_u8[:, :, 2] = 99
+            img_u8 = make_placeholder_frame(frame_h, frame_w)
             Image.fromarray(img_u8).save(out_png)
+            prev_raw_img = None
             continue
 
         cache_f = info["freeze_ref_f24"] if info.get("freeze_ref_f24") is not None else f24
         c_npz = os.path.join(cache_dir, f"f24_{cache_f:04d}.npz")
-        m_prof = get_shot_motion_profile_24(f24, 1280, 720, params, cut_overrides=ov)
+        m_prof = get_shot_motion_profile_24(f24, frame_w, frame_h, params, cut_overrides=ov)
         fls = get_floaters_for_info_24(info, cut_overrides=ov)
         img_u8, audit = render_painterly_frame(
             c_npz, anchors, brushes, params, frame_idx=info["content_f12"],
-            out_png=out_png, info_24=info, m_prof_24=m_prof, floaters_24=fls,
+            out_png=None if post_cfg.enabled else out_png,
+            info_24=info, m_prof_24=m_prof, floaters_24=fls,
         )
+        frame_h, frame_w = img_u8.shape[0], img_u8.shape[1]
+
+        if post_cfg.enabled:
+            depth = _extract_depth_from_npz(c_npz)
+            raw_for_flow = img_u8
+            img_u8, post_info = apply_painterly_post(
+                img_u8,
+                params=post_cfg,
+                depth=depth,
+                frame_idx=f24,
+                sky_id=info.get("sky_id"),
+                prev_img=prev_raw_img,
+            )
+            prev_raw_img = raw_for_flow
+            audit = post_info["palette_audit"]
+            Image.fromarray(img_u8).save(out_png)
+        else:
+            prev_raw_img = img_u8
+
         if not audit.get("ok", True):
             bad_colors.append((f24, audit))
         if (k + 1) % 15 == 0 or k == 0 or (k + 1) == len(frame_list):
-            print(f"[paint24] {k+1}/{len(frame_list)} f24={f24:04d} ({info['shot_id']}) elapsed={time.time()-t0:.1f}s ok={audit.get('ok')}", flush=True)
+            print(f"[paint24] {k+1}/{len(frame_list)} f24={f24:04d} ({info['shot_id']}) {frame_w}x{frame_h} elapsed={time.time()-t0:.1f}s ok={audit.get('ok')}", flush=True)
 
     print(f"Finished paint24 batch ({len(frame_list)} unique frames, color_warnings={len(bad_colors)}, {time.time()-t0:.1f}s)")
     return bad_colors
@@ -300,23 +410,57 @@ def assemble_full_24(out_dir, mp4_name="chorus1_meadow_rev03_1280x720_24fps.mp4"
     return out_mp4, sz_mb, audit
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--params", default=os.path.join(ROOT, "best", "params_rev02.json"))
-    ap.add_argument("--cache-dir", default=os.path.join(ROOT, "blender_stage", "cache_24"))
-    ap.add_argument("--out", default=os.path.join(ROOT, "best", "final_video_rev03"))
+    ap.add_argument("--root", default=None, help="Optional repository root override (defaults to dynamic repo root).")
+    ap.add_argument("--params", default=None)
+    ap.add_argument("--cache-dir", default=None)
+    ap.add_argument("--out", default=None)
     ap.add_argument("--mp4-name", default="chorus1_meadow_rev03_1280x720_24fps.mp4")
+    ap.add_argument("--width", type=int, default=None, help="Optional frame width (e.g. 1280 or 1920).")
+    ap.add_argument("--height", type=int, default=None, help="Optional frame height (e.g. 720 or 1080).")
+    ap.add_argument("--post-preset", default="default", choices=sorted(POST_PRESETS.keys()))
+    ap.add_argument("--post-params", default=None, help="Optional JSON file overriding painterly_post parameters.")
+    ap.add_argument("--impasto-strength", type=float, default=None, help="Optional thick-paint impasto strength override [0..1].")
+    ap.add_argument("--impasto-brush-scale", type=float, default=None, help="Optional impasto brush scale multiplier.")
+    ap.add_argument("--impasto-ridge-strength", type=float, default=None, help="Optional 3D impasto paint-ridge relief strength.")
+    ap.add_argument("--no-post", action="store_true", help="Disable painterly atmospheric/medium post-compositing.")
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--end", type=int, default=t24.TOTAL_FRAMES_24)
     ap.add_argument("--cut-overrides", default="{}")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--assemble", action="store_true")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+
+    repo_root = resolve_repo_root(args.root)
+    params_path = args.params or os.path.join(repo_root, "best", "params_rev02.json")
+    cache_dir = args.cache_dir or os.path.join(repo_root, "blender_stage", "cache_24")
+    out_dir = args.out or os.path.join(repo_root, "best", "final_video_rev03")
+
+    post_cfg = (
+        load_post_params_json(args.post_params, base_preset=args.post_preset)
+        if args.post_params
+        else get_post_preset(args.post_preset)
+    )
+    post_overrides = {}
+    if args.impasto_strength is not None:
+        post_overrides["impasto_strength"] = float(args.impasto_strength)
+    if args.impasto_brush_scale is not None:
+        post_overrides["impasto_brush_scale"] = float(args.impasto_brush_scale)
+    if args.impasto_ridge_strength is not None:
+        post_overrides["impasto_ridge_strength"] = float(args.impasto_ridge_strength)
+    if post_overrides:
+        post_cfg = PainterlyPostParams(**{**post_cfg.to_dict(), **post_overrides})
+
     ov = json.loads(args.cut_overrides)
     if not args.assemble:
-        render_range_24(args.params, args.cache_dir, args.out, args.start, args.end, ov, args.overwrite)
+        render_range_24(
+            params_path, cache_dir, out_dir, args.start, args.end, ov, args.overwrite,
+            root_dir=repo_root, width=args.width, height=args.height,
+            post_params=post_cfg, enable_post=(not args.no_post),
+        )
     else:
-        assemble_full_24(args.out, args.mp4_name, ov)
+        assemble_full_24(out_dir, args.mp4_name, ov)
 
 
 if __name__ == "__main__":

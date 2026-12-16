@@ -191,10 +191,12 @@ def render_all_frames(
 
     t0 = time.time()
     bad_color_frames = []
+    prev_raw_img = None
 
     for f in range(start_f, min(end_f, tm.TOTAL_FRAMES)):
         out_png = os.path.join(frames_dir, f"frame_{f:04d}.png")
         if os.path.exists(out_png) and not overwrite:
+            prev_raw_img = None
             continue
 
         info = tm.get_shot_info(f)
@@ -203,6 +205,7 @@ def render_all_frames(
             # reduces flash delta against Sky 4/5 (~20% luma) while remaining clearly neutral grey placeholder!
             img_u8 = make_placeholder_frame(frame_h, frame_w)
             Image.fromarray(img_u8).save(out_png)
+            prev_raw_img = None
             continue
 
         cache_f = info["freeze_ref_frame"] if info.get("freeze_ref_frame") is not None else f
@@ -210,10 +213,11 @@ def render_all_frames(
         prev_cam = tm.get_camera_pose(f - 1) if f > 0 else None
         prev2_cam = tm.get_camera_pose(f - 2) if f > 1 else None
 
-        # Item 2: Strictly clear camera prev across every shot cut boundary (zero residual!)
+        # Item 2: Strictly clear camera prev & optical-flow prev across every shot cut boundary (zero residual!)
         if f in (44, 66, 77, 89, 136, 177, 257, 260, 263, 266, 324, 327, 330, 333):
             prev_cam = None
             prev2_cam = None
+            prev_raw_img = None
 
         img_u8, audit = render_painterly_frame(
             c_npz, anchors, brushes, params, frame_idx=f,
@@ -225,15 +229,20 @@ def render_all_frames(
 
         if post_cfg.enabled:
             depth = _extract_depth_from_npz(c_npz)
+            raw_for_flow = img_u8
             img_u8, post_info = apply_painterly_post(
                 img_u8,
                 params=post_cfg,
                 depth=depth,
                 frame_idx=f,
                 sky_id=info.get("sky_id"),
+                prev_img=prev_raw_img,
             )
+            prev_raw_img = raw_for_flow
             audit = post_info["palette_audit"]
             Image.fromarray(img_u8).save(out_png)
+        else:
+            prev_raw_img = img_u8
 
         if not audit.get("ok", True):
             bad_color_frames.append((f, audit))
@@ -312,6 +321,9 @@ def main():
     ap.add_argument("--height", type=int, default=None, help="Optional frame height (e.g. 720 or 1080).")
     ap.add_argument("--post-preset", default="default", choices=sorted(POST_PRESETS.keys()))
     ap.add_argument("--post-params", default=None, help="Optional JSON file overriding painterly_post parameters.")
+    ap.add_argument("--impasto-strength", type=float, default=None, help="Optional thick-paint impasto strength override [0..1].")
+    ap.add_argument("--impasto-brush-scale", type=float, default=None, help="Optional impasto brush scale multiplier.")
+    ap.add_argument("--impasto-ridge-strength", type=float, default=None, help="Optional 3D impasto paint-ridge relief strength.")
     ap.add_argument("--no-post", action="store_true", help="Disable painterly atmospheric/medium post-compositing.")
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--end", type=int, default=tm.TOTAL_FRAMES)
@@ -327,6 +339,15 @@ def main():
         if args.post_params
         else get_post_preset(args.post_preset)
     )
+    post_overrides = {}
+    if args.impasto_strength is not None:
+        post_overrides["impasto_strength"] = float(args.impasto_strength)
+    if args.impasto_brush_scale is not None:
+        post_overrides["impasto_brush_scale"] = float(args.impasto_brush_scale)
+    if args.impasto_ridge_strength is not None:
+        post_overrides["impasto_ridge_strength"] = float(args.impasto_ridge_strength)
+    if post_overrides:
+        post_cfg = PainterlyPostParams(**{**post_cfg.to_dict(), **post_overrides})
     render_all_frames(
         params_path,
         out_dir,

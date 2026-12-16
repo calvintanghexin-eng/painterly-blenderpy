@@ -1017,3 +1017,42 @@ def sculpted_linen_skirt_geometry(
         "fold_crest": np.asarray(fold_crest, dtype=np.float64),
     }
 
+
+def compute_painterly_cel_triad(
+    c_bright,
+    c_mid,
+    c_dark,
+    warm_sun_tint=0.14,
+    cool_shadow_tint=0.18,
+    shadow_mode="indigo",
+):
+    """Compute warm sunlit highlight vs. cool indigo/olive cel-shadow RGB triad for 3D shaders.
+
+    Keeps colors strictly inside the gouache palette envelope (no pure black/white, no cyan/pink),
+    so the 3D Blender stage itself delivers rich warm-light / cool-shadow painterly separation
+    before the 2D impasto compositor even runs.
+    """
+    cb = np.asarray(c_bright, dtype=np.float32).copy()
+    cm = np.asarray(c_mid, dtype=np.float32).copy()
+    cd = np.asarray(c_dark, dtype=np.float32).copy()
+
+    w_s = float(np.clip(warm_sun_tint, 0.0, 0.45))
+    c_s = float(np.clip(cool_shadow_tint, 0.0, 0.45))
+
+    warm_target = np.array([0.96, 0.91, 0.72], dtype=np.float32)
+    if shadow_mode == "olive":
+        cool_target = np.array([0.19, 0.27, 0.24], dtype=np.float32)
+    else:
+        # Cool Swedish summer periwinkle-indigo shadow target (matches palette.MOON_BLUE family)
+        cool_target = np.array([0.20, 0.26, 0.44], dtype=np.float32)
+
+    out_bright = np.clip(cb * (1.0 - w_s) + warm_target * w_s, 0.04, 0.955)
+    out_mid = np.clip(cm * (1.0 - 0.18 * w_s) + warm_target * (0.18 * w_s), 0.04, 0.95)
+    out_dark = np.clip(cd * (1.0 - c_s) + cool_target * c_s, 0.035, 0.90)
+    return (
+        out_bright.astype(np.float32),
+        out_mid.astype(np.float32),
+        out_dark.astype(np.float32),
+    )
+
+

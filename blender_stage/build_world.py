@@ -175,6 +175,8 @@ def build_sculpted_meadow_props(sky1):
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.18, t_bright=0.52,
+        normal_perturb_strength=0.16, normal_noise_scale=9.5,
+        warm_sun_tint=0.16, cool_shadow_tint=0.16, shadow_mode="olive",
     )
     mat_rib = make_3tier_material(
         "Mat_Elma_HatRibbon_Impasto",
@@ -184,6 +186,8 @@ def build_sculpted_meadow_props(sky1):
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.15, t_bright=0.48,
+        normal_perturb_strength=0.10, normal_noise_scale=11.0,
+        warm_sun_tint=0.12, cool_shadow_tint=0.18, shadow_mode="indigo",
     )
     obj_hat.data.materials.append(mat_hat)
     obj_hat.data.materials.append(mat_rib)
@@ -208,6 +212,8 @@ def build_sculpted_meadow_props(sky1):
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.22, t_bright=0.55,
+        normal_perturb_strength=0.14, normal_noise_scale=7.5,
+        warm_sun_tint=0.12, cool_shadow_tint=0.20, shadow_mode="indigo",
     )
     obj_sk.data.materials.append(mat_sk)
     bpy.context.collection.objects.link(obj_sk)
@@ -349,14 +355,30 @@ def _build_cloud_shadow_mask_node(nt, pos_socket, frame_idx=0):
 def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
                         fog_start=55.0, fog_far=2200.0, max_fog=0.985,
                         enable_cloud_shadows=False, frame_idx=0,
-                        t_mid=0.558, t_bright=0.602):
-    """Section 6.5 & Stage 1 Fixes #2, #3, #4 custom Cycles Emission shader:
+                        t_mid=0.558, t_bright=0.602,
+                        normal_perturb_strength=0.12,
+                        normal_noise_scale=3.2,
+                        warm_sun_tint=0.12,
+                        cool_shadow_tint=0.16,
+                        shadow_mode="indigo",
+                        foliage_silhouette_breakup=0.0):
+    """Section 6.5 & Round 3 Painterly Cycles Emission Shader:
     - Strictly STEPPED 3-tier color blocks (CONSTANT ColorRamp: Bright / Mid / Dark, ZERO smooth 3D shading!)
+    - Warm sunlit highlight vs. cool indigo/olive cel-shadow temperature tinting via `tm.compute_painterly_cel_triad`
+    - World-space procedural painterly normal perturbation breaking up straight CG cel boundaries like brushwork
+    - Optional organic foliage silhouette breakup (`foliage_silhouette_breakup > 0`) for canopy/grass clusters
     - Separate multi-lobe cloud shadows (Sky 1) step each ground color cleanly DOWN by ONE tier
       (shifted subtly toward moonlit blue, NEVER grey/muddy!), with soft-yet-clear cloud borders!
     - Smooth exponential aerial perspective melting softly into exact horizon color (0.985 by 2200m),
       eliminating any hard bright horizon rim!
     """
+    c_bright_t, c_mid_t, c_dark_t = tm.compute_painterly_cel_triad(
+        c_bright, c_mid, c_dark,
+        warm_sun_tint=warm_sun_tint,
+        cool_shadow_tint=cool_shadow_tint,
+        shadow_mode=shadow_mode,
+    )
+
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -367,23 +389,53 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     cam_data = nt.nodes.new("ShaderNodeCameraData")
 
-    # Normal · SunDir
+    normal_sock = geom.outputs["Normal"]
+    if float(normal_perturb_strength) > 1e-4:
+        # World-space brush-scale noise perturbs the surface normal before the cel dot product,
+        # turning razor-straight polygon cel edges into painterly organic gouache transitions.
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = float(normal_noise_scale)
+        noise.inputs["Detail"].default_value = 3.2
+        noise.inputs["Roughness"].default_value = 0.58
+        nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+        sub_half = nt.nodes.new("ShaderNodeVectorMath")
+        sub_half.operation = 'SUBTRACT'
+        sub_half.inputs[1].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(noise.outputs["Color"], sub_half.inputs[0])
+
+        scale_n = nt.nodes.new("ShaderNodeVectorMath")
+        scale_n.operation = 'SCALE'
+        scale_n.inputs["Scale"].default_value = float(normal_perturb_strength) * 2.0
+        nt.links.new(sub_half.outputs["Vector"], scale_n.inputs[0])
+
+        add_n = nt.nodes.new("ShaderNodeVectorMath")
+        add_n.operation = 'ADD'
+        nt.links.new(geom.outputs["Normal"], add_n.inputs[0])
+        nt.links.new(scale_n.outputs["Vector"], add_n.inputs[1])
+
+        norm_n = nt.nodes.new("ShaderNodeVectorMath")
+        norm_n.operation = 'NORMALIZE'
+        nt.links.new(add_n.outputs["Vector"], norm_n.inputs[0])
+        normal_sock = norm_n.outputs["Vector"]
+
+    # Perturbed Normal · SunDir
     dot = nt.nodes.new("ShaderNodeVectorMath")
     dot.operation = 'DOT_PRODUCT'
     sx, sy, sz = sun_dir / np.linalg.norm(sun_dir)
     dot.inputs[1].default_value = (float(sx), float(sy), float(sz))
-    nt.links.new(geom.outputs["Normal"], dot.inputs[0])
+    nt.links.new(normal_sock, dot.inputs[0])
 
     # Crisp STEPPED 3-tier sunlit color ramp (CONSTANT interpolation -> clean flat color blocks!)
     ramp_lit = nt.nodes.new("ShaderNodeValToRGB")
     ramp_lit.color_ramp.interpolation = 'CONSTANT'
     e = ramp_lit.color_ramp.elements
     e[0].position = 0.0
-    e[0].color = _srgb_to_lin(c_dark)
+    e[0].color = _srgb_to_lin(c_dark_t)
     e[1].position = float(t_bright)
-    e[1].color = _srgb_to_lin(c_bright)
+    e[1].color = _srgb_to_lin(c_bright_t)
     e_m = ramp_lit.color_ramp.elements.new(float(t_mid))
-    e_m.color = _srgb_to_lin(c_mid)
+    e_m.color = _srgb_to_lin(c_mid_t)
     nt.links.new(dot.outputs["Value"], ramp_lit.inputs["Fac"])
 
     color_sock = ramp_lit.outputs["Color"]
@@ -391,9 +443,9 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
     if enable_cloud_shadows:
         # Cloud shadow steps color cleanly DOWN by 1 tier with subtle moonlit-blue coolness (NEVER grey!):
         # Bright -> Mid (slightly cool moonlit blue), Mid -> Dark (moonlit), Dark -> Deeper Moonlit Dark!
-        c_mid_sh = c_mid * 0.90 + pal.MOON_BLUE * 0.10
-        c_dark_sh = c_dark * 0.84 + pal.MOON_BLUE * 0.16
-        c_deep_sh = c_dark * 0.72 + pal.MOON_BLUE * 0.28
+        c_mid_sh = c_mid_t * 0.88 + pal.MOON_BLUE * 0.12
+        c_dark_sh = c_dark_t * 0.82 + pal.MOON_BLUE * 0.18
+        c_deep_sh = c_dark_t * 0.70 + pal.MOON_BLUE * 0.30
 
         ramp_sh = nt.nodes.new("ShaderNodeValToRGB")
         ramp_sh.color_ramp.interpolation = 'CONSTANT'
@@ -415,8 +467,6 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
         color_sock = mix_sh.outputs["Result"]
 
     # Smooth distance-based aerial perspective melting into exact horizon sky color (Fix #2 & #4!)
-    # Non-linear curve: map View Z Depth [fog_start..fog_far] -> [0..1], apply power 0.58 so near stays vivid
-    # while distant terrain fades seamlessly to 98.5% horizon color -> ZERO hard bright horizon line!
     map_r = nt.nodes.new("ShaderNodeMapRange")
     map_r.clamp = True
     map_r.inputs["From Min"].default_value = float(fog_start)
@@ -449,7 +499,32 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
     nt.links.new(color_sock, mix_fog.inputs["A"])
 
     nt.links.new(mix_fog.outputs["Result"], emit.inputs["Color"])
-    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    if float(foliage_silhouette_breakup) > 1e-4:
+        # Organic grazing-angle painterly foliage breakup using Fresnel + world noise -> MixShader(Transparent, Emission)
+        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix_s = nt.nodes.new("ShaderNodeMixShader")
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.38
+        f_noise = nt.nodes.new("ShaderNodeTexNoise")
+        f_noise.inputs["Scale"].default_value = max(2.2, float(normal_noise_scale) * 1.4)
+        f_noise.inputs["Detail"].default_value = 4.0
+        nt.links.new(geom.outputs["Position"], f_noise.inputs["Vector"])
+
+        edge_mul = nt.nodes.new("ShaderNodeMath"); edge_mul.operation = 'MULTIPLY'
+        nt.links.new(lw.outputs["Facing"], edge_mul.inputs[0])
+        edge_mul.inputs[1].default_value = float(foliage_silhouette_breakup)
+
+        cut_cmp = nt.nodes.new("ShaderNodeMath"); cut_cmp.operation = 'GREATER_THAN'
+        nt.links.new(f_noise.outputs["Fac"], cut_cmp.inputs[0])
+        nt.links.new(edge_mul.outputs["Value"], cut_cmp.inputs[1])
+
+        nt.links.new(cut_cmp.outputs["Value"], mix_s.inputs["Fac"])
+        nt.links.new(transp.outputs["BSDF"], mix_s.inputs[1])
+        nt.links.new(emit.outputs["Emission"], mix_s.inputs[2])
+        nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    else:
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     return mat
 
 
@@ -1267,6 +1342,8 @@ def main():
         fog_start=55.0, fog_far=2200.0, max_fog=0.985,
         enable_cloud_shadows=True, frame_idx=0,
         t_mid=0.558, t_bright=0.602,
+        normal_perturb_strength=0.14, normal_noise_scale=2.4,
+        warm_sun_tint=0.14, cool_shadow_tint=0.18, shadow_mode="olive",
     )
     mat_trunk = make_flat_material("Mat_Tree_Trunk", pal.TREE_TRUNK, sky1["horizon"], fog_far=1400.0, max_fog=0.72)
     mat_canopy = make_3tier_material(
@@ -1275,6 +1352,9 @@ def main():
         sky1["horizon"], sky1["sun_dir"],
         fog_start=60.0, fog_far=1400.0, max_fog=0.72,
         enable_cloud_shadows=False, t_mid=-0.10, t_bright=0.28,
+        normal_perturb_strength=0.22, normal_noise_scale=1.8,
+        warm_sun_tint=0.15, cool_shadow_tint=0.20, shadow_mode="indigo",
+        foliage_silhouette_breakup=0.38,
     )
     mat_sea = make_flat_material("Mat_Western_SeaLine", sky1["sea_line"], None)
 

@@ -421,17 +421,18 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sk_buf[m_lit] = sk_white
     sk_buf[m_shd] = sk_fold
 
-    # Paint subtle organic gouache brush grain strictly inside sk_buf so it feels hand-painted, NOT plastic!
-    for pi in range(9):
-        ar_p = math.radians(-62.0 + pi * 7.2)
+    # Paint richer impasto gouache brush grain strictly inside sk_buf (warm ivory crests vs cool periwinkle pleats!)
+    for pi in range(13):
+        ar_p = math.radians(-64.0 + pi * 5.2)
         c_p = sk_white if (pi % 3 != 1) else sk_fold
+        c_p1 = np.array([0.955, 0.935, 0.865], dtype=np.float32) if (pi % 3 == 0) else None
         draw_curved_stroke_fn(
             sk_buf,
             ox + math.cos(ar_p) * (0.08 * W), oy - sy_min + math.sin(ar_p) * (0.08 * W),
             ox + math.cos(ar_p) * (0.39 * W), oy - sy_min + math.sin(ar_p) * (0.39 * W),
-            (10.0 * s if pi % 2 == 0 else -10.0 * s), 0.018 * W,
-            flat_b[pi % len(flat_b)], c_p, None, 0.26,
-            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.05,
+            (11.0 * s if pi % 2 == 0 else -11.0 * s), 0.019 * W,
+            flat_b[pi % len(flat_b)], c_p, c_p1, 0.36,
+            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.068,
         )
     # Delicate Moebius hem contour line strictly hugging outer scalloped edge!
     hem_edge = np.clip(1.0 - np.abs(r_hem - r_s - 1.4 * s) / (1.8 * s), 0.0, 1.0) * (skirt_alpha > 0.25)
@@ -508,17 +509,19 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         d_csh = np.sqrt(((xx_h - (hx + 0.18 * rx_c)) / (rx_c * 1.16)) ** 2 +
                         ((yy_h - (hy_c_base + 0.14 * ry_c)) / (ry_c * 1.18)) ** 2)
         brim_buf[d_csh < 1.0] = straw_shd * 0.72 + straw_deep * 0.28
-        # Subtle hand-painted straw brush variation clipped strictly inside brim!
-        for bi_h in range(6):
-            th_h = -0.65 + bi_h * 0.26
-            c_bh = straw_lit if (bi_h % 2 == 0) else straw_mid
+        # Richer hand-painted woven-straw impasto brush strokes clipped strictly inside brim!
+        straw_cream = np.array([0.955, 0.892, 0.642], dtype=np.float32)
+        for bi_h in range(9):
+            th_h = -0.72 + bi_h * 0.18
+            c_bh0 = straw_cream if (bi_h % 3 == 0) else (straw_lit if bi_h % 3 == 1 else straw_mid)
+            c_bh1 = straw_mid if (bi_h % 2 == 0) else straw_shd
             draw_curved_stroke_fn(
                 brim_buf,
-                (hx - bx0) - rx_b * 0.90, (hy - by0) + ry_b * th_h,
-                (hx - bx0) + rx_b * 0.90, (hy - by0) + ry_b * th_h,
-                ry_b * 0.24, ry_b * 0.18,
-                flat_b[bi_h % len(flat_b)], c_bh, None, 0.22,
-                val_mod_tex=(flat_v[bi_h % len(flat_v)] if flat_v is not None else None), val_strength=0.06,
+                (hx - bx0) - rx_b * 0.92, (hy - by0) + ry_b * th_h,
+                (hx - bx0) + rx_b * 0.92, (hy - by0) + ry_b * th_h,
+                ry_b * 0.26, ry_b * 0.16,
+                flat_b[bi_h % len(flat_b)], c_bh0, c_bh1, 0.34,
+                val_mod_tex=(flat_v[bi_h % len(flat_v)] if flat_v is not None else None), val_strength=0.075,
             )
         # Delicate Moebius outer brim contour line
         brim_edge = np.clip(1.0 - np.abs(1.0 - d_brim) * (rx_b * (0.36 / s)), 0.0, 1.0) * (brim_a > 0.2)
@@ -562,9 +565,9 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         patch_h[:] = patch_h * (1.0 - crown_a[..., None]) + crown_buf * crown_a[..., None]
 
     # 3) Delicate light warm-cream silk ribbon tails emerging cleanly from right side of hatband,
-    #    LIFTING ONCE and SETTLING smoothly in the residual breeze!
+    #    LIFTING ONCE with subtle secondary breeze ripple and SETTLING smoothly!
     t_hold = float(np.clip((local_beat - 2.25) / 1.40, 0.0, 1.0))
-    flutter = math.sin(math.pi * t_hold) ** 1.45
+    flutter = (math.sin(math.pi * t_hold) ** 1.45) + 0.12 * math.sin(2.0 * math.pi * t_hold) * math.sin(math.pi * t_hold)
     rib_x0 = hx + rx_c * 0.88
     rib_y0 = hy_c_base + ry_c * 0.08
     for r_i, (len_m, ang_base, lift_m) in enumerate([(1.48, 0.06, -0.34), (1.16, 0.28, -0.22)]):

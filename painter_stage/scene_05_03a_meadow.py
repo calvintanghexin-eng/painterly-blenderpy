@@ -288,13 +288,19 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ry_row = _ridge_y(np.arange(W, dtype=np.float32), W, H)
     ry_2d = ry_row[None, :]
 
-    c_zen = sky["zenith"].astype(np.float32)
+    c_zen = (sky["zenith"].astype(np.float32) * 0.92 + np.array([0.36, 0.56, 0.80], dtype=np.float32) * 0.08).astype(np.float32)
     c_mid = sky["mid_sky"].astype(np.float32)
-    c_hor = sky["horizon"].astype(np.float32)
+    c_hor = (sky["horizon"].astype(np.float32) * 0.88 + np.array([0.92, 0.91, 0.84], dtype=np.float32) * 0.12).astype(np.float32)
+    c_sun_glow = np.array([0.952, 0.926, 0.824], dtype=np.float32)
     sky_t = np.clip(yy / np.maximum(ry_2d + 22.0 * s, 1.0), 0.0, 1.0)
     t1 = np.clip(sky_t / 0.54, 0.0, 1.0)[..., None]
     t2 = np.clip((sky_t - 0.54) / 0.46, 0.0, 1.0)[..., None]
     canvas[:] = np.where(sky_t[..., None] < 0.54, c_zen * (1.0 - t1) + c_mid * t1, c_mid * (1.0 - t2) + c_hor * t2)
+    # Subtle warm upper-left Swedish summer sunlit atmospheric glow in open sky
+    u_nx = (xx / max(float(W), 1.0)) * 2.0 - 1.0
+    v_ny = yy / max(float(H), 1.0)
+    sun_w = (0.24 * np.exp(-(((u_nx + 0.58) * 0.88) ** 2 + ((v_ny - 0.14) * 1.25) ** 2) / 0.46))[..., None].astype(np.float32)
+    canvas[:] = canvas * (1.0 - sun_w) + c_sun_glow[None, None, :] * sun_w
 
     cld_b = brushes["cloud"]
     cld_v = brushes.get("cloud_val")
@@ -319,8 +325,9 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.042,
         )
 
-    c_lit = sky["cloud_light"].astype(np.float32)
-    c_shd = sky["cloud_dark"].astype(np.float32)
+    c_lit = np.clip(sky["cloud_light"].astype(np.float32) * 0.85 + np.array([0.96, 0.935, 0.84], dtype=np.float32) * 0.15, 0.04, 0.955).astype(np.float32)
+    c_crown = np.array([0.955, 0.932, 0.838], dtype=np.float32)
+    c_shd = np.clip(sky["cloud_dark"].astype(np.float32) * 0.78 + np.array([0.52, 0.60, 0.78], dtype=np.float32) * 0.22, 0.04, 0.92).astype(np.float32)
 
     def _draw_gouache_cloud(strokes_spec, seed_c, dx_shift):
         for idx_c, (x0, y0, x1, y1, sag_c, hw_c, use_br) in enumerate(strokes_spec):
@@ -328,9 +335,9 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             b_m = brd_b[bi] if use_br else cld_b[bi]
             v_m = brd_v[bi] if use_br else cld_v[bi]
             draw_curved_stroke(
-                canvas, x0 * s + dx_shift + 10.0 * s, y0 * s + 14.0 * s, x1 * s + dx_shift + 14.0 * s, y1 * s + 12.0 * s,
-                sag_c * s, hw_c * s * 0.90, b_m, c_shd, None, 0.78,
-                val_mod_tex=v_m, val_strength=0.036,
+                canvas, x0 * s + dx_shift + 10.0 * s, y0 * s + 15.0 * s, x1 * s + dx_shift + 14.0 * s, y1 * s + 13.0 * s,
+                sag_c * s, hw_c * s * 0.92, b_m, c_shd, None, 0.84,
+                val_mod_tex=v_m, val_strength=0.042,
             )
         for idx_c, (x0, y0, x1, y1, sag_c, hw_c, use_br) in enumerate(strokes_spec):
             bi = (idx_c + seed_c + 3) % len(cld_b)
@@ -338,7 +345,15 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             v_m = brd_v[bi] if use_br else cld_v[bi]
             draw_curved_stroke(
                 canvas, x0 * s + dx_shift, y0 * s, x1 * s + dx_shift, y1 * s, sag_c * s, hw_c * s, b_m, c_lit, None, 0.95,
-                val_mod_tex=v_m, val_strength=0.032,
+                val_mod_tex=v_m, val_strength=0.036,
+            )
+        # Warm sunlit impasto cumulus crown catchlights on upper-left edges
+        for idx_c, (x0, y0, x1, y1, sag_c, hw_c, _) in enumerate(strokes_spec[:2]):
+            bi = (idx_c + seed_c + 5) % len(cld_b)
+            draw_curved_stroke(
+                canvas, x0 * s + dx_shift - 4.0 * s, y0 * s - 7.0 * s, (0.35 * x0 + 0.65 * x1) * s + dx_shift, (0.35 * y0 + 0.65 * y1) * s - 6.0 * s,
+                sag_c * 0.7 * s, hw_c * 0.56 * s, cld_b[bi], c_crown, None, 0.88,
+                val_mod_tex=(cld_v[bi] if cld_v is not None else None), val_strength=0.040,
             )
 
     # Clouds glide gently rightward (+cloud_dx) on the calm lingering summer high-altitude wind!
@@ -534,9 +549,10 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     fp_b = brushes["flower_petal"]
     fc_b = brushes["flower_core"]
 
-    # Layer 2A: Sweeping hog-bristle hillside foundation strokes (8fps gentle breathing!)
+    # Layer 2A: Sweeping hog-bristle hillside foundation strokes (8fps multi-harmonic breeze + warm/cool temperature shift!)
     for (_, xc, yc, ang, L, hw, sag, tone, d_f, b_idx, c_jit) in rib_strokes:
-        sw_r = (1.8 + 4.0 * d_f) * s * math.sin(t_8fps * 4.4 + (xc / float(W)) * 5.2 + d_f * 3.8)
+        ph_r = (xc / float(W)) * 5.2 + d_f * 3.8
+        sw_r = (2.0 + 4.4 * d_f) * s * (0.72 * math.sin(t_8fps * 4.4 + ph_r) + 0.34 * math.sin(t_8fps * 7.6 + ph_r * 1.35 - 0.5))
         ux, uy = math.cos(ang), math.sin(ang)
         x0 = xc - 0.5 * L * ux
         y0 = yc - 0.5 * L * uy
@@ -551,26 +567,27 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         else:
             kt = (tone - 0.72) / 0.28
             col = g_mid * (1.0 - kt) + g_lit * kt
-        col = np.clip(col * (1.0 + c_jit), 0.04, 0.95).astype(np.float32)
+        dv_r = (tone - 0.50) * 0.14 + c_jit * 1.6
+        col = pal.apply_painterly_temp_shift(col, dv_r, temp_strength=0.46, min_val=0.04, max_val=0.95)
         draw_curved_stroke(
-            canvas, x0, y0, x1, y1, sag, hw, br_b[b_idx], col, None, 0.78,
-            val_mod_tex=(br_v[b_idx] if br_v is not None else None), val_strength=0.070,
+            canvas, x0, y0, x1, y1, sag, hw, br_b[b_idx], col, None, 0.82,
+            val_mod_tex=(br_v[b_idx] if br_v is not None else None), val_strength=0.078,
         )
 
     # Layer 2B: ~595 looser expressive painterly grass strokes & wildflowers wrapping 360 deg around Amy (8fps!)
     for it in bg_items:
         if it[1] == 0:
             (_, _, x0, y0, ang, L, hw, sag_r, root_sh, tip_lit, d_frac, sway_a, sway_ph, b_idx, c_jit, use_br) = it
-            sway_dx = sway_a * math.sin(t_8fps * 4.6 + sway_ph)
+            sway_dx = sway_a * (0.72 * math.sin(t_8fps * 4.6 + sway_ph) + 0.34 * math.sin(t_8fps * 7.8 + sway_ph * 1.4 - 0.6))
             sway_dy = abs(sway_dx) * 0.14
             x1 = x0 + math.cos(ang) * L + sway_dx
             y1 = y0 + math.sin(ang) * L + sway_dy
-            sag = sag_r * L + 0.20 * sway_dx
+            sag = sag_r * L + 0.22 * sway_dx
 
             c0 = g_mid * (1.0 - root_sh) + (g_dk * 0.52 + g_deep * 0.48) * root_sh
             if tip_lit > 0.60:
                 kt = (tip_lit - 0.60) / 0.40
-                c1 = g_lit * (1.0 - 0.55 * kt) + g_sun * (0.55 * kt)
+                c1 = g_lit * (1.0 - 0.60 * kt) + g_sun * (0.60 * kt)
             else:
                 kt = tip_lit / 0.60
                 c1 = g_dk * (1.0 - kt) + g_mid * kt
@@ -578,18 +595,18 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             if haze > 0.005:
                 c0 = c0 * (1.0 - haze) + pal.GRASS_FAR * haze
                 c1 = c1 * (1.0 - haze) + (pal.GRASS_BRIGHT * 0.68 + sky["horizon"] * 0.32) * haze
-            c0 = np.clip(c0 * (1.0 + c_jit), 0.04, 0.95).astype(np.float32)
-            c1 = np.clip(c1 * (1.0 + c_jit), 0.04, 0.95).astype(np.float32)
+            c0 = pal.apply_painterly_temp_shift(c0, -0.055 * root_sh + c_jit, temp_strength=0.44, min_val=0.04, max_val=0.95)
+            c1 = pal.apply_painterly_temp_shift(c1, 0.075 * (tip_lit - 0.45) + c_jit, temp_strength=0.50, min_val=0.04, max_val=0.955)
 
             b_tex = br_b[b_idx] if use_br else sw_b[b_idx]
             v_tex = (br_v[b_idx] if br_v is not None else None) if use_br else (sw_v[b_idx] if sw_v is not None else None)
             draw_curved_stroke(
-                canvas, x0, y0, x1, y1, sag, hw, b_tex, c0, c1, 0.86 + 0.08 * d_frac,
-                val_mod_tex=v_tex, val_strength=0.068,
+                canvas, x0, y0, x1, y1, sag, hw, b_tex, c0, c1, 0.88 + 0.08 * d_frac,
+                val_mod_tex=v_tex, val_strength=0.074,
             )
         else:
             (_, _, fx, fy, frad, fang, fbi, fd_u, fph) = it
-            sw_f = (1.6 + 4.0 * fd_u) * s * math.sin(t_8fps * 4.6 + fph)
+            sw_f = (1.6 + 4.4 * fd_u) * s * (0.72 * math.sin(t_8fps * 4.6 + fph) + 0.34 * math.sin(t_8fps * 7.8 + fph * 1.4 - 0.6))
             f_col = (fl_w * (1.0 - 0.10 * (1.0 - fd_u)) + sky["horizon"] * (0.10 * (1.0 - fd_u))).astype(np.float32)
             draw_stamp(canvas, fx + sw_f, fy, frad, frad * 0.88, fang, fp_b[fbi], f_col, alpha_scale=0.94)
             draw_stamp(canvas, fx + sw_f, fy, frad * 0.34, frad * 0.32, fang, fc_b[fbi], fl_c, alpha_scale=0.95)
@@ -597,32 +614,41 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     # Layer 3: Clean minimal Amy placeholder nestled inside the shadowed painterly hollow
     _paint_amy_placeholder(canvas, base_rgb, char_mask, sky, brushes, draw_curved_stroke)
 
-    # Layer 4: ~108 looser expressive foreground gouache blades IN FRONT OF Amy (8fps!)
-    for (depth_fg, x0, y0, ang, L, hw, sag_r, sway_a, sway_ph, b_idx, c_jit, use_br) in fg_items:
-        sway_dx = sway_a * math.sin(t_8fps * 4.6 + sway_ph)
+    # Layer 4: ~108 looser expressive foreground gouache blades IN FRONT OF Amy (8fps multi-harmonic + impasto catchlights!)
+    for fg_i, (depth_fg, x0, y0, ang, L, hw, sag_r, sway_a, sway_ph, b_idx, c_jit, use_br) in enumerate(fg_items):
+        sway_dx = sway_a * (0.72 * math.sin(t_8fps * 4.6 + sway_ph) + 0.34 * math.sin(t_8fps * 7.8 + sway_ph * 1.4 - 0.6))
         sway_dy = abs(sway_dx) * 0.16
         x1 = x0 + math.cos(ang) * L + sway_dx
         y1 = y0 + math.sin(ang) * L + sway_dy
-        sag = sag_r * L + 0.22 * sway_dx
+        sag = sag_r * L + 0.24 * sway_dx
 
         if depth_fg < 0.34:
             c0 = g_deep
             c1 = g_dk * 0.42 + g_mid * 0.58
         elif depth_fg < 0.70:
             c0 = g_dk
-            c1 = g_mid * 0.34 + g_lit * 0.66
+            c1 = g_mid * 0.30 + g_lit * 0.70
         else:
-            c0 = g_dk * 0.58 + g_mid * 0.42
-            c1 = g_lit * 0.38 + g_sun * 0.62
-        c0 = np.clip(c0 * (1.0 + c_jit), 0.04, 0.95).astype(np.float32)
-        c1 = np.clip(c1 * (1.0 + c_jit), 0.04, 0.95).astype(np.float32)
+            c0 = g_dk * 0.56 + g_mid * 0.44
+            c1 = g_lit * 0.32 + g_sun * 0.68
+        c0 = pal.apply_painterly_temp_shift(c0, -0.05 + c_jit, temp_strength=0.48, min_val=0.04, max_val=0.95)
+        c1 = pal.apply_painterly_temp_shift(c1, 0.065 * depth_fg + c_jit, temp_strength=0.52, min_val=0.04, max_val=0.955)
 
         b_tex = br_b[b_idx] if use_br else sw_b[b_idx]
         v_tex = (br_v[b_idx] if br_v is not None else None) if use_br else (sw_v[b_idx] if sw_v is not None else None)
         draw_curved_stroke(
-            canvas, x0, y0, x1, y1, sag, hw, b_tex, c0, c1, 0.94,
-            val_mod_tex=v_tex, val_strength=0.070,
+            canvas, x0, y0, x1, y1, sag, hw, b_tex, c0, c1, 0.95,
+            val_mod_tex=v_tex, val_strength=0.076,
         )
+        # Focused sunlit golden-cream impasto catchlight dab along upper 38% of hero sunlit foreground blades
+        if depth_fg >= 0.74 and (fg_i % 3 == 0):
+            hx0 = x0 + 0.58 * (x1 - x0)
+            hy0 = y0 + 0.58 * (y1 - y0)
+            c_rim_imp = np.array([0.932, 0.896, 0.615], dtype=np.float32)
+            draw_curved_stroke(
+                canvas, hx0, hy0, x1, y1, sag * 0.32, hw * 0.46, sw_b[b_idx], c1, c_rim_imp, 0.86,
+                val_mod_tex=(sw_v[b_idx] if sw_v is not None else None), val_strength=0.06,
+            )
 
     # Layer 5: Hero hand-painted gouache white petal — STRICT 8fps (on 3s!) non-linear aerodynamic flutter!
     _draw_hero_8fps_gouache_petal(canvas, W, H, brushes, step_8fps, draw_stamp)

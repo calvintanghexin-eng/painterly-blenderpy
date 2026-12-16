@@ -82,6 +82,7 @@ class PainterlyPostParams:
     impasto_brush_scale: float = 1.0
     impasto_ridge_strength: float = 0.58
     impasto_temp_split: float = 0.54
+    impasto_wind_advect: float = 0.85
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -782,6 +783,8 @@ def apply_painterly_post(
     depth: Optional[np.ndarray] = None,
     frame_idx: int = 0,
     sky_id: Optional[int] = None,
+    prev_img: Optional[np.ndarray] = None,
+    flow_uv: Optional[Tuple[np.ndarray, np.ndarray]] = None,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
     """Run the full painterly atmospheric & medium post-compositing pipeline.
 
@@ -870,6 +873,11 @@ def apply_painterly_post(
             temp_split=float(cfg.impasto_temp_split),
             scene_lighting_mode=scene_lighting_mode,
             seed=cfg.seed,
+            frame_idx=frame_idx,
+            prev_img=prev_img,
+            flow_uv=flow_uv,
+            wind_advect_strength=float(cfg.impasto_wind_advect),
+            depth=depth,
         )
         used_impasto = True
 
@@ -968,9 +976,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         exts = {".png", ".jpg", ".jpeg"}
         files = sorted(p for p in in_path.iterdir() if p.suffix.lower() in exts)
         warnings = 0
+        prev_frame = None
         for idx, fp in enumerate(files):
             img = np.asarray(Image.open(fp).convert("RGB"))
-            processed, info = apply_painterly_post(img, cfg, frame_idx=args.frame_idx + idx, sky_id=args.sky_id)
+            processed, info = apply_painterly_post(
+                img, cfg, frame_idx=args.frame_idx + idx, sky_id=args.sky_id, prev_img=prev_frame
+            )
+            prev_frame = img
             Image.fromarray(processed).save(out_path / fp.name)
             if not info["palette_audit"]["ok"]:
                 warnings += 1
