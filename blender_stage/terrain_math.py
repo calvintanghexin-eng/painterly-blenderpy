@@ -1316,6 +1316,89 @@ def compute_shadow_hollow_modulation(
     }
 
 
+def sculpted_macro_petal_geometry(
+    center=(0.0, 0.60, 1.45),
+    length=0.34,
+    width=0.145,
+    n_u=26,
+    n_v=16,
+    seed=9055,
+):
+    """Round 9 pure-NumPy sculpted 3D botanical wildflower petal mesh for `05-05b`.
+
+    Generates a cupped, organically arched 3D petal with:
+      - Tapered base-to-rounded-tip asymmetric botanical silhouette
+      - Radiating raised botanical vein ridges (`vein_ridge`) curving from base to tip
+      - Translucent gouache `thickness` gradient (thicker warm cream/ochre base & mid-rib,
+        thinner translucent periwinkle tip & rims) and `underside_weight` along lower curved edge
+      - Subtle planar gouache facet breakup via `painterly_facet_displacement`.
+    Returns a dict with `verts`, `faces`, `uv`, `vein_ridge`, `thickness`, `underside_weight`,
+    and palette-safe botanical gouache pigment RGBs.
+    """
+    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+    nu = max(8, int(n_u))
+    nv = max(6, int(n_v))
+    us = np.linspace(0.0, 1.0, nu)
+    vs = np.linspace(-1.0, 1.0, nv)
+
+    verts = []
+    uvs = []
+    vein_ridges = []
+    thicknesses = []
+    undersides = []
+    grid = []
+
+    for ui, u in enumerate(us):
+        row = []
+        u_r = 2.0 * u - 1.0
+        for vi, v in enumerate(vs):
+            asym = 1.0 + 0.14 * (1.0 if v >= 0.0 else -1.0) * (u ** 0.75)
+            # Natural tapered base -> broad rounded outer tip
+            half_w = 0.5 * width * (max(u, 1e-4) ** 0.62) * (max(1.0 - u, 1e-4) ** 0.44) * 2.15 * asym
+            lx = (u - 0.5) * length
+            ly = v * half_w
+
+            # Longitudinal petal arch + transverse cupping + radiating botanical vein ridges
+            long_arch = 0.022 * math.sin(math.pi * u) - 0.008 * (u_r * u_r)
+            cup_z = 0.014 * (1.0 - v * v) * math.sin(math.pi * u)
+            fan_c = v / (0.36 + 0.76 * (u ** 0.65))
+            v_wave = math.cos(fan_c * math.pi * 5.2 + 0.42 * math.sin(u * 5.5 + v * 2.2))
+            vein_r = max(0.0, (v_wave - 0.38) / 0.62) ** 1.5 * math.sin(math.pi * u)
+            facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0028, levels=4, seed=seed))
+            lz = long_arch + cup_z + 0.0038 * vein_r + facet
+
+            thick = float(np.clip(0.55 * (1.0 - 0.65 * u) + 0.45 * (1.0 - 0.75 * v * v), 0.12, 1.0))
+            under_w = float(np.clip((v - 0.42) / 0.58, 0.0, 1.0) ** 1.35 * (0.62 + 0.38 * u))
+
+            row.append(len(verts))
+            verts.append((cx + lx, cy + ly, cz + lz))
+            uvs.append((float(u), float(0.5 * (v + 1.0))))
+            vein_ridges.append(float(vein_r))
+            thicknesses.append(thick)
+            undersides.append(under_w)
+        grid.append(row)
+
+    faces = []
+    for ui in range(nu - 1):
+        for vi in range(nv - 1):
+            faces.append((grid[ui][vi], grid[ui + 1][vi], grid[ui + 1][vi + 1], grid[ui][vi + 1]))
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "uv": np.asarray(uvs, dtype=np.float32),
+        "vein_ridge": np.asarray(vein_ridges, dtype=np.float32),
+        "thickness": np.asarray(thicknesses, dtype=np.float32),
+        "underside_weight": np.asarray(undersides, dtype=np.float32),
+        "pigments": {
+            "cream_lit": np.array([0.928, 0.902, 0.805], dtype=np.float32),
+            "ochre_vein": np.array([0.858, 0.788, 0.618], dtype=np.float32),
+            "periwinkle_mid": np.array([0.642, 0.708, 0.852], dtype=np.float32),
+            "moon_underside": np.array([0.448, 0.525, 0.742], dtype=np.float32),
+        },
+    }
+
+
 
 
 

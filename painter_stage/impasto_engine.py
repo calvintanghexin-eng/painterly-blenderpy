@@ -1093,6 +1093,336 @@ def _enrich_overhead_shadow_hollow(
 
 
 # ---------------------------------------------------------------------------
+# 4c. Round 9: Botanical Petal Veining & Sculpted Impasto Gouache (05-05b)
+# ---------------------------------------------------------------------------
+
+def sculpt_macro_white_petal(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 1.0,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 9: Sculpt rich, tactile botanical gouache brushwork inside the `05-05b` macro white petal.
+
+      1. Isolates the macro white petal against the midnight-blue sky (largest bright low-sat component,
+         area >= 0.8% of frame so tiny floating petals/ink drops are untouched) and fits its curved
+         organic base-to-tip coordinate frame `(u_p, v_p)`.
+      2. Paints translucent gouache thickness gradients (warm pale-ochre/cream base & raised mid-rib,
+         cool pearlescent ivory body, cool periwinkle-indigo upper cup, and subtle cool moonlit-indigo
+         underside shading along the lower curved edge).
+      3. Paints curved, radiating warm-cream / pale-ochre / cool-periwinkle-indigo botanical petal veins
+         following the petal's natural organic arc from base to tip, accumulating 3D paint ridges in
+         `height_buf` so the downstream relief pass catches physical impasto gouache texture.
+      4. Adds soft tooth-modulated dry-brush edge feathering and fine tangential perimeter wisps so the
+         petal integrates organically with the midnight ultramarine sky brushwork.
+    Strictly palette-safe (zero pure black/white, zero pink/magenta or cyan/teal) and locked on-2s.
+    """
+    strength = float(np.clip(strength, 0.0, 1.0))
+    if strength <= 1e-4:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    r, g, b = ref_img[..., 0], ref_img[..., 1], ref_img[..., 2]
+    luma = (0.2126 * r + 0.7152 * g + 0.0722 * b).astype(np.float32)
+    cmax = np.maximum(np.maximum(r, g), b)
+    cmin = np.minimum(np.minimum(r, g), b)
+    sat = np.where(cmax > 1e-6, (cmax - cmin) / (cmax + 1e-6), 0.0).astype(np.float32)
+
+    # Identify bright low-to-moderate saturation macro petal pixels against dark night sky
+    pet_cand = (luma > 0.44) & (sat < 0.36)
+    if int(pet_cand.sum()) < max(120, int(0.008 * H * W)):
+        return canvas, height_buf
+
+    pet_bridge = (_gauss_f32(pet_cand.astype(np.float32), sigma=max(1.0, 1.5 * s)) > 0.25) | pet_cand
+    pet_mask = _largest_component_mask(pet_bridge, ds=2 if H >= 360 else 1) & pet_cand
+    pet_area = int(pet_mask.sum())
+    if pet_area < max(120, int(0.008 * H * W)):
+        return canvas, height_buf
+
+    ys_p, xs_p = np.where(pet_mask)
+    y0_p, y1_p = int(ys_p.min()), int(ys_p.max()) + 1
+    x0_p, x1_p = int(xs_p.min()), int(xs_p.max()) + 1
+    bw_p = max(1, x1_p - x0_p)
+    bh_p = max(1, y1_p - y0_p)
+    pet_s = float(np.clip(math.hypot(bw_p, bh_p) / 360.0, 0.38, 1.65))
+
+    # Principal axis (base -> tip) via 2D PCA on petal mask pixels
+    cx_p = float(xs_p.mean())
+    cy_p = float(ys_p.mean())
+    dx_m = xs_p.astype(np.float64) - cx_p
+    dy_m = ys_p.astype(np.float64) - cy_p
+    cxx = float(np.mean(dx_m * dx_m))
+    cxy = float(np.mean(dx_m * dy_m))
+    cyy = float(np.mean(dy_m * dy_m))
+    ang_pca = 0.5 * math.atan2(2.0 * cxy, cxx - cyy)
+    ex, ey = math.cos(ang_pca), math.sin(ang_pca)
+    if ex < 0.0:
+        ex, ey = -ex, -ey
+    # Perpendicular axis pointing downward in image space (+v = lower curved underside edge)
+    nx, ny = -ey, ex
+    if ny < 0.0:
+        nx, ny = -nx, -ny
+
+    s_along_m = dx_m * ex + dy_m * ey
+    s_across_m = dx_m * nx + dy_m * ny
+    s_min = float(s_along_m.min())
+    s_max = float(s_along_m.max())
+    L_span = max(s_max - s_min, 12.0)
+
+    # Fit smooth curved organic centerline c_across(u) and local half-width hw(u) across 32 bins
+    n_bins = 32
+    u_m = np.clip((s_along_m - s_min) / L_span, 0.0, 1.0 - 1e-6)
+    bin_idx = np.floor(u_m * n_bins).astype(np.int32)
+    c_bins = np.zeros(n_bins, dtype=np.float32)
+    hw_bins = np.zeros(n_bins, dtype=np.float32)
+    valid_b = np.zeros(n_bins, dtype=bool)
+    for bi in range(n_bins):
+        mb = (bin_idx == bi)
+        if int(mb.sum()) >= 4:
+            vals = s_across_m[mb]
+            lo_v, hi_v = float(vals.min()), float(vals.max())
+            c_bins[bi] = 0.5 * (lo_v + hi_v)
+            hw_bins[bi] = max(4.0, 0.5 * (hi_v - lo_v))
+            valid_b[bi] = True
+    if not np.any(valid_b):
+        return canvas, height_buf
+    bin_grid = np.arange(n_bins, dtype=np.float32)
+    c_bins = np.interp(bin_grid, bin_grid[valid_b], c_bins[valid_b]).astype(np.float32)
+    hw_bins = np.interp(bin_grid, bin_grid[valid_b], hw_bins[valid_b]).astype(np.float32)
+    # Gentle 3-tap smoothing on centerline & half-width
+    k3 = np.array([0.25, 0.50, 0.25], dtype=np.float32)
+    for _ in range(2):
+        c_bins = np.convolve(np.pad(c_bins, (1, 1), mode="edge"), k3, mode="valid").astype(np.float32)
+        hw_bins = np.convolve(np.pad(hw_bins, (1, 1), mode="edge"), k3, mode="valid").astype(np.float32)
+    W_mid = max(8.0, float(np.percentile(hw_bins, 75)))
+
+    pad_p = max(10, int(round(16.0 * s * pet_s)))
+    py0, py1 = max(0, y0_p - pad_p), min(H, y1_p + pad_p)
+    px0, px1 = max(0, x0_p - pad_p), min(W, x1_p + pad_p)
+
+    yy_b, xx_b = np.mgrid[py0:py1, px0:px1].astype(np.float32)
+    dx_b = xx_b - float(cx_p)
+    dy_b = yy_b - float(cy_p)
+    s_along_b = dx_b * float(ex) + dy_b * float(ey)
+    s_across_b = dx_b * float(nx) + dy_b * float(ny)
+    u_p = np.clip((s_along_b - float(s_min)) / float(L_span), 0.0, 1.0)
+    u_bin_f = u_p * float(n_bins - 1)
+    c_loc = np.interp(u_bin_f, bin_grid, c_bins).astype(np.float32)
+    hw_loc = np.maximum(np.interp(u_bin_f, bin_grid, hw_bins).astype(np.float32), 4.0)
+    # v_p in [-1, +1]: -1 = upper concave rim, 0 = organic curved mid-rib, +1 = lower curved underside edge
+    v_p = np.clip((s_across_b - c_loc) / hw_loc, -1.35, 1.35)
+
+    sub_pet = pet_mask[py0:py1, px0:px1]
+    sub_pet_f = sub_pet.astype(np.float32)
+    sub_tooth = tooth_buf[py0:py1, px0:px1]
+
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    # Palette-safe botanical gouache pigments (zero pure white/black, zero pink/magenta or cyan/teal!)
+    p_cream_lit  = np.array([0.928, 0.902, 0.805], dtype=np.float32)  # warm luminous cream gouache ridge
+    p_ochre_vein = np.array([0.858, 0.788, 0.618], dtype=np.float32)  # warm pale-ochre botanical base & primary vein
+    p_mid_ivory  = np.array([0.835, 0.848, 0.882], dtype=np.float32)  # cool pearlescent ivory body
+    p_periwinkle = np.array([0.642, 0.708, 0.852], dtype=np.float32)  # cool periwinkle-indigo secondary vein & cup shadow
+    p_moon_under = np.array([0.448, 0.525, 0.742], dtype=np.float32)  # cool moonlit-indigo underside shading
+
+    # 1) Translucent gouache thickness gradient & moonlit-indigo underside shading inside the petal
+    #    - Warm pale-ochre/cream near base (u_p < 0.34) & sunlit convex mid-body
+    #    - Cool periwinkle-indigo in upper concave cup (v_p < -0.18)
+    #    - Velvety cool moonlit-indigo underside shading hugging the lower curved lip (v_p > 0.60)
+    base_warm = np.clip(1.0 - u_p / 0.34, 0.0, 1.0) ** 1.55
+    mid_ridge = np.exp(-(((v_p - 0.16) / 0.58) ** 2)) * (0.48 + 0.52 * np.maximum(np.sin(math.pi * np.clip(u_p, 0.0, 1.0)), 0.0) ** 0.75)
+    upper_cup = np.clip((-v_p - 0.14) / 0.82, 0.0, 1.0) ** 1.20
+    lower_under = np.clip((v_p - 0.58) / 0.42, 0.0, 1.0) ** 1.45 * (0.65 + 0.35 * u_p)
+    tip_trans = np.clip((u_p - 0.70) / 0.30, 0.0, 1.0) * 0.24
+
+    # Construct rich sculpted gouache base color inside petal
+    pet_col = (
+        p_mid_ivory[None, None, :] * 0.46
+        + p_cream_lit[None, None, :] * (0.54 * mid_ridge[..., None])
+        + p_mid_ivory[None, None, :] * (0.54 * (1.0 - mid_ridge[..., None]))
+    )
+    pet_col = pet_col * (1.0 - (0.34 * base_warm)[..., None]) + p_ochre_vein[None, None, :] * (0.34 * base_warm)[..., None]
+    pet_col = pet_col * (1.0 - (0.44 * upper_cup)[..., None]) + p_periwinkle[None, None, :] * (0.44 * upper_cup)[..., None]
+    pet_col = pet_col * (1.0 - (0.46 * lower_under)[..., None]) + p_moon_under[None, None, :] * (0.46 * lower_under)[..., None]
+    pet_col = pet_col * (1.0 - tip_trans[..., None]) + p_periwinkle[None, None, :] * (0.50 * tip_trans[..., None]) + p_mid_ivory[None, None, :] * (0.50 * tip_trans[..., None])
+
+    # 2) Delicate organic curved radiating botanical petal veins (irregular hand-painted gouache, NOT uniform stripes!)
+    fan_coord = v_p / (0.40 + 0.72 * (u_p ** 0.68))
+    org_warp = 0.28 * np.sin(u_p * 4.8 + v_p * 2.6) + 0.16 * np.cos(u_p * 8.4 - v_p * 3.8)
+    vein_wave_1 = np.cos(fan_coord * math.pi * 4.4 + org_warp)
+    vein_wave_2 = np.cos(fan_coord * math.pi * 8.2 - org_warp * 1.15)
+    vein_primary = np.clip((vein_wave_1 - 0.56) / 0.44, 0.0, 1.0) ** 1.85
+    vein_fine = np.clip((vein_wave_2 - 0.62) / 0.38, 0.0, 1.0) ** 1.75
+    tooth_mod = np.clip(0.70 + 0.42 * sub_tooth, 0.32, 1.22)
+    vein_env = np.clip(u_p / 0.12, 0.0, 1.0) * np.clip((1.0 - u_p) / 0.10, 0.0, 1.0)
+
+    # Subtle warm-cream/pale-ochre raised veins + translucent cool-periwinkle inter-vein whispers
+    warm_vein_w = np.clip(vein_primary * vein_env * tooth_mod * (0.20 * (1.0 - 0.40 * upper_cup)), 0.0, 0.24)
+    cool_vein_w = np.clip(vein_fine * vein_env * tooth_mod * (0.17 * (0.50 + 0.50 * np.abs(v_p))), 0.0, 0.21)
+    vein_warm_col = p_ochre_vein[None, None, :] * (0.48 - 0.22 * u_p[..., None]) + p_cream_lit[None, None, :] * (0.52 + 0.22 * u_p[..., None])
+    pet_col = pet_col * (1.0 - warm_vein_w[..., None]) + vein_warm_col * warm_vein_w[..., None]
+    pet_col = pet_col * (1.0 - cool_vein_w[..., None]) + p_periwinkle[None, None, :] * cool_vein_w[..., None]
+
+    # Blend sculpted botanical base into canvas strictly inside petal_mask (preserving original framing/motion)
+    sub_canvas = out[py0:py1, px0:px1].copy()
+    sub_h = h_out[py0:py1, px0:px1].copy()
+    blend_base = 0.72 * strength
+    sub_canvas[sub_pet] = sub_canvas[sub_pet] * (1.0 - blend_base) + pet_col[sub_pet] * blend_base
+    # Accumulate tactile botanical vein ridges + translucent gouache thickness into 3D impasto heightfield!
+    ridge_add = (0.34 * vein_primary + 0.18 * vein_fine + 0.22 * mid_ridge + 0.14 * base_warm) * vein_env * tooth_mod * strength
+    sub_h[sub_pet] = sub_h[sub_pet] * 0.55 + ridge_add[sub_pet] * 1.10
+
+    # 3) Curved, radiating hog-bristle gouache vein & impasto body strokes following the petal's natural organic arc
+    #    Stamped along segmented spline curves from base to tip and cleanly contained inside `sub_pet`!
+    def _petal_uv_to_local(u_loc: float, v_loc: float) -> Tuple[float, float]:
+        u_c = float(np.clip(u_loc, 0.0, 1.0))
+        bf = u_c * float(n_bins - 1)
+        c_l = float(np.interp(bf, bin_grid, c_bins))
+        hw_l = float(np.interp(bf, bin_grid, hw_bins))
+        sa_l = float(s_min) + u_c * float(L_span)
+        sc_l = c_l + v_loc * hw_l
+        wx = float(cx_p) + sa_l * float(ex) + sc_l * float(nx)
+        wy = float(cy_p) + sa_l * float(ey) + sc_l * float(ny)
+        return wx - float(px0), wy - float(py0)
+
+    vein_specs = [
+        # (v_base, v_tip, u_start, u_end, wid_frac, c0, c1, alpha, h_mul, bid)
+        # Broad wet-on-wet gouache body sweeps for organic painterly thickness (kills any flat or striped look!)
+        ( 0.04,  0.18, 0.06, 0.94, 0.24, p_cream_lit,  p_mid_ivory,  0.44, 1.05, 0),
+        (-0.14, -0.34, 0.08, 0.90, 0.22, p_mid_ivory,  p_periwinkle, 0.42, 0.92, 1),
+        ( 0.24,  0.48, 0.10, 0.92, 0.20, p_cream_lit,  p_mid_ivory,  0.40, 1.00, 2),
+        # Delicate radiating curved botanical veins (warm ochre/cream & cool periwinkle-indigo)
+        ( 0.00,  0.05, 0.04, 0.92, 0.09, p_ochre_vein, p_cream_lit,  0.46, 1.25, 3),  # central botanical mid-rib
+        (-0.08, -0.24, 0.06, 0.88, 0.07, p_ochre_vein, p_mid_ivory,  0.38, 1.05, 4),  # upper-inner warm-ivory vein
+        ( 0.09,  0.26, 0.06, 0.91, 0.08, p_ochre_vein, p_cream_lit,  0.44, 1.18, 5),  # lower-inner warm-cream vein
+        (-0.18, -0.50, 0.08, 0.86, 0.07, p_periwinkle, p_mid_ivory,  0.40, 0.95, 6),  # upper periwinkle-indigo vein
+        ( 0.18,  0.46, 0.08, 0.88, 0.07, p_periwinkle, p_ochre_vein, 0.36, 1.02, 7),  # lower-mid ochre/periwinkle vein
+        (-0.28, -0.72, 0.12, 0.82, 0.08, p_periwinkle, p_moon_under, 0.38, 0.88, 1),  # upper concave cup vein
+        ( 0.32,  0.64, 0.14, 0.86, 0.07, p_mid_ivory,  p_periwinkle, 0.34, 0.96, 3),  # lower curve translucent vein
+        ( 0.62,  0.88, 0.14, 0.88, 0.11, p_moon_under, p_periwinkle, 0.42, 0.85, 5),  # velvety lower curved underside lip
+        (-0.04,  0.12, 0.04, 0.38, 0.14, p_ochre_vein, p_cream_lit,  0.46, 1.12, 2),  # warm pale-ochre base thickness dab
+    ]
+
+    sub_ref = ref_img[py0:py1, px0:px1]
+    vein_paint = sub_canvas.copy()
+    vein_h = sub_h.copy()
+    n_segs = 5
+    for v_b, v_t, u_s, u_e, wf, c0_v, c1_v, alp_v, hm_v, bid_v in vein_specs:
+        b_a, b_h, b_v = brushes[bid_v % len(brushes)]
+        for si in range(n_segs):
+            t0 = float(si) / float(n_segs)
+            t1 = float(si + 1) / float(n_segs)
+            tm_s = 0.5 * (t0 + t1)
+            ua = u_s + (u_e - u_s) * t0
+            ub = u_s + (u_e - u_s) * t1
+            # Organic curved botanical fan arc from base to tip
+            va = v_b + (v_t - v_b) * (t0 ** 0.78)
+            vb = v_b + (v_t - v_b) * (t1 ** 0.78)
+            x_a, y_a = _petal_uv_to_local(ua, va)
+            x_b, y_b = _petal_uv_to_local(ub, vb)
+            seg_len = max(6.0, math.hypot(x_b - x_a, y_b - y_a) * 1.28)
+            seg_ang = math.atan2(y_b - y_a, x_b - x_a)
+            # Taper vein width gently from base toward tip
+            taper_w = 1.05 - 0.35 * tm_s
+            seg_wid = max(2.6, wf * W_mid * taper_w)
+            cs0 = c0_v * (1.0 - t0) + c1_v * t0
+            cs1 = c0_v * (1.0 - t1) + c1_v * t1
+            _stamp_impasto_dab(
+                vein_paint, vein_h, sub_ref, sub_tooth,
+                0.5 * (x_a + x_b), 0.5 * (y_a + y_b),
+                seg_len, seg_wid, seg_ang,
+                cs0, cs1,
+                alpha_scale=alp_v * strength,
+                height_scale=hm_v * 0.95 * pet_s,
+                b_alpha=b_a, b_height=b_h, b_val=b_v,
+                edge_tol=0.85,
+                tooth_strength=0.38,
+            )
+
+    sub_canvas[sub_pet] = vein_paint[sub_pet]
+    sub_h[sub_pet] = vein_h[sub_pet]
+    out[py0:py1, px0:px1] = sub_canvas
+    h_out[py0:py1, px0:px1] = sub_h
+
+    # 4) Soft tooth-modulated dry-brush edge feathering & contour-aligned perimeter wisps
+    #    (integrates the petal silhouette organically with the midnight ultramarine sky brushwork
+    #     with ZERO protruding teeth!)
+    soft_p = _gauss_f32(sub_pet_f, sigma=max(0.95, 1.55 * s))
+    edge_band = np.clip(4.0 * soft_p * (1.0 - soft_p), 0.0, 1.0)
+    edge_tooth = np.clip(0.66 + 0.44 * sub_tooth, 0.28, 1.18)
+    edge_w = np.clip(edge_band * edge_tooth * (0.76 * strength), 0.0, 0.80)
+    if np.any(edge_w > 0.02):
+        sub_out = out[py0:py1, px0:px1]
+        sub_blur = _gauss_f32(sub_out, sigma=max(1.05, 1.75 * s))
+        out[py0:py1, px0:px1] = sub_out * (1.0 - edge_w[..., None]) + sub_blur * edge_w[..., None]
+
+    # Smooth contour-tangent wisps hugging slightly INSIDE the petal rim (strictly deterministic & on-2s locked)
+    gx_s, gy_s = _sobel_xy(soft_p)
+    er_p = pet_mask.copy()
+    er_p[1:, :] &= pet_mask[:-1, :]
+    er_p[:-1, :] &= pet_mask[1:, :]
+    er_p[:, 1:] &= pet_mask[:, :-1]
+    er_p[:, :-1] &= pet_mask[:, 1:]
+    bdy_p = pet_mask & (~er_p)
+    by_p, bx_p = np.where(bdy_p)
+    if len(by_p) >= 16:
+        ang_bp = np.arctan2(by_p.astype(np.float32) - float(cy_p), bx_p.astype(np.float32) - float(cx_p))
+        ord_bp = np.argsort(ang_bp)
+        by_p, bx_p = by_p[ord_bp], bx_p[ord_bp]
+
+        n_wisps = min(32, max(18, int(round(26 * pet_s))))
+        w_idx = np.linspace(0, len(by_p) - 1, n_wisps, dtype=np.int32)
+        rng_p = np.random.default_rng((int(seed) + 90552) & 0xFFFFFFFF)
+        hold_step = int(frame_idx) // 2
+        t_w = float(hold_step) / 12.0
+
+        for wi, bi_p in enumerate(w_idx):
+            px_w = float(bx_p[bi_p])
+            py_w = float(by_p[bi_p])
+            lx_i = int(np.clip(round(px_w - px0), 0, gx_s.shape[1] - 1))
+            ly_i = int(np.clip(round(py_w - py0), 0, gx_s.shape[0] - 1))
+            # True inward normal from smoothed mask gradient -> exact silhouette tangent!
+            nx_in = float(gx_s[ly_i, lx_i])
+            ny_in = float(gy_s[ly_i, lx_i])
+            nlen = max(math.hypot(nx_in, ny_in), 1e-4)
+            nx_in /= nlen
+            ny_in /= nlen
+            tx_p, ty_p = -ny_in, nx_in
+            if tx_p * float(ex) + ty_p * float(ey) < 0.0:
+                tx_p, ty_p = -tx_p, -ty_p
+            wisp_ang = math.atan2(ty_p, tx_p) + 0.03 * math.sin(t_w * 0.9 + wi * 0.5)
+
+            # Lower edge wisps carry moonlit-indigo underside translucency; upper edge wisps carry cool periwinkle/ivory
+            is_lower = (ny_in < -0.15)
+            c0_w = p_moon_under if is_lower else p_periwinkle
+            c1_w = p_periwinkle if is_lower else p_mid_ivory
+            w_len = float(rng_p.uniform(9.0, 15.0)) * s * pet_s
+            w_wid = float(rng_p.uniform(1.6, 2.7)) * s * pet_s
+
+            b_a, b_h, b_v = brushes[(wi + 2) % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                px_w + nx_in * (1.25 * s),
+                py_w + ny_in * (1.25 * s),
+                w_len, w_wid, wisp_ang,
+                c0_w, c1_w,
+                alpha_scale=float(rng_p.uniform(0.20, 0.34)) * strength,
+                height_scale=0.48 * pet_s,
+                b_alpha=b_a, b_height=b_h, b_val=b_v,
+                edge_tol=1.45,
+                tooth_strength=0.45,
+            )
+
+    return out.astype(np.float32), h_out.astype(np.float32)
+
+
+# ---------------------------------------------------------------------------
 # 5. Main Impasto Synthesis Entry Point
 # ---------------------------------------------------------------------------
 
@@ -1112,6 +1442,7 @@ def apply_impasto_brushwork(
     depth: Optional[np.ndarray] = None,
     velocity_energy: float = 0.55,
     overhead_figure_integrate: float = 0.0,
+    macro_petal_sculpt: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -1363,6 +1694,17 @@ def apply_impasto_brushwork(
         canvas, height_buf = integrate_overhead_figure_and_meadow(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(overhead_figure_integrate),
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
+    # 3c. Round 9: Optional sculpted botanical petal veining & impasto gouache (`05-05b`):
+    # paints curved radiating warm-cream / pale-ochre / cool-periwinkle veins, translucent thickness
+    # gradients, moonlit-indigo underside shading, and dry-brush edge feathering BEFORE 3D relief lighting!
+    if is_night and float(macro_petal_sculpt) > 1e-4:
+        canvas, height_buf = sculpt_macro_white_petal(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(macro_petal_sculpt),
             seed=seed,
             frame_idx=frame_idx,
         )

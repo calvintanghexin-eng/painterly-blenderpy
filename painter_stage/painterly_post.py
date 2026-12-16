@@ -85,6 +85,7 @@ class PainterlyPostParams:
     impasto_wind_advect: float = 0.85
     impasto_velocity_energy: float = 0.55
     impasto_overhead_figure_integrate: float = 0.0
+    impasto_macro_petal_sculpt: float = 0.0
 
     # 3c. Filmic gouache highlight-shoulder roll-off (tames hot yellow-green sunlit peaks into creamy olive-ochre)
     highlight_shoulder_rolloff: float = 0.38
@@ -534,6 +535,11 @@ def apply_sunlit_halation(
         thresh = min(float(params.halation_threshold), max(0.18, p80))
         luma_span = max(p995 - thresh, 0.20)
         luma_excess = np.clip((luma - thresh) / luma_span, 0.0, 1.0)
+        if float(params.impasto_macro_petal_sculpt) > 1e-4:
+            # Round 9: Protect sculpted macro white petal interior from halation wash-out
+            # while allowing soft moonlit bloom around petal rim and floating ink drops!
+            petal_guard = np.clip((0.76 - luma) / 0.22, 0.14, 1.0)
+            luma_excess = luma_excess * petal_guard
 
         # Capture luminous blue floaters/raindrops whose Rec.709 luma is modest
         # but whose blue channel and blue-chroma stand out against the indigo sky
@@ -629,6 +635,10 @@ def apply_tonal_cohesion(
         p78 = max(0.18, float(np.percentile(luma, 78)))
         p995 = float(np.percentile(luma, 99.5))
         hi_luma = np.clip((luma - p78) / max(p995 - p78, 0.18), 0.0, 1.0)
+        if float(params.impasto_macro_petal_sculpt) > 1e-4:
+            # Round 9: Bell-curve cap on bright macro white petal so tonal cohesion never flattens
+            # its sculpted warm-cream / pale-ochre / cool-periwinkle botanical veining into near-white!
+            hi_luma = hi_luma * np.clip((0.74 - luma) / 0.22, 0.0, 1.0)
         blue_chroma = b - 0.5 * (r + g)
         bc_thresh = max(0.195, float(np.percentile(blue_chroma, 88)))
         hi_blue = np.clip((blue_chroma - bc_thresh) / 0.14, 0.0, 1.0)
@@ -1033,6 +1043,7 @@ def apply_painterly_post(
             depth=depth,
             velocity_energy=float(cfg.impasto_velocity_energy),
             overhead_figure_integrate=float(cfg.impasto_overhead_figure_integrate),
+            macro_petal_sculpt=float(cfg.impasto_macro_petal_sculpt),
         )
         used_impasto = True
 

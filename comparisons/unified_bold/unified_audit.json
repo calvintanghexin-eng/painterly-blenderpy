@@ -118,13 +118,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.04128,
+      "mean_before_vs_after_mae": 0.04106,
       "max_before_vs_after_mae": 0.05282,
       "dynamic_range_before_p95_p05": 0.241,
       "dynamic_range_after_p95_p05": 0.3125,
-      "dynamic_range_gain_pct": 29.67,
+      "dynamic_range_gain_pct": 29.68,
       "mean_adj_luma_delta_before": 0.04891,
-      "mean_adj_luma_delta_after": 0.05527,
+      "mean_adj_luma_delta_after": 0.05466,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Intentional twilight-to-white-night emotional arc across 05-05a (dusk -> white-night), 05-05b (macro petal), 05-05d (midnight sky), and 05-06a (tilt-up)"
@@ -133,6 +133,6 @@
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 162.49
+    "elapsed_sec": 71.4
   }
 }

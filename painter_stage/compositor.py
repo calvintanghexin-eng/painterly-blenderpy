@@ -149,13 +149,15 @@ def compute_cut_aware_post_cfg(
         # Round 8: Deepened twilight-to-white-night atmospheric & color-temperature bridge across 05-05a/b/c/d
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
         shot_len = max(1.0, float(shot_info.get("shot_len_24", 162.0)))
-        if shot_id == "05-05a" or (not shot_id and shot_grp == "F5"):
-            u_twilight = float(np.clip(local_f / shot_len, 0.0, 1.0))
-            bridge_p = float(np.clip(0.12 + 0.72 * u_twilight, 0.12, 0.84))
-        elif shot_id == "05-05b":
+        if shot_id == "05-05b" or smode == "f5_petal_macro":
             u_twilight = 0.88
             bridge_p = 0.88
-            overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 0.52, 0.0, 0.35))
+            overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 0.45, 0.0, 0.35))
+            if float(base_cfg.impasto_strength) > 1e-4:
+                overrides["impasto_macro_petal_sculpt"] = max(float(base_cfg.impasto_macro_petal_sculpt), 0.96)
+        elif shot_id == "05-05a" or (not shot_id and shot_grp == "F5"):
+            u_twilight = float(np.clip(local_f / shot_len, 0.0, 1.0))
+            bridge_p = float(np.clip(0.12 + 0.72 * u_twilight, 0.12, 0.84))
         else:  # 05-05c / 05-05d
             u_twilight = 0.94
             bridge_p = 0.94

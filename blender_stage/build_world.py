@@ -1401,6 +1401,63 @@ def build_shadow_hollow_wisp_cards(sky, center_xy=(-0.90, 0.0), n_wisps=36, seed
     return obj, mat
 
 
+def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
+    """Round 9: Build sculpted 3D macro white petal (`05-05b`) with radiating botanical veining
+    and translucent gouache Cycles material (`Mat_MacroPetal_VeinedGouache`).
+    """
+    pet = tm.sculpted_macro_petal_geometry(center=center, seed=seed)
+    mesh = bpy.data.meshes.new("MacroPetal_05_05b_Mesh")
+    mesh.from_pydata([tuple(v) for v in pet["verts"]], [], pet["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("MacroPetal_05_05b", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.pass_index = 4
+
+    mat = bpy.data.materials.new("Mat_MacroPetal_VeinedGouache")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    vein_wave = nt.nodes.new("ShaderNodeTexWave")
+    vein_wave.inputs["Scale"].default_value = 5.4
+    vein_wave.inputs["Detail"].default_value = 3.0
+    nt.links.new(tex_coord.outputs["Generated"], vein_wave.inputs["Vector"])
+
+    # 3-stop botanical gouache ColorRamp: moonlit-indigo underside -> periwinkle/ivory -> warm cream-ochre veins
+    pig = pet["pigments"]
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["moon_underside"])
+    el[1].position = 0.82
+    el[1].color = _srgb_to_lin(pig["cream_lit"])
+    el_m = ramp.color_ramp.elements.new(0.38)
+    el_m.color = _srgb_to_lin(pig["periwinkle_mid"])
+    el_v = ramp.color_ramp.elements.new(0.64)
+    el_v.color = _srgb_to_lin(pig["ochre_vein"])
+    nt.links.new(vein_wave.outputs["Fac"], ramp.inputs["Fac"])
+
+    # Translucent gouache + luminous emission mix modulated by grazing LayerWeight for soft dry-brush rim
+    emit = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    translucent = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(ramp.outputs["Color"], translucent.inputs["Color"])
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.32
+
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+    nt.links.new(emit.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(translucent.outputs["BSDF"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+
+    mesh.materials.append(mat)
+    return obj, mat
+
+
 def main():
     t0 = time.time()
     clear_scene()
@@ -1444,6 +1501,7 @@ def main():
     props = build_sculpted_meadow_props(sky1)
     props["Meadow_ForegroundTufts"].data.materials.append(mat_terrain)
     build_shadow_hollow_wisp_cards(sky1)
+    build_macro_petal_prop(sky1)
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

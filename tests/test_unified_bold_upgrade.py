@@ -1352,6 +1352,200 @@ def test_round8_blender_stage_shadow_hollow_modulation_and_wisp_cards_mock_bpy()
                 sys.modules[k] = v
 
 
+def test_round9_macro_petal_botanical_veining_impasto_and_procedural(brush_lib):
+    """Verify Round 9 `05-05b` botanical petal veining & sculpted impasto gouache in both
+    `impasto_engine` (via `painterly_post` + `compositor.compute_cut_aware_post_cfg`) and
+    `stroke_engine._paint_macro_white_petal_procedural`, plus on-2s cadence lock & 0 forbidden colors.
+    """
+    import compositor
+
+    # 1. Cut-aware compositor auto-activates impasto_macro_petal_sculpt for 05-05b / f5_petal_macro only
+    base_cfg = ppost.get_preset("twilight_to_white_night")
+    c_5a = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05a", "shot": "F5", "local_f24": 120, "shot_len_24": 162})
+    c_5b = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05b", "shot": "F5", "local_f24": 0, "shot_len_24": 4})
+    c_5b_sm = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "", "shot": "F5", "special_mode": "f5_petal_macro"})
+    c_6a = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-06a", "shot": "F6", "local_f24": 0, "shot_len_24": 116})
+    assert c_5a.impasto_macro_petal_sculpt == 0.0
+    assert c_5b.impasto_macro_petal_sculpt >= 0.90
+    assert c_5b_sm.impasto_macro_petal_sculpt >= 0.90
+    assert c_6a.impasto_macro_petal_sculpt == 0.0
+
+    # 2. Synthetic 05-05b macro white petal over deep midnight-blue sky (tests impasto sculpting path)
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[:] = np.array([0.085, 0.162, 0.375], dtype=np.float32)[None, None, :]
+    # Organic tilted macro petal (~5.5% frame area) with flat uniform pale-white fill (worst-case input)
+    dx = (xx - 0.50 * W) / (0.19 * W)
+    dy = (yy - 0.54 * H) / (0.11 * H)
+    pet_mask = (dx * dx + (dy - 0.18 * dx * dx + 0.06) ** 2) <= 1.0
+    img[pet_mask] = np.array([0.89, 0.90, 0.91], dtype=np.float32)
+    u8_in = np.clip(np.rint(img * 255.0), 0, 255).astype(np.uint8)
+
+    out0, inf0 = ppost.apply_painterly_post(u8_in, c_5b, frame_idx=516, sky_id=5)
+    out1, inf1 = ppost.apply_painterly_post(u8_in, c_5b, frame_idx=517, sky_id=5)
+    assert np.array_equal(out0, out1), "Expected bit-exact on-2s cadence lock on 05-05b macro petal"
+    assert inf0["palette_audit"]["ok"] is True and inf1["palette_audit"]["ok"] is True
+
+    # Verify rich internal botanical veining & warm-cream/pale-ochre vs cool-periwinkle/indigo variation inside petal
+    out_f = out0.astype(np.float32) / 255.0
+    pet_luma = (0.2126 * out_f[..., 0] + 0.7152 * out_f[..., 1] + 0.0722 * out_f[..., 2])[pet_mask]
+    pet_rb = (out_f[..., 0] - out_f[..., 2])[pet_mask]
+    assert float(np.std(pet_luma)) > 0.032, f"Expected rich internal petal luminance texture, got std={float(np.std(pet_luma)):.4f}"
+    assert float(np.percentile(pet_rb, 90) - np.percentile(pet_rb, 10)) > 0.08, (
+        f"Expected warm-cream/ochre vs cool-periwinkle/indigo chroma split inside petal, got {float(np.percentile(pet_rb, 90) - np.percentile(pet_rb, 10)):.4f}"
+    )
+    assert float(np.mean(pet_luma)) < 0.88, "Macro petal should stay creamy/sculpted, never blown-out flat near-white"
+
+    # 3. Procedural stroke_engine._paint_macro_white_petal_procedural path
+    sky5 = pal.get_sky(5)
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    canvas[:] = sky5["mid_sky"].astype(np.float32)[None, None, :]
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        se._paint_macro_white_petal_procedural(
+            canvas, fx=0.50 * W, fy=0.54 * H, L_mp=0.255 * H, W_mp=0.255 * H * 0.38,
+            th_m=-0.16, brushes=brush_lib, s=float(H) / 720.0, b_state=0,
+        )
+    luma_se = 0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]
+    se_pet = luma_se > 0.45
+    assert int(se_pet.sum()) > 1500
+    assert float(np.std(luma_se[se_pet])) > 0.035
+    _, aud_se = se._finish_and_save_canvas(canvas, H, W, 0, params, False, 516, out_png=None)
+    assert aud_se["ok"] is True
+
+
+def test_round9_blender_stage_sculpted_macro_petal_and_prop_mock_bpy():
+    """Verify Round 9 pure-NumPy sculpted_macro_petal_geometry in terrain_math.py and
+    3D build_macro_petal_prop in build_world.py via mock-bpy.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1. Pure-NumPy 3D sculpted macro petal geometry
+    pet = tm.sculpted_macro_petal_geometry(center=(0.0, 0.60, 1.45), length=0.34, width=0.145, n_u=26, n_v=16, seed=9055)
+    assert pet["verts"].shape == (26 * 16, 3)
+    assert len(pet["faces"]) == 25 * 15
+    assert pet["uv"].shape == (26 * 16, 2)
+    assert np.isfinite(pet["verts"]).all()
+    assert float(pet["vein_ridge"].max()) > 0.40
+    assert float(pet["underside_weight"].max()) > 0.65
+    # Base thicker than tip on average
+    u_vals = pet["uv"][:, 0]
+    assert float(pet["thickness"][u_vals < 0.25].mean()) > float(pet["thickness"][u_vals > 0.75].mean())
+    for name_p, rgb_p in pet["pigments"].items():
+        assert pal.check_forbidden_colors(rgb_p[None, None, :])["ok"] is True, f"Forbidden pigment in {name_p}"
+
+    # 2. Mock-bpy verification of build_world.build_macro_petal_prop
+    class _Sock:
+        def __init__(self, val=0.0):
+            self.default_value = val
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _RampElems(list):
+        def new(self, pos):
+            el = _RampElem(pos)
+            self.append(el)
+            return el
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = 'LINEAR'
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (0, 1, 2, "Value", "Vector", "A", "B", "Factor", "Fac", "Color", "Surface",
+                                                 "From Min", "From Max", "To Min", "To Max", "Scale", "Detail", "Roughness",
+                                                 "Strength", "Blend", "Normal", "Elevation")}
+            self.outputs = {k: _Sock() for k in ("Value", "Vector", "Result", "Fac", "Color", "Normal", "Position", "Generated",
+                                                  "View Z Depth", "Emission", "BSDF", "Shader", "Facing", "X", "Y", "Z")}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(
+                new=lambda a, b: self._links.append((a, b)),
+            )
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_Mat),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        obj, mat = bw.build_macro_petal_prop(pal.get_sky(5), center=(0.0, 0.60, 1.45), seed=9055)
+        assert obj.name == "MacroPetal_05_05b"
+        assert obj.pass_index == 4
+        assert obj.data.updated is True
+        assert len(obj.data.verts_data) == 26 * 16
+        assert len(obj.data.faces_data) == 25 * 15
+        assert mat.name == "Mat_MacroPetal_VeinedGouache"
+        node_types = {n.ntype for n in mat.node_tree._nodes}
+        assert {"ShaderNodeTexWave", "ShaderNodeValToRGB", "ShaderNodeBsdfTranslucent", "ShaderNodeEmission", "ShaderNodeMixShader"}.issubset(node_types)
+        assert obj in linked
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
 
 
 

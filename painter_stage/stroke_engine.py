@@ -2786,6 +2786,127 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
     return p_root, p_tip, bright_wave
 
 
+def _paint_macro_white_petal_procedural(
+    canvas: np.ndarray,
+    fx: float,
+    fy: float,
+    L_mp: float,
+    W_mp: float,
+    th_m: float,
+    brushes: dict,
+    s: float,
+    b_state: int = 0,
+) -> None:
+    """Round 9: Authentic hand-painted gouache macro white wildflower petal on `05-05b`.
+
+    Features:
+      - Curved, radiating warm-cream / pale-ochre / cool-periwinkle-indigo botanical petal veins
+        following the petal's natural organic arc from base to tip.
+      - Translucent gouache thickness gradients (warm pale-ochre base & raised mid-rib, pearlescent
+        ivory body, cool periwinkle upper concave cup, subtle cool moonlit-indigo underside shading).
+      - Soft tooth-modulated dry-brush edge feathering integrating the petal silhouette organically
+        with the midnight ultramarine sky (strictly palette-safe, deterministic, on-2s locked).
+    """
+    H, W, _ = canvas.shape
+    flat_brushes = brushes["flat"]
+    sweep_brushes = brushes["sweep"]
+    flat_vals = brushes.get("flat_val", None)
+    sweep_vals = brushes.get("sweep_val", None)
+
+    ca_m, sa_m = math.cos(th_m), math.sin(th_m)
+    pbox = int(math.ceil(L_mp * 1.45)) + int(round(12 * s))
+    px0 = max(0, int(math.floor(fx)) - pbox)
+    px1 = min(W, int(math.ceil(fx)) + pbox)
+    py0 = max(0, int(math.floor(fy)) - pbox)
+    py1 = min(H, int(math.ceil(fy)) + pbox)
+    if px1 <= px0 or py1 <= py0:
+        return
+
+    pyy, pxx = np.mgrid[py0:py1, px0:px1].astype(np.float32)
+    dxp = pxx - fx
+    dyp = pyy - fy
+    u_r = (dxp * ca_m + dyp * sa_m) / L_mp
+    v_r = (-dxp * sa_m + dyp * ca_m) / W_mp
+    # Graceful slender cupped wildflower petal arch (soft natural tapered/rounded outer tip)
+    v_c = v_r - (0.34 * (u_r * u_r - 0.34) + 0.06 * u_r)
+    u01 = (u_r + 1.0) * 0.5
+    u_s = np.clip(u01, 0.0, 1.0)
+    asym = 1.0 + 0.14 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)
+    hw_p = (np.maximum(u_s, 0.0) ** 0.66) * (np.maximum(1.0 - u_s, 0.0) ** 0.46) * 2.42 * asym
+    paper_pt = get_paper_texture(H, W, state=b_state)[py0:py1, px0:px1]
+    in_p = (u01 > 0.0) & (u01 < 1.0)
+    # Soft tooth-modulated dry-brush edge feathering (dissolves crisp digital cutout edge)
+    sdf_p = (np.abs(v_c) - hw_p) * W_mp + paper_pt * (2.2 * s)
+    a_p = np.where(in_p, np.clip((1.15 * s - sdf_p) / (2.85 * s), 0.0, 1.0), 0.0).astype(np.float32)
+    a_p *= np.clip(u01 / 0.032, 0.0, 1.0) * np.clip((1.0 - u01) / 0.036, 0.0, 1.0)
+
+    # Palette-safe botanical gouache pigments (zero pure white/black, zero pink/magenta or cyan/teal!)
+    p_lit   = np.array([0.930, 0.906, 0.818], dtype=np.float32)  # warm luminous cream
+    p_ochre = np.array([0.858, 0.790, 0.625], dtype=np.float32)  # warm pale-ochre botanical base & primary vein
+    p_mid   = np.array([0.842, 0.854, 0.886], dtype=np.float32)  # cool pearlescent ivory body
+    p_cup   = np.array([0.652, 0.714, 0.854], dtype=np.float32)  # cool periwinkle-indigo vein & cup shadow
+    p_under = np.array([0.455, 0.532, 0.745], dtype=np.float32)  # cool moonlit-indigo underside rim
+
+    # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper cup, +1 = lower curved edge)
+    v_n = np.clip(v_c / np.maximum(hw_p, 0.12), -1.2, 1.2)
+    # Translucent gouache thickness gradient & velvety moonlit-indigo underside lip
+    mid_ridge = np.exp(-(((v_n - 0.14) / 0.56) ** 2)) * (0.48 + 0.52 * np.maximum(np.sin(math.pi * u_s), 0.0) ** 0.75)
+    upper_cup = np.clip((-v_n - 0.14) / 0.80, 0.0, 1.0) ** 1.20
+    lower_under = np.clip((v_n - 0.58) / 0.42, 0.0, 1.0) ** 1.45 * (0.65 + 0.35 * u_s)
+    bt = (np.clip(1.0 - u_s / 0.34, 0.0, 1.0) ** 1.55 * 0.34)[..., None]
+
+    pet_buf = (p_mid * (1.0 - 0.54 * mid_ridge[..., None]) + p_lit * (0.54 * mid_ridge[..., None])).astype(np.float32)
+    pet_buf = (pet_buf * (1.0 - bt) + p_ochre * bt).astype(np.float32)
+    pet_buf = (pet_buf * (1.0 - (0.44 * upper_cup)[..., None]) + p_cup * (0.44 * upper_cup)[..., None]).astype(np.float32)
+    pet_buf = (pet_buf * (1.0 - (0.46 * lower_under)[..., None]) + p_under * (0.46 * lower_under)[..., None]).astype(np.float32)
+
+    # Delicate organic curved radiating botanical petal veins modulated by cold-press paper tooth
+    fan_coord = v_n / (0.40 + 0.72 * (u_s ** 0.68))
+    org_w = 0.28 * np.sin(u_s * 4.8 + v_n * 2.6) + 0.16 * np.cos(u_s * 8.4 - v_n * 3.8)
+    vw1 = np.cos(fan_coord * math.pi * 4.4 + org_w)
+    vw2 = np.cos(fan_coord * math.pi * 8.2 - org_w * 1.15)
+    vein_p = np.clip((vw1 - 0.56) / 0.44, 0.0, 1.0) ** 1.85
+    vein_f = np.clip((vw2 - 0.62) / 0.38, 0.0, 1.0) ** 1.75
+    t_mod = np.clip(0.70 + 0.42 * paper_pt, 0.32, 1.22)
+    v_env = np.clip(u_s / 0.12, 0.0, 1.0) * np.clip((1.0 - u_s) / 0.10, 0.0, 1.0)
+    w_warm = np.clip(vein_p * v_env * t_mod * 0.20, 0.0, 0.24)[..., None]
+    w_cool = np.clip(vein_f * v_env * t_mod * 0.17, 0.0, 0.21)[..., None]
+    vein_warm = p_ochre * (0.52 - 0.22 * u_s[..., None]) + p_lit * (0.48 + 0.22 * u_s[..., None])
+    pet_buf = pet_buf * (1.0 - w_warm) + vein_warm * w_warm
+    pet_buf = pet_buf * (1.0 - w_cool) + p_cup * w_cool
+
+    # Overlay 11 directional dry-brush gouache vein & thickness strokes following the petal curvature!
+    def _pt_local(u_loc, v_loc):
+        vx_l = u_loc * L_mp
+        vy_l = (v_loc + 0.34 * (u_loc * u_loc - 0.34) + 0.06 * u_loc) * W_mp
+        return (fx - px0) + vx_l * ca_m - vy_l * sa_m, (fy - py0) + vx_l * sa_m + vy_l * ca_m
+
+    for si_p, (ua, va, ub, vb, sg_m, hw_m, col_s, alp_s, use_fl_p) in enumerate([
+        (-0.92,  0.14,  0.86,  0.28,  14.0, 22.0, p_lit,   0.68, True),
+        (-0.86, -0.24,  0.88, -0.22,  12.0, 20.0, p_cup,   0.64, True),
+        (-0.80,  0.00,  0.90,  0.04,  10.0, 15.0, p_ochre, 0.56, True),
+        (-0.62,  0.34,  0.82,  0.48,  10.0, 10.0, p_lit,   0.72, False),
+        (-0.58, -0.34,  0.80, -0.38,   9.0,  9.5, p_cup,   0.60, False),
+        (-0.92, -0.04, -0.18,  0.06,   5.0, 14.0, p_ochre, 0.58, False),
+        (-0.46,  0.10,  0.82,  0.18,   8.0,  7.5, p_ochre, 0.52, False),
+        (-0.74,  0.22,  0.78,  0.42,  11.0,  8.5, p_cup,   0.50, False),
+        (-0.66,  0.48,  0.76,  0.64,  10.0, 11.0, p_under, 0.58, False),
+        (-0.70, -0.12,  0.84, -0.08,   9.0,  7.0, p_mid,   0.52, False),
+        (-0.32, -0.44,  0.72, -0.52,   8.0,  8.0, p_under, 0.44, False),
+    ]):
+        sx0_p, sy0_p = _pt_local(ua, va)
+        sx1_p, sy1_p = _pt_local(ub, vb)
+        b_idx = (si_p + b_state) % len(flat_brushes)
+        bt_p = flat_brushes[b_idx] if use_fl_p else sweep_brushes[b_idx]
+        vt_p = (flat_vals[b_idx] if flat_vals is not None else None) if use_fl_p else (sweep_vals[b_idx] if sweep_vals is not None else None)
+        draw_curved_stroke(pet_buf, sx0_p, sy0_p, sx1_p, sy1_p, sg_m * s, hw_m * s, bt_p, col_s, None, alp_s,
+                           val_mod_tex=vt_p, val_strength=0.075)
+
+    pet_buf = np.clip(pet_buf * (1.0 + 0.058 * paper_pt[..., None]), 0.06, 0.945)
+    dst_p = canvas[py0:py1, px0:px1]
+    dst_p[:] = dst_p * (1.0 - a_p[..., None]) + pet_buf * a_p[..., None]
+
+
 def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                            frame_idx=40, prev_cam=None, prev2_cam=None,
                            override_info=None, out_png=None,
@@ -4307,72 +4428,12 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                                val_tex=v_t, val_strength=(0.40 if is_mac else 0.34))
             else:
                 if is_mac and info.get("special_mode") == "f5_petal_macro":
-                    # Round S9b: Authentic hand-painted gouache macro white wildflower petal on 05-05b!
-                    # Built with real house flat/sweep gouache strokes + real cold-press paper texture (ZERO stem stub, ZERO plaid grid!)
+                    # Round 9: Sculpted botanical gouache macro white wildflower petal on 05-05b
                     L_mp = 0.255 * H  # ~184*s px half-length -> graceful delicate floating wildflower petal
                     W_mp = L_mp * 0.38
-                    th_m = fl["rot_rad"]
-                    ca_m, sa_m = math.cos(th_m), math.sin(th_m)
-                    pbox = int(math.ceil(L_mp * 1.45)) + int(round(10 * s))
-                    px0 = max(0, int(math.floor(fx)) - pbox)
-                    px1 = min(W, int(math.ceil(fx)) + pbox)
-                    py0 = max(0, int(math.floor(fy)) - pbox)
-                    py1 = min(H, int(math.ceil(fy)) + pbox)
-                    if px1 > px0 and py1 > py0:
-                        ph_b, pw_b = py1 - py0, px1 - px0
-                        pyy, pxx = np.mgrid[py0:py1, px0:px1].astype(np.float32)
-                        dxp = pxx - fx
-                        dyp = pyy - fy
-                        u_r = (dxp * ca_m + dyp * sa_m) / L_mp
-                        v_r = (-dxp * sa_m + dyp * ca_m) / W_mp
-                        # Graceful slender cupped wildflower petal arch (soft natural tapered/rounded outer tip, zero notch bite!)
-                        v_c = v_r - (0.34 * (u_r * u_r - 0.34) + 0.06 * u_r)
-                        u01 = (u_r + 1.0) * 0.5
-                        u_s = np.clip(u01, 0.0, 1.0)
-                        asym = 1.0 + 0.14 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)
-                        hw_p = (np.maximum(u_s, 0.0) ** 0.66) * (np.maximum(1.0 - u_s, 0.0) ** 0.46) * 2.42 * asym
-                        paper_pt = get_paper_texture(H, W, state=b_state)[py0:py1, px0:px1]
-                        in_p = (u01 > 0.0) & (u01 < 1.0)
-                        sdf_p = (np.abs(v_c) - hw_p) * W_mp + paper_pt * (1.4 * s)
-                        a_p = np.where(in_p, np.clip((0.9 * s - sdf_p) / (2.1 * s), 0.0, 1.0), 0.0).astype(np.float32)
-                        a_p *= np.clip(u01 / 0.025, 0.0, 1.0) * np.clip((1.0 - u01) / 0.028, 0.0, 1.0)
-
-                        # Paint interior with genuine layered gouache brushwork (house flat & sweep brushes!)
-                        p_lit  = np.array([0.946, 0.932, 0.892], dtype=np.float32)
-                        p_mid  = np.array([0.875, 0.878, 0.896], dtype=np.float32)
-                        p_cup  = np.array([0.705, 0.750, 0.862], dtype=np.float32)
-                        p_base = np.array([0.885, 0.848, 0.742], dtype=np.float32)
-                        cg = np.clip(0.50 + 0.54 * v_c - 0.12 * u_r, 0.0, 1.0)[..., None]
-                        bt = (np.clip(1.0 - u01 / 0.26, 0.0, 1.0) ** 1.6 * 0.34)[..., None]
-                        pet_buf = (p_cup * (1.0 - cg) + p_lit * cg).astype(np.float32)
-                        pet_buf = (pet_buf * (1.0 - bt) + p_base * bt).astype(np.float32)
-
-                        # Overlay 7 real directional dry-brush gouache strokes following the petal curvature!
-                        def _pt_local(u_loc, v_loc):
-                            vx_l = u_loc * L_mp
-                            vy_l = (v_loc + 0.34 * (u_loc * u_loc - 0.34) + 0.06 * u_loc) * W_mp
-                            return (fx - px0) + vx_l * ca_m - vy_l * sa_m, (fy - py0) + vx_l * sa_m + vy_l * ca_m
-
-                        for si_p, (ua, va, ub, vb, sg_m, hw_m, col_s, alp_s, use_fl_p) in enumerate([
-                            (-0.92,  0.18,  0.86,  0.32,  14.0, 24.0, p_lit,  0.72, True),
-                            (-0.85, -0.26,  0.88, -0.22,  12.0, 22.0, p_cup,  0.66, True),
-                            (-0.78,  0.00,  0.90,  0.04,  10.0, 18.0, p_mid,  0.54, True),
-                            (-0.62,  0.34,  0.82,  0.46,  10.0, 11.0, p_lit,  0.78, False),
-                            (-0.55, -0.34,  0.78, -0.36,   9.0, 10.0, p_cup,  0.62, False),
-                            (-0.92, -0.05, -0.20,  0.05,   5.0, 14.0, p_base, 0.50, False),
-                            (-0.40,  0.10,  0.75,  0.16,   8.0,  7.5, p_lit,  0.64, False),
-                        ]):
-                            sx0_p, sy0_p = _pt_local(ua, va)
-                            sx1_p, sy1_p = _pt_local(ub, vb)
-                            b_idx = (si_p + b_state) % len(flat_brushes)
-                            bt_p = flat_brushes[b_idx] if use_fl_p else sweep_brushes[b_idx]
-                            vt_p = (flat_vals[b_idx] if flat_vals is not None else None) if use_fl_p else (sweep_vals[b_idx] if sweep_vals is not None else None)
-                            draw_curved_stroke(pet_buf, sx0_p, sy0_p, sx1_p, sy1_p, sg_m * s, hw_m * s, bt_p, col_s, None, alp_s,
-                                               val_mod_tex=vt_p, val_strength=0.075)
-
-                        pet_buf = np.clip(pet_buf * (1.0 + 0.055 * paper_pt[..., None]), 0.06, 0.95)
-                        dst_p = canvas[py0:py1, px0:px1]
-                        dst_p[:] = dst_p * (1.0 - a_p[..., None]) + pet_buf * a_p[..., None]
+                    _paint_macro_white_petal_procedural(
+                        canvas, fx, fy, L_mp, W_mp, fl["rot_rad"], brushes, s, b_state=b_state
+                    )
                     continue
 
                 v_t = pet_vars[bi] if pet_vars is not None else None
