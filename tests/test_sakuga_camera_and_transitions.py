@@ -465,3 +465,224 @@ def test_compositor_cut_aware_sakuga_routing_and_transition_wrapper():
     )
     assert out_u8.shape == img_a.shape
     assert info["palette_audit"]["ok"]
+
+
+# ---------------------------------------------------------------------------
+# 6. Round 2: Broad-Brush Gouache Hero Shots, Shared-Terrain 3D Grass & Asymmetrical Transitions
+# ---------------------------------------------------------------------------
+
+def test_round2_3d_shared_terrain_per_shot_grass_and_hand_material_mock_bpy():
+    """Verify Round 2 shared-terrain per-shot 3D grass generators & builders (05-03a, 05-03b, 05-04a)
+    and 05-04b backlit hand gouache material anchor strictly on terrain_height with 0 forbidden colors.
+    """
+    import terrain_math as tm
+
+    # 1) Pure-NumPy terrain_math generators for 05-03a foreground overlap & 05-04a tufted hollow
+    g3a_a = tm.compute_05_03a_foreground_overlap_grass(n_blades=24, frame_idx=132)
+    g3a_b = tm.compute_05_03a_foreground_overlap_grass(n_blades=24, frame_idx=133)
+    assert g3a_a["shot_id"] == "05-03a"
+    assert g3a_a["num_blades"] == 24
+    # Roots physically anchored to shared macro terrain_height (within 0.02m)
+    assert float(np.max(np.abs(g3a_a["root_z"] - g3a_a["terrain_z"]))) < 0.025
+    # 8fps on-3s lock (frame 132 & 133 share identical hold_step & vertices)
+    assert g3a_a["hold_step"] == g3a_b["hold_step"]
+    assert np.allclose(g3a_a["verts"], g3a_b["verts"])
+    for pname, col in g3a_a["pigments"].items():
+        assert pal.check_forbidden_colors(col.reshape(1, 1, 3))["ok"], f"Forbidden color in 05-03a {pname}"
+
+    g4a_a = tm.compute_05_04a_tufted_hollow_grass(n_tufts=32, frame_idx=180)
+    g4a_b = tm.compute_05_04a_tufted_hollow_grass(n_tufts=32, frame_idx=181)
+    assert g4a_a["shot_id"] == "05-04a"
+    assert g4a_a["num_tufts"] == 32
+    assert float(np.max(np.abs(g4a_a["root_z"] - g4a_a["terrain_z"]))) < 0.025
+    # Alternates inward-biting and outward-spiking tufts to break up oval edge
+    assert int(g4a_a["inward_tuft_mask"].sum()) > 8
+    assert int((~g4a_a["inward_tuft_mask"]).sum()) > 8
+    # On-2s lock
+    assert g4a_a["hold_step"] == g4a_b["hold_step"]
+    assert np.allclose(g4a_a["verts"], g4a_b["verts"])
+    for pname, col in g4a_a["pigments"].items():
+        assert pal.check_forbidden_colors(col.reshape(1, 1, 3))["ok"], f"Forbidden color in 05-04a {pname}"
+
+    # 2) Mock-bpy verification of build_world & blockout_characters Round 2 builders
+    class _FakeSocket:
+        def __init__(self, name=""):
+            self.name = name
+            self.default_value = None
+
+    class _FakeNode:
+        def __init__(self, ntype):
+            self.type = ntype
+            self.inputs = {
+                "Blend": _FakeSocket("Blend"),
+                "Color": _FakeSocket("Color"),
+                "Strength": _FakeSocket("Strength"),
+                "Fac": _FakeSocket("Fac"),
+                "Surface": _FakeSocket("Surface"),
+                1: _FakeSocket("1"),
+                2: _FakeSocket("2"),
+            }
+            self.outputs = {
+                "Facing": _FakeSocket("Facing"),
+                "Fresnel": _FakeSocket("Fresnel"),
+                "Emission": _FakeSocket("Emission"),
+                "BSDF": _FakeSocket("BSDF"),
+                "Shader": _FakeSocket("Shader"),
+            }
+
+    class _FakeNodeTree:
+        def __init__(self):
+            self.nodes_list = []
+            self.links_list = []
+
+            class _Nodes:
+                def clear(_s):
+                    self.nodes_list.clear()
+
+                def new(_s, ntype):
+                    n = _FakeNode(ntype)
+                    self.nodes_list.append(n)
+                    return n
+
+            class _Links:
+                def new(_s, a, b):
+                    self.links_list.append((a, b))
+
+            self.nodes = _Nodes()
+            self.links = _Links()
+
+    class _FakeMat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _FakeNodeTree()
+
+    class _FakeMesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+
+        def from_pydata(self, v, e, f):
+            self.verts, self.edges, self.faces = v, e, f
+
+        def update(self):
+            pass
+
+    class _FakeObj:
+        def __init__(self, name, data):
+            self.name = name
+            self.data = data
+            self.pass_index = 0
+
+    class _FakeColl:
+        def __init__(self):
+            self.linked = []
+
+        def link(self, obj):
+            self.linked.append(obj)
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=lambda name: _FakeMesh(name)),
+        objects=types.SimpleNamespace(new=lambda name, mesh: _FakeObj(name, mesh)),
+        materials=types.SimpleNamespace(new=lambda name: _FakeMat(name)),
+    )
+    fake_coll = _FakeColl()
+    fake_bpy.context = types.SimpleNamespace(collection=types.SimpleNamespace(objects=fake_coll))
+
+    fake_bmesh = types.ModuleType("bmesh")
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda *a, **k: a
+    fake_mathutils.Euler = lambda *a, **k: a
+    fake_mathutils.Matrix = types.SimpleNamespace(Translation=lambda *a: a)
+
+    old_mods = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils")}
+    sys.modules["bpy"] = fake_bpy
+    sys.modules["bmesh"] = fake_bmesh
+    sys.modules["mathutils"] = fake_mathutils
+    try:
+        import importlib
+        import build_world as bw
+        importlib.reload(bw)
+        sky1 = pal.get_sky(1)
+        r3a = bw.build_05_03a_foreground_overlap_grass(sky1, n_blades=20, frame_idx=132)
+        r3b = bw.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=156)
+        r4a = bw.build_05_04a_tufted_hollow_grass(sky1, n_tufts=24, frame_idx=180)
+        assert r3a["num_blades"] == 20 and r3a["object"].pass_index == 2
+        assert r3b["num_tufts"] == 18 and float(np.max(np.abs(r3b["root_z"] - r3b["terrain_z"]))) < 0.025
+        assert r4a["num_tufts"] == 24 and r4a["object"].pass_index == 2
+
+        import blockout_characters as bc
+        importlib.reload(bc)
+        h_mat, h_pigs = bc.make_05_04b_backlit_hand_gouache_material()
+        assert h_mat.name == "Mat_05_04b_Hand_Gouache_Rim"
+        for pname, col in h_pigs.items():
+            assert pal.check_forbidden_colors(col.reshape(1, 1, 3))["ok"], f"Forbidden color in 05-04b hand {pname}"
+    finally:
+        for k, v in old_mods.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round2_asymmetrical_transitions_not_bullseye():
+    """Verify ink_burst_silhouette_match & nocturnal_petal_gouache_burst use asymmetrical hand-drawn
+    sweeping S-ribbons & jagged strokes (not symmetrical concentric bullseyes) with 0 forbidden colors.
+    """
+    img_a, img_b = _make_synthetic_shot_pair(180, 320)
+    for style in ("ink_burst_silhouette_match", "nocturnal_petal_gouache_burst"):
+        fr_u8, info = sk_trans.render_abstract_transition_frame(
+            img_a, img_b, progress=0.50, style=style, seed=202605,
+        )
+        assert info["palette_audit"]["ok"], f"Forbidden color in {style}: {info['palette_audit']}"
+        fr = fr_u8.astype(np.float32) / 255.0
+        # Genuine left-right and top-bottom asymmetry (a concentric bullseye would be nearly symmetric!)
+        lr_asym = float(np.abs(fr - fr[:, ::-1, :]).mean())
+        tb_asym = float(np.abs(fr - fr[::-1, :, :]).mean())
+        assert lr_asym > 0.045, f"Expected asymmetrical L/R composition in {style}, got {lr_asym:.4f}"
+        assert tb_asym > 0.045, f"Expected asymmetrical T/B composition in {style}, got {tb_asym:.4f}"
+
+
+def test_round2_05_04b_clean_peach_hand_and_golden_rim_palette_safe():
+    """Verify 05-04b backlit hand sculpting cleans muddy cross-hatching into warm peach/ochre skin
+    planes with a crisp golden-cream backlit rim and 0 forbidden colors.
+    """
+    H, W = 216, 384
+    y = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :]
+    # Synthetic 05-04b sky + cloud plume + foreground grass + raised hand with artificial hatched noise
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[..., 0] = 0.48 + 0.16 * y
+    img[..., 1] = 0.64 + 0.12 * y
+    img[..., 2] = 0.86 - 0.04 * y
+    # Diagonal cloud plume
+    plume = (np.abs((x - 0.42) + 0.25 * (y - 0.40)) < 0.12) & (y < 0.72)
+    img[plume] = np.array([0.89, 0.88, 0.85], dtype=np.float32)
+    # Framing grass at lower corners
+    grass = (y > 0.76) & ((x < 0.30) | (x > 0.70))
+    img[grass] = np.array([0.34, 0.44, 0.20], dtype=np.float32)
+    # Hand in lower-center with artificial muddy cross-hatching stripes
+    hand = (y > 0.56) & (y < 0.92) & (np.abs(x - 0.50) < 0.11)
+    hatch = np.broadcast_to(0.06 * np.sin(y * H * 1.8), (H, W))
+    img[hand, 0] = np.clip(0.76 + hatch, 0.1, 0.92)[hand]
+    img[hand, 1] = np.clip(0.58 + hatch, 0.1, 0.92)[hand]
+    img[hand, 2] = np.clip(0.46 + hatch, 0.1, 0.92)[hand]
+    img = ppost.enforce_palette_safety(img)
+
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+    out_c, out_h = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        img.copy(), h_buf.copy(), img, tooth, brushes, strength=0.82, frame_idx=284,
+    )
+    assert pal.check_forbidden_colors(out_c)["ok"]
+    # Hand interior heightfield relief dampened to remove muddy hatched ridges
+    assert float(out_h[hand].mean()) < float(h_buf[hand].mean()) * 0.55
+    # Hand interior high-frequency horizontal hatch variance reduced compared to noisy input
+    hand_roi_in = img[int(0.62 * H):int(0.86 * H), int(0.44 * W):int(0.56 * W), 0]
+    hand_roi_out = out_c[int(0.62 * H):int(0.86 * H), int(0.44 * W):int(0.56 * W), 0]
+    hf_in = float(np.abs(np.diff(hand_roi_in, axis=0)).mean())
+    hf_out = float(np.abs(np.diff(hand_roi_out, axis=0)).mean())
+    assert hf_out < hf_in * 0.55, f"Expected cleaner gouache hand planes (hf_out={hf_out:.4f} vs hf_in={hf_in:.4f})"
+

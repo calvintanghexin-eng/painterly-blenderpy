@@ -226,11 +226,14 @@ def render_abstract_transition_frame(
             canvas = canvas * (1.0 - m_sil) + sil_plane * m_sil
     elif style == "nocturnal_petal_gouache_burst":
         if climax_env > 0.12:
+            # Asymmetrical diagonal twilight-to-midnight gouache wash plane (no concentric bullseye!)
             yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-            rr = np.sqrt(((xx - cx) / (0.55 * W)) ** 2 + ((yy - cy) / (0.55 * H)) ** 2)
-            rad_bg = np.clip(rr, 0.0, 1.0)[..., None]
-            night_plane = P["mid_plane"][None, None, :] * (1.0 - rad_bg) + P["neg_plane"][None, None, :] * rad_bg
-            m_np = 0.68 * climax_env
+            u_n = xx / float(W)
+            v_n = yy / float(H)
+            s_wave = 0.62 * u_n - 0.58 * v_n + 0.16 * np.sin(v_n * 4.5 + p * 3.0) + (p - 0.45) * 0.85
+            plane_w = np.clip((s_wave + 0.15) / 0.55, 0.0, 1.0)[..., None]
+            night_plane = P["neg_plane"][None, None, :] * (1.0 - plane_w) + P["mid_plane"][None, None, :] * plane_w
+            m_np = 0.64 * climax_env
             canvas = canvas * (1.0 - m_np) + night_plane * m_np
     elif climax_env > 0.14:
         # Expressive diagonal gouache color-plane split for ribbon_whip_morph & arc_ribbon_gouache_plane
@@ -274,22 +277,54 @@ def render_abstract_transition_frame(
                     x_base + 0.7 * curve_x, y_shift - 0.5 * span_y,
                     curve_x * 0.45, hw_r * 0.88, flat_b[ri % len(flat_b)], col_r0, col_r1, alp_r, capillary_rim=0.0,
                 )
-            else:
-                # Circular / radial sweeping ribbons encircling the burst center
-                th0 = (ri / float(n_ribbons)) * 2.0 * math.pi - 2.6 * p
-                arc_span = math.radians(52.0 + 44.0 * ribbon_env)
-                rad = (0.14 + 0.44 * (ri % 5) / 4.0) * W * (0.85 + 0.25 * p)
-                x0 = cx + rad * math.cos(th0)
-                y0 = cy + rad * math.sin(th0)
-                x1 = cx + rad * math.cos(th0 + arc_span)
-                y1 = cy + rad * math.sin(th0 + arc_span)
+            elif style == "ink_burst_silhouette_match":
+                # Asymmetrical sweeping S-curve gouache ribbons accelerating out of 05-02's rolling sky
+                # (upper-right -> diagonal sweep -> lower-left hillside contour; ZERO concentric bullseyes!)
+                lane_u = float(rng_const.uniform(-0.12, 1.12))
+                adv = (p - 0.32) * 1.18
+                x0 = (1.14 - 0.48 * lane_u - 0.65 * adv + float(rng_const.uniform(-0.14, 0.14))) * W
+                y0 = (0.06 + 0.72 * y_frac + 0.18 * adv + float(rng_const.uniform(-0.08, 0.08))) * H
+                xm = x0 - float(rng_const.uniform(0.24, 0.42)) * W
+                ym = y0 + float(rng_const.uniform(0.06, 0.24)) * H * (1.0 if ri % 3 != 0 else -0.55)
+                x1 = xm - float(rng_const.uniform(0.22, 0.40)) * W
+                y1 = ym + float(rng_const.uniform(-0.14, 0.18)) * H
+                sag1 = float(rng_const.uniform(0.08, 0.19)) * H * (1.0 if ri % 2 == 0 else -1.0)
+                sag2 = -sag1 * float(rng_const.uniform(0.65, 1.15))
+                b_tex_r = broad_b[ri % len(broad_b)] if (ri % 3 != 2) else flat_b[ri % len(flat_b)]
                 draw_curved_stroke(
-                    canvas, x0, y0, x1, y1, -0.22 * rad, hw_r * 0.82,
-                    broad_b[ri % len(broad_b)], col_r0, col_r1, alp_r * 0.90, capillary_rim=0.0,
+                    canvas, x0, y0, xm, ym, sag1, hw_r * 0.88,
+                    b_tex_r, col_r0, col_r1, alp_r * 0.90, capillary_rim=0.0,
+                )
+                draw_curved_stroke(
+                    canvas, xm, ym, x1, y1, sag2, hw_r * 0.62,
+                    b_tex_r, col_r1, P["accent_hi"], alp_r * 0.84, capillary_rim=0.0,
+                )
+            else:
+                # nocturnal_petal_gouache_burst: Asymmetrical surging S-curve twilight-amber & cobalt ribbons
+                # sweeping diagonally upward from lower-left grass into open white-night sky!
+                adv = (p - 0.28) * 1.24
+                x0 = (-0.10 + 0.58 * y_frac + 0.55 * adv + float(rng_const.uniform(-0.12, 0.12))) * W
+                y0 = (1.06 - 0.46 * y_frac - 0.58 * adv + float(rng_const.uniform(-0.10, 0.10))) * H
+                xm = x0 + float(rng_const.uniform(0.20, 0.36)) * W
+                ym = y0 - float(rng_const.uniform(0.18, 0.34)) * H
+                x1 = xm + float(rng_const.uniform(0.18, 0.36)) * W
+                y1 = ym - float(rng_const.uniform(0.10, 0.28)) * H
+                sag1 = float(rng_const.uniform(-0.18, -0.07)) * H * (1.0 if ri % 3 != 0 else -0.75)
+                sag2 = -sag1 * float(rng_const.uniform(0.70, 1.20))
+                col_n0 = P["ribbon_b"] if (ri % 4 == 0) else (P["ribbon_a"] if ri % 2 == 0 else P["mid_plane"])
+                col_n1 = P["accent_hi"] if (ri % 4 == 0) else P["neg_plane"]
+                b_tex_n = broad_b[ri % len(broad_b)] if (ri % 2 == 0) else sweep_b[ri % len(sweep_b)]
+                draw_curved_stroke(
+                    canvas, x0, y0, xm, ym, sag1, hw_r * 0.80,
+                    b_tex_n, col_n0, col_n1, alp_r * 0.88, capillary_rim=0.0,
+                )
+                draw_curved_stroke(
+                    canvas, xm, ym, x1, y1, sag2, hw_r * 0.54,
+                    b_tex_n, col_n1, P["ribbon_a"], alp_r * 0.82, capillary_rim=0.0,
                 )
 
     # -------------------------------------------------------------------------
-    # STAGE 2: Sharp Jagged Hand-Drawn Tear / Arc Strokes & Radial Gouache Burst Climax
+    # STAGE 2: Sharp Jagged Hand-Drawn Tear / Lightning Strokes & Asymmetrical Burst Climax
     # -------------------------------------------------------------------------
     if climax_env > 0.08:
         n_tears = int(round(12 + 16 * climax_env))
@@ -298,18 +333,33 @@ def render_abstract_transition_frame(
             col_t0 = P["accent_hi"] if (ti % 3 != 0) else P["neg_plane"]
             col_t1 = P["ribbon_b"] if (ti % 2 == 0) else P["ribbon_a"]
             alp_t = float(np.clip(0.88 * climax_env, 0.10, 0.95))
-            hw_t = float(rng.uniform(3.8, 12.5)) * s
+            hw_t = float(rng.uniform(3.4, 11.5)) * s
 
-            if style in ("ink_burst_silhouette_match", "nocturnal_petal_gouache_burst"):
-                # Explosive radial gouache ink-burst spokes shooting outward from focal center!
-                ang = (ti / float(n_tears)) * 2.0 * math.pi + float(rng.uniform(-0.14, 0.14)) + p * 0.9
-                r_in = float(rng.uniform(0.03, 0.14)) * H
-                r_out = float(rng.uniform(0.36, 0.72)) * W * (0.65 + 0.45 * climax_env)
-                x0 = cx + r_in * math.cos(ang)
-                y0 = cy + r_in * math.sin(ang)
-                x1 = cx + r_out * math.cos(ang + 0.12 * climax_env)
-                y1 = cy + r_out * math.sin(ang + 0.12 * climax_env)
-                _draw_jagged_tear_stroke(canvas, x0, y0, x1, y1, hw_t, b_tex, col_t0, col_t1, alp_t, rng, n_segs=3, jag_amp=0.065)
+            if style == "ink_burst_silhouette_match":
+                # Asymmetrical jagged angular tear/lightning slashes erupting from off-center upper-right
+                # momentum crest and tearing diagonally across the frame (ZERO geometric bullseye spokes!)
+                ox_t = (0.76 + float(rng.uniform(-0.24, 0.16)) - 0.38 * p) * W
+                oy_t = (0.26 + float(rng.uniform(-0.18, 0.36)) + 0.22 * p) * H
+                # Dominant diagonal slash vector (-148 deg +/- organic fan) + occasional counter-whip crack
+                ang = math.radians(152.0 + float(rng.uniform(-34.0, 26.0)) if (ti % 5 != 0) else float(rng.uniform(-32.0, 18.0)))
+                span = float(rng.uniform(0.28, 0.68)) * W * (0.68 + 0.42 * climax_env)
+                x0 = ox_t - 0.12 * span * math.cos(ang)
+                y0 = oy_t - 0.12 * span * math.sin(ang)
+                x1 = ox_t + 0.88 * span * math.cos(ang)
+                y1 = oy_t + 0.88 * span * math.sin(ang)
+                _draw_jagged_tear_stroke(canvas, x0, y0, x1, y1, hw_t, b_tex, col_t0, col_t1, alp_t, rng, n_segs=4, jag_amp=0.105)
+            elif style == "nocturnal_petal_gouache_burst":
+                # Asymmetrical surging upward-right lightning/tear strokes bursting from lower-left twilight
+                # gust into the open midnight sky (ZERO concentric spokes!)
+                ox_t = (0.20 + float(rng.uniform(-0.14, 0.34)) + 0.42 * p) * W
+                oy_t = (0.82 + float(rng.uniform(-0.28, 0.14)) - 0.42 * p) * H
+                ang = math.radians(-38.0 + float(rng.uniform(-28.0, 24.0)) if (ti % 5 != 0) else float(rng.uniform(-125.0, -70.0)))
+                span = float(rng.uniform(0.26, 0.64)) * W * (0.66 + 0.44 * climax_env)
+                x0 = ox_t - 0.10 * span * math.cos(ang)
+                y0 = oy_t - 0.10 * span * math.sin(ang)
+                x1 = ox_t + 0.90 * span * math.cos(ang)
+                y1 = oy_t + 0.90 * span * math.sin(ang)
+                _draw_jagged_tear_stroke(canvas, x0, y0, x1, y1, hw_t * 0.92, b_tex, col_t0, col_t1, alp_t, rng, n_segs=4, jag_amp=0.115)
             else:
                 # Sharp diagonal/curved hand-drawn tear & whip-arc strokes slashing across the plane!
                 ang = math.radians(float(rng.uniform(-38.0, 18.0)) - 25.0 * p)
@@ -327,16 +377,36 @@ def render_abstract_transition_frame(
     # -------------------------------------------------------------------------
     if fleck_env > 0.04:
         n_flecks = int(round(36 + 54 * fleck_env))
-        # As p -> 1.0, flecks scatter outward and shrink smoothly so img_b emerges cleanly
+        # As p -> 1.0, flecks scatter smoothly along organic motion vectors so img_b emerges cleanly
         scatter = float(np.clip((p - 0.42) / 0.58, 0.0, 1.0))
         for fi in range(n_flecks):
-            th_base = float(rng_const.uniform(0.0, 2.0 * math.pi))
-            r_base = float(rng_const.uniform(0.06, 0.64)) * W
-            swirl_dir = -1.0 if style == "ribbon_whip_morph" else 1.0
-            th = th_base + swirl_dir * (1.45 * scatter + 0.35 * math.sin(fi * 0.7))
-            rad = r_base * (0.45 + 0.82 * scatter)
-            fx = cx + rad * math.cos(th)
-            fy = cy + rad * math.sin(th) * (0.68 if style == "ribbon_whip_morph" else 0.82)
+            if style in ("ink_burst_silhouette_match", "nocturnal_petal_gouache_burst"):
+                # Asymmetrical organic S-stream flock accelerating along outgoing shot's momentum!
+                u0 = float(rng_const.uniform(-0.08, 1.08))
+                v0 = float(rng_const.uniform(-0.08, 1.08))
+                eddy_ph = float(rng_const.uniform(0.0, 2.0 * math.pi))
+                if style == "ink_burst_silhouette_match":
+                    # Sweeps right-to-left & slightly downward along an S-eddy into 05-03a hillside
+                    fx = (u0 - 0.34 * scatter + 0.09 * math.sin(v0 * 5.2 + eddy_ph + 2.4 * scatter)) * W
+                    fy = (v0 + 0.14 * scatter + 0.08 * math.cos(u0 * 4.6 + eddy_ph - 1.8 * scatter)) * H
+                    tang = math.radians(164.0) + 0.45 * math.sin(v0 * 5.2 + eddy_ph) + float(rng.uniform(-0.26, 0.26))
+                    swirl_dir = -1.0
+                else:
+                    # Surges upward & rightward like wind-lifted twilight petals into 05-06 white-night sky
+                    fx = (u0 + 0.30 * scatter + 0.09 * math.sin(v0 * 4.8 + eddy_ph + 2.2 * scatter)) * W
+                    fy = (v0 - 0.32 * scatter + 0.08 * math.cos(u0 * 4.4 + eddy_ph + 1.9 * scatter)) * H
+                    tang = math.radians(-42.0) + 0.48 * math.cos(u0 * 4.4 + eddy_ph) + float(rng.uniform(-0.26, 0.26))
+                    swirl_dir = 1.0
+            else:
+                th_base = float(rng_const.uniform(0.0, 2.0 * math.pi))
+                r_base = float(rng_const.uniform(0.06, 0.64)) * W
+                swirl_dir = -1.0 if style == "ribbon_whip_morph" else 1.0
+                th = th_base + swirl_dir * (1.45 * scatter + 0.35 * math.sin(fi * 0.7))
+                rad = r_base * (0.45 + 0.82 * scatter)
+                fx = cx + rad * math.cos(th)
+                fy = cy + rad * math.sin(th) * (0.68 if style == "ribbon_whip_morph" else 0.82)
+                tang = th + swirl_dir * 0.5 * math.pi + float(rng.uniform(-0.28, 0.28))
+
             if fx < -40.0 * s or fx > W + 40.0 * s or fy < -40.0 * s or fy > H + 40.0 * s:
                 continue
 
@@ -348,7 +418,6 @@ def render_abstract_transition_frame(
             col_f0 = (c_style * (1.0 - 0.55 * scatter) + dst_col * (0.55 * scatter)).astype(np.float32)
             col_f1 = (P["accent_hi"] * (1.0 - 0.65 * scatter) + dst_col * (0.65 * scatter)).astype(np.float32)
 
-            tang = th + swirl_dir * 0.5 * math.pi + float(rng.uniform(-0.28, 0.28))
             flen = float(rng.uniform(16.0, 48.0)) * (1.15 - 0.55 * scatter) * s
             fhw = float(rng.uniform(3.2, 10.5)) * (1.10 - 0.48 * scatter) * s
             dx_f, dy_f = 0.5 * flen * math.cos(tang), 0.5 * flen * math.sin(tang)

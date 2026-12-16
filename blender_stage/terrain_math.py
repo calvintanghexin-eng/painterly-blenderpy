@@ -2354,6 +2354,157 @@ def compute_05_01_grass_wave_hierarchy(
     }
 
 
+def compute_05_03a_foreground_overlap_grass(
+    center=(0.0, 0.0),
+    n_blades=36,
+    frame_idx=132,
+    seed=21030,
+):
+    """Round 2 (Sakuga R2): Shared-terrain per-shot 3D grass clump layer for `05-03a` Meadow Portrait.
+
+    Anchors lush wind-swaying curved grass blades strictly onto the shared macro terrain
+    (`terrain_height(x, y)`) in front of Amy's seated portrait plane so foreground stems
+    physically overlap her white dress and lower dark hair while keeping her face clear.
+    Strictly on-2s/8fps wind-phase locked (`hold_step = frame_idx // 3`) and palette-safe.
+    """
+    hold_step = int(frame_idx) // 3  # 8fps on-3s cadence matching 05-03a meadow breeze
+    t_breeze = float(hold_step) / 8.0
+    rng = np.random.default_rng((int(seed) + 17) & 0xFFFFFFFF)
+    cx, cy = float(center[0]), float(center[1])
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    v_off = 0
+    for bi in range(max(8, int(n_blades))):
+        # Distribute along foreground-to-midground arc right in front of Amy's portrait plane
+        u = float(bi) / float(max(n_blades - 1, 1))
+        bx = cx + float(rng.uniform(-1.35, 1.35))
+        by = cy - 1.15 + float(rng.uniform(-0.55, 0.65))
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.015  # physically rooted into shared macro hill surface
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        blade_h = float(rng.uniform(0.42, 0.88)) * (0.85 + 0.25 * math.sin(u * math.pi))
+        blade_w = float(rng.uniform(0.032, 0.068))
+        sway = (0.14 + 0.07 * math.sin(2.0 * math.pi * (0.38 * t_breeze + 0.13 * bi))) * blade_h
+        yaw = float(rng.uniform(-0.45, 0.45)) + 0.22
+        ca, sa = math.cos(yaw), math.sin(yaw)
+
+        for seg in range(4):
+            t = seg / 3.0
+            w_t = blade_w * ((1.0 - 0.86 * t) ** 1.05)
+            dx_b = sway * (t ** 1.45) * ca
+            dy_b = sway * (t ** 1.45) * sa
+            dz_b = blade_h * (t - 0.14 * (t ** 2.0))
+            lx, ly, lz = bx + dx_b, by + dy_b, bz + dz_b
+            px_o = -sa * w_t * 0.5
+            py_o = ca * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(3):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += 8
+
+    return {
+        "shot_id": "05-03a",
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "num_blades": len(root_zs),
+        "pigments": {
+            "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
+            "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
+            "wildflower_cream": np.array([0.945, 0.935, 0.880], dtype=np.float32),
+        },
+    }
+
+
+def compute_05_04a_tufted_hollow_grass(
+    center_xy=(-0.90, 0.0),
+    n_tufts=44,
+    frame_idx=180,
+    seed=21040,
+):
+    """Round 2 (Sakuga R2): Shared-terrain per-shot 3D grass tufts shaping the `05-04a` empty shadow hollow.
+
+    Anchors organic dark-olive and sunlit-tip grass tufts strictly on `terrain_height(x, y)`
+    around the pressed-grass hollow silhouette so the overhead hollow perimeter reads as
+    tufted meadow blades rather than a smooth geometric oval. Locked on-2s (`frame_idx // 2`).
+    """
+    hold_step = int(frame_idx) // 2
+    t_breeze = float(hold_step) / 12.0
+    rng = np.random.default_rng((int(seed) + 23) & 0xFFFFFFFF)
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    rx_h, ry_h = 0.88, 0.36
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    inward_flags = []
+    v_off = 0
+    for ti in range(max(12, int(n_tufts))):
+        ang = 2.0 * math.pi * (float(ti) / float(max(n_tufts, 1))) + float(rng.uniform(-0.08, 0.08))
+        # Irregular organic hollow boundary modulation
+        mod = 1.0 + 0.12 * math.sin(3.0 * ang + 0.7) + 0.08 * math.cos(5.0 * ang - 0.4)
+        bx = cx + math.cos(ang) * rx_h * mod
+        by = cy + math.sin(ang) * ry_h * mod
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.012
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        is_inward = (ti % 2 == 1)
+        inward_flags.append(is_inward)
+        dir_sign = -1.0 if is_inward else 1.0
+        tuft_len = float(rng.uniform(0.16, 0.34))
+        tuft_w = float(rng.uniform(0.030, 0.062))
+        sway = 0.03 * math.sin(2.0 * math.pi * (0.25 * t_breeze + 0.09 * ti))
+        dx_dir = math.cos(ang) * dir_sign + sway
+        dy_dir = math.sin(ang) * dir_sign
+        nrm = max(math.hypot(dx_dir, dy_dir), 1e-6)
+        ux, uy = dx_dir / nrm, dy_dir / nrm
+
+        for seg in range(3):
+            t = seg / 2.0
+            w_t = tuft_w * (1.0 - 0.80 * t)
+            lx = bx + ux * tuft_len * t
+            ly = by + uy * tuft_len * t
+            lz = bz + (0.08 + 0.06 * (1.0 - t)) * t
+            px_o = -uy * w_t * 0.5
+            py_o = ux * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(2):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += 6
+
+    return {
+        "shot_id": "05-04a",
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "inward_tuft_mask": np.asarray(inward_flags, dtype=bool),
+        "num_tufts": len(root_zs),
+        "pigments": {
+            "hollow_dark_olive": np.array([0.232, 0.328, 0.148], dtype=np.float32),
+            "tuft_sunlit_tip": np.array([0.742, 0.778, 0.352], dtype=np.float32),
+            "meadow_broad_gold": np.array([0.818, 0.812, 0.396], dtype=np.float32),
+        },
+    }
+
+
 
 
 

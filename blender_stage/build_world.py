@@ -2185,6 +2185,158 @@ def build_sakuga_speed_ribbon_cards(sky, shot_id="05-01b", n_ribbons=16, frame_i
     }
 
 
+def _make_simple_gouache_grass_mat(mat_name, col_lit_srgb, col_dark_srgb):
+    """Helper creating a palette-safe Cycles gouache grass material with backlit golden-ochre rim."""
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.28
+    emit_lit = nt.nodes.new("ShaderNodeEmission")
+    emit_lit.inputs["Color"].default_value = (*_srgb_to_lin(col_lit_srgb), 1.0)
+    emit_lit.inputs["Strength"].default_value = 1.0
+    emit_dk = nt.nodes.new("ShaderNodeEmission")
+    emit_dk.inputs["Color"].default_value = (*_srgb_to_lin(col_dark_srgb), 1.0)
+    emit_dk.inputs["Strength"].default_value = 0.95
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+    nt.links.new(emit_dk.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(emit_lit.outputs["Emission"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def build_05_03a_foreground_overlap_grass(sky, center=(0.0, 0.0), n_blades=36, frame_idx=132, seed=21030):
+    """Round 2 (Sakuga R2): Build per-shot `05-03a` foreground-overlap curved grass clump layer
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`).
+    """
+    spec = tm.compute_05_03a_foreground_overlap_grass(
+        center=center, n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    mesh = bpy.data.meshes.new("Grass_05_03a_FGOverlap_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_03a_FGOverlap", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_03a_FGOverlap_Gouache",
+        spec["pigments"]["sunlit_golden_ochre"],
+        spec["pigments"]["olive_moss_underside"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-03a",
+        "object": obj,
+        "material": mat,
+        "num_blades": spec["num_blades"],
+        "hold_step": spec["hold_step"],
+        "pigments": spec["pigments"],
+    }
+
+
+def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, frame_idx=156, seed=21035):
+    """Round 2 (Sakuga R2): Build per-shot `05-03b` crisp grass-blade tufts peeking around the
+    straw hat brim, anchored strictly on the shared macro terrain (`terrain_math.terrain_height`).
+    """
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + hold_step * 53) & 0xFFFFFFFF)
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    r_brim = 0.24
+    pigs = {
+        "tuft_olive_gold": np.array([0.848, 0.818, 0.388], dtype=np.float32),
+        "tuft_deep_moss": np.array([0.248, 0.348, 0.156], dtype=np.float32),
+    }
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    v_off = 0
+    for ti in range(max(8, int(n_tufts))):
+        ang = math.radians(-165.0 + (330.0 * float(ti) / float(max(n_tufts - 1, 1)))) + float(rng.uniform(-0.08, 0.08))
+        rad = r_brim * float(rng.uniform(0.92, 1.18))
+        bx = cx + math.cos(ang) * rad
+        by = cy + math.sin(ang) * rad
+        gz = float(tm.terrain_height(bx, by))
+        bz = gz - 0.010
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        t_len = float(rng.uniform(0.10, 0.22))
+        t_wid = float(rng.uniform(0.018, 0.036))
+        ux, uy = math.cos(ang + 0.35), math.sin(ang + 0.35)
+        for seg in range(3):
+            t = seg / 2.0
+            w_t = t_wid * (1.0 - 0.82 * t)
+            lx = bx + ux * t_len * t
+            ly = by + uy * t_len * t
+            lz = bz + (0.09 + 0.04 * t) * t
+            px_o = -uy * w_t * 0.5
+            py_o = ux * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(2):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += 6
+
+    mesh = bpy.data.meshes.new("Grass_05_03b_HatRimTufts_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_03b_HatRimTufts", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_03b_HatRimTufts_Gouache",
+        pigs["tuft_olive_gold"],
+        pigs["tuft_deep_moss"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-03b",
+        "object": obj,
+        "material": mat,
+        "num_tufts": len(root_zs),
+        "hold_step": hold_step,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "pigments": pigs,
+    }
+
+
+def build_05_04a_tufted_hollow_grass(sky, center_xy=(-0.90, 0.0), n_tufts=44, frame_idx=180, seed=21040):
+    """Round 2 (Sakuga R2): Build per-shot `05-04a` tufted dark-olive shadow hollow grass perimeter
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`).
+    """
+    spec = tm.compute_05_04a_tufted_hollow_grass(
+        center_xy=center_xy, n_tufts=n_tufts, frame_idx=frame_idx, seed=seed,
+    )
+    mesh = bpy.data.meshes.new("Grass_05_04a_TuftedHollow_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_04a_TuftedHollow", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_04a_TuftedHollow_Gouache",
+        spec["pigments"]["tuft_sunlit_tip"],
+        spec["pigments"]["hollow_dark_olive"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-04a",
+        "object": obj,
+        "material": mat,
+        "num_tufts": spec["num_tufts"],
+        "hold_step": spec["hold_step"],
+        "pigments": spec["pigments"],
+    }
+
+
 def main():
     t0 = time.time()
     clear_scene()

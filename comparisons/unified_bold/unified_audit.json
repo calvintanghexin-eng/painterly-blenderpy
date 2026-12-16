@@ -134,13 +134,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.09164,
-      "max_before_vs_after_mae": 0.19106,
+      "mean_before_vs_after_mae": 0.09394,
+      "max_before_vs_after_mae": 0.20142,
       "dynamic_range_before_p95_p05": 0.3362,
-      "dynamic_range_after_p95_p05": 0.4119,
-      "dynamic_range_gain_pct": 22.53,
+      "dynamic_range_after_p95_p05": 0.4157,
+      "dynamic_range_gain_pct": 23.64,
       "mean_adj_luma_delta_before": 0.03846,
-      "mean_adj_luma_delta_after": 0.0795,
+      "mean_adj_luma_delta_after": 0.0807,
       "lighting_mode_flips": 0,
       "horizon_flips": 0,
       "note": "48f @ 24fps dedicated showcase of sakuga camera tension + 4 motion-driven abstract hand-drawn transitions (ribbon_whip_morph, ink_burst_silhouette_match, arc_ribbon_gouache_plane, nocturnal_petal_gouache_burst)"
@@ -149,7 +149,7 @@
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 124.49
+    "round2_refreshed": true
   },
   "master_reel_05_01_to_05_06": {
     "num_segments": 8,
@@ -157,8 +157,8 @@
     "duration_sec": 5.67,
     "forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "daylight_arc_mean_luma": 0.6283,
-    "daylight_arc_luma_std": 0.0419,
+    "daylight_arc_mean_luma": 0.6275,
+    "daylight_arc_luma_std": 0.0364,
     "twilight_mean_luma": 0.3191,
     "white_night_mean_luma": 0.2582,
     "emotional_arc_luma_monotonic_day_to_night": true,
@@ -193,10 +193,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 12,
         "mean_luma_before": 0.6748,
-        "mean_luma_after": 0.6774,
-        "dynamic_range_before": 0.4897,
-        "dynamic_range_after": 0.5457,
-        "mean_mae": 0.05874,
+        "mean_luma_after": 0.6629,
+        "dynamic_range_before": 0.4898,
+        "dynamic_range_after": 0.5707,
+        "mean_mae": 0.07398,
         "forbidden_color_warnings": 0
       },
       {
@@ -205,10 +205,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 12,
         "mean_luma_before": 0.6026,
-        "mean_luma_after": 0.6196,
-        "dynamic_range_before": 0.4908,
-        "dynamic_range_after": 0.5624,
-        "mean_mae": 0.04418,
+        "mean_luma_after": 0.6234,
+        "dynamic_range_before": 0.491,
+        "dynamic_range_after": 0.5387,
+        "mean_mae": 0.04326,
         "forbidden_color_warnings": 0
       },
       {
@@ -217,10 +217,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 14,
         "mean_luma_before": 0.5893,
-        "mean_luma_after": 0.6063,
-        "dynamic_range_before": 0.27,
-        "dynamic_range_after": 0.4045,
-        "mean_mae": 0.04498,
+        "mean_luma_after": 0.601,
+        "dynamic_range_before": 0.2698,
+        "dynamic_range_after": 0.3231,
+        "mean_mae": 0.03766,
         "forbidden_color_warnings": 0
       },
       {
@@ -229,10 +229,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 12,
         "mean_luma_before": 0.5476,
-        "mean_luma_after": 0.5545,
-        "dynamic_range_before": 0.5824,
-        "dynamic_range_after": 0.5304,
-        "mean_mae": 0.05883,
+        "mean_luma_after": 0.5658,
+        "dynamic_range_before": 0.582,
+        "dynamic_range_after": 0.5788,
+        "mean_mae": 0.05853,
         "forbidden_color_warnings": 0
       },
       {
@@ -252,11 +252,11 @@
         "title": "White-Night Finale",
         "arc_phase": "white_night",
         "num_24fps_frames": 14,
-        "mean_luma_before": 0.2019,
+        "mean_luma_before": 0.202,
         "mean_luma_after": 0.2582,
         "dynamic_range_before": 0.1212,
-        "dynamic_range_after": 0.1962,
-        "mean_mae": 0.06116,
+        "dynamic_range_after": 0.1968,
+        "mean_mae": 0.06121,
         "forbidden_color_warnings": 0
       }
     ],
@@ -269,32 +269,32 @@
       {
         "from_shot": "05-02",
         "to_shot": "05-03a",
-        "luma_delta": 0.0306
+        "luma_delta": 0.0163
       },
       {
         "from_shot": "05-03a",
         "to_shot": "05-03b",
-        "luma_delta": -0.0557
+        "luma_delta": -0.0379
       },
       {
         "from_shot": "05-03b",
         "to_shot": "05-04a",
-        "luma_delta": 0.0181
+        "luma_delta": 0.0002
       },
       {
         "from_shot": "05-04a",
         "to_shot": "05-04b",
-        "luma_delta": -0.0394
+        "luma_delta": -0.0297
       },
       {
         "from_shot": "05-04b",
         "to_shot": "05-05",
-        "luma_delta": 0.1155
+        "luma_delta": 0.1023
       },
       {
         "from_shot": "05-05",
         "to_shot": "05-06",
-        "luma_delta": 0.0318
+        "luma_delta": 0.0319
       }
     ],
     "abstract_transitions": [

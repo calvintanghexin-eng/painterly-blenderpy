@@ -452,21 +452,22 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sk_buf[m_lit] = sk_white
     sk_buf[m_shd] = sk_fold
 
-    # Round 12: Richer warm-cream / cool-periwinkle gouache linen-skirt fold & crease brushwork inside sk_buf
-    sk_warm_hi = np.array([0.955, 0.935, 0.862], dtype=np.float32)
-    sk_peri_dk = np.array([0.535, 0.582, 0.702], dtype=np.float32)
-    for pi in range(18):
-        ar_p = math.radians(-66.0 + pi * 3.85)
+    # Round 2 (Sakuga R2): Angular, faceted cream-white gouache linen-skirt planes + crisp cool periwinkle-lavender shadow facets!
+    sk_warm_hi = np.array([0.955, 0.938, 0.876], dtype=np.float32)
+    sk_peri_lav = np.array([0.620, 0.658, 0.788], dtype=np.float32)
+    sk_peri_dk = np.array([0.525, 0.568, 0.708], dtype=np.float32)
+    for pi in range(12):
+        ar_p = math.radians(-66.0 + pi * 5.75)
         is_valley_p = (pi % 3 == 1)
         c_p = sk_peri_dk if is_valley_p else (sk_warm_hi if pi % 3 == 0 else sk_white)
-        c_p1 = sk_fold if is_valley_p else sk_warm_hi
+        c_p1 = sk_peri_lav if is_valley_p else sk_warm_hi
         draw_curved_stroke_fn(
             sk_buf,
             ox + math.cos(ar_p) * (0.07 * W), oy - sy_min + math.sin(ar_p) * (0.07 * W),
             ox + math.cos(ar_p) * (0.40 * W), oy - sy_min + math.sin(ar_p) * (0.40 * W),
-            (10.0 * s if pi % 2 == 0 else -10.0 * s), (0.013 if is_valley_p else 0.018) * W,
-            flat_b[pi % len(flat_b)], c_p, c_p1, 0.44 if is_valley_p else 0.38,
-            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.078,
+            (3.0 * s if pi % 2 == 0 else -3.0 * s), (0.022 if is_valley_p else 0.028) * W,
+            flat_b[pi % len(flat_b)], c_p, c_p1, 0.62 if is_valley_p else 0.56,
+            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.052,
         )
     # Delicate Moebius hem contour line strictly hugging outer scalloped edge!
     hem_edge = np.clip(1.0 - np.abs(r_hem - r_s - 1.4 * s) / (1.8 * s), 0.0, 1.0) * (skirt_alpha > 0.25)

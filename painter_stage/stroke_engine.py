@@ -2869,17 +2869,18 @@ def _paint_backlit_cloud_plume_procedural(
     """
     s = float(H) / 720.0
     rng = np.random.default_rng((int(seed) + int(b_state) * 31) & 0xFFFFFFFF)
-    cloud_b = brushes.get("cloud", brushes["flat"])
-    cloud_v = brushes.get("cloud_val", brushes.get("flat_val"))
-    sweep_b = brushes.get("sweep", brushes["flat"])
-    sweep_v = brushes.get("sweep_val", brushes.get("flat_val"))
+    flat_b = brushes.get("flat", brushes.get("cloud"))
+    flat_v = brushes.get("flat_val", brushes.get("cloud_val"))
+    sweep_b = brushes.get("sweep", flat_b)
+    sweep_v = brushes.get("sweep_val", flat_v)
 
-    c_slate = np.array([0.428, 0.498, 0.696], dtype=np.float32)
-    c_peri = np.array([0.556, 0.626, 0.794], dtype=np.float32)
-    c_half = np.array([0.752, 0.796, 0.882], dtype=np.float32)
-    c_cream = np.array([0.928, 0.902, 0.822], dtype=np.float32)
-    c_ochre = np.array([0.916, 0.868, 0.724], dtype=np.float32)
-    c_rim = np.array([0.952, 0.916, 0.768], dtype=np.float32)
+    # Round 2 (Sakuga R2): Bold, blocky warm-cream gouache cumulus mass with subtle flat periwinkle shadow planes
+    c_slate = np.array([0.468, 0.532, 0.722], dtype=np.float32)
+    c_peri = np.array([0.592, 0.654, 0.812], dtype=np.float32)
+    c_half = np.array([0.798, 0.822, 0.884], dtype=np.float32)
+    c_cream = np.array([0.940, 0.916, 0.836], dtype=np.float32)
+    c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
+    c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
     # Natural diagonal-vertical ascending plume spine from lower-mid (0.50*W, 0.74*H) up to upper-left (0.33*W, 0.05*H)
     x_bot, y_bot = 0.50 * float(W), 0.74 * float(H)
@@ -2892,66 +2893,66 @@ def _paint_backlit_cloud_plume_procedural(
     if nx_sp < 0.0:
         nx_sp, ny_sp = -nx_sp, -ny_sp
 
-    n_lobes = 11
+    n_lobes = 9
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Organic billowing width envelope (fuller in mid-plume, tapered at base & summit)
-        env_w = (0.55 + 0.55 * math.sin(math.pi * (0.12 + 0.78 * u))) * (0.048 * float(W))
-        wob = float(rng.uniform(-0.18, 0.18)) * env_w
+        # Bold blocky cumulus width envelope
+        env_w = (0.62 + 0.58 * math.sin(math.pi * (0.10 + 0.80 * u))) * (0.054 * float(W))
+        wob = float(rng.uniform(-0.14, 0.14)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
-        seg_l = (0.125 + 0.05 * math.sin(u * math.pi)) * L_sp
-        sag = float(rng.uniform(-0.14, 0.14)) * seg_l
-        bi = li % len(cloud_b)
-        b_tex = cloud_b[bi]
-        v_tex = cloud_v[bi] if cloud_v is not None else None
+        seg_l = (0.145 + 0.055 * math.sin(u * math.pi)) * L_sp
+        sag = float(rng.uniform(-0.07, 0.07)) * seg_l
+        bi = li % len(flat_b)
+        b_tex = flat_b[bi]
+        v_tex = flat_v[bi] if flat_v is not None else None
 
-        # 1) Cool slate-periwinkle volumetric billow shadow shifted toward anti-sun right/lower belly
-        sh_x = cx + nx_sp * (0.38 * env_w)
-        sh_y = cy + ny_sp * (0.38 * env_w) + 4.0 * s
+        # 1) Subtle flat periwinkle-slate underside shadow plane shifted toward anti-sun right/lower belly
+        sh_x = cx + nx_sp * (0.40 * env_w)
+        sh_y = cy + ny_sp * (0.40 * env_w) + 3.5 * s
         c_sh = c_slate if (li % 3 == 0) else c_peri
         draw_curved_stroke(
             sky_canvas,
             sh_x - 0.50 * seg_l * ux_sp, sh_y - 0.50 * seg_l * uy_sp,
             sh_x + 0.50 * seg_l * ux_sp, sh_y + 0.50 * seg_l * uy_sp,
-            sag, env_w * 0.92, b_tex, c_sh, None, 0.76,
-            val_mod_tex=v_tex, val_strength=0.042, capillary_rim=0.0,
+            sag, env_w * 0.88, b_tex, c_sh, None, 0.82,
+            val_mod_tex=v_tex, val_strength=0.030, capillary_rim=0.0,
         )
 
-        # 2) Soft pearlescent periwinkle-cream mid-billow
+        # 2) Bold blocky warm-cream gouache mid-body plane
         draw_curved_stroke(
             sky_canvas,
             cx - 0.48 * seg_l * ux_sp, cy - 0.48 * seg_l * uy_sp,
             cx + 0.48 * seg_l * ux_sp, cy + 0.48 * seg_l * uy_sp,
-            sag * 0.8, env_w * 0.84, b_tex, c_half if (li % 2 == 0) else c_cream, None, 0.74,
-            val_mod_tex=v_tex, val_strength=0.038, capillary_rim=0.0,
+            sag * 0.5, env_w * 0.90, b_tex, c_cream if (li % 3 != 2) else c_half, None, 0.88,
+            val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0,
         )
 
-        # 3) Warm-cream / pale-ochre sunlit cloud crown along sunward upper-left edge
-        cr_x = cx - nx_sp * (0.28 * env_w)
-        cr_y = cy - ny_sp * (0.28 * env_w) - 3.0 * s
+        # 3) Crisp warm-cream / pale-ochre sunlit cumulus crown block along sunward upper-left edge
+        cr_x = cx - nx_sp * (0.26 * env_w)
+        cr_y = cy - ny_sp * (0.26 * env_w) - 2.5 * s
         c_cr = c_ochre if (li % 2 == 1) else c_cream
         draw_curved_stroke(
             sky_canvas,
             cr_x - 0.46 * seg_l * ux_sp, cr_y - 0.46 * seg_l * uy_sp,
             cr_x + 0.46 * seg_l * ux_sp, cr_y + 0.46 * seg_l * uy_sp,
-            -sag * 0.6, env_w * 0.66, b_tex, c_cr, None, 0.82,
-            val_mod_tex=v_tex, val_strength=0.044, capillary_rim=0.0,
+            -sag * 0.4, env_w * 0.72, b_tex, c_cr, None, 0.90,
+            val_mod_tex=v_tex, val_strength=0.032, capillary_rim=0.0,
         )
 
-        # 4) Sweeping upward hog-bristle / palette-knife sunlit golden-cream rim catchlight
-        if li % 2 == 0 or u > 0.45:
+        # 4) Crisp sunlit golden-cream rim catchlight plane
+        if li % 2 == 0 or u > 0.42:
             si = (li * 2 + 1) % len(sweep_b)
-            rm_x = cx - nx_sp * (0.46 * env_w)
-            rm_y = cy - ny_sp * (0.46 * env_w) - 4.0 * s
+            rm_x = cx - nx_sp * (0.44 * env_w)
+            rm_y = cy - ny_sp * (0.44 * env_w) - 3.0 * s
             draw_curved_stroke(
                 sky_canvas,
-                rm_x - 0.42 * seg_l * ux_sp, rm_y - 0.42 * seg_l * uy_sp,
-                rm_x + 0.52 * seg_l * ux_sp, rm_y + 0.52 * seg_l * uy_sp,
-                sag * 0.5, max(5.0 * s, env_w * 0.34),
-                sweep_b[si], c_rim, None, 0.78,
+                rm_x - 0.40 * seg_l * ux_sp, rm_y - 0.40 * seg_l * uy_sp,
+                rm_x + 0.48 * seg_l * ux_sp, rm_y + 0.48 * seg_l * uy_sp,
+                sag * 0.3, max(5.5 * s, env_w * 0.36),
+                sweep_b[si], c_rim, None, 0.84,
                 val_mod_tex=(sweep_v[si] if sweep_v is not None else None),
-                val_strength=0.048, capillary_rim=0.0,
+                val_strength=0.032, capillary_rim=0.0,
             )
 
 

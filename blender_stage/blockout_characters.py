@@ -670,6 +670,36 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     return hand_obj
 
 
+def make_05_04b_backlit_hand_gouache_material(name="Mat_05_04b_Hand_Gouache_Rim"):
+    """Round 2 (Sakuga R2): Clean warm peach/ochre gouache skin shader with crisp bright
+    golden-cream backlit rim-light along every finger and thumb edge (zero muddy cross-hatching).
+    """
+    pigs = {
+        "skin_peach_lit": np.array([0.858, 0.688, 0.562], dtype=np.float32),
+        "skin_ochre_shd": np.array([0.678, 0.506, 0.408], dtype=np.float32),
+        "rim_golden_cream": np.array([0.960, 0.916, 0.742], dtype=np.float32),
+    }
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.24
+    emit_skin = nt.nodes.new("ShaderNodeEmission")
+    emit_skin.inputs["Color"].default_value = (float(pigs["skin_peach_lit"][0]), float(pigs["skin_peach_lit"][1]), float(pigs["skin_peach_lit"][2]), 1.0)
+    emit_skin.inputs["Strength"].default_value = 1.0
+    emit_rim = nt.nodes.new("ShaderNodeEmission")
+    emit_rim.inputs["Color"].default_value = (float(pigs["rim_golden_cream"][0]), float(pigs["rim_golden_cream"][1]), float(pigs["rim_golden_cream"][2]), 1.0)
+    emit_rim.inputs["Strength"].default_value = 1.15
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Fresnel"], mix_s.inputs["Fac"])
+    nt.links.new(emit_skin.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(emit_rim.outputs["Emission"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    return mat, pigs
+
+
 def _build_f6c_fingertip(mat_night_skin):
     """Storyboard 018 Item 2: Subjective pale moonlit slim male fingertip reaching gently beside F6c ink-tipped blade."""
     meshes, arm = _import_glb_clean(HAND_GLB, "_tmp_f6hand")
