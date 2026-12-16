@@ -20,6 +20,8 @@ MOON_BLUE      = hex_to_rgb("#24397A")
 INK_NIGHT_CORE = hex_to_rgb("#6894EE")  # Round S4c: matte cobalt watercolor ink (pops clearly over BOTH Sky 4 & Sky 5, zero neon/cyan!)
 INK_NIGHT_RIM  = hex_to_rgb("#21419A")  # Round S4c: soft pooled ultramarine watercolor capillary edge
 PLACEHOLDER_GREY = hex_to_rgb("#525763")
+WARM_SUN_CREAM  = hex_to_rgb("#F4E6BE")  # Track 1: warm sunlit cream-ochre highlight target (zero pink/cyan)
+COOL_PERIWINKLE = hex_to_rgb("#5A72A8")  # Track 1: cool periwinkle-slate shadow target (zero cyan/black)
 
 # Canopy: same 3 grass tiers, darkened one step toward moonlit blue (never black/grey)
 CANOPY_BRIGHT = GRASS_BRIGHT * 0.78 + MOON_BLUE * 0.14
@@ -111,6 +113,67 @@ def blend_skies(sky_a: int, sky_b: int, t: float) -> dict:
 def shade_toward_moonblue(rgb: np.ndarray, amount: float) -> np.ndarray:
     """Darken a color by shifting toward moonlit blue instead of black/grey."""
     return rgb * (1.0 - amount) + MOON_BLUE * (amount * 0.72)
+
+
+def apply_painterly_temp_shift(col: np.ndarray, val_mod, temp_strength: float = 0.36,
+                               min_val: float = 0.035, max_val: float = 0.96) -> np.ndarray:
+    """Track 1: Painterly warm/cool hue-shifted value modulation (replaces flat scalar RGB scaling).
+    - Positive val_mod -> lifts toward sunlit warm cream-ochre (WARM_SUN_CREAM)
+    - Negative val_mod -> deepens toward cool periwinkle / moonlit blue (COOL_PERIWINKLE / MOON_BLUE)
+    - Foliage green cyan-guard: prevents green shadows from drifting into forbidden cyan/teal (hue 145-198 deg).
+    - When temp_strength <= 0, falls back to exact legacy scalar luminance modulation.
+    Supports col shape (3,) or (..., 3) and scalar or broadcastable val_mod.
+    """
+    vm = np.asarray(val_mod, dtype=np.float32)
+    c = np.asarray(col, dtype=np.float32)
+    if c.ndim == 1:
+        vm_b = vm
+    else:
+        vm_b = vm[..., None] if vm.ndim < c.ndim else vm
+
+    if temp_strength <= 1e-5:
+        return np.clip(c * (1.0 + vm_b), min_val, max_val).astype(np.float32)
+
+    pos = np.maximum(vm_b, 0.0)
+    neg = np.maximum(-vm_b, 0.0)
+    ts = float(np.clip(temp_strength, 0.0, 1.0))
+
+    # 1) Warm sunlit highlight shift: subtle luminance lift + cream-ochre warmth
+    warm_w = np.clip(pos * (0.68 * ts), 0.0, 0.55)
+    out = c * (1.0 + pos * (1.0 - 0.35 * ts)) + (WARM_SUN_CREAM - c) * warm_w
+
+    # 2) Cool shadow trough shift: deepen luminance while nudging toward periwinkle / moon-blue
+    # For foliage greens (G > R and G > B), blend shadow target toward olive-moss so B never overtakes R -> zero cyan!
+    is_green = (c[..., 1] > c[..., 0] + 0.015) & (c[..., 1] > c[..., 2] + 0.025)
+    cool_target_std = MOON_BLUE * 0.58 + COOL_PERIWINKLE * 0.42
+    cool_target_fol = GRASS_DARK * 0.72 + MOON_BLUE * 0.28
+    if c.ndim == 1:
+        cool_tgt = cool_target_fol if bool(is_green) else cool_target_std
+    else:
+        cool_tgt = np.where(is_green[..., None], cool_target_fol, cool_target_std)
+
+    cool_w = np.clip(neg * (0.78 * ts), 0.0, 0.62)
+    out = out * (1.0 - neg * (1.0 - 0.30 * ts)) * (1.0 - cool_w) + cool_tgt * cool_w
+
+    # Strict foliage cyan-guard: whenever G is dominant, keep B <= max(R * 0.90, c[..., 2])
+    if c.ndim == 1:
+        if out[1] > out[0] and out[1] > out[2]:
+            b_cap = max(float(out[0]) * 0.90, float(c[2]))
+            if out[2] > b_cap:
+                out[2] = b_cap
+    else:
+        g_dom = (out[..., 1] > out[..., 0]) & (out[..., 1] > out[..., 2])
+        if np.any(g_dom):
+            b_cap = np.maximum(out[..., 0] * 0.90, c[..., 2])
+            out[..., 2] = np.where(g_dom, np.minimum(out[..., 2], b_cap), out[..., 2])
+
+    return np.clip(out, min_val, max_val).astype(np.float32)
+
+
+def capillary_rim_darken(col: np.ndarray, rim_weight: np.ndarray,
+                         temp_strength: float = 0.36) -> np.ndarray:
+    """Track 1: Subtle watercolor/gouache capillary pigment pooling along stroke boundaries."""
+    return apply_painterly_temp_shift(col, -np.asarray(rim_weight, dtype=np.float32), temp_strength=temp_strength)
 
 
 def grass_color_for_sky(base_rgb: np.ndarray, sky: dict, cloud_shadow: float = 0.0) -> np.ndarray:

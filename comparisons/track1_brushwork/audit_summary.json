@@ -1,0 +1,97 @@
+{
+  "color_warnings": 0,
+  "all_ok": true,
+  "frames_audited": 10,
+  "audits": {
+    "01_stress_test_before": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.00010850694444444444,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.03500000014901161,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "01_stress_test_after": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.03500000014901161,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "02_shot_05_01a_before": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.2095566987991333,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "02_shot_05_01a_after": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.20413222908973694,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "03_shot_05_01b_before": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.21355806291103363,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "03_shot_05_01b_after": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.19671636819839478,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "04_shot_05_02_before": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.1806839257478714,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "04_shot_05_02_after": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.18326064944267273,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "05_upward_grass_night_before": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.03500000014901161,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    },
+    "05_upward_grass_night_after": {
+      "pink_magenta_pct": 0.0,
+      "cyan_teal_pct": 0.0,
+      "pure_black_pct": 0.0,
+      "pure_white_pct": 0.0,
+      "min_val": 0.03500000014901161,
+      "max_val": 0.9649999737739563,
+      "ok": true
+    }
+  }
+}

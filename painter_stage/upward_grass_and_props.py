@@ -85,10 +85,36 @@ def _draw_tapered_blade(canvas, x0, y0, x1, y1, sag_px, hw_root, hw_tip, brush_t
     mx_k = mask_idx[1][keep]
 
     col = np.broadcast_to(col_body[None, :], (len(u_m), 3)).copy()
+    # Track 1: Query active tactile paint physics (falls back to exact legacy scalar when disabled!)
+    try:
+        import stroke_engine as _se
+        _pcfg = _se.get_active_paint_physics()
+    except Exception:
+        _pcfg = {"enabled": False, "canvas_tooth": 0.0, "temp_shift": 0.0, "paper_state": 0}
+
+    vm_tot = None
     if val_tex is not None and val_strength > 1e-4 and sample_bilinear_fn is not None:
         vf = np.clip(0.5 * v_m + 0.5, 0.0, 1.0)
         v_raw = sample_bilinear_fn(val_tex, u_m, vf)
-        col = np.clip(col * (1.0 + v_raw[:, None] * float(val_strength) + 0.025 * u_m[:, None]), 0.038, 0.94)
+        vm_tot = v_raw * float(val_strength) + 0.025 * u_m
+
+    if _pcfg.get("enabled", False):
+        ct = float(_pcfg.get("canvas_tooth", 0.0))
+        ts = float(_pcfg.get("temp_shift", 0.0))
+        if ct > 1e-4:
+            paper = _se.get_cold_press_tooth(H, W, state=int(_pcfg.get("paper_state", 0)))
+            p_k = paper[by0:by1, bx0:bx1][my_k, mx_k]
+            gran = p_k * (0.030 * ct)
+            vm_tot = gran if vm_tot is None else (vm_tot + gran)
+        # Sunlit grass-tip warm translucency on thin upper third of daytime foliage blades (zero cyan/pink!)
+        is_day_green = float(col_body[1]) > float(col_body[2]) + 0.04
+        if is_day_green:
+            tip_glow = np.clip((u_m - 0.62) / 0.38, 0.0, 1.0) ** 1.35
+            vm_tot = (tip_glow * 0.14) if vm_tot is None else (vm_tot + tip_glow * 0.14)
+        if vm_tot is not None:
+            col = pal.apply_painterly_temp_shift(col, vm_tot, temp_strength=ts, min_val=0.038, max_val=0.94)
+    elif vm_tot is not None:
+        col = np.clip(col * (1.0 + vm_tot[:, None]), 0.038, 0.94)
 
     if col_rim is not None:
         # Bold crisp backlit sunlit / moonlit edge highlight along stem side (exact static_04 & static_05 volume!)

@@ -1,0 +1,168 @@
+{
+  "audit_tag": "post_fix_anchored_cold_press_tooth",
+  "resolution": [
+    1280,
+    720
+  ],
+  "anchor_cold_press_tooth": true,
+  "enable_breathing": true,
+  "sequences": {
+    "seq1_05_01ab_opening": {
+      "title": "Seq 1: 05-01a + 05-01b Continuous Opening (66f / 2.75s @ 24fps)",
+      "unique_drawings": 33,
+      "frames_24fps": 66,
+      "duration_sec": 2.75,
+      "forbidden_color_audit": {
+        "frames_checked": 66,
+        "color_warnings": 0,
+        "all_ok": true,
+        "max_pink_magenta_pct": 0.0,
+        "max_cyan_teal_pct": 0.0,
+        "max_pure_black_pct": 0.0,
+        "max_pure_white_pct": 0.0
+      },
+      "temporal_stability": {
+        "before": {
+          "mad_overall_u8": 16.9425,
+          "mad_steady_sky_u8": 18.8248,
+          "mad_moving_region_u8": 18.0646,
+          "hf_temporal_d2_overall_u8": 29.6062,
+          "hf_temporal_d2_steady_sky_u8": 33.6096,
+          "hf_temporal_d2_moving_u8": 31.4639,
+          "pairs_evaluated": 31,
+          "triplets_evaluated": 29
+        },
+        "after": {
+          "mad_overall_u8": 19.1791,
+          "mad_steady_sky_u8": 18.7173,
+          "mad_moving_region_u8": 22.5554,
+          "hf_temporal_d2_overall_u8": 33.7312,
+          "hf_temporal_d2_steady_sky_u8": 33.5827,
+          "hf_temporal_d2_moving_u8": 39.6171,
+          "pairs_evaluated": 31,
+          "triplets_evaluated": 29
+        },
+        "flicker_ratio_overall": 1.132,
+        "flicker_ratio_steady_sky": 0.9943,
+        "flicker_ratio_moving": 1.2486,
+        "hf_boil_ratio_overall": 1.1393,
+        "hf_boil_ratio_steady_sky": 0.9992,
+        "hf_boil_ratio_moving": 1.2591
+      },
+      "outputs": {
+        "mp4": "01_seq_05_01ab_opening_before_vs_after_24fps.mp4",
+        "mp4_size_kb": 1305.0,
+        "gif": "01_seq_05_01ab_opening_before_vs_after.gif",
+        "gif_size_kb": 2043.2,
+        "temporal_strip": "01_temporal_strip_05_01ab.png"
+      }
+    },
+    "seq2_05_02_rolling_sky": {
+      "title": "Seq 2: 05-02 Rolling Sky + Backlit Grass (44f / 1.83s @ 24fps)",
+      "unique_drawings": 22,
+      "frames_24fps": 44,
+      "duration_sec": 1.83,
+      "forbidden_color_audit": {
+        "frames_checked": 44,
+        "color_warnings": 0,
+        "all_ok": true,
+        "max_pink_magenta_pct": 0.0,
+        "max_cyan_teal_pct": 0.0,
+        "max_pure_black_pct": 0.0,
+        "max_pure_white_pct": 0.0
+      },
+      "temporal_stability": {
+        "before": {
+          "mad_overall_u8": 19.3904,
+          "mad_steady_sky_u8": 6.2265,
+          "mad_moving_region_u8": 25.2973,
+          "hf_temporal_d2_overall_u8": 34.6819,
+          "hf_temporal_d2_steady_sky_u8": 10.7877,
+          "hf_temporal_d2_moving_u8": 45.4355,
+          "pairs_evaluated": 21,
+          "triplets_evaluated": 20
+        },
+        "after": {
+          "mad_overall_u8": 19.3626,
+          "mad_steady_sky_u8": 6.4486,
+          "mad_moving_region_u8": 25.1542,
+          "hf_temporal_d2_overall_u8": 34.5614,
+          "hf_temporal_d2_steady_sky_u8": 11.1437,
+          "hf_temporal_d2_moving_u8": 45.0936,
+          "pairs_evaluated": 21,
+          "triplets_evaluated": 20
+        },
+        "flicker_ratio_overall": 0.9986,
+        "flicker_ratio_steady_sky": 1.0357,
+        "flicker_ratio_moving": 0.9943,
+        "hf_boil_ratio_overall": 0.9965,
+        "hf_boil_ratio_steady_sky": 1.033,
+        "hf_boil_ratio_moving": 0.9925
+      },
+      "outputs": {
+        "mp4": "02_seq_05_02_rolling_sky_before_vs_after_24fps.mp4",
+        "mp4_size_kb": 1400.1,
+        "gif": "02_seq_05_02_rolling_sky_before_vs_after.gif",
+        "gif_size_kb": 2386.3,
+        "temporal_strip": "02_temporal_strip_05_02.png"
+      }
+    },
+    "seq3_sky1_grass_sky5_ink": {
+      "title": "Seq 3: Sky 1 Backlit Grass + Sky 5 Night Ink Drops (48f / 2.00s @ 24fps)",
+      "unique_drawings": 24,
+      "frames_24fps": 48,
+      "duration_sec": 2.0,
+      "forbidden_color_audit": {
+        "frames_checked": 48,
+        "color_warnings": 0,
+        "all_ok": true,
+        "max_pink_magenta_pct": 0.0,
+        "max_cyan_teal_pct": 0.0,
+        "max_pure_black_pct": 0.0,
+        "max_pure_white_pct": 0.0
+      },
+      "temporal_stability": {
+        "before": {
+          "mad_overall_u8": 4.5293,
+          "mad_steady_sky_u8": 3.6215,
+          "mad_moving_region_u8": 5.4305,
+          "hf_temporal_d2_overall_u8": 7.5487,
+          "hf_temporal_d2_steady_sky_u8": 6.2774,
+          "hf_temporal_d2_moving_u8": 9.0916,
+          "pairs_evaluated": 22,
+          "triplets_evaluated": 20
+        },
+        "after": {
+          "mad_overall_u8": 4.4851,
+          "mad_steady_sky_u8": 3.6353,
+          "mad_moving_region_u8": 5.3156,
+          "hf_temporal_d2_overall_u8": 7.475,
+          "hf_temporal_d2_steady_sky_u8": 6.2923,
+          "hf_temporal_d2_moving_u8": 8.8985,
+          "pairs_evaluated": 22,
+          "triplets_evaluated": 20
+        },
+        "flicker_ratio_overall": 0.9902,
+        "flicker_ratio_steady_sky": 1.0038,
+        "flicker_ratio_moving": 0.9788,
+        "hf_boil_ratio_overall": 0.9902,
+        "hf_boil_ratio_steady_sky": 1.0024,
+        "hf_boil_ratio_moving": 0.9788
+      },
+      "outputs": {
+        "mp4": "03_seq_sky1_grass_sky5_ink_before_vs_after_24fps.mp4",
+        "mp4_size_kb": 571.2,
+        "gif": "03_seq_sky1_grass_sky5_ink_before_vs_after.gif",
+        "gif_size_kb": 1590.6,
+        "temporal_strip": "03_temporal_strip_sky1_sky5.png"
+      }
+    }
+  },
+  "summary": {
+    "total_24fps_frames_rendered": 158,
+    "total_unique_before_after_frames_audited": 158,
+    "color_warnings": 0,
+    "all_ok": true,
+    "elapsed_sec": 106.84
+  }
+}
