@@ -1400,6 +1400,359 @@ def test_round7_temporal_stability_audit_in_unified_audit_json():
     assert tsa["shot_05_06e_stillness"]["exact_stillness_ok"] is True
 
 
+# ===========================================================================
+# Round 8 Tests: Dynamic 05-04b Hand/Cuff Masks, 05-03b Natural Hat-Rim Grass,
+# 05-03a Dress/Sky Cohesion & End-to-End 3D Mock-bpy Smoke Test Across All 8 Shots
+# ===========================================================================
+
+
+def test_round8_05_04b_dynamic_hand_cuff_mask_no_bleed():
+    """Verify sculpt_backlit_cloud_plume_and_hand_rim derives hand & cuff masks dynamically
+    from current-frame pixels (zero static Y/box desync across rising frames):
+      1. Zero warm yellow-cream horizontal band across the top of the white shirt cuff
+         even when the cuff rises well above y = 0.82 * H (e.g., y = 0.70 * H).
+      2. Zero grayish-blue sky bleed on fingertips even when middle/ring fingertips rise
+         well above y = 0.16 * H (e.g., y = 0.06 * H).
+      3. Zero forbidden colors across all rising heights.
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.30, dtype=np.float32)
+
+    for lift_frac in (0.0, 0.08, 0.14):
+        ref = np.zeros((H, W, 3), dtype=np.float32)
+        # Cerulean sky background
+        ref[..., 0] = 0.44
+        ref[..., 1] = 0.63
+        ref[..., 2] = 0.87
+        # Diagonal cumulus cloud plume to the left of the hand
+        plume_x = 0.30 * W + 0.14 * W * (yy / H)
+        plume = (np.abs(xx - plume_x) < 0.07 * W) & (yy < 0.72 * H)
+        ref[plume] = np.array([0.89, 0.88, 0.85], dtype=np.float32)
+        # Foreground framing grass along bottom edges
+        grass = (yy > 0.76 * H) & ((xx < 0.48 * W) | (xx > 0.78 * W))
+        ref[grass] = np.array([0.36, 0.48, 0.19], dtype=np.float32)
+
+        # Dynamically rising hand + 5 fingers + white cotton shirt cuff
+        dy_lift = lift_frac * H
+        palm_y0 = int(round(0.46 * H - dy_lift))
+        palm_y1 = int(round(0.84 * H - dy_lift))
+        palm_x0 = int(round(0.54 * W))
+        palm_x1 = int(round(0.70 * W))
+        skin_col = np.array([0.82, 0.67, 0.56], dtype=np.float32)
+        tip_col = np.array([0.90, 0.80, 0.71], dtype=np.float32)  # bright backlit fingertips
+        ref[palm_y0:palm_y1, palm_x0:palm_x1] = skin_col
+
+        # Middle & ring fingers rising above y = 0.16 * H on lifted frames!
+        f_top = max(int(round(0.06 * H)), int(round(0.20 * H - dy_lift)))
+        mid_fx0, mid_fx1 = int(round(0.58 * W)), int(round(0.61 * W))
+        ring_fx0, ring_fx1 = int(round(0.63 * W)), int(round(0.66 * W))
+        ref[f_top:palm_y0 + 2, mid_fx0:mid_fx1] = skin_col
+        ref[f_top:f_top + 10, mid_fx0:mid_fx1] = tip_col
+        ref[f_top + 3:palm_y0 + 2, ring_fx0:ring_fx1] = skin_col
+        ref[f_top + 3:f_top + 13, ring_fx0:ring_fx1] = tip_col
+
+        # White shirt cuff rising cleanly below wrist (reaches y = 0.70 * H on highest lift!)
+        cuff_y0 = palm_y1
+        cuff_x0, cuff_x1 = int(round(0.57 * W)), int(round(0.69 * W))
+        cuff_col = np.array([0.90, 0.91, 0.93], dtype=np.float32)
+        ref[cuff_y0:H, cuff_x0:cuff_x1] = cuff_col
+        ref = ppost.enforce_palette_safety(ref)
+
+        # Simulate Pass 1-3 grayish-blue sky bleed on fingertips & warm smudge on cuff top in input `canvas`
+        canv_in = ref.copy()
+        canv_in[f_top:f_top + 10, mid_fx0:mid_fx1] = np.array([0.52, 0.64, 0.80], dtype=np.float32)
+        canv_in[cuff_y0:min(H, cuff_y0 + 14), cuff_x0:cuff_x1] = np.array([0.93, 0.89, 0.74], dtype=np.float32)
+
+        out_c, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+            canv_in, h_buf.copy(), ref, tooth, brushes, strength=0.92, frame_idx=308,
+        )
+        assert pal.check_forbidden_colors(out_c)["ok"], f"Forbidden color at lift={lift_frac}"
+
+        # 1) Verify top of white shirt cuff stays crisp warm-white/cool-periwinkle (ZERO yellow wrist band!)
+        cuff_top_band = out_c[cuff_y0 + 2:min(H, cuff_y0 + 12), cuff_x0 + 2:cuff_x1 - 2]
+        yellow_excess = float((cuff_top_band[..., 0] - cuff_top_band[..., 2]).mean())
+        assert yellow_excess < 0.045, (
+            f"Yellow wrist band leaked onto rising cuff top at lift={lift_frac}: R-B={yellow_excess:.4f}"
+        )
+
+        # 2) Verify middle fingertip stays clean warm peach/ochre skin + golden rim (ZERO blue sky bleed!)
+        tip_patch = out_c[f_top + 2:f_top + 9, mid_fx0 + 1:mid_fx1 - 1]
+        warm_skin_diff = float((tip_patch[..., 0] - tip_patch[..., 2]).mean())
+        assert warm_skin_diff > 0.08, (
+            f"Grayish-blue sky bleed remained on rising middle fingertip at lift={lift_frac}: R-B={warm_skin_diff:.4f}"
+        )
+
+
+def test_round8_05_03b_natural_hat_rim_grass_and_05_03a_cohesion():
+    """Verify Round 8 upgrades:
+      - 05-03b hat-rim foreground grass blades in impasto_engine are strictly on-3s (8fps) locked,
+        varied-length curved meadow blades rising in front of the lower brim with 0 forbidden colors.
+      - 05-03a dress sunlit top ridge stays warm (R >= B near shoulder) with subtle broad cerulean
+        dry-brush sky texture and 0 forbidden colors.
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_3b = np.full((H, W, 3), np.array([0.46, 0.56, 0.24], dtype=np.float32), dtype=np.float32)
+    hat_m = (((xx - 0.50 * W) / (0.20 * W)) ** 2 + ((yy - 0.36 * H) / (0.14 * H)) ** 2) <= 1.0
+    ref_3b[hat_m] = np.array([0.84, 0.72, 0.44], dtype=np.float32)
+    ref_3b = ppost.enforce_palette_safety(ref_3b)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Strictly on-3s (8fps) locked across frames 156, 157, 158 (all have frame_idx // 3 == 52)
+    out_156, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=156)
+    out_157, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=157)
+    assert np.allclose(out_156, out_157), "05-03b hat-rim grass must be locked across held frames"
+    assert pal.check_forbidden_colors(out_156)["ok"]
+
+    # 05-03a dress top ridge warmth + cerulean dry-brush sky cohesion
+    import scene_05_03a_meadow as s03a
+    import verify_unified_bold as vub
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    canv_3a = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 138, se.draw_curved_stroke, se.draw_stamp)
+    safe_3a = ppost.enforce_palette_safety(canv_3a)
+    assert pal.check_forbidden_colors(safe_3a)["ok"]
+    # Check sunlit upper dress ridge near shoulder (x in 0.46..0.58*W, top band of char_mask) is warm cream-white (R >= B - 0.01)
+    char_m = obj_id == 9
+    ys_c, xs_c = np.where(char_m)
+    shoulder_m = char_m & (xx >= 0.45 * W) & (xx <= 0.56 * W) & (yy <= float(np.percentile(ys_c, 32)))
+    if np.any(shoulder_m):
+        sh_rgb = safe_3a[shoulder_m]
+        assert float((sh_rgb[:, 0] - sh_rgb[:, 2]).mean()) > -0.015, (
+            f"05-03a sunlit shoulder top ridge too cool: R-B={float((sh_rgb[:, 0] - sh_rgb[:, 2]).mean()):.4f}"
+        )
+
+
+def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
+    """Comprehensive end-to-end 3D mock-bpy smoke test across all 8 shots:
+      1. timeline_24fps.get_camera_pose_24 across all 8 shots + cut boundaries.
+      2. build_world.apply_camera_pose (including lens-shift reset) + ALL Round 1-8 3D
+         grass/backdrop/emission builders, asserting every RGBA color tuple has length 4.
+      3. blockout_characters.make_05_04b_backlit_hand_gouache_material with 4-tuple RGBA checks.
+    """
+    import importlib
+    from collections import defaultdict
+
+    class _Mat4:
+        def __init__(self, rows=None):
+            self.rows = rows
+
+    class _Vec(tuple):
+        def __new__(cls, vals=(0.0, 0.0, 0.0)):
+            return super().__new__(cls, (float(v) for v in vals))
+
+        @property
+        def x(self):
+            return self[0]
+
+        @property
+        def y(self):
+            return self[1]
+
+        @property
+        def z(self):
+            return self[2]
+
+    class _Socket:
+        def __init__(self):
+            self.default_value = None
+
+    class _RampElem:
+        def __init__(self, pos, col):
+            self.position = pos
+            self.color = col
+
+    class _RampElements(list):
+        def new(self, pos):
+            el = _RampElem(pos, (0.5, 0.5, 0.5, 1.0))
+            self.append(el)
+            return el
+
+    class _Node:
+        def __init__(self, ntype):
+            self.type = ntype
+            self.name = ntype
+            self.operation = ""
+            self.blend_type = ""
+            self.use_clamp = False
+            self.inputs = defaultdict(_Socket)
+            self.outputs = defaultdict(_Socket)
+            self.color_ramp = types.SimpleNamespace(
+                interpolation="LINEAR",
+                elements=_RampElements([
+                    _RampElem(0.0, (0.0, 0.0, 0.0, 1.0)),
+                    _RampElem(1.0, (1.0, 1.0, 1.0, 1.0)),
+                ]),
+            )
+
+    class _Nodes:
+        def __init__(self):
+            self._list = []
+
+        def clear(self):
+            self._list.clear()
+
+        def new(self, ntype):
+            n = _Node(ntype)
+            self._list.append(n)
+            return n
+
+        def __iter__(self):
+            return iter(self._list)
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+            self.verts_data = []
+            self.faces_data = []
+            self.polygons = []
+            self.vertices = []
+
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v)
+            self.faces_data = list(f)
+
+        def update(self):
+            pass
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name
+            self.data = data
+            self.pass_index = 0
+            self.location = (0.0, 0.0, 0.0)
+            self.rotation_euler = (0.0, 0.0, 0.0)
+            self.scale = (1.0, 1.0, 1.0)
+            self.matrix_world = None
+
+    created_mats = []
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = True
+            self.blend_method = "OPAQUE"
+            self.node_tree = types.SimpleNamespace(
+                nodes=_Nodes(),
+                links=types.SimpleNamespace(new=lambda a, b: None),
+            )
+            created_mats.append(self)
+
+    mat_store = {}
+
+    def _new_mat(name):
+        m = _Mat(name)
+        mat_store[name] = m
+        return m
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=lambda name: _Mesh(name)),
+        objects=types.SimpleNamespace(new=lambda name, data: _Obj(name, data), get=lambda name: None),
+        materials=types.SimpleNamespace(new=_new_mat, get=lambda name: mat_store.get(name)),
+        worlds=types.SimpleNamespace(new=lambda name: _Mat(name)),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: None)),
+        scene=types.SimpleNamespace(world=None),
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Matrix = _Mat4
+    fake_mathutils.Vector = _Vec
+    fake_mathutils.Euler = lambda vals=(0, 0, 0): vals
+    fake_bmesh = types.ModuleType("bmesh")
+
+    monkeypatch.setitem(sys.modules, "bpy", fake_bpy)
+    monkeypatch.setitem(sys.modules, "mathutils", fake_mathutils)
+    monkeypatch.setitem(sys.modules, "bmesh", fake_bmesh)
+    sys.modules.pop("build_world", None)
+    sys.modules.pop("blockout_characters", None)
+    bw_mod = importlib.import_module("build_world")
+    bc_mod = importlib.import_module("blockout_characters")
+
+    # 1. Exercise get_camera_pose_24 + apply_camera_pose across ALL shots & cut boundaries
+    cam_data = types.SimpleNamespace(
+        lens=24.0, sensor_width=36.0, clip_start=0.04, clip_end=8000.0,
+        shift_x=0.0, shift_y=0.0,
+        dof=types.SimpleNamespace(use_dof=False, focus_distance=5.0, aperture_fstop=2.8),
+    )
+    cam_obj = types.SimpleNamespace(location=(0.0, 0.0, 0.0), matrix_world=None, data=cam_data)
+    for rec in tl24.SHOTS_24:
+        sid, _, f0, f1 = rec[0], rec[1], rec[2], rec[3]
+        for f_test in sorted({f0, (f0 + f1) // 2, f1 - 1}):
+            pose = tl24.get_camera_pose_24(f_test)
+            assert np.all(np.isfinite(pose["pos"])), f"Non-finite pos at {sid} f24={f_test}"
+            assert np.all(np.isfinite(pose["R"])), f"Non-finite R at {sid} f24={f_test}"
+            assert pose["focal_mm"] > 5.0
+            bw_mod.apply_camera_pose(cam_obj, pose)
+            assert cam_data.lens == float(pose["focal_mm"])
+            if "shift_x" not in pose:
+                assert cam_data.shift_x == 0.0 and cam_data.shift_y == 0.0
+
+    # 2. Exercise ALL Round 1-8 3D grass / backdrop / emission builders in build_world.py
+    sky1 = pal.get_sky(1)
+    sky3 = pal.get_sky(3)
+    sky5 = pal.get_sky(5)
+    builder_results = [
+        bw_mod.build_shadow_hollow_wisp_cards(sky1, n_wisps=12),
+        bw_mod.build_macro_petal_prop(sky5),
+        bw_mod.build_rolling_sky_cumulus_banks(sky1, n_banks=2),
+        bw_mod.build_horizon_cumulus_banks(sky1, n_banks=2),
+        bw_mod.build_hill_crest_morning_haze(sky1),
+        bw_mod.build_backlit_cloud_plume_prop(sky1),
+        bw_mod.build_white_night_particles_and_veils(sky5, n_drops=8, n_veils=2),
+        bw_mod.build_twilight_backlit_grass_and_petals(sky3, n_blades=16, n_petals=6, frame_idx=468),
+        bw_mod.build_05_01_grass_wave_clumps(sky1, frame_idx=0, shot_id="05-01a"),
+        bw_mod.build_05_01_grass_wave_clumps(sky1, frame_idx=44, shot_id="05-01b"),
+        bw_mod.build_sakuga_speed_ribbon_cards(sky1, shot_id="05-01b", n_ribbons=8, frame_idx=62),
+        bw_mod.build_sakuga_speed_ribbon_cards(sky1, shot_id="05-02", n_ribbons=8, frame_idx=88),
+        bw_mod.build_sakuga_speed_ribbon_cards(sky1, shot_id="05-04a", n_ribbons=8, frame_idx=274),
+        bw_mod.build_05_03a_foreground_overlap_grass(sky1, n_blades=16, frame_idx=132),
+        bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=16, frame_idx=156),
+        bw_mod.build_05_04a_tufted_hollow_grass(sky1, n_tufts=16, frame_idx=180),
+        bw_mod.build_05_05b_nocturnal_circular_sky_backdrop(sky5, frame_idx=244),
+        bw_mod.build_05_01a_05_02_curved_framing_grass(sky1, shot_id="05-01a", n_blades=16, frame_idx=0),
+        bw_mod.build_05_01a_05_02_curved_framing_grass(sky1, shot_id="05-02", n_blades=16, frame_idx=88),
+    ]
+    assert len(builder_results) == 19
+    # Verify Round 8 05-03b hat-rim grass 3D mirror is on-3s locked and has varied blade lengths
+    r_3b_156 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=156)
+    r_3b_158 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=158)
+    assert r_3b_156["hold_step"] == r_3b_158["hold_step"] == 52
+    assert float(r_3b_156["blade_lengths"].max() - r_3b_156["blade_lengths"].min()) > 0.10
+
+    # 3. Exercise blockout_characters.make_05_04b_backlit_hand_gouache_material
+    mat_hand, hand_pigs = bc_mod.make_05_04b_backlit_hand_gouache_material()
+    assert mat_hand is not None and "rim_golden_cream" in hand_pigs
+
+    # 4. Verify EVERY RGBA color tuple assigned to any node socket or color-ramp element has length 4!
+    checked_colors = 0
+    for mat in created_mats:
+        for node in mat.node_tree.nodes:
+            for sname, sock in node.inputs.items():
+                val = sock.default_value
+                if isinstance(val, (tuple, list)):
+                    if "Color" in str(sname) or len(val) >= 4:
+                        assert len(val) == 4, (
+                            f"Invalid RGBA tuple length {len(val)} on {mat.name}.{node.type}.inputs[{sname!r}]: {val}"
+                        )
+                        checked_colors += 1
+            for el in node.color_ramp.elements:
+                assert len(el.color) == 4, (
+                    f"Invalid color_ramp RGBA tuple length {len(el.color)} on {mat.name}.{node.type}: {el.color}"
+                )
+                checked_colors += 1
+    assert checked_colors >= 40, f"Expected >= 40 RGBA color checks, got {checked_colors}"
+
+
+
 
 
 

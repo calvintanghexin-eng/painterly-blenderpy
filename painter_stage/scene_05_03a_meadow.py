@@ -329,6 +329,28 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.042,
         )
 
+    # Round 8: Subtle broad cerulean dry-brush sky texture unifying the upper sky with the lush gouache meadow
+    # (low-alpha ~0.16..0.24 wide overlapping hog-bristle sweeps matched to local sky luminance, 0 forbidden colors!)
+    c_cerulean_hi = np.array([0.528, 0.708, 0.892], dtype=np.float32)
+    c_cerulean_dp = np.array([0.368, 0.574, 0.822], dtype=np.float32)
+    for di in range(22):
+        dy_s = float(rng_s.uniform(4.0, 290.0)) * s
+        dx0 = float(rng_s.uniform(-80.0 * s, W * 0.76))
+        dlen = float(rng_s.uniform(240.0, 520.0)) * s
+        dt = float(np.clip(dy_s / (310.0 * s), 0.0, 1.0))
+        d_base = c_zen * (1.0 - dt) + c_hor * dt
+        d_tint = c_cerulean_dp * (1.0 - dt) + c_cerulean_hi * dt
+        d_col0 = np.clip(0.62 * d_base + 0.38 * d_tint, 0.05, 0.945).astype(np.float32)
+        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.96, 1.04)), 0.05, 0.945).astype(np.float32)
+        bi_d = di % len(brd_b)
+        draw_curved_stroke(
+            canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(6.0, 26.0)) * s,
+            float(rng_s.uniform(-14.0, 14.0)) * s, float(rng_s.uniform(22.0, 44.0)) * s,
+            brd_b[bi_d], d_col0, d_col1, float(rng_s.uniform(0.16, 0.24)),
+            val_mod_tex=(brd_v[bi_d] if brd_v is not None else None), val_strength=0.052,
+            capillary_rim=0.0,
+        )
+
     # Unified Round 13 daylight cumulus palette matching 05-01, 05-02 & 05-04b (strictly palette-safe!)
     c_rim = np.array([0.954, 0.918, 0.772], dtype=np.float32)       # golden-ivory sunlit crown catchlight
     c_crown = np.array([0.944, 0.922, 0.834], dtype=np.float32)     # warm sunlit cream crown
@@ -527,10 +549,10 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_v = brushes.get("broad_drag_val", flat_v)
 
     # Palette-safe rich gouache/impasto character pigments (zero pure white/black, zero pink/cyan)
-    # Round 13: Unified with 05-03b linen skirt fold contrast (warm sunlit cream ridges vs rich slate-periwinkle hollows)
-    shirt_cream_hi = np.array([0.956, 0.930, 0.836], dtype=np.float32)  # warm sunlit cream-ivory impasto ridge
-    shirt_lit      = np.array([0.934, 0.916, 0.864], dtype=np.float32)  # sunlit warm linen plane
-    shirt_mid      = np.array([0.822, 0.844, 0.888], dtype=np.float32)  # sky-lit cool linen midtone
+    # Round 13 + Round 8: Warm sunlit cream-ivory top ridge (reducing cool shoulder wash) vs soft periwinkle shadow folds underneath
+    shirt_cream_hi = np.array([0.958, 0.934, 0.840], dtype=np.float32)  # warm sunlit cream-ivory impasto ridge
+    shirt_lit      = np.array([0.942, 0.922, 0.862], dtype=np.float32)  # sunlit warm cream-white linen plane
+    shirt_mid      = np.array([0.842, 0.858, 0.892], dtype=np.float32)  # soft sky-lit linen midtone
     shirt_shd      = np.array([0.585, 0.642, 0.774], dtype=np.float32)  # rich cool slate-periwinkle drape shadow hollow
     shirt_deep     = np.array([0.442, 0.502, 0.668], dtype=np.float32)  # deep indigo-slate fold crease (matches 05-03b!)
 
@@ -549,15 +571,17 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
 
     # 2) Sculpted Painterly Cloth Folds & Dress/Shirt Drape (Round 13: deepened fold contrast matching 05-03b + meadow bounce!)
     if np.any(is_shirt):
-        # Smooth sculpted tonal foundation (sunlit upper-left -> rich slate-periwinkle lower-right + sculpted drape ripples)
+        # Smooth sculpted tonal foundation (warm sunlit top ridge across torso & shoulder -> soft cool periwinkle underneath)
         fold_wave = (
             0.135 * np.sin(fx_l * 16.5 + fy_l * 6.8 - 0.6)
             + 0.078 * np.cos(fx_l * 27.5 - fy_l * 9.0 + 0.8)
         )
-        sv = lum_s * 0.46 + (1.0 - fy_l) * 0.38 + (0.70 - fx_l) * 0.14 + fold_wave
+        # Round 8: Keep sunlit top ridge warm across shoulder (fy_l < 0.48) while keeping soft periwinkle shadow folds underneath
+        top_ridge_boost = np.clip((0.50 - fy_l) / 0.36, 0.0, 1.0) * 0.14
+        sv = lum_s * 0.44 + (1.0 - fy_l) * 0.40 + (0.72 - fx_l) * 0.08 + top_ridge_boost + fold_wave
         t_lo = np.clip((sv - 0.40) / 0.22, 0.0, 1.0)[..., None]
-        t_mid = np.clip((sv - 0.62) / 0.18, 0.0, 1.0)[..., None]
-        t_hi = np.clip((sv - 0.78) / 0.14, 0.0, 1.0)[..., None]
+        t_mid = np.clip((sv - 0.60) / 0.18, 0.0, 1.0)[..., None]
+        t_hi = np.clip((sv - 0.74) / 0.14, 0.0, 1.0)[..., None]
         shirt_buf = (
             shirt_shd * (1.0 - t_lo)
             + shirt_mid * (t_lo * (1.0 - t_mid))
@@ -568,23 +592,23 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         # Clean broad, simplified gouache cloth planes: warm cream-white sunlit body + broad cool periwinkle
         # shadow folds (zero thin dark cross-hatching lines so the dress reads cleanly in motion!)
         cloth_strokes = [
-            # Broad underpainting sunlit cream-white linen planes along upper torso & shoulder
-            (0.02, 0.38, 0.58, 0.20,   8.0, 28.0, shirt_cream_hi, 0.88, "flat"),
-            (0.06, 0.60, 0.64, 0.40,  10.0, 26.0, shirt_lit,      0.86, "flat"),
+            # Broad underpainting sunlit cream-white linen planes along upper torso & shoulder ridge
+            (0.02, 0.38, 0.72, 0.18,   8.0, 29.0, shirt_cream_hi, 0.90, "flat"),
+            (0.06, 0.58, 0.70, 0.38,  10.0, 26.0, shirt_lit,      0.88, "flat"),
             (0.14, 0.86, 0.68, 0.66,   9.0, 25.0, shirt_shd,      0.84, "broad"),
-            # Broad, simplified cool periwinkle shadow fold planes (clean planar gouache, no scratchy lines!)
-            (0.06, 0.62, 0.36, 0.36,   7.0, 16.0, shirt_mid,      0.78, "flat"),
-            (0.14, 0.82, 0.48, 0.52,   9.0, 17.5, shirt_shd,      0.82, "flat"),
-            (0.32, 0.90, 0.62, 0.60,   8.0, 16.5, shirt_shd,      0.80, "flat"),
-            (0.42, 0.68, 0.70, 0.44,   7.0, 15.0, shirt_mid,      0.76, "flat"),
-            # Broad warm sunlit cream-white ridges riding cleanly beside each periwinkle shadow plane
-            (0.02, 0.46, 0.36, 0.24,   7.0, 16.0, shirt_cream_hi, 0.94, "flat"),
-            (0.12, 0.68, 0.48, 0.40,   8.0, 16.5, shirt_cream_hi, 0.92, "flat"),
-            (0.28, 0.78, 0.58, 0.50,   8.0, 15.0, shirt_lit,      0.90, "flat"),
-            (0.40, 0.52, 0.66, 0.30,   7.0, 15.5, shirt_cream_hi, 0.94, "flat"),
-            # Clean draped collar/shoulder fold framing the neck
-            (0.56, 0.24, 0.72, 0.82, -14.0, 14.0, shirt_cream_hi, 0.92, "flat"),
-            (0.61, 0.34, 0.75, 0.84, -12.0, 12.0, shirt_shd,      0.76, "flat"),
+            # Broad, simplified cool periwinkle shadow fold planes underneath (clean planar gouache, no scratchy lines!)
+            (0.06, 0.66, 0.36, 0.44,   7.0, 15.0, shirt_mid,      0.74, "flat"),
+            (0.14, 0.84, 0.48, 0.56,   9.0, 17.5, shirt_shd,      0.82, "flat"),
+            (0.32, 0.90, 0.62, 0.62,   8.0, 16.5, shirt_shd,      0.80, "flat"),
+            (0.46, 0.74, 0.70, 0.54,   7.0, 14.0, shirt_mid,      0.72, "flat"),
+            # Broad warm sunlit cream-white ridges riding cleanly along top & shoulder
+            (0.02, 0.44, 0.38, 0.22,   7.0, 16.5, shirt_cream_hi, 0.94, "flat"),
+            (0.12, 0.64, 0.50, 0.36,   8.0, 16.5, shirt_cream_hi, 0.92, "flat"),
+            (0.28, 0.74, 0.60, 0.46,   8.0, 15.0, shirt_lit,      0.90, "flat"),
+            (0.38, 0.46, 0.72, 0.24,   7.0, 17.0, shirt_cream_hi, 0.95, "flat"),
+            # Clean draped collar/shoulder fold framing the neck (warm sunlit top, cool tuck below)
+            (0.54, 0.20, 0.73, 0.66, -12.0, 15.0, shirt_cream_hi, 0.94, "flat"),
+            (0.60, 0.52, 0.75, 0.86, -10.0, 12.0, shirt_shd,      0.74, "flat"),
         ]
         for ci, (fx0, fy0, fx1, fy1, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             if bkind == "broad":

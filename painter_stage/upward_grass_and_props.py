@@ -634,19 +634,32 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     draw_curved_stroke_fn(canvas, rib_x0 - 8.0 * s, rib_y0 - 4.0 * s, rib_x0 + 10.0 * s, rib_y0 + 4.0 * s,
                           4.0 * s, r_brim_px * 0.052, flat_b[0], band_lit, None, 0.98)
 
-    # 4) Round 6: Sunlit laid-down grass blades tucking naturally over outer skirt edge & lower hat brim
-    #    + richer warm sunlit grass-tip impasto highlights along hero foreground tufts
-    #    (strictly unified along gentle breeze toward upper-right -> ZERO 60-deg crossed bamboo ladder!)
+    # 4) Round 6 + Round 8: Natural varied-length curved meadow grass blades rising organically
+    #    from the surrounding meadow IN FRONT OF the lower hat brim & scalloped skirt hem
+    #    (warm golden-ochre sunlit edges + deep moss undersides, strictly on-3s / 8fps locked!)
     g_mid_c = pal.grass_color_for_sky(pal.GRASS_MID, sky)
     g_lit_c = pal.grass_color_for_sky(pal.GRASS_BRIGHT, sky)
     g_dk_c  = pal.grass_color_for_sky(pal.GRASS_DARK, sky)
     g_tip_imp = np.array([0.935, 0.900, 0.618], dtype=np.float32)
+    g_rim_gold = np.array([0.912, 0.858, 0.418], dtype=np.float32)
+    g_moss_und = np.array([0.236, 0.332, 0.148], dtype=np.float32)
+    # Varied-length curved tapered meadow blades rooted OUTSIDE/BELOW lower brim & rising organically across it
+    brim_blade_specs = [
+        (hx - rx_b * 1.12, hy + ry_b * 0.72, hx - rx_b * 0.64, hy + ry_b * 0.34, -14.0, 4.6, 0.9, g_moss_und, g_rim_gold),
+        (hx - rx_b * 0.92, hy + ry_b * 1.06, hx - rx_b * 0.34, hy + ry_b * 0.44, -18.0, 5.2, 0.9, g_dk_c,     g_rim_gold),
+        (hx - rx_b * 0.68, hy + ry_b * 1.18, hx - rx_b * 0.14, hy + ry_b * 0.68, -12.0, 4.0, 0.8, g_mid_c,    g_rim_gold),
+        (hx - rx_b * 0.38, hy + ry_b * 1.24, hx + rx_b * 0.16, hy + ry_b * 0.56, -16.0, 4.8, 0.9, g_moss_und, g_rim_gold),
+        (hx - rx_b * 0.06, hy + ry_b * 1.22, hx + rx_b * 0.36, hy + ry_b * 0.74, -11.0, 3.8, 0.8, g_dk_c,     g_lit_c),
+        (hx + rx_b * 0.24, hy + ry_b * 1.18, hx + rx_b * 0.82, hy + ry_b * 0.46, -17.0, 5.0, 0.9, g_mid_c,    g_rim_gold),
+        (hx + rx_b * 0.56, hy + ry_b * 1.02, hx + rx_b * 1.08, hy + ry_b * 0.38, -14.0, 4.6, 0.8, g_moss_und, g_rim_gold),
+        (hx + rx_b * 0.86, hy + ry_b * 0.82, hx + rx_b * 1.24, hy + ry_b * 0.28, -12.0, 4.2, 0.8, g_dk_c,     g_rim_gold),
+    ]
+    for gx0, gy0, gx1, gy1, gsag, ghw_r, ghw_t, gc_body, gc_rim in brim_blade_specs:
+        _draw_tapered_blade(
+            canvas, gx0, gy0, gx1, gy1, gsag * s, ghw_r * s, ghw_t * s,
+            None, gc_body, col_rim=gc_rim, alpha=0.94,
+        )
     tuck_specs = [
-        # Soft blades tucking over lower brim edge so hat rests physically nestled in meadow
-        (hx - rx_b * 0.78, hy + ry_b * 0.84, hx - rx_b * 0.30, hy + ry_b * 0.48, -10.0, 5.2, g_mid_c, g_lit_c, 0.90),
-        (hx - rx_b * 0.45, hy + ry_b * 0.95, hx + rx_b * 0.06, hy + ry_b * 0.62,  -9.0, 4.8, g_dk_c,  g_mid_c, 0.88),
-        (hx + rx_b * 0.20, hy + ry_b * 0.92, hx + rx_b * 0.72, hy + ry_b * 0.50, -10.0, 5.2, g_mid_c, g_lit_c, 0.90),
-        (hx + rx_b * 0.56, hy + ry_b * 0.78, hx + rx_b * 1.02, hy + ry_b * 0.40, -11.0, 4.8, g_mid_c, g_lit_c, 0.88),
         # Soft blades tucking gently across bottom-left scalloped skirt hem
         (0.06 * W, 0.65 * H, 0.15 * W, 0.56 * H, -10.0, 4.8, g_mid_c, g_lit_c, 0.88),
         (0.18 * W, 0.80 * H, 0.27 * W, 0.71 * H, -11.0, 5.2, g_mid_c, g_lit_c, 0.90),

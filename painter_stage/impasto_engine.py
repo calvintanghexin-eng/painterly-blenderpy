@@ -545,6 +545,35 @@ def _largest_component_mask(mask: np.ndarray, ds: int = 2) -> np.ndarray:
     return (up > 96.0) & mask
 
 
+def _connected_from_seed(mask: np.ndarray, seed_mask: np.ndarray, ds: int = 2) -> np.ndarray:
+    """Fast pure-NumPy flood-fill of `mask` starting strictly from pixels in `seed_mask`."""
+    H, W = mask.shape
+    ds = max(1, int(ds))
+    small = mask[::ds, ::ds]
+    seed_s = (seed_mask[::ds, ::ds]) & small
+    sh, sw = small.shape
+    sy_all, sx_all = np.where(seed_s)
+    if len(sy_all) == 0:
+        return np.zeros_like(mask, dtype=bool)
+
+    visited = np.zeros((sh, sw), dtype=bool)
+    stack = list(zip(sy_all.tolist(), sx_all.tolist()))
+    for y0, x0 in stack:
+        visited[y0, x0] = True
+    while stack:
+        cy, cx = stack.pop()
+        for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+            if 0 <= ny < sh and 0 <= nx < sw and not visited[ny, nx] and small[ny, nx]:
+                visited[ny, nx] = True
+                stack.append((ny, nx))
+
+    if ds == 1:
+        return visited & mask
+    out_small = (visited.astype(np.uint8) * 255)
+    up = np.asarray(Image.fromarray(out_small).resize((W, H), Image.BILINEAR), dtype=np.float32)
+    return (up > 64.0) & mask
+
+
 def integrate_overhead_figure_and_meadow(
     canvas: np.ndarray,
     height_buf: np.ndarray,
@@ -2013,41 +2042,75 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
 
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 
-    # 1. Detect backlit raised hand silhouette (warm sunlit skin in center/lower-right, distinct from yellow grass)
-    hand_cand = (
-        (r_ch > g_ch + 0.020)
-        & (r_ch > b_ch + 0.048)
-        & (b_ch > 0.36)
-        & (luma > 0.40)
+    # 1. Round 8: Dynamically detect backlit raised hand silhouette from current-frame pixels
+    #    (ZERO hardcoded static Y/box coordinates so rising fingertips above 0.16*H never get clipped,
+    #     while peach-skin R-G > 0.042 cleanly separates skin from warm-cream cumulus cloud plumes!)
+    hand_core_cand = (
+        (r_ch > g_ch + 0.042)
+        & (r_ch > b_ch + 0.062)
+        & (b_ch > 0.34)
+        & (luma > 0.38)
         & (luma < 0.87)
-        & (xx > 0.30 * float(W))
-        & (xx < 0.84 * float(W))
-        & (yy > 0.16 * float(H))
     )
     hand_mask = np.zeros((H, W), dtype=bool)
-    if int(hand_cand.sum()) >= max(150, int(0.008 * H * W)):
-        hand_bridge = (_gauss_f32(hand_cand.astype(np.float32), sigma=max(1.0, 1.4 * s)) > 0.32) | hand_cand
-        hm_cand = _largest_component_mask(hand_bridge, ds=2 if H >= 360 else 1) & hand_cand
-        if int(hm_cand.sum()) >= max(150, int(0.008 * H * W)):
-            hand_mask = hm_cand
+    min_hand_px = max(150, int(0.008 * H * W))
+    if int(hand_core_cand.sum()) >= min_hand_px:
+        hand_bridge = (_gauss_f32(hand_core_cand.astype(np.float32), sigma=max(1.0, 1.4 * s)) > 0.32) | hand_core_cand
+        hand_core = _largest_component_mask(hand_bridge, ds=2 if H >= 360 else 1) & hand_core_cand
+        if int(hand_core.sum()) >= min_hand_px:
+            # Hysteresis growth into bright backlit fingertip & outer finger-edge skin pixels directly
+            # adjacent to hand_core (bounded to a tight halo so touching cloud plumes are NEVER absorbed!)
+            hand_halo = _gauss_f32(hand_core.astype(np.float32), sigma=max(3.0, 5.5 * s)) > 0.04
+            hand_tip_cand = (
+                hand_halo
+                & (r_ch > g_ch + 0.016)
+                & (r_ch > b_ch + 0.036)
+                & (b_ch > 0.33)
+                & (luma > 0.38)
+                & (luma < 0.94)
+                & (b_ch <= r_ch - 0.024)
+            )
+            tip_union = hand_core | hand_tip_cand
+            tip_bridge = (_gauss_f32(tip_union.astype(np.float32), sigma=max(0.8, 1.2 * s)) > 0.25) | tip_union
+            hand_grown = _connected_from_seed(tip_bridge, hand_core, ds=1 if H < 360 else 2) & tip_union
+            hand_mask = hand_core | hand_grown
 
-    # 2. Detect bright vertical/diagonal cumulus cloud plume & upper sky clouds (exclude hand & bottom white shirt cuff)
-    #    Round 3: Restrict `is_cuff_zone` strictly to actual bright low-sat white-cuff pixels so it NEVER carves a
-    #    rectangular ROI seam into the lower-right foreground grass!
-    is_cuff_zone = (
-        (yy > 0.82 * float(H))
-        & (xx > 0.48 * float(W))
-        & (xx < 0.82 * float(W))
-        & (luma > 0.66)
-        & (sat < 0.24)
-        & (b_ch > g_ch * 0.86)
+    # 2. Round 8: Dynamically derive white shirt cuff mask from current-frame hand_mask
+    #    (ZERO hardcoded static yy > 0.82*H box! Follows the rising wrist seam at ANY height so
+    #     cloud_plume NEVER paints a warm yellow-cream horizontal band across the white shirt cuff!)
+    is_cuff_zone = np.zeros((H, W), dtype=bool)
+    if np.any(hand_mask):
+        hy_hm, hx_hm = np.where(hand_mask)
+        wy_band = float(np.percentile(hy_hm, 80))
+        wrist_xs = hx_hm[hy_hm >= wy_band]
+        if len(wrist_xs) >= 4:
+            wx_min = float(np.percentile(wrist_xs, 4)) - 12.0 * s
+            wx_max = float(np.percentile(wrist_xs, 96)) + 12.0 * s
+            wy_top = float(np.percentile(hy_hm, 74))
+            cuff_cand = (
+                (luma > 0.60)
+                & (sat < 0.26)
+                & (b_ch > g_ch * 0.85)
+                & (~hand_mask)
+                & (yy >= wy_top - 10.0 * s)
+            )
+            wrist_dil = _gauss_f32((hand_mask & (yy >= wy_top)).astype(np.float32), sigma=max(2.2, 4.0 * s)) > 0.08
+            cuff_seed = cuff_cand & wrist_dil & (xx >= wx_min) & (xx <= wx_max)
+            if np.any(cuff_seed):
+                cuff_conn = _connected_from_seed(cuff_cand, cuff_seed, ds=1 if H < 360 else 2)
+                if int(cuff_conn.sum()) >= max(40, int(0.0015 * H * W)):
+                    is_cuff_zone = cuff_conn
+
+    cuff_excl = (
+        ((_gauss_f32(is_cuff_zone.astype(np.float32), sigma=max(1.5, 2.5 * s)) > 0.08) | is_cuff_zone)
+        if np.any(is_cuff_zone) else is_cuff_zone
     )
     cloud_plume = (
         (luma > 0.72)
         & (sat < 0.24)
         & (b_ch > g_ch * 0.86)
         & (~hand_mask)
-        & (~is_cuff_zone)
+        & (~cuff_excl)
     )
     if int(cloud_plume.sum()) < max(120, int(0.004 * H * W)):
         return canvas, height_buf
@@ -2057,10 +2120,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         * np.clip((0.28 - sat) / 0.09, 0.0, 1.0)
         * np.clip((b_ch - g_ch * 0.82) / 0.08, 0.0, 1.0)
         * (~hand_mask).astype(np.float32)
-        * (~is_cuff_zone).astype(np.float32)
+        * (~cuff_excl).astype(np.float32)
     ).astype(np.float32)
     cloud_soft = np.clip(_gauss_f32(cloud_soft_raw, sigma=max(0.85, 1.25 * s)), 0.0, 1.0)
-    cloud_soft = np.where(hand_mask | is_cuff_zone, 0.0, cloud_soft)
+    cloud_soft = np.where(hand_mask | cuff_excl, 0.0, cloud_soft)
 
     # Fit natural diagonal-vertical ascent axis via 2D PCA on the primary cloud plume component
     plume_bridge = (_gauss_f32(cloud_plume.astype(np.float32), sigma=max(1.2, 2.0 * s)) > 0.28) | cloud_plume
@@ -2332,15 +2395,20 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         hand_plane = c_skin_shd * (1.0 - ts_lo) + c_skin_mid * (ts_lo * (1.0 - ts_hi)) + c_skin_lit * (ts_lo * ts_hi)
         # Subtle warm gouache tooth modulation (zero scratchy cross-hatching!)
         hand_plane = np.clip(hand_plane * (1.0 + 0.018 * tooth_buf[..., None]), 0.04, 0.955)
-        blend_hp = 0.88 * strength
+        # Round 8: Clean full-coverage interior repaint (0.94*strength) wiping out any Pass 1-3 sky
+        # brushstroke smudges right to the very fingertips!
+        blend_hp = np.clip(0.94 * strength, 0.0, 0.96)
         out[hand_mask] = out[hand_mask] * (1.0 - blend_hp) + hand_plane[hand_mask] * blend_hp
-        h_out[hand_mask] *= (1.0 - 0.86 * strength)
+        h_out[hand_mask] *= (1.0 - 0.88 * strength)
 
         # 4b. Crisp bright golden-cream backlit rim-light along EVERY finger and thumb edge!
         bg_luma_loc = _gauss_f32(np.where(hand_mask, 0.58, luma).astype(np.float32), sigma=max(4.0, 8.0 * s))
         backlit_boost = np.clip((bg_luma_loc - 0.34) / 0.40, 0.65, 1.25)
-        # Strong on all fingers & thumb (hv_h < 0.86), tapering gently at wrist cuff
-        finger_zone = np.clip((0.92 - hv_h) / 0.22, 0.20, 1.0)
+        # Strong on all fingers & thumb (hv_h < 0.86), tapering cleanly to 0 at the wrist cuff seam!
+        finger_zone = np.clip((0.90 - hv_h) / 0.20, 0.0, 1.0)
+        if np.any(is_cuff_zone):
+            cuff_near = _gauss_f32(is_cuff_zone.astype(np.float32), sigma=max(2.0, 3.5 * s))
+            finger_zone = finger_zone * np.clip(1.0 - cuff_near * 3.0, 0.0, 1.0)
         # Tight crisp rim along the exact outer 2..6px of every finger/thumb silhouette
         rim_tight = np.where(hand_mask, np.clip((0.88 - hm_blur_crisp) / 0.42, 0.0, 1.0) ** 1.05, 0.0)
         rim_broad = np.where(hand_mask, np.clip((0.90 - hm_blur_in) / 0.48, 0.0, 1.0) ** 1.35, 0.0)
@@ -2350,11 +2418,27 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         h_out = np.where(hand_mask, h_out + in_rim_w * 0.22, h_out)
 
         # 4c. Delicate warm atmospheric light wrap spilling 2..4px onto immediately adjacent sky/cloud pixels
-        is_sky_or_cloud = (~hand_mask) & (~is_cuff_zone) & (b_ch > g_ch * 0.84) & (luma > 0.38)
+        is_sky_or_cloud = (~hand_mask) & (~cuff_excl) & (b_ch > g_ch * 0.84) & (luma > 0.38)
         out_wrap = np.where(is_sky_or_cloud, np.clip((hm_blur_out - 0.08) / 0.42, 0.0, 1.0) ** 1.60, 0.0)
         wrap_w = np.clip(out_wrap * backlit_boost * finger_zone * 0.20 * strength, 0.0, 0.22)
         c_atm_wrap = np.array([0.948, 0.912, 0.798], dtype=np.float32)
         out = out * (1.0 - wrap_w[..., None]) + c_atm_wrap[None, None, :] * wrap_w[..., None]
+
+    # 4d. Round 8: Clean warm-white cotton shirt cuff with soft cool periwinkle shadow folds
+    #     (wipes out any Pass 1-3 yellow/sky cross-hatching bleed on the dynamically tracked cuff!)
+    if np.any(is_cuff_zone):
+        cuff_soft = np.clip(_gauss_f32(is_cuff_zone.astype(np.float32), sigma=max(0.8, 1.1 * s)), 0.0, 1.0) * is_cuff_zone.astype(np.float32)
+        ref_cuff_sm = _gauss_f32(ref_img, sigma=max(1.2, 2.0 * s))
+        c_cuff_lit = np.array([0.952, 0.944, 0.922], dtype=np.float32)   # crisp warm-white cotton cuff
+        c_cuff_shd = np.array([0.745, 0.778, 0.858], dtype=np.float32)   # soft cool periwinkle shadow fold
+        cuff_luma_sm = (0.2126 * ref_cuff_sm[..., 0] + 0.7152 * ref_cuff_sm[..., 1] + 0.0722 * ref_cuff_sm[..., 2]).astype(np.float32)
+        cuff_t = np.clip((cuff_luma_sm - 0.74) / 0.16, 0.0, 1.0)[..., None]
+        cuff_clean = c_cuff_shd * (1.0 - cuff_t) + c_cuff_lit * cuff_t
+        cuff_clean = (0.55 * ref_cuff_sm + 0.45 * cuff_clean).astype(np.float32)
+        cuff_clean = np.clip(cuff_clean * (1.0 + 0.014 * tooth_buf[..., None]), 0.04, 0.958)
+        cuff_blend = np.clip(0.88 * strength * cuff_soft, 0.0, 0.92)[..., None]
+        out = out * (1.0 - cuff_blend) + cuff_clean * cuff_blend
+        h_out = h_out * (1.0 - 0.78 * strength * cuff_soft)
 
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
@@ -2861,27 +2945,47 @@ def sculpt_straw_hat_and_linen_skirt(
             out[ribbon_cand] = out[ribbon_cand] * (1.0 - 0.72 * strength) + rib_clean[ribbon_cand] * (0.72 * strength)
             h_out[ribbon_cand] *= (1.0 - 0.75 * strength)
 
-        # Crisp grass-blade tufts peeking organically around the lower & side straw hat brim (on-2s locked!)
-        c_tuft_moss = np.array([0.245, 0.342, 0.155], dtype=np.float32)
-        c_tuft_gold = np.array([0.895, 0.848, 0.425], dtype=np.float32)
-        for ti_h in range(18):
-            th_t = math.radians(15.0 + ti_h * (150.0 / 17.0))  # lower & side rim arc around brim
-            tx_0 = hx + math.cos(th_t) * rx * float(rng.uniform(0.86, 1.04))
-            ty_0 = hy + math.sin(th_t) * ry * float(rng.uniform(0.82, 1.04))
-            sw_t = 0.08 * math.sin(t_wind_3b * 1.15 + ti_h * 0.6)
-            ang_t = math.radians(-58.0 + float(rng.uniform(-22.0, 26.0))) + sw_t
-            b_a, b_h, b_v = brushes[ti_h % len(brushes)]
-            _stamp_impasto_dab(
-                out, h_out, ref_img, tooth_buf,
-                tx_0, ty_0,
-                float(rng.uniform(16.0, 32.0)) * s,
-                float(rng.uniform(3.2, 6.0)) * s,
-                ang_t, c_tuft_moss, c_tuft_gold,
-                alpha_scale=0.84 * strength,
-                height_scale=0.58,
-                b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=1.65, tooth_strength=0.20,
-            )
+        # Round 8: Natural, varied-length curved meadow grass blades rising organically from the
+        # surrounding meadow IN FRONT OF the lower brim edge (warm golden-ochre sunlit edges +
+        # deep moss undersides, strictly on-6s = lcm(2,3) locked so both on-2s & on-3s holds stay bit-exact!)
+        import upward_grass_and_props as _ugp
+        hold_step_3b_8fps = int(frame_idx) // 6
+        t_wind_8fps = float(hold_step_3b_8fps) / 4.0
+        rng_gr = np.random.default_rng((int(seed) + 80305) & 0xFFFFFFFF)
+        c_blade_moss = np.array([0.232, 0.328, 0.146], dtype=np.float32)
+        c_blade_mid  = np.array([0.468, 0.578, 0.242], dtype=np.float32)
+        c_blade_gold = np.array([0.905, 0.852, 0.412], dtype=np.float32)
+        # Organic clusters rooted in the meadow OUTSIDE/BELOW the lower brim (rad 1.06..1.34)
+        # curving gracefully upward & slightly windward across the lower brim edge
+        cluster_angles_deg = [18.0, 32.0, 48.0, 68.0, 92.0, 114.0, 134.0, 152.0, 166.0]
+        for ci_g, base_deg in enumerate(cluster_angles_deg):
+            n_in_clump = 3 if (ci_g % 2 == 0) else 2
+            for bi_g in range(n_in_clump):
+                th_t = math.radians(base_deg + float(rng_gr.uniform(-9.0, 9.0)))
+                rad_r = float(rng_gr.uniform(1.06, 1.32))
+                x0_g = hx + math.cos(th_t) * rx * rad_r
+                y0_g = hy + math.sin(th_t) * ry * rad_r
+                # Varied blade lengths: short sprigs, medium arches, and a few taller hero blades
+                tier_g = (ci_g + bi_g) % 3
+                b_len = (
+                    float(rng_gr.uniform(54.0, 82.0)) if tier_g == 0
+                    else (float(rng_gr.uniform(34.0, 56.0)) if tier_g == 1 else float(rng_gr.uniform(22.0, 38.0)))
+                ) * s
+                sw_g = 0.055 * math.sin(t_wind_8fps * 1.15 + ci_g * 0.72 + bi_g * 0.31)
+                # Natural upward-rightward breeze curve rising in front of the lower brim
+                ang_g = math.radians(-68.0 + float(rng_gr.uniform(-24.0, 26.0))) + sw_g
+                x1_g = x0_g + math.cos(ang_g) * b_len
+                y1_g = y0_g + math.sin(ang_g) * b_len
+                sag_g = (1.0 if (ci_g + bi_g) % 3 != 0 else -1.0) * float(rng_gr.uniform(0.14, 0.28)) * b_len
+                hw_r_g = float(rng_gr.uniform(2.6, 4.8)) * s
+                hw_t_g = float(rng_gr.uniform(0.55, 1.05)) * s
+                c_body_g = c_blade_moss if tier_g == 2 else (c_blade_mid * 0.72 + c_blade_moss * 0.28).astype(np.float32)
+                c_rim_g = c_blade_gold if (tier_g < 2) else (c_blade_mid * 0.55 + c_blade_gold * 0.45).astype(np.float32)
+                _ugp._draw_tapered_blade(
+                    out, x0_g, y0_g, x1_g, y1_g, sag_g,
+                    hw_r_g, hw_t_g, None, c_body_g,
+                    col_rim=c_rim_g, alpha=float(np.clip(0.92 * strength, 0.0, 0.96)),
+                )
 
     # 2. Pleated Linen Skirt: Angular, Faceted Cream-White Gouache Planes with Crisp Cool Periwinkle-Lavender Shadow Facets
     if int(skirt_mask.sum()) >= max(100, int(0.006 * H * W)):

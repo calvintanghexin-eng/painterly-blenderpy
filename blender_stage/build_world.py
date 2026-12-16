@@ -2238,26 +2238,31 @@ def build_05_03a_foreground_overlap_grass(sky, center=(0.0, 0.0), n_blades=36, f
 
 
 def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, frame_idx=156, seed=21035):
-    """Round 2 (Sakuga R2): Build per-shot `05-03b` crisp grass-blade tufts peeking around the
-    straw hat brim, anchored strictly on the shared macro terrain (`terrain_math.terrain_height`).
+    """Round 2 + Round 8: Build per-shot `05-03b` natural, varied-length curved meadow grass blades
+    rising organically from the surrounding meadow IN FRONT OF the lower straw hat brim edge,
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`) and on-3s / 8fps locked.
     """
-    hold_step = int(frame_idx) // 2
+    hold_step = int(frame_idx) // 3
     rng = np.random.default_rng((int(seed) + hold_step * 53) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     r_brim = 0.24
     pigs = {
-        "tuft_olive_gold": np.array([0.848, 0.818, 0.388], dtype=np.float32),
-        "tuft_deep_moss": np.array([0.248, 0.348, 0.156], dtype=np.float32),
+        "tuft_olive_gold": np.array([0.905, 0.852, 0.412], dtype=np.float32),
+        "tuft_deep_moss": np.array([0.232, 0.328, 0.146], dtype=np.float32),
     }
 
     verts = []
     faces = []
     root_zs = []
     terrain_zs = []
+    blade_lengths = []
     v_off = 0
-    for ti in range(max(8, int(n_tufts))):
-        ang = math.radians(-165.0 + (330.0 * float(ti) / float(max(n_tufts - 1, 1)))) + float(rng.uniform(-0.08, 0.08))
-        rad = r_brim * float(rng.uniform(0.92, 1.18))
+    n_blades = max(8, int(n_tufts))
+    t_wind = float(hold_step) / 8.0
+    for ti in range(n_blades):
+        # Root organically in the surrounding meadow OUTSIDE the lower/side brim edge (rad 1.04..1.32)
+        ang = math.radians(-165.0 + (330.0 * float(ti) / float(max(n_blades - 1, 1)))) + float(rng.uniform(-0.10, 0.10))
+        rad = r_brim * float(rng.uniform(1.04, 1.32))
         bx = cx + math.cos(ang) * rad
         by = cy + math.sin(ang) * rad
         gz = float(tm.terrain_height(bx, by))
@@ -2265,24 +2270,32 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         root_zs.append(bz)
         terrain_zs.append(gz)
 
-        t_len = float(rng.uniform(0.10, 0.22))
-        t_wid = float(rng.uniform(0.018, 0.036))
-        ux, uy = math.cos(ang + 0.35), math.sin(ang + 0.35)
-        for seg in range(3):
-            t = seg / 2.0
-            w_t = t_wid * (1.0 - 0.82 * t)
-            lx = bx + ux * t_len * t
-            ly = by + uy * t_len * t
-            lz = bz + (0.09 + 0.04 * t) * t
+        # Varied-length curved meadow blades (short sprigs, medium arches, taller sunlit hero blades)
+        tier = ti % 3
+        t_len = float(rng.uniform(0.20, 0.34)) if tier == 0 else (float(rng.uniform(0.13, 0.22)) if tier == 1 else float(rng.uniform(0.08, 0.14)))
+        blade_lengths.append(t_len)
+        t_wid = float(rng.uniform(0.014, 0.028))
+        sway = 0.06 * math.sin(t_wind * 1.15 + ti * 0.55)
+        # Arch organically inward/windward in front of the brim
+        ux, uy = math.cos(ang + math.pi * 0.82 + sway), math.sin(ang + math.pi * 0.82 + sway)
+        arch_z = float(rng.uniform(0.12, 0.24)) * (t_len / 0.22)
+        n_segs = 4
+        for seg in range(n_segs + 1):
+            t = seg / float(n_segs)
+            w_t = t_wid * ((1.0 - t) ** 0.85 + 0.06)
+            curve_t = t * t * 0.28
+            lx = bx + ux * t_len * (t + curve_t)
+            ly = by + uy * t_len * (t + curve_t)
+            lz = bz + arch_z * math.sin(t * math.pi * 0.62) + 0.03 * t
             px_o = -uy * w_t * 0.5
             py_o = ux * w_t * 0.5
             verts.append((lx - px_o, ly - py_o, lz))
             verts.append((lx + px_o, ly + py_o, lz))
-        for seg in range(2):
+        for seg in range(n_segs):
             r0 = v_off + seg * 2
             r1 = r0 + 2
             faces.append((r0, r0 + 1, r1 + 1, r1))
-        v_off += 6
+        v_off += (n_segs + 1) * 2
 
     mesh = bpy.data.meshes.new("Grass_05_03b_HatRimTufts_Mesh")
     mesh.from_pydata(verts, [], faces)
@@ -2302,6 +2315,7 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         "material": mat,
         "num_tufts": len(root_zs),
         "hold_step": hold_step,
+        "blade_lengths": np.asarray(blade_lengths, dtype=np.float32),
         "root_z": np.asarray(root_zs, dtype=np.float32),
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
         "pigments": pigs,
