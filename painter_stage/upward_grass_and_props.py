@@ -440,18 +440,21 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sk_buf[m_lit] = sk_white
     sk_buf[m_shd] = sk_fold
 
-    # Paint richer impasto gouache brush grain strictly inside sk_buf (warm ivory crests vs cool periwinkle pleats!)
-    for pi in range(13):
-        ar_p = math.radians(-64.0 + pi * 5.2)
-        c_p = sk_white if (pi % 3 != 1) else sk_fold
-        c_p1 = np.array([0.955, 0.935, 0.865], dtype=np.float32) if (pi % 3 == 0) else None
+    # Round 12: Richer warm-cream / cool-periwinkle gouache linen-skirt fold & crease brushwork inside sk_buf
+    sk_warm_hi = np.array([0.955, 0.935, 0.862], dtype=np.float32)
+    sk_peri_dk = np.array([0.535, 0.582, 0.702], dtype=np.float32)
+    for pi in range(18):
+        ar_p = math.radians(-66.0 + pi * 3.85)
+        is_valley_p = (pi % 3 == 1)
+        c_p = sk_peri_dk if is_valley_p else (sk_warm_hi if pi % 3 == 0 else sk_white)
+        c_p1 = sk_fold if is_valley_p else sk_warm_hi
         draw_curved_stroke_fn(
             sk_buf,
-            ox + math.cos(ar_p) * (0.08 * W), oy - sy_min + math.sin(ar_p) * (0.08 * W),
-            ox + math.cos(ar_p) * (0.39 * W), oy - sy_min + math.sin(ar_p) * (0.39 * W),
-            (11.0 * s if pi % 2 == 0 else -11.0 * s), 0.019 * W,
-            flat_b[pi % len(flat_b)], c_p, c_p1, 0.36,
-            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.068,
+            ox + math.cos(ar_p) * (0.07 * W), oy - sy_min + math.sin(ar_p) * (0.07 * W),
+            ox + math.cos(ar_p) * (0.40 * W), oy - sy_min + math.sin(ar_p) * (0.40 * W),
+            (10.0 * s if pi % 2 == 0 else -10.0 * s), (0.013 if is_valley_p else 0.018) * W,
+            flat_b[pi % len(flat_b)], c_p, c_p1, 0.44 if is_valley_p else 0.38,
+            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.078,
         )
     # Delicate Moebius hem contour line strictly hugging outer scalloped edge!
     hem_edge = np.clip(1.0 - np.abs(r_hem - r_s - 1.4 * s) / (1.8 * s), 0.0, 1.0) * (skirt_alpha > 0.25)
@@ -532,19 +535,25 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         d_csh = np.sqrt(((xx_h - (hx + 0.18 * rx_c)) / (rx_c * 1.16)) ** 2 +
                         ((yy_h - (hy_c_base + 0.14 * ry_c)) / (ry_c * 1.18)) ** 2)
         brim_buf[d_csh < 1.0] = straw_shd * 0.72 + straw_deep * 0.28
-        # Richer hand-painted woven-straw impasto brush strokes clipped strictly inside brim!
-        straw_cream = np.array([0.955, 0.892, 0.642], dtype=np.float32)
-        for bi_h in range(9):
-            th_h = -0.72 + bi_h * 0.18
+        # Round 12: Woven concentric straw-brim coils + sunlit ochre/cream rim vs. cool olive-slate underside shadow!
+        straw_cream = np.array([0.955, 0.896, 0.648], dtype=np.float32)
+        straw_olive_shd = np.array([0.468, 0.442, 0.302], dtype=np.float32)
+        weave_b = (0.62 * np.sin(d_brim * 26.0 * math.pi * 0.5) + 0.38 * np.cos(ang_b * 42.0 + np.floor(d_brim * 12.0) * 1.4)).astype(np.float32)
+        under_b = np.clip((-sun_b - 0.14) / 0.72, 0.0, 1.0) * np.clip((d_brim - 0.52) / 0.48, 0.0, 1.0)
+        rim_lit_b = np.clip((sun_b - 0.14) / 0.72, 0.0, 1.0) * np.clip((d_brim - 0.55) / 0.45, 0.0, 1.0)
+        brim_buf[:] = brim_buf * (1.0 - (0.20 * np.clip(weave_b, 0.0, 1.0) + 0.24 * rim_lit_b)[..., None]) + straw_cream[None, None, :] * (0.20 * np.clip(weave_b, 0.0, 1.0) + 0.24 * rim_lit_b)[..., None]
+        brim_buf[:] = brim_buf * (1.0 - (0.14 * np.clip(-weave_b, 0.0, 1.0) + 0.32 * under_b)[..., None]) + straw_olive_shd[None, None, :] * (0.14 * np.clip(-weave_b, 0.0, 1.0) + 0.32 * under_b)[..., None]
+        for bi_h in range(13):
+            th_h = -0.82 + bi_h * 0.136
             c_bh0 = straw_cream if (bi_h % 3 == 0) else (straw_lit if bi_h % 3 == 1 else straw_mid)
-            c_bh1 = straw_mid if (bi_h % 2 == 0) else straw_shd
+            c_bh1 = straw_olive_shd if (th_h > 0.28) else (straw_mid if bi_h % 2 == 0 else straw_shd)
             draw_curved_stroke_fn(
                 brim_buf,
-                (hx - bx0) - rx_b * 0.92, (hy - by0) + ry_b * th_h,
-                (hx - bx0) + rx_b * 0.92, (hy - by0) + ry_b * th_h,
-                ry_b * 0.26, ry_b * 0.16,
-                flat_b[bi_h % len(flat_b)], c_bh0, c_bh1, 0.34,
-                val_mod_tex=(flat_v[bi_h % len(flat_v)] if flat_v is not None else None), val_strength=0.075,
+                (hx - bx0) - rx_b * 0.94, (hy - by0) + ry_b * th_h,
+                (hx - bx0) + rx_b * 0.94, (hy - by0) + ry_b * th_h,
+                ry_b * 0.28, ry_b * 0.13,
+                flat_b[bi_h % len(flat_b)], c_bh0, c_bh1, 0.38,
+                val_mod_tex=(flat_v[bi_h % len(flat_v)] if flat_v is not None else None), val_strength=0.085,
             )
         # Delicate Moebius outer brim contour line
         brim_edge = np.clip(1.0 - np.abs(1.0 - d_brim) * (rx_b * (0.36 / s)), 0.0, 1.0) * (brim_a > 0.2)
@@ -569,14 +578,16 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         in_band = (yy_h <= y_bot_arc + 1.0 * s) & (yy_h >= y_bot_arc - band_h_px) & (in_x_crown > 0.3)
         band_col = np.where((x_cn > 0.20)[..., None], band_shad[None, None, :], band_lit[None, None, :])
         crown_buf = np.where(in_band[..., None], band_col, crown_buf)
-        # Subtle gouache stroke grain clipped strictly inside crown!
-        for ci_h in range(4):
-            y_ci = (hy_c_top - by0) + crown_h * (0.18 + 0.20 * ci_h)
+        # Round 12: Woven horizontal straw-coil bristle strokes clipped strictly inside crown!
+        for ci_h in range(7):
+            y_ci = (hy_c_top - by0) + crown_h * (0.10 + 0.13 * ci_h)
+            c_c0 = straw_cream if (ci_h % 3 == 0) else (straw_lit if ci_h % 2 == 0 else straw_mid)
+            c_c1 = straw_olive_shd if (ci_h >= 5) else straw_shd
             draw_curved_stroke_fn(
-                crown_buf, (hx - bx0) - rx_c * 0.9, y_ci, (hx - bx0) + rx_c * 0.9, y_ci,
-                ry_c * 0.25, crown_h * 0.12,
-                flat_b[(ci_h + 1) % len(flat_b)], straw_mid if ci_h % 2 else straw_lit, None, 0.16,
-                val_mod_tex=(flat_v[(ci_h + 1) % len(flat_v)] if flat_v is not None else None), val_strength=0.05,
+                crown_buf, (hx - bx0) - rx_c * 0.92, y_ci, (hx - bx0) + rx_c * 0.92, y_ci,
+                ry_c * 0.26, crown_h * 0.095,
+                flat_b[(ci_h + 1) % len(flat_b)], c_c0, c_c1, 0.24,
+                val_mod_tex=(flat_v[(ci_h + 1) % len(flat_v)] if flat_v is not None else None), val_strength=0.068,
             )
         # Delicate Moebius structural lines: crown top rim & outer silhouette
         top_edge = np.clip(1.0 - np.abs(1.0 - d_top) * (rx_c * (0.42 / s)), 0.0, 1.0) * (crown_a > 0.2)

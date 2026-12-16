@@ -4491,7 +4491,15 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     ry_s = rad_px * 0.60
                     cx_s = fx + 0.66 * rx_s * ux_b
                     cy_s = fy + 0.66 * rx_s * uy_b
-                    tail_col = (0.82 * c_b + 0.18 * c_r).astype(np.float32)
+                    # Round 12: Soft moonlit-indigo atmospheric halo & feathered trailing ink bloom behind droplet
+                    c_moon_halo = np.array([0.245, 0.380, 0.725], dtype=np.float32)
+                    c_ult_bloom = np.array([0.330, 0.480, 0.845], dtype=np.float32)
+                    draw_stamp(canvas, fx + 0.38 * rx_s * ux_b, fy + 0.38 * rx_s * uy_b,
+                               rad_px * 1.55, rad_px * 1.18, ang_s,
+                               broad_drag[bi], c_moon_halo,
+                               edge_tex=None, col_edge=None, alpha_scale=0.22,
+                               val_tex=None, val_strength=0.14)
+                    tail_col = (0.72 * c_b + 0.16 * c_r + 0.12 * c_ult_bloom).astype(np.float32)
                     bd_v = broad_drag_vals[bi] if broad_drag_vals is not None else None
                     alp_t = float(np.clip((0.40 + 0.28 * v_boost_s) * (1.0 if rad_px >= 12.0 * s else 0.86), 0.34, 0.68))
                     draw_stamp(canvas, cx_s, cy_s, rx_s, ry_s, ang_s,
@@ -4507,15 +4515,15 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                                brushes["ink_alpha"][bi], c_b,
                                edge_tex=brushes["ink_edge"][bi], col_edge=c_r, alpha_scale=alp_d,
                                val_tex=v_t, val_strength=0.36)
-                    # Round 4: Luminous moonlit ultramarine rim catchlight on upper-left crown of hero white-night drops
-                    if rad_px >= 12.0 * s:
-                        c_moon_rim = np.array([0.560, 0.700, 0.948], dtype=np.float32)
+                    # Round 4/12: Luminous moonlit ultramarine rim catchlight on upper-left crown of hero white-night drops
+                    if rad_px >= 10.0 * s:
+                        c_moon_rim = np.array([0.620, 0.740, 0.945], dtype=np.float32)
                         draw_stamp(
                             canvas,
                             fx - 0.22 * rad_px, fy - 0.22 * rad_px,
                             rad_px * 0.46, rad_px * 0.30, fl["rot_rad"] - 0.35,
                             brushes["ink_alpha"][bi], c_moon_rim,
-                            alpha_scale=0.42, val_tex=v_t, val_strength=0.22,
+                            alpha_scale=0.44, val_tex=v_t, val_strength=0.22,
                         )
                 else:
                     if shot == "F5" and not is_mac:
@@ -4555,6 +4563,13 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                 rx_p = rad_px * p_len_mul * p_sz_jit
                 ry_p = rad_px * p_wid_mul * p_sz_jit
                 ang_p = fl["rot_rad"]
+                if shot == "F6" and not is_mac:
+                    # Round 12: Whisper-soft moonlit-periwinkle feathered halo around drifting white-night petals
+                    c_pet_halo = np.array([0.305, 0.435, 0.760], dtype=np.float32)
+                    draw_stamp(canvas, fx, fy, rx_p * 1.48, ry_p * 1.55, ang_p,
+                               brushes["petal"][bi], c_pet_halo,
+                               edge_tex=None, col_edge=None, alpha_scale=0.22,
+                               val_tex=None, val_strength=0.10)
                 draw_stamp(canvas, fx, fy, rx_p, ry_p, ang_p,
                            brushes["petal"][bi], pet_col,
                            edge_tex=None, col_edge=pet_shad, alpha_scale=0.98,

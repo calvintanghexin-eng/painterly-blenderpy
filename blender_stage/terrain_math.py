@@ -888,9 +888,11 @@ def sculpted_straw_hat_geometry(
             ly = r * math.sin(ang)
             # Sun-curved brim arch + planar brush-facet displacement
             brim_arch = 0.014 * math.sin(2.0 * ang + 0.4) * edge_w + 0.008 * t
+            # Round 12: Concentric woven straw-coil micro-ridges + cross-stitching
+            weave_c = 0.0026 * math.sin(t * 10.0 * math.pi) + 0.0014 * math.cos(18.0 * ang + ri * 1.4)
             facet = float(painterly_facet_displacement(lx, ly, brim_arch, scale=22.0, amplitude=0.0045, levels=4, seed=seed))
             ring.append(len(verts))
-            verts.append((cx + lx, cy + ly, cz + brim_arch + facet))
+            verts.append((cx + lx, cy + ly, cz + brim_arch + weave_c + facet))
         brim_rings.append(ring)
 
     for ri in range(n_brim_rings - 1):
@@ -908,8 +910,8 @@ def sculpted_straw_hat_geometry(
         z_c = 0.008 + crown_height * u
         ring = []
         for ai, ang in enumerate(angles):
-            # Subtle sculpted straw-weave planar bevels around crown circumference
-            facet_r = 1.0 + 0.016 * math.sin(11.0 * ang + ri * 0.4)
+            # Subtle sculpted straw-weave planar bevels + horizontal straw-coil ridges around crown
+            facet_r = 1.0 + 0.016 * math.sin(11.0 * ang + ri * 0.4) + 0.010 * math.sin(u * 8.0 * math.pi)
             lx = r_c * facet_r * math.cos(ang)
             ly = r_c * facet_r * math.sin(ang)
             dz_f = float(painterly_facet_displacement(lx, ly, z_c, scale=28.0, amplitude=0.0032, levels=4, seed=seed + 17))
@@ -955,11 +957,17 @@ def sculpted_straw_hat_geometry(
             faces.append((row_a[ui], row_a[ui + 1], row_b[ui + 1], row_b[ui]))
             part_ids.append(2)
 
+    verts_arr = np.asarray(verts, dtype=np.float64)
+    rad_xy = np.sqrt((verts_arr[:, 0] - cx) ** 2 + (verts_arr[:, 1] - cy) ** 2)
+    ang_xy = np.arctan2(verts_arr[:, 1] - cy, verts_arr[:, 0] - cx)
+    weave_ridge = (0.62 * np.sin((rad_xy / max(brim_radius, 1e-4)) * 22.0 * math.pi) + 0.38 * np.cos(ang_xy * 28.0)).astype(np.float32)
+
     return {
-        "verts": np.asarray(verts, dtype=np.float64),
+        "verts": verts_arr,
         "faces": faces,
         "part_ids": np.asarray(part_ids, dtype=np.int8),
         "ribbon_vert_start": rib_start,
+        "weave_ridge": weave_ridge,
     }
 
 
@@ -995,26 +1003,32 @@ def sculpted_linen_skirt_geometry(
             # Fan skirt pleats naturally outward from hip toward hem
             lx = u * length + 0.025 * math.sin(v * math.pi * n_pleats) * u
             ly = v * fan_w
-            # Asymmetric sculptural linen pleats (deeper near hem, softer near hip)
+            # Asymmetric sculptural linen pleats + Round 12 crisp secondary linen crease ridges
             pleat_phase = v * math.pi * n_pleats * 2.0 + 0.35 * math.sin(u * 3.1)
             pleat_h = (0.012 + 0.034 * (u ** 0.9)) * (0.55 * math.sin(pleat_phase) + 0.25 * math.sin(2.0 * pleat_phase + 0.6))
+            crease_sub = 0.0042 * (0.45 + 0.55 * u) * math.sin(3.0 * pleat_phase - 0.4)
             facet = float(painterly_facet_displacement(lx, ly, pleat_h, scale=14.0, amplitude=0.0065, levels=4, seed=seed))
             gx = ox + lx
             gy = oy + ly
-            gz = float(terrain_height(gx, gy)) + 0.028 + max(-0.008, pleat_h) + facet
+            gz = float(terrain_height(gx, gy)) + 0.028 + max(-0.008, pleat_h + crease_sub) + facet
             row.append(len(verts))
             verts.append((gx, gy, gz))
-            fold_crest.append(float(pleat_h))
+            fold_crest.append(float(pleat_h + crease_sub))
         grid.append(row)
 
     for ui in range(n_u - 1):
         for vi in range(n_v - 1):
             faces.append((grid[ui][vi], grid[ui + 1][vi], grid[ui + 1][vi + 1], grid[ui][vi + 1]))
 
+    fc_arr = np.asarray(fold_crest, dtype=np.float64)
+    fc_span = max(float(np.max(np.abs(fc_arr))), 1e-5)
+    crease_weight = np.clip(0.5 + 0.5 * (fc_arr / fc_span), 0.0, 1.0).astype(np.float32)
+
     return {
         "verts": np.asarray(verts, dtype=np.float64),
         "faces": faces,
-        "fold_crest": np.asarray(fold_crest, dtype=np.float64),
+        "fold_crest": fc_arr,
+        "crease_weight": crease_weight,
     }
 
 
@@ -1616,6 +1630,100 @@ def sculpted_backlit_cloud_plume_geometry(
             "ochre_crown": np.array([0.918, 0.872, 0.728], dtype=np.float32),
             "mid_cream": np.array([0.928, 0.902, 0.824], dtype=np.float32),
             "slate_periwinkle": np.array([0.548, 0.618, 0.788], dtype=np.float32),
+        },
+    }
+
+
+def sculpted_white_night_veil_and_drop_geometry(
+    n_drops: int = 18,
+    n_veils: int = 4,
+    seed: int = 12060,
+):
+    """Round 12: Pure-NumPy 3D white-night feathered ink-drop teardrops & directional nocturnal
+    cloud-veil ribbons for `05-06a..e` (matching `impasto_engine.sculpt_white_night_particles_and_veils`).
+
+    Returns dict with:
+      - drop_verts, drop_faces, drop_wake_weight (organic teardrop/bloom geometry)
+      - veil_verts, veil_faces, veil_alpha_weight (sweeping nocturnal indigo cloud-veil ribbons)
+      - pigments: strictly palette-safe moonlit-indigo / ultramarine / ivory RGB colors
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+
+    # 1. Soft organic teardrop ink drops with trailing wake bloom weight
+    drop_verts = []
+    drop_faces = []
+    drop_wake_weight = []
+    n_u_d, n_v_d = 8, 10
+    for di in range(max(4, int(n_drops))):
+        cx = float(rng.uniform(-4.5, 4.5))
+        cy = float(rng.uniform(-5.5, -1.8))
+        cz = float(rng.uniform(2.2, 7.8))
+        rad = float(rng.uniform(0.055, 0.125))
+        grid_d = []
+        for ui in range(n_u_d):
+            u = float(ui) / float(n_u_d - 1)  # 0 = trailing wake tip, 1 = leading droplet crown
+            row = []
+            # Teardrop profile: slender trailing wake -> full rounded upper cobalt head
+            prof = math.sin(u * math.pi) * (0.42 + 0.78 * (u ** 0.65))
+            z_off = (u - 0.5) * rad * 2.6
+            x_off = (u - 0.5) * rad * 0.75
+            for vi in range(n_v_d):
+                ang = (2.0 * math.pi * vi) / float(n_v_d)
+                wob = 1.0 + 0.14 * math.sin(3.0 * ang + di * 0.7)
+                lx = x_off + rad * prof * wob * math.cos(ang)
+                ly = rad * prof * wob * math.sin(ang) * 0.75
+                row.append(len(drop_verts))
+                drop_verts.append((cx + lx, cy + ly, cz + z_off))
+                drop_wake_weight.append(float(1.0 - u))
+            grid_d.append(row)
+        for ui in range(n_u_d - 1):
+            for vi in range(n_v_d):
+                vn = (vi + 1) % n_v_d
+                drop_faces.append((grid_d[ui][vi], grid_d[ui][vn], grid_d[ui + 1][vn], grid_d[ui + 1][vi]))
+
+    # 2. Sweeping nocturnal cloud-veil ribbons high in the white-night sky
+    veil_verts = []
+    veil_faces = []
+    veil_alpha_weight = []
+    n_u_v, n_v_v = 16, 6
+    for vi_b in range(max(2, int(n_veils))):
+        vx0 = float(rng.uniform(-16.0, 12.0))
+        vy0 = float(rng.uniform(-22.0, -10.0))
+        vz0 = float(rng.uniform(12.0, 26.0))
+        v_len = float(rng.uniform(14.0, 24.0))
+        v_wid = float(rng.uniform(2.8, 5.2))
+        grid_v = []
+        for ui in range(n_u_v):
+            u = float(ui) / float(n_u_v - 1)
+            row = []
+            for wi in range(n_v_v):
+                w = float(wi) / float(n_v_v - 1) - 0.5
+                px = vx0 + u * v_len
+                py = vy0 + w * v_wid + 0.85 * math.sin(u * math.pi * 2.0 + vi_b)
+                pz = vz0 + u * 3.8 + 0.55 * math.cos(u * math.pi * 3.0 - w * 2.0 + vi_b)
+                env_u = math.sin(u * math.pi)
+                env_w = max(0.0, 1.0 - (2.0 * abs(w)) ** 2)
+                row.append(len(veil_verts))
+                veil_verts.append((px, py, pz))
+                veil_alpha_weight.append(float(env_u * env_w))
+            grid_v.append(row)
+        for ui in range(n_u_v - 1):
+            for wi in range(n_v_v - 1):
+                veil_faces.append((grid_v[ui][wi], grid_v[ui + 1][wi], grid_v[ui + 1][wi + 1], grid_v[ui][wi + 1]))
+
+    return {
+        "drop_verts": np.asarray(drop_verts, dtype=np.float64),
+        "drop_faces": drop_faces,
+        "drop_wake_weight": np.asarray(drop_wake_weight, dtype=np.float32),
+        "veil_verts": np.asarray(veil_verts, dtype=np.float64),
+        "veil_faces": veil_faces,
+        "veil_alpha_weight": np.asarray(veil_alpha_weight, dtype=np.float32),
+        "pigments": {
+            "veil_deep_indigo": np.array([0.115, 0.195, 0.425], dtype=np.float32),
+            "veil_mid_ultramarine": np.array([0.185, 0.290, 0.560], dtype=np.float32),
+            "bloom_moonlit_indigo": np.array([0.235, 0.370, 0.715], dtype=np.float32),
+            "halo_ultramarine": np.array([0.335, 0.490, 0.855], dtype=np.float32),
+            "drop_moon_rim": np.array([0.645, 0.755, 0.942], dtype=np.float32),
         },
     }
 

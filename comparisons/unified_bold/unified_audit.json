@@ -86,13 +86,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.04713,
-      "max_before_vs_after_mae": 0.05893,
+      "mean_before_vs_after_mae": 0.05103,
+      "max_before_vs_after_mae": 0.06205,
       "dynamic_range_before_p95_p05": 0.3591,
-      "dynamic_range_after_p95_p05": 0.3687,
-      "dynamic_range_gain_pct": 2.7,
+      "dynamic_range_after_p95_p05": 0.3755,
+      "dynamic_range_gain_pct": 4.58,
       "mean_adj_luma_delta_before": 0.03684,
-      "mean_adj_luma_delta_after": 0.04367,
+      "mean_adj_luma_delta_after": 0.04382,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Includes 1 intentional cut between 05-04b daylight_meadow (slots 0..11) and 05-06a/b/e white_night (slots 12..23)"
@@ -102,13 +102,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.04316,
+      "mean_before_vs_after_mae": 0.04269,
       "max_before_vs_after_mae": 0.04584,
       "dynamic_range_before_p95_p05": 0.3857,
-      "dynamic_range_after_p95_p05": 0.4993,
-      "dynamic_range_gain_pct": 29.44,
+      "dynamic_range_after_p95_p05": 0.4973,
+      "dynamic_range_gain_pct": 28.93,
       "mean_adj_luma_delta_before": 0.03166,
-      "mean_adj_luma_delta_after": 0.0456,
+      "mean_adj_luma_delta_after": 0.04571,
       "lighting_mode_flips": 0,
       "horizon_flips": 0,
       "note": "Includes 1 intentional cut between 05-03b straw hat/skirt (slots 0..11) and 05-04a overhead ascent (slots 12..23)"
@@ -133,7 +133,7 @@
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 93.2
+    "elapsed_sec": 184.42
   },
   "master_reel_05_01_to_05_06": {
     "num_segments": 8,
@@ -141,10 +141,10 @@
     "duration_sec": 4.67,
     "forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "daylight_arc_mean_luma": 0.6314,
-    "daylight_arc_luma_std": 0.0449,
+    "daylight_arc_mean_luma": 0.631,
+    "daylight_arc_luma_std": 0.045,
     "twilight_mean_luma": 0.3172,
-    "white_night_mean_luma": 0.251,
+    "white_night_mean_luma": 0.2582,
     "emotional_arc_luma_monotonic_day_to_night": true,
     "segments": [
       {
@@ -189,10 +189,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 12,
         "mean_luma_before": 0.6026,
-        "mean_luma_after": 0.6216,
-        "dynamic_range_before": 0.4909,
-        "dynamic_range_after": 0.5653,
-        "mean_mae": 0.04515,
+        "mean_luma_after": 0.6196,
+        "dynamic_range_before": 0.4908,
+        "dynamic_range_after": 0.5626,
+        "mean_mae": 0.04418,
         "forbidden_color_warnings": 0
       },
       {
@@ -214,9 +214,9 @@
         "num_24fps_frames": 12,
         "mean_luma_before": 0.5476,
         "mean_luma_after": 0.5545,
-        "dynamic_range_before": 0.5823,
+        "dynamic_range_before": 0.5824,
         "dynamic_range_after": 0.5304,
-        "mean_mae": 0.05884,
+        "mean_mae": 0.05883,
         "forbidden_color_warnings": 0
       },
       {
@@ -236,11 +236,11 @@
         "title": "White-Night Finale",
         "arc_phase": "white_night",
         "num_24fps_frames": 14,
-        "mean_luma_before": 0.202,
-        "mean_luma_after": 0.251,
-        "dynamic_range_before": 0.1209,
-        "dynamic_range_after": 0.1855,
-        "mean_mae": 0.05439,
+        "mean_luma_before": 0.2019,
+        "mean_luma_after": 0.2582,
+        "dynamic_range_before": 0.1212,
+        "dynamic_range_after": 0.1962,
+        "mean_mae": 0.06116,
         "forbidden_color_warnings": 0
       }
     ],
@@ -258,12 +258,12 @@
       {
         "from_shot": "05-03a",
         "to_shot": "05-03b",
-        "luma_delta": -0.0606
+        "luma_delta": -0.0626
       },
       {
         "from_shot": "05-03b",
         "to_shot": "05-04a",
-        "luma_delta": 0.0159
+        "luma_delta": 0.0181
       },
       {
         "from_shot": "05-04a",
@@ -278,7 +278,7 @@
       {
         "from_shot": "05-05",
         "to_shot": "05-06",
-        "luma_delta": 0.0284
+        "luma_delta": 0.0367
       }
     ],
     "artifacts": {

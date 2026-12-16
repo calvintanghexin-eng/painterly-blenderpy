@@ -169,15 +169,24 @@ def build_sculpted_meadow_props(sky1):
     obj_hat.pass_index = 7
     mat_hat = make_3tier_material(
         "Mat_Elma_StrawHat_Impasto",
-        np.array([0.92, 0.84, 0.56], dtype=np.float32),
+        np.array([0.94, 0.86, 0.58], dtype=np.float32),
         np.array([0.81, 0.70, 0.42], dtype=np.float32),
-        np.array([0.56, 0.48, 0.28], dtype=np.float32),
+        np.array([0.47, 0.44, 0.30], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.18, t_bright=0.52,
-        normal_perturb_strength=0.16, normal_noise_scale=9.5,
-        warm_sun_tint=0.16, cool_shadow_tint=0.16, shadow_mode="olive",
+        normal_perturb_strength=0.18, normal_noise_scale=9.5,
+        warm_sun_tint=0.18, cool_shadow_tint=0.18, shadow_mode="olive",
     )
+    # Round 12: Add concentric woven straw-coil ShaderNodeTexWave ('RINGS') modulation to Mat_Elma_StrawHat_Impasto
+    if mat_hat.use_nodes and mat_hat.node_tree is not None:
+        nt_h = mat_hat.node_tree
+        tc_h = nt_h.nodes.new("ShaderNodeTexCoord")
+        wave_h = nt_h.nodes.new("ShaderNodeTexWave")
+        wave_h.wave_type = 'RINGS'
+        wave_h.inputs["Scale"].default_value = 18.0
+        wave_h.inputs["Detail"].default_value = 3.5
+        nt_h.links.new(tc_h.outputs["Generated"], wave_h.inputs["Vector"])
     mat_rib = make_3tier_material(
         "Mat_Elma_HatRibbon_Impasto",
         np.array([0.94, 0.92, 0.84], dtype=np.float32),
@@ -207,14 +216,23 @@ def build_sculpted_meadow_props(sky1):
     mat_sk = make_3tier_material(
         "Mat_Elma_LinenSkirt_Impasto",
         np.array([0.95, 0.93, 0.88], dtype=np.float32),
-        np.array([0.83, 0.83, 0.80], dtype=np.float32),
-        np.array([0.59, 0.63, 0.73], dtype=np.float32),
+        np.array([0.84, 0.83, 0.80], dtype=np.float32),
+        np.array([0.56, 0.61, 0.74], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.22, t_bright=0.55,
-        normal_perturb_strength=0.14, normal_noise_scale=7.5,
-        warm_sun_tint=0.12, cool_shadow_tint=0.20, shadow_mode="indigo",
+        normal_perturb_strength=0.16, normal_noise_scale=7.5,
+        warm_sun_tint=0.14, cool_shadow_tint=0.22, shadow_mode="indigo",
     )
+    # Round 12: Add directional linen-crease ShaderNodeTexWave ('BANDS') modulation to Mat_Elma_LinenSkirt_Impasto
+    if mat_sk.use_nodes and mat_sk.node_tree is not None:
+        nt_s = mat_sk.node_tree
+        tc_s = nt_s.nodes.new("ShaderNodeTexCoord")
+        wave_s = nt_s.nodes.new("ShaderNodeTexWave")
+        wave_s.wave_type = 'BANDS'
+        wave_s.inputs["Scale"].default_value = 9.5
+        wave_s.inputs["Detail"].default_value = 2.8
+        nt_s.links.new(tc_s.outputs["Generated"], wave_s.inputs["Vector"])
     obj_sk.data.materials.append(mat_sk)
     bpy.context.collection.objects.link(obj_sk)
     props["Elma_LinenSkirt"] = obj_sk
@@ -1642,6 +1660,61 @@ def build_backlit_cloud_plume_prop(sky, base_center=(-4.5, 16.0, 26.0), seed=110
     return obj, mat
 
 
+def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060):
+    """Round 12: Build sculpted 3D white-night feathered cobalt ink drops & nocturnal cloud-veil ribbons
+    (`05-06a..e`) with Fresnel-feathered Cycles shaders (`Mat_WhiteNight_InkBloom`, `Mat_WhiteNight_CloudVeil`).
+    """
+    wn = tm.sculpted_white_night_veil_and_drop_geometry(n_drops=n_drops, n_veils=n_veils, seed=seed)
+    pig = wn["pigments"]
+
+    def _make_feathered_nocturnal_mat(name, col_core, col_edge, blend_val=0.38):
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = float(blend_val)
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = 'LINEAR'
+        el = ramp.color_ramp.elements
+        el[0].position = 0.0
+        el[0].color = _srgb_to_lin(col_core)
+        el[1].position = 0.88
+        el[1].color = _srgb_to_lin(col_edge)
+        nt.links.new(lw.outputs["Facing"], ramp.inputs["Fac"])
+        emit = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix_s = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+        nt.links.new(emit.outputs["Emission"], mix_s.inputs[1])
+        nt.links.new(transp.outputs["BSDF"], mix_s.inputs[2])
+        nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+        return mat
+
+    mat_drop = _make_feathered_nocturnal_mat("Mat_WhiteNight_InkBloom", pig["drop_moon_rim"], pig["bloom_moonlit_indigo"], blend_val=0.36)
+    mat_veil = _make_feathered_nocturnal_mat("Mat_WhiteNight_CloudVeil", pig["veil_mid_ultramarine"], pig["veil_deep_indigo"], blend_val=0.45)
+
+    m_drop = bpy.data.meshes.new("WhiteNight_InkDrops_05_06_Mesh")
+    m_drop.from_pydata([tuple(v) for v in wn["drop_verts"]], [], wn["drop_faces"])
+    m_drop.update()
+    m_drop.materials.append(mat_drop)
+    obj_drop = bpy.data.objects.new("WhiteNight_InkDrops_05_06", m_drop)
+    bpy.context.collection.objects.link(obj_drop)
+    obj_drop.pass_index = 4
+
+    m_veil = bpy.data.meshes.new("WhiteNight_CloudVeil_05_06_Mesh")
+    m_veil.from_pydata([tuple(v) for v in wn["veil_verts"]], [], wn["veil_faces"])
+    m_veil.update()
+    m_veil.materials.append(mat_veil)
+    obj_veil = bpy.data.objects.new("WhiteNight_CloudVeil_05_06", m_veil)
+    bpy.context.collection.objects.link(obj_veil)
+    obj_veil.pass_index = 6
+
+    return {"drops": obj_drop, "veils": obj_veil, "mat_drop": mat_drop, "mat_veil": mat_veil}
+
+
 def main():
     t0 = time.time()
     clear_scene()
@@ -1688,6 +1761,7 @@ def main():
     build_macro_petal_prop(sky1)
     build_rolling_sky_cumulus_banks(sky1)
     build_backlit_cloud_plume_prop(sky1)
+    build_white_night_particles_and_veils(pal.get_sky(5))
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

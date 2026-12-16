@@ -1995,6 +1995,280 @@ def test_round11_blender_stage_backlit_cloud_plume_and_hand_rim_scatter_mock_bpy
                 sys.modules[k] = v
 
 
+def test_round12_white_night_particles_veils_and_freeze_lock():
+    """Verify Round 12 `05-06a..e` white-night drifting ink-drop/petal gouache edge feathering,
+    trailing moonlit-indigo / luminous-ultramarine ink blooms, deeper nocturnal cloud-veil depth,
+    bit-exact on-2s cadence lock & `05-06e` freeze preservation, auto-wiring in `compositor`, and 0 forbidden colors.
+    """
+    import compositor
+    import impasto_engine as ie
+
+    base_night = ppost.get_preset("impasto_white_night")
+    c_6a = compositor.compute_cut_aware_post_cfg(base_night, {"shot_id": "05-06a", "shot": "F6"})
+    c_6e = compositor.compute_cut_aware_post_cfg(base_night, {"shot_id": "05-06e", "shot": "F6"})
+    c_5b = compositor.compute_cut_aware_post_cfg(base_night, {"shot_id": "05-05b", "shot": "F5"})
+    assert c_6a.impasto_white_night_particle_sculpt >= 0.90
+    assert c_6e.impasto_white_night_particle_sculpt >= 0.90
+    assert c_5b.impasto_white_night_particle_sculpt == 0.0
+
+    # Synthetic 05-06a white-night frame: deep indigo sky + blocky cobalt ink drops + sharp white petals
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[:] = np.array([0.088, 0.158, 0.365], dtype=np.float32)[None, None, :]
+    # Subtle existing faint cloud veil
+    veil_m = np.exp(-(((xx - 0.55 * W) / (0.28 * W)) ** 2 + ((yy - 0.45 * H) / (0.14 * H)) ** 2))
+    img += veil_m[..., None] * np.array([0.04, 0.05, 0.08], dtype=np.float32)[None, None, :]
+    # Blocky cobalt ink drops (worst-case square/polygonal edges)
+    drop_mask = np.zeros((H, W), dtype=bool)
+    for cx, cy, r in [(140, 120, 8), (290, 95, 7), (350, 185, 9), (195, 200, 6)]:
+        drop_mask |= (np.abs(xx - cx) <= r) & (np.abs(yy - cy) <= r)
+    img[drop_mask] = np.array([0.38, 0.56, 0.88], dtype=np.float32)
+    # Sharp white drifting petals
+    pet_mask = ((np.abs(xx - 235) <= 2) & (np.abs(yy - 145) <= 10)) | ((np.abs(xx - 315) <= 8) & (np.abs(yy - 140) <= 2))
+    img[pet_mask] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+    u8_in = np.clip(np.rint(img * 255.0), 0, 255).astype(np.uint8)
+
+    out600, inf600 = ppost.apply_painterly_post(u8_in, c_6a, frame_idx=600, sky_id=5)
+    out601, inf601 = ppost.apply_painterly_post(u8_in, c_6a, frame_idx=601, sky_id=5)
+    assert np.array_equal(out600, out601), "Expected bit-exact on-2s cadence lock on 05-06a"
+    assert inf600["palette_audit"]["ok"] is True and inf601["palette_audit"]["ok"] is True
+
+    # Freeze frames (05-06e): identical frame inputs at same hold pair stay bit-exact
+    out672, inf672 = ppost.apply_painterly_post(u8_in, c_6e, frame_idx=672, sky_id=5)
+    out673, inf673 = ppost.apply_painterly_post(u8_in, c_6e, frame_idx=673, sky_id=5)
+    assert np.array_equal(out672, out673), "Expected bit-exact freeze hold on 05-06e"
+    assert inf672["palette_audit"]["ok"] is True
+
+    # Verify measurable particle bloom & nocturnal veil enrichment vs off
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    imp_off = ie.apply_impasto_brushwork(img, tooth, strength=0.80, scene_lighting_mode="white_night", frame_idx=600, seed=12061, white_night_particle_sculpt=0.0)
+    imp_on  = ie.apply_impasto_brushwork(img, tooth, strength=0.80, scene_lighting_mode="white_night", frame_idx=600, seed=12061, white_night_particle_sculpt=0.92)
+    # Check surrounding halo/wake ring around droplets got luminous moonlit-indigo bloom
+    halo_ring = (ie._gauss_f32(drop_mask.astype(np.float32), sigma=4.5) > 0.08) & (~drop_mask)
+    luma_off = 0.2126 * imp_off[..., 0] + 0.7152 * imp_off[..., 1] + 0.0722 * imp_off[..., 2]
+    luma_on  = 0.2126 * imp_on[..., 0] + 0.7152 * imp_on[..., 1] + 0.0722 * imp_on[..., 2]
+    assert float(luma_on[halo_ring].mean() - luma_off[halo_ring].mean()) > 0.015, "Expected luminous moonlit halo/bloom around cobalt droplets"
+    # Mean sky luma remains nocturnal (< 0.30) preserving monotonic twilight -> white-night curve
+    assert float(luma_on.mean()) < 0.30
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(imp_on))["ok"] is True
+
+
+def test_round12_05_03b_straw_hat_woven_rim_and_linen_skirt_creases(brush_lib):
+    """Verify Round 12 `05-03b` woven straw-hat concentric bristle brushwork (warm ochre/cream rim vs.
+    cool olive-slate brim underside) and warm-cream / cool-periwinkle linen-skirt fold & crease impasto
+    across both `impasto_engine` (`compute_cut_aware_post_cfg`) and `upward_grass_and_props.draw_f3b_hat_and_skirt`.
+    """
+    import compositor
+    import impasto_engine as ie
+    import terrain_math as tm
+    import upward_grass_and_props as ugp
+
+    base_day = ppost.get_preset("impasto_daylight")
+    c_3b = compositor.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-03b", "special_mode": "f3b_hat_hold"})
+    c_4a = compositor.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-04a", "special_mode": "f4a_ascent"})
+    assert c_3b.impasto_straw_hat_skirt_sculpt >= 0.90
+    assert c_4a.impasto_straw_hat_skirt_sculpt == 0.0
+
+    # Render procedural 05-03b hat & skirt over sunlit meadow
+    H, W = 270, 480
+    sky1 = pal.get_sky(1)
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    canvas[:] = pal.grass_color_for_sky(pal.GRASS_MID, sky1)[None, None, :]
+    pose = tm.get_camera_pose(82)  # 05-03b hold frame
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        ugp.draw_f3b_hat_and_skirt(
+            canvas, W, H, pose["pos"], pose["R"], pose["focal_mm"], pose["sensor_width_mm"],
+            sky1, brush_lib, local_beat=2.8, b_state=0, b_pos_px=1.0,
+            project_points_fn=se.project_points,
+            draw_curved_stroke_fn=se.draw_curved_stroke,
+            draw_stamp_fn=se.draw_stamp,
+        )
+    u8_proc, aud_proc = se._finish_and_save_canvas(canvas.copy(), H, W, 0, params, False, 164, out_png=None)
+    assert aud_proc["ok"] is True
+
+    # Apply cut-aware impasto_daylight on-2s and verify bit-exact cadence lock + 0 forbidden colors
+    out164, inf164 = ppost.apply_painterly_post(u8_proc, c_3b, frame_idx=164, sky_id=1)
+    out165, inf165 = ppost.apply_painterly_post(u8_proc, c_3b, frame_idx=165, sky_id=1)
+    assert np.array_equal(out164, out165), "Expected bit-exact on-2s cadence lock on 05-03b"
+    assert inf164["palette_audit"]["ok"] is True and inf165["palette_audit"]["ok"] is True
+
+    # Verify sculpt_straw_hat_and_linen_skirt measurably enriches woven hat & skirt texture vs off
+    c_in = u8_proc.astype(np.float32) / 255.0
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    imp_off = ie.apply_impasto_brushwork(c_in, tooth, strength=0.80, frame_idx=164, seed=12038, straw_hat_skirt_sculpt=0.0)
+    imp_on  = ie.apply_impasto_brushwork(c_in, tooth, strength=0.80, frame_idx=164, seed=12038, straw_hat_skirt_sculpt=0.94)
+    assert float(np.mean(np.abs(imp_on - imp_off))) > 0.0025
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(imp_on))["ok"] is True
+
+
+def test_round12_blender_stage_woven_hat_skirt_and_white_night_mock_bpy():
+    """Verify Round 12 3D geometry & shader upgrades in `terrain_math.py` and `build_world.py`:
+      - `sculpted_straw_hat_geometry` concentric `weave_ridge`
+      - `sculpted_linen_skirt_geometry` sharpened `crease_weight`
+      - `sculpted_white_night_veil_and_drop_geometry` + palette-safe pigments
+      - mock-`bpy` `build_sculpted_meadow_props` (`ShaderNodeTexWave` RINGS/BANDS) & `build_white_night_particles_and_veils`
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    hat = tm.sculpted_straw_hat_geometry(center=(-0.62, 0.14, 0.0))
+    assert "weave_ridge" in hat and hat["weave_ridge"].shape == (len(hat["verts"]),)
+    assert float(np.std(hat["weave_ridge"])) > 0.35
+
+    skirt = tm.sculpted_linen_skirt_geometry(origin=(-0.92, -0.22, 0.0))
+    assert "crease_weight" in skirt and skirt["crease_weight"].shape == (len(skirt["verts"]),)
+    assert float(skirt["crease_weight"].min()) >= 0.0 and float(skirt["crease_weight"].max()) <= 1.0
+    assert float(np.std(skirt["crease_weight"])) > 0.15
+
+    wn = tm.sculpted_white_night_veil_and_drop_geometry(n_drops=12, n_veils=3, seed=12060)
+    assert wn["drop_verts"].ndim == 2 and wn["drop_verts"].shape[1] == 3
+    assert len(wn["drop_faces"]) > 200
+    assert wn["veil_verts"].ndim == 2 and wn["veil_verts"].shape[1] == 3
+    assert len(wn["veil_faces"]) > 50
+    assert np.isfinite(wn["drop_verts"]).all() and np.isfinite(wn["veil_verts"]).all()
+    for name_p, rgb_p in wn["pigments"].items():
+        assert pal.check_forbidden_colors(rgb_p[None, None, :])["ok"] is True, f"Forbidden pigment in {name_p}"
+
+    # Mock-bpy verification of build_sculpted_meadow_props & build_white_night_particles_and_veils
+    class _Sock:
+        def __init__(self, val=0.0):
+            self.default_value = val
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _RampElems(list):
+        def new(self, pos):
+            el = _RampElem(pos)
+            self.append(el)
+            return el
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = 'LINEAR'
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.wave_type = ""
+            self.clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (0, 1, 2, "Value", "Vector", "A", "B", "Factor", "Fac", "Color", "Surface",
+                                                 "From Min", "From Max", "To Min", "To Max", "Scale", "Detail", "Roughness",
+                                                 "Strength", "Blend", "Normal")}
+            self.outputs = {k: _Sock() for k in ("Value", "Vector", "Result", "Fac", "Color", "Normal", "Position", "Generated",
+                                                  "View Z Depth", "Emission", "BSDF", "Shader", "Facing")}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(
+                new=lambda a, b: self._links.append((a, b)),
+            )
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Poly:
+        def __init__(self):
+            self.material_index = 0
+
+    class _PolyList(list):
+        def foreach_set(self, attr, vals):
+            pass
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.polygons = _PolyList()
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+            self.polygons = _PolyList([_Poly() for _ in self.faces_data])
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    class _BMesh:
+        def __init__(self):
+            self.verts = types.SimpleNamespace(new=lambda co: co)
+            self.faces = types.SimpleNamespace(new=lambda vs: vs)
+        def to_mesh(self, m):
+            m.polygons = _PolyList([_Poly()])
+        def free(self):
+            pass
+
+    linked = []
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_Mat),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_bmesh = types.ModuleType("bmesh")
+    fake_bmesh.new = _BMesh
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        props = bw.build_sculpted_meadow_props(pal.get_sky(1))
+        mat_hat = props["Elma_StrawHat"].data.materials[0]
+        mat_sk = props["Elma_LinenSkirt"].data.materials[0]
+        hat_waves = [n for n in mat_hat.node_tree._nodes if n.ntype == "ShaderNodeTexWave"]
+        sk_waves = [n for n in mat_sk.node_tree._nodes if n.ntype == "ShaderNodeTexWave"]
+        assert any(n.wave_type == "RINGS" for n in hat_waves), "Expected concentric RINGS weave ShaderNodeTexWave on straw hat"
+        assert any(n.wave_type == "BANDS" for n in sk_waves), "Expected directional BANDS crease ShaderNodeTexWave on linen skirt"
+
+        wn_res = bw.build_white_night_particles_and_veils(pal.get_sky(5), n_drops=12, n_veils=3, seed=12060)
+        assert wn_res["drops"].name == "WhiteNight_InkDrops_05_06"
+        assert wn_res["veils"].name == "WhiteNight_CloudVeil_05_06"
+        assert wn_res["mat_drop"].name == "Mat_WhiteNight_InkBloom"
+        assert wn_res["mat_veil"].name == "Mat_WhiteNight_CloudVeil"
+        for m_wn in (wn_res["mat_drop"], wn_res["mat_veil"]):
+            ntypes = {n.ntype for n in m_wn.node_tree._nodes}
+            assert {"ShaderNodeLayerWeight", "ShaderNodeValToRGB", "ShaderNodeEmission", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"}.issubset(ntypes)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

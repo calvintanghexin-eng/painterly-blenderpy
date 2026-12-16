@@ -135,10 +135,12 @@ def compute_cut_aware_post_cfg(
             overrides["impasto_rolling_sky_sculpt"] = max(float(base_cfg.impasto_rolling_sky_sculpt), 0.90)
     elif shot_id == "05-03b" or smode == "f3b_hat_hold":
         # Crisp sunlit foreground clarity for Elma's straw hat & pleated linen skirt
-        # + creamy gouache highlight-shoulder roll-off on bright sunlit grass slopes
+        # + creamy gouache highlight-shoulder roll-off + Round 12 woven straw-hat & linen-skirt crease impasto
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * 0.94, 0.0, 0.35))
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.68)
+        if float(base_cfg.impasto_strength) > 1e-4:
+            overrides["impasto_straw_hat_skirt_sculpt"] = max(float(base_cfg.impasto_straw_hat_skirt_sculpt), 0.94)
     elif shot_id == "05-04a" or smode == "f4a_ascent":
         # Slightly deeper aerial perspective haze on the vertical overhead meadow pullback
         # + Round 7 overhead figure/meadow integration & creamy sunlit slope highlight roll-off
@@ -178,8 +180,11 @@ def compute_cut_aware_post_cfg(
             overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * (1.06 + 0.08 * math.sin(math.pi * u_twilight)), 0.0, 0.35))
     elif shot_id.startswith("05-06") or shot_grp == "F6":
         # Cohesive nocturnal white-night luminance continuity across 05-06a..e (seamless handoff from 05-05d!)
+        # + Round 12 feathered gouache droplet/petal edges, trailing ink blooms & nocturnal cloud-veil depth
         overrides["twilight_bridge_progress"] = max(float(base_cfg.twilight_bridge_progress), 0.98)
         overrides["tonal_cohesion_strength"] = float(np.clip(base_cfg.tonal_cohesion_strength * 1.05, 0.0, 0.30))
+        if float(base_cfg.impasto_strength) > 1e-4:
+            overrides["impasto_white_night_particle_sculpt"] = max(float(base_cfg.impasto_white_night_particle_sculpt), 0.92)
 
     if is_cut_start and float(base_cfg.impasto_strength) > 1e-4:
         # Cleanly dampen kinetic wind advection on cut-start frame so cuts land with crisp painterly punch
