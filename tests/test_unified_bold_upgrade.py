@@ -659,4 +659,120 @@ def test_round4_finale_05_06a_camera_breathing_and_white_night_impasto():
     assert info1["palette_audit"]["ok"] is True
 
 
+def test_round5_05_03a_organic_curved_hairline_and_contour(brush_lib):
+    """Verify Round 5 05-03a replaces the straight vertical hairline with a curved organic hair cap,
+    overlapping bangs, animated 8fps flutter, and 0 forbidden color warnings.
+    """
+    import scene_05_03a_meadow as s03a
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / float(W), yy / float(H)
+    torso = (((u - 0.42) / 0.28) ** 2 + ((v - 0.84) / 0.17) ** 2) < 1.0
+    head = (((u - 0.67) / 0.085) ** 2 + ((v - 0.77) / 0.115) ** 2) < 1.0
+    char_mask = torso | head
+    skin_m = head & (u < 0.71)
+    hair_m = head & (u >= 0.71)
+    base_rgb = np.full((H, W, 3), 0.78, dtype=np.float32)
+    base_rgb[torso] = np.array([0.88, 0.87, 0.84], dtype=np.float32)
+    base_rgb[skin_m] = np.array([0.88, 0.78, 0.72], dtype=np.float32)
+    base_rgb[hair_m] = np.array([0.16, 0.19, 0.28], dtype=np.float32)
+
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    canvas0 = np.full((H, W, 3), 0.48, dtype=np.float32)
+    canvas1 = canvas0.copy()
+    with se.paint_physics_context(params=params, paper_state=0):
+        s03a._paint_amy_placeholder(canvas0, base_rgb, char_mask, sky1, brush_lib, se.draw_curved_stroke, t_8fps=0.0)
+        s03a._paint_amy_placeholder(canvas1, base_rgb, char_mask, sky1, brush_lib, se.draw_curved_stroke, t_8fps=0.375)
+
+    # Measure the leftmost dark-hair x-coordinate per row across the middle 70% of the head height:
+    # A straight vertical hairline has std ~ 0px; an organic curved hairline + bangs must vary meaningfully!
+    hy, hx = np.where(head)
+    y_top, y_bot = int(hy.min() + 0.15 * (hy.max() - hy.min())), int(hy.max() - 0.15 * (hy.max() - hy.min()))
+    x_min_h, x_max_h = int(hx.min()), int(hx.max())
+    luma0 = 0.299 * canvas0[..., 0] + 0.587 * canvas0[..., 1] + 0.114 * canvas0[..., 2]
+    hair_left_xs = []
+    for row in range(y_top, y_bot):
+        dark_cols = np.where((luma0[row, x_min_h:x_max_h + 1] < 0.42) & head[row, x_min_h:x_max_h + 1])[0]
+        if len(dark_cols) > 0:
+            hair_left_xs.append(float(dark_cols[0]))
+    assert len(hair_left_xs) >= 10
+    hairline_std_px = float(np.std(hair_left_xs))
+    hairline_span_px = float(np.max(hair_left_xs) - np.min(hair_left_xs))
+    assert hairline_std_px >= 2.2, f"Hairline still too straight vertically: std={hairline_std_px:.2f}px"
+    assert hairline_span_px >= 7.0, f"Hairline curve span too small: span={hairline_span_px:.2f}px"
+
+    # Animated 8fps bangs/flutter motion in head+crown ROI + strict 0 forbidden colors
+    y_roi0, y_roi1 = max(0, y_top - 8), min(H, y_bot + 8)
+    x_roi0, x_roi1 = max(0, x_min_h), min(W, x_max_h + 14)
+    head_roi_diff = float(np.mean(np.abs(canvas1[y_roi0:y_roi1, x_roi0:x_roi1] - canvas0[y_roi0:y_roi1, x_roi0:x_roi1])))
+    assert head_roi_diff > 0.002, f"Expected responsive 8fps bangs/hair flutter, got {head_roi_diff:.5f}"
+    _, aud0 = se._finish_and_save_canvas(canvas0, H, W, 0, params, False, 66, out_png=None)
+    assert aud0["ok"] is True
+
+
+def test_round5_impasto_velocity_coupled_energy_and_on2s_lock():
+    """Verify velocity-coupled directional brushstroke energy modulates impasto strokes with flow magnitude,
+    stays bit-exact on held on-2s pairs, and passes strict palette audit.
+    """
+    import impasto_engine as ie
+
+    H, W = 180, 320
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    tex = 0.08 * np.sin(xx * 0.22 + yy * 0.14) + 0.06 * np.cos(xx * 0.12 - yy * 0.18)
+    img[..., 0] = np.clip(0.50 + tex, 0.08, 0.92)
+    img[..., 1] = np.clip(0.66 + tex, 0.08, 0.92)
+    img[..., 2] = np.clip(0.30 + 0.5 * tex, 0.08, 0.92)
+    tooth = np.zeros((H, W), dtype=np.float32)
+
+    u_fast = np.full((H, W), 8.0, dtype=np.float32)
+    v_fast = np.full((H, W), -3.0, dtype=np.float32)
+    out_vel0 = ie.apply_impasto_brushwork(img, tooth, strength=0.9, frame_idx=10, flow_uv=(u_fast, v_fast), seed=77, velocity_energy=0.0)
+    out_vel1 = ie.apply_impasto_brushwork(img, tooth, strength=0.9, frame_idx=10, flow_uv=(u_fast, v_fast), seed=77, velocity_energy=0.85)
+    out_vel1_hold = ie.apply_impasto_brushwork(img, tooth, strength=0.9, frame_idx=11, flow_uv=(u_fast, v_fast), seed=77, velocity_energy=0.85)
+
+    # Bit-exact on-2s lock
+    assert np.array_equal(out_vel1, out_vel1_hold)
+    # Measurable kinetic directional modulation when velocity_energy > 0
+    vel_diff = float(np.mean(np.abs(out_vel1 - out_vel0)))
+    assert vel_diff > 0.002, f"Expected velocity-coupled brushwork difference, got {vel_diff:.6f}"
+    # Zero forbidden colors
+    assert pal.check_forbidden_colors(out_vel1)["ok"] is True
+
+
+def test_round5_chorus_timeline_and_cut_aware_compositor():
+    """Verify Round 5 timeline_24fps 05-03b/05-04a rhythm, 05-06e exact freeze, and compositor cut-aware continuity."""
+    import timeline_24fps as tl
+    import compositor
+
+    audit = tl.audit_24fps_constraints()
+    assert audit["max_beat_err_frames"] < 1.0
+    assert audit["max_rot_deg_by_shot"]["05-03b"] < 1.0
+    assert audit["max_rot_deg_by_shot"]["05-04a"] < 1.0
+    assert audit["max_rot_deg_by_shot"]["05-06e"] == 0.0
+
+    # Verify 05-06e freeze exactness across its entire range
+    shots_by_id = {s[0]: (s[2], s[3]) for s in tl.SHOTS_24}
+    f0_6e, f1_6e = shots_by_id["05-06e"]
+    p_start = tl.get_camera_pose_24(f0_6e)
+    p_end = tl.get_camera_pose_24(f1_6e - 1)
+    assert np.allclose(p_start["pos"], p_end["pos"])
+    assert np.allclose(p_start["R"], p_end["R"])
+    assert p_start["focal_mm"] == 24.0 and p_end["focal_mm"] == 24.0
+
+    # Verify compositor cut-aware atmosphere/exposure continuity helper
+    base_cfg = ppost.get_preset("impasto_brushwork")
+    cfg_3b = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-03b"}, is_cut_start=False)
+    cfg_4a_early = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-04a", "local_f24": 2, "shot_len_24": 98}, is_cut_start=False)
+    cfg_4a_late = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-04a", "local_f24": 90, "shot_len_24": 98}, is_cut_start=False)
+    cfg_cut = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-04b"}, is_cut_start=True)
+
+    assert cfg_3b.halation_strength > base_cfg.halation_strength
+    assert cfg_4a_late.atmosphere_strength > cfg_4a_early.atmosphere_strength
+    assert cfg_cut.impasto_wind_advect < base_cfg.impasto_wind_advect
+
+
+
 

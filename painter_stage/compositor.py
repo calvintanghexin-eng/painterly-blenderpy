@@ -108,6 +108,50 @@ def _extract_depth_from_npz(npz_path: str) -> Optional[np.ndarray]:
     return None
 
 
+def compute_cut_aware_post_cfg(
+    base_cfg: PainterlyPostParams,
+    shot_info: Optional[Dict[str, Any]] = None,
+    is_cut_start: bool = False,
+) -> PainterlyPostParams:
+    """Adjust painterly post-compositor atmosphere/halation smoothly per chorus shot for cut-to-cut cohesion.
+
+    Keeps intra-shot frames 100% locked (zero temporal flicker) while harmonizing exposure &
+    atmospheric depth across chorus transitions (`05-03a -> 05-03b -> 05-04a -> 05-04b -> 05-06a..e`).
+    """
+    if not base_cfg.enabled or not shot_info:
+        return base_cfg
+
+    shot_id = str(shot_info.get("shot_id") or "")
+    shot_grp = str(shot_info.get("shot") or "")
+    smode = str(shot_info.get("special_mode") or "")
+    overrides: Dict[str, Any] = {}
+
+    if shot_id == "05-03b" or smode == "f3b_hat_hold":
+        # Crisp sunlit foreground clarity for Elma's straw hat & pleated linen skirt
+        overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * 0.94, 0.0, 0.35))
+        overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
+    elif shot_id == "05-04a" or smode == "f4a_ascent":
+        # Slightly deeper aerial perspective haze on the vertical overhead meadow pullback
+        local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
+        shot_len = max(1.0, float(shot_info.get("shot_len_24", 49.0)))
+        u_ascent = float(np.clip(local_f / shot_len, 0.0, 1.0))
+        overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * (1.02 + 0.14 * u_ascent), 0.0, 0.35))
+    elif shot_id == "05-04b" or smode == "f4b_hand_pov":
+        # Warm backlit sky glow behind reaching hand
+        overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.08, 0.0, 0.35))
+    elif shot_id.startswith("05-06") or shot_grp == "F6":
+        # Cohesive nocturnal white-night luminance continuity across 05-06a..e
+        overrides["tonal_cohesion_strength"] = float(np.clip(base_cfg.tonal_cohesion_strength * 1.04, 0.0, 0.30))
+
+    if is_cut_start and float(base_cfg.impasto_strength) > 1e-4:
+        # Cleanly dampen kinetic wind advection on cut-start frame so cuts land with crisp painterly punch
+        overrides["impasto_wind_advect"] = float(base_cfg.impasto_wind_advect) * 0.65
+
+    if not overrides:
+        return base_cfg
+    return PainterlyPostParams(**{**base_cfg.to_dict(), **overrides})
+
+
 def apply_brush_stroke_dissolve(img_a_u8, img_b_u8, progress, direction_x, brushes, seed=101):
     """Section 9: Brush-stroke dissolve (笔触溶解) during whip-pan blurriest 3-4 frames."""
     if img_a_u8.shape != img_b_u8.shape:
@@ -214,7 +258,8 @@ def render_all_frames(
         prev2_cam = tm.get_camera_pose(f - 2) if f > 1 else None
 
         # Item 2: Strictly clear camera prev & optical-flow prev across every shot cut boundary (zero residual!)
-        if f in (44, 66, 77, 89, 136, 177, 257, 260, 263, 266, 324, 327, 330, 333):
+        is_cut_start = f in (44, 66, 77, 89, 136, 177, 257, 260, 263, 266, 324, 327, 330, 333)
+        if is_cut_start:
             prev_cam = None
             prev2_cam = None
             prev_raw_img = None
@@ -230,9 +275,10 @@ def render_all_frames(
         if post_cfg.enabled:
             depth = _extract_depth_from_npz(c_npz)
             raw_for_flow = img_u8
+            frame_post_cfg = compute_cut_aware_post_cfg(post_cfg, shot_info=info, is_cut_start=is_cut_start)
             img_u8, post_info = apply_painterly_post(
                 img_u8,
-                params=post_cfg,
+                params=frame_post_cfg,
                 depth=depth,
                 frame_idx=f,
                 sky_id=info.get("sky_id"),

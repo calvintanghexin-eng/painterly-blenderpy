@@ -1442,18 +1442,26 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
         if np.any(ear_fix):
             char_buf[ear_fix] = skin_sh * 0.55 + skin_c * 0.45
 
-        # Round 4: Expressive directional hair-strand strokes + warm golden-cream crown rim & meadow bounce-light
-        hair_rim_c = np.array([0.855, 0.805, 0.655], dtype=np.float32)
-        hair_shn_c = np.array([0.320, 0.372, 0.495], dtype=np.float32)
-        for hi_3, (hx0, hy0, hx1, hy1, hhw, hcol, halp) in enumerate([
-            (0.88, 0.14, 0.98, 0.48, 3.8, hair_shn_c, 0.64),
-            (0.86, 0.08, 0.96, 0.28, 3.0, hair_rim_c, 0.68),
-            (0.90, 0.32, 0.99, 0.66, 3.5, hair_shn_c, 0.56),
+        # Round 4 & 5: Expressive curved hair bangs/locks sweeping naturally across hairline + sunlit crown rim & bounce-light
+        hair_deep_c = np.array([0.135, 0.165, 0.258], dtype=np.float32)
+        hair_mid_c  = np.array([0.215, 0.255, 0.368], dtype=np.float32)
+        hair_rim_c  = np.array([0.855, 0.805, 0.655], dtype=np.float32)
+        hair_shn_c  = np.array([0.320, 0.372, 0.495], dtype=np.float32)
+        for hi_3, (hx0, hy0, hx1, hy1, hsag, hhw, hcol, halp) in enumerate([
+            # Curved bangs sweeping organically forward across hairline (eliminates straight seam!)
+            (0.92, 0.08, 0.81, 0.24, -4.5, 4.6, hair_deep_c, 0.86),
+            (0.94, 0.16, 0.82, 0.36, -5.0, 4.8, hair_mid_c,  0.84),
+            (0.93, 0.30, 0.84, 0.52, -4.0, 4.4, hair_deep_c, 0.82),
+            (0.92, 0.48, 0.83, 0.68,  4.2, 4.2, hair_mid_c,  0.80),
+            # Crown sheen & warm golden-cream sunlit rim
+            (0.88, 0.14, 0.98, 0.48,  4.5, 3.8, hair_shn_c,  0.66),
+            (0.86, 0.08, 0.96, 0.28,  4.5, 3.2, hair_rim_c,  0.72),
+            (0.90, 0.32, 0.99, 0.66,  4.5, 3.5, hair_shn_c,  0.58),
         ]):
             draw_curved_stroke(
                 char_buf, hx0 * bw + boil_dx, hy0 * bh + boil_dy, hx1 * bw + boil_dx, hy1 * bh + boil_dy,
-                4.5 * s, hhw * s, sweep_b[hi_3 % len(sweep_b)], hcol, None, halp,
-                val_mod_tex=(sweep_v[hi_3 % len(sweep_v)] if sweep_v is not None else None), val_strength=0.05,
+                hsag * s, hhw * s, sweep_b[hi_3 % len(sweep_b)], hcol, None, halp,
+                val_mod_tex=(sweep_v[hi_3 % len(sweep_v)] if sweep_v is not None else None), val_strength=0.052,
             )
         # Ambient green meadow bounce-light hugging lower shirt hem
         b_k3 = np.clip((fy_f3 - 0.62) / 0.38, 0.0, 1.0) * 0.16
@@ -3592,6 +3600,11 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                 x1 = cx_4a + 0.5 * L_4a * ux_4a
                 y1 = cy_4a + 0.5 * L_4a * uy_4a
 
+                # Round 5: Subtle altitude-coupled aerial haze gradient on 05-04a overhead ascent
+                if z_d > 5.2:
+                    haze_4a = float(np.clip((z_d - 5.2) / 14.0, 0.0, 0.14))
+                    col0 = (col0 * (1.0 - haze_4a) + sky["horizon"].astype(np.float32) * haze_4a).astype(np.float32)
+
             # Round S7 (Kills anti_09 60-deg crossed ladder grass!): Unify ALL 05-03b meadow ground strokes
             # along ONE harmonious laid-down sunlit summer breeze flowing smoothly left->upper-right (matching hat ribbon!)
             if override_info is None and sid_curr == "05-03b" and t in (0, 1):
@@ -3608,6 +3621,12 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     col0 = (g_tiers[0] * 0.42 + g_tiers[1] * 0.58).astype(np.float32)
                     if col1 is not None:
                         col1 = (g_tiers[1] * 0.72 + g_tiers[2] * 0.28).astype(np.float32)
+                # Round 5: Gentle foreground/midground atmospheric separation so Elma's skirt/hat pop crisply
+                if z_d > 4.0:
+                    haze_3b = float(np.clip((z_d - 4.0) / 18.0, 0.0, 0.16))
+                    col0 = (col0 * (1.0 - haze_3b) + sky["horizon"].astype(np.float32) * haze_3b).astype(np.float32)
+                    if col1 is not None:
+                        col1 = (col1 * (1.0 - haze_3b) + sky["horizon"].astype(np.float32) * haze_3b).astype(np.float32)
 
             elif override_info is None and sid_curr == "05-03a" and t == 0 and l_id == 1:
                 # Round S7b: Soften repetitive vertical U-arcs on sunlit background hillside into gentle swaying gouache slope

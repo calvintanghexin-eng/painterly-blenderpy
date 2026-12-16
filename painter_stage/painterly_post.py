@@ -83,6 +83,7 @@ class PainterlyPostParams:
     impasto_ridge_strength: float = 0.58
     impasto_temp_split: float = 0.54
     impasto_wind_advect: float = 0.85
+    impasto_velocity_energy: float = 0.55
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -878,6 +879,7 @@ def apply_painterly_post(
             flow_uv=flow_uv,
             wind_advect_strength=float(cfg.impasto_wind_advect),
             depth=depth,
+            velocity_energy=float(cfg.impasto_velocity_energy),
         )
         used_impasto = True
 

@@ -518,16 +518,20 @@ def apply_impasto_brushwork(
     flow_uv: Optional[Tuple[np.ndarray, np.ndarray]] = None,
     wind_advect_strength: float = 1.0,
     depth: Optional[np.ndarray] = None,
+    velocity_energy: float = 0.55,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
-    Round 3 upgrades:
+    Round 3–5 upgrades:
       - Multi-scale foreground-vs-background focal hierarchy (`compute_focal_depth_map`):
         bolder, chunkier sculptural impasto strokes & catchlights on foreground grass/hat/skirt/floaters;
         broader, softer, creamier directional washes on distant sky/horizon.
       - Wind-coupled + coarse optical-flow-aware temporally coherent stroke advection on-2s
         so strokes physically ride with moving grass/camera/sky (eliminating static "shower-door effect")
         while keeping bit-exact determinism on held on-2s pairs and zero temporal boil.
+      - Round 5 velocity-coupled directional brushstroke energy (`velocity_energy`):
+        subtly elongates strokes, aligns tangents, and boosts tactile kinetic drag in proportion to
+        local `estimate_coarse_optical_flow` magnitude while remaining strictly on-2s locked.
     """
     strength = float(np.clip(strength, 0.0, 1.0))
     if strength <= 1e-4:
@@ -579,6 +583,16 @@ def apply_impasto_brushwork(
     hold_step = int(frame_idx) // 2
     t_wind = float(hold_step) / 12.0
     w_adv = float(np.clip(wind_advect_strength, 0.0, 2.0))
+    v_eng = float(np.clip(velocity_energy, 0.0, 1.5))
+
+    # Precompute smooth optical-flow velocity magnitude & direction maps (for velocity-coupled kinetic brushwork)
+    if flow_u is not None and flow_v is not None and v_eng > 1e-4:
+        flow_mag_map = np.sqrt(flow_u * flow_u + flow_v * flow_v + 1e-8).astype(np.float32)
+        flow_ang_map = np.arctan2(flow_v, flow_u).astype(np.float32)
+        vel_norm_map = np.clip((flow_mag_map - 0.6) / 10.0, 0.0, 1.0).astype(np.float32)
+    else:
+        vel_norm_map = None
+        flow_ang_map = None
 
     def _run_stroke_tier(
         stride_y: float,
@@ -636,17 +650,30 @@ def apply_impasto_brushwork(
 
         # Subtle wind-coupled orientation nudge so strokes lean gently into the breeze/motion
         wind_ang_nudge = (0.020 * w_adv * np.sin(t_wind * 1.15 + (cx_arr / float(W)) * 4.0) * fg_arr) if hold_step != 0 else 0.0
-        ang_arr = (theta[iy_arr, ix_arr] + rng.uniform(-0.11, 0.11, len(cx_arr)).astype(np.float32) + wind_ang_nudge).astype(np.float32)
+        base_theta = (theta[iy_arr, ix_arr] + rng.uniform(-0.11, 0.11, len(cx_arr)).astype(np.float32) + wind_ang_nudge).astype(np.float32)
 
-        # Multi-scale focal sizing:
+        # Round 5: Velocity-coupled directional brushstroke energy (subtly elongates strokes & aligns
+        # tangents with optical flow in doubled-angle space while staying strictly on-2s locked!)
+        if vel_norm_map is not None and flow_ang_map is not None:
+            vel_k = (vel_norm_map[iy_arr, ix_arr] * v_eng).astype(np.float32)
+            w_ang = np.clip(0.38 * vel_k, 0.0, 0.42)
+            fa_loc = flow_ang_map[iy_arr, ix_arr]
+            c2_v = (1.0 - w_ang) * np.cos(2.0 * base_theta) + w_ang * np.cos(2.0 * fa_loc)
+            s2_v = (1.0 - w_ang) * np.sin(2.0 * base_theta) + w_ang * np.sin(2.0 * fa_loc)
+            ang_arr = (0.5 * np.arctan2(s2_v, c2_v)).astype(np.float32)
+        else:
+            vel_k = np.zeros(len(cx_arr), dtype=np.float32)
+            ang_arr = base_theta
+
+        # Multi-scale focal sizing + velocity-coupled kinetic elongation/drag:
         #   - Pass 1 (broad): distant sky gets longer, broader creamy washes; foreground gets structured planes
         #   - Pass 2/3 (medium/hero): foreground gets bolder expressive strokes while distant background stays soft
         if tier_id == 0:
-            len_mul = 1.0 + 0.36 * (1.0 - fg_arr)
-            wid_mul = 1.0 + 0.24 * (1.0 - fg_arr)
+            len_mul = (1.0 + 0.36 * (1.0 - fg_arr)) * (1.0 + 0.30 * vel_k)
+            wid_mul = (1.0 + 0.24 * (1.0 - fg_arr)) * (1.0 - 0.10 * vel_k)
         else:
-            len_mul = 0.88 + 0.26 * fg_arr
-            wid_mul = 0.88 + 0.22 * fg_arr
+            len_mul = (0.88 + 0.26 * fg_arr) * (1.0 + 0.38 * vel_k)
+            wid_mul = (0.88 + 0.22 * fg_arr) * (1.0 - 0.14 * vel_k)
 
         len_arr = rng.uniform(len_range[0], len_range[1], len(cx_arr)).astype(np.float32) * s * len_mul
         wid_arr = rng.uniform(wid_range[0], wid_range[1], len(cx_arr)).astype(np.float32) * s * wid_mul
@@ -677,9 +704,9 @@ def apply_impasto_brushwork(
             d_val = float(detail_map[iy, ix])
             fg_val = float(fg_arr[idx])
 
-            # Strong foreground-vs-background relief hierarchy:
+            # Strong foreground-vs-background relief hierarchy + subtle kinetic drag relief boost:
             # Distant sky stays creamy & calm (0.20..0.35x relief); foreground grass/hat/skirt gets bold sculptural ridges!
-            h_local = height_mul * (0.20 + 0.92 * fg_val * (0.45 + 0.55 * min(1.0, d_val * 2.0)))
+            h_local = height_mul * (0.20 + 0.92 * fg_val * (0.45 + 0.55 * min(1.0, d_val * 2.0))) * (1.0 + 0.16 * float(vel_k[idx]))
             alp_local = float(alp_arr[idx]) * (0.76 + 0.24 * fg_val) if tier_id == 0 else float(alp_arr[idx]) * (0.68 + 0.34 * fg_val)
 
             # Wet-on-wet warm/cool color-temperature shift (richer in foreground, gentler in distant sky)

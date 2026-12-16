@@ -314,26 +314,28 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         focal = 60.0
 
     elif sid == "05-03b":
-        # Low storyboard camera (0.60m, -35 deg) with subtle organic breathing & gentle focal-length swell
-        # so Elma's sculpted pleated linen skirt & woven straw hat feel alive in 3D space!
+        # Round 5: Smooth ease-in-out glide out of 05-03a stillness with organic vertical breath & focal swell
+        # so Elma's sculpted pleated linen skirt & woven straw hat carry expressive rhythm into 05-04a!
         g_w = float(tm.terrain_height(-0.45, 0.0))
-        breath_z = 0.007 * math.sin(math.pi * u)
-        drift_x = -0.028 * u
-        pos = np.array([-0.15 + drift_x, -0.58 + 0.014 * u, g_w + 0.60 + breath_z], dtype=np.float64)
-        R = tm.yaw_pitch_roll_matrix(122.0 + 0.8 * u, -35.0 - 0.6 * u, 0.0)
-        focal = 32.0 + 2.2 * u
+        u_s = u * u * (3.0 - 2.0 * u)
+        breath_z = 0.008 * math.sin(math.pi * u)
+        drift_x = -0.032 * u_s
+        pos = np.array([-0.15 + drift_x, -0.58 + 0.016 * u_s, g_w + 0.60 + breath_z], dtype=np.float64)
+        R = tm.yaw_pitch_roll_matrix(122.0 + 0.9 * u_s, -35.0 - 0.7 * u_s, 0.0)
+        focal = 31.8 + 2.6 * u_s
 
     elif sid == "05-04a":
-        # Round S8 + Sculpted 3D upgrade: Constant-speed vertical pullback with subtle wide-angle lens breathing
+        # Round S8 + Round 5: Strictly constant-speed vertical pullback with smooth lateral settle & wide-angle reveal
         # centered over twin hollows (West empty hollow + East Amy hollow), ZERO yaw rotation!
         g0 = float(tm.terrain_height(-0.45, 0.0))
         u_lin = float(lf) / float(max(slen - 1, 1))  # strictly linear 0.0 -> 1.0 straight through Beat 25 hard cut!
-        x = -0.52 + 0.07 * u_lin
-        y = 0.0 + 0.03 * math.sin(math.pi * u_lin)
-        z = (g0 + 3.25) + (4.55 * u_lin)  # smooth constant ascent 3.25m -> 7.80m (~0.047 m/f, never stops!)
+        u_lat = u_lin * u_lin * (3.0 - 2.0 * u_lin)
+        x = -0.52 + 0.08 * u_lat
+        y = 0.0 + 0.032 * math.sin(math.pi * u_lin)
+        z = (g0 + 3.20) + (4.70 * u_lin)  # smooth constant ascent 3.20m -> 7.90m (~0.048 m/f, never stops!)
         pos = np.array([x, y, z], dtype=np.float64)
         R = tm.yaw_pitch_roll_matrix(90.0, -89.5, 0.0)
-        focal = 28.0 - 2.4 * u_lin  # subtle widening during vertical rise for dramatic meadow reveal!
+        focal = 28.4 - 2.8 * u_lin  # smooth wide-angle reveal during vertical rise into Beat 25!
 
     elif sid == "05-04b":
         # Storyboard 018 static subjective upward POV matching 05-05a (camera 100% STILL; hand approaches lens on Beat 12-16!)

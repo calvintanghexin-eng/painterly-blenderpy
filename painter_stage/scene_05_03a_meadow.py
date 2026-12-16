@@ -446,10 +446,43 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     fy_l = yy_l / max(float(bh), 1.0)
     warm_exc = r_c - b_c
 
-    is_hair = local_m & (fx_l > 0.72) & (lum_c < 0.24)
-    is_skin = local_m & (~is_hair) & (fx_l > 0.56) & ((r_c - g_c) > 0.018) & (warm_exc > 0.030) & (lum_c < 0.88)
-    is_skin = is_skin | (local_m & (~is_hair) & (fx_l > 0.72) & (fy_l < 0.74) & (lum_c > 0.26) & (lum_c < 0.72))
-    is_shirt = local_m & (~is_hair) & (~is_skin)
+    is_hair_raw = local_m & (fx_l > 0.72) & (lum_c < 0.24)
+    is_skin_raw = local_m & (~is_hair_raw) & (fx_l > 0.56) & ((r_c - g_c) > 0.018) & (warm_exc > 0.030) & (lum_c < 0.88)
+    is_skin_raw = is_skin_raw | (local_m & (~is_hair_raw) & (fx_l > 0.72) & (fy_l < 0.74) & (lum_c > 0.26) & (lum_c < 0.72))
+    is_shirt = local_m & (~is_hair_raw) & (~is_skin_raw)
+
+    # Round 5: Replace any straight vertical hairline clip with a curved, organic hand-painted hair cap!
+    is_hair = is_hair_raw.copy()
+    is_skin = is_skin_raw.copy()
+    head_geom = None
+    signed_hair_dist = None
+    if np.any(is_hair_raw) and np.any(is_skin_raw):
+        is_head = is_hair_raw | is_skin_raw
+        hy_all, hx_all = np.where(is_head)
+        hd_x0, hd_x1 = float(hx_all.min()), float(hx_all.max())
+        hd_y0, hd_y1 = float(hy_all.min()), float(hy_all.max())
+        hd_w = max(hd_x1 - hd_x0, 12.0 * s)
+        hd_h = max(hd_y1 - hd_y0, 12.0 * s)
+        hr_x0_orig = float(np.where(is_hair_raw)[1].min())
+        hv_hd = np.clip((yy_l - hd_y0) / hd_h, 0.0, 1.0)
+
+        # Curved organic hairline sweeping forward over forehead/crown, recessing softly at temple,
+        # and sweeping forward into a tapered cheek/sideburn lock + hand-painted brush scallops!
+        curve_sweep = (
+            -0.25 * hd_w * np.exp(-((hv_hd - 0.14) / 0.22) ** 2)
+            + 0.05 * hd_w * np.exp(-((hv_hd - 0.48) / 0.15) ** 2)
+            - 0.16 * hd_w * np.exp(-((hv_hd - 0.80) / 0.20) ** 2)
+            - 0.05 * hd_w * (1.0 - hv_hd)
+        )
+        scallops = (
+            0.042 * hd_w * np.sin(hv_hd * 12.5 + 0.4)
+            + 0.024 * hd_w * np.cos(hv_hd * 21.0 - 0.9)
+        )
+        x_hairline = hr_x0_orig + curve_sweep + scallops
+        signed_hair_dist = (xx_l - x_hairline).astype(np.float32)
+        is_hair = is_head & (signed_hair_dist >= 0.0)
+        is_skin = is_head & (~is_hair)
+        head_geom = (hd_x0, hd_y0, hd_w, hd_h, hr_x0_orig)
 
     # Interior distance from character silhouette (for sunlit rim-light & organic edge feather)
     dist_in = np.zeros((bh, bw), dtype=np.float32)
@@ -619,6 +652,14 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         if np.any(rim_skin):
             rk_k = np.clip((5.0 * s - dist_in[rim_skin]) / (5.0 * s), 0.0, 1.0) ** 1.5 * 0.70
             skin_buf[rim_skin] = skin_buf[rim_skin] * (1.0 - rk_k[:, None]) + shirt_cream_hi[None, :] * rk_k[:, None]
+
+        # Round 5: Soft cool-slate cast shadow from the curved bangs/hairline onto forehead & temple
+        if signed_hair_dist is not None:
+            bang_shd_m = is_skin & (signed_hair_dist > -12.0 * s)
+            if np.any(bang_shd_m):
+                bk = np.clip((signed_hair_dist[bang_shd_m] + 12.0 * s) / (12.0 * s), 0.0, 1.0) ** 1.6 * 0.42
+                skin_buf[bang_shd_m] = skin_buf[bang_shd_m] * (1.0 - bk[:, None]) + skin_cool[None, :] * bk[:, None]
+
         char_buf[is_skin] = np.clip(skin_buf[is_skin], 0.04, 0.955)
 
     # 4) Expressive Layered Hair Brushwork + Sunlit Rim Highlight
@@ -637,25 +678,25 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         h_lit_k = np.clip(0.75 - 0.55 * hv - 0.30 * hu, 0.0, 1.0)[..., None]
         hair_buf = (hair_deep * (1.0 - h_lit_k) + hair_mid * h_lit_k).astype(np.float32)
 
-        # 14 layered curved directional hair-strand strokes following the crown & cheek curve
+        # 18 layered curved directional hair-strand strokes following the crown, bangs & cheek curve
         rng_hr = np.random.default_rng(3050411)
-        for hi in range(14):
-            vh0 = float(rng_hr.uniform(0.02, 0.74))
-            vh1 = min(1.02, vh0 + float(rng_hr.uniform(0.22, 0.44)))
-            uh0 = float(rng_hr.uniform(-0.08, 0.62))
-            uh1 = float(np.clip(uh0 + rng_hr.uniform(0.18, 0.55), 0.05, 1.08))
+        for hi in range(18):
+            vh0 = float(rng_hr.uniform(0.00, 0.76))
+            vh1 = min(1.04, vh0 + float(rng_hr.uniform(0.20, 0.44)))
+            uh0 = float(rng_hr.uniform(-0.10, 0.64))
+            uh1 = float(np.clip(uh0 + rng_hr.uniform(0.18, 0.54), 0.04, 1.08))
             tier = hi % 3
             col_h = hair_deep if tier == 0 else (hair_mid if tier == 1 else hair_sheen)
-            alp_h = 0.88 if tier < 2 else 0.72
-            hw_h = float(rng_hr.uniform(3.2, 6.8)) * s
-            sag_h = float(rng_hr.uniform(4.0, 10.5)) * s
+            alp_h = 0.90 if tier < 2 else 0.74
+            hw_h = float(rng_hr.uniform(3.4, 7.2)) * s
+            sag_h = float(rng_hr.uniform(4.5, 11.5)) * s
             bi = hi % len(sw_b)
             draw_curved_stroke(
                 hair_buf,
                 hr_x0 + uh0 * hr_w, hr_y0 + vh0 * hr_h,
                 hr_x0 + uh1 * hr_w, hr_y0 + vh1 * hr_h,
                 sag_h, hw_h, sw_b[bi], col_h, None, alp_h,
-                val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.062,
+                val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.064,
             )
 
         # Warm golden-cream sunlit rim highlights along the upper-left crown & temple silhouette
@@ -672,57 +713,136 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
                 5.0 * s, rhw * s, sw_b[bi], hair_rim_gold, hair_sheen, ralp,
                 val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.055,
             )
-        char_buf[is_hair] = np.clip(hair_buf[is_hair], 0.04, 0.95)
 
-    # 5) Soft painterly silhouette edge feathering onto canvas
-    edge_soft = np.clip(dist_in / max(2.2 * s, 1.0), 0.0, 1.0)
+        # Round 5: Soft feathered hair-to-skin transition across curved hairline (eliminates hard pixel seam!)
+        if signed_hair_dist is not None:
+            is_head_cur = is_hair | is_skin
+            h_blend = np.clip((signed_hair_dist + 2.4 * s) / (4.8 * s), 0.0, 1.0).astype(np.float32)
+            seam_m = is_head_cur & (h_blend > 0.0)
+            char_buf[seam_m] = np.clip(
+                char_buf[seam_m] * (1.0 - h_blend[seam_m, None]) + hair_buf[seam_m] * h_blend[seam_m, None],
+                0.04, 0.955,
+            )
+        else:
+            char_buf[is_hair] = np.clip(hair_buf[is_hair], 0.04, 0.95)
+
+    # 5) Organic hand-drawn silhouette edge feathering (breaks up vector-elliptical outer boundary!)
+    edge_wobble = (
+        0.55 * np.sin(xx_l * (0.14 / max(s, 0.25)) + yy_l * (0.11 / max(s, 0.25)))
+        + 0.45 * np.cos(xx_l * (0.23 / max(s, 0.25)) - yy_l * (0.19 / max(s, 0.25)) + 0.7)
+    ).astype(np.float32)
+    dist_organic = np.maximum(0.0, dist_in + edge_wobble * (1.35 * s))
+    edge_soft = np.clip(dist_organic / max(3.6 * s, 1.0), 0.0, 1.0)
     dst = canvas[by0:by1, bx0:bx1]
-    a_comp = np.where(local_m, 0.42 + 0.58 * edge_soft, 0.0).astype(np.float32)
+    a_comp = np.where(local_m, np.clip(0.24 + 0.76 * (edge_soft ** 0.85), 0.0, 1.0), 0.0).astype(np.float32)
     dst[:] = dst * (1.0 - a_comp[..., None]) + char_buf * a_comp[..., None]
 
-    # 6) Organic hairline fringe & wind-flutter hair strands on unified 8fps cadence (breaking up geometric head oval!)
+    # 5b) Round 5: Subtle painterly dry-brush contour breakup along outer head & linen shoulder silhouette
+    if head_geom is not None:
+        hd_x0, hd_y0, hd_w, hd_h, _ = head_geom
+        hd_cx = float(bx0) + hd_x0 + 0.50 * hd_w
+        hd_cy = float(by0) + hd_y0 + 0.50 * hd_h
+        # Soft sunlit skin/brow dry-brush rim dabs along upper-left oval contour
+        for ci_c, (ang_deg, span_deg, hw_c, col_c, alp_c) in enumerate([
+            (-156.0, 26.0, 3.2, skin_sun,       0.62),
+            (-128.0, 28.0, 3.6, shirt_cream_hi, 0.58),
+            (-98.0,  24.0, 3.4, skin_lit,       0.56),
+            (158.0,  22.0, 3.0, skin_mid,       0.52),
+            (126.0,  24.0, 3.2, skin_shd,       0.54),
+        ]):
+            a0 = math.radians(ang_deg)
+            a1 = math.radians(ang_deg + span_deg)
+            rx_c, ry_c = 0.50 * hd_w, 0.50 * hd_h
+            cx0 = hd_cx + math.cos(a0) * rx_c
+            cy0 = hd_cy + math.sin(a0) * ry_c
+            cx1 = hd_cx + math.cos(a1) * rx_c
+            cy1 = hd_cy + math.sin(a1) * ry_c
+            bi_c = (ci_c + 2) % len(sw_b)
+            draw_curved_stroke(
+                canvas, cx0, cy0, cx1, cy1,
+                -3.0 * s, hw_c * s, sw_b[bi_c], col_c, None, alp_c,
+                val_mod_tex=(sw_v[bi_c] if sw_v is not None else None), val_strength=0.055,
+            )
+    # Soft sunlit linen dry-brush rim dabs breaking up the upper shoulder/shirt geometric curve
+    if np.any(is_shirt):
+        for si_c, (fx0_c, fy0_c, fx1_c, fy1_c, hw_sc, col_sc, alp_sc) in enumerate([
+            (0.05, 0.44, 0.24, 0.29, 4.4, shirt_cream_hi, 0.64),
+            (0.22, 0.30, 0.43, 0.23, 4.6, shirt_lit,      0.60),
+            (0.42, 0.24, 0.60, 0.27, 4.2, shirt_cream_hi, 0.58),
+        ]):
+            bi_s = (si_c + 1) % len(br_b)
+            draw_curved_stroke(
+                canvas,
+                float(bx0) + fx0_c * bw, float(by0) + fy0_c * bh,
+                float(bx0) + fx1_c * bw, float(by0) + fy1_c * bh,
+                -4.0 * s, hw_sc * s, br_b[bi_s], col_sc, None, alp_sc,
+                val_mod_tex=(br_v[bi_s] if br_v is not None else None), val_strength=0.06,
+            )
+
+    # 6) Round 5: Overlapping tapered hand-painted hair bangs/locks + responsive 8fps wind-flutter locks
     if hair_bounds is not None:
         hr_x0, hr_y0, hr_w, hr_h = hair_bounds
-        # Soft curved hairline fringe locks sweeping organically across the straight hair-to-face border
-        for fi_h, (fv0, fv1, fdx, fhw, fcol, falp) in enumerate([
-            (0.06, 0.28, -14.0, 4.6, hair_mid,      0.86),
-            (0.18, 0.48, -18.0, 5.2, hair_deep,     0.88),
-            (0.36, 0.66, -15.0, 4.8, hair_mid,      0.84),
-            (0.56, 0.84, -12.0, 4.4, hair_deep,     0.82),
-            (0.10, 0.34, -10.0, 2.8, hair_rim_gold, 0.62),
-        ]):
-            fx0_h = float(bx0) + hr_x0 + 0.16 * hr_w
-            fy0_h = float(by0) + hr_y0 + fv0 * hr_h
-            fx1_h = float(bx0) + hr_x0 + fdx * s
-            fy1_h = float(by0) + hr_y0 + fv1 * hr_h
-            bi_f = (fi_h + 3) % len(sw_b)
+        if head_geom is not None:
+            hd_x0, hd_y0, hd_w, hd_h, hr_x0_orig = head_geom
+        else:
+            hd_x0, hd_y0, hd_w, hd_h, hr_x0_orig = hr_x0, hr_y0, hr_w * 2.5, hr_h, hr_x0
+
+        # 10 overlapping curved bangs & temple/cheek locks sweeping continuously along the curved hairline!
+        bang_specs = [
+            # (u0_from_head, v0, u1_from_head, v1, sag, hw, col0, col1, alp, flutter_w)
+            (0.78, 0.02, 0.50, 0.16, -5.5, 6.2, hair_deep,     hair_mid,      0.92, 0.70),
+            (0.84, 0.06, 0.54, 0.25, -6.0, 6.4, hair_mid,      hair_sheen,    0.90, 0.80),
+            (0.82, 0.14, 0.62, 0.34, -5.0, 5.8, hair_deep,     hair_mid,      0.90, 0.75),
+            (0.86, 0.28, 0.72, 0.48, -4.0, 5.4, hair_mid,      hair_deep,     0.88, 0.55),
+            (0.86, 0.44, 0.74, 0.62,  4.0, 5.4, hair_deep,     hair_mid,      0.88, 0.55),
+            (0.84, 0.56, 0.62, 0.76,  5.5, 6.0, hair_mid,      hair_deep,     0.90, 0.65),
+            (0.80, 0.68, 0.56, 0.88,  6.0, 5.6, hair_deep,     hair_sheen,    0.88, 0.75),
+            # Sunlit golden-cream & slate crown highlight bangs
+            (0.74, 0.01, 0.48, 0.14, -5.0, 3.6, hair_rim_gold, hair_sheen,    0.78, 0.85),
+            (0.86, 0.05, 0.60, 0.22, -5.5, 3.2, hair_rim_gold, hair_mid,      0.72, 0.75),
+            # Outer crown silhouette locks breaking up the geometric right-side oval edge!
+            (0.82, 0.04, 1.04, 0.24,  6.0, 5.4, hair_deep,     hair_rim_gold, 0.88, 1.00),
+            (0.88, 0.18, 1.06, 0.48,  6.5, 5.6, hair_mid,      hair_sheen,    0.86, 1.05),
+            (0.86, 0.44, 1.04, 0.76,  5.5, 5.2, hair_deep,     hair_mid,      0.86, 0.90),
+        ]
+        for fi_h, (u0_b, v0_b, u1_b, v1_b, sag_b, hw_b, c0_b, c1_b, alp_b, fl_w) in enumerate(bang_specs):
+            ph_b = 0.72 * fi_h + 0.35
+            fl_b = (4.2 * s * fl_w) * (0.72 * math.sin(t_8fps * 4.6 + ph_b) + 0.34 * math.sin(t_8fps * 7.8 + ph_b * 1.4 - 0.5))
+            fx0_h = float(bx0) + hd_x0 + u0_b * hd_w
+            fy0_h = float(by0) + hd_y0 + v0_b * hd_h
+            fx1_h = float(bx0) + hd_x0 + u1_b * hd_w + fl_b * 0.75
+            fy1_h = float(by0) + hd_y0 + v1_b * hd_h - abs(fl_b) * 0.25
+            bi_f = (fi_h + 2) % len(sw_b)
             draw_curved_stroke(
                 canvas, fx0_h, fy0_h, fx1_h, fy1_h,
-                -5.5 * s, fhw * s, sw_b[bi_f], fcol, hair_sheen if fi_h < 4 else hair_rim_gold, falp,
-                val_mod_tex=(sw_v[bi_f] if sw_v is not None else None), val_strength=0.055,
+                sag_b * s + 0.25 * fl_b, hw_b * s, sw_b[bi_f], c0_b, c1_b, alp_b,
+                val_mod_tex=(sw_v[bi_f] if sw_v is not None else None), val_strength=0.048,
+                capillary_rim=0.0, canvas_tooth=0.18,
             )
+
+        # 11 responsive 8fps wind-flutter hair wisps escaping the crown & temple into the sunlit breeze
         rng_wf = np.random.default_rng(3050499)
-        for wi in range(9):
-            u_anchor = float(rng_wf.uniform(0.10, 0.88))
-            v_anchor = float(rng_wf.uniform(0.04, 0.72))
+        for wi in range(11):
+            u_anchor = float(rng_wf.uniform(0.14, 0.94))
+            v_anchor = float(rng_wf.uniform(0.02, 0.78))
             gx0 = float(bx0) + hr_x0 + u_anchor * hr_w
             gy0 = float(by0) + hr_y0 + v_anchor * hr_h
-            ang_w = math.radians(float(rng_wf.uniform(-42.0, 28.0)))
-            len_w = float(rng_wf.uniform(16.0, 34.0)) * s
+            ang_w = math.radians(float(rng_wf.uniform(-48.0, 30.0)))
+            len_w = float(rng_wf.uniform(18.0, 38.0)) * s
             ph_w = 0.85 * wi + 0.4
-            flutter = (3.8 * s) * (0.72 * math.sin(t_8fps * 4.6 + ph_w) + 0.34 * math.sin(t_8fps * 7.8 + ph_w * 1.4 - 0.5))
+            flutter = (4.4 * s) * (0.72 * math.sin(t_8fps * 4.6 + ph_w) + 0.34 * math.sin(t_8fps * 7.8 + ph_w * 1.4 - 0.5))
             gx1 = gx0 + math.cos(ang_w) * len_w + flutter
-            gy1 = gy0 + math.sin(ang_w) * len_w - abs(flutter) * 0.25
-            is_rim_wisp = (wi % 3 == 0 and v_anchor < 0.36)
+            gy1 = gy0 + math.sin(ang_w) * len_w - abs(flutter) * 0.28
+            is_rim_wisp = (wi % 3 == 0 and v_anchor < 0.42)
             c_w0 = hair_mid if is_rim_wisp else hair_deep
             c_w1 = hair_rim_gold if is_rim_wisp else hair_sheen
             bi = (wi + 1) % len(sw_b)
             draw_curved_stroke(
                 canvas, gx0, gy0, gx1, gy1,
-                (5.5 * s if wi % 2 == 0 else -4.5 * s) + 0.3 * flutter,
-                (2.2 if is_rim_wisp else 2.8) * s,
-                sw_b[bi], c_w0, c_w1, 0.84 if not is_rim_wisp else 0.76,
-                val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.05,
+                (5.8 * s if wi % 2 == 0 else -4.8 * s) + 0.32 * flutter,
+                (2.3 if is_rim_wisp else 3.0) * s,
+                sw_b[bi], c_w0, c_w1, 0.86 if not is_rim_wisp else 0.78,
+                val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.052,
             )
 
     # 7) Subtle mid-tuck meadow grass blades curling over the lower dress/shirt hem for lush integration
