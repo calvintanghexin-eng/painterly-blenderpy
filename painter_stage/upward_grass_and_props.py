@@ -142,25 +142,25 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
     is_sky2 = (not is_night) and (float(sky["grass_tint"][0]) > 1.06)
 
     if not is_night:
-        c_deep = pal.grass_color_for_sky(pal.GRASS_DARK * 0.72, sky)
-        c_mid  = pal.grass_color_for_sky(pal.GRASS_DARK * 0.40 + pal.GRASS_MID * 0.60, sky)
-        c_lit  = pal.grass_color_for_sky(pal.GRASS_MID * 0.68 + pal.GRASS_BRIGHT * 0.32, sky)
+        c_deep = pal.grass_color_for_sky(pal.GRASS_DARK * 0.62, sky)
+        c_mid  = pal.grass_color_for_sky(pal.GRASS_DARK * 0.36 + pal.GRASS_MID * 0.64, sky)
+        c_lit  = pal.grass_color_for_sky(pal.GRASS_MID * 0.56 + pal.GRASS_BRIGHT * 0.44, sky)
         for arr in (c_deep, c_mid, c_lit):
             arr[0] = min(0.92, max(arr[0] * (1.16 if is_sky2 else 1.12), arr[1] * (0.99 if is_sky2 else 0.94)))
-            arr[2] = min(arr[2] * (0.30 if is_sky2 else 0.36), arr[1] * 0.36)
-        c_rim = pal.grass_color_for_sky(pal.GRASS_BRIGHT * 1.02, sky)
+            arr[2] = min(arr[2] * (0.30 if is_sky2 else 0.35), arr[1] * 0.35)
+        c_rim = pal.grass_color_for_sky(pal.GRASS_BRIGHT * 1.10, sky)
         if is_sky2:
-            c_rim = np.clip(c_rim * np.array([1.18, 1.06, 0.36], dtype=np.float32) + np.array([0.08, 0.05, 0.0], dtype=np.float32), 0.10, 0.94)
+            c_rim = np.clip(c_rim * np.array([1.20, 1.08, 0.36], dtype=np.float32) + np.array([0.08, 0.05, 0.0], dtype=np.float32), 0.10, 0.95)
         else:
-            c_rim = np.clip(c_rim * np.array([1.14, 1.04, 0.36], dtype=np.float32), 0.08, 0.92)
+            c_rim = np.clip(c_rim * np.array([1.18, 1.07, 0.38], dtype=np.float32) + np.array([0.05, 0.04, 0.01], dtype=np.float32), 0.10, 0.94)
     else:
-        # Authentic static_05 deep midnight-indigo stems + crisp moonlit slate-blue backlit edge highlight!
+        # Sculptural deep velvet-indigo stems + luminous moonlit silver-blue backlit rim highlight!
         z_ref = np.minimum(sky["zenith"], np.array([0.14, 0.23, 0.44], dtype=np.float32))
-        c_deep = np.clip(z_ref * np.array([0.40, 0.39, 0.52], dtype=np.float32), 0.042, 0.16)
-        c_mid  = np.clip(z_ref * np.array([0.48, 0.47, 0.62], dtype=np.float32), 0.048, 0.20)
-        c_lit  = np.clip(z_ref * np.array([0.56, 0.55, 0.72], dtype=np.float32), 0.054, 0.24)
-        # Clear cool moonlit slate-blue rim (matches static_05 left/bottom backlit stems -> 0% cyan/teal!)
-        c_rim  = np.clip(sky["mid_sky"] * np.array([0.82, 0.80, 0.96], dtype=np.float32) + np.array([0.05, 0.05, 0.07], dtype=np.float32), 0.18, 0.58)
+        c_deep = np.clip(z_ref * np.array([0.36, 0.36, 0.50], dtype=np.float32), 0.040, 0.15)
+        c_mid  = np.clip(z_ref * np.array([0.46, 0.46, 0.62], dtype=np.float32), 0.046, 0.20)
+        c_lit  = np.clip(z_ref * np.array([0.56, 0.56, 0.74], dtype=np.float32), 0.054, 0.25)
+        # Crisp cool moonlit silver-blue rim (zero cyan/teal!)
+        c_rim  = np.clip(sky["mid_sky"] * np.array([0.92, 0.94, 1.12], dtype=np.float32) + np.array([0.08, 0.09, 0.12], dtype=np.float32), 0.22, 0.68)
 
     rot_rad = math.radians(roll_deg) if shot == "F2" else 0.0
     ca, sa_r = math.cos(rot_rad), math.sin(rot_rad)
@@ -217,7 +217,7 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
 
     t_phys = float(frame_idx) / 12.0  # content_f12 (strictly 12fps twos!)
     is_gale = (shot == "F2")
-    wind_amp = 1.0 if is_gale else 0.14
+    wind_amp = 1.05 if is_gale else (0.38 if shot == "F5" else 0.14)
 
     rng = np.random.default_rng(16202073 if shot != "F2" else 16202022)
 

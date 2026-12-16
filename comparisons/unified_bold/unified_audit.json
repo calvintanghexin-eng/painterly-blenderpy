@@ -1,0 +1,75 @@
+{
+  "resolution": [
+    960,
+    540
+  ],
+  "sequences": {
+    "seq1_05_01ab_opening_skim": {
+      "num_unique_drawings": 33,
+      "num_24fps_frames": 66,
+      "forbidden_color_warnings": 0,
+      "all_palette_ok": true,
+      "mean_before_vs_after_mae": 0.10763,
+      "max_before_vs_after_mae": 0.13568,
+      "dynamic_range_before_p95_p05": 0.3424,
+      "dynamic_range_after_p95_p05": 0.5208,
+      "dynamic_range_gain_pct": 52.12,
+      "mean_adj_luma_delta_before": 0.06829,
+      "mean_adj_luma_delta_after": 0.1275,
+      "lighting_mode_flips": 0,
+      "horizon_flips": 0
+    },
+    "seq2_05_02_rolling_sky": {
+      "num_unique_drawings": 22,
+      "num_24fps_frames": 44,
+      "forbidden_color_warnings": 0,
+      "all_palette_ok": true,
+      "mean_before_vs_after_mae": 0.10061,
+      "max_before_vs_after_mae": 0.10562,
+      "dynamic_range_before_p95_p05": 0.4137,
+      "dynamic_range_after_p95_p05": 0.5177,
+      "dynamic_range_gain_pct": 25.12,
+      "mean_adj_luma_delta_before": 0.04854,
+      "mean_adj_luma_delta_after": 0.07056,
+      "lighting_mode_flips": 0,
+      "horizon_flips": 0
+    },
+    "seq3_upward_grass_and_white_night": {
+      "num_unique_drawings": 24,
+      "num_24fps_frames": 48,
+      "forbidden_color_warnings": 0,
+      "all_palette_ok": true,
+      "mean_before_vs_after_mae": 0.07115,
+      "max_before_vs_after_mae": 0.09196,
+      "dynamic_range_before_p95_p05": 0.36,
+      "dynamic_range_after_p95_p05": 0.4727,
+      "dynamic_range_gain_pct": 31.31,
+      "mean_adj_luma_delta_before": 0.03417,
+      "mean_adj_luma_delta_after": 0.04046,
+      "lighting_mode_flips": 1,
+      "horizon_flips": 1,
+      "note": "Includes 1 intentional cut between Sky 1 daylight (slots 0..11) and Sky 5 white_night (slots 12..23)"
+    },
+    "seq4_real_footage_post_compositor": {
+      "num_unique_drawings": 24,
+      "num_24fps_frames": 48,
+      "forbidden_color_warnings": 0,
+      "all_palette_ok": true,
+      "mean_before_vs_after_mae": 0.01711,
+      "max_before_vs_after_mae": 0.02291,
+      "dynamic_range_before_p95_p05": 0.3115,
+      "dynamic_range_after_p95_p05": 0.3472,
+      "dynamic_range_gain_pct": 11.47,
+      "mean_adj_luma_delta_before": 0.03847,
+      "mean_adj_luma_delta_after": 0.04208,
+      "lighting_mode_flips": 1,
+      "horizon_flips": 1,
+      "note": "Includes 1 intentional cut between daylight_meadow (slots 0..11) and white_night (slots 12..23)"
+    }
+  },
+  "summary": {
+    "total_forbidden_color_warnings": 0,
+    "all_palette_ok": true,
+    "elapsed_sec": 168.7
+  }
+}

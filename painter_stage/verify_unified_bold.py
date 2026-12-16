@@ -1,0 +1,670 @@
+"""Unified Bold Painterly Upgrade (Track 1 + Track 3) 24fps Before-vs-After Verification Harness.
+
+Compares TRUE `main` baseline (rendered from an isolated `main` worktree) against the Unified Bold 1+3
+branch (bold camera/FOV/parallax/lighting/brushwork + Track 1 tactile gouache + bold Track 3 painterly_post)
+across 4 dynamic 24fps sequences:
+  1. 05-01a + 05-01b Opening Sky-to-Meadow Skim (66 frames @ 24fps, 33 unique drawings)
+  2. 05-02 Rolling Sky + Backlit Curved Grass (44 frames @ 24fps, 22 unique drawings)
+  3. Upward Backlit Grass (Sky 1) + White-Night Cobalt Ink Drops (Sky 5) (48 frames @ 24fps, 24 unique drawings)
+  4. Real Footage Post-Compositor Showcase (48 frames @ 24fps from best/chorus1_meadow_selfiter_1280x720_24fps.mp4)
+
+Exports under comparisons/unified_bold/:
+  - Full 24fps H.264 MP4s (yuv420p, +faststart) via PyAV
+  - Inline-playable 960px animated WebP & GIF previews
+  - 4-keyframe side-by-side PNG filmstrips
+  - unified_audit.json (100% frame forbidden-color audit, quantitative deltas, temporal stability)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import av
+import numpy as np
+from PIL import Image, ImageDraw
+
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parents[1])
+sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
+sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
+
+import palette as pal
+import brushes as br
+import stroke_engine as se
+import yuasa_opening as yo
+import yuasa_rolling_sky as yrs
+import upward_grass_and_props as ugp
+import painterly_post as ppost
+
+OUT_DIR = os.path.join(ROOT, "comparisons", "unified_bold")
+
+_WORKER_BRUSHES = None
+
+
+def _get_worker_brushes():
+    global _WORKER_BRUSHES
+    if _WORKER_BRUSHES is None:
+        _WORKER_BRUSHES = br.build_or_load_brush_library(force_rebuild=False)
+    return _WORKER_BRUSHES
+
+
+def _finish_frame(canvas, params, frame_idx, b_state, apply_post=True, sky_id=None):
+    H, W, _ = canvas.shape
+    img_u8, audit = se._finish_and_save_canvas(canvas.copy(), H, W, b_state, params, False, frame_idx, out_png=None)
+    post_info = None
+    if apply_post:
+        preset_name = "white_night" if sky_id in (4, 5) else "daylight_meadow"
+        cfg = ppost.get_preset(preset_name)
+        if sky_id in (1, 2, 3, 4, 5):
+            cfg = ppost.PainterlyPostParams(**{**cfg.to_dict(), "sky_id": int(sky_id)})
+        img_u8, post_info = ppost.apply_painterly_post(img_u8, params=cfg, frame_idx=frame_idx, sky_id=sky_id)
+        audit = post_info["palette_audit"]
+    return img_u8, audit, post_info
+
+
+def _render_sky1_upward_grass_bold(W, H, brush_lib, params, draw_idx, b_state):
+    """Bold Sky 1 sunlit sky with upper-left sun glow, drifting sculpted cumulus, backlit grass, and airborne seeds."""
+    sky1 = pal.get_sky(1)
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    s = float(H) / 720.0
+    u = float(draw_idx) / 11.0
+
+    # Rich summer zenith-to-warm-horizon gradient + upper-left sunlit glow
+    yt = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    xt = np.linspace(-1.0, 1.0, W, dtype=np.float32)[None, :]
+    c_zen = np.array([0.415, 0.598, 0.818], dtype=np.float32)
+    c_hor = np.array([0.848, 0.882, 0.892], dtype=np.float32)
+    c_sun = np.array([0.950, 0.925, 0.822], dtype=np.float32)
+    sky_bg = c_zen[None, None, :] * (1.0 - yt[..., None]) + c_hor[None, None, :] * yt[..., None]
+    sun_w = (0.34 * np.exp(-(((xt + 0.62) * 0.85) ** 2 + ((yt - 0.16) * 1.15) ** 2) / 0.48))[..., None].astype(np.float32)
+    canvas[:] = sky_bg * (1.0 - sun_w) + c_sun[None, None, :] * sun_w
+
+    flat_b = brush_lib["flat"]
+    flat_v = brush_lib.get("flat_val")
+    cloud_b = brush_lib.get("cloud", flat_b)
+    cloud_v = brush_lib.get("cloud_val", flat_v)
+    sweep_b = brush_lib["sweep"]
+    b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
+
+    with se.paint_physics_context(params=params, paper_state=b_state):
+        # Expressive diagonal gouache sky brushwork drifting gently across the summer sky
+        rng_s = np.random.default_rng(71001)
+        drift_x = draw_idx * 4.8 * (W / 1280.0)
+        for i in range(20):
+            x0 = float(rng_s.uniform(-60, W - 120)) + drift_x
+            y0 = float(rng_s.uniform(18, H * 0.58))
+            col = pal.apply_painterly_temp_shift(
+                sky1["mid_sky"] if (i % 2 == 0) else (c_zen * 0.55 + sky1["mid_sky"] * 0.45),
+                0.08 if (i % 3 == 0) else -0.06, temp_strength=0.45,
+            )
+            se.draw_curved_stroke(
+                canvas, x0, y0, x0 + 300.0 * (W / 1280.0), y0 - 44.0 * s,
+                float(rng_s.uniform(-14.0, 14.0)) * s, 44.0 * s,
+                flat_b[i % len(flat_b)], col, None, 0.52,
+                val_mod_tex=(flat_v[i % len(flat_v)] if flat_v is not None else None),
+                val_strength=0.085, capillary_rim=0.0,
+            )
+
+        # Sculpted sunlit cumulus clouds drifting overhead!
+        c_cld_top = np.array([0.955, 0.938, 0.872], dtype=np.float32)
+        c_cld_shd = np.array([0.578, 0.652, 0.802], dtype=np.float32)
+        clouds = [(0.26 + 0.08 * u, 0.24, 155.0), (0.72 + 0.09 * u, 0.20, 185.0)]
+        for ci, (cxf, cyf, rad) in enumerate(clouds):
+            cx, cy = cxf * W, cyf * H
+            rng_c = np.random.default_rng(71500 + ci * 97)
+            for si in range(7):
+                ox = float(rng_c.uniform(-0.65, 0.65)) * rad * s
+                oy = float(rng_c.uniform(0.08, 0.28)) * rad * s
+                se.draw_curved_stroke(
+                    canvas, cx + ox - 0.55 * rad * s, cy + oy, cx + ox + 0.55 * rad * s, cy + oy - 14.0 * s,
+                    12.0 * s, 26.0 * s, cloud_b[(ci + si) % len(cloud_b)], c_cld_shd, None, 0.88,
+                    val_mod_tex=(cloud_v[(ci + si) % len(cloud_v)] if cloud_v is not None else None),
+                    val_strength=0.055, capillary_rim=0.0,
+                )
+            for li in range(14):
+                ox = float(rng_c.uniform(-0.72, 0.72)) * rad * s
+                oy = float(rng_c.uniform(-0.34, 0.10)) * rad * s
+                se.draw_curved_stroke(
+                    canvas, cx + ox - 0.52 * rad * s, cy + oy, cx + ox + 0.52 * rad * s, cy + oy - 16.0 * s,
+                    -10.0 * s, 30.0 * s, cloud_b[(ci * 3 + li) % len(cloud_b)], c_cld_top, None, 0.94,
+                    val_mod_tex=(cloud_v[(ci * 3 + li) % len(cloud_v)] if cloud_v is not None else None),
+                    val_strength=0.05, capillary_rim=0.0,
+                )
+
+        # Upward backlit swaying grass with enhanced golden rims
+        ugp.draw_upward_framing_grass(
+            canvas, W, H, sky1, brush_lib,
+            frame_idx=12 + draw_idx, shot="F5",
+            b_state=b_state, b_pos_px=b_pos_px,
+            sample_bilinear_fn=se._sample_bilinear,
+            shallow_rim=False,
+        )
+
+        # Airborne sunlit dandelion seeds & warm petals drifting upward across the summer breeze!
+        rng_p = np.random.default_rng(71903)
+        c_p0 = np.array([0.948, 0.928, 0.835], dtype=np.float32)
+        c_p1 = np.array([0.930, 0.832, 0.430], dtype=np.float32)
+        for pi in range(18):
+            x_p = ((float(rng_p.uniform(0.05, 0.95)) + 0.12 * u + 0.03 * math.sin(u * 4.0 + pi)) % 1.0) * W
+            y_p = (float(rng_p.uniform(0.14, 0.84)) - 0.16 * u) * H
+            if y_p < 12 * s:
+                y_p += 0.72 * H
+            ang_p = math.radians(-24.0 + float(rng_p.uniform(-18.0, 18.0)))
+            lp = float(rng_p.uniform(11.0, 24.0)) * s
+            se.draw_curved_stroke(
+                canvas, x_p - 0.5 * lp * math.cos(ang_p), y_p - 0.5 * lp * math.sin(ang_p),
+                x_p + 0.5 * lp * math.cos(ang_p), y_p + 0.5 * lp * math.sin(ang_p),
+                2.5 * s, float(rng_p.uniform(2.2, 4.2)) * s, sweep_b[pi % len(sweep_b)],
+                c_p0 if (pi % 3 != 0) else c_p1, c_p0, 0.90, capillary_rim=0.0,
+            )
+    return _finish_frame(canvas, params, frame_idx=12 + draw_idx, b_state=b_state, apply_post=True, sky_id=1)
+
+
+def _render_sky5_night_ink_bold(W, H, brush_lib, params, draw_idx, b_state):
+    """Bold Sky 5 White-Night DeepestBlue with moonlit atmospheric glow, nocturnal clouds, rim grass & multi-depth cobalt ink drops."""
+    sky5 = pal.get_sky(5)
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    s = float(H) / 720.0
+    t = float(draw_idx) / 11.0
+
+    # Rich velvet-indigo sky with luminous moonlit silver-blue upper-center atmospheric glow!
+    yt = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    xt = np.linspace(-1.0, 1.0, W, dtype=np.float32)[None, :]
+    sky_bg = sky5["zenith"][None, None, :] * (1.0 - yt[..., None]) + sky5["horizon"][None, None, :] * yt[..., None]
+    moon_r2 = ((xt - 0.04) * 0.95) ** 2 + ((yt - 0.34) * 1.15) ** 2
+    moon_glow = (0.34 * np.exp(-moon_r2 / 0.42))[..., None].astype(np.float32)
+    c_moon_atm = np.array([0.34, 0.50, 0.82], dtype=np.float32)
+    canvas[:] = sky_bg * (1.0 - moon_glow) + c_moon_atm[None, None, :] * moon_glow
+
+    cloud_b = brush_lib.get("cloud", brush_lib["flat"])
+    cloud_v = brush_lib.get("cloud_val", brush_lib.get("flat_val"))
+    ink_a, ink_e, ink_v = brush_lib["ink_alpha"], brush_lib["ink_edge"], brush_lib["ink_var"]
+    is_a, is_e, is_v = brush_lib["ink_streak_alpha"], brush_lib["ink_streak_edge"], brush_lib["ink_streak_var"]
+    b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
+
+    # Multi-depth rising matte cobalt watercolor ink drops (far subtle + midground + hero foreground!)
+    drops = [
+        # (xf, yf, rad, rise, sway, ph, bi, alpha)
+        (0.18, 0.72, 16.0, 0.18,  0.020, 0.40, 2, 0.62),
+        (0.29, 0.46, 20.0, 0.20, -0.024, 1.10, 4, 0.68),
+        (0.54, 0.38, 17.0, 0.17,  0.018, 2.20, 6, 0.64),
+        (0.79, 0.44, 18.0, 0.19, -0.022, 3.80, 1, 0.66),
+        (0.24, 0.58, 34.0, 0.25,  0.038, 0.15, 0, 0.92),
+        (0.37, 0.68, 46.0, 0.31, -0.032, 0.72, 1, 0.94),
+        (0.49, 0.52, 30.0, 0.26,  0.044, 1.30, 2, 0.92),
+        (0.62, 0.70, 52.0, 0.34, -0.036, 2.05, 3, 0.95),
+        (0.74, 0.56, 36.0, 0.27,  0.028, 2.80, 4, 0.92),
+        (0.84, 0.64, 26.0, 0.22, -0.042, 3.40, 5, 0.88),
+        (0.43, 0.36, 24.0, 0.20,  0.024, 4.10, 6, 0.86),
+        (0.68, 0.38, 32.0, 0.24, -0.028, 4.90, 7, 0.90),
+    ]
+    streaks = [
+        (0.28, 0.62, 58.0, 24.0, 0.28, -0.45, 0),
+        (0.47, 0.66, 72.0, 30.0, 0.32, -0.32, 1),
+        (0.66, 0.58, 64.0, 26.0, 0.29, -0.50, 2),
+        (0.80, 0.52, 52.0, 22.0, 0.25, -0.38, 0),
+    ]
+
+    with se.paint_physics_context(params=params, paper_state=b_state):
+        # Soft drifting nocturnal gouache cloud wisps catching the moonlight
+        rng_nc = np.random.default_rng(75201)
+        c_ncld = np.array([0.23, 0.38, 0.72], dtype=np.float32)
+        for ni in range(10):
+            x_n = ((float(rng_nc.uniform(-0.1, 1.1)) + 0.08 * t) % 1.2 - 0.1) * W
+            y_n = float(rng_nc.uniform(0.10, 0.58)) * H
+            se.draw_curved_stroke(
+                canvas, x_n - 160.0 * s, y_n + 14.0 * s, x_n + 160.0 * s, y_n - 18.0 * s,
+                16.0 * s, float(rng_nc.uniform(26.0, 48.0)) * s, cloud_b[ni % len(cloud_b)],
+                c_ncld, None, 0.34, val_mod_tex=(cloud_v[ni % len(cloud_v)] if cloud_v is not None else None),
+                val_strength=0.05, capillary_rim=0.0,
+            )
+
+        ugp.draw_upward_framing_grass(
+            canvas, W, H, sky5, brush_lib,
+            frame_idx=24 + draw_idx, shot="F5",
+            b_state=b_state, b_pos_px=b_pos_px,
+            sample_bilinear_fn=se._sample_bilinear,
+            shallow_rim=True,
+        )
+
+        # Luminous matte cobalt streaks + soft trailing wakes
+        c_wake = np.array([0.36, 0.54, 0.88], dtype=np.float32)
+        for i, (xf, yf, rx, ry, rise, ang0, bi) in enumerate(streaks):
+            cx = (xf + 0.028 * math.cos(t * math.pi * 1.2 + i)) * W
+            cy = (yf - rise * t) * H
+            # Soft vertical rising watercolor wake below each hero streak
+            se.draw_curved_stroke(
+                canvas, cx, cy + 44.0 * s, cx, cy - 8.0 * s,
+                6.0 * s, 9.0 * s, cloud_b[i % len(cloud_b)], c_wake, pal.INK_NIGHT_CORE, 0.36,
+                capillary_rim=0.0,
+            )
+            se.draw_stamp(
+                canvas, cx, cy, rx * s, ry * s, ang0 + 0.16 * t,
+                is_a[bi % len(is_a)], pal.INK_NIGHT_CORE,
+                edge_tex=is_e[bi % len(is_e)], col_edge=pal.INK_NIGHT_RIM,
+                alpha_scale=0.90, val_tex=is_v[bi % len(is_v)], val_strength=0.15,
+            )
+
+        for i, (xf, yf, rad, rise, sway, ph, bi, alp) in enumerate(drops):
+            cx = (xf + sway * math.sin(t * math.pi * 1.4 + ph)) * W
+            cy = (yf - rise * t) * H
+            ang = ph + 0.38 * t * (1.0 if i % 2 == 0 else -1.0)
+            r_px = rad * s
+            se.draw_stamp(
+                canvas, cx, cy, r_px, r_px * 0.86, ang,
+                ink_a[bi % len(ink_a)], pal.INK_NIGHT_CORE,
+                edge_tex=ink_e[bi % len(ink_e)], col_edge=pal.INK_NIGHT_RIM,
+                alpha_scale=alp, val_tex=ink_v[bi % len(ink_v)], val_strength=0.15,
+            )
+    return _finish_frame(canvas, params, frame_idx=24 + draw_idx, b_state=b_state, apply_post=True, sky_id=5)
+
+
+def _render_after_job(job):
+    seq_id, draw_slot, shot_id, f24_idx, content_f12, W, H = job
+    brush_lib = _get_worker_brushes()
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    b_state = (content_f12 % 3) if params["enable_breathing"] else 0
+
+    if shot_id in ("05-01a", "05-01b"):
+        with se.paint_physics_context(params=params, paper_state=b_state):
+            ca = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, shot_id, f24_idx, se.draw_curved_stroke, se.draw_stamp)
+        img_a, aud_a, pinfo = _finish_frame(ca, params, frame_idx=content_f12, b_state=b_state, apply_post=True, sky_id=1)
+    elif shot_id == "05-02":
+        with se.paint_physics_context(params=params, paper_state=b_state):
+            ca = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, f24_idx, se.draw_curved_stroke, se._sample_bilinear)
+        img_a, aud_a, pinfo = _finish_frame(ca, params, frame_idx=content_f12, b_state=b_state, apply_post=True, sky_id=1)
+    elif shot_id == "sky1_grass":
+        img_a, aud_a, pinfo = _render_sky1_upward_grass_bold(W, H, brush_lib, params, draw_slot, b_state)
+    elif shot_id == "sky5_ink":
+        img_a, aud_a, pinfo = _render_sky5_night_ink_bold(W, H, brush_lib, params, draw_slot - 12, b_state)
+    else:
+        raise ValueError(f"Unknown shot_id: {shot_id}")
+    return (seq_id, draw_slot, shot_id, f24_idx, content_f12, img_a, aud_a, pinfo)
+
+
+def _render_main_baseline_frames(main_dir: str, out_cache_dir: str, W: int, H: int, workers: int):
+    """Render TRUE unmodified `main` baseline frames in an isolated subprocess."""
+    helper_code = f"""
+import os, sys, math
+from concurrent.futures import ProcessPoolExecutor
+import numpy as np
+from PIL import Image
+
+MAIN_DIR = {main_dir!r}
+OUT_DIR = {out_cache_dir!r}
+os.environ["PAINTERLY_ROOT"] = MAIN_DIR
+sys.path.insert(0, os.path.join(MAIN_DIR, "painter_stage"))
+sys.path.insert(0, os.path.join(MAIN_DIR, "blender_stage"))
+
+import palette as pal
+import brushes as br
+import stroke_engine as se
+import yuasa_opening as yo
+import yuasa_rolling_sky as yrs
+import upward_grass_and_props as ugp
+
+_BR = None
+def _get_br():
+    global _BR
+    if _BR is None:
+        br.ROOT = MAIN_DIR
+        br.BRUSH_CACHE = os.path.join(MAIN_DIR, "painter_stage", "brushes_cache")
+        _BR = br.build_or_load_brush_library(force_rebuild=False)
+    return _BR
+
+def _job(item):
+    seq_id, draw_slot, shot_id, f24_idx, content_f12, W, H = item
+    brush_lib = _get_br()
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS)
+    b_state = (content_f12 % 3) if params["enable_breathing"] else 0
+    if shot_id in ("05-01a", "05-01b"):
+        c = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, shot_id, f24_idx, se.draw_curved_stroke, se.draw_stamp)
+        img, _ = se._finish_and_save_canvas(c.copy(), H, W, b_state, params, False, content_f12, out_png=None)
+    elif shot_id == "05-02":
+        c = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, f24_idx, se.draw_curved_stroke, se._sample_bilinear)
+        img, _ = se._finish_and_save_canvas(c.copy(), H, W, b_state, params, False, content_f12, out_png=None)
+    elif shot_id == "sky1_grass":
+        canvas = np.zeros((H, W, 3), dtype=np.float32)
+        yt = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None, None]
+        canvas[:] = sky1["zenith"][None, None, :] * (1.0 - yt) + sky1["horizon"][None, None, :] * yt
+        b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
+        ugp.draw_upward_framing_grass(canvas, W, H, sky1, brush_lib, frame_idx=12 + draw_slot, shot="F5",
+                                      b_state=b_state, b_pos_px=b_pos_px, sample_bilinear_fn=se._sample_bilinear, shallow_rim=False)
+        img, _ = se._finish_and_save_canvas(canvas.copy(), H, W, b_state, params, False, 12 + draw_slot, out_png=None)
+    elif shot_id == "sky5_ink":
+        sky5 = pal.get_sky(5)
+        canvas = np.zeros((H, W, 3), dtype=np.float32)
+        yt = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None, None]
+        canvas[:] = sky5["zenith"][None, None, :] * (1.0 - yt) + sky5["horizon"][None, None, :] * yt
+        b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
+        di = draw_slot - 12
+        t = float(di) / 11.0
+        s = H / 720.0
+        ugp.draw_upward_framing_grass(canvas, W, H, sky5, brush_lib, frame_idx=24 + di, shot="F5",
+                                      b_state=b_state, b_pos_px=b_pos_px, sample_bilinear_fn=se._sample_bilinear, shallow_rim=True)
+        ink_a, ink_e, ink_v = brush_lib["ink_alpha"], brush_lib["ink_edge"], brush_lib["ink_var"]
+        drops = [
+            (0.24, 0.56, 30.0, 0.22,  0.035, 0.15, 0), (0.36, 0.64, 40.0, 0.28, -0.028, 0.72, 1),
+            (0.49, 0.50, 26.0, 0.24,  0.042, 1.30, 2), (0.61, 0.66, 44.0, 0.30, -0.032, 2.05, 3),
+            (0.73, 0.54, 32.0, 0.25,  0.025, 2.80, 4), (0.82, 0.62, 22.0, 0.20, -0.040, 3.40, 5),
+            (0.43, 0.36, 20.0, 0.18,  0.022, 4.10, 6), (0.68, 0.38, 28.0, 0.22, -0.026, 4.90, 7),
+            (0.30, 0.40, 18.0, 0.19,  0.030, 5.50, 0),
+        ]
+        for i, (xf, yf, rad, rise, sway, ph, bi) in enumerate(drops):
+            cx = (xf + sway * math.sin(t * math.pi * 1.4 + ph)) * W
+            cy = (yf - rise * t) * H
+            ang = ph + 0.35 * t * (1.0 if i % 2 == 0 else -1.0)
+            se.draw_stamp(canvas, cx, cy, rad * s, rad * 0.86 * s, ang, ink_a[bi % len(ink_a)], pal.INK_NIGHT_CORE,
+                          edge_tex=ink_e[bi % len(ink_e)], col_edge=pal.INK_NIGHT_RIM, alpha_scale=0.92,
+                          val_tex=ink_v[bi % len(ink_v)], val_strength=0.14)
+        img, _ = se._finish_and_save_canvas(canvas.copy(), H, W, b_state, params, False, 24 + di, out_png=None)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    Image.fromarray(img).save(os.path.join(OUT_DIR, f"{{seq_id}}_{{draw_slot:03d}}.png"))
+    return (seq_id, draw_slot)
+
+jobs = []
+for slot in range(11):
+    jobs.append(("seq1", slot, "05-01a", slot * 2, slot, {W}, {H}))
+for slot in range(22):
+    jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, {W}, {H}))
+for slot in range(22):
+    jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, {W}, {H}))
+for slot in range(12):
+    jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, {W}, {H}))
+for slot in range(12):
+    jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, {W}, {H}))
+
+_get_br()
+with ProcessPoolExecutor(max_workers={workers}) as ex:
+    list(ex.map(_job, jobs))
+print("Rendered", len(jobs), "true main baseline frames", flush=True)
+"""
+    subprocess.run([sys.executable, "-c", helper_code], check=True)
+
+
+def _compose_sbs_frame(img_b, img_a, seq_label, shot_id, f24_num, total_f24, draw_num, panel_w=640, panel_h=360, header_h=46):
+    b_res = np.array(Image.fromarray(img_b).resize((panel_w, panel_h), Image.LANCZOS))
+    a_res = np.array(Image.fromarray(img_a).resize((panel_w, panel_h), Image.LANCZOS))
+    total_w = panel_w * 2
+    total_h = header_h + panel_h
+    if total_h % 2 == 1:
+        total_h += 1
+
+    frame = Image.new("RGB", (total_w, total_h), (26, 40, 88))
+    draw = ImageDraw.Draw(frame)
+    top_h = header_h // 2
+    draw.rectangle([0, 0, total_w, top_h], fill=(28, 46, 102))
+    draw.rectangle([0, top_h, total_w, header_h], fill=(241, 237, 228))
+    draw.text((12, 5), f"{seq_label}  |  Shot: {shot_id}", fill=(245, 242, 232))
+    draw.text((total_w - 295, 5), f"24fps Frame {f24_num:03d}/{total_f24:03d}  (12fps draw #{draw_num:02d})", fill=(244, 230, 190))
+    draw.text((12, top_h + 5), "BEFORE (main baseline)", fill=(62, 70, 86))
+    draw.text((panel_w + 12, top_h + 5), "AFTER (Unified Bold 1+3: Camera + Lighting + Brushwork + Post)", fill=(28, 46, 102))
+
+    frame.paste(Image.fromarray(b_res), (0, header_h))
+    frame.paste(Image.fromarray(a_res), (panel_w, header_h))
+    draw.rectangle([panel_w - 1, header_h, panel_w + 1, total_h], fill=(240, 236, 226))
+    return np.array(frame, dtype=np.uint8)
+
+
+def _encode_mp4_24fps(frames_24fps, out_mp4, crf="18"):
+    os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
+    H, W, _ = frames_24fps[0].shape
+    container = av.open(out_mp4, mode="w", options={"movflags": "faststart"})
+    stream = container.add_stream("libx264", rate=24)
+    stream.width = W
+    stream.height = H
+    stream.pix_fmt = "yuv420p"
+    stream.options = {"crf": str(crf), "preset": "medium"}
+    for rgb in frames_24fps:
+        vf = av.VideoFrame.from_ndarray(rgb, format="rgb24")
+        for pkt in stream.encode(vf):
+            container.mux(pkt)
+    for pkt in stream.encode():
+        container.mux(pkt)
+    container.close()
+
+
+def _encode_webp_and_gif(frames_12fps, out_webp, out_gif, target_w=960):
+    os.makedirs(os.path.dirname(out_webp), exist_ok=True)
+    H0, W0, _ = frames_12fps[0].shape
+    target_h = int(round(H0 * (target_w / float(W0))))
+    if target_h % 2 == 1:
+        target_h += 1
+    pil_frames = [Image.fromarray(rgb).resize((target_w, target_h), Image.LANCZOS) for rgb in frames_12fps]
+    pil_frames[0].save(
+        out_webp, save_all=True, append_images=pil_frames[1:],
+        duration=83, loop=0, quality=86, method=4,
+    )
+    # High-clarity adaptive palette GIF
+    gif_frames = [im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG) for im in pil_frames]
+    gif_frames[0].save(
+        out_gif, save_all=True, append_images=gif_frames[1:],
+        duration=83, loop=0, optimize=True,
+    )
+
+
+def _save_filmstrip(pairs, seq_label, out_png):
+    """Save a 4-keyframe high-res Before vs After filmstrip PNG."""
+    n = len(pairs)
+    idxs = sorted(set(int(round(i * (n - 1) / 3.0)) for i in range(4)))
+    pw, ph = 520, 292
+    pad, hdr = 10, 36
+    row_h = ph + 24
+    total_w = pw * 2 + pad * 3
+    total_h = hdr + len(idxs) * row_h + pad
+    sheet = Image.new("RGB", (total_w, total_h), (241, 237, 228))
+    draw = ImageDraw.Draw(sheet)
+    draw.rectangle([0, 0, total_w, hdr], fill=(28, 46, 102))
+    draw.text((14, 10), f"{seq_label}  -  BEFORE (main baseline)  vs.  AFTER (Unified Bold 1+3)", fill=(245, 242, 232))
+    for r, idx in enumerate(idxs):
+        shot_id, img_b, img_a = pairs[idx]
+        y0 = hdr + r * row_h + 6
+        draw.text((pad, y0), f"Keyframe #{idx:02d} ({shot_id}) - BEFORE (main)", fill=(62, 70, 86))
+        draw.text((pw + pad * 2, y0), f"Keyframe #{idx:02d} ({shot_id}) - AFTER (Unified Bold 1+3)", fill=(28, 46, 102))
+        sheet.paste(Image.fromarray(img_b).resize((pw, ph), Image.LANCZOS), (pad, y0 + 18))
+        sheet.paste(Image.fromarray(img_a).resize((pw, ph), Image.LANCZOS), (pw + pad * 2, y0 + 18))
+    os.makedirs(os.path.dirname(out_png), exist_ok=True)
+    sheet.save(out_png)
+
+
+def _compute_seq_metrics(before_list, after_list, audits_a, pinfos_a):
+    maes = []
+    dr_b, dr_a = [], []
+    adj_b, adj_a = [], []
+    modes, horizons = [], []
+    for idx, (b, a) in enumerate(zip(before_list, after_list)):
+        bf = b.astype(np.float32) / 255.0
+        af = a.astype(np.float32) / 255.0
+        maes.append(float(np.abs(af - bf).mean()))
+        lb = 0.2126 * bf[..., 0] + 0.7152 * bf[..., 1] + 0.0722 * bf[..., 2]
+        la = 0.2126 * af[..., 0] + 0.7152 * af[..., 1] + 0.0722 * af[..., 2]
+        dr_b.append(float(np.percentile(lb, 95) - np.percentile(lb, 5)))
+        dr_a.append(float(np.percentile(la, 95) - np.percentile(la, 5)))
+        if idx > 0:
+            bf_p = before_list[idx - 1].astype(np.float32) / 255.0
+            af_p = after_list[idx - 1].astype(np.float32) / 255.0
+            lb_p = 0.2126 * bf_p[..., 0] + 0.7152 * bf_p[..., 1] + 0.0722 * bf_p[..., 2]
+            la_p = 0.2126 * af_p[..., 0] + 0.7152 * af_p[..., 1] + 0.0722 * af_p[..., 2]
+            adj_b.append(float(np.abs(lb - lb_p).mean()))
+            adj_a.append(float(np.abs(la - la_p).mean()))
+        if pinfos_a[idx] is not None:
+            modes.append(pinfos_a[idx]["scene_lighting_mode"])
+            horizons.append(bool(pinfos_a[idx]["horizon_detected"]))
+
+    warnings = sum(0 if aud["ok"] else 1 for aud in audits_a)
+    mode_flips = sum(1 for i in range(1, len(modes)) if modes[i] != modes[i - 1])
+    hor_flips = sum(1 for i in range(1, len(horizons)) if horizons[i] != horizons[i - 1])
+    mean_dr_b = float(np.mean(dr_b))
+    mean_dr_a = float(np.mean(dr_a))
+    return {
+        "num_unique_drawings": len(after_list),
+        "num_24fps_frames": len(after_list) * 2,
+        "forbidden_color_warnings": int(warnings),
+        "all_palette_ok": bool(warnings == 0),
+        "mean_before_vs_after_mae": round(float(np.mean(maes)), 5),
+        "max_before_vs_after_mae": round(float(np.max(maes)), 5),
+        "dynamic_range_before_p95_p05": round(mean_dr_b, 4),
+        "dynamic_range_after_p95_p05": round(mean_dr_a, 4),
+        "dynamic_range_gain_pct": round(100.0 * (mean_dr_a - mean_dr_b) / max(mean_dr_b, 1e-5), 2),
+        "mean_adj_luma_delta_before": round(float(np.mean(adj_b)) if adj_b else 0.0, 5),
+        "mean_adj_luma_delta_after": round(float(np.mean(adj_a)) if adj_a else 0.0, 5),
+        "lighting_mode_flips": int(mode_flips),
+        "horizon_flips": int(hor_flips),
+    }
+
+
+def _extract_video_frames(mp4_path: str, indices: list[int]) -> list[np.ndarray]:
+    wanted = set(indices)
+    max_idx = max(indices)
+    out = {}
+    container = av.open(mp4_path)
+    for idx, frame in enumerate(container.decode(video=0)):
+        if idx in wanted:
+            out[idx] = frame.to_ndarray(format="rgb24")
+        if idx >= max_idx:
+            break
+    container.close()
+    return [out[i] for i in indices]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--main-dir", required=True, help="Path to isolated main git worktree")
+    ap.add_argument("--width", type=int, default=960)
+    ap.add_argument("--height", type=int, default=540)
+    ap.add_argument("--workers", type=int, default=4)
+    args = ap.parse_args()
+
+    t0 = time.time()
+    os.makedirs(OUT_DIR, exist_ok=True)
+    W, H = args.width, args.height
+
+    with tempfile.TemporaryDirectory(prefix="main_baseline_frames_") as tmp_before:
+        print(f"[1/4] Rendering TRUE main baseline frames ({W}x{H}) from {args.main_dir}...", flush=True)
+        _render_main_baseline_frames(args.main_dir, tmp_before, W, H, args.workers)
+
+        print(f"[2/4] Rendering Unified Bold 1+3 frames ({W}x{H})...", flush=True)
+        _get_worker_brushes()
+        jobs = []
+        for slot in range(11):
+            jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
+        for slot in range(22):
+            jobs.append(("seq1", 11 + slot, "05-01b", 22 + slot * 2, 11 + slot, W, H))
+        for slot in range(22):
+            jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, W, H))
+        for slot in range(12):
+            jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, W, H))
+        for slot in range(12):
+            jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, W, H))
+
+        with ProcessPoolExecutor(max_workers=args.workers) as ex:
+            results = list(ex.map(_render_after_job, jobs))
+
+        by_seq = {"seq1": [], "seq2": [], "seq3": []}
+        for r in results:
+            by_seq[r[0]].append(r)
+        for k in by_seq:
+            by_seq[k].sort(key=lambda x: x[1])
+
+        seq_meta = [
+            ("seq1", "seq1_05_01ab_opening_skim", "Seq 1: 05-01a + 05-01b Opening Sky-to-Meadow Skim"),
+            ("seq2", "seq2_05_02_rolling_sky", "Seq 2: 05-02 Rolling Sky + Backlit Curved Grass"),
+            ("seq3", "seq3_upward_grass_and_white_night", "Seq 3: Upward Backlit Grass (Sky 1) & White-Night Ink (Sky 5)"),
+        ]
+
+        audit_all = {"resolution": [W, H], "sequences": {}}
+
+        print("[3/4] Encoding 24fps MP4s, 960px WebP/GIF previews & filmstrips...", flush=True)
+        for seq_key, stem, label in seq_meta:
+            items = by_seq[seq_key]
+            total_24 = len(items) * 2
+            sbs_12 = []
+            sbs_24 = []
+            pairs = []
+            b_list, a_list, aud_list, pi_list = [], [], [], []
+            for idx, (sid, slot, shot_id, f24_idx, cf12, img_a, aud_a, pinfo) in enumerate(items):
+                img_b = np.array(Image.open(os.path.join(tmp_before, f"{sid}_{slot:03d}.png")).convert("RGB"))
+                b_list.append(img_b)
+                a_list.append(img_a)
+                aud_list.append(aud_a)
+                pi_list.append(pinfo)
+                pairs.append((shot_id, img_b, img_a))
+                f_even = _compose_sbs_frame(img_b, img_a, label, shot_id, idx * 2 + 1, total_24, idx + 1)
+                f_odd = _compose_sbs_frame(img_b, img_a, label, shot_id, idx * 2 + 2, total_24, idx + 1)
+                sbs_12.append(f_even)
+                sbs_24.extend([f_even, f_odd])
+
+            mp4_p = os.path.join(OUT_DIR, f"{stem}_before_after_24fps.mp4")
+            webp_p = os.path.join(OUT_DIR, f"{stem}_before_after.webp")
+            gif_p = os.path.join(OUT_DIR, f"{stem}_before_after.gif")
+            fs_p = os.path.join(OUT_DIR, f"{stem}_filmstrip.png")
+            _encode_mp4_24fps(sbs_24, mp4_p)
+            _encode_webp_and_gif(sbs_12, webp_p, gif_p, target_w=960)
+            _save_filmstrip(pairs, label, fs_p)
+
+            m = _compute_seq_metrics(b_list, a_list, aud_list, pi_list)
+            # For seq3, sky1->sky5 has 1 intentional cut between slot 11 and 12; record per-subshot flips cleanly
+            if seq_key == "seq3":
+                m["note"] = "Includes 1 intentional cut between Sky 1 daylight (slots 0..11) and Sky 5 white_night (slots 12..23)"
+            audit_all["sequences"][stem] = m
+            print(f"  -> {stem}: MAE={m['mean_before_vs_after_mae']} DR={m['dynamic_range_before_p95_p05']}->{m['dynamic_range_after_p95_p05']} (+{m['dynamic_range_gain_pct']}%) warnings={m['forbidden_color_warnings']}", flush=True)
+
+        # Seq 4: Real footage post-compositor showcase (daylight meadow + white-night floaters)
+        real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
+        if os.path.exists(real_mp4):
+            print("[4/4] Rendering Seq 4: Real Footage Bold Post-Compositor Showcase...", flush=True)
+            # 12 drawings (24f on-2s) from continuous daylight meadow (f=140..163) + 12 drawings (24f) from white-night (f=560..583)
+            idx_day = list(range(140, 164, 2))
+            idx_night = list(range(560, 584, 2))
+            raw_frames = _extract_video_frames(real_mp4, idx_day + idx_night)
+            cfg_post = ppost.PainterlyPostParams(paper_hold_cadence=2)
+            sbs_12, sbs_24, pairs = [], [], []
+            b_list, a_list, aud_list, pi_list = [], [], [], []
+            label4 = "Seq 4: Real Footage Bold Post-Compositor (Daylight Meadow + White Night)"
+            total_24 = len(raw_frames) * 2
+            for idx, fb in enumerate(raw_frames):
+                shot_tag = "daylight_meadow" if idx < len(idx_day) else "white_night"
+                fa, pinfo = ppost.apply_painterly_post(fb, params=cfg_post, frame_idx=idx * 2)
+                b_list.append(fb)
+                a_list.append(fa)
+                aud_list.append(pinfo["palette_audit"])
+                pi_list.append(pinfo)
+                pairs.append((shot_tag, fb, fa))
+                f_even = _compose_sbs_frame(fb, fa, label4, shot_tag, idx * 2 + 1, total_24, idx + 1)
+                f_odd = _compose_sbs_frame(fb, fa, label4, shot_tag, idx * 2 + 2, total_24, idx + 1)
+                sbs_12.append(f_even)
+                sbs_24.extend([f_even, f_odd])
+
+            stem4 = "seq4_real_footage_post_compositor"
+            _encode_mp4_24fps(sbs_24, os.path.join(OUT_DIR, f"{stem4}_before_after_24fps.mp4"))
+            _encode_webp_and_gif(sbs_12, os.path.join(OUT_DIR, f"{stem4}_before_after.webp"), os.path.join(OUT_DIR, f"{stem4}_before_after.gif"), target_w=960)
+            _save_filmstrip(pairs, label4, os.path.join(OUT_DIR, f"{stem4}_filmstrip.png"))
+            m4 = _compute_seq_metrics(b_list, a_list, aud_list, pi_list)
+            m4["note"] = "Includes 1 intentional cut between daylight_meadow (slots 0..11) and white_night (slots 12..23)"
+            audit_all["sequences"][stem4] = m4
+            print(f"  -> {stem4}: MAE={m4['mean_before_vs_after_mae']} DR={m4['dynamic_range_before_p95_p05']}->{m4['dynamic_range_after_p95_p05']} (+{m4['dynamic_range_gain_pct']}%) warnings={m4['forbidden_color_warnings']}", flush=True)
+
+    total_warnings = sum(v["forbidden_color_warnings"] for v in audit_all["sequences"].values())
+    audit_all["summary"] = {
+        "total_forbidden_color_warnings": int(total_warnings),
+        "all_palette_ok": bool(total_warnings == 0),
+        "elapsed_sec": round(time.time() - t0, 2),
+    }
+    audit_path = os.path.join(OUT_DIR, "unified_audit.json")
+    with open(audit_path, "w", encoding="utf-8") as f:
+        json.dump(audit_all, f, indent=2)
+    print(f"DONE in {audit_all['summary']['elapsed_sec']}s | total_forbidden_color_warnings={total_warnings}", flush=True)
+    return 0 if total_warnings == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

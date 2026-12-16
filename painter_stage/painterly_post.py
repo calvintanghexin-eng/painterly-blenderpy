@@ -53,29 +53,29 @@ class PainterlyPostParams:
     enabled: bool = True
 
     # 1. Cold-press paper / gouache canvas tooth
-    paper_tooth_strength: float = 0.024
+    paper_tooth_strength: float = 0.036
     paper_scale: float = 1.0
-    paper_sky_protection: float = 0.72
-    paper_edge_protection: float = 0.82
+    paper_sky_protection: float = 0.70
+    paper_edge_protection: float = 0.84
     paper_hold_cadence: int = 2  # 0 = static lock, 1 = per-frame, 2 = on-2s, 3 = on-3s
     seed: int = 20250501
 
     # 2. Atmospheric depth & sunlit lighting cohesion
-    atmosphere_strength: float = 0.065
-    atmosphere_near: float = 35.0
-    atmosphere_far: float = 280.0
+    atmosphere_strength: float = 0.115
+    atmosphere_near: float = 30.0
+    atmosphere_far: float = 260.0
     atmosphere_horizon_y: float = 0.48
-    atmosphere_band_width: float = 0.14
-    halation_strength: float = 0.075
-    halation_threshold: float = 0.76
-    halation_radius_frac: float = 0.018
-    tonal_cohesion_strength: float = 0.048
+    atmosphere_band_width: float = 0.15
+    halation_strength: float = 0.145
+    halation_threshold: float = 0.73
+    halation_radius_frac: float = 0.022
+    tonal_cohesion_strength: float = 0.130
     sky_id: int = 0  # 0 = auto-detect from frame mood; 1..5 = palette.SKIES[sky_id]
 
     # 3. Gouache pigment edge richness
-    pigment_edge_strength: float = 0.060
-    pigment_edge_radius_frac: float = 0.0040
-    pigment_edge_clamp: float = 0.050
+    pigment_edge_strength: float = 0.115
+    pigment_edge_radius_frac: float = 0.0042
+    pigment_edge_clamp: float = 0.075
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -89,40 +89,41 @@ class PainterlyPostParams:
 PRESETS: Dict[str, Dict[str, Any]] = {
     "default": {},
     "daylight_meadow": {
-        "paper_tooth_strength": 0.026,
-        "paper_sky_protection": 0.74,
-        "atmosphere_strength": 0.070,
-        "halation_strength": 0.080,
-        "tonal_cohesion_strength": 0.052,
-        "pigment_edge_strength": 0.062,
+        "paper_tooth_strength": 0.038,
+        "paper_sky_protection": 0.72,
+        "atmosphere_strength": 0.155,
+        "halation_strength": 0.185,
+        "halation_threshold": 0.67,
+        "tonal_cohesion_strength": 0.135,
+        "pigment_edge_strength": 0.120,
         "sky_id": 1,
     },
     "golden_afternoon": {
-        "paper_tooth_strength": 0.026,
-        "paper_sky_protection": 0.65,
-        "atmosphere_strength": 0.080,
-        "halation_strength": 0.095,
-        "halation_threshold": 0.72,
-        "tonal_cohesion_strength": 0.058,
-        "pigment_edge_strength": 0.058,
+        "paper_tooth_strength": 0.038,
+        "paper_sky_protection": 0.64,
+        "atmosphere_strength": 0.175,
+        "halation_strength": 0.215,
+        "halation_threshold": 0.64,
+        "tonal_cohesion_strength": 0.145,
+        "pigment_edge_strength": 0.115,
         "sky_id": 2,
     },
     "white_night": {
-        "paper_tooth_strength": 0.020,
-        "paper_sky_protection": 0.55,
-        "atmosphere_strength": 0.050,
-        "halation_strength": 0.065,
-        "halation_threshold": 0.52,
-        "tonal_cohesion_strength": 0.048,
-        "pigment_edge_strength": 0.055,
+        "paper_tooth_strength": 0.030,
+        "paper_sky_protection": 0.52,
+        "atmosphere_strength": 0.110,
+        "halation_strength": 0.160,
+        "halation_threshold": 0.48,
+        "tonal_cohesion_strength": 0.125,
+        "pigment_edge_strength": 0.105,
         "sky_id": 4,
     },
     "subtle": {
-        "paper_tooth_strength": 0.015,
-        "atmosphere_strength": 0.040,
-        "halation_strength": 0.045,
-        "tonal_cohesion_strength": 0.028,
-        "pigment_edge_strength": 0.035,
+        "paper_tooth_strength": 0.020,
+        "atmosphere_strength": 0.055,
+        "halation_strength": 0.065,
+        "tonal_cohesion_strength": 0.042,
+        "pigment_edge_strength": 0.050,
     },
 }
 
@@ -427,12 +428,12 @@ def apply_atmospheric_veil(
             return img_f32
         # Focused horizon-guided fallback for standalone frames with a real sky/ground horizon
         y = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
-        band_w = max(0.05, min(0.16, float(params.atmosphere_band_width)))
+        band_w = max(0.06, min(0.18, float(params.atmosphere_band_width)))
         horizon_band = np.exp(-0.5 * ((y - params.atmosphere_horizon_y) / band_w) ** 2)
         luma, _ = _compute_luma_and_sat(img_f32)
         # Keep foreground shadows & rich meadow hollows completely untouched
-        luma_gate = np.clip((luma - 0.50) / 0.36, 0.0, 1.0)
-        fade = (horizon_band * luma_gate * strength * 0.45).astype(np.float32)
+        luma_gate = np.clip((luma - 0.50) / 0.34, 0.0, 1.0)
+        fade = (horizon_band * luma_gate * strength * 0.60).astype(np.float32)
 
     return img_f32 * (1.0 - fade[..., None]) + horizon_col[None, None, :] * fade[..., None]
 
@@ -506,12 +507,15 @@ def apply_sunlit_halation(
         return img_f32
 
     bright_src = img_f32 * excess[..., None]
-    sigma = max(1.0, float(params.halation_radius_frac) * float(H))
-    bloom = gaussian_blur_f32(bright_src, sigma=sigma)
+    sigma_base = max(1.0, float(params.halation_radius_frac) * float(H))
+    bloom_tight = gaussian_blur_f32(bright_src, sigma=max(1.0, sigma_base * 0.60))
+    bloom_broad = gaussian_blur_f32(bright_src, sigma=max(2.0, sigma_base * 1.65))
+    bloom = 0.55 * bloom_tight + 0.45 * bloom_broad
 
-    # Soft screen-like luminous bloom that never clips to pure white
-    halo = bloom * glow_tint[None, None, :] * eff_strength
-    return img_f32 + halo * (1.0 - img_f32 * 0.62)
+    # Soft screen-like luminous bloom that glows over highlights/midtones without fogging deep shadow hollows
+    shadow_protect = np.clip((luma - 0.34) / 0.32, 0.18, 1.0)[..., None]
+    halo = bloom * glow_tint[None, None, :] * eff_strength * shadow_protect
+    return img_f32 + halo * (1.0 - img_f32 * 0.58)
 
 
 def apply_tonal_cohesion(
@@ -580,25 +584,26 @@ def apply_tonal_cohesion(
     else:
         # 1. Authentic warm sunlit cream/gold highlight luminosity (shifts highlight_warmth warmer
         # while keeping airy blue sky saturation intact)
-        hi_w = np.clip((luma - 0.68) / 0.28, 0.0, 1.0)
+        hi_w = np.clip((luma - 0.64) / 0.30, 0.0, 1.0)
         hi_w = hi_w * hi_w * (3.0 - 2.0 * hi_w)
-        warm_scale = 1.15 if scene_lighting_mode == "golden_afternoon" else 1.0
-        out[..., 0] *= 1.0 + 0.44 * strength * warm_scale * hi_w
-        out[..., 1] *= 1.0 + 0.20 * strength * warm_scale * hi_w
-        out[..., 2] *= 1.0 - 0.20 * strength * warm_scale * hi_w
+        warm_scale = 1.18 if scene_lighting_mode == "golden_afternoon" else 1.0
+        out[..., 0] *= 1.0 + 0.56 * strength * warm_scale * hi_w
+        out[..., 1] *= 1.0 + 0.25 * strength * warm_scale * hi_w
+        out[..., 2] *= 1.0 - 0.24 * strength * warm_scale * hi_w
 
         # 2. Anchor shadow depth (no milky shadow lift; preserve lush meadow hollow contrast)
-        p25 = float(np.percentile(luma, 25))
-        shadow_w = np.clip((p25 - luma) / max(p25, 0.15), 0.0, 1.0)
+        p05 = float(np.percentile(luma, 5))
+        p35 = float(np.percentile(luma, 35))
+        shadow_w = np.clip((p35 - luma) / max(p35 - p05, 0.06), 0.0, 1.0)
         shadow_w = shadow_w * shadow_w
-        anchor_scale = 1.0 - 0.34 * strength * shadow_w
+        anchor_scale = 1.0 - 0.58 * strength * shadow_w
         out = out * anchor_scale[..., None]
 
-        # 3. Gentle gouache midtone/shadow chroma richness (prevents desaturation wash-out)
+        # 3. Rich gouache midtone/shadow chroma vibrance (prevents desaturation wash-out)
         luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
         # Concentrate vibrance in midtone/meadow washes while keeping clouds clean
-        vibrance_w = np.clip(1.0 - sat * 0.55, 0.30, 1.0) * (1.0 - 0.45 * hi_w)
-        chroma_gain = 1.0 + (0.62 * strength * vibrance_w)[..., None]
+        vibrance_w = np.clip(1.0 - sat * 0.42, 0.38, 1.0) * (1.0 - 0.35 * hi_w)
+        chroma_gain = 1.0 + (1.25 * strength * vibrance_w)[..., None]
         out = luma_out + (out - luma_out) * chroma_gain
 
     return out
