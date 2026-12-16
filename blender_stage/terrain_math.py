@@ -381,8 +381,89 @@ def grass_wave_at(x, y, frame_idx, wind_state, lag_sec=None, stiff=None):
         wave_tone = np.clip(crest * env * 0.95, -0.85, 0.95)
         return bend_e, bend_n, wave_tone, np.ones_like(x)
 
-    else:  # "calm" (F5, F6): zero wind, breathing only!
+    else:  # "calm" / "stopped" (F5, F6, static holds): zero wind, breathing only!
         return np.zeros_like(x), np.zeros_like(x), np.zeros_like(x), np.ones_like(x)
+
+
+# Depth-layered kinetic wind-field parameters:
+#   - fg  (foreground tips): leads slightly with crisp secondary whip sensitivity
+#   - mid (midground meadow): reference traveling gust wavefront
+#   - bg  (far meadow/broad): smoothly delayed and damped macro-wave response
+WIND_LAYER_PARAMS = {
+    "fg":  {"lag_offset_sec": -0.055, "gain": 1.14, "whip_gain": 0.16, "tone_gain": 1.05},
+    "mid": {"lag_offset_sec":  0.000, "gain": 1.00, "whip_gain": 0.06, "tone_gain": 1.00},
+    "bg":  {"lag_offset_sec": +0.120, "gain": 0.84, "whip_gain": 0.00, "tone_gain": 0.90},
+}
+
+
+def wind_gust_layer_at(x, y, frame_idx, wind_state, layer="mid", lag_sec=None, stiff=None):
+    """Depth-layered traveling gust wavefront evaluator with overlapping action.
+    Preserves the exact 4-tuple contract (bend_east, bend_north, wave_tone, upright_scale)
+    and guarantees bend_east >= 0.24 in 'gale' (zero westward lean).
+    """
+    cfg = WIND_LAYER_PARAMS.get(layer, WIND_LAYER_PARAMS["mid"])
+    base_lag = 0.0 if lag_sec is None else np.asarray(lag_sec, dtype=np.float64)
+    eff_lag = base_lag + cfg["lag_offset_sec"]
+    be, bn, wt, up = grass_wave_at(x, y, frame_idx, wind_state, lag_sec=eff_lag, stiff=stiff)
+
+    if wind_state in ("gale", "aftermath") and cfg["whip_gain"] > 0.0:
+        # Estimate local gust arrival rate via 1-step backward finite difference (12fps stepped!)
+        dt_step = 1.0 / FPS
+        be_prev, bn_prev, _, _ = grass_wave_at(
+            x, y, frame_idx, wind_state, lag_sec=eff_lag + dt_step, stiff=stiff
+        )
+        dbe = be - be_prev
+        dbn = bn - bn_prev
+        be = be * cfg["gain"] + cfg["whip_gain"] * dbe
+        bn = bn * cfg["gain"] + cfg["whip_gain"] * dbn
+        if wind_state == "gale":
+            be = np.clip(be, 0.24, 1.12)
+        wt = np.clip(wt * cfg["tone_gain"], -1.0, 1.0)
+    elif wind_state in ("gale", "aftermath"):
+        be = be * cfg["gain"]
+        bn = bn * cfg["gain"]
+        if wind_state == "gale":
+            be = np.clip(be, 0.24, 1.08)
+        wt = np.clip(wt * cfg["tone_gain"], -1.0, 1.0)
+
+    return be, bn, wt, up
+
+
+def secondary_follow_through_at(x, y, frame_idx, wind_state, lag_sec=None, stiff=None,
+                                head_lag_sec=0.14, overshoot=0.22):
+    """Overlapping-action secondary follow-through for flower heads lagging stems and supple tips.
+    Evaluates the wind field at a delayed phase (t - head_lag_sec) and adds damped inertial
+    overshoot proportional to the gust deceleration/acceleration, returning:
+      (head_bend_east, head_bend_north, head_nod_z, lag_delta)
+    where head_nod_z <= 0 dips gently during strong gust push-down and rebounds on wake.
+    """
+    x_arr = np.asarray(x, dtype=np.float64)
+    y_arr = np.asarray(y, dtype=np.float64)
+    if wind_state not in ("gale", "aftermath", "sudden_stop"):
+        z0 = np.zeros_like(x_arr)
+        return z0, z0.copy(), z0.copy(), z0.copy()
+
+    base_lag = 0.0 if lag_sec is None else np.asarray(lag_sec, dtype=np.float64)
+    be_stem, bn_stem, _, _ = grass_wave_at(x_arr, y_arr, frame_idx, wind_state, lag_sec=base_lag, stiff=stiff)
+    be_lag, bn_lag, wt_lag, _ = grass_wave_at(
+        x_arr, y_arr, frame_idx, wind_state, lag_sec=base_lag + head_lag_sec, stiff=stiff
+    )
+    be_prev, bn_prev, _, _ = grass_wave_at(
+        x_arr, y_arr, frame_idx, wind_state, lag_sec=base_lag + head_lag_sec + (1.0 / FPS), stiff=stiff
+    )
+
+    # Inertial follow-through: head trails stem and carries subtle damped overshoot past gust peak
+    vel_e = be_lag - be_prev
+    vel_n = bn_lag - bn_prev
+    head_e = be_lag + overshoot * vel_e
+    head_n = bn_lag + overshoot * vel_n
+    if wind_state == "gale":
+        head_e = np.clip(head_e, 0.24, 1.18)
+
+    # Subtle vertical nod: dips slightly when gust compresses head, lifts subtly on elastic rebound
+    nod_z = np.clip(-0.045 * np.maximum(head_e - 0.35, 0.0) - 0.025 * wt_lag, -0.08, 0.03)
+    lag_delta = head_e - be_stem
+    return head_e, head_n, nod_z, lag_delta
 
 
 def get_shot_info(frame_idx: int) -> dict:

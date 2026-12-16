@@ -18,7 +18,7 @@ import subprocess
 import numpy as np
 from PIL import Image
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
 sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
 

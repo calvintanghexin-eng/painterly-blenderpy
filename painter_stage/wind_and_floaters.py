@@ -22,6 +22,14 @@ import numpy as np
 import terrain_math as tm
 
 
+def eval_petal_tumble_scale(tumble_phase: float, tumble_vel: float, elapsed_s: float) -> float:
+    """Deterministic 3D aerodynamic petal tumble foreshortening in [0.40, 0.88].
+    Smoothly breathes minor-axis thickness as the petal flutters without ever collapsing to a thin hair.
+    """
+    c = 0.5 + 0.5 * math.cos(float(tumble_phase) + float(tumble_vel) * max(0.0, float(elapsed_s)))
+    return float(0.40 + 0.48 * c)
+
+
 def _generate_f5_floaters_base():
     """Item 2 & Item 2c (chorus1_revision_03.md):
     Generate F5a (05-05a, Beats 8.0-14.5) ink drops & white petals that:
@@ -56,13 +64,13 @@ def _generate_f5_floaters_base():
     # crisp readable dabs with ZERO 3-6px stardust pinpricks and generous dark-blue sky breathing room!)
     cluster_specs = [
         # (u_x_center, u_y_birth, spread_ux, spread_uy, d_fwd, n_ink, n_pet, v_uy_s, v_ux_s, size_scale)
-        (-0.36, -0.34, 0.07, 0.04, 1.45, 5, 2, 0.195,  0.022, 1.24),  # far-left bold near cluster
-        ( 0.37, -0.34, 0.07, 0.04, 1.55, 5, 1, 0.190, -0.018, 1.22),  # far-right bold near cluster
-        (-0.15, -0.36, 0.06, 0.04, 2.20, 5, 1, 0.185,  0.014, 1.12),  # mid-left rising cluster
-        ( 0.17, -0.36, 0.06, 0.04, 2.35, 5, 1, 0.185, -0.014, 1.10),  # mid-right rising cluster
-        (-0.49, -0.04, 0.05, 0.08, 2.75, 5, 1, 0.155,  0.105, 1.06),  # upper-left wing emerging from left grass!
-        ( 0.50, -0.02, 0.05, 0.08, 2.85, 5, 1, 0.155, -0.100, 1.04),  # upper-right wing emerging from right grass!
-        ( 0.01, -0.38, 0.10, 0.04, 3.25, 4, 1, 0.155,  0.008, 1.02),  # distant deep-sky accent cluster
+        (-0.36, -0.34, 0.07, 0.04, 1.45, 5, 2, 0.215,  0.022, 1.24),  # far-left bold near cluster
+        ( 0.37, -0.34, 0.07, 0.04, 1.55, 5, 1, 0.210, -0.018, 1.22),  # far-right bold near cluster
+        (-0.15, -0.36, 0.06, 0.04, 2.20, 5, 1, 0.205,  0.014, 1.12),  # mid-left rising cluster
+        ( 0.17, -0.36, 0.06, 0.04, 2.35, 5, 1, 0.205, -0.014, 1.10),  # mid-right rising cluster
+        (-0.49, -0.04, 0.05, 0.08, 2.75, 5, 1, 0.175,  0.105, 1.06),  # upper-left wing emerging from left grass!
+        ( 0.50, -0.02, 0.05, 0.08, 2.85, 5, 1, 0.175, -0.100, 1.04),  # upper-right wing emerging from right grass!
+        ( 0.01, -0.38, 0.10, 0.04, 3.25, 4, 1, 0.180,  0.008, 1.02),  # distant deep-sky accent cluster
     ]
 
     raw_g2 = []
@@ -85,20 +93,37 @@ def _generate_f5_floaters_base():
             if kind == "ink":
                 # Keep every dab bold & painterly (zero tiny 3-6px stardust pinpricks!)
                 rad_m = float(rng.uniform(0.025, 0.045)) * ssc * (d_use / 2.2) ** 0.45
+                sway_amp = float(rng.uniform(0.012, 0.028)) * d_use
+                sway_w = float(rng.uniform(1.4, 2.5))
+                buoy_amp = float(rng.uniform(0.008, 0.016)) * d_use
+                buoy_w = float(rng.uniform(1.8, 3.0))
             else:
                 rad_m = float(rng.uniform(0.026, 0.044)) * ssc * (d_use / 2.2) ** 0.45
-            raw_g2.append((kind, p0, vel, rad_m))
+                # Petals have wider, gentler aerodynamic S-curve flutter & buoyancy breathing!
+                sway_amp = float(rng.uniform(0.028, 0.056)) * d_use
+                sway_w = float(rng.uniform(1.6, 2.8))
+                buoy_amp = float(rng.uniform(0.010, 0.022)) * d_use
+                buoy_w = float(rng.uniform(2.0, 3.2))
+            sway_ph = float(rng.uniform(0.0, 2.0 * math.pi))
+            buoy_ph = float(rng.uniform(0.0, 2.0 * math.pi))
+            tumble_ph = float(rng.uniform(0.0, 2.0 * math.pi))
+            tumble_v = float(rng.uniform(2.0, 3.6)) if kind == "petal" else 0.0
+            raw_g2.append((kind, p0, vel, rad_m, sway_amp, sway_w, sway_ph, buoy_amp, buoy_w, buoy_ph, tumble_ph, tumble_v))
 
     # Shuffle deterministically and assign strictly even staggered birth times (at most 1-2 per 12fps step!)
     perm = rng.permutation(len(raw_g2))
     n_g2 = len(raw_g2)
     for rank, idx_r in enumerate(perm):
-        kind, p0, vel, rad_m = raw_g2[int(idx_r)]
-        # Smooth uniform spacing across Beat 6.05 .. 11.75 (~5.7 beats = ~31 12fps steps -> <= 2 drops/step!)
-        t_b = 6.05 + (5.70 * rank) / float(max(n_g2 - 1, 1))
+        kind, p0, vel, rad_m, sway_amp, sway_w, sway_ph, buoy_amp, buoy_w, buoy_ph, tumble_ph, tumble_v = raw_g2[int(idx_r)]
+        # Smooth uniform spacing across Beat 5.15 .. 11.35 (~6.2 beats -> graceful upper-sky rise by Anchor 5 f=460!)
+        t_b = 5.15 + (6.20 * rank) / float(max(n_g2 - 1, 1))
         items.append({
             "id": fid, "group": 2, "kind": kind,
             "p0": p0, "vel": vel, "size_m": rad_m,
+            "sway_amp": sway_amp, "sway_w": sway_w, "sway_ph": sway_ph,
+            "buoy_amp": buoy_amp, "buoy_w": buoy_w, "buoy_ph": buoy_ph,
+            "tumble_phase": tumble_ph, "tumble_vel": tumble_v,
+            "right_vec": right.copy(), "up_vec": up.copy(),
             "brush_id": int(rng.integers(0, 10)),
             "rot0": float(rng.uniform(0.0, 2.0 * math.pi)),
             "rot_vel": float(rng.uniform(-0.7, 0.7)),
@@ -124,6 +149,15 @@ def _generate_f5_floaters_base():
         items.append({
             "id": fid, "group": 3, "kind": kind,
             "p0": p0, "vel": vel, "size_m": sz_m,
+            "sway_amp": (0.032 if kind == "petal" else 0.014) * d_fwd,
+            "sway_w": 2.2 if kind == "petal" else 1.7,
+            "sway_ph": float(rng.uniform(0.0, 2.0 * math.pi)),
+            "buoy_amp": (0.012 if kind == "petal" else 0.008) * d_fwd,
+            "buoy_w": 2.6,
+            "buoy_ph": float(rng.uniform(0.0, 2.0 * math.pi)),
+            "tumble_phase": float(rng.uniform(0.0, 2.0 * math.pi)),
+            "tumble_vel": float(rng.uniform(2.2, 3.6)) if kind == "petal" else 0.0,
+            "right_vec": right.copy(), "up_vec": up.copy(),
             "brush_id": int(rng.integers(0, 10)),
             "rot0": float(rng.uniform(0.0, 2.0 * math.pi)),
             "rot_vel": float(rng.uniform(-1.1, 1.1)),
@@ -205,28 +239,29 @@ def _generate_f6_floaters_base():
             px_ref = cam_pos[0] + dx_c + float(rng.normal(0.0, sx))
             py = cam_pos[1] - d_south + float(rng.normal(0.0, sy))
             d_eff = max(1.55, cam_pos[1] - py)
-            z_grass = float(tm.terrain_height(px_ref, py)) + 0.04
+            # Tuck grass-born origin slightly below meadow crest (-0.04m) so particles sprout cleanly from grass!
+            z_grass = float(tm.terrain_height(px_ref, py)) - 0.04
             alpha_0 = math.atan2(z_grass - cam_pos[2], d_eff)
 
-            # 3-tier organic 4.5x speed spread per individual drop ("应该稍微乱一点", zero uniform elevator!)
+            # 3-tier organic speed spread per individual drop (zero uniform elevator, strictly <= 3.0x diam/frame!)
             if kind == "petal":
-                v_net = float(rng.uniform(0.030, 0.072))
+                v_net = float(rng.uniform(0.028, 0.064))
             else:
                 tier = float(rng.random())
                 if tier < 0.36:
-                    v_net = float(rng.uniform(0.022, 0.044))   # slow dreamy hovering lingerers (~28-55 px/s)
+                    v_net = float(rng.uniform(0.022, 0.042))   # slow dreamy hovering lingerers (~28-52 px/s)
                 elif tier < 0.78:
-                    v_net = float(rng.uniform(0.048, 0.082))   # gentle buoyant mid-speed drifters (~60-100 px/s)
+                    v_net = float(rng.uniform(0.046, 0.074))   # gentle buoyant mid-speed drifters (~58-92 px/s)
                 else:
-                    v_net = float(rng.uniform(0.088, 0.125))   # brisker playful rising drops (~110-155 px/s)
+                    v_net = float(rng.uniform(0.078, 0.098))   # brisker playful rising drops (strictly <= 3x diam!)
 
             k_rad = cam_rate + v_net
-            # Subtle capped breeze swell (max ~+10-14% over full shot — ZERO late rocket explosion!)
-            swell_k = float(rng.uniform(0.0014, 0.0034))
+            # Subtle capped breeze swell (max ~+8-12% over full shot — ZERO late rocket explosion!)
+            swell_k = float(rng.uniform(0.0010, 0.0024))
             # Non-linear vertical buoyancy pulse (hesitate & gently lift, guaranteed strictly upward!)
-            w_el = float(rng.uniform(1.15, 2.55))
+            w_el = float(rng.uniform(1.15, 2.35))
             ph_el = float(rng.uniform(0.0, 2.0 * math.pi))
-            amp_el = float(rng.uniform(0.32, 0.56)) * v_net / w_el
+            amp_el = float(rng.uniform(0.28, 0.48)) * v_net / w_el
 
             # Poetic organic lateral S-curve wind sway + gentle diagonal cross-drift (organic upward weave, never sideways!)
             d_sc = d_eff / 3.0
@@ -248,6 +283,7 @@ def _generate_f6_floaters_base():
 
             rad_m = float(rng.uniform(r_min, r_max))
             bi = int(clean_ink_brushes[int(rng.integers(0, len(clean_ink_brushes)))]) if kind == "ink" else int(rng.integers(0, 10))
+            rng_tb = np.random.default_rng(77000 + fid)
             items.append({
                 "id": fid, "group": 6, "kind": kind,
                 "px_ref": float(px_ref), "py": float(py), "d_eff": float(d_eff),
@@ -267,6 +303,8 @@ def _generate_f6_floaters_base():
                 "brush_id": bi,
                 "rot0": float(rng.uniform(0.0, 2.0 * math.pi)),
                 "rot_vel": float(rng.uniform(-1.1, 1.1)) if kind == "petal" else float(rng.uniform(-0.45, 0.45)),
+                "tumble_phase": float(rng_tb.uniform(0.0, 2.0 * math.pi)),
+                "tumble_vel": float(rng_tb.uniform(1.8, 3.2)) if kind == "petal" else 0.0,
             })
             fid += 1
 
@@ -378,6 +416,7 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
             "size_m": 0.017,
             "brush_id": 2,
             "rot_rad": 0.35 + 0.14 * b,
+            "tumble_scale": eval_petal_tumble_scale(0.6, 1.2, b * t24.BEAT_SEC),
             "is_macro": False,
             "behind_grass": False,
         }]
@@ -426,13 +465,14 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
                     "id": fid5, "kind": k5,
                     "pos_curr": p_c, "pos_prev": p_p,
                     "size_m": sz, "brush_id": bi, "rot_rad": (0.45 * bi + 0.3 * dt5d),
+                    "tumble_scale": eval_petal_tumble_scale(0.9 * bi, 2.2, max(0.0, dt5d)) if k5 == "petal" else 1.0,
                     "is_macro": False, "behind_grass": True,
                 })
             return out5d
 
-        # Strictly use 12fps content beat for F5a so particles update cleanly on 2s (LOCKED r04f — DO NOT ALTER!)
+        # Strictly use 12fps content beat for F5a so particles update cleanly on 2s
         b_12 = ((int(info["content_f12"]) - 177) / 12.0) / t24.BEAT_SEC
-        if b_12 < 6.00:
+        if b_12 < 5.10:
             return []
 
         if _F5_CACHE is None:
@@ -450,19 +490,42 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
                 return elap * (0.30 + 0.35 * u)
             return grow_sec * 0.65 + (elap - grow_sec)
 
+        def _f5_eval_pos(item, elap):
+            if elap <= 0.0:
+                return item["p0"].copy()
+            disp_t = _f5_disp_t(elap)
+            base_p = item["p0"] + item["vel"] * disp_t
+            # Gentle curved aerodynamic S-curve flutter & buoyancy breathing (ramps in smoothly after birth!)
+            ramp = float(np.clip(elap / (2.0 * grow_sec), 0.0, 1.0))
+            sway_s = item["sway_amp"] * ramp * (
+                math.sin(item["sway_w"] * elap + item["sway_ph"]) - math.sin(item["sway_ph"])
+            )
+            # Keep buoyancy amplitude small enough that vertical velocity stays strictly upward!
+            buoy_s = item["buoy_amp"] * ramp * (
+                math.sin(item["buoy_w"] * elap + item["buoy_ph"]) - math.sin(item["buoy_ph"])
+            ) * 0.35
+            return base_p + item["right_vec"] * sway_s + item["up_vec"] * buoy_s
+
         for it in _F5_CACHE:
             elapsed_s = (b_12 - it["t_start_beat"]) * t24.BEAT_SEC
             if elapsed_s < 0.0:
                 continue
             g_scale = 0.24 + 0.76 * float(np.clip(elapsed_s / grow_sec, 0.0, 1.0))
-            p_curr = it["p0"] + it["vel"] * _f5_disp_t(elapsed_s)
-            p_prev = it["p0"] + it["vel"] * _f5_disp_t(max(0.0, elapsed_s - dt))
+            p_curr = _f5_eval_pos(it, elapsed_s)
+            p_prev = _f5_eval_pos(it, max(0.0, elapsed_s - dt))
+            # Subtle aerodynamic flutter tilt coupled to lateral sway velocity for petals
+            sway_tilt = 0.24 * math.cos(it["sway_w"] * elapsed_s + it["sway_ph"]) if it["kind"] == "petal" else 0.0
+            tumble_s = (
+                eval_petal_tumble_scale(it.get("tumble_phase", 0.0), it.get("tumble_vel", 2.4), elapsed_s)
+                if it["kind"] == "petal" else 1.0
+            )
             out.append({
                 "id": it["id"], "kind": it["kind"],
                 "pos_curr": p_curr, "pos_prev": p_prev,
                 "size_m": it["size_m"] * g_scale,
                 "brush_id": it["brush_id"],
-                "rot_rad": it["rot0"] + it["rot_vel"] * elapsed_s,
+                "rot_rad": it["rot0"] + it["rot_vel"] * elapsed_s + sway_tilt,
+                "tumble_scale": tumble_s,
                 "is_macro": False,
                 "behind_grass": bool(it.get("behind_grass", False)),
             })
@@ -555,16 +618,26 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
             pos_prev = cam_p + M_prev @ (p_prev_w - cam_p)
 
             g_scale = 0.22 + 0.78 * float(np.clip(age_step / grow_sec, 0.0, 1.0))
+            # Subtle perspective compensation at extreme high elevation (> 64 deg) so far rising drops
+            # stay readable and strictly satisfy Section 2A (disp / diam <= 3.0) as they exit top edge!
+            el_deg_now = math.degrees(alpha_step)
+            el_comp = 1.0 + 0.55 * max(0.0, (el_deg_now - 64.0) / 18.0)
             spd_norm = float(np.clip((d_rel / dt_8fps) / 0.115, 0.16, 1.25))
+            tumble_s = (
+                eval_petal_tumble_scale(it.get("tumble_phase", 0.0), it.get("tumble_vel", 2.2), age_step)
+                if it["kind"] == "petal" else 1.0
+            )
             out.append({
                 "id": it["id"], "kind": it["kind"],
                 "pos_curr": pos_curr,
                 "pos_prev": pos_prev,
-                "size_m": it["size_m"] * g_scale,
+                "size_m": it["size_m"] * g_scale * el_comp,
                 "brush_id": it["brush_id"],
                 "rot_rad": it["rot0"] + float(it.get("rot_vel", 0.0)) * age_step,
+                "tumble_scale": tumble_s,
                 "is_macro": False,
                 "behind_grass": False,
+                "born_in_grass": True,
                 "vel_boost": vel_boost * spd_norm,
             })
         return out

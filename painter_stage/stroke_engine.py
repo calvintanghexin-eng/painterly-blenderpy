@@ -10,7 +10,7 @@ import time
 import numpy as np
 from PIL import Image, ImageFilter
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
 sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
 
@@ -78,6 +78,14 @@ DEFAULT_PARAMS = {
 # Precomputed subtle woven paper texture (tileable/screen-sized)
 _PAPER_CACHE = {}
 _MOTION_PROFILE_CACHE = {}
+
+
+def reciprocating_boil_state(step_idx: int) -> int:
+    """True 3-state reciprocating micro-boil cycle: 0 -> 1 -> 2 -> 1 -> 0 -> ...
+    Eliminates the sawtooth 2 -> 0 snap on static and frozen holds while staying
+    strictly anchored to world/object space (docs/self_review_protocol.md Section 2.1).
+    """
+    return (0, 1, 2, 1)[int(step_idx) % 4]
 
 
 def get_paper_texture(H, W, state=0):
@@ -2058,7 +2066,7 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
         xs, ys = pos[m0_broad, 0], pos[m0_broad, 1]
         hh = h[m0_broad]
         dx_b, dy_b = dxy[m0_broad, 0].copy(), dxy[m0_broad, 1].copy()
-        _, _, bw, _ = tm.grass_wave_at(xs, ys, frame_idx, wind_state)
+        _, _, bw, _ = tm.wind_gust_layer_at(xs, ys, frame_idx, wind_state, layer="bg")
         is_l3 = (lod_arr[m0_broad] == 3)
         if np.any(is_l3):
             if wind_state in ("gale", "aftermath"):
@@ -2103,7 +2111,18 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
 
         bb = bend[m0]
         is_med = (lod_arr[m0] == 1)
-        be, bn, bw, up_sc = tm.grass_wave_at(xs, ys, frame_idx, wind_state, lag_sec=w_lag[m0], stiff=w_stiff[m0])
+        # Depth-layered kinetic wind-field: near fine grass tips (lod=0) lead with whip sensitivity,
+        # midground meadow tufts (lod=1) carry primary wave with subtle overlapping-action lag!
+        be_fg, bn_fg, bw_fg, up_fg = tm.wind_gust_layer_at(
+            xs, ys, frame_idx, wind_state, layer="fg", lag_sec=w_lag[m0], stiff=w_stiff[m0]
+        )
+        be_md, bn_md, bw_md, up_md = tm.wind_gust_layer_at(
+            xs, ys, frame_idx, wind_state, layer="mid", lag_sec=w_lag[m0], stiff=w_stiff[m0]
+        )
+        be = np.where(is_med, be_md, be_fg)
+        bn = np.where(is_med, bn_md, bn_fg)
+        bw = np.where(is_med, bw_md, bw_fg)
+        up_sc = np.where(is_med, up_md, up_fg)
 
         fan_x = dxy[m0, 0] * 0.20 * hh
         fan_y = dxy[m0, 1] * 0.20 * hh
@@ -2176,12 +2195,16 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
         _, _, bw_f, _ = tm.grass_wave_at(pos[m2, 0], pos[m2, 1], frame_idx, wind_state)
         bright_wave[m2] = bw_f.astype(np.float32)
 
-    # 4. Wildflowers (type=3): sway gently with grass wind!
+    # 4. Wildflowers (type=3): flower heads lag stems with organic follow-through & gentle vertical nod!
     m3 = (typ == 3)
     if np.any(m3):
-        be, bn, _, _ = tm.grass_wave_at(pos[m3, 0], pos[m3, 1], frame_idx, wind_state, lag_sec=w_lag[m3], stiff=w_stiff[m3])
-        p_root[m3, 0] = pos[m3, 0] + be * 0.36
-        p_root[m3, 1] = pos[m3, 1] + bn * 0.36
+        he, hn, nod_z, _ = tm.secondary_follow_through_at(
+            pos[m3, 0], pos[m3, 1], frame_idx, wind_state,
+            lag_sec=w_lag[m3], stiff=w_stiff[m3], head_lag_sec=0.14, overshoot=0.22,
+        )
+        p_root[m3, 0] = pos[m3, 0] + he * 0.36
+        p_root[m3, 1] = pos[m3, 1] + hn * 0.36
+        p_root[m3, 2] = pos[m3, 2] + nod_z
         p_tip[m3] = p_root[m3] + np.array([0.0, 0.0, 0.05])
 
     # 5. Lone tree trunk (type=4): vertical brush strokes
@@ -2544,9 +2567,10 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
         is_old_ring_4b = ((typ == 0) & (anchors["aux"] > 2.25) & (anchors["aux"] < 2.75)) | clip_up
         vis = vis & (~is_old_ring_4b)
 
-    # Breathing state strictly locked to 12fps twos content cycle!
-    b_state = (int(info.get("content_f12", frame_idx)) // 2) % 3
-    b_pos_px = (params["breath_pos_frac"] * H) if params["enable_breathing"] else 0.0
+    # Breathing state strictly locked to 12fps twos content cycle with true 3-state reciprocating ping-pong (0->1->2->1->0)
+    # and subtle +-1px world/object-anchored displacement cap!
+    b_state = reciprocating_boil_state(int(info.get("content_f12", frame_idx)) // 2)
+    b_pos_px = min(params["breath_pos_frac"] * H, 1.25 * (float(H) / 720.0)) if params["enable_breathing"] else 0.0
     b_ang_rad = math.radians(params["breath_angle_deg"]) if params["enable_breathing"] else 0.0
 
     vis_idx = np.where(vis)[0]
@@ -3696,8 +3720,8 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     ux_b, uy_b = -dvx / (vel_px + 1e-5), -dvy / (vel_px + 1e-5)
                     ang_s = math.atan2(uy_b, ux_b)
                     v_boost_s = float(fl.get("vel_boost", 1.0))
-                    rx_s = float(np.clip(rad_px * (0.42 + 0.64 * v_boost_s) + vel_px * 0.05, rad_px * 0.44, rad_px * 1.24))
-                    ry_s = rad_px * 0.60
+                    rx_s = float(np.clip(rad_px * (0.42 + 0.64 * v_boost_s) + vel_px * 0.05, rad_px * 0.44, min(rad_px * 1.24, rad_px * p_max_diam * 0.62)))
+                    ry_s = rad_px * 0.64
                     cx_s = fx + 0.66 * rx_s * ux_b
                     cy_s = fy + 0.66 * rx_s * uy_b
                     tail_col = (0.82 * c_b + 0.18 * c_r).astype(np.float32)
@@ -3707,12 +3731,13 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                                broad_drag[bi], tail_col,
                                edge_tex=None, col_edge=None, alpha_scale=alp_t,
                                val_tex=bd_v, val_strength=0.26)
-                    # 2) Leading irregular organic watercolor ink blotch (matching 05-05a / static_05 hand-dabbed DNA!)
+                    # 2) Leading irregular organic watercolor ink blotch with subtle velocity-aligned elongation
                     i_rng = np.random.default_rng(fid_h * 19 + 3)
-                    asp_i = float(i_rng.uniform(0.90, 1.12))
+                    asp_vel = float(np.clip(1.05 + 0.012 * vel_px / max(s, 1e-4), 1.05, 1.18))
+                    ang_head = math.atan2(dvy, dvx) + float(i_rng.uniform(-0.24, 0.24))
                     v_t = ink_vars[bi] if ink_vars is not None else None
                     alp_d = 0.96 if rad_px >= 12.0 * s else 0.91
-                    draw_stamp(canvas, fx, fy, rad_px * asp_i, rad_px / asp_i, fl["rot_rad"],
+                    draw_stamp(canvas, fx, fy, rad_px * asp_vel, rad_px / math.sqrt(asp_vel), ang_head,
                                brushes["ink_alpha"][bi], c_b,
                                edge_tex=brushes["ink_edge"][bi], col_edge=c_r, alpha_scale=alp_d,
                                val_tex=v_t, val_strength=0.34)
@@ -3722,7 +3747,26 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     else:
                         rad_use = rad_px
                     rx_d, ry_d, ang_d = rad_use, rad_use, fl["rot_rad"]
-                    if not is_mac and shot != "F6" and cam_spd_w > 0.015 and params["enable_motion_stretch"]:
+                    if shot == "F5" and not is_mac and vel_px > 0.35 * s:
+                        # Subtle matte-cobalt velocity-aligned painterly drag + organic elongation (ZERO glow/hair-thin tail!)
+                        ux_b, uy_b = -dvx / (vel_px + 1e-5), -dvy / (vel_px + 1e-5)
+                        ang_s = math.atan2(uy_b, ux_b)
+                        rx_s = float(np.clip(rad_use * (0.48 + 0.045 * vel_px / max(s, 1e-4)), rad_use * 0.48, rad_use * 1.06))
+                        ry_s = rad_use * 0.68
+                        cx_s = fx + 0.56 * rx_s * ux_b
+                        cy_s = fy + 0.56 * rx_s * uy_b
+                        tail_col = (0.80 * c_b + 0.20 * c_r).astype(np.float32)
+                        bd_v = broad_drag_vals[bi] if broad_drag_vals is not None else None
+                        draw_stamp(canvas, cx_s, cy_s, rx_s, ry_s, ang_s,
+                                   broad_drag[bi], tail_col,
+                                   edge_tex=None, col_edge=None, alpha_scale=0.44,
+                                   val_tex=bd_v, val_strength=0.24)
+                        i_rng = np.random.default_rng(fid_h * 23 + 5)
+                        asp_vel = float(np.clip(1.07 + 0.014 * vel_px / max(s, 1e-4), 1.07, 1.22))
+                        rx_d = rad_use * asp_vel
+                        ry_d = rad_use / math.sqrt(asp_vel)
+                        ang_d = math.atan2(dvy, dvx) + float(i_rng.uniform(-0.26, 0.26))
+                    elif not is_mac and shot != "F6" and cam_spd_w > 0.015 and params["enable_motion_stretch"]:
                         cu, cv, cloc = eval_camera_field_at(fx, fy, m_prof, W, H, is_sky=False)
                         if cloc > 2.0 * s:
                             extra = min(max_tail_px * 0.45, rad_use * max_obj_frac * 0.65, cloc * 0.12)
@@ -3806,16 +3850,19 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     continue
 
                 v_t = pet_vars[bi] if pet_vars is not None else None
-                # Round S4d/S9: Organic near-to-far size & slenderness variety per petal (ZERO trails on flowers!)
+                # Round S4d/S9 + 3D aerodynamic tumble foreshortening (never collapses to a thin hair!)
                 p_rng = np.random.default_rng(fid_h * 31 + 7)
-                p_len_mul = float(p_rng.uniform(1.18, 2.05))
-                p_wid_mul = float(p_rng.uniform(0.62, 0.96))
-                p_sz_jit = float(p_rng.uniform(0.76, 1.38)) if (shot in ("F5", "F6") and not is_mac) else 1.0
+                p_len_mul = float(p_rng.uniform(1.18, 1.85))
+                p_sz_jit = float(p_rng.uniform(0.78, 1.34)) if (shot in ("F5", "F6") and not is_mac) else 1.0
+                tumble_s = float(np.clip(fl.get("tumble_scale", 0.68), 0.40, 0.88))
                 rx_p = rad_px * p_len_mul * p_sz_jit
-                ry_p = rad_px * p_wid_mul * p_sz_jit
+                ry_p = rx_p * tumble_s
                 ang_p = fl["rot_rad"]
+                # Subtle aerodynamic tilt shading (edge-on picks up slight cool sky bounce)
+                t_lit = float(np.clip((tumble_s - 0.40) / 0.48, 0.0, 1.0))
+                pet_col_t = (pet_col * (0.90 + 0.10 * t_lit) + pet_shad * (0.10 * (1.0 - t_lit))).astype(np.float32)
                 draw_stamp(canvas, fx, fy, rx_p, ry_p, ang_p,
-                           brushes["petal"][bi], pet_col,
+                           brushes["petal"][bi], pet_col_t,
                            edge_tex=None, col_edge=pet_shad, alpha_scale=0.98,
                            val_tex=v_t, val_strength=(0.24 if is_mac else 0.08))
 

@@ -220,7 +220,12 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
         ("near_stem", 48, 3, 0.0175, 0.00140, 1.06, c_deep, c_rim, 1.08, 0.03, 0.09),
     ]
 
+    # Depth-layered traveling gust phase lag: near_stem (l_idx=2) leads -> mid_tufts (1) -> far_tips (0)
+    layer_wind_lags = (0.18, 0.09, 0.00)
+
     for l_idx, (lname, n_clumps, n_sub, hw_r_f, hw_t_f, reach_m, c_body, c_rim, flex, sag_lo, sag_hi) in enumerate(layer_specs):
+        t_layer = t_phys - layer_wind_lags[l_idx]
+        t_tip_lag = t_layer - 0.08  # subtle tip-vs-stem follow-through lag for supple organic whip
         for ci in range(n_clumps):
             u_c = (ci + float(rng.uniform(0.12, 0.88))) / float(n_clumps)
             th_base = th_start + th_span * u_c
@@ -240,10 +245,17 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
             tip_rad_mul = reach_m * clump_burst * float(rng.uniform(0.86, 1.14))
 
             x_wind = cos_t * 1.35 + sin_t * 0.35
-            gust_1 = math.sin(3.40 * t_phys - 2.40 * x_wind + 0.17 * ci)
-            gust_2 = math.sin(5.51 * t_phys - 3.85 * x_wind + 1.23 + 0.09 * ci)
-            gust_3 = math.cos(2.09 * t_phys - 1.30 * x_wind - 0.65)
+            gust_1 = math.sin(3.40 * t_layer - 2.40 * x_wind + 0.17 * ci)
+            gust_2 = math.sin(5.51 * t_layer - 3.85 * x_wind + 1.23 + 0.09 * ci)
+            gust_3 = math.cos(2.09 * t_layer - 1.30 * x_wind - 0.65)
             gust_val = (0.30 + 0.52 * gust_1 + 0.28 * gust_2 + 0.20 * gust_3) * wind_amp * flex
+            # Tip follow-through gust evaluated 1 step behind stalk so blade curvature trails organically!
+            gust_tip_lag = (
+                0.30
+                + 0.52 * math.sin(3.40 * t_tip_lag - 2.40 * x_wind + 0.17 * ci)
+                + 0.28 * math.sin(5.51 * t_tip_lag - 3.85 * x_wind + 1.23 + 0.09 * ci)
+                + 0.20 * math.cos(2.09 * t_tip_lag - 1.30 * x_wind - 0.65)
+            ) * wind_amp * flex
 
             # Gentle natural outward/windward curve per tuft
             clump_curve_sgn = 1.0 if ((ci % 3) != 0) else -1.0
@@ -280,7 +292,7 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
                 tx_base = ocx + math.cos(th_b) * (op_rx * tip_rad_mul * len_jit) - math.sin(th_b) * tang_off
                 ty_base = ocy + math.sin(th_b) * (op_ry * tip_rad_mul * len_jit) + math.cos(th_b) * tang_off
 
-                b_gust = gust_val + 0.20 * math.sin(4.73 * t_phys - 2.40 * x_wind + 0.38 * bi + 0.21 * ci) * wind_amp * flex
+                b_gust = gust_val + 0.20 * math.sin(4.73 * t_layer - 2.40 * x_wind + 0.38 * bi + 0.21 * ci) * wind_amp * flex
                 sway_ang = b_gust * 0.075
                 # Slight lateral root spread along border so neighboring bases pack solid (ZERO bottom sky triangles!)
                 r_off = (bi - 0.5 * (n_sub - 1)) * hw_r_f * W * 0.85
@@ -295,7 +307,9 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
                 x1, y1 = rot_pt(tx_p, ty_p)
 
                 L_b = math.hypot(x1 - x0, y1 - y0)
-                sag = (clump_curve_sgn * float(rng.uniform(sag_lo, sag_hi)) + 0.040 * b_gust) * L_b
+                # Blend lagged tip gust into blade curvature so supple tips trail stalks organically
+                sag_gust = 0.60 * b_gust + 0.40 * gust_tip_lag
+                sag = (clump_curve_sgn * float(rng.uniform(sag_lo, sag_hi)) + 0.042 * sag_gust) * L_b
 
                 # Mix broad meadow stems + finer splintered outer tips inside each tuft!
                 w_var = float(rng.uniform(0.55, 1.18)) if bi > 0 else float(rng.uniform(0.88, 1.25))
@@ -536,16 +550,16 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         patch_h[:] = patch_h * (1.0 - crown_a[..., None]) + crown_buf * crown_a[..., None]
 
     # 3) Delicate light warm-cream silk ribbon tails emerging cleanly from right side of hatband,
-    #    LIFTING ONCE and SETTLING smoothly in the residual breeze!
-    t_hold = float(np.clip((local_beat - 2.25) / 1.40, 0.0, 1.0))
-    flutter = math.sin(math.pi * t_hold) ** 1.45
+    #    LIFTING ONCE and SETTLING smoothly in the residual breeze with overlapping-action lag!
     rib_x0 = hx + rx_c * 0.88
     rib_y0 = hy_c_base + ry_c * 0.08
-    for r_i, (len_m, ang_base, lift_m) in enumerate([(1.48, 0.06, -0.34), (1.16, 0.28, -0.22)]):
+    for r_i, (len_m, ang_base, lift_m, phase_lag) in enumerate([(1.48, 0.06, -0.34, 0.00), (1.16, 0.28, -0.22, 0.10)]):
+        t_hold = float(np.clip((local_beat - 2.25 - phase_lag) / 1.40, 0.0, 1.0))
+        flutter = math.sin(math.pi * t_hold) ** 1.45
         ang = ang_base + lift_m * flutter
         rx1 = rib_x0 + math.cos(ang) * r_brim_px * len_m
         ry1 = rib_y0 + math.sin(ang) * r_brim_px * len_m
-        sag_r = r_brim_px * (0.075 + 0.105 * flutter) * (-1.0 if r_i == 0 else 1.0)
+        sag_r = r_brim_px * (0.075 + 0.115 * flutter) * (-1.0 if r_i == 0 else 1.0)
         # Soft cast ribbon shadow on grass
         draw_curved_stroke_fn(canvas, rib_x0 + 4.0 * s, rib_y0 + 7.0 * s, rx1 + 4.0 * s, ry1 + 9.0 * s + 18.0 * s * flutter,
                               sag_r * 0.55, r_brim_px * 0.032, flat_b[r_i], sh_col, None, 0.28 + 0.12 * flutter)
