@@ -420,8 +420,10 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
                 (890111, "petal", +0.22, +0.14, 2.45, 0.042, 7),
             ]
             for fid5, k5, ux, uy, d_fwd, sz, bi in specs5d:
-                p_c = pose["pos"] + f0 * d_fwd + r0 * (ux * d_fwd) + u0 * ((uy + 0.14 * dt5d) * d_fwd)
-                p_p = pose["pos"] + f0 * d_fwd + r0 * (ux * d_fwd) + u0 * ((uy + 0.14 * (dt5d - 1.0 / 12.0)) * d_fwd)
+                sway_c = 0.014 * math.sin(2.4 * dt5d + 0.9 * bi)
+                sway_p = 0.014 * math.sin(2.4 * (dt5d - 1.0 / 12.0) + 0.9 * bi)
+                p_c = pose["pos"] + f0 * d_fwd + r0 * ((ux + sway_c) * d_fwd) + u0 * ((uy + 0.14 * dt5d) * d_fwd)
+                p_p = pose["pos"] + f0 * d_fwd + r0 * ((ux + sway_p) * d_fwd) + u0 * ((uy + 0.14 * (dt5d - 1.0 / 12.0)) * d_fwd)
                 out5d.append({
                     "id": fid5, "kind": k5,
                     "pos_curr": p_c, "pos_prev": p_p,
@@ -430,7 +432,7 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
                 })
             return out5d
 
-        # Strictly use 12fps content beat for F5a so particles update cleanly on 2s (LOCKED r04f — DO NOT ALTER!)
+        # Strictly use 12fps content beat for F5a so particles update cleanly on 2s
         b_12 = ((int(info["content_f12"]) - 177) / 12.0) / t24.BEAT_SEC
         if b_12 < 6.00:
             return []
@@ -441,6 +443,7 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
         out = []
         dt = 1.0 / 12.0
         grow_sec = 3.0 * dt  # 3 content steps (6f @ 24fps): smooth tiny->full birth growth!
+        right_vec = np.array([1.0, 0.0, 0.0], dtype=np.float64)
 
         def _f5_disp_t(elap):
             if elap <= 0.0:
@@ -450,13 +453,22 @@ def get_floaters_for_info_24(info: dict, cut_overrides=None):
                 return elap * (0.30 + 0.35 * u)
             return grow_sec * 0.65 + (elap - grow_sec)
 
+        def _f5_wind_sway(it_d, elap):
+            """Round 8: Subtle organic lateral S-curve wind-sweep drift (preserves monotonic upward rise!)."""
+            if elap <= 0.0:
+                return 0.0
+            ph = float(it_d["rot0"]) + 0.37 * float(it_d["id"] % 17)
+            amp = (0.042 if it_d["kind"] == "petal" else 0.024) * min(1.0, elap / max(grow_sec, 1e-4))
+            return amp * (math.sin(1.45 * elap + ph) - math.sin(ph))
+
         for it in _F5_CACHE:
             elapsed_s = (b_12 - it["t_start_beat"]) * t24.BEAT_SEC
             if elapsed_s < 0.0:
                 continue
             g_scale = 0.24 + 0.76 * float(np.clip(elapsed_s / grow_sec, 0.0, 1.0))
-            p_curr = it["p0"] + it["vel"] * _f5_disp_t(elapsed_s)
-            p_prev = it["p0"] + it["vel"] * _f5_disp_t(max(0.0, elapsed_s - dt))
+            el_prev = max(0.0, elapsed_s - dt)
+            p_curr = it["p0"] + it["vel"] * _f5_disp_t(elapsed_s) + right_vec * _f5_wind_sway(it, elapsed_s)
+            p_prev = it["p0"] + it["vel"] * _f5_disp_t(el_prev) + right_vec * _f5_wind_sway(it, el_prev)
             out.append({
                 "id": it["id"], "kind": it["kind"],
                 "pos_curr": p_curr, "pos_prev": p_prev,

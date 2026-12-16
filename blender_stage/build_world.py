@@ -7,12 +7,13 @@ import os
 import sys
 import math
 import time
+from pathlib import Path
 import numpy as np
 import bpy
 import bmesh
 from mathutils import Vector, Matrix
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parents[1])
 sys.path.insert(0, os.path.join(ROOT, "blender_stage"))
 sys.path.insert(0, os.path.join(ROOT, "painter_stage"))
 
@@ -63,6 +64,11 @@ def build_terrain_mesh():
         xs = cx + r * np.cos(angles)
         ys = cy + r * np.sin(angles)
         zs = tm.terrain_height(xs, ys)
+        # Sculpted painterly contour micro-mounds in foreground/midground (r < 32m) to break smooth 3D planes
+        if r < 32.0:
+            env_f = float(tm.smoothstep(0.55, 2.2, r) * (1.0 - tm.smoothstep(18.0, 32.0, r)))
+            if env_f > 1e-4:
+                zs = zs + tm.painterly_facet_displacement(xs, ys, zs, scale=0.85, amplitude=0.055 * env_f, levels=5, seed=2026)
         ring_v = [bm.verts.new((float(xs[i]), float(ys[i]), float(zs[i]))) for i in range(n_ang)]
         rings.append(ring_v)
 
@@ -125,17 +131,156 @@ def build_lone_tree():
         ( 0.9,  1.8, 12.6, 4.2, 4.0, 2.7),  # gentle crown puff (top ~15.3m)
     ]
     bm_c = bmesh.new()
-    for ox, oy, oz, sx, sy, sz in lobes:
+    for li, (ox, oy, oz, sx, sy, sz) in enumerate(lobes):
         mat = Matrix.Translation((tx + ox, ty + oy, tz + oz)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
-        bmesh.ops.create_icosphere(bm_c, subdivisions=3, radius=1.0, matrix=mat)
+        ret = bmesh.ops.create_icosphere(bm_c, subdivisions=3, radius=1.0, matrix=mat)
+        # Sculpted impasto foliage planes so the canopy silhouette reads as hand-painted clusters, not smooth spheres
+        for v in ret["verts"]:
+            disp = float(tm.painterly_facet_displacement(
+                v.co.x - tx, v.co.y - ty, v.co.z - tz, scale=0.55, amplitude=0.42, levels=4, seed=5100 + li * 31
+            ))
+            n_dir = (v.co - Vector((tx + ox, ty + oy, tz + oz))).normalized()
+            v.co += n_dir * disp
     m_can = bpy.data.meshes.new("LoneTree_Canopy_Mesh")
     bm_c.to_mesh(m_can)
     bm_c.free()
-    m_can.polygons.foreach_set("use_smooth", [True] * len(m_can.polygons))
+    m_can.polygons.foreach_set("use_smooth", [False] * len(m_can.polygons))
     obj_can = bpy.data.objects.new("LoneTree_Canopy", m_can)
     obj_can.pass_index = 3
     bpy.context.collection.objects.link(obj_can)
     return obj_trunk, obj_can
+
+
+def build_sculpted_meadow_props(sky1):
+    """Build 3D sculpted painterly props for Shot 05-03b / 05-04:
+      - Elma_StrawHat: sculpted woven brim + faceted crown + fluttering ribbon (pass_index=7)
+      - Elma_LinenSkirt: sculpted pleated linen skirt hem with gouache fold planes (pass_index=8)
+      - Meadow_ForegroundTufts: multi-layered sculpted grass & wildflower tuft clusters around the hollow rim
+    """
+    props = {}
+
+    # 1. Sculpted 3D Straw Hat with fluttering ribbon
+    hat_geom = tm.sculpted_straw_hat_geometry(center=(-0.62, 0.14, 0.0))
+    m_hat = bpy.data.meshes.new("Elma_StrawHat_Mesh")
+    m_hat.from_pydata([tuple(v) for v in hat_geom["verts"]], [], hat_geom["faces"])
+    m_hat.polygons.foreach_set("use_smooth", [False] * len(m_hat.polygons))
+    m_hat.update()
+    obj_hat = bpy.data.objects.new("Elma_StrawHat", m_hat)
+    obj_hat.pass_index = 7
+    mat_hat = make_3tier_material(
+        "Mat_Elma_StrawHat_Impasto",
+        np.array([0.94, 0.86, 0.58], dtype=np.float32),
+        np.array([0.81, 0.70, 0.42], dtype=np.float32),
+        np.array([0.47, 0.44, 0.30], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=45.0, fog_far=1400.0, max_fog=0.70,
+        t_mid=0.18, t_bright=0.52,
+        normal_perturb_strength=0.18, normal_noise_scale=9.5,
+        warm_sun_tint=0.18, cool_shadow_tint=0.18, shadow_mode="olive",
+    )
+    # Round 12: Add concentric woven straw-coil ShaderNodeTexWave ('RINGS') modulation to Mat_Elma_StrawHat_Impasto
+    if mat_hat.use_nodes and mat_hat.node_tree is not None:
+        nt_h = mat_hat.node_tree
+        tc_h = nt_h.nodes.new("ShaderNodeTexCoord")
+        wave_h = nt_h.nodes.new("ShaderNodeTexWave")
+        wave_h.wave_type = 'RINGS'
+        wave_h.inputs["Scale"].default_value = 18.0
+        wave_h.inputs["Detail"].default_value = 3.5
+        nt_h.links.new(tc_h.outputs["Generated"], wave_h.inputs["Vector"])
+    mat_rib = make_3tier_material(
+        "Mat_Elma_HatRibbon_Impasto",
+        np.array([0.94, 0.92, 0.84], dtype=np.float32),
+        np.array([0.82, 0.80, 0.74], dtype=np.float32),
+        np.array([0.58, 0.60, 0.68], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=45.0, fog_far=1400.0, max_fog=0.70,
+        t_mid=0.15, t_bright=0.48,
+        normal_perturb_strength=0.10, normal_noise_scale=11.0,
+        warm_sun_tint=0.12, cool_shadow_tint=0.18, shadow_mode="indigo",
+    )
+    obj_hat.data.materials.append(mat_hat)
+    obj_hat.data.materials.append(mat_rib)
+    for poly, pid in zip(m_hat.polygons, hat_geom["part_ids"]):
+        poly.material_index = 1 if int(pid) == 2 else 0
+    bpy.context.collection.objects.link(obj_hat)
+    props["Elma_StrawHat"] = obj_hat
+
+    # 2. Sculpted 3D Pleated Linen Skirt
+    skirt_geom = tm.sculpted_linen_skirt_geometry(origin=(-0.92, -0.22, 0.0))
+    m_sk = bpy.data.meshes.new("Elma_LinenSkirt_Mesh")
+    m_sk.from_pydata([tuple(v) for v in skirt_geom["verts"]], [], skirt_geom["faces"])
+    m_sk.polygons.foreach_set("use_smooth", [False] * len(m_sk.polygons))
+    m_sk.update()
+    obj_sk = bpy.data.objects.new("Elma_LinenSkirt", m_sk)
+    obj_sk.pass_index = 8
+    mat_sk = make_3tier_material(
+        "Mat_Elma_LinenSkirt_Impasto",
+        np.array([0.95, 0.93, 0.88], dtype=np.float32),
+        np.array([0.84, 0.83, 0.80], dtype=np.float32),
+        np.array([0.56, 0.61, 0.74], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=45.0, fog_far=1400.0, max_fog=0.70,
+        t_mid=0.22, t_bright=0.55,
+        normal_perturb_strength=0.16, normal_noise_scale=7.5,
+        warm_sun_tint=0.14, cool_shadow_tint=0.22, shadow_mode="indigo",
+    )
+    # Round 12: Add directional linen-crease ShaderNodeTexWave ('BANDS') modulation to Mat_Elma_LinenSkirt_Impasto
+    if mat_sk.use_nodes and mat_sk.node_tree is not None:
+        nt_s = mat_sk.node_tree
+        tc_s = nt_s.nodes.new("ShaderNodeTexCoord")
+        wave_s = nt_s.nodes.new("ShaderNodeTexWave")
+        wave_s.wave_type = 'BANDS'
+        wave_s.inputs["Scale"].default_value = 9.5
+        wave_s.inputs["Detail"].default_value = 2.8
+        nt_s.links.new(tc_s.outputs["Generated"], wave_s.inputs["Vector"])
+    obj_sk.data.materials.append(mat_sk)
+    bpy.context.collection.objects.link(obj_sk)
+    props["Elma_LinenSkirt"] = obj_sk
+
+    # 3. Sculpted Multi-Layered Foreground Grass & Wildflower Tuft Clusters around West Hollow
+    bm_t = bmesh.new()
+    rng_t = np.random.default_rng(77031)
+    for ti in range(42):
+        ang = float(rng_t.uniform(0.0, 2.0 * math.pi))
+        rad = float(rng_t.uniform(0.45, 2.10))
+        gx = -0.55 + rad * math.cos(ang)
+        gy = 0.02 + rad * math.sin(ang)
+        gz = float(tm.terrain_height(gx, gy))
+        bh = float(rng_t.uniform(0.28, 0.54))
+        bw = float(rng_t.uniform(0.028, 0.056))
+        # Unified wind-bent east-northeast lean matching 05-03b laid-down breeze
+        lean_x = float(rng_t.uniform(0.08, 0.19))
+        lean_y = float(rng_t.uniform(-0.04, 0.07))
+        ca, sa = math.cos(ang + 1.57), math.sin(ang + 1.57)
+        v0 = bm_t.verts.new((gx - bw * ca, gy - bw * sa, gz - 0.02))
+        v1 = bm_t.verts.new((gx + bw * ca, gy + bw * sa, gz - 0.02))
+        v2 = bm_t.verts.new((gx + 0.55 * lean_x + 0.62 * bw * ca, gy + 0.55 * lean_y + 0.62 * bw * sa, gz + 0.54 * bh))
+        v3 = bm_t.verts.new((gx + 0.55 * lean_x - 0.62 * bw * ca, gy + 0.55 * lean_y - 0.62 * bw * sa, gz + 0.54 * bh))
+        v4 = bm_t.verts.new((gx + lean_x, gy + lean_y, gz + bh))
+        bm_t.faces.new((v0, v1, v2, v3))
+        bm_t.faces.new((v3, v2, v4))
+    m_tufts = bpy.data.meshes.new("Meadow_ForegroundTufts_Mesh")
+    bm_t.to_mesh(m_tufts)
+    bm_t.free()
+    m_tufts.polygons.foreach_set("use_smooth", [False] * len(m_tufts.polygons))
+    obj_tufts = bpy.data.objects.new("Meadow_ForegroundTufts", m_tufts)
+    obj_tufts.pass_index = 1
+    mat_tufts = make_3tier_material(
+        "Mat_Meadow_ForegroundTufts_Impasto",
+        np.array([0.85, 0.89, 0.45], dtype=np.float32),
+        np.array([0.62, 0.72, 0.30], dtype=np.float32),
+        np.array([0.32, 0.44, 0.21], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=38.0, fog_far=1400.0, max_fog=0.72,
+        t_mid=0.16, t_bright=0.48,
+        normal_perturb_strength=0.14, normal_noise_scale=10.5,
+        warm_sun_tint=0.18, cool_shadow_tint=0.16, shadow_mode="olive",
+    )
+    obj_tufts.data.materials.append(mat_tufts)
+    bpy.context.collection.objects.link(obj_tufts)
+    props["Meadow_ForegroundTufts"] = obj_tufts
+
+    return props
 
 
 def build_sea_line():
@@ -241,14 +386,30 @@ def _build_cloud_shadow_mask_node(nt, pos_socket, frame_idx=0):
 def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
                         fog_start=55.0, fog_far=2200.0, max_fog=0.985,
                         enable_cloud_shadows=False, frame_idx=0,
-                        t_mid=0.558, t_bright=0.602):
-    """Section 6.5 & Stage 1 Fixes #2, #3, #4 custom Cycles Emission shader:
+                        t_mid=0.558, t_bright=0.602,
+                        normal_perturb_strength=0.12,
+                        normal_noise_scale=3.2,
+                        warm_sun_tint=0.12,
+                        cool_shadow_tint=0.16,
+                        shadow_mode="indigo",
+                        foliage_silhouette_breakup=0.0):
+    """Section 6.5 & Round 3 Painterly Cycles Emission Shader:
     - Strictly STEPPED 3-tier color blocks (CONSTANT ColorRamp: Bright / Mid / Dark, ZERO smooth 3D shading!)
+    - Warm sunlit highlight vs. cool indigo/olive cel-shadow temperature tinting via `tm.compute_painterly_cel_triad`
+    - World-space procedural painterly normal perturbation breaking up straight CG cel boundaries like brushwork
+    - Optional organic foliage silhouette breakup (`foliage_silhouette_breakup > 0`) for canopy/grass clusters
     - Separate multi-lobe cloud shadows (Sky 1) step each ground color cleanly DOWN by ONE tier
       (shifted subtly toward moonlit blue, NEVER grey/muddy!), with soft-yet-clear cloud borders!
     - Smooth exponential aerial perspective melting softly into exact horizon color (0.985 by 2200m),
       eliminating any hard bright horizon rim!
     """
+    c_bright_t, c_mid_t, c_dark_t = tm.compute_painterly_cel_triad(
+        c_bright, c_mid, c_dark,
+        warm_sun_tint=warm_sun_tint,
+        cool_shadow_tint=cool_shadow_tint,
+        shadow_mode=shadow_mode,
+    )
+
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -259,23 +420,53 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     cam_data = nt.nodes.new("ShaderNodeCameraData")
 
-    # Normal · SunDir
+    normal_sock = geom.outputs["Normal"]
+    if float(normal_perturb_strength) > 1e-4:
+        # World-space brush-scale noise perturbs the surface normal before the cel dot product,
+        # turning razor-straight polygon cel edges into painterly organic gouache transitions.
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = float(normal_noise_scale)
+        noise.inputs["Detail"].default_value = 3.2
+        noise.inputs["Roughness"].default_value = 0.58
+        nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+        sub_half = nt.nodes.new("ShaderNodeVectorMath")
+        sub_half.operation = 'SUBTRACT'
+        sub_half.inputs[1].default_value = (0.5, 0.5, 0.5)
+        nt.links.new(noise.outputs["Color"], sub_half.inputs[0])
+
+        scale_n = nt.nodes.new("ShaderNodeVectorMath")
+        scale_n.operation = 'SCALE'
+        scale_n.inputs["Scale"].default_value = float(normal_perturb_strength) * 2.0
+        nt.links.new(sub_half.outputs["Vector"], scale_n.inputs[0])
+
+        add_n = nt.nodes.new("ShaderNodeVectorMath")
+        add_n.operation = 'ADD'
+        nt.links.new(geom.outputs["Normal"], add_n.inputs[0])
+        nt.links.new(scale_n.outputs["Vector"], add_n.inputs[1])
+
+        norm_n = nt.nodes.new("ShaderNodeVectorMath")
+        norm_n.operation = 'NORMALIZE'
+        nt.links.new(add_n.outputs["Vector"], norm_n.inputs[0])
+        normal_sock = norm_n.outputs["Vector"]
+
+    # Perturbed Normal · SunDir
     dot = nt.nodes.new("ShaderNodeVectorMath")
     dot.operation = 'DOT_PRODUCT'
     sx, sy, sz = sun_dir / np.linalg.norm(sun_dir)
     dot.inputs[1].default_value = (float(sx), float(sy), float(sz))
-    nt.links.new(geom.outputs["Normal"], dot.inputs[0])
+    nt.links.new(normal_sock, dot.inputs[0])
 
     # Crisp STEPPED 3-tier sunlit color ramp (CONSTANT interpolation -> clean flat color blocks!)
     ramp_lit = nt.nodes.new("ShaderNodeValToRGB")
     ramp_lit.color_ramp.interpolation = 'CONSTANT'
     e = ramp_lit.color_ramp.elements
     e[0].position = 0.0
-    e[0].color = _srgb_to_lin(c_dark)
+    e[0].color = _srgb_to_lin(c_dark_t)
     e[1].position = float(t_bright)
-    e[1].color = _srgb_to_lin(c_bright)
+    e[1].color = _srgb_to_lin(c_bright_t)
     e_m = ramp_lit.color_ramp.elements.new(float(t_mid))
-    e_m.color = _srgb_to_lin(c_mid)
+    e_m.color = _srgb_to_lin(c_mid_t)
     nt.links.new(dot.outputs["Value"], ramp_lit.inputs["Fac"])
 
     color_sock = ramp_lit.outputs["Color"]
@@ -283,9 +474,9 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
     if enable_cloud_shadows:
         # Cloud shadow steps color cleanly DOWN by 1 tier with subtle moonlit-blue coolness (NEVER grey!):
         # Bright -> Mid (slightly cool moonlit blue), Mid -> Dark (moonlit), Dark -> Deeper Moonlit Dark!
-        c_mid_sh = c_mid * 0.90 + pal.MOON_BLUE * 0.10
-        c_dark_sh = c_dark * 0.84 + pal.MOON_BLUE * 0.16
-        c_deep_sh = c_dark * 0.72 + pal.MOON_BLUE * 0.28
+        c_mid_sh = c_mid_t * 0.88 + pal.MOON_BLUE * 0.12
+        c_dark_sh = c_dark_t * 0.82 + pal.MOON_BLUE * 0.18
+        c_deep_sh = c_dark_t * 0.70 + pal.MOON_BLUE * 0.30
 
         ramp_sh = nt.nodes.new("ShaderNodeValToRGB")
         ramp_sh.color_ramp.interpolation = 'CONSTANT'
@@ -307,8 +498,6 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
         color_sock = mix_sh.outputs["Result"]
 
     # Smooth distance-based aerial perspective melting into exact horizon sky color (Fix #2 & #4!)
-    # Non-linear curve: map View Z Depth [fog_start..fog_far] -> [0..1], apply power 0.58 so near stays vivid
-    # while distant terrain fades seamlessly to 98.5% horizon color -> ZERO hard bright horizon line!
     map_r = nt.nodes.new("ShaderNodeMapRange")
     map_r.clamp = True
     map_r.inputs["From Min"].default_value = float(fog_start)
@@ -341,7 +530,32 @@ def make_3tier_material(name, c_bright, c_mid, c_dark, c_horizon, sun_dir,
     nt.links.new(color_sock, mix_fog.inputs["A"])
 
     nt.links.new(mix_fog.outputs["Result"], emit.inputs["Color"])
-    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    if float(foliage_silhouette_breakup) > 1e-4:
+        # Organic grazing-angle painterly foliage breakup using Fresnel + world noise -> MixShader(Transparent, Emission)
+        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix_s = nt.nodes.new("ShaderNodeMixShader")
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = 0.38
+        f_noise = nt.nodes.new("ShaderNodeTexNoise")
+        f_noise.inputs["Scale"].default_value = max(2.2, float(normal_noise_scale) * 1.4)
+        f_noise.inputs["Detail"].default_value = 4.0
+        nt.links.new(geom.outputs["Position"], f_noise.inputs["Vector"])
+
+        edge_mul = nt.nodes.new("ShaderNodeMath"); edge_mul.operation = 'MULTIPLY'
+        nt.links.new(lw.outputs["Facing"], edge_mul.inputs[0])
+        edge_mul.inputs[1].default_value = float(foliage_silhouette_breakup)
+
+        cut_cmp = nt.nodes.new("ShaderNodeMath"); cut_cmp.operation = 'GREATER_THAN'
+        nt.links.new(f_noise.outputs["Fac"], cut_cmp.inputs[0])
+        nt.links.new(edge_mul.outputs["Value"], cut_cmp.inputs[1])
+
+        nt.links.new(cut_cmp.outputs["Value"], mix_s.inputs["Fac"])
+        nt.links.new(transp.outputs["BSDF"], mix_s.inputs[1])
+        nt.links.new(emit.outputs["Emission"], mix_s.inputs[2])
+        nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    else:
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
     return mat
 
 
@@ -398,16 +612,47 @@ def setup_world_sky(sky_id=1):
     pw = nt.nodes.new("ShaderNodeMath"); pw.operation = 'POWER'
     pw.inputs[1].default_value = 0.72
 
-    mix = nt.nodes.new("ShaderNodeMix")
-    mix.data_type = 'RGBA'
-    mix.inputs["A"].default_value = _srgb_to_lin(sky["horizon"])
-    mix.inputs["B"].default_value = _srgb_to_lin(sky["zenith"])
+    # Round 16: Spatially locked fine cold-press paper-tooth atmospheric dithering to eliminate 3D sky banding
+    tooth_noise = nt.nodes.new("ShaderNodeTexNoise")
+    tooth_noise.inputs["Scale"].default_value = 48.0
+    tooth_noise.inputs["Detail"].default_value = 6.0
+    tooth_noise.inputs["Roughness"].default_value = 0.62
+
+    tooth_sub = nt.nodes.new("ShaderNodeMath"); tooth_sub.operation = 'SUBTRACT'
+    tooth_sub.inputs[1].default_value = 0.5
+    tooth_mul = nt.nodes.new("ShaderNodeMath"); tooth_mul.operation = 'MULTIPLY'
+    tooth_mul.inputs[1].default_value = 0.022
+    fac_dither = nt.nodes.new("ShaderNodeMath"); fac_dither.operation = 'ADD'
+    fac_dither.use_clamp = True
+
+    # Smooth 4-stop B_SPLINE tonal gradient (horizon -> lower-mid sky -> upper-mid sky -> zenith)
+    c_hor = np.asarray(sky["horizon"], dtype=np.float32)
+    c_zen = np.asarray(sky["zenith"], dtype=np.float32)
+    c_low_mid = np.clip(0.68 * c_hor + 0.32 * c_zen, 0.032, 0.962)
+    c_hi_mid = np.clip(0.28 * c_hor + 0.72 * c_zen, 0.032, 0.962)
+
+    sky_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    sky_ramp.color_ramp.interpolation = 'B_SPLINE'
+    el = sky_ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(c_hor)
+    el[1].position = 1.0
+    el[1].color = _srgb_to_lin(c_zen)
+    el_m1 = sky_ramp.color_ramp.elements.new(0.32)
+    el_m1.color = _srgb_to_lin(c_low_mid)
+    el_m2 = sky_ramp.color_ramp.elements.new(0.68)
+    el_m2.color = _srgb_to_lin(c_hi_mid)
 
     nt.links.new(tex_coord.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(tex_coord.outputs["Generated"], tooth_noise.inputs["Vector"])
     nt.links.new(sep.outputs["Z"], map_r.inputs["Value"])
     nt.links.new(map_r.outputs["Result"], pw.inputs[0])
-    nt.links.new(pw.outputs["Value"], mix.inputs["Factor"])
-    nt.links.new(mix.outputs["Result"], bg.inputs["Color"])
+    nt.links.new(tooth_noise.outputs["Fac"], tooth_sub.inputs[0])
+    nt.links.new(tooth_sub.outputs["Value"], tooth_mul.inputs[0])
+    nt.links.new(pw.outputs["Value"], fac_dither.inputs[0])
+    nt.links.new(tooth_mul.outputs["Value"], fac_dither.inputs[1])
+    nt.links.new(fac_dither.outputs["Value"], sky_ramp.inputs["Fac"])
+    nt.links.new(sky_ramp.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
 
@@ -425,6 +670,12 @@ def apply_camera_pose(cam_obj, pose):
     cam_obj.data.sensor_width = float(pose["sensor_width_mm"])
     cam_obj.data.clip_start = 0.04
     cam_obj.data.clip_end = 8000.0
+    if hasattr(cam_obj.data, "dof") and ("focus_distance" in pose or "aperture_fstop" in pose):
+        cam_obj.data.dof.use_dof = bool(pose.get("use_dof", True))
+        if "focus_distance" in pose:
+            cam_obj.data.dof.focus_distance = float(pose["focus_distance"])
+        if "aperture_fstop" in pose:
+            cam_obj.data.dof.aperture_fstop = float(pose["aperture_fstop"])
 
 
 def build_animated_camera():
@@ -439,6 +690,9 @@ def build_animated_camera():
         cam_obj.keyframe_insert(data_path="location", frame=f)
         cam_obj.keyframe_insert(data_path="rotation_euler", frame=f)
         cam_data.keyframe_insert(data_path="lens", frame=f)
+        if hasattr(cam_data, "dof") and "focus_distance" in pose:
+            cam_data.dof.keyframe_insert(data_path="focus_distance", frame=f)
+            cam_data.dof.keyframe_insert(data_path="aperture_fstop", frame=f)
 
     if cam_obj.animation_data and cam_obj.animation_data.action:
         for fc in cam_obj.animation_data.action.fcurves:
@@ -1141,6 +1395,686 @@ def generate_world_anchors():
     return out_path
 
 
+def build_shadow_hollow_wisp_cards(sky, center_xy=(-0.90, 0.0), n_wisps=36, seed=8104):
+    """Round 8: Build 3D feathered grass-wisp cards & dappled-edge painterly shader around/inside
+    the empty West shadow hollow (`(-0.90, 0.0)`), mirroring `impasto_engine._enrich_overhead_shadow_hollow`.
+    Uses `tm.compute_shadow_hollow_modulation` for wind-swept blade lean and cool-slate/warm-dapple shading.
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    n_w = max(12, int(n_wisps))
+
+    # Sample both interior shadow-core blades (first half) and perimeter feathered wisps (second half)
+    angs = np.linspace(0.0, 2.0 * math.pi, n_w, endpoint=False) + rng.uniform(-0.12, 0.12, n_w)
+    r_norm = np.where(np.arange(n_w) < (n_w // 2), rng.uniform(0.18, 0.78, n_w), rng.uniform(0.88, 1.16, n_w))
+    xs = cx + r_norm * 0.38 * np.cos(angs)
+    ys = cy + r_norm * 0.92 * np.sin(angs)
+    mod = tm.compute_shadow_hollow_modulation(xs, ys, hollow_center=center_xy, frame_idx=100, sky_id=1)
+
+    verts = []
+    faces = []
+    for i in range(n_w):
+        bx, by = float(xs[i]), float(ys[i])
+        bz = float(tm.terrain_height(bx, by)) + 0.012
+        ang_b = float(mod["blade_angle_rad"][i])
+        L_b = float(rng.uniform(0.14, 0.26))
+        h_b = float(rng.uniform(0.07, 0.16))
+        w_b = float(rng.uniform(0.022, 0.044))
+        dx = math.cos(ang_b) * L_b
+        dy = math.sin(ang_b) * L_b
+        nx = -math.sin(ang_b) * (0.5 * w_b)
+        ny = math.cos(ang_b) * (0.5 * w_b)
+
+        b_idx = len(verts)
+        verts.append((bx - nx, by - ny, bz))
+        verts.append((bx + nx, by + ny, bz))
+        verts.append((bx + 0.55 * dx + 0.65 * nx, by + 0.55 * dy + 0.65 * ny, bz + 0.62 * h_b))
+        verts.append((bx + 0.55 * dx - 0.65 * nx, by + 0.55 * dy - 0.65 * ny, bz + 0.62 * h_b))
+        verts.append((bx + dx, by + dy, bz + h_b))
+        faces.append((b_idx, b_idx + 1, b_idx + 2, b_idx + 3))
+        faces.append((b_idx + 3, b_idx + 2, b_idx + 4))
+
+    mesh = bpy.data.meshes.new("Meadow_ShadowHollowWisps_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Meadow_ShadowHollowWisps", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.pass_index = 2
+
+    # Painterly 3-tier cool-slate shadow-core -> cool-olive -> warm dappled sunlit-edge material
+    mat = make_3tier_material(
+        "Mat_ShadowHollow_DappledWisps",
+        mod["warm_dapple_tint"],
+        pal.GRASS_MID * 0.84 + pal.GRASS_DARK * 0.16,
+        mod["cool_slate_tint"],
+        sky["horizon"],
+        sky["sun_dir"],
+        fog_start=45.0, fog_far=2000.0, max_fog=0.88,
+        enable_cloud_shadows=False,
+        t_mid=0.48, t_bright=0.64,
+        normal_perturb_strength=0.18, normal_noise_scale=3.2,
+        warm_sun_tint=0.16, cool_shadow_tint=0.20, shadow_mode="indigo",
+    )
+    mesh.materials.append(mat)
+    return obj, mat
+
+
+def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
+    """Round 9: Build sculpted 3D macro white petal (`05-05b`) with radiating botanical veining
+    and translucent gouache Cycles material (`Mat_MacroPetal_VeinedGouache`).
+    """
+    pet = tm.sculpted_macro_petal_geometry(center=center, seed=seed)
+    mesh = bpy.data.meshes.new("MacroPetal_05_05b_Mesh")
+    mesh.from_pydata([tuple(v) for v in pet["verts"]], [], pet["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("MacroPetal_05_05b", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.pass_index = 4
+
+    mat = bpy.data.materials.new("Mat_MacroPetal_VeinedGouache")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    vein_wave = nt.nodes.new("ShaderNodeTexWave")
+    vein_wave.inputs["Scale"].default_value = 5.4
+    vein_wave.inputs["Detail"].default_value = 3.0
+    nt.links.new(tex_coord.outputs["Generated"], vein_wave.inputs["Vector"])
+
+    # 3-stop botanical gouache ColorRamp: moonlit-indigo underside -> periwinkle/ivory -> warm cream-ochre veins
+    pig = pet["pigments"]
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["moon_underside"])
+    el[1].position = 0.82
+    el[1].color = _srgb_to_lin(pig["cream_lit"])
+    el_m = ramp.color_ramp.elements.new(0.38)
+    el_m.color = _srgb_to_lin(pig["periwinkle_mid"])
+    el_v = ramp.color_ramp.elements.new(0.64)
+    el_v.color = _srgb_to_lin(pig["ochre_vein"])
+    nt.links.new(vein_wave.outputs["Fac"], ramp.inputs["Fac"])
+
+    # Translucent gouache + luminous emission mix modulated by grazing LayerWeight for soft dry-brush rim
+    emit = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    translucent = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    nt.links.new(ramp.outputs["Color"], translucent.inputs["Color"])
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.32
+
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+    nt.links.new(emit.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(translucent.outputs["BSDF"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+
+    mesh.materials.append(mat)
+    return obj, mat
+
+
+def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
+    """Round 10: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`) with
+    golden-cream sunlit rim-glow and cool slate-periwinkle / muted indigo underbelly
+    Cycles shader (`Mat_RollingSky_CumulusBank`).
+    """
+    sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
+    sun_dir = np.asarray(sun_dir, dtype=np.float64)
+    sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
+
+    # Shared volumetric sunlit-rim / cool-underbelly Cycles material for the cumulus cloud sea
+    ref_geo = tm.sculpted_cumulus_billow_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    pig = ref_geo["pigments"]
+
+    mat = bpy.data.materials.new("Mat_RollingSky_CumulusBank")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.6
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.62
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    # Dot(Normal, SunDir) modulated by painterly hog-bristle noise for volumetric lighting drama
+    dot_n = nt.nodes.new("ShaderNodeVectorMath")
+    dot_n.operation = 'DOT_PRODUCT'
+    dot_n.inputs[1].default_value = (float(sun_dir[0]), float(sun_dir[1]), float(sun_dir[2]))
+    nt.links.new(geom.outputs["Normal"], dot_n.inputs[0])
+
+    # Perturb NdotL slightly with painterly brush noise so shadow-to-rim boundary breaks up organically
+    n_mul = nt.nodes.new("ShaderNodeMath")
+    n_mul.operation = 'MULTIPLY'
+    n_mul.inputs[1].default_value = 0.22
+    nt.links.new(noise.outputs["Fac"], n_mul.inputs[0])
+
+    add_fac = nt.nodes.new("ShaderNodeMath")
+    add_fac.operation = 'ADD'
+    nt.links.new(dot_n.outputs["Value"], add_fac.inputs[0])
+    nt.links.new(n_mul.outputs["Value"], add_fac.inputs[1])
+
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.clamp = True
+    map_r.inputs["From Min"].default_value = -0.65
+    map_r.inputs["From Max"].default_value = 0.95
+    map_r.inputs["To Min"].default_value = 0.0
+    map_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(add_fac.outputs["Value"], map_r.inputs["Value"])
+
+    # 4-stop cumulus volumetric ColorRamp: muted indigo underbelly -> periwinkle -> warm cream -> golden-cream rim
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["under_indigo"])
+    el[1].position = 0.92
+    el[1].color = _srgb_to_lin(pig["rim_gold_cream"])
+    el_m1 = ramp.color_ramp.elements.new(0.36)
+    el_m1.color = _srgb_to_lin(pig["mid_periwinkle"])
+    el_m2 = ramp.color_ramp.elements.new(0.68)
+    el_m2.color = _srgb_to_lin(pig["crown_cream"])
+    nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    # Asymmetric 3-bank zenith layout mirroring 05-02 rolling cloud-sea staging
+    bank_specs = [
+        ((-12.0, 26.0, 32.0), 15.0, 8.2, 9.6),
+        (( 22.0, 18.0, 36.0), 18.5, 9.4, 10.8),
+        ((-26.0, -8.0, 40.0), 12.8, 6.8, 7.6),
+    ]
+    objs = []
+    for bi in range(max(1, int(n_banks))):
+        ctr, rx, ry, hh = bank_specs[bi % len(bank_specs)]
+        geo = tm.sculpted_cumulus_billow_geometry(
+            center=ctr, radius_x=rx, radius_y=ry, height=hh,
+            sun_dir=tuple(sun_dir), seed=seed + bi * 31,
+        )
+        mesh = bpy.data.meshes.new(f"RollingSky_CumulusBank_{bi}_Mesh")
+        mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])
+        mesh.update()
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(f"RollingSky_CumulusBank_{bi}", mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.pass_index = 6
+        objs.append(obj)
+
+    return objs, mat
+
+
+def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
+    """Round 13: Build sculpted 3D daylight horizon cumulus cloud banks (`05-01` & `05-03a`)
+    with unified golden-ivory sunlit crowns, pale-ochre mid-billows, and cool slate-periwinkle /
+    muted-indigo volumetric underbellies (`Mat_Horizon_CumulusBank`), matching `05-02` & `05-04b`.
+    """
+    sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
+    sun_dir = np.asarray(sun_dir, dtype=np.float64)
+    sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
+
+    ref_geo = tm.sculpted_horizon_cumulus_bank_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    pig = ref_geo["pigments"]
+
+    mat = bpy.data.materials.new("Mat_Horizon_CumulusBank")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 3.2
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.60
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    dot_n = nt.nodes.new("ShaderNodeVectorMath")
+    dot_n.operation = 'DOT_PRODUCT'
+    dot_n.inputs[1].default_value = (float(sun_dir[0]), float(sun_dir[1]), float(sun_dir[2]))
+    nt.links.new(geom.outputs["Normal"], dot_n.inputs[0])
+
+    n_mul = nt.nodes.new("ShaderNodeMath")
+    n_mul.operation = 'MULTIPLY'
+    n_mul.inputs[1].default_value = 0.24
+    nt.links.new(noise.outputs["Fac"], n_mul.inputs[0])
+
+    add_fac = nt.nodes.new("ShaderNodeMath")
+    add_fac.operation = 'ADD'
+    nt.links.new(dot_n.outputs["Value"], add_fac.inputs[0])
+    nt.links.new(n_mul.outputs["Value"], add_fac.inputs[1])
+
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.clamp = True
+    map_r.inputs["From Min"].default_value = -0.62
+    map_r.inputs["From Max"].default_value = 0.94
+    map_r.inputs["To Min"].default_value = 0.0
+    map_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(add_fac.outputs["Value"], map_r.inputs["Value"])
+
+    # 4-stop unified daylight cumulus ColorRamp: muted indigo underbelly -> slate-periwinkle -> warm ochre-cream -> golden-ivory rim
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["under_indigo"])
+    el[1].position = 0.92
+    el[1].color = _srgb_to_lin(pig["rim_gold_cream"])
+    el_m1 = ramp.color_ramp.elements.new(0.35)
+    el_m1.color = _srgb_to_lin(pig["mid_periwinkle"])
+    el_m2 = ramp.color_ramp.elements.new(0.66)
+    el_m2.color = _srgb_to_lin(pig["warm_mid_ochre"])
+    nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
+
+    # Round 16: Smooth horizon-band Z-falloff so lower cloud skirts blend softly into the horizon sky
+    # without stray bright flecks while preserving crisp warm golden-ivory sunlit crowns above!
+    dot_z = nt.nodes.new("ShaderNodeVectorMath")
+    dot_z.operation = 'DOT_PRODUCT'
+    dot_z.inputs[1].default_value = (0.0, 0.0, 1.0)
+    nt.links.new(geom.outputs["Position"], dot_z.inputs[0])
+    hor_fade = nt.nodes.new("ShaderNodeMapRange")
+    hor_fade.clamp = True
+    hor_fade.inputs["From Min"].default_value = 42.0
+    hor_fade.inputs["From Max"].default_value = 60.0
+    hor_fade.inputs["To Min"].default_value = 0.35
+    hor_fade.inputs["To Max"].default_value = 1.0
+    nt.links.new(dot_z.outputs["Value"], hor_fade.inputs["Value"])
+
+    mix_hor = nt.nodes.new("ShaderNodeMix")
+    mix_hor.data_type = 'RGBA'
+    c_hor_sky = np.asarray(sky.get("horizon", np.array([0.74, 0.83, 0.92], dtype=np.float32)), dtype=np.float32)
+    mix_hor.inputs["A"].default_value = _srgb_to_lin(c_hor_sky)
+    nt.links.new(hor_fade.outputs["Result"], mix_hor.inputs["Factor"])
+    nt.links.new(ramp.outputs["Color"], mix_hor.inputs["B"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(mix_hor.outputs["Result"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    # 4 horizon cumulus banks framing 05-01 opening sky-to-meadow skim & 05-03a portrait horizon
+    horizon_specs = [
+        ((-115.0, 240.0, 56.0), 52.0, 18.0, 20.0, 10.5),
+        (( -18.0, 280.0, 66.0), 60.0, 20.0, 22.0, 12.0),
+        ((  96.0, 255.0, 58.0), 54.0, 18.0, 19.0, 11.0),
+        (( 195.0, 270.0, 62.0), 48.0, 16.0, 18.0, 10.0),
+    ]
+    objs = []
+    for bi in range(max(1, int(n_banks))):
+        ctr, sx, dy, hh, tdeg = horizon_specs[bi % len(horizon_specs)]
+        geo = tm.sculpted_horizon_cumulus_bank_geometry(
+            center=ctr, span_x=sx, depth_y=dy, height=hh, tilt_deg=tdeg,
+            sun_dir=tuple(sun_dir), seed=seed + bi * 37,
+        )
+        mesh = bpy.data.meshes.new(f"Horizon_CumulusBank_{bi}_Mesh")
+        mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])
+        mesh.update()
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(f"Horizon_CumulusBank_{bi}", mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.pass_index = 6
+        objs.append(obj)
+
+    return objs, mat
+
+
+def build_hill_crest_morning_haze(sky, seed=14010):
+    """Round 14: Build 3D golden-ivory hill-crest morning haze & backlit grass-tip glint strip (`05-01`)
+    with soft atmospheric mist & sunlit ridge glint Cycles shader (`Mat_HillCrest_MorningHaze`).
+    """
+    hfield = tm.compute_hill_crest_haze_field(seed=seed)
+    pig = hfield["pigments"]
+
+    mat = bpy.data.materials.new("Mat_HillCrest_MorningHaze")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 4.6
+    noise.inputs["Detail"].default_value = 4.0
+    noise.inputs["Roughness"].default_value = 0.58
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.34
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["glint_olive_gold"])
+    el[1].position = 0.90
+    el[1].color = _srgb_to_lin(pig["haze_golden_ivory"])
+    el_m = ramp.color_ramp.elements.new(0.52)
+    el_m.color = _srgb_to_lin(pig["glint_sun_tip"])
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+
+    mix_g = nt.nodes.new("ShaderNodeMix")
+    mix_g.data_type = 'RGBA'
+    mix_g.inputs["B"].default_value = _srgb_to_lin(pig["haze_golden_ivory"])
+    nt.links.new(lw.outputs["Facing"], mix_g.inputs["Factor"])
+    nt.links.new(ramp.outputs["Color"], mix_g.inputs["A"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(mix_g.outputs["Result"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    mesh = bpy.data.meshes.new("HillCrest_MorningHaze_Mesh")
+    mesh.from_pydata([tuple(v) for v in hfield["verts"]], [], hfield["faces"])
+    mesh.update()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new("HillCrest_MorningHaze", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.pass_index = 7
+    return obj, mat
+
+
+def build_backlit_cloud_plume_prop(sky, base_center=(-4.5, 16.0, 26.0), seed=11048):
+    """Round 11: Build sculpted 3D ascending cumulus cloud plume (`05-04b`) behind Amy's raised hand
+    with a 4-stop volumetric sunlit-crown / cool slate-periwinkle impasto Cycles shader
+    (`Mat_BacklitCloudPlume_Impasto`).
+    """
+    sun_dir = np.asarray(sky["sun_dir"], dtype=np.float64)
+    sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
+
+    plume = tm.sculpted_backlit_cloud_plume_geometry(
+        base_center=base_center,
+        sun_dir=tuple(sun_dir),
+        seed=seed,
+    )
+    pig = plume["pigments"]
+
+    mat = bpy.data.materials.new("Mat_BacklitCloudPlume_Impasto")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 4.2
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.60
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    dot_n = nt.nodes.new("ShaderNodeVectorMath")
+    dot_n.operation = 'DOT_PRODUCT'
+    dot_n.inputs[1].default_value = (float(sun_dir[0]), float(sun_dir[1]), float(sun_dir[2]))
+    nt.links.new(geom.outputs["Normal"], dot_n.inputs[0])
+
+    n_mul = nt.nodes.new("ShaderNodeMath")
+    n_mul.operation = 'MULTIPLY'
+    n_mul.inputs[1].default_value = 0.24
+    nt.links.new(noise.outputs["Fac"], n_mul.inputs[0])
+
+    add_fac = nt.nodes.new("ShaderNodeMath")
+    add_fac.operation = 'ADD'
+    nt.links.new(dot_n.outputs["Value"], add_fac.inputs[0])
+    nt.links.new(n_mul.outputs["Value"], add_fac.inputs[1])
+
+    map_r = nt.nodes.new("ShaderNodeMapRange")
+    map_r.clamp = True
+    map_r.inputs["From Min"].default_value = -0.60
+    map_r.inputs["From Max"].default_value = 0.92
+    map_r.inputs["To Min"].default_value = 0.0
+    map_r.inputs["To Max"].default_value = 1.0
+    nt.links.new(add_fac.outputs["Value"], map_r.inputs["Value"])
+
+    # 4-stop cumulus plume ColorRamp: cool slate-periwinkle -> warm cream -> pale ochre crown -> golden-cream rim
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'LINEAR'
+    el = ramp.color_ramp.elements
+    el[0].position = 0.0
+    el[0].color = _srgb_to_lin(pig["slate_periwinkle"])
+    el[1].position = 0.92
+    el[1].color = _srgb_to_lin(pig["rim_gold_cream"])
+    el_m1 = ramp.color_ramp.elements.new(0.42)
+    el_m1.color = _srgb_to_lin(pig["mid_cream"])
+    el_m2 = ramp.color_ramp.elements.new(0.72)
+    el_m2.color = _srgb_to_lin(pig["ochre_crown"])
+    nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
+
+    # Grazing rim glow via LayerWeight for sunlit backlit cloud crown translucency
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.28
+    rim_mix = nt.nodes.new("ShaderNodeMix")
+    rim_mix.data_type = 'RGBA'
+    rim_mix.inputs["B"].default_value = _srgb_to_lin(pig["rim_gold_cream"])
+    nt.links.new(lw.outputs["Facing"], rim_mix.inputs["Factor"])
+    nt.links.new(ramp.outputs["Color"], rim_mix.inputs["A"])
+
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(rim_mix.outputs["Result"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    mesh = bpy.data.meshes.new("BacklitCloudPlume_05_04b_Mesh")
+    mesh.from_pydata([tuple(v) for v in plume["verts"]], [], plume["faces"])
+    mesh.update()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new("BacklitCloudPlume_05_04b", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.pass_index = 6
+    return obj, mat
+
+
+def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060):
+    """Round 12: Build sculpted 3D white-night feathered cobalt ink drops & nocturnal cloud-veil ribbons
+    (`05-06a..e`) with Fresnel-feathered Cycles shaders (`Mat_WhiteNight_InkBloom`, `Mat_WhiteNight_CloudVeil`).
+    """
+    wn = tm.sculpted_white_night_veil_and_drop_geometry(n_drops=n_drops, n_veils=n_veils, seed=seed)
+    pig = wn["pigments"]
+
+    def _make_feathered_nocturnal_mat(name, col_core, col_edge, blend_val=0.38):
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        lw = nt.nodes.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = float(blend_val)
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = 'LINEAR'
+        el = ramp.color_ramp.elements
+        el[0].position = 0.0
+        el[0].color = _srgb_to_lin(col_core)
+        el[1].position = 0.88
+        el[1].color = _srgb_to_lin(col_edge)
+        nt.links.new(lw.outputs["Facing"], ramp.inputs["Fac"])
+        emit = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+        transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+        mix_s = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+        nt.links.new(emit.outputs["Emission"], mix_s.inputs[1])
+        nt.links.new(transp.outputs["BSDF"], mix_s.inputs[2])
+        nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+        return mat
+
+    mat_drop = _make_feathered_nocturnal_mat("Mat_WhiteNight_InkBloom", pig["drop_moon_rim"], pig["bloom_moonlit_indigo"], blend_val=0.36)
+    mat_veil = _make_feathered_nocturnal_mat("Mat_WhiteNight_CloudVeil", pig["veil_mid_ultramarine"], pig["veil_deep_indigo"], blend_val=0.45)
+
+    m_drop = bpy.data.meshes.new("WhiteNight_InkDrops_05_06_Mesh")
+    m_drop.from_pydata([tuple(v) for v in wn["drop_verts"]], [], wn["drop_faces"])
+    m_drop.update()
+    m_drop.materials.append(mat_drop)
+    obj_drop = bpy.data.objects.new("WhiteNight_InkDrops_05_06", m_drop)
+    bpy.context.collection.objects.link(obj_drop)
+    obj_drop.pass_index = 4
+
+    m_veil = bpy.data.meshes.new("WhiteNight_CloudVeil_05_06_Mesh")
+    m_veil.from_pydata([tuple(v) for v in wn["veil_verts"]], [], wn["veil_faces"])
+    m_veil.update()
+    m_veil.materials.append(mat_veil)
+    obj_veil = bpy.data.objects.new("WhiteNight_CloudVeil_05_06", m_veil)
+    bpy.context.collection.objects.link(obj_veil)
+    obj_veil.pass_index = 6
+
+    return {"drops": obj_drop, "veils": obj_veil, "mat_drop": mat_drop, "mat_veil": mat_veil}
+
+
+def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame_idx=468, seed=15050):
+    """Round 15: Build 3D `05-05a` twilight backlit amber-rim grass blades & floating petals with
+    feathered twilight-ivory / pale-amber micro-glow Cycles materials, mirroring
+    `impasto_engine.sculpt_twilight_grass_and_petals`.
+    """
+    twi = tm.compute_twilight_backlit_grass_and_petal_glow(
+        n_blades=n_blades, n_petals=n_petals, frame_idx=frame_idx, seed=seed,
+    )
+    pigs = twi["pigments"]
+
+    # 1. Backlit Amber-Rim Twilight Grass Material (cool indigo/violet hollow + Fresnel warm-amber rim + paper tooth)
+    mat_grass = bpy.data.materials.new("Mat_Twilight_AmberBacklitGrass")
+    mat_grass.use_nodes = True
+    nt_g = mat_grass.node_tree
+    nt_g.nodes.clear()
+
+    out_g = nt_g.nodes.new("ShaderNodeOutputMaterial")
+    emit_g = nt_g.nodes.new("ShaderNodeEmission")
+    mix_col_g = nt_g.nodes.new("ShaderNodeMix")
+    mix_col_g.data_type = "RGBA"
+    fres_g = nt_g.nodes.new("ShaderNodeLayerWeight")
+    fres_g.inputs["Blend"].default_value = 0.42
+    tooth_g = nt_g.nodes.new("ShaderNodeTexNoise")
+    tooth_g.inputs["Scale"].default_value = 46.0
+    tooth_g.inputs["Detail"].default_value = 5.0
+    math_g = nt_g.nodes.new("ShaderNodeMath")
+    math_g.operation = "MULTIPLY"
+
+    mix_col_g.inputs["A"].default_value = (*[float(c) for c in pigs["indigo_hollow"]], 1.0)
+    mix_col_g.inputs["B"].default_value = (*[float(c) for c in pigs["amber_rim"]], 1.0)
+    nt_g.links.new(fres_g.outputs["Facing"], math_g.inputs[0])
+    nt_g.links.new(tooth_g.outputs["Fac"], math_g.inputs[1])
+    nt_g.links.new(math_g.outputs["Value"], mix_col_g.inputs["Factor"])
+    nt_g.links.new(mix_col_g.outputs["Result"], emit_g.inputs["Color"])
+    emit_g.inputs["Strength"].default_value = 1.08
+    nt_g.links.new(emit_g.outputs["Emission"], out_g.inputs["Surface"])
+
+    # 2. Floating Twilight Petal Micro-Glow Material (feathered twilight-ivory / pale-amber glow)
+    mat_petal = bpy.data.materials.new("Mat_Twilight_PetalMicroGlow")
+    mat_petal.use_nodes = True
+    nt_p = mat_petal.node_tree
+    nt_p.nodes.clear()
+
+    out_p = nt_p.nodes.new("ShaderNodeOutputMaterial")
+    mix_sh_p = nt_p.nodes.new("ShaderNodeMixShader")
+    transp_p = nt_p.nodes.new("ShaderNodeBsdfTransparent")
+    emit_p = nt_p.nodes.new("ShaderNodeEmission")
+    mix_col_p = nt_p.nodes.new("ShaderNodeMix")
+    mix_col_p.data_type = "RGBA"
+    lw_p = nt_p.nodes.new("ShaderNodeLayerWeight")
+    lw_p.inputs["Blend"].default_value = 0.36
+
+    mix_col_p.inputs["A"].default_value = (*[float(c) for c in pigs["petal_ivory_glow"]], 1.0)
+    mix_col_p.inputs["B"].default_value = (*[float(c) for c in pigs["petal_amber_halo"]], 1.0)
+    nt_p.links.new(lw_p.outputs["Facing"], mix_col_p.inputs["Factor"])
+    nt_p.links.new(mix_col_p.outputs["Result"], emit_p.inputs["Color"])
+    emit_p.inputs["Strength"].default_value = 1.15
+    mix_sh_p.inputs["Fac"].default_value = 0.78
+    nt_p.links.new(transp_p.outputs["BSDF"], mix_sh_p.inputs[1])
+    nt_p.links.new(emit_p.outputs["Emission"], mix_sh_p.inputs[2])
+    nt_p.links.new(mix_sh_p.outputs["Shader"], out_p.inputs["Surface"])
+
+    m_grass = bpy.data.meshes.new("Twilight_BacklitGrass_05_05a_Mesh")
+    m_grass.from_pydata([tuple(v) for v in twi["blade_verts"]], [], twi["blade_faces"])
+    m_grass.update()
+    m_grass.materials.append(mat_grass)
+    obj_grass = bpy.data.objects.new("Twilight_BacklitGrass_05_05a", m_grass)
+    bpy.context.collection.objects.link(obj_grass)
+    obj_grass.pass_index = 2
+
+    m_petal = bpy.data.meshes.new("Twilight_FloatingPetals_05_05a_Mesh")
+    m_petal.from_pydata([tuple(v) for v in twi["petal_verts"]], [], twi["petal_faces"])
+    m_petal.update()
+    m_petal.materials.append(mat_petal)
+    obj_petal = bpy.data.objects.new("Twilight_FloatingPetals_05_05a", m_petal)
+    bpy.context.collection.objects.link(obj_petal)
+    obj_petal.pass_index = 4
+
+    return {
+        "grass": obj_grass,
+        "petals": obj_petal,
+        "mat_grass": mat_grass,
+        "mat_petal": mat_petal,
+    }
+
+
+def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010, shot_id="05-01b"):
+    """Round 17/18/19: Build 3D foreground-vs-midground `05-01a` (upright wind-swept blades
+    looking up from underneath) or `05-01b` (wind-flattened lateral/horizontal skimming ribbons)
+    with coherent wind-gust wave Cycles shader (`Mat_05_01_GrassWave_Impasto`:
+    warm sunlit olive-gold crest catchlights vs. cool slate-green trough shadows).
+    """
+    geom = tm.compute_05_01_grass_wave_hierarchy(
+        n_fg=18, n_mid=36, frame_idx=frame_idx, seed=seed, shot_id=shot_id,
+    )
+    pigs = geom["pigments"]
+
+    def _make_mesh_obj(name, verts, faces):
+        m = bpy.data.meshes.new(f"{name}_Mesh")
+        m.from_pydata([tuple(float(c) for c in v) for v in verts], [], faces)
+        m.update()
+        o = bpy.data.objects.new(name, m)
+        o.pass_index = 2
+        bpy.context.collection.objects.link(o)
+        return o
+
+    obj_fg = _make_mesh_obj("Meadow_05_01_FgGrassClumps", geom["fg_verts"], geom["fg_faces"])
+    obj_mid = _make_mesh_obj("Meadow_05_01_MidGrassSweeps", geom["mid_verts"], geom["mid_faces"])
+
+    mat = bpy.data.materials.new("Mat_05_01_GrassWave_Impasto")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    wave = nt.nodes.new("ShaderNodeTexWave")
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "DIAGONAL" if str(shot_id) == "05-01a" else "X"
+    wave.inputs["Scale"].default_value = 0.24
+    wave.inputs["Distortion"].default_value = 2.4
+    wave.inputs["Detail"].default_value = 2.5
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "B_SPLINE"
+    e0 = ramp.color_ramp.elements[0]
+    e0.position = 0.16
+    e0.color = (*_srgb_to_lin(pigs["trough_slate_green"]), 1.0)
+    em = ramp.color_ramp.elements.new(0.52)
+    em.color = (*_srgb_to_lin(pigs["mid_olive_sage"]), 1.0)
+    e1 = ramp.color_ramp.elements[1]
+    e1.position = 0.86
+    e1.color = (*_srgb_to_lin(pigs["crest_olive_gold"]), 1.0)
+
+    nt.links.new(geo.outputs["Position"], wave.inputs["Vector"])
+    nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    obj_fg.data.materials.append(mat)
+    obj_mid.data.materials.append(mat)
+    return {
+        "shot_id": str(shot_id),
+        "fg_clumps": obj_fg,
+        "mid_sweeps": obj_mid,
+        "material": mat,
+        "scale_ratio": geom["scale_ratio"],
+        "mean_pitch_deg": geom["mean_pitch_deg"],
+    }
+
+
 def main():
     t0 = time.time()
     clear_scene()
@@ -1159,6 +2093,8 @@ def main():
         fog_start=55.0, fog_far=2200.0, max_fog=0.985,
         enable_cloud_shadows=True, frame_idx=0,
         t_mid=0.558, t_bright=0.602,
+        normal_perturb_strength=0.14, normal_noise_scale=2.4,
+        warm_sun_tint=0.14, cool_shadow_tint=0.18, shadow_mode="olive",
     )
     mat_trunk = make_flat_material("Mat_Tree_Trunk", pal.TREE_TRUNK, sky1["horizon"], fog_far=1400.0, max_fog=0.72)
     mat_canopy = make_3tier_material(
@@ -1167,6 +2103,9 @@ def main():
         sky1["horizon"], sky1["sun_dir"],
         fog_start=60.0, fog_far=1400.0, max_fog=0.72,
         enable_cloud_shadows=False, t_mid=-0.10, t_bright=0.28,
+        normal_perturb_strength=0.22, normal_noise_scale=1.8,
+        warm_sun_tint=0.15, cool_shadow_tint=0.20, shadow_mode="indigo",
+        foliage_silhouette_breakup=0.38,
     )
     mat_sea = make_flat_material("Mat_Western_SeaLine", sky1["sea_line"], None)
 
@@ -1174,6 +2113,19 @@ def main():
     trunk_obj.data.materials.append(mat_trunk)
     can_obj.data.materials.append(mat_canopy)
     sea_obj.data.materials.append(mat_sea)
+
+    # Sculpted 3D painterly props (straw hat, pleated linen skirt, foreground grass tufts)
+    props = build_sculpted_meadow_props(sky1)
+    props["Meadow_ForegroundTufts"].data.materials.append(mat_terrain)
+    build_shadow_hollow_wisp_cards(sky1)
+    build_macro_petal_prop(sky1)
+    build_rolling_sky_cumulus_banks(sky1)
+    build_horizon_cumulus_banks(sky1)
+    build_hill_crest_morning_haze(sky1)
+    build_backlit_cloud_plume_prop(sky1)
+    build_white_night_particles_and_veils(pal.get_sky(5))
+    build_twilight_backlit_grass_and_petals(pal.get_sky(3))
+    build_05_01_grass_wave_clumps(sky1)
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

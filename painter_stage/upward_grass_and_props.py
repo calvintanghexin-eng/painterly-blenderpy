@@ -85,10 +85,36 @@ def _draw_tapered_blade(canvas, x0, y0, x1, y1, sag_px, hw_root, hw_tip, brush_t
     mx_k = mask_idx[1][keep]
 
     col = np.broadcast_to(col_body[None, :], (len(u_m), 3)).copy()
+    # Track 1: Query active tactile paint physics (falls back to exact legacy scalar when disabled!)
+    try:
+        import stroke_engine as _se
+        _pcfg = _se.get_active_paint_physics()
+    except Exception:
+        _pcfg = {"enabled": False, "canvas_tooth": 0.0, "temp_shift": 0.0, "paper_state": 0}
+
+    vm_tot = None
     if val_tex is not None and val_strength > 1e-4 and sample_bilinear_fn is not None:
         vf = np.clip(0.5 * v_m + 0.5, 0.0, 1.0)
         v_raw = sample_bilinear_fn(val_tex, u_m, vf)
-        col = np.clip(col * (1.0 + v_raw[:, None] * float(val_strength) + 0.025 * u_m[:, None]), 0.038, 0.94)
+        vm_tot = v_raw * float(val_strength) + 0.025 * u_m
+
+    if _pcfg.get("enabled", False):
+        ct = float(_pcfg.get("canvas_tooth", 0.0))
+        ts = float(_pcfg.get("temp_shift", 0.0))
+        if ct > 1e-4:
+            paper = _se.get_cold_press_tooth(H, W, state=int(_pcfg.get("paper_state", 0)))
+            p_k = paper[by0:by1, bx0:bx1][my_k, mx_k]
+            gran = p_k * (0.030 * ct)
+            vm_tot = gran if vm_tot is None else (vm_tot + gran)
+        # Sunlit grass-tip warm translucency on thin upper third of daytime foliage blades (zero cyan/pink!)
+        is_day_green = float(col_body[1]) > float(col_body[2]) + 0.04
+        if is_day_green:
+            tip_glow = np.clip((u_m - 0.62) / 0.38, 0.0, 1.0) ** 1.35
+            vm_tot = (tip_glow * 0.14) if vm_tot is None else (vm_tot + tip_glow * 0.14)
+        if vm_tot is not None:
+            col = pal.apply_painterly_temp_shift(col, vm_tot, temp_strength=ts, min_val=0.038, max_val=0.94)
+    elif vm_tot is not None:
+        col = np.clip(col * (1.0 + vm_tot[:, None]), 0.038, 0.94)
 
     if col_rim is not None:
         # Bold crisp backlit sunlit / moonlit edge highlight along stem side (exact static_04 & static_05 volume!)
@@ -113,28 +139,40 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
     """
     amix = float(sky["ambient_mix"])
     is_night = (amix >= 0.45)
-    is_sky2 = (not is_night) and (float(sky["grass_tint"][0]) > 1.06)
+    is_twilight = (not is_night) and (amix >= 0.22)
+    is_sky2 = (not is_night) and (not is_twilight) and (float(sky["grass_tint"][0]) > 1.06)
 
     if not is_night:
-        c_deep = pal.grass_color_for_sky(pal.GRASS_DARK * 0.72, sky)
-        c_mid  = pal.grass_color_for_sky(pal.GRASS_DARK * 0.40 + pal.GRASS_MID * 0.60, sky)
-        c_lit  = pal.grass_color_for_sky(pal.GRASS_MID * 0.68 + pal.GRASS_BRIGHT * 0.32, sky)
-        for arr in (c_deep, c_mid, c_lit):
-            arr[0] = min(0.92, max(arr[0] * (1.16 if is_sky2 else 1.12), arr[1] * (0.99 if is_sky2 else 0.94)))
-            arr[2] = min(arr[2] * (0.30 if is_sky2 else 0.36), arr[1] * 0.36)
-        c_rim = pal.grass_color_for_sky(pal.GRASS_BRIGHT * 1.02, sky)
-        if is_sky2:
-            c_rim = np.clip(c_rim * np.array([1.18, 1.06, 0.36], dtype=np.float32) + np.array([0.08, 0.05, 0.0], dtype=np.float32), 0.10, 0.94)
+        c_deep = pal.grass_color_for_sky(pal.GRASS_DARK * (0.56 if is_twilight else 0.62), sky)
+        c_mid  = pal.grass_color_for_sky(pal.GRASS_DARK * 0.36 + pal.GRASS_MID * 0.64, sky)
+        c_lit  = pal.grass_color_for_sky(pal.GRASS_MID * 0.56 + pal.GRASS_BRIGHT * 0.44, sky)
+        if is_twilight:
+            # Round 8/15: Dusk twilight — rich cool twilight indigo/violet meadow hollows contrasting warm-amber backlit rims!
+            c_deep = np.clip(c_deep * np.array([0.74, 0.78, 1.24], dtype=np.float32) + np.array([0.025, 0.028, 0.075], dtype=np.float32), 0.045, 0.42)
+            c_mid  = np.clip(c_mid  * np.array([0.92, 0.88, 0.98], dtype=np.float32), 0.06, 0.62)
+            c_lit  = np.clip(c_lit  * np.array([1.08, 0.98, 0.72], dtype=np.float32), 0.08, 0.82)
+            c_rim  = np.array([0.915, 0.725, 0.345], dtype=np.float32)
         else:
-            c_rim = np.clip(c_rim * np.array([1.14, 1.04, 0.36], dtype=np.float32), 0.08, 0.92)
+            for arr in (c_deep, c_mid, c_lit):
+                arr[0] = min(0.92, max(arr[0] * (1.16 if is_sky2 else 1.12), arr[1] * (0.99 if is_sky2 else 0.94)))
+                arr[2] = min(arr[2] * (0.30 if is_sky2 else 0.35), arr[1] * 0.35)
+            c_rim = pal.grass_color_for_sky(pal.GRASS_BRIGHT * 1.10, sky)
+            if is_sky2:
+                c_rim = np.clip(c_rim * np.array([1.20, 1.08, 0.36], dtype=np.float32) + np.array([0.08, 0.05, 0.0], dtype=np.float32), 0.10, 0.95)
+            else:
+                c_rim = np.clip(c_rim * np.array([1.18, 1.07, 0.38], dtype=np.float32) + np.array([0.05, 0.04, 0.01], dtype=np.float32), 0.10, 0.94)
     else:
-        # Authentic static_05 deep midnight-indigo stems + crisp moonlit slate-blue backlit edge highlight!
+        # Sculptural deep twilight indigo/violet stems + luminous backlit rim highlight!
         z_ref = np.minimum(sky["zenith"], np.array([0.14, 0.23, 0.44], dtype=np.float32))
-        c_deep = np.clip(z_ref * np.array([0.40, 0.39, 0.52], dtype=np.float32), 0.042, 0.16)
-        c_mid  = np.clip(z_ref * np.array([0.48, 0.47, 0.62], dtype=np.float32), 0.048, 0.20)
-        c_lit  = np.clip(z_ref * np.array([0.56, 0.55, 0.72], dtype=np.float32), 0.054, 0.24)
-        # Clear cool moonlit slate-blue rim (matches static_05 left/bottom backlit stems -> 0% cyan/teal!)
-        c_rim  = np.clip(sky["mid_sky"] * np.array([0.82, 0.80, 0.96], dtype=np.float32) + np.array([0.05, 0.05, 0.07], dtype=np.float32), 0.18, 0.58)
+        c_deep = np.clip(z_ref * np.array([0.42, 0.38, 0.62], dtype=np.float32), 0.045, 0.18)
+        c_mid  = np.clip(z_ref * np.array([0.50, 0.48, 0.72], dtype=np.float32), 0.052, 0.23)
+        c_lit  = np.clip(z_ref * np.array([0.58, 0.56, 0.80], dtype=np.float32), 0.060, 0.28)
+        if shot == "F5" and not shallow_rim:
+            # Round 15: 05-05a twilight backlit warm-amber rim catchlights carved against indigo/violet hollows!
+            c_rim = np.array([0.875, 0.675, 0.330], dtype=np.float32)
+        else:
+            # Crisp cool moonlit ultramarine-silver rim (zero cyan/teal!)
+            c_rim  = np.clip(sky["mid_sky"] * np.array([0.90, 0.94, 1.16], dtype=np.float32) + np.array([0.09, 0.11, 0.15], dtype=np.float32), 0.24, 0.72)
 
     rot_rad = math.radians(roll_deg) if shot == "F2" else 0.0
     ca, sa_r = math.cos(rot_rad), math.sin(rot_rad)
@@ -191,7 +229,7 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
 
     t_phys = float(frame_idx) / 12.0  # content_f12 (strictly 12fps twos!)
     is_gale = (shot == "F2")
-    wind_amp = 1.0 if is_gale else 0.14
+    wind_amp = 1.05 if is_gale else (0.38 if shot == "F5" else 0.14)
 
     rng = np.random.default_rng(16202073 if shot != "F2" else 16202022)
 
@@ -306,11 +344,12 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
                 v_tex = (flat_v[b_id % len(flat_v)] if l_idx == 2 else sweep_v[b_id]) if (flat_v is not None and sweep_v is not None) else None
 
                 c_j = np.clip(c_body * float(rng.uniform(0.93, 1.07)), 0.040, 0.93).astype(np.float32)
-                use_rim = c_rim if (c_rim is not None and bi == 0 and (ci % 2 == 1)) else None
+                is_f5_twi_rim = (shot == "F5" and not shallow_rim)
+                use_rim = c_rim if (c_rim is not None and ((bi == 0 and (ci % 2 == 1)) or (is_f5_twi_rim and bi == 1 and (ci % 3 == 0)))) else None
                 _draw_tapered_blade(
                     canvas, x0, y0, x1, y1, sag, hw_r, hw_t, None, c_j,
-                    col_rim=use_rim, alpha=1.0, val_tex=v_tex, val_strength=(0.036 if is_night else 0.058),
-                    sample_bilinear_fn=sample_bilinear_fn, dry_tip=False,
+                    col_rim=use_rim, alpha=1.0, val_tex=v_tex, val_strength=(0.042 if is_night else 0.058),
+                    sample_bilinear_fn=sample_bilinear_fn, dry_tip=(is_f5_twi_rim and use_rim is not None),
                 )
 
 
@@ -350,8 +389,19 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sweep_b = brushes["sweep"]
     sweep_v = brushes.get("sweep_val")
 
+    # 0) Round 6: Subtle dappled cloud-shadow sweep across upper-right meadow & warm sunlit glow around hat/skirt
+    yy_m, xx_m = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_m = xx_m / max(float(W), 1.0)
+    v_m = yy_m / max(float(H), 1.0)
+    drift_3b = 0.03 * float(np.clip(local_beat - 2.0, 0.0, 2.0))
+    cloud_lobe = np.exp(-(((u_m - (0.76 + drift_3b)) / 0.26) ** 2 + ((v_m - 0.24) / 0.26) ** 2))
+    cloud_lobe += 0.65 * np.exp(-(((u_m - (0.18 + drift_3b)) / 0.22) ** 2 + ((v_m - 0.16) / 0.20) ** 2))
+    c_sh_w = np.clip(cloud_lobe * 0.24, 0.0, 0.26)[..., None].astype(np.float32)
+    sh_dapple_col = (pal.GRASS_DARK * 0.72 + pal.MOON_BLUE * 0.24).astype(np.float32)
+    canvas[:] = canvas * (1.0 - c_sh_w) + sh_dapple_col[None, None, :] * c_sh_w
+
     # =========================================================================
-    # 1) Round S7b: Crisp Moebius Hand-Painted WHITE PLEATED LINEN SKIRT HEM (bottom-left)
+    # 1) Round S7b + Round 6: Crisp Moebius Hand-Painted WHITE PLEATED LINEN SKIRT HEM (bottom-left)
     #    Clean continuous wavy scalloped cel silhouette filled with flat warm-ivory & periwinkle-slate
     #    pleat shadow planes + gentle gouache brushwork texture (ZERO detached hem blocks, ZERO spiky fringes!)
     # =========================================================================
@@ -395,17 +445,21 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sk_buf[m_lit] = sk_white
     sk_buf[m_shd] = sk_fold
 
-    # Paint subtle organic gouache brush grain strictly inside sk_buf so it feels hand-painted, NOT plastic!
-    for pi in range(9):
-        ar_p = math.radians(-62.0 + pi * 7.2)
-        c_p = sk_white if (pi % 3 != 1) else sk_fold
+    # Round 12: Richer warm-cream / cool-periwinkle gouache linen-skirt fold & crease brushwork inside sk_buf
+    sk_warm_hi = np.array([0.955, 0.935, 0.862], dtype=np.float32)
+    sk_peri_dk = np.array([0.535, 0.582, 0.702], dtype=np.float32)
+    for pi in range(18):
+        ar_p = math.radians(-66.0 + pi * 3.85)
+        is_valley_p = (pi % 3 == 1)
+        c_p = sk_peri_dk if is_valley_p else (sk_warm_hi if pi % 3 == 0 else sk_white)
+        c_p1 = sk_fold if is_valley_p else sk_warm_hi
         draw_curved_stroke_fn(
             sk_buf,
-            ox + math.cos(ar_p) * (0.08 * W), oy - sy_min + math.sin(ar_p) * (0.08 * W),
-            ox + math.cos(ar_p) * (0.39 * W), oy - sy_min + math.sin(ar_p) * (0.39 * W),
-            (10.0 * s if pi % 2 == 0 else -10.0 * s), 0.018 * W,
-            flat_b[pi % len(flat_b)], c_p, None, 0.26,
-            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.05,
+            ox + math.cos(ar_p) * (0.07 * W), oy - sy_min + math.sin(ar_p) * (0.07 * W),
+            ox + math.cos(ar_p) * (0.40 * W), oy - sy_min + math.sin(ar_p) * (0.40 * W),
+            (10.0 * s if pi % 2 == 0 else -10.0 * s), (0.013 if is_valley_p else 0.018) * W,
+            flat_b[pi % len(flat_b)], c_p, c_p1, 0.44 if is_valley_p else 0.38,
+            val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.078,
         )
     # Delicate Moebius hem contour line strictly hugging outer scalloped edge!
     hem_edge = np.clip(1.0 - np.abs(r_hem - r_s - 1.4 * s) / (1.8 * s), 0.0, 1.0) * (skirt_alpha > 0.25)
@@ -413,6 +467,10 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     # Delicate Moebius fold crease lines in pleat valleys
     valley_line = np.clip((0.10 - pleat_v) / 0.10, 0.0, 1.0) * (r_s > 0.18 * W) * (r_s < r_hem - 10.0 * s)
     sk_buf[:] = sk_buf * (1.0 - 0.42 * valley_line[..., None]) + sk_line[None, None, :] * (0.42 * valley_line[..., None])
+    # Round 6: Subtle green meadow bounce-light along the outer linen hem resting in sunlit grass
+    hem_bounce = np.clip((hem_prox - 0.78) / 0.22, 0.0, 1.0) * 0.14
+    g_b_sk = np.array([0.66, 0.77, 0.43], dtype=np.float32)
+    sk_buf[:] = sk_buf * (1.0 - hem_bounce[..., None]) + g_b_sk[None, None, :] * hem_bounce[..., None]
 
     # Composite crisp hand-painted skirt onto meadow
     patch_s[:] = patch_s * (1.0 - skirt_alpha[..., None]) + sk_buf * skirt_alpha[..., None]
@@ -482,17 +540,25 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         d_csh = np.sqrt(((xx_h - (hx + 0.18 * rx_c)) / (rx_c * 1.16)) ** 2 +
                         ((yy_h - (hy_c_base + 0.14 * ry_c)) / (ry_c * 1.18)) ** 2)
         brim_buf[d_csh < 1.0] = straw_shd * 0.72 + straw_deep * 0.28
-        # Subtle hand-painted straw brush variation clipped strictly inside brim!
-        for bi_h in range(6):
-            th_h = -0.65 + bi_h * 0.26
-            c_bh = straw_lit if (bi_h % 2 == 0) else straw_mid
+        # Round 12: Woven concentric straw-brim coils + sunlit ochre/cream rim vs. cool olive-slate underside shadow!
+        straw_cream = np.array([0.955, 0.896, 0.648], dtype=np.float32)
+        straw_olive_shd = np.array([0.468, 0.442, 0.302], dtype=np.float32)
+        weave_b = (0.62 * np.sin(d_brim * 26.0 * math.pi * 0.5) + 0.38 * np.cos(ang_b * 42.0 + np.floor(d_brim * 12.0) * 1.4)).astype(np.float32)
+        under_b = np.clip((-sun_b - 0.14) / 0.72, 0.0, 1.0) * np.clip((d_brim - 0.52) / 0.48, 0.0, 1.0)
+        rim_lit_b = np.clip((sun_b - 0.14) / 0.72, 0.0, 1.0) * np.clip((d_brim - 0.55) / 0.45, 0.0, 1.0)
+        brim_buf[:] = brim_buf * (1.0 - (0.20 * np.clip(weave_b, 0.0, 1.0) + 0.24 * rim_lit_b)[..., None]) + straw_cream[None, None, :] * (0.20 * np.clip(weave_b, 0.0, 1.0) + 0.24 * rim_lit_b)[..., None]
+        brim_buf[:] = brim_buf * (1.0 - (0.14 * np.clip(-weave_b, 0.0, 1.0) + 0.32 * under_b)[..., None]) + straw_olive_shd[None, None, :] * (0.14 * np.clip(-weave_b, 0.0, 1.0) + 0.32 * under_b)[..., None]
+        for bi_h in range(13):
+            th_h = -0.82 + bi_h * 0.136
+            c_bh0 = straw_cream if (bi_h % 3 == 0) else (straw_lit if bi_h % 3 == 1 else straw_mid)
+            c_bh1 = straw_olive_shd if (th_h > 0.28) else (straw_mid if bi_h % 2 == 0 else straw_shd)
             draw_curved_stroke_fn(
                 brim_buf,
-                (hx - bx0) - rx_b * 0.90, (hy - by0) + ry_b * th_h,
-                (hx - bx0) + rx_b * 0.90, (hy - by0) + ry_b * th_h,
-                ry_b * 0.24, ry_b * 0.18,
-                flat_b[bi_h % len(flat_b)], c_bh, None, 0.22,
-                val_mod_tex=(flat_v[bi_h % len(flat_v)] if flat_v is not None else None), val_strength=0.06,
+                (hx - bx0) - rx_b * 0.94, (hy - by0) + ry_b * th_h,
+                (hx - bx0) + rx_b * 0.94, (hy - by0) + ry_b * th_h,
+                ry_b * 0.28, ry_b * 0.13,
+                flat_b[bi_h % len(flat_b)], c_bh0, c_bh1, 0.38,
+                val_mod_tex=(flat_v[bi_h % len(flat_v)] if flat_v is not None else None), val_strength=0.085,
             )
         # Delicate Moebius outer brim contour line
         brim_edge = np.clip(1.0 - np.abs(1.0 - d_brim) * (rx_b * (0.36 / s)), 0.0, 1.0) * (brim_a > 0.2)
@@ -517,14 +583,16 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         in_band = (yy_h <= y_bot_arc + 1.0 * s) & (yy_h >= y_bot_arc - band_h_px) & (in_x_crown > 0.3)
         band_col = np.where((x_cn > 0.20)[..., None], band_shad[None, None, :], band_lit[None, None, :])
         crown_buf = np.where(in_band[..., None], band_col, crown_buf)
-        # Subtle gouache stroke grain clipped strictly inside crown!
-        for ci_h in range(4):
-            y_ci = (hy_c_top - by0) + crown_h * (0.18 + 0.20 * ci_h)
+        # Round 12: Woven horizontal straw-coil bristle strokes clipped strictly inside crown!
+        for ci_h in range(7):
+            y_ci = (hy_c_top - by0) + crown_h * (0.10 + 0.13 * ci_h)
+            c_c0 = straw_cream if (ci_h % 3 == 0) else (straw_lit if ci_h % 2 == 0 else straw_mid)
+            c_c1 = straw_olive_shd if (ci_h >= 5) else straw_shd
             draw_curved_stroke_fn(
-                crown_buf, (hx - bx0) - rx_c * 0.9, y_ci, (hx - bx0) + rx_c * 0.9, y_ci,
-                ry_c * 0.25, crown_h * 0.12,
-                flat_b[(ci_h + 1) % len(flat_b)], straw_mid if ci_h % 2 else straw_lit, None, 0.16,
-                val_mod_tex=(flat_v[(ci_h + 1) % len(flat_v)] if flat_v is not None else None), val_strength=0.05,
+                crown_buf, (hx - bx0) - rx_c * 0.92, y_ci, (hx - bx0) + rx_c * 0.92, y_ci,
+                ry_c * 0.26, crown_h * 0.095,
+                flat_b[(ci_h + 1) % len(flat_b)], c_c0, c_c1, 0.24,
+                val_mod_tex=(flat_v[(ci_h + 1) % len(flat_v)] if flat_v is not None else None), val_strength=0.068,
             )
         # Delicate Moebius structural lines: crown top rim & outer silhouette
         top_edge = np.clip(1.0 - np.abs(1.0 - d_top) * (rx_c * (0.42 / s)), 0.0, 1.0) * (crown_a > 0.2)
@@ -536,9 +604,9 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         patch_h[:] = patch_h * (1.0 - crown_a[..., None]) + crown_buf * crown_a[..., None]
 
     # 3) Delicate light warm-cream silk ribbon tails emerging cleanly from right side of hatband,
-    #    LIFTING ONCE and SETTLING smoothly in the residual breeze!
+    #    LIFTING ONCE with subtle secondary breeze ripple and SETTLING smoothly!
     t_hold = float(np.clip((local_beat - 2.25) / 1.40, 0.0, 1.0))
-    flutter = math.sin(math.pi * t_hold) ** 1.45
+    flutter = (math.sin(math.pi * t_hold) ** 1.45) + 0.12 * math.sin(2.0 * math.pi * t_hold) * math.sin(math.pi * t_hold)
     rib_x0 = hx + rx_c * 0.88
     rib_y0 = hy_c_base + ry_c * 0.08
     for r_i, (len_m, ang_base, lift_m) in enumerate([(1.48, 0.06, -0.34), (1.16, 0.28, -0.22)]):
@@ -556,16 +624,19 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     draw_curved_stroke_fn(canvas, rib_x0 - 8.0 * s, rib_y0 - 4.0 * s, rib_x0 + 10.0 * s, rib_y0 + 4.0 * s,
                           4.0 * s, r_brim_px * 0.052, flat_b[0], band_lit, None, 0.98)
 
-    # 4) Delicate sunlit laid-down grass blades tucking naturally over outer skirt edge & lower hat brim + soft right-edge framing
+    # 4) Round 6: Sunlit laid-down grass blades tucking naturally over outer skirt edge & lower hat brim
+    #    + richer warm sunlit grass-tip impasto highlights along hero foreground tufts
     #    (strictly unified along gentle breeze toward upper-right -> ZERO 60-deg crossed bamboo ladder!)
     g_mid_c = pal.grass_color_for_sky(pal.GRASS_MID, sky)
     g_lit_c = pal.grass_color_for_sky(pal.GRASS_BRIGHT, sky)
     g_dk_c  = pal.grass_color_for_sky(pal.GRASS_DARK, sky)
+    g_tip_imp = np.array([0.935, 0.900, 0.618], dtype=np.float32)
     tuck_specs = [
         # Soft blades tucking over lower brim edge so hat rests physically nestled in meadow
         (hx - rx_b * 0.78, hy + ry_b * 0.84, hx - rx_b * 0.30, hy + ry_b * 0.48, -10.0, 5.2, g_mid_c, g_lit_c, 0.90),
         (hx - rx_b * 0.45, hy + ry_b * 0.95, hx + rx_b * 0.06, hy + ry_b * 0.62,  -9.0, 4.8, g_dk_c,  g_mid_c, 0.88),
         (hx + rx_b * 0.20, hy + ry_b * 0.92, hx + rx_b * 0.72, hy + ry_b * 0.50, -10.0, 5.2, g_mid_c, g_lit_c, 0.90),
+        (hx + rx_b * 0.56, hy + ry_b * 0.78, hx + rx_b * 1.02, hy + ry_b * 0.40, -11.0, 4.8, g_mid_c, g_lit_c, 0.88),
         # Soft blades tucking gently across bottom-left scalloped skirt hem
         (0.06 * W, 0.65 * H, 0.15 * W, 0.56 * H, -10.0, 4.8, g_mid_c, g_lit_c, 0.88),
         (0.18 * W, 0.80 * H, 0.27 * W, 0.71 * H, -11.0, 5.2, g_mid_c, g_lit_c, 0.90),
@@ -582,8 +653,17 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         draw_curved_stroke_fn(
             canvas, gx0, gy0, gx1, gy1, gsag * s, ghw * s,
             sweep_b[ti % len(sweep_b)], gc0, gc1, galp,
-            val_mod_tex=(sweep_v[ti % len(sweep_v)] if sweep_v is not None else None), val_strength=0.055,
+            val_mod_tex=(sweep_v[ti % len(sweep_v)] if sweep_v is not None else None), val_strength=0.062,
         )
+        # Warm sunlit golden-cream impasto catchlight along upper 38% of sunlit grass tips
+        if ti % 2 == 0:
+            tx0 = gx0 + 0.60 * (gx1 - gx0)
+            ty0 = gy0 + 0.60 * (gy1 - gy0)
+            draw_curved_stroke_fn(
+                canvas, tx0, ty0, gx1, gy1, gsag * 0.32 * s, ghw * 0.44 * s,
+                sweep_b[(ti + 1) % len(sweep_b)], gc1, g_tip_imp, 0.84,
+                val_mod_tex=(sweep_v[(ti + 1) % len(sweep_v)] if sweep_v is not None else None), val_strength=0.055,
+            )
 
 
 def draw_f6_bottom_grass_fringe(canvas, W, H, sky, brushes, pitch_deg,

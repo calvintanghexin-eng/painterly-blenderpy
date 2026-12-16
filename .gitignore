@@ -26,5 +26,9 @@ best/rev03_deliverables/*.zip
 best/rev04_deliverables/*.zip
 checkpoints/
 rounds/
+comparisons/track1_brushwork/*.mp4
+comparisons/track1_brushwork/*.gif
+comparisons/track1_brushwork/*.webp
+comparisons/track1_brushwork/*_temporal_strip_*.png
 *.pyc
 .DS_Store

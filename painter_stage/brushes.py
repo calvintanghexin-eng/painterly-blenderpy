@@ -9,10 +9,11 @@ No isotropic random noise masquerading as dry brush — strictly directional bri
 """
 import os
 import math
+from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = "/home/antigravity/chorus1_experiment"
+ROOT = os.environ.get("PAINTERLY_ROOT") or str(Path(__file__).resolve().parents[1])
 BRUSH_CACHE = os.path.join(ROOT, "painter_stage", "brushes_cache")
 
 
@@ -223,44 +224,50 @@ def generate_cloud_brush(H, W, rng):
     canvas = np.zeros((H, W), dtype=np.float32)
     val_map = np.zeros((H, W), dtype=np.float32)
 
-    # Organic gentle silhouette wave along top/bottom (subtle hand-swept taper so clouds never stack as rigid boxes)
+    # Organic gentle silhouette wave along top/bottom (smooth continuous contour so curved cloud domes NEVER stair-step!)
     n_clumps = int(rng.integers(7, 10))
     clump_edges = np.linspace(-0.88, 0.88, n_clumps + 1)
-    clump_edges[1:-1] += rng.uniform(-0.055, 0.055, n_clumps - 1)
-    chisel_L = float(rng.uniform(-0.14, 0.14))
-    chisel_R = float(rng.uniform(-0.14, 0.14))
-    edge_wave = 0.065 * _smooth_1d_noise(W, 3.5, rng)[None, :]
+    clump_edges[1:-1] += rng.uniform(-0.045, 0.045, n_clumps - 1)
+    chisel_L = float(rng.uniform(-0.12, 0.12))
+    chisel_R = float(rng.uniform(-0.12, 0.12))
+    edge_wave = 0.055 * _smooth_1d_noise(W, 3.5, rng)[None, :]
+    # Continuous smooth organic leading & trailing contour waves across v (eliminates discrete clump stair-stepping!)
+    lead_wave_v = (0.055 * (_smooth_1d_noise(H, 4.0, rng) - 0.5))[:, None]
+    trail_wave_v = (0.065 * (_smooth_1d_noise(H, 4.5, rng) - 0.5))[:, None]
+    abs_v = np.abs(v)
+    u_s_cont = np.clip(0.06 + 0.16 * (abs_v ** 1.55) + chisel_L * v + lead_wave_v, 0.02, 0.34)
+    u_e_cont = np.clip(0.94 - 0.20 * (abs_v ** 1.40) + chisel_R * v + trail_wave_v, 0.56, 0.985)
 
     for ci in range(n_clumps):
         va, vb = float(clump_edges[ci]), float(clump_edges[ci + 1])
         vc = 0.5 * (va + vb)
         abs_vc = abs(vc)
-        # Outer clumps start later and end earlier -> naturally organic tapered silhouette (NO 90-deg box corners!)
-        lead_curve = 0.06 + 0.14 * (abs_vc ** 1.6) + chisel_L * vc + float(rng.uniform(-0.03, 0.05))
-        trail_curve = 0.94 - 0.18 * (abs_vc ** 1.4) + chisel_R * vc + float(rng.uniform(-0.08, 0.04))
         clump_tone = float(rng.uniform(-0.85, 0.85))
-        n_sub = int(rng.integers(4, 7))
+        n_sub = int(rng.integers(5, 8))
         for si in range(n_sub):
             frac = (si + 0.5) / n_sub
-            v_b = va + (vb - va) * frac + float(rng.uniform(-0.014, 0.014))
-            wiggle = float(rng.uniform(-0.024, 0.024)) * np.sin(math.pi * u * float(rng.uniform(1.0, 2.0)) + float(rng.uniform(0, 6.28)))
-            v_track = v_b + wiggle + edge_wave * (0.45 if abs_vc > 0.55 else 0.18)
-            bw = float(rng.uniform(0.048, 0.092)) * (1.0 - 0.28 * (u ** 1.6))
-            cross = np.clip((1.0 - np.abs(v - v_track) / (bw + 1e-5)) * 2.1, 0.0, 1.0)
+            v_b = va + (vb - va) * frac + float(rng.uniform(-0.012, 0.012))
+            wiggle = float(rng.uniform(-0.022, 0.022)) * np.sin(math.pi * u * float(rng.uniform(1.0, 2.0)) + float(rng.uniform(0, 6.28)))
+            v_track = v_b + wiggle + edge_wave * (0.42 if abs_vc > 0.55 else 0.18)
+            bw = float(rng.uniform(0.055, 0.102)) * (1.0 - 0.24 * (u ** 1.5))
+            cross = np.clip((1.0 - np.abs(v - v_track) / (bw + 1e-5)) * 1.85, 0.0, 1.0)
             cross = cross * cross * (3.0 - 2.0 * cross)
 
-            u_s = float(np.clip(lead_curve + rng.uniform(-0.03, 0.04), 0.015, 0.30))
-            u_e = float(np.clip(trail_curve + rng.uniform(-0.09, 0.05), 0.58, 0.992))
-            t_b = np.clip((u - u_s) / max(u_e - u_s, 0.25), 0.0, 1.2)
+            # Sample continuous contour with subtle per-bristle organic stagger (no blocky step edges!)
+            u_s = np.clip(u_s_cont + float(rng.uniform(-0.025, 0.025)), 0.015, 0.36)
+            u_e = np.clip(u_e_cont + float(rng.uniform(-0.035, 0.030)), 0.54, 0.990)
+            t_b = np.clip((u - u_s) / np.maximum(u_e - u_s, 0.25), 0.0, 1.2)
 
-            # Softly chiseled bristle lead-in + crisp dry-brush paper-tooth feibai lift-off on trailing 35%!
-            lead_dry = np.clip((0.18 - t_b) / 0.18, 0.0, 1.0)
-            trail_dry = np.clip((t_b - 0.52) / 0.48, 0.0, 1.0)
-            ink_rem = 1.16 - 1.04 * (trail_dry ** float(rng.uniform(1.35, 1.95))) - 0.35 * (lead_dry ** 1.4)
-            dry_thresh = (0.12 + 0.56 * tooth) * (0.10 + 0.96 * trail_dry + 0.38 * lead_dry)
-            deposit = np.clip((ink_rem - dry_thresh) * 5.2, 0.0, 1.0)
-            lead_in = np.clip((u - u_s) / 0.032, 0.0, 1.0)
-            trail_out = np.clip((u_e - u) / 0.032, 0.0, 1.0)
+            # Softly feathered organic gouache lead-in + dry-brush paper-tooth lift-off on trailing 35%!
+            lead_dry = np.clip((0.20 - t_b) / 0.20, 0.0, 1.0)
+            trail_dry = np.clip((t_b - 0.54) / 0.46, 0.0, 1.0)
+            ink_rem = 1.15 - 0.98 * (trail_dry ** float(rng.uniform(1.35, 1.85))) - 0.28 * (lead_dry ** 1.4)
+            dry_thresh = (0.12 + 0.52 * tooth) * (0.10 + 0.92 * trail_dry + 0.32 * lead_dry)
+            deposit = np.clip((ink_rem - dry_thresh) * 3.6, 0.0, 1.0)
+            lead_in = np.clip((u - u_s) / 0.068, 0.0, 1.0)
+            trail_out = np.clip((u_e - u) / 0.072, 0.0, 1.0)
+            lead_in = lead_in * lead_in * (3.0 - 2.0 * lead_in)
+            trail_out = trail_out * trail_out * (3.0 - 2.0 * trail_out)
 
             sb = cross * deposit * lead_in * trail_out
             b_tone = 0.65 * clump_tone + 0.35 * float(rng.uniform(-0.9, 0.9))
@@ -268,9 +275,9 @@ def generate_cloud_brush(H, W, rng):
             canvas = np.maximum(canvas, sb)
 
     # Loaded opaque gouache center mass (organically curved envelope so zero flat box or holes in cloud body!)
-    u_env = np.maximum(0.0, np.sin(math.pi * np.clip((u - 0.05) / 0.78, 0.0, 1.0))) ** 0.55
-    core_v = np.clip((0.78 * u_env - np.abs(v) + (tooth - 0.5) * 0.10) / 0.12, 0.0, 1.0)
-    core_u = np.clip((u - 0.10) / 0.07, 0.0, 1.0) * np.clip((0.68 - u + (tooth - 0.5) * 0.14) / 0.14, 0.0, 1.0)
+    u_env = np.maximum(0.0, np.sin(math.pi * np.clip((u - 0.04) / 0.80, 0.0, 1.0))) ** 0.58
+    core_v = np.clip((0.78 * u_env - abs_v + (tooth - 0.5) * 0.11) / 0.16, 0.0, 1.0)
+    core_u = np.clip((u - 0.09) / 0.09, 0.0, 1.0) * np.clip((0.70 - u + (tooth - 0.5) * 0.14) / 0.18, 0.0, 1.0)
     canvas = np.maximum(canvas, core_v * core_u * 0.96)
     val_map = val_map * 0.65 + (tooth_f - 0.5) * 0.45 - 0.14 * v
     return np.clip(canvas, 0.0, 1.0).astype(np.float32), np.clip(val_map, -1.0, 1.0).astype(np.float32)
@@ -314,18 +321,29 @@ def generate_ink_drop(S, rng):
     r_eff = rad + (paper_grain - 0.5) * (0.165 + 0.145 * trail_dry)
     alpha = np.clip((r_bound - r_eff) / 0.022, 0.0, 1.0)
 
-    # Painterly gouache ultramarine outer fringe + crisp luminous periwinkle inner brush body (like static_05!)
-    pool_bias = 0.72 + 0.32 * np.cos(theta - float(rng.uniform(0.0, 6.28)))
-    edge_ring = np.exp(-(((r_eff - (r_bound - 0.062)) / 0.088) ** 2)) * alpha * pool_bias
-    edge_ring = np.clip(edge_ring * 0.72, 0.0, 0.78)
+    # Painterly watercolor ultramarine capillary drying rim + organic translucent marbled interior granulation!
+    ph_p1 = float(rng.uniform(0.0, 6.28))
+    ph_p2 = float(rng.uniform(0.0, 6.28))
+    pool_bias = (
+        0.78
+        + 0.28 * np.cos(theta - ph_p1)
+        + 0.16 * np.cos(3.0 * theta + ph_p2)
+        + 0.34 * (0.5 - tooth_coarse)
+    )
+    # Sharp outer capillary pigment ring + subtle secondary inward bloom
+    rim_outer = np.exp(-(((r_eff - (r_bound - 0.055)) / 0.078) ** 2))
+    rim_inner = 0.38 * np.exp(-(((r_eff - (r_bound - 0.145)) / 0.095) ** 2))
+    edge_ring = (rim_outer + rim_inner) * alpha * np.clip(pool_bias, 0.35, 1.35)
+    edge_ring = np.clip(edge_ring * 0.88, 0.0, 0.94)
     r_norm = np.clip(r_eff / (r_bound + 1e-4), 0.0, 1.0)
     wash_swirl = _paper_tooth_2d(max(16, S // 2), max(16, S // 2), rng)
     wash_swirl = np.array(Image.fromarray((wash_swirl * 255).astype(np.uint8)).resize((S, S), Image.BILINEAR), dtype=np.float32) / 255.0
+    # Translucent marbled watercolor interior (lighter matte cobalt wash in center, cold-press granulation, deeper pooled rim)
     pigment_var = (
-        0.08 * (1.0 - r_norm ** 1.6)
-        + 0.48 * (wash_swirl - 0.5)
-        + 0.58 * (paper_grain - 0.5)
-        - 0.28 * edge_ring
+        0.14 * (1.0 - r_norm ** 1.45)
+        + 0.62 * (wash_swirl - 0.5)
+        + 0.76 * (paper_grain - 0.5)
+        - 0.36 * edge_ring
     )
 
     # Occasional tiny crisp dry-brush paint fleck right beside dab edge
@@ -379,27 +397,75 @@ def generate_petal(S, rng):
     return np.clip(alpha, 0.0, 1.0).astype(np.float32), np.clip(shade_var, -1.0, 1.0).astype(np.float32)
 
 
-def generate_flower_bloom(S, rng):
-    """Loose painterly wildflower gouache dab cluster (never crisp vector daisy stickers!)."""
+def generate_flower_bloom_shaded(S, rng):
+    """Track 1: Organically asymmetric painterly wildflower gouache dab cluster (eliminates symmetric 5-petal decals!).
+    Returns (petal_a [S,S], core_a [S,S], petal_val [S,S] in [-1, 1]) with directional hog-bristle streaks,
+    foreshortened overlapping petal dabs, concave petal cupping, and off-center warm pollen core.
+    """
     yy, xx = np.mgrid[-1.0:1.0:complex(S), -1.0:1.0:complex(S)].astype(np.float32)
     petal_a = np.zeros((S, S), dtype=np.float32)
+    petal_val = np.zeros((S, S), dtype=np.float32)
     rot0 = float(rng.uniform(0.0, 2.0 * math.pi))
-    tooth = _paper_tooth_2d(S, S, rng)
-    n_pet = int(rng.choice([4, 5, 5]))
+    tooth_c = _paper_tooth_2d(S, S, rng)
+    tooth_f = _paper_tooth_2d(S, S, rng)
+    tooth = 0.55 * tooth_c + 0.45 * tooth_f
+    bristle = _smooth_1d_noise(S, 14.0, rng)[:, None]
+
+    # Asymmetric perspective tilt (mimics real meadow flowers viewed at natural 3/4 angles, never flat top-down stickers!)
+    n_pet = int(rng.choice([3, 4, 5, 5, 6]))
+    # Irregular angular spacing with one slightly wider natural gap
+    raw_gaps = rng.uniform(0.72, 1.38, n_pet)
+    raw_gaps /= float(np.sum(raw_gaps))
+    angs = rot0 + np.cumsum(raw_gaps) * (2.0 * math.pi)
+    # Sunlit direction in stamp space (upper-left)
+    sun_x, sun_y = -0.65, -0.76
+
     for k in range(n_pet):
-        ang = rot0 + k * (2.0 * math.pi / n_pet) + float(rng.uniform(-0.28, 0.28))
+        ang = float(angs[k]) + float(rng.uniform(-0.18, 0.18))
         ca, sa = math.cos(ang), math.sin(ang)
-        px = xx * ca + yy * sa
-        py = -xx * sa + yy * ca
-        plen = float(rng.uniform(0.32, 0.48))
-        pwid = float(rng.uniform(0.18, 0.30))
-        d = np.sqrt(((px - 0.36) / plen) ** 2 + (py / pwid) ** 2)
-        pa = np.clip((1.0 - d + (tooth - 0.5) * 0.26) / 0.24, 0.0, 1.0)
+        # Slight per-petal center offset so petals overlap organically like loose gouache brush dabs
+        ox = float(rng.uniform(-0.07, 0.07))
+        oy = float(rng.uniform(-0.07, 0.07))
+        px = (xx - ox) * ca + (yy - oy) * sa
+        py = -(xx - ox) * sa + (yy - oy) * ca
+        # Subtle crescent bend along each petal dab
+        bend = float(rng.uniform(-0.22, 0.22))
+        py_c = py - bend * ((px - 0.34) ** 2)
+
+        plen = float(rng.uniform(0.28, 0.50))
+        pwid = float(rng.uniform(0.14, 0.28))
+        center_r = float(rng.uniform(0.28, 0.42))
+        # Tapered gouache dab (slightly fuller near outer tip, narrower at stem attachment)
+        t_p = np.clip((px - (center_r - plen)) / (2.0 * plen + 1e-5), 0.0, 1.0)
+        wid_mod = pwid * (0.68 + 0.48 * np.sin(math.pi * (t_p ** 0.72)))
+        d = np.sqrt(((px - center_r) / plen) ** 2 + (py_c / np.maximum(wid_mod, 0.05)) ** 2)
+
+        # Crisp painterly gouache edge with cold-press paper bite + bristle streak
+        pa = np.clip((1.0 - d + (tooth - 0.5) * 0.28 + (bristle - 0.5) * 0.10) / 0.16, 0.0, 1.0)
+
+        # Directional petal shading: sunlit side warmer/brighter, base & shaded petals cupped cooler
+        sun_align = ca * sun_x + sa * sun_y
+        cup_v = -0.35 * ((1.0 - t_p) ** 1.4) + 0.42 * sun_align + 0.38 * (tooth_f - 0.5) + float(rng.uniform(-0.16, 0.16))
+        petal_val = np.where(pa > petal_a * 0.92, cup_v, petal_val)
         petal_a = np.maximum(petal_a, pa)
 
-    r_core = np.sqrt((xx - float(rng.uniform(-0.06, 0.06))) ** 2 + (yy - float(rng.uniform(-0.06, 0.06))) ** 2)
-    core_a = np.clip((0.24 - r_core + (tooth - 0.5) * 0.08) / 0.10, 0.0, 1.0)
-    return np.clip(petal_a, 0.0, 1.0).astype(np.float32), np.clip(core_a, 0.0, 1.0).astype(np.float32)
+    # Off-center organic dabbed pollen core (never bullseye-centered circle!)
+    cx_c = float(rng.uniform(-0.09, 0.09))
+    cy_c = float(rng.uniform(-0.09, 0.09))
+    c_asp = float(rng.uniform(0.78, 1.25))
+    r_core = np.sqrt(((xx - cx_c) * c_asp) ** 2 + ((yy - cy_c) / c_asp) ** 2)
+    core_a = np.clip((0.23 - r_core + (tooth - 0.5) * 0.10) / 0.085, 0.0, 1.0)
+    return (
+        np.clip(petal_a, 0.0, 1.0).astype(np.float32),
+        np.clip(core_a, 0.0, 1.0).astype(np.float32),
+        np.clip(petal_val, -1.0, 1.0).astype(np.float32),
+    )
+
+
+def generate_flower_bloom(S, rng):
+    """Loose painterly wildflower gouache dab cluster (never crisp vector daisy stickers!)."""
+    pa, ca, _ = generate_flower_bloom_shaded(S, rng)
+    return pa, ca
 
 
 def generate_broad_dry_drag(H, W, rng):
@@ -496,7 +562,7 @@ def build_or_load_brush_library(force_rebuild=False):
     lib_path = os.path.join(BRUSH_CACHE, "brush_library.npz")
     if os.path.exists(lib_path) and not force_rebuild:
         data = np.load(lib_path)
-        if all(k in data.files for k in ("cloud", "ink_var", "petal_var", "broad_drag", "ink_streak_alpha")):
+        if all(k in data.files for k in ("cloud", "ink_var", "petal_var", "broad_drag", "ink_streak_alpha", "flower_val")):
             return {k: data[k] for k in data.files}
 
     rng = np.random.default_rng(19860819)
@@ -511,7 +577,7 @@ def build_or_load_brush_library(force_rebuild=False):
     ink_a, ink_e, ink_v = zip(*[generate_ink_drop(256, rng) for _ in range(n_var)])
     is_a, is_e, is_v = zip(*[generate_ink_streak(128, 256, rng) for _ in range(n_var)])
     pet_a, pet_v = zip(*[generate_petal(256, rng) for _ in range(n_var)])
-    fl_p, fl_c = zip(*[generate_flower_bloom(128, rng) for _ in range(8)])
+    flw_p, flw_c, flw_v = zip(*[generate_flower_bloom_shaded(128, rng) for _ in range(8)])
 
     lib = {
         "sweep": np.stack(sw_a, axis=0),
@@ -532,8 +598,9 @@ def build_or_load_brush_library(force_rebuild=False):
         "ink_streak_var": np.stack(is_v, axis=0),
         "petal": np.stack(pet_a, axis=0),
         "petal_var": np.stack(pet_v, axis=0),
-        "flower_petal": np.stack(fl_p, axis=0),
-        "flower_core": np.stack(fl_c, axis=0),
+        "flower_petal": np.stack(flw_p, axis=0),
+        "flower_core": np.stack(flw_c, axis=0),
+        "flower_val": np.stack(flw_v, axis=0),
     }
     np.savez_compressed(lib_path, **lib)
     save_contact_sheet(lib, os.path.join(BRUSH_CACHE, "brush_contact_sheet.png"))

@@ -14,10 +14,21 @@ Combines Director's "先快后慢" (fast-to-slow ease-out whip-roll!) with clean
 """
 import math
 import numpy as np
+import palette as pal
+
+
+def _temp_shift_active() -> float:
+    """Return active painterly temperature shift strength (0.0 when tactile paint is disabled)."""
+    try:
+        import stroke_engine as _se
+        cfg = _se.get_active_paint_physics()
+        return float(cfg.get("temp_shift", 0.0)) if cfg.get("enabled", False) else 0.0
+    except Exception:
+        return 0.0
 
 
 def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curved_stroke_fn,
-                  v_tex=None, v_str=0.0):
+                  v_tex=None, v_str=0.0, capillary_rim=None):
     """Draw a hand-brushed curved stroke passing cleanly through 3 2D points (p0, pm, p1)."""
     x0, y0 = float(p0[0]), float(p0[1])
     xm, ym = float(pm[0]), float(pm[1])
@@ -29,14 +40,17 @@ def _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curv
     nx, ny = -dy / L, dx / L
     sag = (xm - 0.5 * (x0 + x1)) * nx + (ym - 0.5 * (y0 + y1)) * ny
     sag = float(np.clip(sag, -0.45 * L, 0.45 * L))
+    kwargs = {"val_mod_tex": v_tex, "val_strength": float(v_str)}
+    if capillary_rim is not None:
+        kwargs["capillary_rim"] = float(capillary_rim)
     draw_curved_stroke_fn(
         canvas, x0, y0, x1, y1, sag, float(hw_px), b_tex,
-        col0, col1, float(alpha), val_mod_tex=v_tex, val_strength=float(v_str),
+        col0, col1, float(alpha), **kwargs,
     )
 
 
 def _draw_circular_arc(canvas, cx, cy, r_px, th0, th1, hw_px, b_tex, col0, col1, alpha,
-                       draw_curved_stroke_fn, v_tex=None, v_str=0.0, r_mid_off=0.0):
+                       draw_curved_stroke_fn, v_tex=None, v_str=0.0, r_mid_off=0.0, capillary_rim=None):
     """Draw a smooth circular-arc brushstroke from angle th0 to th1 at radius r_px."""
     if r_px < 10.0 or abs(th1 - th0) < 1e-3:
         return
@@ -45,65 +59,104 @@ def _draw_circular_arc(canvas, cx, cy, r_px, th0, th1, hw_px, b_tex, col0, col1,
     pm = (cx + (r_px + r_mid_off) * math.cos(thm), cy + (r_px + r_mid_off) * math.sin(thm))
     p1 = (cx + r_px * math.cos(th1), cy + r_px * math.sin(th1))
     _draw_arc_3pt(canvas, p0, pm, p1, hw_px, b_tex, col0, col1, alpha, draw_curved_stroke_fn,
-                  v_tex=v_tex, v_str=v_str)
+                  v_tex=v_tex, v_str=v_str, capillary_rim=capillary_rim)
 
 
 def _static02_palette():
-    """Exact measured static_02_rolling_sky.jpg luminous gouache palette."""
+    """Round 10 Unified Bold Gouache Rolling Cloud-Sea Palette:
+    rich summer azure zenith, crisp golden-cream sunlit cumulus rim-glow, warm mid-lit billows,
+    sculpted cool slate-periwinkle & muted indigo cloud underbellies, and backlit golden grass
+    (strictly palette-safe: zero pure #FFFFFF/#000000, zero pink/magenta or cyan/teal).
+    """
     return {
-        "sky_center": np.array([0.482, 0.635, 0.828], dtype=np.float32),
-        "sky_rim":    np.array([0.558, 0.692, 0.856], dtype=np.float32),
-        "cld_lit":    np.array([0.942, 0.936, 0.908], dtype=np.float32),
-        "cld_shd":    np.array([0.736, 0.782, 0.864], dtype=np.float32),
-        "g_deep":     np.array([0.305, 0.392, 0.205], dtype=np.float32),
-        "g_mid":      np.array([0.455, 0.542, 0.258], dtype=np.float32),
-        "g_lit":      np.array([0.625, 0.695, 0.312], dtype=np.float32),
-        "g_sun":      np.array([0.755, 0.802, 0.368], dtype=np.float32),
+        "sky_center":  np.array([0.338, 0.518, 0.792], dtype=np.float32),  # rich Swedish summer azure zenith
+        "sky_rim":     np.array([0.618, 0.748, 0.884], dtype=np.float32),  # luminous airy horizon rim
+        "sky_streak":  np.array([0.755, 0.824, 0.916], dtype=np.float32),  # subtle wind-swept sky speed-streak
+        "sun_glow":    np.array([0.948, 0.918, 0.798], dtype=np.float32),  # warm summer sun atmospheric glow
+        "cld_rim":     np.array([0.955, 0.922, 0.772], dtype=np.float32),  # crisp golden-cream sunlit cumulus rim-glow
+        "cld_top":     np.array([0.946, 0.924, 0.842], dtype=np.float32),  # sunlit warm golden-cream crown
+        "cld_lit":     np.array([0.908, 0.896, 0.854], dtype=np.float32),  # warm mid-lit cream billow body
+        "cld_mid_shd": np.array([0.652, 0.714, 0.842], dtype=np.float32),  # cool periwinkle volumetric transition
+        "cld_shd":     np.array([0.468, 0.542, 0.728], dtype=np.float32),  # sculpted cool slate-periwinkle shadow
+        "cld_under":   np.array([0.348, 0.415, 0.618], dtype=np.float32),  # deep muted slate-indigo cloud underbelly
+        "g_deep":      np.array([0.208, 0.298, 0.145], dtype=np.float32),  # lush shaded foreground root bank
+        "g_mid":       np.array([0.412, 0.512, 0.226], dtype=np.float32),  # rich olive-sage mid grass
+        "g_lit":       np.array([0.662, 0.732, 0.302], dtype=np.float32),  # sunlit warm-sage blades
+        "g_sun":       np.array([0.865, 0.872, 0.412], dtype=np.float32),  # radiant backlit golden-amber tips
+        "pet_cream":   np.array([0.944, 0.924, 0.828], dtype=np.float32),  # warm paper-cream floating petal
+        "pet_gold":    np.array([0.930, 0.832, 0.432], dtype=np.float32),  # sunlit golden-ochre seed/petal
     }
 
 
 def _get_rolling_sky_dynamics(draw_idx, s=1.0):
-    """Director-directed FAST-TO-SLOW Ease-Out Whip-Roll (先快后慢!) across 22 sheets (44f @ 24fps):
-      - Launches fast & exhilarating (~16.0 deg/sheet!) right on Beat 8 hard cut;
-      - Eases smoothly & organically slower (~11.6 -> 7.7 -> 4.1 -> 1.6 deg/sheet) into dreamlike dizziness
-        right before Beat 12 hard cut to still 05-03a (NEVER dead-stopped, ZERO direction reversal!).
+    """Expressive FAST-TO-SLOW Ease-Out Whip-Roll + Dynamic FOV Breathing + Handheld Energy across 22 sheets:
+      - Launches with exhilarating snap (~19 deg/sheet) and wide FOV (0.90),
+      - Smoothly eases out into dreamy floating immersion while FOV breathes inward (0.90 -> 1.14),
+      - Subtle organic handheld whip-drift settling gently as angular velocity coasts down.
     """
     u = float(draw_idx) / 21.0
-    ease_fast_slow = 0.20 * u + 0.80 * (1.0 - (1.0 - u) ** 2.25)
-    roll_deg = -168.0 * ease_fast_slow
-    omega_rel = (0.20 + 0.80 * 2.25 * ((1.0 - u) ** 1.25)) / 0.93
-    drift_amp = (1.0 - u) ** 1.35
-    cx_off = 24.0 * drift_amp * math.cos(math.radians(roll_deg) * 1.1) * s
-    cy_off = 18.0 * drift_amp * math.sin(math.radians(roll_deg) * 1.1) * s
-    return roll_deg, math.radians(roll_deg), omega_rel, cx_off, cy_off
+    ease_fast_slow = 0.18 * u + 0.82 * (1.0 - (1.0 - u) ** 2.45)
+    roll_deg = -188.0 * ease_fast_slow
+    omega_rel = (0.18 + 0.82 * 2.45 * ((1.0 - u) ** 1.45)) / 0.92
+    # Dynamic lens breathing: wide exhilarating launch -> dreamy push-in settle
+    fov_scale = 0.90 + 0.24 * (1.0 - (1.0 - u) ** 1.75)
+    drift_amp = (1.0 - u) ** 1.25
+    cx_off = 32.0 * drift_amp * math.cos(math.radians(roll_deg) * 1.15) * s
+    cy_off = 24.0 * drift_amp * math.sin(math.radians(roll_deg) * 1.15) * s
+    return roll_deg, math.radians(roll_deg), omega_rel, cx_off, cy_off, fov_scale
 
 
 def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx,
-                         omega_rel=1.0, cx_off=0.0, cy_off=0.0):
-    """Paint loose, broad, interlocking hand-brushed gouache sky planes (ZERO vinyl-record bullseye rings!)
-    mixed with subtle velocity-coupled swirl arcs during the fast launch!
+                         omega_rel=1.0, cx_off=0.0, cy_off=0.0, fov_scale=1.0):
+    """Paint luminous summer zenith-to-rim sky with rotating sun glow, distant wispy cirrus tier,
+    broad interlocking hand-brushed gouache sky planes, and subtle speed-coupled whip-roll wind streaks.
     """
     s = float(H) / 720.0
     flat_b = brushes["flat"]
     flat_v = brushes.get("flat_val")
     cloud_b = brushes.get("cloud", flat_b)
     cloud_v = brushes.get("cloud_val", flat_v)
+    broad_b = brushes.get("broad_drag", cloud_b)
+    broad_v = brushes.get("broad_drag_val", cloud_v)
+    sweep_b = brushes.get("sweep", broad_b)
 
     cx, cy = 0.47 * W + cx_off, 0.45 * H + cy_off
-    c_ctr, c_rim = P["sky_center"], P["sky_rim"]
+    c_ctr, c_rim, c_sun = P["sky_center"], P["sky_rim"], P["sun_glow"]
+    c_streak = P.get("sky_streak", c_rim)
 
-    # 1) Very gentle luminous summer sky base (zero dark center bullseye!)
+    # 1) Rich luminous summer sky base + rotating warm sun glow in sky space!
     xs = (np.arange(W, dtype=np.float32) - cx)[None, :]
     ys = (np.arange(H, dtype=np.float32) - cy)[:, None]
     rr = np.sqrt(xs * xs + ys * ys)
-    t_r = np.clip(rr / (0.80 * W), 0.0, 1.0)
+    t_r = np.clip(rr / (0.76 * W / max(fov_scale, 0.7)), 0.0, 1.0)
     w_rim = (t_r * t_r * (3.0 - 2.0 * t_r))[..., None]
-    canvas[:] = (c_ctr[None, None, :] * (1.0 - w_rim) + c_rim[None, None, :] * w_rim).astype(np.float32)
+    sky_bg = (c_ctr[None, None, :] * (1.0 - w_rim) + c_rim[None, None, :] * w_rim).astype(np.float32)
+    # Rotating directional summer sun luminosity (aligned opposite cloud shadow vector!)
+    sun_src_ang = math.radians(52.0 + 180.0) + roll_rad
+    sx_sun = cx + 0.34 * W * math.cos(sun_src_ang)
+    sy_sun = cy + 0.34 * W * math.sin(sun_src_ang)
+    d2_sun = ((np.arange(W, dtype=np.float32)[None, :] - sx_sun) ** 2 + (np.arange(H, dtype=np.float32)[:, None] - sy_sun) ** 2) / ((0.44 * W) ** 2)
+    sun_w = (0.34 * np.exp(-d2_sun))[..., None].astype(np.float32)
+    canvas[:] = sky_bg * (1.0 - sun_w) + c_sun[None, None, :] * sun_w
 
     rng_sky = np.random.default_rng(20260608)
     rng_b = np.random.default_rng(20261800 + draw_idx * 3917)
     ca_r, sa_r = math.cos(roll_rad), math.sin(roll_rad)
-    vel_arc_mul = 0.78 + 0.38 * float(np.clip(omega_rel, 0.2, 2.2))
+    vel_arc_mul = 0.78 + 0.46 * float(np.clip(omega_rel, 0.2, 2.4))
+
+    # 1b) High-altitude distant wispy cirrus tier (rotates with subtle 0.88x depth parallax!)
+    rng_cir = np.random.default_rng(20260911)
+    for ci_r in range(14):
+        r_c = float(rng_cir.uniform(0.12, 0.62)) * H * fov_scale
+        th_c0 = float(rng_cir.uniform(0.0, 2.0 * math.pi)) + roll_rad * 0.88
+        arc_c = float(rng_cir.uniform(0.28, 0.64)) * (0.85 + 0.22 * min(omega_rel, 2.0))
+        col_c = (P["cld_lit"] * 0.54 + c_rim * 0.46).astype(np.float32)
+        bi_c = ci_r % len(broad_b)
+        _draw_circular_arc(
+            canvas, cx, cy, r_c, th_c0 - 0.5 * arc_c, th_c0 + 0.5 * arc_c,
+            float(rng_cir.uniform(8.5, 19.0)) * s, broad_b[bi_c], col_c, None, 0.28,
+            draw_curved_stroke_fn, v_tex=(broad_v[bi_c] if broad_v is not None else None), v_str=0.038, capillary_rim=0.0,
+        )
 
     # 2a) 56 broad free-angled interlocking gouache sky planes in rotating sky space (COMPLETELY kills vinyl rings & sharp square tiles!)
     for pi in range(56):
@@ -121,12 +174,16 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
         pm = (sx + float(rng_sky.uniform(-18.0, 18.0)) * s, sy + float(rng_sky.uniform(-18.0, 18.0)) * s)
         p1 = (sx + dx_p, sy + dy_p)
         tone_p = float(rng_sky.uniform(-1.0, 1.0))
-        col_p = np.clip((0.5 * c_ctr + 0.5 * c_rim) * (1.0 + 0.050 * tone_p), 0.18, 0.94).astype(np.float32)
+        ts_now = _temp_shift_active()
+        if ts_now > 1e-4:
+            col_p = pal.apply_painterly_temp_shift(0.5 * c_ctr + 0.5 * c_rim, 0.062 * tone_p, temp_strength=ts_now, min_val=0.18, max_val=0.94)
+        else:
+            col_p = np.clip((0.5 * c_ctr + 0.5 * c_rim) * (1.0 + 0.050 * tone_p), 0.18, 0.94).astype(np.float32)
         bi = int(rng_b.integers(0, len(cloud_b)))
         _draw_arc_3pt(
             canvas, p0, pm, p1, float(rng_sky.uniform(52.0, 96.0)) * s, cloud_b[bi], col_p, None,
             float(rng_sky.uniform(0.26, 0.42)), draw_curved_stroke_fn,
-            v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
+            v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.054 if ts_now > 1e-4 else 0.036),
         )
 
     # 2b) 42 expressive velocity-coupled sweeping swirl washes (stronger during fast launch, gentle when coasting!)
@@ -150,45 +207,85 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
+    # 2c) Round 10 & 17: Velocity-gated whip-roll dry-brush kinetic smear wakes following the -188 deg ease-out curve!
+    #     Bold tangential wind-swept dry-brush motion wakes during fast launch (omega_rel ~ 2.0),
+    #     easing cleanly to crisp stillness (streak_energy -> 0.0) at the settle!
+    streak_energy = float(np.clip((omega_rel - 0.34) / 1.50, 0.0, 1.0))
+    if streak_energy > 0.04:
+        rng_ws = np.random.default_rng(20261052)
+        for wi in range(26):
+            r_ws = float(rng_ws.uniform(0.18, 0.64)) * H * fov_scale
+            th_ws = float(rng_ws.uniform(0.0, 2.0 * math.pi)) + roll_rad * float(rng_ws.uniform(0.94, 1.06))
+            arc_ws = math.radians(float(rng_ws.uniform(18.0, 42.0)) * (0.40 + 0.95 * streak_energy))
+            hw_ws = float(rng_ws.uniform(2.4, 6.4)) * s
+            alp_ws = float(rng_ws.uniform(0.12, 0.25)) * (0.28 + 0.72 * streak_energy)
+            col_w0 = c_streak if (wi % 3 != 0) else (P["cld_rim"] * 0.58 + c_rim * 0.42).astype(np.float32)
+            col_w1 = (c_ctr * 0.52 + c_rim * 0.48).astype(np.float32)
+            _draw_circular_arc(
+                canvas, cx, cy, r_ws, th_ws, th_ws + arc_ws, hw_ws,
+                sweep_b[wi % len(sweep_b)], col_w0, col_w1, alp_ws,
+                draw_curved_stroke_fn, v_str=0.045, capillary_rim=0.0,
+            )
+
 
 def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx,
-                                   omega_rel=1.0, cx_off=0.0, cy_off=0.0):
-    """Paint 3 organic billowing clouds with UNIFIED SUNLIGHT SHADOWS & ONE-SIDED TRAILING-ONLY DRY-BRUSH ARCS!"""
+                                   omega_rel=1.0, cx_off=0.0, cy_off=0.0, fov_scale=1.0):
+    """Round 10 Volumetric Cloud-Sea Gouache Painter:
+    Paints 3 hero towering cumulus banks with unmistakable sunlit-rim / cool-underbelly lighting drama:
+      - Pass A: Deep muted slate-indigo cloud underbelly base (offset strongly anti-sun so it stays visibly sculpted!)
+      - Pass B: Cool slate-periwinkle volumetric mid-shadow billows
+      - Pass C: Warm mid-lit cream cumulus body (offset slightly sunward to expose cool underbelly volume)
+      - Pass D: Internal cool-periwinkle billow crevice shadows + crisp golden-cream sunlit rim-glow palette-knife strokes
+      - Pass E: Volumetric wind-swept hog-bristle / dry-brush trailing wakes coupled to the -188 deg whip-roll curve!
+    """
     s = float(H) / 720.0
-    cloud_b = brushes.get("cloud", brushes["flat"])
-    cloud_v = brushes.get("cloud_val", brushes.get("flat_val"))
+    flat_b = brushes["flat"]
+    flat_v = brushes.get("flat_val")
+    cloud_b = brushes.get("cloud", flat_b)
+    cloud_v = brushes.get("cloud_val", flat_v)
     broad_b = brushes.get("broad_drag", cloud_b)
     broad_v = brushes.get("broad_drag_val", cloud_v)
+    sweep_b = brushes.get("sweep", broad_b)
 
     cx, cy = 0.47 * W + cx_off, 0.45 * H + cy_off
-    c_lit, c_shd = P["cld_lit"], P["cld_shd"]
-    trail_mul = float(np.clip(0.40 + 0.58 * omega_rel, 0.46, 1.72))
-    trail_alp_mul = float(np.clip(0.50 + 0.38 * omega_rel, 0.52, 1.18))
+    c_rim = P.get("cld_rim", P["cld_top"])
+    c_top = P["cld_top"]
+    c_lit = P["cld_lit"]
+    c_mid_shd = P.get("cld_mid_shd", (0.55 * P["cld_shd"] + 0.45 * c_lit).astype(np.float32))
+    c_shd = P["cld_shd"]
+    c_under = P.get("cld_under", (c_shd * 0.76).astype(np.float32))
+
+    trail_mul = float(np.clip(0.42 + 0.68 * omega_rel, 0.48, 2.05))
+    trail_alp_mul = float(np.clip(0.56 + 0.42 * omega_rel, 0.56, 1.26))
+    ts_now = _temp_shift_active()
 
     # Unified anti-sun shadow offset vector in rotating sky space (all 3 clouds lit by ONE real summer sun!)
     sun_ang = math.radians(52.0) + roll_rad
     shd_dx_unit = math.cos(sun_ang)
     shd_dy_unit = math.sin(sun_ang)
+    # Sun-facing rim direction (strictly opposite anti-sun shadow vector)
+    rim_dx_unit = -shd_dx_unit
+    rim_dy_unit = -shd_dy_unit
 
     # Asymmetric non-equilateral 3-cloud layout (breaks 120-deg triangle pinwheel!)
     # Spec: (r_frac_H, th0_deg, arc_deg, thick_H, n_wisp_trail, p1_u, p2_u, p3_u, seed_c)
     cloud_specs = [
-        (0.185, +104.0, 118.0, 0.175, 6, -0.26, +0.18, +0.48, 301),  # Hero lower-center billowing cumulus
-        (0.445,   -6.0,  82.0, 0.185, 8, -0.16, +0.24, -0.44, 302),  # Grand sweeping outer-right cumulus arc
-        (0.575, +192.0,  50.0, 0.125, 5, +0.14, -0.22, +0.40, 303),  # Asymmetric companion cloud (NOT 120 deg apart!)
+        (0.185, +104.0, 126.0, 0.205, 9, -0.26, +0.18, +0.48, 301),  # Hero lower-center billowing cumulus
+        (0.445,   -6.0,  90.0, 0.210, 11, -0.16, +0.24, -0.44, 302), # Grand sweeping outer-right cumulus arc
+        (0.575, +192.0,  58.0, 0.148, 7, +0.14, -0.22, +0.40, 303),  # Asymmetric companion cloud
     ]
 
     for (r_f, th0_deg, arc_deg, th_f, nw_trail, p1u, p2u, p3u, cseed) in cloud_specs:
-        r_mid = r_f * H
+        r_mid = r_f * H * fov_scale
         th_c = math.radians(th0_deg) + roll_rad
         half_arc = math.radians(0.5 * arc_deg) * (0.94 + 0.08 * min(omega_rel, 2.0))
-        thick_px = th_f * H
+        thick_px = th_f * H * (0.90 + 0.12 * fov_scale)
 
         rng_skel = np.random.default_rng(cseed * 137 + 23)
         rng_c = np.random.default_rng(cseed * 97 + draw_idx * 4099)
 
-        r_mid_b = r_mid + float(rng_c.uniform(-2.2, 2.2)) * s
-        th_c_b = th_c + float(rng_c.uniform(-0.008, 0.008))
+        r_mid_b = r_mid + float(rng_c.uniform(-1.8, 1.8)) * s
+        th_c_b = th_c + float(rng_c.uniform(-0.006, 0.006))
 
         def _billow_env(u_a):
             edge = max(0.0, 1.0 - (abs(u_a) / 0.96) ** 2.05)
@@ -197,60 +294,150 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             d3 = 0.40 * math.exp(-((u_a - p3u) / 0.23) ** 2)
             return edge * (0.20 + d1 + d2 + d3)
 
-        # A) UNIFIED SUN-DIRECTION SHADOW BASE (all 3 clouds share ONE sky-space sunlight direction!)
-        sh_ox = shd_dx_unit * thick_px * 0.19
-        sh_oy = shd_dy_unit * thick_px * 0.19
-        for si in range(16):
-            u_s = float(rng_skel.uniform(-0.74, 0.74)) + float(rng_c.uniform(-0.025, 0.025))
+        # A) DEEP MUTED SLATE-INDIGO UNDERBELLY BASE (offset +0.34*thick_px anti-sun so cool belly is unmistakably sculpted!)
+        ub_ox = shd_dx_unit * thick_px * 0.34
+        ub_oy = shd_dy_unit * thick_px * 0.34
+        for ui in range(18):
+            u_s = float(rng_skel.uniform(-0.76, 0.76)) + float(rng_c.uniform(-0.018, 0.018))
             env_s = max(0.16, _billow_env(u_s))
             th_s = th_c_b + u_s * half_arc
-            v_r = float(rng_skel.uniform(-0.34, 0.22)) * env_s
+            v_r = float(rng_skel.uniform(-0.28, 0.26)) * env_s
             r_s = max(14.0 * s, r_mid_b + v_r * thick_px)
-            d_arc = half_arc * float(rng_skel.uniform(0.18, 0.36)) * max(0.30, 1.0 - 0.42 * abs(u_s))
-            hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.18, 0.30)) * (0.62 + 0.38 * env_s), 10.0 * s, 34.0 * s))
+            d_arc = half_arc * float(rng_skel.uniform(0.18, 0.36)) * max(0.32, 1.0 - 0.40 * abs(u_s))
+            hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.19, 0.31)) * (0.62 + 0.38 * env_s), 11.0 * s, 36.0 * s))
             bi = int(rng_c.integers(0, len(cloud_b)))
-            col_s = np.clip(c_shd * float(rng_c.uniform(0.98, 1.02)), 0.16, 0.94).astype(np.float32)
+            base_u = c_under if (ui % 3 != 0) else c_shd
+            if ts_now > 1e-4:
+                col_u = pal.apply_painterly_temp_shift(base_u, float(rng_c.uniform(-0.055, 0.025)), temp_strength=ts_now, min_val=0.14, max_val=0.92)
+            else:
+                col_u = np.clip(base_u * float(rng_c.uniform(0.96, 1.04)), 0.14, 0.92).astype(np.float32)
+            _draw_circular_arc(
+                canvas, cx + ub_ox, cy + ub_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, cloud_b[bi],
+                col_u, c_shd, float(rng_skel.uniform(0.76, 0.90)), draw_curved_stroke_fn,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.058 if ts_now > 1e-4 else 0.032),
+                capillary_rim=0.0,
+            )
+
+        # B) COOL SLATE-PERIWINKLE VOLUMETRIC MID-SHADOW BILLOWS (offset +0.16*thick_px anti-sun)
+        sh_ox = shd_dx_unit * thick_px * 0.16
+        sh_oy = shd_dy_unit * thick_px * 0.16
+        for si in range(20):
+            u_s = float(rng_skel.uniform(-0.78, 0.78)) + float(rng_c.uniform(-0.018, 0.018))
+            env_s = max(0.16, _billow_env(u_s))
+            th_s = th_c_b + u_s * half_arc
+            v_r = float(rng_skel.uniform(-0.34, 0.24)) * env_s
+            r_s = max(14.0 * s, r_mid_b + v_r * thick_px)
+            d_arc = half_arc * float(rng_skel.uniform(0.16, 0.34)) * max(0.30, 1.0 - 0.42 * abs(u_s))
+            hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.17, 0.29)) * (0.60 + 0.40 * env_s), 10.0 * s, 34.0 * s))
+            bi = int(rng_c.integers(0, len(cloud_b)))
+            base_m = c_shd if (si % 2 == 0) else c_mid_shd
+            if ts_now > 1e-4:
+                col_s = pal.apply_painterly_temp_shift(base_m, float(rng_c.uniform(-0.050, 0.035)), temp_strength=ts_now, min_val=0.16, max_val=0.93)
+            else:
+                col_s = np.clip(base_m * float(rng_c.uniform(0.97, 1.03)), 0.16, 0.93).astype(np.float32)
             _draw_circular_arc(
                 canvas, cx + sh_ox, cy + sh_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, cloud_b[bi],
-                col_s, None, float(rng_skel.uniform(0.70, 0.86)), draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.024,
+                col_s, c_mid_shd, float(rng_skel.uniform(0.72, 0.88)), draw_curved_stroke_fn,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.054 if ts_now > 1e-4 else 0.028),
+                capillary_rim=0.0,
             )
 
-        # B) Lush organic billowing warm-cream cumulus body (smooth overlapping cloud_b domes!)
-        for li in range(44):
-            u_l = float(rng_skel.uniform(-0.82, 0.82)) + float(rng_c.uniform(-0.025, 0.025))
+        # C) WARM MID-LIT CUMULUS BILLOW BODY (shifted -0.08*thick_px sunward so anti-sun underbelly stays proudly exposed!)
+        lit_ox = rim_dx_unit * thick_px * 0.08
+        lit_oy = rim_dy_unit * thick_px * 0.08
+        for li in range(38):
+            u_l = float(rng_skel.uniform(-0.80, 0.80)) + float(rng_c.uniform(-0.018, 0.018))
             env = max(0.16, _billow_env(u_l))
-            v_r = float(rng_skel.uniform(-0.46, 0.26)) * env
-            r_l = max(14.0 * s, r_mid_b + v_r * thick_px + float(rng_c.uniform(-2.2, 2.2)) * s)
+            v_r = float(rng_skel.uniform(-0.42, 0.20)) * env
+            r_l = max(14.0 * s, r_mid_b + v_r * thick_px + float(rng_c.uniform(-1.8, 1.8)) * s)
             th_l = th_c_b + u_l * half_arc
             taper_u = max(0.28, 1.0 - 0.46 * abs(u_l))
-            d_arc = half_arc * float(rng_skel.uniform(0.16, 0.36)) * taper_u
-            hw_px = float(np.clip(thick_px * float(rng_c.uniform(0.20, 0.36)) * (0.60 + 0.42 * env), 11.0 * s, 40.0 * s))
+            d_arc = half_arc * float(rng_skel.uniform(0.15, 0.34)) * taper_u
+            hw_px = float(np.clip(thick_px * float(rng_c.uniform(0.17, 0.31)) * (0.58 + 0.42 * env), 10.0 * s, 36.0 * s))
             bi = int(rng_c.integers(0, len(cloud_b)))
-            col_l = np.clip(c_lit * float(rng_c.uniform(0.985, 1.012)), 0.16, 0.955).astype(np.float32)
-            r_puff = -float(rng_skel.uniform(2.0, 8.0)) * env * s
+            # Modulate tone by how much this billow faces the sun vs anti-sun!
+            px_l = cx + lit_ox + r_l * math.cos(th_l)
+            py_l = cy + lit_oy + r_l * math.sin(th_l)
+            sun_dot = ((px_l - cx) * rim_dx_unit + (py_l - cy) * rim_dy_unit) / max(r_l, 1.0)
+            base_cl = c_top if (v_r < -0.10 or sun_dot > 0.25) else c_lit
+            if ts_now > 1e-4:
+                dome_v = float(np.clip(-v_r * 0.14 + 0.045 * sun_dot + rng_c.uniform(-0.02, 0.025), -0.06, 0.08))
+                col_l = pal.apply_painterly_temp_shift(base_cl, dome_v, temp_strength=ts_now, min_val=0.16, max_val=0.952)
+            else:
+                col_l = np.clip(base_cl * float(rng_c.uniform(0.985, 1.012)), 0.16, 0.952).astype(np.float32)
+            r_puff = -float(rng_skel.uniform(2.0, 7.5)) * env * s
             _draw_circular_arc(
-                canvas, cx, cy, r_l, th_l - d_arc, th_l + d_arc, hw_px, cloud_b[bi],
-                col_l, None, 0.94, draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.022, r_mid_off=r_puff,
+                canvas, cx + lit_ox, cy + lit_oy, r_l, th_l - d_arc, th_l + d_arc, hw_px, cloud_b[bi],
+                col_l, c_lit, 0.88, draw_curved_stroke_fn,
+                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.052 if ts_now > 1e-4 else 0.026), r_mid_off=r_puff,
+                capillary_rim=0.0,
             )
 
-        # C) ONE-SIDED TRAILING-ONLY OVERLAPPING WIDE/MEDIUM DRY-BRUSH FEATHERED TRAILS (ZERO Wi-Fi quotes, ZERO fork tines!)
-        #    Varies randomly in width (5.5..14px) and overlap across the trailing (+theta) wake!
-        for wi in range(nw_trail):
-            r_off_f = float(rng_skel.uniform(-0.42, 0.38))
-            r_w = max(0.12 * H, r_mid_b + r_off_f * thick_px * 0.85)
-            # Deeply rooted inside the cloud body so dry-brush pigment pulls seamlessly out of the trailing edge!
-            th_start = th_c_b + half_arc * float(rng_skel.uniform(0.28, 0.72))
-            arc_w = math.radians(float(rng_skel.uniform(14.0, 30.0)) * trail_mul)
-            th_end = th_start + arc_w
-            hw_w = float(rng_skel.uniform(5.5, 13.5)) * s
-            bi = (wi * 3 + cseed + draw_idx // 3) % len(broad_b)
-            alp_w = float(np.clip(rng_skel.uniform(0.36, 0.66) * trail_alp_mul, 0.24, 0.78))
+        # D1) INTERNAL VOLUMETRIC CREVICE SHADOWS (cool slate-periwinkle tucked between cumulus domes!)
+        for ci_sh in range(12):
+            u_k = float(rng_skel.uniform(-0.62, 0.62))
+            env_k = max(0.18, _billow_env(u_k))
+            th_k = th_c_b + u_k * half_arc
+            r_k = max(14.0 * s, r_mid_b + float(rng_skel.uniform(-0.06, 0.26)) * env_k * thick_px)
+            d_arc = half_arc * float(rng_skel.uniform(0.10, 0.22))
+            hw_k = float(np.clip(thick_px * float(rng_skel.uniform(0.10, 0.18)) * (0.65 + 0.35 * env_k), 6.5 * s, 21.0 * s))
+            bi = (ci_sh * 3 + cseed) % len(broad_b)
+            col_k = c_mid_shd if (ci_sh % 2 == 0) else c_shd
             _draw_circular_arc(
-                canvas, cx, cy, r_w, th_start, th_end, hw_w, broad_b[bi], c_lit, None,
+                canvas, cx + sh_ox * 0.55, cy + sh_oy * 0.55, r_k, th_k - d_arc, th_k + d_arc, hw_k,
+                broad_b[bi], col_k, c_mid_shd, float(rng_skel.uniform(0.36, 0.54)),
+                draw_curved_stroke_fn, v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.050, capillary_rim=0.0,
+            )
+
+        # D2) CRISP GOLDEN-CREAM SUNLIT CUMULUS RIM-GLOW & PALETTE-KNIFE CROWN IMPASTO STROKES!
+        rim_ox = rim_dx_unit * thick_px * 0.24
+        rim_oy = rim_dy_unit * thick_px * 0.24
+        for ri in range(16):
+            u_r = float(rng_skel.uniform(-0.74, 0.74))
+            env_r = max(0.18, _billow_env(u_r))
+            th_r = th_c_b + u_r * half_arc
+            r_r = max(14.0 * s, r_mid_b + float(rng_skel.uniform(-0.36, -0.02)) * env_r * thick_px)
+            d_arc = half_arc * float(rng_skel.uniform(0.10, 0.24)) * max(0.35, 1.0 - 0.38 * abs(u_r))
+            hw_r = float(np.clip(thick_px * float(rng_skel.uniform(0.08, 0.16)) * (0.65 + 0.35 * env_r), 5.5 * s, 18.0 * s))
+            bi = (ri * 5 + cseed) % len(flat_b)
+            _draw_circular_arc(
+                canvas, cx + rim_ox, cy + rim_oy, r_r, th_r - d_arc, th_r + d_arc, hw_r,
+                flat_b[bi], c_rim, c_top, float(rng_skel.uniform(0.72, 0.90)),
+                draw_curved_stroke_fn, v_tex=(flat_v[bi] if flat_v is not None else None), v_str=0.056,
+                r_mid_off=-float(rng_skel.uniform(2.5, 6.5)) * s, capillary_rim=0.0,
+            )
+
+        # E) VOLUMETRIC WIND-SWEPT HOG-BRISTLE / DRY-BRUSH TRAILING WAKES (coupled to -188 deg ease-out omega_rel!)
+        for wi in range(nw_trail):
+            r_off_f = float(rng_skel.uniform(-0.44, 0.42))
+            r_w = max(0.12 * H, r_mid_b + r_off_f * thick_px * 0.85)
+            # Deeply rooted inside the cloud body so hog-bristle pigment pulls seamlessly out of the trailing edge!
+            th_start = th_c_b + half_arc * float(rng_skel.uniform(0.24, 0.72))
+            arc_w = math.radians(float(rng_skel.uniform(14.0, 32.0)) * trail_mul)
+            th_end = th_start + arc_w
+            hw_w = float(rng_skel.uniform(4.8, 13.0)) * s
+            bi = (wi * 3 + cseed + draw_idx // 3) % len(broad_b)
+            alp_w = float(np.clip(rng_skel.uniform(0.34, 0.66) * trail_alp_mul, 0.24, 0.78))
+            # Match trail pigment to volumetric lighting tier (golden rim, warm body, or cool periwinkle underbelly!)
+            if wi % 4 == 0:
+                c_w0, c_w1 = c_shd, c_mid_shd
+                ox_w, oy_w = sh_ox * 0.65, sh_oy * 0.65
+                b_tex_w = broad_b[bi]
+                v_tex_w = broad_v[bi] if broad_v is not None else None
+            elif wi % 4 == 1:
+                c_w0, c_w1 = c_rim, c_top
+                ox_w, oy_w = rim_ox * 0.60, rim_oy * 0.60
+                b_tex_w = sweep_b[wi % len(sweep_b)]
+                v_tex_w = None
+            else:
+                c_w0, c_w1 = c_lit, c_mid_shd
+                ox_w, oy_w = 0.0, 0.0
+                b_tex_w = broad_b[bi]
+                v_tex_w = broad_v[bi] if broad_v is not None else None
+            _draw_circular_arc(
+                canvas, cx + ox_w, cy + oy_w, r_w, th_start, th_end, hw_w, b_tex_w, c_w0, c_w1,
                 alp_w, draw_curved_stroke_fn,
-                v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.036,
+                v_tex=v_tex_w, v_str=0.044, capillary_rim=0.0,
             )
 
 
@@ -368,12 +555,68 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                     alp = 0.74 if use_br else 0.95
 
                 b_id = (layer_idx * 17 + ci * 7 + bi * 3) % len(b_arr)
-                c0 = np.clip(c0 * float(rng_c.uniform(0.92, 1.06)), 0.06, 0.90).astype(np.float32)
-                c1 = np.clip(c1 * float(rng_c.uniform(0.94, 1.07)), 0.06, 0.93).astype(np.float32)
+                ts_now = _temp_shift_active()
+                if ts_now > 1e-4:
+                    c0 = pal.apply_painterly_temp_shift(c0, float(rng_c.uniform(-0.08, 0.04)), temp_strength=ts_now, min_val=0.06, max_val=0.90)
+                    tip_lift = 0.09 if layer_idx == 2 else 0.03
+                    c1 = pal.apply_painterly_temp_shift(c1, float(rng_c.uniform(-0.04, 0.07)) + tip_lift, temp_strength=ts_now, min_val=0.06, max_val=0.93)
+                else:
+                    c0 = np.clip(c0 * float(rng_c.uniform(0.92, 1.06)), 0.06, 0.90).astype(np.float32)
+                    c1 = np.clip(c1 * float(rng_c.uniform(0.94, 1.07)), 0.06, 0.93).astype(np.float32)
                 draw_curved_stroke_fn(
                     canvas, xr, yr, xt, yt, sag_px, hw_px, b_arr[b_id], c0, c1,
-                    alp, val_mod_tex=(v_arr[b_id] if v_arr is not None else None), val_strength=0.062,
+                    alp, val_mod_tex=(v_arr[b_id] if v_arr is not None else None), val_strength=(0.085 if ts_now > 1e-4 else 0.062),
                 )
+
+    # Round 17: Velocity-gated tangential dry-brush kinetic smear wakes along outer backlit grass tips
+    # during peak -188 deg whip-pan launch, easing cleanly to zero at the settle!
+    grass_wake_e = float(np.clip((omega_rel - 0.42) / 1.40, 0.0, 1.0))
+    if grass_wake_e > 0.04:
+        rng_gw = np.random.default_rng(20261752)
+        for gwi in range(18):
+            th_gw = float(rng_gw.uniform(0.0, 2.0 * math.pi)) + roll_rad
+            r_gw = float(rng_gw.uniform(0.42, 0.64)) * H
+            arc_gw = math.radians(float(rng_gw.uniform(12.0, 24.0)) * (0.45 + 0.80 * grass_wake_e))
+            hw_gw = float(rng_gw.uniform(2.8, 6.0)) * s
+            alp_gw = float(rng_gw.uniform(0.14, 0.26)) * grass_wake_e
+            c_gw0 = c_lit if (gwi % 2 == 0) else c_mid
+            c_gw1 = c_sun if (gwi % 3 == 0) else c_lit
+            _draw_circular_arc(
+                canvas, cx, cy, r_gw, th_gw, th_gw + arc_gw, hw_gw,
+                sweep_b[gwi % len(sweep_b)], c_gw0, c_gw1, alp_gw,
+                draw_curved_stroke_fn, v_str=0.05, capillary_rim=0.0,
+            )
+
+
+def _paint_spiraling_petals(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx,
+                            omega_rel=1.0, cx_off=0.0, cy_off=0.0, fov_scale=1.0):
+    """Luminous sunlit meadow petals & seeds spiraling gently across the open rolling summer sky!"""
+    s = float(H) / 720.0
+    sweep_b = brushes["sweep"]
+    cx, cy = 0.48 * W + cx_off * 1.1, 0.46 * H + cy_off * 1.1
+    c_cr, c_gd = P["pet_cream"], P["pet_gold"]
+    u = float(draw_idx) / 21.0
+    rng_p = np.random.default_rng(20269913)
+    for pi in range(20):
+        r0 = float(rng_p.uniform(0.14, 0.56)) * H * fov_scale
+        th0 = float(rng_p.uniform(0.0, 2.0 * math.pi))
+        spd_p = float(rng_p.uniform(0.75, 1.35))
+        th = th0 + roll_rad * spd_p + 0.35 * math.sin(u * 4.5 + pi)
+        r_p = r0 * (1.0 + 0.08 * math.sin(u * 3.8 + pi * 1.4))
+        xp = cx + r_p * math.cos(th)
+        yp = cy + r_p * math.sin(th)
+        if xp < -20 * s or xp > W + 20 * s or yp < -20 * s or yp > H + 20 * s:
+            continue
+        tang = th + 0.5 * math.pi + float(rng_p.uniform(-0.35, 0.35))
+        len_p = float(rng_p.uniform(11.0, 26.0)) * (0.70 + 0.35 * min(omega_rel, 2.0)) * s
+        hw_p = float(rng_p.uniform(2.2, 4.4)) * s
+        dx_p, dy_p = 0.5 * len_p * math.cos(tang), 0.5 * len_p * math.sin(tang)
+        col_p = c_cr if (pi % 3 != 0) else c_gd
+        _draw_arc_3pt(
+            canvas, (xp - dx_p, yp - dy_p), (xp + 2.0 * s, yp - 2.0 * s), (xp + dx_p, yp + dy_p),
+            hw_p, sweep_b[pi % len(sweep_b)], col_p, c_cr, 0.90, draw_curved_stroke_fn,
+            v_str=0.04, capillary_rim=0.0,
+        )
 
 
 def render_rolling_sky_canvas(W, H, sky, brushes, f24_idx, draw_curved_stroke_fn, sample_bilinear_fn=None):
@@ -382,9 +625,10 @@ def render_rolling_sky_canvas(W, H, sky, brushes, f24_idx, draw_curved_stroke_fn
     P = _static02_palette()
     s = float(H) / 720.0
     draw_idx = int(np.clip((f24_idx - 88) // 2, 0, 21))
-    roll_deg, roll_rad, omega_rel, cx_off, cy_off = _get_rolling_sky_dynamics(draw_idx, s=s)
+    roll_deg, roll_rad, omega_rel, cx_off, cy_off, fov_scale = _get_rolling_sky_dynamics(draw_idx, s=s)
 
-    _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off)
-    _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off)
+    _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off, fov_scale)
+    _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off, fov_scale)
+    _paint_spiraling_petals(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off, fov_scale)
     _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off)
     return canvas

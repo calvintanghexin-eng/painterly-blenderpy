@@ -314,23 +314,28 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         focal = 60.0
 
     elif sid == "05-03b":
-        # 100% STILL low storyboard camera (0.60m, -35 deg): crisp Cel white linen skirt & woven straw hat with cream ribbon!
+        # Round 5: Smooth ease-in-out glide out of 05-03a stillness with organic vertical breath & focal swell
+        # so Elma's sculpted pleated linen skirt & woven straw hat carry expressive rhythm into 05-04a!
         g_w = float(tm.terrain_height(-0.45, 0.0))
-        pos = np.array([-0.15, -0.58, g_w + 0.60], dtype=np.float64)
-        R = tm.yaw_pitch_roll_matrix(122.0, -35.0, 0.0)
-        focal = 32.0
+        u_s = u * u * (3.0 - 2.0 * u)
+        breath_z = 0.008 * math.sin(math.pi * u)
+        drift_x = -0.032 * u_s
+        pos = np.array([-0.15 + drift_x, -0.58 + 0.016 * u_s, g_w + 0.60 + breath_z], dtype=np.float64)
+        R = tm.yaw_pitch_roll_matrix(122.0 + 0.9 * u_s, -35.0 - 0.7 * u_s, 0.0)
+        focal = 31.8 + 2.6 * u_s
 
     elif sid == "05-04a":
-        # Round S8: Brief Section 6 — "镜头缓慢、匀速地往上升，不旋转，切走时仍在升"
-        # Pure constant-speed vertical pullback centered over twin hollows (West empty hollow + East Amy hollow), ZERO yaw rotation!
+        # Round S8 + Round 5: Strictly constant-speed vertical pullback with smooth lateral settle & wide-angle reveal
+        # centered over twin hollows (West empty hollow + East Amy hollow), ZERO yaw rotation!
         g0 = float(tm.terrain_height(-0.45, 0.0))
         u_lin = float(lf) / float(max(slen - 1, 1))  # strictly linear 0.0 -> 1.0 straight through Beat 25 hard cut!
-        x = -0.52 + 0.07 * u_lin
-        y = 0.0
-        z = (g0 + 3.25) + (4.45 * u_lin)  # smooth constant ascent 3.25m -> 7.70m (~0.046 m/f, never stops!)
+        u_lat = u_lin * u_lin * (3.0 - 2.0 * u_lin)
+        x = -0.52 + 0.08 * u_lat
+        y = 0.0 + 0.032 * math.sin(math.pi * u_lin)
+        z = (g0 + 3.20) + (4.70 * u_lin)  # smooth constant ascent 3.20m -> 7.90m (~0.048 m/f, never stops!)
         pos = np.array([x, y, z], dtype=np.float64)
         R = tm.yaw_pitch_roll_matrix(90.0, -89.5, 0.0)
-        focal = 28.0
+        focal = 28.4 - 2.8 * u_lin  # smooth wide-angle reveal during vertical rise into Beat 25!
 
     elif sid == "05-04b":
         # Storyboard 018 static subjective upward POV matching 05-05a (camera 100% STILL; hand approaches lens on Beat 12-16!)
@@ -354,16 +359,18 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
             focal = 28.0
             R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
         else:
-            focal = 24.0
+            # Round 8: Gentle emotional focal breath (24.0 -> 25.2mm) as twilight dissolves into white-night wonder
+            focal = 24.0 + 1.2 * float(tm.smoothstep(0.18, 0.92, u))
             R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
 
     elif sid == "05-06a":
         # Candidate A (匀速带速硬切 #2): gentle 6f ease-in, then CONSTANT speed 0.50 deg/f straight to +60.0 deg at Beat 58.5!
+        # Round 4: Subtle wide-angle sky-opening focal breath (24.0 -> 22.2mm) amplifies the nocturnal zenith reveal!
         # Candidate B: eases out to stop at Beat 58.1 before cutting.
         x, y = 0.60, 0.90
         z = float(tm.terrain_height(x, y)) + 0.34
         pos = np.array([x, y, z], dtype=np.float64)
-        focal = 24.0
+        focal = 24.0 - 1.8 * u
         if ov.get("cut7_f6a_f6b", "A") == "A":
             # Soft 6-frame quadratic ramp-in, then pure constant speed carrying clean upward momentum into Beat 58.5 cut!
             n_tot = slen - 1.0  # 115.0
@@ -400,11 +407,92 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         R = tm.yaw_pitch_roll_matrix(-90.0, 60.0, 0.0)
         focal = 24.0
 
+    dof_cfg = get_camera_dof_24(f24, cut_overrides=ov)
     return {
         "pos": pos,
         "R": R,
         "focal_mm": float(focal),
         "sensor_width_mm": 36.0,
+        "use_dof": bool(dof_cfg["use_dof"]),
+        "focus_distance": float(dof_cfg["focus_distance"]),
+        "aperture_fstop": float(dof_cfg["aperture_fstop"]),
+        "kinetic_velocity": float(dof_cfg["kinetic_velocity"]),
+    }
+
+
+def get_camera_dof_24(f24: int, cut_overrides=None) -> dict:
+    """Round 17: Camera focal-length breathing, velocity-gated kinetic smear curve, and
+    rack-focus depth-of-field choreography (`focus_distance`, `aperture_fstop`) across 05-01..05-06.
+
+    Strictly preserves `audit_24fps_constraints()` and exact `05-06e` final freeze (zero drift across 664..707).
+    """
+    info = get_shot_info_24(f24, cut_overrides=cut_overrides)
+    sid = info["shot_id"]
+    lf = float(info["local_f24"])
+    slen = float(info["shot_len_24"])
+    u = float(np.clip(lf / max(slen - 1.0, 1.0), 0.0, 1.0))
+
+    if sid == "05-02":
+        # -188 deg whip-pan deceleration kinetic velocity easing cleanly to crisp stillness at settle
+        omega_rel = (0.18 + 0.82 * 2.45 * ((1.0 - u) ** 1.45)) / 0.92
+        vel = float(np.clip((omega_rel - 0.35) / 1.55, 0.0, 1.0))
+        focus_dist = 12.0 + 6.0 * u
+        fstop = 5.6 + 2.4 * u
+        return {
+            "use_dof": True,
+            "focus_distance": float(focus_dist),
+            "aperture_fstop": float(fstop),
+            "kinetic_velocity": vel,
+        }
+    if sid == "05-03b":
+        # Shallow-to-medium DoF locked onto Elma's straw hat & pleated linen skirt
+        u_s = u * u * (3.0 - 2.0 * u)
+        vel = 0.28 * float(tm.smoothstep(0.45, 1.0, u))
+        return {
+            "use_dof": True,
+            "focus_distance": float(1.65 + 0.30 * u_s),
+            "aperture_fstop": float(2.8 + 0.6 * u_s),
+            "kinetic_velocity": vel,
+        }
+    if sid == "05-04a":
+        # Tracks vertical overhead ascent altitude (3.20m -> 7.90m) keeping Amy & twin hollows crisp
+        vel = float(np.clip(0.40 + 0.38 * math.sin(math.pi * u), 0.0, 1.0))
+        return {
+            "use_dof": True,
+            "focus_distance": float(3.20 + 4.70 * u),
+            "aperture_fstop": float(4.0 + 2.4 * u),
+            "kinetic_velocity": vel,
+        }
+    if sid == "05-05a":
+        # Rack-focus choreography bridging twilight meadow horizon (14.0m, f/5.6) -> foreground petal pull (2.2m, f/2.4)
+        rack = float(tm.smoothstep(0.42, 0.96, u))
+        return {
+            "use_dof": True,
+            "focus_distance": float(14.0 * (1.0 - rack) + 2.2 * rack),
+            "aperture_fstop": float(5.6 * (1.0 - rack) + 2.4 * rack),
+            "kinetic_velocity": 0.0,
+        }
+    if sid == "05-05b":
+        # Macro white petal lock: razor-crisp 0.48m macro plane + lush f/1.8 nocturnal bokeh sky
+        return {
+            "use_dof": True,
+            "focus_distance": 0.48,
+            "aperture_fstop": 1.8,
+            "kinetic_velocity": 0.0,
+        }
+    if sid == "05-06e":
+        # Exact final freeze: bit-identical across all 05-06e frames (664..707)
+        return {
+            "use_dof": True,
+            "focus_distance": 22.0,
+            "aperture_fstop": 8.0,
+            "kinetic_velocity": 0.0,
+        }
+    return {
+        "use_dof": True,
+        "focus_distance": 16.0,
+        "aperture_fstop": 5.6,
+        "kinetic_velocity": 0.0,
     }
 
 
