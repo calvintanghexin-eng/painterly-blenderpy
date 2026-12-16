@@ -3606,9 +3606,9 @@ def test_round17_blender_stage_grass_wave_and_camera_dof_mock_bpy():
 
 
 def test_round18_05_01_horizontal_skimming_grass_motion_2d(brush_lib):
-    """Verify Round 18 `05-01a/b` replaces upright standing grass blades with dynamic
-    horizontal/low-angled (~0..14 deg) lateral skimming gouache & impasto grass flow,
-    preserving wind-gust crest/trough contrast, upgraded clouds, on-2s lock, and 0 forbidden colors.
+    """Verify Round 18/19 `05-01b` preserves dynamic horizontal/low-angled (~1..14 deg)
+    lateral skimming gouache & impasto grass flow, wind-gust crest/trough contrast,
+    upgraded volumetric clouds, on-2s lock, and 0 forbidden colors.
     """
     import yuasa_opening as yo
 
@@ -3616,44 +3616,43 @@ def test_round18_05_01_horizontal_skimming_grass_motion_2d(brush_lib):
     sky1 = pal.get_sky(1)
     params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
 
-    for sid, f24_a, f24_b, y_start in [("05-01a", 16, 17, 0.62), ("05-01b", 44, 45, 0.50)]:
-        with se.paint_physics_context(params=params, paper_state=0):
-            ca = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_a, se.draw_curved_stroke, se.draw_stamp)
-            cb = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_b, se.draw_curved_stroke, se.draw_stamp)
-        assert np.allclose(ca, cb, atol=1e-6), f"Expected exact on-2s lock on {sid}"
-        u8, aud = se._finish_and_save_canvas(ca.copy(), H, W, 0, params, False, f24_a, out_png=None)
-        assert aud["ok"] is True, f"Forbidden colors on {sid}: {aud}"
+    sid, f24_a, f24_b, y_start = "05-01b", 44, 45, 0.50
+    with se.paint_physics_context(params=params, paper_state=0):
+        ca = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_a, se.draw_curved_stroke, se.draw_stamp)
+        cb = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, sid, f24_b, se.draw_curved_stroke, se.draw_stamp)
+    assert np.allclose(ca, cb, atol=1e-6), f"Expected exact on-2s lock on {sid}"
+    u8, aud = se._finish_and_save_canvas(ca.copy(), H, W, 0, params, False, f24_a, out_png=None)
+    assert aud["ok"] is True, f"Forbidden colors on {sid}: {aud}"
 
-        # Analyze gradient orientation across the meadow region:
-        # Predominantly horizontal/low-angled lateral strokes produce much higher vertical gradient
-        # energy (|dI/dy|, edges of horizontal ribbons) than horizontal gradient energy (|dI/dx|, vertical spikes).
-        meadow = u8[int(H * y_start):, :, :].astype(np.float32) / 255.0
-        luma_m = 0.2126 * meadow[..., 0] + 0.7152 * meadow[..., 1] + 0.0722 * meadow[..., 2]
-        gx = np.abs(np.diff(luma_m, axis=1))[:, :-1]
-        gy = np.abs(np.diff(luma_m, axis=0))[:-1, :]
-        # Match shapes
-        h_min = min(gx.shape[0], gy.shape[0])
-        w_min = min(gx.shape[1], gy.shape[1])
-        horiz_flow_ratio = float(gy[:h_min, :w_min].mean() / max(gx[:h_min, :w_min].mean(), 1e-6))
-        assert horiz_flow_ratio >= 1.65, (
-            f"Expected predominantly horizontal/lateral skimming grass flow on {sid} "
-            f"(gy/gx >= 1.65), got {horiz_flow_ratio:.3f}"
-        )
-        # Preserve strong wind-gust crest-to-trough tonal range
-        dr = float(np.percentile(luma_m, 95) - np.percentile(luma_m, 5))
-        assert dr >= 0.28, f"Expected rich wind-gust crest/trough contrast on {sid}, got {dr:.3f}"
+    # Analyze gradient orientation across the meadow region:
+    # Predominantly horizontal/low-angled lateral strokes produce much higher vertical gradient
+    # energy (|dI/dy|, edges of horizontal ribbons) than horizontal gradient energy (|dI/dx|, vertical spikes).
+    meadow = u8[int(H * y_start):, :, :].astype(np.float32) / 255.0
+    luma_m = 0.2126 * meadow[..., 0] + 0.7152 * meadow[..., 1] + 0.0722 * meadow[..., 2]
+    gx = np.abs(np.diff(luma_m, axis=1))[:, :-1]
+    gy = np.abs(np.diff(luma_m, axis=0))[:-1, :]
+    h_min = min(gx.shape[0], gy.shape[0])
+    w_min = min(gx.shape[1], gy.shape[1])
+    horiz_flow_ratio = float(gy[:h_min, :w_min].mean() / max(gx[:h_min, :w_min].mean(), 1e-6))
+    assert horiz_flow_ratio >= 1.65, (
+        f"Expected predominantly horizontal/lateral skimming grass flow on {sid} "
+        f"(gy/gx >= 1.65), got {horiz_flow_ratio:.3f}"
+    )
+    # Preserve strong wind-gust crest-to-trough tonal range
+    dr = float(np.percentile(luma_m, 95) - np.percentile(luma_m, 5))
+    assert dr >= 0.28, f"Expected rich wind-gust crest/trough contrast on {sid}, got {dr:.3f}"
 
 
 def test_round18_05_01_horizontal_grass_geometry_3d():
-    """Verify Round 18 3D `terrain_math.compute_05_01_grass_wave_hierarchy()` generates
-    wind-flattened, low-angled lateral/horizontal motion-aligned ribbons (`mean_pitch_deg <= 12 deg`,
+    """Verify Round 18/19 3D `terrain_math.compute_05_01_grass_wave_hierarchy(shot_id='05-01b')`
+    generates wind-flattened, low-angled lateral/horizontal motion-aligned ribbons (`mean_pitch_deg <= 12 deg`,
     `max_pitch_deg <= 15 deg`) rather than tall upright tufts, while preserving scale hierarchy,
     wind-gust wave contrast, on-2s lock, and palette safety.
     """
     import terrain_math as tm
 
-    geom0 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=22, seed=17010)
-    geom1 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=23, seed=17010)
+    geom0 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=22, seed=17010, shot_id="05-01b")
+    geom1 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=23, seed=17010, shot_id="05-01b")
     assert np.allclose(geom0["fg_verts"], geom1["fg_verts"]), "Expected exact on-2s lock on 3D grass ribbons"
     assert geom0["mean_pitch_deg"] <= 12.0, f"Expected wind-flattened horizontal pitch <= 12 deg, got {geom0['mean_pitch_deg']:.2f}"
     assert geom0["max_pitch_deg"] <= 15.0, f"Expected max pitch <= 15 deg, got {geom0['max_pitch_deg']:.2f}"
@@ -3661,6 +3660,193 @@ def test_round18_05_01_horizontal_grass_geometry_3d():
     assert float(geom0["mid_gust_crest"].max() - geom0["mid_gust_crest"].min()) > 0.35
     for pname, prgb in geom0["pigments"].items():
         assert pal.check_forbidden_colors(prgb[None, None, :])["ok"] is True, f"Forbidden pigment {pname}"
+
+
+def test_round19_05_01a_upright_vs_05_01b_horizontal_grass_2d_and_3d(brush_lib):
+    """Verify Round 19 user correction:
+    - `05-01a` (looking up from underneath the grass) restores upright wind-swept curved grass blades
+      rising into the sky (2D + 3D `shot_id='05-01a'` with `mean_pitch_deg >= 35 deg`).
+    - `05-01b` (horizontal meadow skim) keeps dynamic horizontal/lateral skimming grass flow
+      (`gy/gx >= 1.65`, 3D `shot_id='05-01b'` with `mean_pitch_deg <= 12 deg`).
+    - Both preserve 0 forbidden colors, bit-exact on-2s cadence lock, and smooth `05-01 -> 05-02`
+      exposure continuity.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+    import yuasa_opening as yo
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    # 1) 2D `05-01a` (upright grass looking up) vs `05-01b` (horizontal skim)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c1a_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 16, se.draw_curved_stroke, se.draw_stamp)
+        c1a_1 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 17, se.draw_curved_stroke, se.draw_stamp)
+        c1b_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 44, se.draw_curved_stroke, se.draw_stamp)
+        c1b_1 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 45, se.draw_curved_stroke, se.draw_stamp)
+        c02_0 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 88, se.draw_curved_stroke, se._sample_bilinear)
+
+    assert np.allclose(c1a_0, c1a_1, atol=1e-6), "Expected exact on-2s lock on 05-01a"
+    assert np.allclose(c1b_0, c1b_1, atol=1e-6), "Expected exact on-2s lock on 05-01b"
+
+    u8_1a, aud_1a = se._finish_and_save_canvas(c1a_0.copy(), H, W, 0, params, False, 16, out_png=None)
+    u8_1b, aud_1b = se._finish_and_save_canvas(c1b_0.copy(), H, W, 0, params, False, 44, out_png=None)
+    u8_02, aud_02 = se._finish_and_save_canvas(c02_0.copy(), H, W, 0, params, False, 72, out_png=None)
+    assert aud_1a["ok"] is True, f"Forbidden colors on 05-01a: {aud_1a}"
+    assert aud_1b["ok"] is True, f"Forbidden colors on 05-01b: {aud_1b}"
+    assert aud_02["ok"] is True, f"Forbidden colors on 05-02: {aud_02}"
+
+    def _horiz_ratio(u8_img, y_start):
+        reg = u8_img[int(H * y_start):, :, :].astype(np.float32) / 255.0
+        lm = 0.2126 * reg[..., 0] + 0.7152 * reg[..., 1] + 0.0722 * reg[..., 2]
+        gx = np.abs(np.diff(lm, axis=1))[:, :-1]
+        gy = np.abs(np.diff(lm, axis=0))[:-1, :]
+        hm, wm = min(gx.shape[0], gy.shape[0]), min(gx.shape[1], gy.shape[1])
+        return float(gy[:hm, :wm].mean() / max(gx[:hm, :wm].mean(), 1e-6))
+
+    r_1a = _horiz_ratio(u8_1a, 0.50)
+    r_1b = _horiz_ratio(u8_1b, 0.50)
+    # 05-01b stays strongly horizontal/lateral; 05-01a has upright curved blades bursting into the sky
+    assert r_1b >= 1.65, f"Expected horizontal lateral flow on 05-01b (gy/gx >= 1.65), got {r_1b:.3f}"
+    assert r_1a < r_1b, f"Expected 05-01a upright grass to have stronger vertical edge energy than 05-01b ({r_1a:.3f} vs {r_1b:.3f})"
+
+    # Verify upward-reaching grass blades actually rise into the mid-sky zone of 05-01a (y in 40%..68% H)
+    mid_sky_1a = u8_1a[int(H * 0.40):int(H * 0.68), :, :].astype(np.float32) / 255.0
+    green_blades_mask = (mid_sky_1a[..., 1] > mid_sky_1a[..., 2] + 0.06) & (mid_sky_1a[..., 1] > 0.20)
+    assert float(green_blades_mask.mean()) >= 0.03, (
+        f"Expected upright grass blades reaching into mid-sky on 05-01a, got coverage={green_blades_mask.mean():.4f}"
+    )
+
+    # Smooth 05-01 -> 05-02 exposure continuity
+    def _mean_luma(u8_img):
+        f = u8_img.astype(np.float32) / 255.0
+        return float((0.2126 * f[..., 0] + 0.7152 * f[..., 1] + 0.0722 * f[..., 2]).mean())
+
+    luma_1b = _mean_luma(u8_1b)
+    luma_02 = _mean_luma(u8_02)
+    assert abs(luma_1b - luma_02) <= 0.12, (
+        f"Expected smooth 05-01 -> 05-02 exposure continuity (|delta| <= 0.12), got {luma_1b:.4f} vs {luma_02:.4f}"
+    )
+
+    # 2) 3D dual-mode verification (`shot_id='05-01a'` upright vs `shot_id='05-01b'` horizontal)
+    g1a_0 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=10, seed=17010, shot_id="05-01a")
+    g1a_1 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=11, seed=17010, shot_id="05-01a")
+    g1b_0 = tm.compute_05_01_grass_wave_hierarchy(n_fg=18, n_mid=36, frame_idx=22, seed=17010, shot_id="05-01b")
+    assert np.allclose(g1a_0["fg_verts"], g1a_1["fg_verts"]), "Expected exact on-2s lock on 3D 05-01a grass"
+    assert g1a_0["mean_pitch_deg"] >= 35.0, f"Expected upright 05-01a pitch >= 35 deg, got {g1a_0['mean_pitch_deg']:.2f}"
+    assert g1b_0["mean_pitch_deg"] <= 12.0, f"Expected horizontal 05-01b pitch <= 12 deg, got {g1b_0['mean_pitch_deg']:.2f}"
+    assert g1a_0["scale_ratio"] >= 2.2
+    for pname, prgb in g1a_0["pigments"].items():
+        assert pal.check_forbidden_colors(prgb[None, None, :])["ok"] is True, f"Forbidden pigment {pname}"
+
+    # 3) Mock bpy verification of `build_world.build_05_01_grass_wave_clumps(..., shot_id=...)`
+    class _Sock:
+        def __init__(self, default_value=0.0):
+            self.default_value = default_value
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _Ramp:
+        def __init__(self):
+            self.interpolation = "LINEAR"
+            self.elements = [_RampElem(0.0), _RampElem(1.0)]
+            self.elements_obj = self
+
+        def new(self, pos):
+            e = _RampElem(pos)
+            self.elements.append(e)
+            return e
+
+    class _ElemList(list):
+        def new(self, pos):
+            e = _RampElem(pos)
+            self.append(e)
+            return e
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.wave_type = "BANDS"
+            self.bands_direction = "X"
+            self.inputs = {k: _Sock() for k in ("Vector", "Scale", "Distortion", "Detail", "Fac", "Color", "Surface")}
+            self.outputs = {k: _Sock() for k in ("Position", "Fac", "Color", "Emission")}
+            self.color_ramp = types.SimpleNamespace(
+                interpolation="LINEAR",
+                elements=_ElemList([_RampElem(0.0), _RampElem(1.0)]),
+            )
+
+    class _NodeCollection:
+        def __init__(self):
+            self._nodes = []
+        def clear(self):
+            self._nodes.clear()
+        def new(self, ntype):
+            n = _Node(ntype)
+            self._nodes.append(n)
+            return n
+
+    class _NodeTree:
+        def __init__(self):
+            self.nodes = _NodeCollection()
+            self.links = types.SimpleNamespace(new=lambda a, b: None)
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+        def from_pydata(self, v, e, f):
+            self.v = list(v); self.f = list(f)
+        def update(self):
+            pass
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_Mat),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: None))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = lambda rows: rows
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        res_a = bw.build_05_01_grass_wave_clumps(sky1, frame_idx=10, seed=17010, shot_id="05-01a")
+        res_b = bw.build_05_01_grass_wave_clumps(sky1, frame_idx=22, seed=17010, shot_id="05-01b")
+        assert res_a["shot_id"] == "05-01a" and res_a["mean_pitch_deg"] >= 35.0
+        assert res_b["shot_id"] == "05-01b" and res_b["mean_pitch_deg"] <= 12.0
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
 
 
 

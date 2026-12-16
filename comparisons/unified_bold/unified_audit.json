@@ -9,13 +9,13 @@
       "num_24fps_frames": 66,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.12416,
+      "mean_before_vs_after_mae": 0.12545,
       "max_before_vs_after_mae": 0.14451,
       "dynamic_range_before_p95_p05": 0.3424,
-      "dynamic_range_after_p95_p05": 0.5472,
-      "dynamic_range_gain_pct": 59.82,
+      "dynamic_range_after_p95_p05": 0.5592,
+      "dynamic_range_gain_pct": 63.34,
       "mean_adj_luma_delta_before": 0.06829,
-      "mean_adj_luma_delta_after": 0.13742,
+      "mean_adj_luma_delta_after": 0.13997,
       "lighting_mode_flips": 0,
       "horizon_flips": 0
     },
@@ -133,7 +133,7 @@
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 123.12
+    "elapsed_sec": 124.49
   },
   "master_reel_05_01_to_05_06": {
     "num_segments": 8,
@@ -141,8 +141,8 @@
     "duration_sec": 4.67,
     "forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "daylight_arc_mean_luma": 0.6307,
-    "daylight_arc_luma_std": 0.0446,
+    "daylight_arc_mean_luma": 0.6283,
+    "daylight_arc_luma_std": 0.0418,
     "twilight_mean_luma": 0.3191,
     "white_night_mean_luma": 0.2582,
     "emotional_arc_luma_monotonic_day_to_night": true,
@@ -153,10 +153,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 16,
         "mean_luma_before": 0.7075,
-        "mean_luma_after": 0.687,
-        "dynamic_range_before": 0.341,
-        "dynamic_range_after": 0.5324,
-        "mean_mae": 0.12192,
+        "mean_luma_after": 0.6728,
+        "dynamic_range_before": 0.3413,
+        "dynamic_range_after": 0.5423,
+        "mean_mae": 0.12164,
         "forbidden_color_warnings": 0
       },
       {
@@ -214,9 +214,9 @@
         "num_24fps_frames": 12,
         "mean_luma_before": 0.5476,
         "mean_luma_after": 0.5545,
-        "dynamic_range_before": 0.5822,
+        "dynamic_range_before": 0.5824,
         "dynamic_range_after": 0.5304,
-        "mean_mae": 0.05884,
+        "mean_mae": 0.05883,
         "forbidden_color_warnings": 0
       },
       {
@@ -236,11 +236,11 @@
         "title": "White-Night Finale",
         "arc_phase": "white_night",
         "num_24fps_frames": 14,
-        "mean_luma_before": 0.202,
+        "mean_luma_before": 0.2019,
         "mean_luma_after": 0.2582,
         "dynamic_range_before": 0.1212,
-        "dynamic_range_after": 0.1968,
-        "mean_mae": 0.06121,
+        "dynamic_range_after": 0.1962,
+        "mean_mae": 0.06116,
         "forbidden_color_warnings": 0
       }
     ],
@@ -278,7 +278,7 @@
       {
         "from_shot": "05-05",
         "to_shot": "05-06",
-        "luma_delta": 0.0319
+        "luma_delta": 0.0318
       }
     ],
     "artifacts": {

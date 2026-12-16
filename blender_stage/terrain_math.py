@@ -2211,21 +2211,22 @@ def compute_05_01_grass_wave_hierarchy(
     n_mid: int = 36,
     frame_idx: int = 0,
     seed: int = 17010,
+    shot_id: str = "05-01b",
 ):
-    """Round 17/18 pure-NumPy 3D foreground-vs-midground wind-flattened lateral/horizontal grass-ribbon
-    geometry & coherent wind-gust wave hierarchy for `05-01a/b` opening grass-skim
-    (`build_world.build_05_01_grass_wave_clumps`).
+    """Round 17/18/19 pure-NumPy 3D foreground-vs-midground grass geometry & coherent wind-gust
+    wave hierarchy for `05-01a` (upright looking up from underneath the grass) and `05-01b`
+    (wind-flattened lateral/horizontal meadow skim) (`build_world.build_05_01_grass_wave_clumps`).
 
-    Round 18 aligns all `05-01` grass geometry predominantly with the camera's lateral horizontal skim
-    direction (~2°–12° low pitch, wind-flattened swept planes/strands rather than upright standing tufts):
-      - Bold, low-slung foreground lateral parallax sweep ribbons (`fg_*`)
-      - Finer layered midground horizontal meadow sweep ribbons (`mid_*`) with clear `scale_ratio >= 2.2`
-      - Coherent traveling wind-gust wave crest/trough weights (`fg_gust_crest`, `mid_gust_crest`)
-        mapping warm sunlit olive-gold crest catchlights vs. cool slate-green trough shadows.
+    - `shot_id="05-01a"` (Round 17/19): upright wind-swept grass blades rising from underneath
+      the camera (`mean_pitch_deg >= 35°`) matching the low-angle upward sky shot.
+    - `shot_id="05-01b"` (Round 18/19, default): wind-flattened low-angled lateral skimming
+      ribbons (`mean_pitch_deg <= 12°`, `max_pitch_deg <= 15°`) aligned with the horizontal
+      meadow skim direction.
     """
     rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
     hold_step = int(frame_idx) // 2
     t_wave = float(hold_step) / 12.0
+    is_upright_05_01a = str(shot_id) == "05-01a"
 
     def _build_tier(n_blades, x_rng, y_rng, len_rng, wid_rng, lean_mul, pitch_mul):
         verts = []
@@ -2243,35 +2244,63 @@ def compute_05_01_grass_wave_hierarchy(
             # Coherent traveling wind-gust wave along hillside
             phase = bx * 0.24 + by * 0.16 + t_wave * 1.45
             gust_c = float(np.clip(0.52 + 0.34 * math.sin(phase) + 0.16 * math.cos(phase * 1.85 + 0.7), 0.0, 1.0))
-            horiz_span = lean_mul * (1.28 + 0.42 * gust_c) * b_len
-            # Low wind-flattened vertical rise (~2..11 deg pitch, strictly horizontal/lateral skim!)
-            vert_rise = pitch_mul * (0.10 + 0.06 * (1.0 - gust_c)) * b_len
-            yaw = float(rng.uniform(-0.14, 0.14))
-            ca, sa = math.cos(yaw), math.sin(yaw)
 
-            # 4-segment tapered wind-flattened horizontal ribbon hugging the hill contour
-            for seg in range(4):
-                t = seg / 3.0
-                w_t = b_wid * ((1.0 - 0.88 * t) ** 1.05)
-                dx_w = -horiz_span * (t ** 1.08)
-                dz_w = vert_rise * (t - 0.35 * (t ** 1.8))
-                lx = bx + dx_w * ca
-                ly = by + dx_w * sa
-                lz = bz + dz_w
-                # Perpendicular width offset
-                px_off = -sa * w_t * 0.5
-                py_off = ca * w_t * 0.5
-                verts.append((lx - px_off, ly - py_off, lz))
-                verts.append((lx + px_off, ly + py_off, lz))
-            for seg in range(3):
-                r0 = v_off + seg * 2
-                r1 = r0 + 2
-                faces.append((r0, r0 + 1, r1 + 1, r1))
-            v_off += 8
-            scales.append(horiz_span * b_wid)
-            crests.append(gust_c)
-            tip_dz = vert_rise * (1.0 - 0.35)
-            pitches.append(math.degrees(math.atan2(abs(tip_dz), max(abs(horiz_span), 1e-6))))
+            if is_upright_05_01a:
+                # Round 17/19: upright wind-swept grass blades rising upward into the sky
+                lean = lean_mul * (0.68 + 0.36 * gust_c) * b_len
+                yaw = float(rng.uniform(-0.28, 0.28))
+                ca, sa = math.cos(yaw), math.sin(yaw)
+                for seg in range(4):
+                    t = seg / 3.0
+                    w_t = b_wid * ((1.0 - t) ** 1.15)
+                    dx_w = -lean * (t ** 1.45)
+                    dz_w = b_len * (t - 0.18 * (t ** 2.2))
+                    lx = bx + dx_w * ca
+                    ly = by + dx_w * sa
+                    lz = bz + dz_w
+                    px_off = -sa * w_t * 0.5
+                    py_off = ca * w_t * 0.5
+                    verts.append((lx - px_off, ly - py_off, lz))
+                    verts.append((lx + px_off, ly + py_off, lz))
+                for seg in range(3):
+                    r0 = v_off + seg * 2
+                    r1 = r0 + 2
+                    faces.append((r0, r0 + 1, r1 + 1, r1))
+                v_off += 8
+                scales.append(b_len * b_wid)
+                crests.append(gust_c)
+                tip_dz = b_len * (1.0 - 0.18)
+                pitches.append(math.degrees(math.atan2(abs(tip_dz), max(abs(lean), 1e-6))))
+            else:
+                horiz_span = lean_mul * (1.28 + 0.42 * gust_c) * b_len
+                # Low wind-flattened vertical rise (~2..11 deg pitch, strictly horizontal/lateral skim!)
+                vert_rise = pitch_mul * (0.10 + 0.06 * (1.0 - gust_c)) * b_len
+                yaw = float(rng.uniform(-0.14, 0.14))
+                ca, sa = math.cos(yaw), math.sin(yaw)
+
+                # 4-segment tapered wind-flattened horizontal ribbon hugging the hill contour
+                for seg in range(4):
+                    t = seg / 3.0
+                    w_t = b_wid * ((1.0 - 0.88 * t) ** 1.05)
+                    dx_w = -horiz_span * (t ** 1.08)
+                    dz_w = vert_rise * (t - 0.35 * (t ** 1.8))
+                    lx = bx + dx_w * ca
+                    ly = by + dx_w * sa
+                    lz = bz + dz_w
+                    # Perpendicular width offset
+                    px_off = -sa * w_t * 0.5
+                    py_off = ca * w_t * 0.5
+                    verts.append((lx - px_off, ly - py_off, lz))
+                    verts.append((lx + px_off, ly + py_off, lz))
+                for seg in range(3):
+                    r0 = v_off + seg * 2
+                    r1 = r0 + 2
+                    faces.append((r0, r0 + 1, r1 + 1, r1))
+                v_off += 8
+                scales.append(horiz_span * b_wid)
+                crests.append(gust_c)
+                tip_dz = vert_rise * (1.0 - 0.35)
+                pitches.append(math.degrees(math.atan2(abs(tip_dz), max(abs(horiz_span), 1e-6))))
         return (
             np.asarray(verts, dtype=np.float32),
             faces,
@@ -2280,18 +2309,29 @@ def compute_05_01_grass_wave_hierarchy(
             np.asarray(pitches, dtype=np.float32),
         )
 
-    fg_v, fg_f, fg_sc, fg_cr, fg_pt = _build_tier(
-        n_fg, x_rng=(-42.0, -14.0), y_rng=(-12.5, -7.2),
-        len_rng=(1.10, 1.75), wid_rng=(0.15, 0.25), lean_mul=1.35, pitch_mul=1.05,
-    )
-    mid_v, mid_f, mid_sc, mid_cr, mid_pt = _build_tier(
-        n_mid, x_rng=(-36.0, -6.0), y_rng=(-7.0, 2.5),
-        len_rng=(0.50, 0.88), wid_rng=(0.055, 0.105), lean_mul=1.18, pitch_mul=0.85,
-    )
+    if is_upright_05_01a:
+        fg_v, fg_f, fg_sc, fg_cr, fg_pt = _build_tier(
+            n_fg, x_rng=(-42.0, -14.0), y_rng=(-12.5, -7.2),
+            len_rng=(0.95, 1.55), wid_rng=(0.14, 0.24), lean_mul=0.95, pitch_mul=1.0,
+        )
+        mid_v, mid_f, mid_sc, mid_cr, mid_pt = _build_tier(
+            n_mid, x_rng=(-36.0, -6.0), y_rng=(-7.0, 2.5),
+            len_rng=(0.45, 0.82), wid_rng=(0.055, 0.105), lean_mul=0.78, pitch_mul=1.0,
+        )
+    else:
+        fg_v, fg_f, fg_sc, fg_cr, fg_pt = _build_tier(
+            n_fg, x_rng=(-42.0, -14.0), y_rng=(-12.5, -7.2),
+            len_rng=(1.10, 1.75), wid_rng=(0.15, 0.25), lean_mul=1.35, pitch_mul=1.05,
+        )
+        mid_v, mid_f, mid_sc, mid_cr, mid_pt = _build_tier(
+            n_mid, x_rng=(-36.0, -6.0), y_rng=(-7.0, 2.5),
+            len_rng=(0.50, 0.88), wid_rng=(0.055, 0.105), lean_mul=1.18, pitch_mul=0.85,
+        )
     scale_ratio = float(np.mean(fg_sc) / max(float(np.mean(mid_sc)), 1e-6))
     all_pt = np.concatenate([fg_pt, mid_pt])
 
     return {
+        "shot_id": str(shot_id),
         "fg_verts": fg_v,
         "fg_faces": fg_f,
         "fg_blade_scale": fg_sc,

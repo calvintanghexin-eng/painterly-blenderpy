@@ -502,160 +502,152 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
 
     canvas[:] = canvas * (1.0 - a_body[..., None]) + body_col * a_body[..., None]
 
-    # 2) LUSH HORIZONTAL/LOW-ANGLED LATERAL SKIMMING GOUACHE MEADOW WAVE RIBBONS (Round 18: dynamic lateral flow!)
-    for wi in range(28):
-        v_w = float(rng_d.uniform(0.04, 0.94))
-        nx_w = ((float((wi * 0.37) % 3.6) - (0.58 + 0.72 * v_w) * s_g) % 3.6) - 1.6
-        if nx_w < -1.45 or nx_w > 1.45:
+    # 2) LUSH SWEPT GOUACHE MEADOW WAVE BANDS ACROSS THE RISING BODY (deep shadow + glowing sunlit crests!)
+    for wi in range(22):
+        v_w = float(rng_d.uniform(0.05, 0.92))
+        nx_w = ((float((wi * 0.41) % 3.4) - (0.48 + 0.55 * v_w) * s_g) % 3.4) - 1.5
+        if nx_w < -1.35 or nx_w > 1.35:
             continue
         xw = W * (0.5 + 0.5 * nx_w)
-        yb = float(_crest_at(np.clip(nx_w, -1.0, 1.0))) + 0.025 * H
-        yw = yb + (H + 18.0 * s - yb) * v_w
-        span_w = W * float(rng_d.uniform(0.32, 0.64))
-        # Wind-flattened horizontal-to-swept lateral skim angle (~2..11 deg following hill contour tangent!)
-        ang_w = math.radians(-(2.0 + 7.5 * v_w + 2.5 * dive_acc))
+        yb = float(_crest_at(np.clip(nx_w, -1.0, 1.0))) + 0.03 * H
+        yw = yb + (H + 20.0 * s - yb) * v_w
+        span_w = W * float(rng_d.uniform(0.24, 0.50))
+        ang_w = math.radians(-(10.0 + 12.0 * v_w + 5.0 * dive_acc))
         dx_w, dy_w = math.cos(ang_w) * span_w, -math.sin(ang_w) * span_w
         p0 = (xw - 0.5 * dx_w, yw + 0.5 * dy_w)
-        pm = (xw,              yw - float(rng_d.uniform(2.0, 7.0)) * s)
+        pm = (xw,              yw - float(rng_d.uniform(6.0, 18.0)) * s)
         p1 = (xw + 0.5 * dx_w, yw - 0.5 * dy_w)
         bi = int(rng_d.integers(0, len(broad_b)))
-        gc_w, _ = _eval_wind_gust_wave(nx_w, v_w, s_g * 0.65, u_shot=u_shot)
-        gc_w = float(gc_w)
-        ts_w = max(0.35, _temp_shift_active())
-        if gc_w < 0.42:
-            col_w0 = pal.apply_painterly_temp_shift(c_trough_cool * 0.60 + c_shd * 0.40, -0.09, temp_strength=ts_w, min_val=0.08, max_val=0.92)
-            col_w1 = pal.apply_painterly_temp_shift(c_shd * 0.72 + c_mid * 0.28, -0.03, temp_strength=ts_w, min_val=0.08, max_val=0.92)
-        elif gc_w > 0.60:
-            col_w0 = pal.apply_painterly_temp_shift(c_lit * 0.50 + c_crest_gold * 0.50, 0.06, temp_strength=ts_w, min_val=0.08, max_val=0.94)
-            col_w1 = pal.apply_painterly_temp_shift(c_crest_gold * 0.78 + c_sun * 0.22, 0.12, temp_strength=ts_w, min_val=0.08, max_val=0.95)
-        else:
-            col_w0 = pal.apply_painterly_temp_shift(c_mid, -0.02, temp_strength=ts_w, min_val=0.08, max_val=0.92)
-            col_w1 = pal.apply_painterly_temp_shift(c_lit, 0.05, temp_strength=ts_w, min_val=0.08, max_val=0.93)
+        col_w = c_root if (v_w > 0.62 and wi % 2 == 0) else (c_sun if (wi % 3 == 0) else (c_shd if wi % 2 == 0 else c_lit))
         _draw_arc_3pt(
-            canvas, p0, pm, p1, float(rng_d.uniform(14.0, 32.0)) * s, broad_b[bi], col_w0, col_w1,
-            float(rng_d.uniform(0.58, 0.86)), draw_curved_stroke_fn,
-            v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.115,
+            canvas, p0, pm, p1, float(rng_d.uniform(16.0, 38.0)) * s, broad_b[bi], col_w, None,
+            float(rng_d.uniform(0.60, 0.88)), draw_curved_stroke_fn,
+            v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.075,
         )
 
-    # 3) WIND-FLATTENED LATERAL SKIMMING GRASS FLOW TIERS ALONG THE RISING CREST (Round 18)
-    #    Sleek horizontal-to-low-angled (0..11 deg) flowing dry-brush & gouache ribbons hugging the rising
-    #    meadow shoulder — expresses rapid lateral wind/camera skim with ZERO tall upright standing blades
-    #    and ZERO detached floating strokes above the meadow body!
+    # 3) DEEP SHADOW UNDER-TUFT LAYER + SUNLIT MID WAVE + CRISP FLYING SILHOUETTE TIPS BURSTING INTO SKY!
+    # Every blade curves cleanly WITH the rushing leftward wind — ZERO perpendicular scratch lines!
     tiers = [
-        # (n_ribbons, spd, span_rng_w, lift_frac, hw_rng, c0, c1, alp, is_fine)
-        (16, 0.68, (0.20, 0.36), 0.014, (11.0, 21.0), c_trough_cool * 0.55 + c_shd * 0.45, c_shd, 0.90, False),
-        (18, 0.94, (0.22, 0.42), 0.018, ( 8.5, 16.5), c_shd,  c_mid, 0.92, False),
-        (18, 1.24, (0.24, 0.46), 0.022, ( 6.0, 12.5), c_mid,  c_lit, 0.92, False),
-        (16, 1.48, (0.18, 0.36), 0.024, ( 3.2,  7.2), c_lit,  c_crest_gold, 0.88, True),
+        # (n_clumps, b_per, spd, h_frac, hw_rng, c0, c1, alp, is_fine_tip)
+        (14, 4, 0.52, 0.16, (15.0, 28.0), c_root, c_shd,  0.96, False),  # Deep shaded grass root backing
+        (15, 4, 0.76, 0.21, (12.0, 24.0), c_shd,  c_mid,  0.97, False),  # Rich mid-olive surging wave
+        (14, 4, 1.02, 0.25, ( 8.0, 18.0), c_mid,  c_lit,  0.98, False),  # Sunlit golden-sage wind crest
+        (16, 3, 1.18, 0.29, ( 4.0, 10.5), c_lit,  c_sun,  0.95, True),   # Crisp delicate flying sunlit tips!
     ]
-    for ti, (n_rb, spd, span_rng, lift_fr, hw_rng, c0, c1, alp, is_fine) in enumerate(tiers):
+    for ti, (n_cl, b_per, spd, h_fr, hw_rng, c0, c1, alp, is_fine) in enumerate(tiers):
         rng_t = np.random.default_rng(81200 + ti * 317)
-        for ci in range(n_rb):
+        for ci in range(n_cl):
             s_cl = float(rng_t.uniform(0.0, 3.8))
+            cl_height = float(rng_t.uniform(0.60, 1.48))
+            cl_lean = float(rng_t.uniform(1.45, 2.45)) * (0.90 + 0.28 * dive_acc)
             nx_cl = ((s_cl - spd * s_g) % 3.8) - 1.60
             if nx_cl < -1.45 or nx_cl > 1.65:
                 continue
-            yb_r = float(_crest_at(np.clip(nx_cl, -1.0, 1.0)))
-            xc_r = W * (0.5 + 0.5 * nx_cl)
-            # Ground firmly ON/INSIDE the rising solid meadow body (y_body = yb_r + 0.052*H -> zero floating bars!)
-            yc_r = min(H + 22.0 * s, yb_r + H * float(rng_t.uniform(0.044, 0.165)))
-            span_px = W * float(rng_t.uniform(span_rng[0], span_rng[1])) * (0.85 + 0.35 * dive_acc)
-            # Low horizontal skim angle (~2..11 deg, aligned with hill slope + leftward wind flow)
-            skim_deg = -(2.5 + 5.5 * (ti / 3.0) + 2.8 * dive_acc) + float(rng_d.uniform(-1.8, 1.6))
-            ang_r = math.radians(skim_deg)
-            dx_r, dy_r = math.cos(ang_r) * span_px, -math.sin(ang_r) * span_px
-            p0_r = (xc_r - 0.50 * dx_r, yc_r + 0.50 * dy_r)
-            pm_r = (xc_r,               yc_r - H * lift_fr * float(rng_d.uniform(0.25, 0.65)))
-            p1_r = (xc_r + 0.50 * dx_r, yc_r - 0.50 * dy_r)
-            hw_px = float(rng_d.uniform(hw_rng[0], hw_rng[1])) * (0.86 + 0.25 * dive_acc) * s
+            for bi_i in range(b_per):
+                nx_root = nx_cl + float(rng_t.uniform(-0.08, 0.08)) + float(rng_d.uniform(-0.022, 0.022))
+                yb_r = float(_crest_at(np.clip(nx_root, -1.0, 1.0)))
+                h_blade = H * (h_fr * (0.72 + 0.52 * dive_acc)) * cl_height * float(rng_d.uniform(0.76, 1.24))
+                xr = W * (0.5 + 0.5 * nx_root)
+                # Root firmly INSIDE the solid meadow body (zero detached hover!)
+                yr = min(H + 45.0 * s, yb_r + H * float(rng_d.uniform(0.10, 0.28)))
+                left_boost = 1.0 + 0.36 * max(0.0, -nx_root)
+                whip_dx = -h_blade * cl_lean * left_boost * float(rng_d.uniform(0.80, 1.26))
+                xt = xr + whip_dx
+                yt = yb_r - h_blade * float(rng_d.uniform(0.18, 0.72))
+                xm = 0.54 * xr + 0.46 * xt + float(rng_d.uniform(18.0, 48.0)) * s
+                ym = 0.54 * yr + 0.46 * yt - float(rng_d.uniform(12.0, 36.0)) * s
+                hw_px = float(rng_d.uniform(hw_rng[0], hw_rng[1])) * (0.86 + 0.32 * dive_acc) * s
 
-            use_sw = is_fine or (ci % 2 == 0)
-            b_list = sweep_b if use_sw else broad_b
-            v_list = sweep_v if use_sw else broad_v
-            b_idx = int(rng_d.integers(0, len(b_list)))
-            bt = b_list[b_idx]
-            vt = v_list[b_idx] if v_list is not None else None
-            ts_now = _temp_shift_active()
-            c0_use = pal.apply_painterly_temp_shift(c0, -0.04, temp_strength=ts_now) if ts_now > 1e-4 else c0
-            c1_use = pal.apply_painterly_temp_shift(c1, 0.08 if is_fine else 0.04, temp_strength=ts_now) if ts_now > 1e-4 else c1
-            _draw_arc_3pt(
-                canvas, p0_r, pm_r, p1_r, hw_px, bt, c0_use, c1_use, alp,
-                draw_curved_stroke_fn, v_tex=vt, v_str=(0.115 if ts_now > 1e-4 else 0.075),
-            )
+                b_idx = int(rng_d.integers(0, len(sweep_b)))
+                bt = sweep_b[b_idx]
+                vt = sweep_v[b_idx] if sweep_v is not None else None
+                ts_now = _temp_shift_active()
+                c0_use = pal.apply_painterly_temp_shift(c0, -0.04, temp_strength=ts_now) if ts_now > 1e-4 else c0
+                c1_use = pal.apply_painterly_temp_shift(c1, 0.09 if is_fine else 0.04, temp_strength=ts_now) if ts_now > 1e-4 else c1
+                _draw_arc_3pt(
+                    canvas, (xr, yr), (xm, ym), (xt, yt), hw_px, bt, c0_use, c1_use, alp,
+                    draw_curved_stroke_fn, v_tex=vt, v_str=(0.115 if ts_now > 1e-4 else 0.075),
+                )
 
-    # 3b) Round 14/18: Subtle backlit golden-ivory crest glints skimming horizontally along the 05-01a crest
+    # 3b) Round 14: Delicate backlit golden-ivory grass-tip impasto glints catching morning sun along 05-01a crest
     c_glint_0 = np.array([0.868, 0.874, 0.452], dtype=np.float32)
     c_glint_1 = np.array([0.948, 0.922, 0.768], dtype=np.float32)
     rng_ga = np.random.default_rng(81901 + draw_idx * 431)
-    for gi_a in range(16):
-        nx_ga = -0.96 + (gi_a + float(rng_ga.uniform(0.1, 0.9))) * (1.92 / 16.0)
-        yb_ga = float(_crest_at(np.clip(nx_ga, -1.0, 1.0))) + 0.048 * H
-        xc_ga = W * (0.5 + 0.5 * nx_ga)
-        yc_ga = yb_ga + float(rng_ga.uniform(0.0, 8.0)) * s
-        span_ga = float(rng_ga.uniform(44.0, 96.0)) * (0.80 + 0.35 * dive_acc) * s
-        ang_ga = math.radians(-(2.0 + 6.5 * dive_acc + float(rng_ga.uniform(-2.0, 2.0))))
-        dx_ga, dy_ga = math.cos(ang_ga) * span_ga, -math.sin(ang_ga) * span_ga
+    for gi_a in range(18):
+        nx_ga = -0.96 + (gi_a + float(rng_ga.uniform(0.1, 0.9))) * (1.92 / 18.0)
+        yb_ga = float(_crest_at(np.clip(nx_ga, -1.0, 1.0)))
+        xr_ga = W * (0.5 + 0.5 * nx_ga)
+        yr_ga = yb_ga + float(rng_ga.uniform(2.0, 12.0)) * s
+        l_ga = float(rng_ga.uniform(22.0, 52.0)) * (0.75 + 0.40 * dive_acc) * s
+        xt_ga = xr_ga - l_ga * float(rng_ga.uniform(1.15, 1.85))
+        yt_ga = yr_ga - l_ga * float(rng_ga.uniform(0.32, 0.68))
+        xm_ga = 0.52 * xr_ga + 0.48 * xt_ga + float(rng_ga.uniform(6.0, 16.0)) * s
+        ym_ga = 0.52 * yr_ga + 0.48 * yt_ga - float(rng_ga.uniform(6.0, 14.0)) * s
         bi_ga = gi_a % len(sweep_b)
         _draw_arc_3pt(
-            canvas, (xc_ga - 0.5 * dx_ga, yc_ga + 0.5 * dy_ga), (xc_ga, yc_ga - 2.0 * s),
-            (xc_ga + 0.5 * dx_ga, yc_ga - 0.5 * dy_ga),
-            float(rng_ga.uniform(2.0, 3.8)) * s, sweep_b[bi_ga], c_glint_0, c_glint_1,
-            float(rng_ga.uniform(0.68, 0.86)), draw_curved_stroke_fn,
-            v_tex=(sweep_v[bi_ga] if sweep_v is not None else None), v_str=0.055, capillary_rim=0.0,
+            canvas, (xr_ga, yr_ga), (xm_ga, ym_ga), (xt_ga, yt_ga),
+            float(rng_ga.uniform(2.2, 4.4)) * s, sweep_b[bi_ga], c_glint_0, c_glint_1,
+            float(rng_ga.uniform(0.76, 0.92)), draw_curved_stroke_fn,
+            v_tex=(sweep_v[bi_ga] if sweep_v is not None else None), v_str=0.06, capillary_rim=0.0,
         )
 
-    # 4) FOREGROUND LATERAL PARALLAX DRY-BRUSH SPEED STREAKS (Round 18: low-slung horizontal rush along bottom edge!)
-    #    Replaces upright foreground fronds with sleek horizontal motion-smeared sweeps rushing past at 2.4x speed.
+    # 4) FOREGROUND PAINTERLY DoF SILHOUETTE BLADES (2.2x parallax rush past lower lens edges!
+    #    Round 17/19: Bold sweeping upright foreground silhouettes looking up from underneath the grass)
     rng_fg = np.random.default_rng(82501)
-    for fi in range(8):
+    for fi in range(9):
         s_fl = float(rng_fg.uniform(0.0, 3.6))
-        nx_fg = ((s_fl - 2.45 * s_g) % 3.6) - 1.55
-        if nx_fg < -1.40 or nx_fg > 1.45:
+        nx_fg = ((s_fl - 2.18 * s_g) % 3.6) - 1.55
+        if nx_fg < -1.35 or nx_fg > 1.45:
             continue
-        gc_fg, _ = _eval_wind_gust_wave(nx_fg, 0.90, s_g * 0.65, u_shot=u_shot)
-        yb_fg = float(_crest_at(np.clip(nx_fg, -1.0, 1.0))) + 0.055 * H
-        xc_f = W * (0.5 + 0.5 * nx_fg)
-        yc_f = max(yb_fg + 8.0 * s, H * (0.985 - 0.11 * ((fi % 3) / 2.0) * (0.5 + 0.5 * dive_acc)))
-        if yc_f > H + 28.0 * s:
-            continue
-        span_f = W * float(rng_fg.uniform(0.36, 0.68)) * (0.85 + 0.35 * dive_acc)
-        ang_f = math.radians(-(4.0 + 7.5 * dive_acc + float(rng_fg.uniform(-1.5, 2.0))))
-        dx_f, dy_f = math.cos(ang_f) * span_f, -math.sin(ang_f) * span_f
-        p0_f = (xc_f - 0.50 * dx_f, yc_f + 0.50 * dy_f)
-        pm_f = (xc_f,               yc_f - 4.0 * s)
-        p1_f = (xc_f + 0.50 * dx_f, yc_f - 0.50 * dy_f)
+        gc_fg, gl_fg = _eval_wind_gust_wave(nx_fg, 0.85, s_g * 0.65, u_shot=u_shot)
+        xr_f = W * (0.5 + 0.5 * nx_fg)
+        yr_f = H + 38.0 * s
+        h_fg = H * float(rng_fg.uniform(0.26, 0.48)) * (0.68 + 0.65 * dive_acc)
+        xt_f = xr_f - h_fg * float(rng_fg.uniform(1.48, 2.28)) * (0.85 + 0.25 * float(gl_fg))
+        yt_f = H - h_fg * float(rng_fg.uniform(0.54, 0.94))
+        xm_f = 0.52 * xr_f + 0.48 * xt_f + 40.0 * s
+        ym_f = 0.52 * yr_f + 0.48 * yt_f - 30.0 * s
         bi_f = (fi + draw_idx) % len(broad_b)
-        is_rim_f = (float(gc_fg) > 0.62 and fi % 3 == 0)
-        col_fg0 = (c_lit * 0.55 + c_crest_gold * 0.45).astype(np.float32) if is_rim_f else (c_root * 0.55 + c_trough_cool * 0.45).astype(np.float32)
-        col_fg1 = c_crest_gold if is_rim_f else (c_trough_cool * 0.48 + c_shd * 0.52).astype(np.float32)
-        hw_f = float(rng_fg.uniform(8.0, 15.0) if is_rim_f else rng_fg.uniform(16.0, 28.0)) * s
+        sw_f = (fi * 3 + draw_idx) % len(sweep_b)
+        # Bold dark slate-olive tapered foreground silhouette
+        col_fg0 = (c_root * 0.68 + c_trough_cool * 0.32).astype(np.float32)
+        col_fg1 = (c_trough_cool * 0.55 + c_shd * 0.45).astype(np.float32)
         _draw_arc_3pt(
-            canvas, p0_f, pm_f, p1_f, hw_f, broad_b[bi_f], col_fg0, col_fg1, 0.78,
+            canvas, (xr_f, yr_f), (xm_f, ym_f), (xt_f, yt_f),
+            float(rng_fg.uniform(22.0, 40.0)) * s, broad_b[bi_f], col_fg0, col_fg1, 0.90,
             draw_curved_stroke_fn, v_tex=(broad_v[bi_f] if broad_v is not None else None), v_str=0.095,
         )
+        # Angled dry-brush tapered tip extension (plus warm olive-gold catchlight on gust crests!)
+        col_tip1 = (c_crest_gold * 0.68 + c_lit * 0.32).astype(np.float32) if (float(gc_fg) > 0.58 and fi % 2 == 0) else col_fg1
+        _draw_arc_3pt(
+            canvas, (xm_f, ym_f), (0.35 * xm_f + 0.65 * xt_f, 0.35 * ym_f + 0.65 * yt_f - 6.0 * s),
+            (xt_f - 28.0 * s, yt_f - 10.0 * s),
+            float(rng_fg.uniform(8.5, 16.5)) * s, sweep_b[sw_f], col_fg0, col_tip1, 0.84,
+            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.085,
+        )
 
-    # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS STREAKING HORIZONTALLY ACROSS THE SKY!
+    # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
     rng_pet = np.random.default_rng(82907)
     c_pet0, c_pet1 = P["flw_smr"], P["flw_gold"]
-    for pi in range(16):
+    for pi in range(18):
         u_p0 = float(rng_pet.uniform(0.0, 3.2))
-        v_p0 = float(rng_pet.uniform(0.14, 0.84))
-        spd_p = float(rng_pet.uniform(1.05, 1.95))
-        nx_p = ((u_p0 - spd_p * s_g * 0.82) % 3.2) - 1.35
+        v_p0 = float(rng_pet.uniform(0.14, 0.86))
+        spd_p = float(rng_pet.uniform(0.95, 1.85))
+        nx_p = ((u_p0 - spd_p * s_g * 0.78) % 3.2) - 1.35
         if nx_p < -1.15 or nx_p > 1.15:
             continue
         xp = W * (0.5 + 0.5 * nx_p)
-        yp = H * (v_p0 - 0.14 * dive_acc + 0.035 * math.sin(s_g * 1.3 + pi * 1.7))
+        yp = H * (v_p0 - 0.14 * dive_acc + 0.045 * math.sin(s_g * 1.3 + pi * 1.7))
         if yp < 10.0 * s or yp > H - 10.0 * s:
             continue
-        l_p = float(rng_pet.uniform(16.0, 38.0)) * (0.75 + 0.55 * dive_acc) * s
-        hw_p = float(rng_pet.uniform(2.0, 4.0)) * s
-        ang_p = math.radians(-4.0 - 6.5 * dive_acc + float(rng_pet.uniform(-3.0, 3.0)))
+        l_p = float(rng_pet.uniform(14.0, 34.0)) * (0.75 + 0.55 * dive_acc) * s
+        hw_p = float(rng_pet.uniform(2.2, 4.6)) * s
+        ang_p = math.radians(-16.0 - 10.0 * dive_acc + float(rng_pet.uniform(-8.0, 8.0)))
         dx_p, dy_p = math.cos(ang_p) * l_p, -math.sin(ang_p) * l_p
         col_p = c_pet0 if (pi % 3 != 0) else c_pet1
         _draw_arc_3pt(
-            canvas, (xp - 0.5 * dx_p, yp + 0.5 * dy_p), (xp, yp - 1.8 * s), (xp + 0.5 * dx_p, yp - 0.5 * dy_p),
-            hw_p, sweep_b[pi % len(sweep_b)], col_p, c_pet0, 0.88, draw_curved_stroke_fn,
+            canvas, (xp - 0.5 * dx_p, yp + 0.5 * dy_p), (xp, yp - 2.5 * s), (xp + 0.5 * dx_p, yp - 0.5 * dy_p),
+            hw_p, sweep_b[pi % len(sweep_b)], col_p, c_pet0, 0.90, draw_curved_stroke_fn,
             v_str=0.04, capillary_rim=0.0,
         )
 
