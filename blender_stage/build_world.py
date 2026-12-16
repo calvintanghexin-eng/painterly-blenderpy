@@ -2337,6 +2337,86 @@ def build_05_04a_tufted_hollow_grass(sky, center_xy=(-0.90, 0.0), n_tufts=44, fr
     }
 
 
+def build_05_05b_nocturnal_circular_sky_backdrop(sky, center=(0.0, 0.60, 1.45), frame_idx=244, seed=21055):
+    """Round 3 (Sakuga R3): Build 3D nocturnal Prussian-navy circular-arc sky backdrop cards
+    framing the radial slate-indigo halo around the `05-05b` macro white petal (on-2s locked).
+    """
+    spec = tm.compute_05_05b_circular_sky_and_petal_params(
+        center=center, frame_idx=frame_idx, seed=seed,
+    )
+    verts = []
+    faces = []
+    v_off = 0
+    for card in spec["arc_cards"]:
+        px, py, pz = card["pos"]
+        ang = card["tangent_rad"]
+        hl = 0.24
+        hw = 0.075
+        dx, dz = math.cos(ang) * hl, math.sin(ang) * hl
+        nx, nz = -math.sin(ang) * hw, math.cos(ang) * hw
+        verts.extend([
+            (px - dx - nx, py, pz - dz - nz),
+            (px + dx - nx, py, pz + dz - nz),
+            (px + dx + nx, py, pz + dz + nz),
+            (px - dx + nx, py, pz - dz + nz),
+        ])
+        faces.append((v_off, v_off + 1, v_off + 2, v_off + 3))
+        v_off += 4
+
+    mesh = bpy.data.meshes.new("SkyBackdrop_05_05b_CircularArcs_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("SkyBackdrop_05_05b_CircularArcs", mesh)
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_05b_CircularPrussianSky",
+        spec["pigments"]["slate_indigo_halo"],
+        spec["pigments"]["prussian_deep"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-05b",
+        "object": obj,
+        "material": mat,
+        "num_arc_cards": len(spec["arc_cards"]),
+        "hold_step": spec["hold_step"],
+        "rib_curves": spec["rib_curves"],
+        "pigments": spec["pigments"],
+    }
+
+
+def build_05_01a_05_02_curved_framing_grass(sky, shot_id="05-01a", n_blades=36, frame_idx=0, seed=21012):
+    """Round 3 (Sakuga R3): Build shared-terrain curved framing grass blades for `05-01a` / `05-02`
+    with warm golden-ochre sunlit rims and deep olive-moss undersides.
+    """
+    spec = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(
+        shot_id=shot_id, n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    safe_id = str(shot_id).replace("-", "_")
+    mesh = bpy.data.meshes.new(f"Grass_{safe_id}_CurvedFraming_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new(f"Grass_{safe_id}_CurvedFraming", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        f"Mat_{safe_id}_CurvedFraming_Gouache",
+        spec["pigments"]["sunlit_golden_ochre"],
+        spec["pigments"]["olive_moss_underside"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": spec["shot_id"],
+        "object": obj,
+        "material": mat,
+        "num_blades": spec["num_blades"],
+        "hold_step": spec["hold_step"],
+        "sky_circular_arc_count": spec["sky_circular_arc_count"],
+        "cumulus_edge_mode": spec["cumulus_edge_mode"],
+        "pigments": spec["pigments"],
+    }
+
+
 def main():
     t0 = time.time()
     clear_scene()

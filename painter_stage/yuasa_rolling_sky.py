@@ -207,6 +207,27 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
+    # 2b2) Round 3 (Sakuga R3): Broad, sweeping circular hog-bristle cerulean sky arcs (static_02 reference!)
+    #      Enhances rotational energy with crisp-edged broad flat_b cerulean brushwork orbiting (cx, cy)!
+    flat_b_sky = brushes["flat"]
+    flat_v_sky = brushes.get("flat_val")
+    rng_arc2 = np.random.default_rng(20263052)
+    for ai2 in range(36):
+        u_ra = (ai2 + float(rng_arc2.uniform(0.08, 0.92))) / 36.0
+        r_arc2 = (0.14 * H) + (u_ra ** 0.88) * (0.64 * W)
+        th_a2 = float(rng_arc2.uniform(0.0, 2.0 * math.pi)) + roll_rad * 0.96
+        arc_sp2 = float(np.clip(rng_arc2.uniform(0.36, 0.78) * (0.85 + 0.25 * min(omega_rel, 2.0)), 0.32, 1.05))
+        tone_a2 = float(rng_arc2.uniform(-1.0, 1.0))
+        base_a2 = c_ctr * 0.58 + c_rim * 0.42 if (ai2 % 2 == 0) else c_ctr * 0.40 + c_rim * 0.60
+        col_a2 = np.clip(base_a2 * (1.0 + 0.082 * tone_a2), 0.16, 0.94).astype(np.float32)
+        bi_a2 = (ai2 + draw_idx // 2) % len(flat_b_sky)
+        _draw_circular_arc(
+            canvas, cx, cy, r_arc2, th_a2 - 0.5 * arc_sp2, th_a2 + 0.5 * arc_sp2,
+            float(rng_arc2.uniform(26.0, 56.0)) * s, flat_b_sky[bi_a2], col_a2, None,
+            float(rng_arc2.uniform(0.24, 0.40)), draw_curved_stroke_fn,
+            v_tex=(flat_v_sky[bi_a2] if flat_v_sky is not None else None), v_str=0.062, capillary_rim=0.0,
+        )
+
     # 2c) Round 10 & 17 + Sakuga Exploration: Velocity-gated whip-roll dry-brush kinetic smear wakes
     #     & radial acceleration speed-lines following the -188 deg ease-out curve!
     #     Bold during fast launch (omega_rel ~ 2.0), easing cleanly to crisp stillness at the settle!
@@ -317,82 +338,85 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             d3 = 0.40 * math.exp(-((u_a - p3u) / 0.23) ** 2)
             return edge * (0.20 + d1 + d2 + d3)
 
-        # A) DEEP MUTED SLATE-INDIGO UNDERBELLY BASE (offset +0.34*thick_px anti-sun so cool belly is unmistakably sculpted!)
+        # A) CRISP FLAT PERIWINKLE-SLATE UNDERBELLY BASE (offset +0.34*thick_px anti-sun — crisp blocky gouache!)
         ub_ox = shd_dx_unit * thick_px * 0.34
         ub_oy = shd_dy_unit * thick_px * 0.34
         for ui in range(18):
-            u_s = float(rng_skel.uniform(-0.76, 0.76)) + float(rng_c.uniform(-0.018, 0.018))
+            u_s = float(rng_skel.uniform(-0.76, 0.76)) + float(rng_c.uniform(-0.015, 0.015))
             env_s = max(0.16, _billow_env(u_s))
             th_s = th_c_b + u_s * half_arc
-            v_r = float(rng_skel.uniform(-0.28, 0.26)) * env_s
+            v_r = float(rng_skel.uniform(-0.26, 0.24)) * env_s
             r_s = max(14.0 * s, r_mid_b + v_r * thick_px)
             d_arc = half_arc * float(rng_skel.uniform(0.18, 0.36)) * max(0.32, 1.0 - 0.40 * abs(u_s))
-            hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.19, 0.31)) * (0.62 + 0.38 * env_s), 11.0 * s, 36.0 * s))
-            bi = int(rng_c.integers(0, len(cloud_b)))
+            hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.18, 0.29)) * (0.62 + 0.38 * env_s), 10.0 * s, 34.0 * s))
+            bi = int(rng_c.integers(0, len(flat_b)))
             base_u = c_under if (ui % 3 != 0) else c_shd
             if ts_now > 1e-4:
-                col_u = pal.apply_painterly_temp_shift(base_u, float(rng_c.uniform(-0.055, 0.025)), temp_strength=ts_now, min_val=0.14, max_val=0.92)
+                col_u = pal.apply_painterly_temp_shift(base_u, float(rng_c.uniform(-0.045, 0.020)), temp_strength=ts_now, min_val=0.14, max_val=0.92)
             else:
                 col_u = np.clip(base_u * float(rng_c.uniform(0.96, 1.04)), 0.14, 0.92).astype(np.float32)
             _draw_circular_arc(
-                canvas, cx + ub_ox, cy + ub_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, cloud_b[bi],
-                col_u, c_shd, float(rng_skel.uniform(0.76, 0.90)), draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.058 if ts_now > 1e-4 else 0.032),
+                canvas, cx + ub_ox, cy + ub_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, flat_b[bi],
+                col_u, c_shd, float(rng_skel.uniform(0.84, 0.96)), draw_curved_stroke_fn,
+                v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.052 if ts_now > 1e-4 else 0.030),
                 capillary_rim=0.0,
             )
 
-        # B) COOL SLATE-PERIWINKLE VOLUMETRIC MID-SHADOW BILLOWS (offset +0.16*thick_px anti-sun)
+        # B) FLAT COOL SLATE-PERIWINKLE MID-SHADOW PLANES (offset +0.16*thick_px anti-sun)
         sh_ox = shd_dx_unit * thick_px * 0.16
         sh_oy = shd_dy_unit * thick_px * 0.16
-        for si in range(20):
-            u_s = float(rng_skel.uniform(-0.78, 0.78)) + float(rng_c.uniform(-0.018, 0.018))
+        for si in range(18):
+            u_s = float(rng_skel.uniform(-0.78, 0.78)) + float(rng_c.uniform(-0.015, 0.015))
             env_s = max(0.16, _billow_env(u_s))
             th_s = th_c_b + u_s * half_arc
-            v_r = float(rng_skel.uniform(-0.34, 0.24)) * env_s
+            v_r = float(rng_skel.uniform(-0.32, 0.22)) * env_s
             r_s = max(14.0 * s, r_mid_b + v_r * thick_px)
             d_arc = half_arc * float(rng_skel.uniform(0.16, 0.34)) * max(0.30, 1.0 - 0.42 * abs(u_s))
-            hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.17, 0.29)) * (0.60 + 0.40 * env_s), 10.0 * s, 34.0 * s))
-            bi = int(rng_c.integers(0, len(cloud_b)))
+            hw_s = float(np.clip(thick_px * float(rng_c.uniform(0.16, 0.27)) * (0.60 + 0.40 * env_s), 9.5 * s, 32.0 * s))
+            bi = int(rng_c.integers(0, len(flat_b)))
             base_m = c_shd if (si % 2 == 0) else c_mid_shd
             if ts_now > 1e-4:
-                col_s = pal.apply_painterly_temp_shift(base_m, float(rng_c.uniform(-0.050, 0.035)), temp_strength=ts_now, min_val=0.16, max_val=0.93)
+                col_s = pal.apply_painterly_temp_shift(base_m, float(rng_c.uniform(-0.042, 0.028)), temp_strength=ts_now, min_val=0.16, max_val=0.93)
             else:
                 col_s = np.clip(base_m * float(rng_c.uniform(0.97, 1.03)), 0.16, 0.93).astype(np.float32)
             _draw_circular_arc(
-                canvas, cx + sh_ox, cy + sh_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, cloud_b[bi],
-                col_s, c_mid_shd, float(rng_skel.uniform(0.72, 0.88)), draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.054 if ts_now > 1e-4 else 0.028),
+                canvas, cx + sh_ox, cy + sh_oy, r_s, th_s - d_arc, th_s + d_arc, hw_s, flat_b[bi],
+                col_s, c_mid_shd, float(rng_skel.uniform(0.82, 0.94)), draw_curved_stroke_fn,
+                v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.048 if ts_now > 1e-4 else 0.028),
                 capillary_rim=0.0,
             )
 
-        # C) WARM MID-LIT CUMULUS BILLOW BODY (shifted -0.08*thick_px sunward so anti-sun underbelly stays proudly exposed!)
+        # C) BLOCKY, CRISP-EDGED WARM-CREAM GOUACHE CUMULUS MASSES (shifted -0.08*thick_px sunward!)
         lit_ox = rim_dx_unit * thick_px * 0.08
         lit_oy = rim_dy_unit * thick_px * 0.08
         for li in range(38):
-            u_l = float(rng_skel.uniform(-0.80, 0.80)) + float(rng_c.uniform(-0.018, 0.018))
+            u_l = float(rng_skel.uniform(-0.80, 0.80)) + float(rng_c.uniform(-0.015, 0.015))
             env = max(0.16, _billow_env(u_l))
             v_r = float(rng_skel.uniform(-0.42, 0.20)) * env
-            r_l = max(14.0 * s, r_mid_b + v_r * thick_px + float(rng_c.uniform(-1.8, 1.8)) * s)
+            r_l = max(14.0 * s, r_mid_b + v_r * thick_px + float(rng_c.uniform(-1.5, 1.5)) * s)
             th_l = th_c_b + u_l * half_arc
             taper_u = max(0.28, 1.0 - 0.46 * abs(u_l))
             d_arc = half_arc * float(rng_skel.uniform(0.15, 0.34)) * taper_u
-            hw_px = float(np.clip(thick_px * float(rng_c.uniform(0.17, 0.31)) * (0.58 + 0.42 * env), 10.0 * s, 36.0 * s))
-            bi = int(rng_c.integers(0, len(cloud_b)))
+            hw_px = float(np.clip(thick_px * float(rng_c.uniform(0.16, 0.29)) * (0.58 + 0.42 * env), 9.5 * s, 34.0 * s))
+            use_flat_c = (li % 4 != 3)  # 75% crisp flat_b gouache planes eliminating blurry edges!
+            bi = int(rng_c.integers(0, len(flat_b if use_flat_c else cloud_b)))
+            bt_c = flat_b[bi] if use_flat_c else cloud_b[bi]
+            vt_c = (flat_v[bi] if flat_v is not None else None) if use_flat_c else (cloud_v[bi] if cloud_v is not None else None)
             # Modulate tone by how much this billow faces the sun vs anti-sun!
             px_l = cx + lit_ox + r_l * math.cos(th_l)
             py_l = cy + lit_oy + r_l * math.sin(th_l)
             sun_dot = ((px_l - cx) * rim_dx_unit + (py_l - cy) * rim_dy_unit) / max(r_l, 1.0)
             base_cl = c_top if (v_r < -0.10 or sun_dot > 0.25) else c_lit
             if ts_now > 1e-4:
-                dome_v = float(np.clip(-v_r * 0.14 + 0.045 * sun_dot + rng_c.uniform(-0.02, 0.025), -0.06, 0.08))
+                dome_v = float(np.clip(-v_r * 0.13 + 0.042 * sun_dot + rng_c.uniform(-0.02, 0.022), -0.05, 0.075))
                 col_l = pal.apply_painterly_temp_shift(base_cl, dome_v, temp_strength=ts_now, min_val=0.16, max_val=0.952)
             else:
                 col_l = np.clip(base_cl * float(rng_c.uniform(0.985, 1.012)), 0.16, 0.952).astype(np.float32)
-            r_puff = -float(rng_skel.uniform(2.0, 7.5)) * env * s
+            r_puff = -float(rng_skel.uniform(2.0, 6.5)) * env * s
             _draw_circular_arc(
-                canvas, cx + lit_ox, cy + lit_oy, r_l, th_l - d_arc, th_l + d_arc, hw_px, cloud_b[bi],
-                col_l, c_lit, 0.88, draw_curved_stroke_fn,
-                v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=(0.052 if ts_now > 1e-4 else 0.026), r_mid_off=r_puff,
+                canvas, cx + lit_ox, cy + lit_oy, r_l, th_l - d_arc, th_l + d_arc, hw_px, bt_c,
+                col_l, c_lit, 0.95, draw_curved_stroke_fn,
+                v_tex=vt_c, v_str=(0.048 if ts_now > 1e-4 else 0.026), r_mid_off=r_puff,
                 capillary_rim=0.0,
             )
 
@@ -560,24 +584,28 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                 sag_px = sag_sign * L_bl * float(rng_c.uniform(0.11, 0.24)) * (1.0 + 0.35 * whip_bend + 0.18 * gale)
 
                 if layer_idx == 0:
-                    c0, c1 = c_deep, c_mid
+                    # Round 3: Deep olive-moss underside anchoring the curved framing blades
+                    c_moss_02 = np.array([0.215, 0.308, 0.138], dtype=np.float32)
+                    c0, c1 = (c_moss_02 * 0.68 + c_deep * 0.32).astype(np.float32), c_mid
                     b_arr, v_arr = sweep_b, sweep_v
                     hw_px = float(rng_c.uniform(10.5, 17.5)) * s
-                    alp = 0.97
+                    alp = 0.98
                 elif layer_idx == 1:
                     c0, c1 = c_mid, c_lit
                     use_br = ((bi % 5) == 0)
                     b_arr = broad_b if use_br else sweep_b
                     v_arr = broad_v if use_br else sweep_v
                     hw_px = float(rng_c.uniform(6.4, 11.2)) * s
-                    alp = 0.76 if use_br else 0.96
+                    alp = 0.78 if use_br else 0.97
                 else:
-                    c0, c1 = c_lit, c_sun
-                    use_br = ((bi % 3) == 0)
+                    # Round 3: Crisp warm golden-ochre sunlit rim along curved framing blades!
+                    c_ochre_02 = np.array([0.928, 0.855, 0.418], dtype=np.float32)
+                    c0, c1 = c_lit, (c_ochre_02 * 0.72 + c_sun * 0.28).astype(np.float32)
+                    use_br = ((bi % 4) == 0)
                     b_arr = broad_b if use_br else sweep_b
                     v_arr = broad_v if use_br else sweep_v
                     hw_px = float(rng_c.uniform(3.8, 7.2)) * s
-                    alp = 0.74 if use_br else 0.95
+                    alp = 0.78 if use_br else 0.97
 
                 b_id = (layer_idx * 17 + ci * 7 + bi * 3) % len(b_arr)
                 ts_now = _temp_shift_active()

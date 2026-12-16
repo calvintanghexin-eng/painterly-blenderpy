@@ -2505,6 +2505,143 @@ def compute_05_04a_tufted_hollow_grass(
     }
 
 
+def compute_05_05b_circular_sky_and_petal_params(
+    center=(0.0, 0.60, 1.45),
+    n_rings=7,
+    frame_idx=244,
+    seed=21055,
+):
+    """Round 3 (Sakuga R3): 3D mirror for `05-05b` circular Prussian-navy bristle sky backdrop
+    & gracefully curved botanical petal veining (strictly on-2s locked).
+    """
+    hold_step = int(frame_idx) // 2
+    t_bg = float(hold_step) / 12.0
+    rng = np.random.default_rng((int(seed) + 31) & 0xFFFFFFFF)
+    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+
+    ring_radii = np.linspace(0.32, 1.68, max(3, int(n_rings)), dtype=np.float32)
+    arc_cards = []
+    for ri, rad in enumerate(ring_radii):
+        n_a = 8 + ri * 2
+        rot_phase = 0.035 * math.sin(t_bg * 0.75 + ri * 0.6) + ri * 0.37
+        for ai in range(n_a):
+            th = rot_phase + (2.0 * math.pi * ai) / float(n_a) + float(rng.uniform(-0.12, 0.12))
+            arc_cards.append({
+                "ring_idx": int(ri),
+                "radius": float(rad),
+                "theta_rad": float(th),
+                "tangent_rad": float(th + 0.5 * math.pi + 0.10),
+                "pos": (
+                    cx + float(rad) * math.cos(th),
+                    cy + 0.85,
+                    cz + float(rad) * math.sin(th) * 0.88,
+                ),
+            })
+
+    # 4 curved parabolic botanical rib curves (u in [0..1] -> v offset) matching 2D sculpt_macro_white_petal
+    u_pts = np.linspace(0.05, 0.92, 9, dtype=np.float32)
+    rib_curves = {
+        "mid_rib": (-0.04 + 0.10 * np.sin(math.pi * u_pts)).astype(np.float32),
+        "upper_rib": (-0.10 - 0.34 * (u_pts ** 0.72) * (1.0 - 0.18 * u_pts)).astype(np.float32),
+        "lower_mid_rib": (0.06 + 0.32 * (u_pts ** 0.76) * (1.0 - 0.15 * u_pts)).astype(np.float32),
+        "lower_shadow_rib": (0.18 + 0.48 * (u_pts ** 0.80)).astype(np.float32),
+    }
+
+    return {
+        "shot_id": "05-05b",
+        "hold_step": hold_step,
+        "center": (cx, cy, cz),
+        "ring_radii": ring_radii,
+        "arc_cards": arc_cards,
+        "rib_curves": rib_curves,
+        "pigments": {
+            "prussian_deep": np.array([0.068, 0.118, 0.278], dtype=np.float32),
+            "prussian_mid": np.array([0.104, 0.176, 0.386], dtype=np.float32),
+            "slate_indigo_halo": np.array([0.172, 0.264, 0.512], dtype=np.float32),
+            "petal_cream_crown": np.array([0.942, 0.916, 0.818], dtype=np.float32),
+            "petal_periwinkle_underside": np.array([0.428, 0.502, 0.732], dtype=np.float32),
+        },
+    }
+
+
+def compute_05_01a_05_02_curved_framing_grass_and_sky(
+    shot_id="05-01a",
+    n_blades=36,
+    frame_idx=0,
+    seed=21012,
+):
+    """Round 3 (Sakuga R3): Shared-terrain curved framing grass blades (warm golden-ochre sunlit rim +
+    deep olive-moss underside), circular cerulean sky bristle arcs, and crisp blocky cumulus parameters
+    for `05-01a` (upright looking-up grass) & `05-02` (rolling cloud-sea).
+    Strictly anchored on `terrain_height(x, y)` and on-2s locked (`hold_step = frame_idx // 2`).
+    """
+    hold_step = int(frame_idx) // 2
+    t_breeze = float(hold_step) / 12.0
+    rng = np.random.default_rng((int(seed) + (11 if shot_id == "05-01a" else 22)) & 0xFFFFFFFF)
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    v_off = 0
+    for bi in range(max(8, int(n_blades))):
+        u = float(bi) / float(max(n_blades - 1, 1))
+        if shot_id == "05-02":
+            ang_ring = 2.0 * math.pi * u + float(rng.uniform(-0.08, 0.08))
+            rad_ring = float(rng.uniform(1.15, 2.25))
+            bx = rad_ring * math.cos(ang_ring)
+            by = rad_ring * math.sin(ang_ring)
+            yaw = ang_ring + math.pi + 0.28
+        else:
+            bx = -2.4 + 4.8 * u + float(rng.uniform(-0.18, 0.18))
+            by = -1.6 + float(rng.uniform(-0.45, 0.55))
+            yaw = math.radians(-14.0) + float(rng.uniform(-0.22, 0.22))
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.015
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        blade_h = float(rng.uniform(0.46, 0.96))
+        blade_w = float(rng.uniform(0.036, 0.072))
+        sway = (0.18 + 0.08 * math.sin(2.0 * math.pi * (0.42 * t_breeze + 0.11 * bi))) * blade_h
+        ca, sa = math.cos(yaw), math.sin(yaw)
+
+        for seg in range(4):
+            t = seg / 3.0
+            w_t = blade_w * ((1.0 - 0.85 * t) ** 1.05)
+            dx_b = sway * (t ** 1.50) * ca
+            dy_b = sway * (t ** 1.50) * sa
+            dz_b = blade_h * (t - 0.16 * (t ** 2.0))
+            lx, ly, lz = bx + dx_b, by + dy_b, bz + dz_b
+            px_o = -sa * w_t * 0.5
+            py_o = ca * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(3):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += 8
+
+    return {
+        "shot_id": str(shot_id),
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "num_blades": len(root_zs),
+        "sky_circular_arc_count": 36 if shot_id == "05-02" else 28,
+        "cumulus_edge_mode": "blocky_crisp_gouache",
+        "pigments": {
+            "sunlit_golden_ochre": np.array([0.928, 0.855, 0.418], dtype=np.float32),
+            "olive_moss_underside": np.array([0.215, 0.308, 0.138], dtype=np.float32),
+            "cumulus_warm_cream": np.array([0.945, 0.920, 0.826], dtype=np.float32),
+            "cumulus_periwinkle_slate": np.array([0.525, 0.594, 0.768], dtype=np.float32),
+        },
+    }
+
+
 
 
 

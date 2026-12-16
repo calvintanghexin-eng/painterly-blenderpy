@@ -35,6 +35,7 @@ import impasto_engine as imp_eng
 import painterly_post as ppost
 import sakuga_transitions as sk_trans
 import compositor as comp_mod
+import terrain_math as tm
 
 
 # ---------------------------------------------------------------------------
@@ -685,4 +686,175 @@ def test_round2_05_04b_clean_peach_hand_and_golden_rim_palette_safe():
     hf_in = float(np.abs(np.diff(hand_roi_in, axis=0)).mean())
     hf_out = float(np.abs(np.diff(hand_roi_out, axis=0)).mean())
     assert hf_out < hf_in * 0.55, f"Expected cleaner gouache hand planes (hf_out={hf_out:.4f} vs hf_in={hf_in:.4f})"
+
+
+# ---------------------------------------------------------------------------
+# Round 3 Unit Tests: 05-05b circular Prussian-navy arcs & curved petal,
+# 05-01a/05-02 blocky cumulus & curved grass, 05-04b zero ROI seam, 05-06e stillness
+# ---------------------------------------------------------------------------
+
+def test_round3_05_05b_circular_bristle_bg_curved_petal_and_on2s():
+    """Verify 05-05b sculpt_macro_white_petal paints broad circular Prussian-navy bristle arcs
+    framing a luminous radial halo around a curved veined petal, is bit-exact on-2s, and has 0
+    forbidden colors (plus 3D mirror in terrain_math).
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[..., 0] = 0.08
+    img[..., 1] = 0.14
+    img[..., 2] = 0.34
+    # Centered organic petal silhouette
+    u = (xx - 0.50 * W) / (0.18 * W)
+    v = (yy - 0.52 * H) / (0.12 * H)
+    pet_mask = (u * u + v * v) < 1.0
+    img[pet_mask] = np.array([0.86, 0.87, 0.90], dtype=np.float32)
+    img = ppost.enforce_palette_safety(img)
+
+    h_buf = np.full((H, W), 0.30, dtype=np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_e, h_e = imp_eng.sculpt_macro_white_petal(img.copy(), h_buf.copy(), img, tooth, brushes, strength=0.95, frame_idx=244)
+    out_o, h_o = imp_eng.sculpt_macro_white_petal(img.copy(), h_buf.copy(), img, tooth, brushes, strength=0.95, frame_idx=245)
+
+    # Bit-exact on-2s stability (frames 244 and 245 share hold_step=122)
+    assert np.array_equal(out_e, out_o), "05-05b circular background & petal must be bit-exact on-2s"
+    assert pal.check_forbidden_colors(out_e)["ok"], "Forbidden color detected in 05-05b"
+
+    # Luminous slate-indigo radial halo: ring immediately around petal must be brighter than far corners
+    dist = np.hypot((xx - 0.50 * W) / (0.46 * W), (yy - 0.52 * H) / (0.56 * H))
+    halo_ring = (~pet_mask) & (dist > 0.35) & (dist < 0.65)
+    corners = (~pet_mask) & (dist > 1.05)
+    luma_out = 0.2126 * out_e[..., 0] + 0.7152 * out_e[..., 1] + 0.0722 * out_e[..., 2]
+    assert float(luma_out[halo_ring].mean()) > float(luma_out[corners].mean()) + 0.025, (
+        "Expected luminous radial slate-indigo halo around 05-05b petal"
+    )
+    # Warm cream crown vs cool periwinkle underside on the petal
+    upper_pet = pet_mask & (v < -0.15)
+    lower_pet = pet_mask & (v > 0.45)
+    assert float(luma_out[upper_pet].mean()) > float(luma_out[lower_pet].mean()) + 0.04, (
+        "Expected brighter warm cream crown vs cooler periwinkle underside on 05-05b petal"
+    )
+
+    # 3D mirror check
+    spec_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    spec_3d_o = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=245)
+    assert spec_3d["hold_step"] == spec_3d_o["hold_step"] == 122
+    assert len(spec_3d["arc_cards"]) >= 40
+    assert len(spec_3d["rib_curves"]) == 4
+
+
+def test_round3_05_01a_05_02_blocky_cumulus_curved_grass_and_01a_vs_01b():
+    """Verify 05-01a & 05-02 render cleanly with circular sky arcs, blocky crisp cumulus,
+    and curved framing grass while preserving 05-01a upright vs 05-01b horizontal distinction
+    and 0 forbidden colors (plus 3D shared-terrain mirror).
+    """
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    H, W = 216, 384
+
+    c_01a = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01a", 4, se.draw_curved_stroke, se.draw_stamp)
+    c_01b = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01b", 44, se.draw_curved_stroke, se.draw_stamp)
+    c_02 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, 96, se.draw_curved_stroke)
+
+    for tag, canv in (("05-01a", c_01a), ("05-01b", c_01b), ("05-02", c_02)):
+        safe = ppost.enforce_palette_safety(canv)
+        assert pal.check_forbidden_colors(safe)["ok"], f"Forbidden color in {tag}"
+
+    # Verify Round 18/19 distinction preserved: 05-01a has mostly open cerulean sky (>55% upper frame),
+    # whereas 05-01b mid-rush has dense horizontal green meadow across the lower half
+    upper_a = c_01a[: H // 2]
+    lower_b = c_01b[H // 2 :]
+    assert float((upper_a[..., 2] > upper_a[..., 1]).mean()) > 0.55, "05-01a must remain looking up into cerulean sky"
+    assert float((lower_b[..., 1] > lower_b[..., 2]).mean()) > 0.70, "05-01b must remain horizontal meadow skim"
+
+    # 3D shared-terrain mirror check
+    for sid in ("05-01a", "05-02"):
+        spec = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id=sid, n_blades=24, frame_idx=8)
+        assert spec["cumulus_edge_mode"] == "blocky_crisp_gouache"
+        assert spec["sky_circular_arc_count"] >= 28
+        assert float(np.max(np.abs(spec["root_z"] - spec["terrain_z"]))) < 0.025
+
+
+def test_round3_05_04b_zero_rectangular_roi_seam():
+    """Verify sculpt_backlit_cloud_plume_and_hand_rim has zero rectangular ROI boundary seam
+    along y=0.84*H or x=0.48/0.82*W in the lower-right foreground grass.
+    """
+    H, W = 216, 384
+    y = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, W, dtype=np.float32)[None, :]
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[..., 0] = 0.46
+    img[..., 1] = 0.64
+    img[..., 2] = 0.86
+    # Cloud plume so function executes full pipeline
+    plume = (np.abs(x - 0.35) < 0.10) & (y < 0.68)
+    img[plume] = np.array([0.89, 0.88, 0.85], dtype=np.float32)
+    # Uniform continuous green grass across entire lower 32% (spanning across y=0.84*H & x=0.48..0.82*W!)
+    grass = (y > 0.68) & (x >= 0.0)
+    img[grass] = np.array([0.36, 0.48, 0.19], dtype=np.float32)
+    img = ppost.enforce_palette_safety(img)
+
+    h_buf = np.full((H, W), 0.30, dtype=np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_c, out_h = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        img.copy(), h_buf.copy(), img, tooth, brushes, strength=0.92, frame_idx=284,
+    )
+    assert pal.check_forbidden_colors(out_c)["ok"]
+
+    # Check across the former hard seam row y = 0.84 * H inside x = [0.50*W .. 0.80*W]
+    y_seam = int(round(0.84 * H))
+    x0_s, x1_s = int(0.50 * W), int(0.80 * W)
+    row_jump_c = float(np.abs(out_c[y_seam + 2, x0_s:x1_s] - out_c[y_seam - 2, x0_s:x1_s]).mean())
+    row_jump_h = float(np.abs(out_h[y_seam + 2, x0_s:x1_s] - out_h[y_seam - 2, x0_s:x1_s]).mean())
+    assert row_jump_c < 0.008, f"Rectangular ROI color seam still present at y=0.84*H: {row_jump_c:.4f}"
+    assert row_jump_h < 0.015, f"Rectangular ROI height seam still present at y=0.84*H: {row_jump_h:.4f}"
+
+
+def test_round3_05_05a_and_05_06e_broad_sky_and_exact_stillness():
+    """Verify 05-05a twilight & 05-06e white-night dissolve fine diagonal sky hatching into broad
+    atmospheric sweeps while preserving exact 05-06e stillness and 0 forbidden colors.
+    """
+    H, W = 216, 384
+    img_wn = np.zeros((H, W, 3), dtype=np.float32)
+    img_wn[..., 0] = 0.11
+    img_wn[..., 1] = 0.19
+    img_wn[..., 2] = 0.42
+    # Add a few cobalt ink drops
+    img_wn[80:92, 140:152] = np.array([0.42, 0.56, 0.88], dtype=np.float32)
+    img_wn = ppost.enforce_palette_safety(img_wn)
+
+    # Simulate fine diagonal Pass 1-2 heightfield hatching
+    h_buf = np.full((H, W), 0.35, dtype=np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_6e_a, h_6e_a = imp_eng.sculpt_white_night_particles_and_veils(
+        img_wn.copy(), h_buf.copy(), img_wn, tooth, brushes, strength=0.92, frame_idx=668,
+    )
+    out_6e_b, h_6e_b = imp_eng.sculpt_white_night_particles_and_veils(
+        img_wn.copy(), h_buf.copy(), img_wn, tooth, brushes, strength=0.92, frame_idx=672,
+    )
+    # 05-06e exact stillness (deterministic spatial field independent of frame_idx!)
+    assert np.array_equal(out_6e_a, out_6e_b), "05-06e white-night sky must remain bit-exact frozen"
+    assert pal.check_forbidden_colors(out_6e_a)["ok"]
+    # Fine Pass 1-2 heightfield relief dampened in open sky
+    assert float(h_6e_a[10:60, 10:100].mean()) < float(h_buf[10:60, 10:100].mean()) * 0.55
+
+    # 05-05a twilight broad atmospheric sky check
+    img_twi = np.zeros((H, W, 3), dtype=np.float32)
+    img_twi[..., 0] = 0.62
+    img_twi[..., 1] = 0.68
+    img_twi[..., 2] = 0.78
+    img_twi[int(0.78 * H):, :] = np.array([0.28, 0.36, 0.16], dtype=np.float32)
+    img_twi = ppost.enforce_palette_safety(img_twi)
+    out_twi, h_twi = imp_eng.sculpt_twilight_grass_and_petals(
+        img_twi.copy(), h_buf.copy(), img_twi, tooth, brushes, strength=0.92, is_night=False, frame_idx=400,
+    )
+    assert pal.check_forbidden_colors(out_twi)["ok"]
+    assert float(h_twi[10:80, 10:120].mean()) < float(h_buf[10:80, 10:120].mean()) * 0.55
+
 

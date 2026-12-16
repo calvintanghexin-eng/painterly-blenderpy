@@ -3011,36 +3011,37 @@ def _paint_macro_white_petal_procedural(
     a_p *= np.clip(u01 / 0.032, 0.0, 1.0) * np.clip((1.0 - u01) / 0.036, 0.0, 1.0)
 
     # Palette-safe botanical gouache pigments (zero pure white/black, zero pink/magenta or cyan/teal!)
-    p_lit   = np.array([0.930, 0.906, 0.818], dtype=np.float32)  # warm luminous cream
-    p_ochre = np.array([0.858, 0.790, 0.625], dtype=np.float32)  # warm pale-ochre botanical base & primary vein
-    p_mid   = np.array([0.842, 0.854, 0.886], dtype=np.float32)  # cool pearlescent ivory body
-    p_cup   = np.array([0.652, 0.714, 0.854], dtype=np.float32)  # cool periwinkle-indigo vein & cup shadow
-    p_under = np.array([0.455, 0.532, 0.745], dtype=np.float32)  # cool moonlit-indigo underside rim
+    p_lit   = np.array([0.942, 0.916, 0.818], dtype=np.float32)  # warm luminous cream-ivory sunlit crown
+    p_ochre = np.array([0.868, 0.802, 0.638], dtype=np.float32)  # warm pale-ochre botanical base & primary rib
+    p_mid   = np.array([0.858, 0.868, 0.902], dtype=np.float32)  # cool pearlescent ivory body
+    p_cup   = np.array([0.625, 0.688, 0.848], dtype=np.float32)  # cool periwinkle-lavender secondary rib & cup
+    p_under = np.array([0.428, 0.502, 0.732], dtype=np.float32)  # crisp cool periwinkle-lavender underside shadow
 
-    # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper cup, +1 = lower curved edge)
+    # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper rim, +1 = lower curved underside)
     v_n = np.clip(v_c / np.maximum(hw_p, 0.12), -1.2, 1.2)
-    # Translucent gouache thickness gradient & velvety moonlit-indigo underside lip
-    mid_ridge = np.exp(-(((v_n - 0.14) / 0.56) ** 2)) * (0.48 + 0.52 * np.maximum(np.sin(math.pi * u_s), 0.0) ** 0.75)
-    upper_cup = np.clip((-v_n - 0.14) / 0.80, 0.0, 1.0) ** 1.20
-    lower_under = np.clip((v_n - 0.58) / 0.42, 0.0, 1.0) ** 1.45 * (0.65 + 0.35 * u_s)
-    bt = (np.clip(1.0 - u_s / 0.34, 0.0, 1.0) ** 1.55 * 0.34)[..., None]
+    # Round 3: Sculpted curved botanical petal modeling (warm cream crown + crisp periwinkle-lavender underside)
+    crown_arch = np.exp(-(((v_n + 0.08) / 0.52) ** 2)) * (0.45 + 0.55 * np.maximum(np.sin(math.pi * u_s), 0.0) ** 0.72)
+    upper_cup = np.clip((-v_n - 0.40) / 0.58, 0.0, 1.0) ** 1.35
+    lower_under = np.clip((v_n - 0.36) / 0.54, 0.0, 1.0) ** 1.25 * (0.68 + 0.32 * u_s)
+    bt = (np.clip(1.0 - u_s / 0.32, 0.0, 1.0) ** 1.60 * 0.30)[..., None]
 
-    pet_buf = (p_mid * (1.0 - 0.54 * mid_ridge[..., None]) + p_lit * (0.54 * mid_ridge[..., None])).astype(np.float32)
+    pet_buf = (p_mid * (1.0 - 0.66 * crown_arch[..., None]) + p_lit * (0.66 * crown_arch[..., None])).astype(np.float32)
     pet_buf = (pet_buf * (1.0 - bt) + p_ochre * bt).astype(np.float32)
-    pet_buf = (pet_buf * (1.0 - (0.44 * upper_cup)[..., None]) + p_cup * (0.44 * upper_cup)[..., None]).astype(np.float32)
-    pet_buf = (pet_buf * (1.0 - (0.46 * lower_under)[..., None]) + p_under * (0.46 * lower_under)[..., None]).astype(np.float32)
+    pet_buf = (pet_buf * (1.0 - (0.32 * upper_cup)[..., None]) + p_cup * (0.32 * upper_cup)[..., None]).astype(np.float32)
+    pet_buf = (pet_buf * (1.0 - (0.58 * lower_under)[..., None]) + p_under * (0.58 * lower_under)[..., None]).astype(np.float32)
 
-    # Delicate organic curved radiating botanical petal veins modulated by cold-press paper tooth
-    fan_coord = v_n / (0.40 + 0.72 * (u_s ** 0.68))
-    org_w = 0.28 * np.sin(u_s * 4.8 + v_n * 2.6) + 0.16 * np.cos(u_s * 8.4 - v_n * 3.8)
-    vw1 = np.cos(fan_coord * math.pi * 4.4 + org_w)
-    vw2 = np.cos(fan_coord * math.pi * 8.2 - org_w * 1.15)
-    vein_p = np.clip((vw1 - 0.56) / 0.44, 0.0, 1.0) ** 1.85
-    vein_f = np.clip((vw2 - 0.62) / 0.38, 0.0, 1.0) ** 1.75
-    t_mod = np.clip(0.70 + 0.42 * paper_pt, 0.32, 1.22)
-    v_env = np.clip(u_s / 0.12, 0.0, 1.0) * np.clip((1.0 - u_s) / 0.10, 0.0, 1.0)
-    w_warm = np.clip(vein_p * v_env * t_mod * 0.20, 0.0, 0.24)[..., None]
-    w_cool = np.clip(vein_f * v_env * t_mod * 0.17, 0.0, 0.21)[..., None]
+    # Round 3: 4 graceful sweeping curved parabolic botanical rib/vein ridges (ZERO flat parallel stripes!)
+    arch_u = np.sin(math.pi * u_s)
+    rib_0 = np.exp(-(((v_n - (-0.04 + 0.10 * arch_u)) / 0.13) ** 2))
+    rib_u1 = np.exp(-(((v_n - (-0.10 - 0.34 * (u_s ** 0.72) * (1.0 - 0.18 * u_s))) / 0.11) ** 2))
+    rib_l1 = np.exp(-(((v_n - ( 0.06 + 0.32 * (u_s ** 0.76) * (1.0 - 0.15 * u_s))) / 0.11) ** 2))
+    rib_l2 = np.exp(-(((v_n - ( 0.18 + 0.48 * (u_s ** 0.80))) / 0.12) ** 2))
+    vein_p = np.clip(np.maximum(rib_0, 0.78 * np.maximum(rib_u1, rib_l1)), 0.0, 1.0)
+    vein_f = np.clip(np.maximum(rib_l2, 0.55 * rib_u1 * upper_cup), 0.0, 1.0)
+    t_mod = np.clip(0.74 + 0.36 * paper_pt, 0.36, 1.18)
+    v_env = np.clip(u_s / 0.10, 0.0, 1.0) * np.clip((1.0 - u_s) / 0.09, 0.0, 1.0)
+    w_warm = np.clip(vein_p * v_env * t_mod * 0.26, 0.0, 0.28)[..., None]
+    w_cool = np.clip(vein_f * v_env * t_mod * 0.22, 0.0, 0.24)[..., None]
     vein_warm = p_ochre * (0.52 - 0.22 * u_s[..., None]) + p_lit * (0.48 + 0.22 * u_s[..., None])
     pet_buf = pet_buf * (1.0 - w_warm) + vein_warm * w_warm
     pet_buf = pet_buf * (1.0 - w_cool) + p_cup * w_cool
