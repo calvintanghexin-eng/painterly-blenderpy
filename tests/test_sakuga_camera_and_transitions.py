@@ -858,3 +858,57 @@ def test_round3_05_05a_and_05_06e_broad_sky_and_exact_stillness():
     assert float(h_twi[10:80, 10:120].mean()) < float(h_buf[10:80, 10:120].mean()) * 0.55
 
 
+# ---------------------------------------------------------------------------
+# Round 4 Unit Tests: Pure Hard Cuts Only (112f Master Reel + 48f Seq 9 Kinetic Hard Cuts)
+# ---------------------------------------------------------------------------
+
+def test_round4_pure_hard_cuts_zero_abstract_transition_inserts_in_harness():
+    """Verify verify_unified_bold.py uses pure hard cuts only (no render_transition_bridge
+    or sakuga_transitions inserts) in Master Showcase Reel and Seq 9.
+    """
+    import os
+    harness_path = os.path.join(str(ROOT), "painter_stage", "verify_unified_bold.py")
+    with open(harness_path, "r", encoding="utf-8") as f:
+        src = f.read()
+    assert "render_transition_bridge" not in src, "Abstract transition bridge inserts must be removed from verify_unified_bold.py"
+    assert "import sakuga_transitions" not in src, "Unused sakuga_transitions import must be removed from verify_unified_bold.py"
+    assert "Abstract Transitions" not in src, "Master Reel banner titles must not mention Abstract Transitions"
+    assert "seq9_sakuga_kinetic_hard_cuts" in src, "Seq 9 must be repurposed as seq9_sakuga_kinetic_hard_cuts"
+
+
+def test_round4_unified_audit_pure_hard_cuts_112f_and_zero_warnings():
+    """Verify unified_audit.json reflects 112f (4.67s @ 24fps) pure hard-cut Master Showcase Reel,
+    48f pure hard-cut Seq 9 kinetic showcase, 0 inserted abstract transition frames, and 0 forbidden colors.
+    """
+    import json
+    import os
+    audit_path = os.path.join(str(ROOT), "comparisons", "unified_bold", "unified_audit.json")
+    assert os.path.exists(audit_path), f"Missing {audit_path}"
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    assert audit["summary"]["total_forbidden_color_warnings"] == 0
+    assert audit["summary"]["all_palette_ok"] is True
+
+    master = audit["master_reel_05_01_to_05_06"]
+    assert master["cut_mode"] == "pure_hard_cuts"
+    assert master["inserted_transition_frames"] == 0
+    assert master["num_24fps_frames"] == 112
+    assert master["duration_sec"] == 4.67
+    assert master["all_palette_ok"] is True
+    assert master["emotional_arc_luma_monotonic_day_to_night"] is True
+    assert "abstract_transitions" not in master
+    assert all(ct.get("cut_type") == "hard_cut" for ct in master["cut_transitions"])
+
+    seqs = audit["sequences"]
+    assert "seq9_sakuga_camera_tension_and_transitions" not in seqs
+    assert "seq9_sakuga_kinetic_hard_cuts" in seqs
+    m9 = seqs["seq9_sakuga_kinetic_hard_cuts"]
+    assert m9["cut_mode"] == "pure_hard_cuts"
+    assert m9["inserted_transition_frames"] == 0
+    assert m9["num_24fps_frames"] == 48
+    assert m9["forbidden_color_warnings"] == 0
+    assert m9["all_palette_ok"] is True
+
+
+

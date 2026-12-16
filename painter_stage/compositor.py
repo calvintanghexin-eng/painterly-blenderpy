@@ -309,7 +309,11 @@ def apply_sakuga_abstract_transition(
     seed: int = 202601,
     frame_idx: int = 0,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
-    """Compositor entry point for motion-driven abstract hand-drawn sakuga transitions."""
+    """[Deprecated / Legacy] Compositor entry point for abstract hand-drawn transitions.
+
+    Unused in the active pure-hard-cut Master Showcase Reel and Seq 9 pipeline (retained only
+    for backwards compatibility).
+    """
     import sakuga_transitions as st_mod
     return st_mod.render_abstract_transition_frame(
         img_a_u8, img_b_u8, progress=progress, style=style,
