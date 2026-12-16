@@ -1111,4 +1111,58 @@ def sculpted_character_silhouette_displacement(
     return np.clip(shirt_disp + hair_disp + trou_disp + base_facets, -amplitude * 1.85, amplitude * 1.85)
 
 
+def compute_overhead_ascent_field(
+    x,
+    y,
+    cam_altitude_m=3.2,
+    frame_idx=100,
+    sky_id=1,
+):
+    """Compute altitude-responsive painterly meadow patch scale, hill-contour wind-ripple
+    directional angle, dappled cloud-shadow sweep, and atmospheric lift for overhead / pull-back
+    shots (`05-03b` and `05-04a`). Pure-NumPy & deterministic.
+
+    Returns dict with:
+      - patch_scale: float in [1.0, 1.55] broadening brush patch scale smoothly with altitude
+      - ripple_angle_rad: ndarray of directional brushwork angles aligned to hill contour + wind ripple
+      - wave_tone: ndarray in [-1, 1] bright sunlit crest vs. cool shadow rebound
+      - cloud_shadow: ndarray in [0, 1] dappled cloud-shadow sweep across the meadow
+      - aerial_lift: float in [0.0, 0.18] smooth atmospheric depth lift as camera ascends
+    """
+    x_a = np.asarray(x, dtype=np.float64)
+    y_a = np.asarray(y, dtype=np.float64)
+
+    # Smooth altitude progression from 05-04a start (~2.8m) to 8.0m peak
+    u_alt = float(np.clip((float(cam_altitude_m) - 2.6) / 5.4, 0.0, 1.0))
+    patch_scale = float(1.0 + 0.52 * (u_alt ** 0.85))
+    aerial_lift = float(0.02 + 0.15 * (u_alt ** 1.10))
+
+    # Hill-contour tangent from terrain_normal + aftermath concentric wind-ripple
+    nx, ny, _ = terrain_normal(x_a, y_a, eps=0.35)
+    # Tangent perpendicular to slope gradient (follows elevation contours smoothly)
+    contour_tx = -ny
+    contour_ty = nx
+    bend_e, bend_n, wave_tone, _ = grass_wave_at(x_a, y_a, frame_idx, "aftermath")
+
+    # Blend hill-contour flow with wind-ripple vector & gentle east-northeast summer breeze
+    vx = 0.42 * contour_tx + 0.38 * (bend_e + 0.25) + 0.20 * 0.94
+    vy = 0.42 * contour_ty + 0.38 * bend_n + 0.20 * (-0.34)
+    ripple_angle_rad = np.arctan2(vy, vx).astype(np.float32)
+
+    # Dappled cloud-shadow sweep combining analytical cloud lobes + soft secondary meadow dapple
+    c_sh = cloud_shadow_at(x_a, y_a, frame_idx, sky_id=sky_id)
+    t_f = float(frame_idx) / FPS
+    dapple = 0.5 + 0.5 * np.sin((x_a - t_f * 1.4) * 0.42 + y_a * 0.28) * np.cos(x_a * 0.22 - y_a * 0.36)
+    cloud_shadow = np.clip(0.72 * c_sh + 0.28 * np.clip((dapple - 0.55) / 0.45, 0.0, 1.0), 0.0, 1.0).astype(np.float32)
+
+    return {
+        "patch_scale": patch_scale,
+        "ripple_angle_rad": ripple_angle_rad,
+        "wave_tone": np.asarray(wave_tone, dtype=np.float32),
+        "cloud_shadow": cloud_shadow,
+        "aerial_lift": aerial_lift,
+    }
+
+
+
 

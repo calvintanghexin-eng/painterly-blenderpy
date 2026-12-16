@@ -1442,26 +1442,27 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
         if np.any(ear_fix):
             char_buf[ear_fix] = skin_sh * 0.55 + skin_c * 0.45
 
-        # Round 4 & 5: Expressive curved hair bangs/locks sweeping naturally across hairline + sunlit crown rim & bounce-light
+        # Round 6: Cleanly rooted curved hair bangs/locks sweeping continuously across hairline + sunlit crown rim
         hair_deep_c = np.array([0.135, 0.165, 0.258], dtype=np.float32)
         hair_mid_c  = np.array([0.215, 0.255, 0.368], dtype=np.float32)
         hair_rim_c  = np.array([0.855, 0.805, 0.655], dtype=np.float32)
         hair_shn_c  = np.array([0.320, 0.372, 0.495], dtype=np.float32)
         for hi_3, (hx0, hy0, hx1, hy1, hsag, hhw, hcol, halp) in enumerate([
-            # Curved bangs sweeping organically forward across hairline (eliminates straight seam!)
-            (0.92, 0.08, 0.81, 0.24, -4.5, 4.6, hair_deep_c, 0.86),
-            (0.94, 0.16, 0.82, 0.36, -5.0, 4.8, hair_mid_c,  0.84),
-            (0.93, 0.30, 0.84, 0.52, -4.0, 4.4, hair_deep_c, 0.82),
-            (0.92, 0.48, 0.83, 0.68,  4.2, 4.2, hair_mid_c,  0.80),
-            # Crown sheen & warm golden-cream sunlit rim
-            (0.88, 0.14, 0.98, 0.48,  4.5, 3.8, hair_shn_c,  0.66),
-            (0.86, 0.08, 0.96, 0.28,  4.5, 3.2, hair_rim_c,  0.72),
-            (0.90, 0.32, 0.99, 0.66,  4.5, 3.5, hair_shn_c,  0.58),
+            # Curved bangs rooted strictly inside hair cap (fx >= 0.93) sweeping smoothly forward
+            (0.94, 0.10, 0.82, 0.24, -4.0, 4.6, hair_deep_c, 0.90),
+            (0.95, 0.18, 0.83, 0.36, -4.4, 4.8, hair_mid_c,  0.88),
+            (0.94, 0.32, 0.85, 0.50, -3.5, 4.4, hair_deep_c, 0.86),
+            (0.94, 0.48, 0.84, 0.66,  3.8, 4.2, hair_mid_c,  0.84),
+            # Crown sheen & warm golden-cream sunlit rim rooted inside crown mass
+            (0.92, 0.14, 0.98, 0.46,  4.2, 3.8, hair_shn_c,  0.68),
+            (0.92, 0.10, 0.97, 0.28,  4.0, 3.2, hair_rim_c,  0.74),
+            (0.93, 0.32, 0.99, 0.64,  4.2, 3.5, hair_shn_c,  0.60),
         ]):
             draw_curved_stroke(
                 char_buf, hx0 * bw + boil_dx, hy0 * bh + boil_dy, hx1 * bw + boil_dx, hy1 * bh + boil_dy,
                 hsag * s, hhw * s, sweep_b[hi_3 % len(sweep_b)], hcol, None, halp,
-                val_mod_tex=(sweep_v[hi_3 % len(sweep_v)] if sweep_v is not None else None), val_strength=0.052,
+                val_mod_tex=(sweep_v[hi_3 % len(sweep_v)] if sweep_v is not None else None), val_strength=0.048,
+                capillary_rim=0.0,
             )
         # Ambient green meadow bounce-light hugging lower shirt hem
         b_k3 = np.clip((fy_f3 - 0.62) / 0.38, 0.0, 1.0) * 0.16
@@ -3574,42 +3575,63 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                 v_tex = sweep_vals[b_idx] if sweep_vals is not None else None
                 v_str = 0.045
 
-            # Round S8 (Kills anti_10 square blocks on 05-04a overhead ground!):
-            #   Force EVERY 05-04a ground stroke into a graceful elongated meadow stroke (L >= 3.2 * width!)
-            #   aligned smoothly along the concentric aftermath ripple flow around the twin hollows!
+            # Round S8 + Round 6 (05-04a overhead ascent):
+            #   Altitude-responsive painterly meadow patch scale, sweeping wind-ripple directional
+            #   brushwork across the hill contour, dappled cloud-shadow sweeps, and smooth aerial lift!
             if is_4a_ov and t == 0:
                 cx_4a, cy_4a = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
-                hw = min(hw, (0.048 if is_large_tier else 0.022) * H)
+                cam_alt_4a = float(cam_pos[2]) - float(tm.terrain_height(-0.45, 0.0))
+                ascent_f = tm.compute_overhead_ascent_field(
+                    np.array([float(anchors["pos"][idx, 0])]),
+                    np.array([float(anchors["pos"][idx, 1])]),
+                    cam_altitude_m=cam_alt_4a,
+                    frame_idx=eff_frame,
+                    sky_id=int(info.get("sky_a", 1)),
+                )
+                patch_sc = ascent_f["patch_scale"]
+                ripple_ang = float(ascent_f["ripple_angle_rad"][0])
+                w_tone_4a = float(ascent_f["wave_tone"][0])
+                c_sh_4a = float(ascent_f["cloud_shadow"][0])
+                aerial_4a = ascent_f["aerial_lift"]
+
+                hw = min(hw * (0.85 + 0.32 * patch_sc), (0.056 if is_large_tier else 0.026) * H)
                 L_cur4 = math.hypot(x1 - x0, y1 - y0)
-                min_L4 = (2.0 * hw) * (3.2 if is_large_tier else 3.6)
+                min_L4 = (2.0 * hw) * (3.2 if is_large_tier else 3.6) * (0.94 + 0.14 * patch_sc)
                 L_4a = max(L_cur4, min_L4)
-                # Gentle organic concentric-ripple + soft breeze flow around screen center (twin hollows)
+                # Blend hill-contour wind-ripple tangent with concentric aftermath flow around twin hollows
                 rx_4, ry_4 = cx_4a - 0.50 * W, cy_4a - 0.50 * H
                 r_4 = math.hypot(rx_4, ry_4)
                 if r_4 > 35.0 * s:
-                    # Blend gentle concentric ripple tangent with soft east-northeast aftermath breeze
                     ang_tan = math.atan2(ry_4, rx_4) + 0.5 * math.pi
-                    ux_c = 0.55 * math.cos(ang_tan) + 0.45 * 0.94
-                    uy_c = 0.55 * math.sin(ang_tan) + 0.45 * (-0.34)
-                    ang_4a = math.atan2(uy_c, ux_c) + (h_hash - 0.5) * 0.28
+                    ux_c = 0.42 * math.cos(ang_tan) + 0.38 * math.cos(ripple_ang) + 0.20 * 0.94
+                    uy_c = 0.42 * math.sin(ang_tan) + 0.38 * math.sin(ripple_ang) + 0.20 * (-0.34)
+                    ang_4a = math.atan2(uy_c, ux_c) + (h_hash - 0.5) * 0.24
                 else:
-                    ang_4a = -0.25 + (h_hash - 0.5) * 0.35
+                    ang_4a = 0.55 * ripple_ang + 0.45 * (-0.25) + (h_hash - 0.5) * 0.30
                 ux_4a, uy_4a = math.cos(ang_4a), math.sin(ang_4a)
                 x0 = cx_4a - 0.5 * L_4a * ux_4a
                 y0 = cy_4a - 0.5 * L_4a * uy_4a
                 x1 = cx_4a + 0.5 * L_4a * ux_4a
                 y1 = cy_4a + 0.5 * L_4a * uy_4a
 
-                # Round 5: Subtle altitude-coupled aerial haze gradient on 05-04a overhead ascent
-                if z_d > 5.2:
-                    haze_4a = float(np.clip((z_d - 5.2) / 14.0, 0.0, 0.14))
+                # Wind-ripple warm sunlit crest vs. cool shadow rebound + dappled cloud-shadow sweep
+                if abs(w_tone_4a) > 0.04:
+                    col0 = pal.apply_painterly_temp_shift(col0, w_tone_4a * 0.065, temp_strength=0.45, min_val=0.04, max_val=0.95)
+                if c_sh_4a > 0.05:
+                    sh_4a_col = pal.grass_color_for_sky(pal.GRASS_DARK * 0.78 + pal.MOON_BLUE * 0.20, sky).astype(np.float32)
+                    sh_w4 = float(np.clip(c_sh_4a * 0.32, 0.0, 0.34))
+                    col0 = (col0 * (1.0 - sh_w4) + sh_4a_col * sh_w4).astype(np.float32)
+
+                # Smooth altitude-coupled atmospheric depth lift as camera rises
+                haze_4a = float(np.clip(aerial_4a + max(0.0, (z_d - 5.0) / 18.0) * 0.08, 0.0, 0.18))
+                if haze_4a > 0.005:
                     col0 = (col0 * (1.0 - haze_4a) + sky["horizon"].astype(np.float32) * haze_4a).astype(np.float32)
 
-            # Round S7 (Kills anti_09 60-deg crossed ladder grass!): Unify ALL 05-03b meadow ground strokes
-            # along ONE harmonious laid-down sunlit summer breeze flowing smoothly left->upper-right (matching hat ribbon!)
+            # Round S7 + Round 6 (05-03b): Unify ALL 05-03b meadow ground strokes along ONE harmonious
+            # laid-down sunlit summer breeze + dappled cloud-shadow sweeps + sunlit grass-tip impasto highlights!
             if override_info is None and sid_curr == "05-03b" and t in (0, 1):
                 cx_3b, cy_3b = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
-                L_3b = max(math.hypot(x1 - x0, y1 - y0), hw * 3.2)
+                L_3b = max(math.hypot(x1 - x0, y1 - y0), hw * 3.3)
                 ang_3b = -0.26 + (h_hash - 0.5) * 0.24
                 ux_3b, uy_3b = math.cos(ang_3b), math.sin(ang_3b)
                 x0 = cx_3b - 0.5 * L_3b * ux_3b
@@ -3621,7 +3643,20 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                     col0 = (g_tiers[0] * 0.42 + g_tiers[1] * 0.58).astype(np.float32)
                     if col1 is not None:
                         col1 = (g_tiers[1] * 0.72 + g_tiers[2] * 0.28).astype(np.float32)
-                # Round 5: Gentle foreground/midground atmospheric separation so Elma's skirt/hat pop crisply
+                # Round 6: Dappled cloud-shadow sweep vs. warm sunlit grass-tip impasto lift
+                u_3b_x = cx_3b / max(float(W), 1.0)
+                u_3b_y = cy_3b / max(float(H), 1.0)
+                dapple_3b = math.exp(-(((u_3b_x - 0.72) / 0.26) ** 2 + ((u_3b_y - 0.32) / 0.28) ** 2))
+                sun_patch_3b = math.exp(-(((u_3b_x - 0.38) / 0.30) ** 2 + ((u_3b_y - 0.62) / 0.26) ** 2))
+                if dapple_3b > 0.12:
+                    sh_3b = pal.grass_color_for_sky(pal.GRASS_DARK * 0.78 + pal.MOON_BLUE * 0.22, sky).astype(np.float32)
+                    dw = float(np.clip(dapple_3b * 0.30, 0.0, 0.30))
+                    col0 = (col0 * (1.0 - dw) + sh_3b * dw).astype(np.float32)
+                elif sun_patch_3b > 0.20 and tier >= 1:
+                    col0 = pal.apply_painterly_temp_shift(col0, 0.055 * sun_patch_3b, temp_strength=0.48, min_val=0.04, max_val=0.95)
+                    if col1 is not None:
+                        col1 = pal.apply_painterly_temp_shift(col1, 0.075 * sun_patch_3b, temp_strength=0.52, min_val=0.04, max_val=0.955)
+                # Gentle foreground/midground atmospheric separation so Elma's skirt/hat pop crisply
                 if z_d > 4.0:
                     haze_3b = float(np.clip((z_d - 4.0) / 18.0, 0.0, 0.16))
                     col0 = (col0 * (1.0 - haze_3b) + sky["horizon"].astype(np.float32) * haze_3b).astype(np.float32)

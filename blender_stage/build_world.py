@@ -230,8 +230,9 @@ def build_sculpted_meadow_props(sky1):
         gz = float(tm.terrain_height(gx, gy))
         bh = float(rng_t.uniform(0.28, 0.54))
         bw = float(rng_t.uniform(0.028, 0.056))
-        lean_x = float(rng_t.uniform(0.06, 0.16))
-        lean_y = float(rng_t.uniform(-0.06, 0.06))
+        # Unified wind-bent east-northeast lean matching 05-03b laid-down breeze
+        lean_x = float(rng_t.uniform(0.08, 0.19))
+        lean_y = float(rng_t.uniform(-0.04, 0.07))
         ca, sa = math.cos(ang + 1.57), math.sin(ang + 1.57)
         v0 = bm_t.verts.new((gx - bw * ca, gy - bw * sa, gz - 0.02))
         v1 = bm_t.verts.new((gx + bw * ca, gy + bw * sa, gz - 0.02))
@@ -246,6 +247,18 @@ def build_sculpted_meadow_props(sky1):
     m_tufts.polygons.foreach_set("use_smooth", [False] * len(m_tufts.polygons))
     obj_tufts = bpy.data.objects.new("Meadow_ForegroundTufts", m_tufts)
     obj_tufts.pass_index = 1
+    mat_tufts = make_3tier_material(
+        "Mat_Meadow_ForegroundTufts_Impasto",
+        np.array([0.85, 0.89, 0.45], dtype=np.float32),
+        np.array([0.62, 0.72, 0.30], dtype=np.float32),
+        np.array([0.32, 0.44, 0.21], dtype=np.float32),
+        sky1["horizon"], sky1["sun_dir"],
+        fog_start=38.0, fog_far=1400.0, max_fog=0.72,
+        t_mid=0.16, t_bright=0.48,
+        normal_perturb_strength=0.14, normal_noise_scale=10.5,
+        warm_sun_tint=0.18, cool_shadow_tint=0.16, shadow_mode="olive",
+    )
+    obj_tufts.data.materials.append(mat_tufts)
     bpy.context.collection.objects.link(obj_tufts)
     props["Meadow_ForegroundTufts"] = obj_tufts
 

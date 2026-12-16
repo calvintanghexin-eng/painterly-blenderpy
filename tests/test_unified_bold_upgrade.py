@@ -774,5 +774,120 @@ def test_round5_chorus_timeline_and_cut_aware_compositor():
     assert cfg_cut.impasto_wind_advect < base_cfg.impasto_wind_advect
 
 
+def test_round6_05_03a_rooted_bangs_zero_detached_cheek_marks(brush_lib):
+    """Verify Round 6 05-03a anchors every bang and wind-flutter wisp inside the dark hair cap
+    so ZERO detached dark marks appear on the exposed cheek/skin or floating outside the crown,
+    while preserving curved organic hairline variation and 8fps wind flutter.
+    """
+    import scene_05_03a_meadow as s03a
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / float(W), yy / float(H)
+    torso = (((u - 0.42) / 0.28) ** 2 + ((v - 0.84) / 0.17) ** 2) < 1.0
+    head = (((u - 0.67) / 0.085) ** 2 + ((v - 0.77) / 0.115) ** 2) < 1.0
+    char_mask = torso | head
+    skin_m = head & (u < 0.71)
+    hair_m = head & (u >= 0.71)
+    base_rgb = np.full((H, W, 3), 0.78, dtype=np.float32)
+    base_rgb[torso] = np.array([0.88, 0.87, 0.84], dtype=np.float32)
+    base_rgb[skin_m] = np.array([0.88, 0.78, 0.72], dtype=np.float32)
+    base_rgb[hair_m] = np.array([0.16, 0.19, 0.28], dtype=np.float32)
+
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    canvas0 = np.full((H, W, 3), 0.62, dtype=np.float32)
+    with se.paint_physics_context(params=params, paper_state=0):
+        s03a._paint_amy_placeholder(canvas0, base_rgb, char_mask, sky1, brush_lib, se.draw_curved_stroke, t_8fps=0.0)
+
+    # Connected-component analysis on dark hair pixels inside the head + crown margin ROI
+    hy, hx = np.where(head)
+    y0, y1 = max(0, int(hy.min()) - 14), min(H, int(hy.max()) + 10)
+    x0, x1 = max(0, int(hx.min()) - 4), min(W, int(hx.max()) + 24)
+    roi = canvas0[y0:y1, x0:x1]
+    luma = 0.299 * roi[..., 0] + 0.587 * roi[..., 1] + 0.114 * roi[..., 2]
+    # Hair pixels are dark indigo/slate (low luma & blue >= red)
+    dark_hair = (luma < 0.44) & (roi[..., 2] >= roi[..., 0] - 0.02)
+
+    rh, rw = dark_hair.shape
+    visited = np.zeros((rh, rw), dtype=bool)
+    comp_sizes = []
+    for r in range(rh):
+        for c in range(rw):
+            if dark_hair[r, c] and not visited[r, c]:
+                stack = [(r, c)]
+                visited[r, c] = True
+                sz = 0
+                while stack:
+                    cr, cc = stack.pop()
+                    sz += 1
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            if dr == 0 and dc == 0:
+                                continue
+                            nr, nc = cr + dr, cc + dc
+                            if 0 <= nr < rh and 0 <= nc < rw and dark_hair[nr, nc] and not visited[nr, nc]:
+                                visited[nr, nc] = True
+                                stack.append((nr, nc))
+                comp_sizes.append(sz)
+
+    comp_sizes.sort(reverse=True)
+    assert len(comp_sizes) >= 1 and comp_sizes[0] > 120, f"Expected main rooted hair mass, got {comp_sizes}"
+    # Zero detached cheek marks or floating crown specks (>= 4px disconnected from the main hair cap!)
+    detached = [sz for sz in comp_sizes[1:] if sz >= 4]
+    assert len(detached) == 0, f"Found detached hair/bang components in head ROI: {detached}"
+
+    _, aud0 = se._finish_and_save_canvas(canvas0, H, W, 0, params, False, 66, out_png=None)
+    assert aud0["ok"] is True
+
+
+def test_round6_05_03b_and_05_04a_spatial_depth_and_wind_waves(brush_lib):
+    """Verify Round 6 05-03b sunlit grass-tip impasto + dappled cloud shadow, 05-04a altitude-responsive
+    patch scale & hill-contour wind-ripple field, and 05-05->05-06 compositor transition continuity.
+    """
+    import terrain_math as tm
+    import upward_grass_and_props as ugp
+    import compositor
+
+    # 1. Overhead ascent field: altitude increases patch_scale & aerial_lift smoothly
+    xs = np.linspace(-4.0, 4.0, 16)
+    ys = np.linspace(-3.0, 3.0, 16)
+    low_f = tm.compute_overhead_ascent_field(xs, ys, cam_altitude_m=3.2, frame_idx=100, sky_id=1)
+    high_f = tm.compute_overhead_ascent_field(xs, ys, cam_altitude_m=7.8, frame_idx=115, sky_id=1)
+    assert high_f["patch_scale"] > low_f["patch_scale"] + 0.25
+    assert high_f["aerial_lift"] > low_f["aerial_lift"] + 0.08
+    assert np.isfinite(high_f["ripple_angle_rad"]).all()
+    assert float(low_f["cloud_shadow"].min()) >= 0.0 and float(low_f["cloud_shadow"].max()) <= 1.0
+
+    # 2. 05-03b straw hat + linen skirt + sunlit foreground grass tufts + dappled cloud shadow
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    canvas[:] = pal.GRASS_MID.astype(np.float32)[None, None, :]
+    pose = tm.get_camera_pose(82)  # F3b dead-still hold frame
+    with se.paint_physics_context(params=params, paper_state=0):
+        ugp.draw_f3b_hat_and_skirt(
+            canvas, W, H, pose["pos"], pose["R"], pose["focal_mm"], pose["sensor_width_mm"],
+            sky1, brush_lib, 2.8, 0, 1.0,
+            se.project_points, se.draw_curved_stroke, se.draw_stamp,
+        )
+    # Dappled cloud shadow darkens upper-right meadow vs sunlit center-left meadow
+    ur_luma = float(np.mean(canvas[: int(H * 0.35), int(W * 0.65) :]))
+    mid_luma = float(np.mean(canvas[int(H * 0.45) : int(H * 0.70), int(W * 0.25) : int(W * 0.55)]))
+    assert mid_luma > ur_luma + 0.02, f"Expected sunlit vs dappled cloud-shadow contrast, got mid={mid_luma:.4f}, ur={ur_luma:.4f}"
+    _, aud_3b = se._finish_and_save_canvas(canvas, H, W, 0, params, False, 82, out_png=None)
+    assert aud_3b["ok"] is True
+
+    # 3. 05-05 -> 05-06 twilight-to-white-night compositor transition bridge
+    base_cfg = ppost.get_preset("impasto_brushwork")
+    cfg_5_early = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05a", "local_f24": 10, "shot_len_24": 162})
+    cfg_5_late = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05a", "local_f24": 150, "shot_len_24": 162})
+    cfg_6 = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-06a"})
+    assert cfg_5_late.tonal_cohesion_strength > cfg_5_early.tonal_cohesion_strength
+    assert abs(cfg_6.tonal_cohesion_strength - cfg_5_late.tonal_cohesion_strength) < 0.02
+
+
+
 
 

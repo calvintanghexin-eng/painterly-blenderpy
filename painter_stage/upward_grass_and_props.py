@@ -376,8 +376,19 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sweep_b = brushes["sweep"]
     sweep_v = brushes.get("sweep_val")
 
+    # 0) Round 6: Subtle dappled cloud-shadow sweep across upper-right meadow & warm sunlit glow around hat/skirt
+    yy_m, xx_m = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_m = xx_m / max(float(W), 1.0)
+    v_m = yy_m / max(float(H), 1.0)
+    drift_3b = 0.03 * float(np.clip(local_beat - 2.0, 0.0, 2.0))
+    cloud_lobe = np.exp(-(((u_m - (0.76 + drift_3b)) / 0.26) ** 2 + ((v_m - 0.24) / 0.26) ** 2))
+    cloud_lobe += 0.65 * np.exp(-(((u_m - (0.18 + drift_3b)) / 0.22) ** 2 + ((v_m - 0.16) / 0.20) ** 2))
+    c_sh_w = np.clip(cloud_lobe * 0.24, 0.0, 0.26)[..., None].astype(np.float32)
+    sh_dapple_col = (pal.GRASS_DARK * 0.72 + pal.MOON_BLUE * 0.24).astype(np.float32)
+    canvas[:] = canvas * (1.0 - c_sh_w) + sh_dapple_col[None, None, :] * c_sh_w
+
     # =========================================================================
-    # 1) Round S7b: Crisp Moebius Hand-Painted WHITE PLEATED LINEN SKIRT HEM (bottom-left)
+    # 1) Round S7b + Round 6: Crisp Moebius Hand-Painted WHITE PLEATED LINEN SKIRT HEM (bottom-left)
     #    Clean continuous wavy scalloped cel silhouette filled with flat warm-ivory & periwinkle-slate
     #    pleat shadow planes + gentle gouache brushwork texture (ZERO detached hem blocks, ZERO spiky fringes!)
     # =========================================================================
@@ -440,6 +451,10 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     # Delicate Moebius fold crease lines in pleat valleys
     valley_line = np.clip((0.10 - pleat_v) / 0.10, 0.0, 1.0) * (r_s > 0.18 * W) * (r_s < r_hem - 10.0 * s)
     sk_buf[:] = sk_buf * (1.0 - 0.42 * valley_line[..., None]) + sk_line[None, None, :] * (0.42 * valley_line[..., None])
+    # Round 6: Subtle green meadow bounce-light along the outer linen hem resting in sunlit grass
+    hem_bounce = np.clip((hem_prox - 0.78) / 0.22, 0.0, 1.0) * 0.14
+    g_b_sk = np.array([0.66, 0.77, 0.43], dtype=np.float32)
+    sk_buf[:] = sk_buf * (1.0 - hem_bounce[..., None]) + g_b_sk[None, None, :] * hem_bounce[..., None]
 
     # Composite crisp hand-painted skirt onto meadow
     patch_s[:] = patch_s * (1.0 - skirt_alpha[..., None]) + sk_buf * skirt_alpha[..., None]
@@ -585,16 +600,19 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     draw_curved_stroke_fn(canvas, rib_x0 - 8.0 * s, rib_y0 - 4.0 * s, rib_x0 + 10.0 * s, rib_y0 + 4.0 * s,
                           4.0 * s, r_brim_px * 0.052, flat_b[0], band_lit, None, 0.98)
 
-    # 4) Delicate sunlit laid-down grass blades tucking naturally over outer skirt edge & lower hat brim + soft right-edge framing
+    # 4) Round 6: Sunlit laid-down grass blades tucking naturally over outer skirt edge & lower hat brim
+    #    + richer warm sunlit grass-tip impasto highlights along hero foreground tufts
     #    (strictly unified along gentle breeze toward upper-right -> ZERO 60-deg crossed bamboo ladder!)
     g_mid_c = pal.grass_color_for_sky(pal.GRASS_MID, sky)
     g_lit_c = pal.grass_color_for_sky(pal.GRASS_BRIGHT, sky)
     g_dk_c  = pal.grass_color_for_sky(pal.GRASS_DARK, sky)
+    g_tip_imp = np.array([0.935, 0.900, 0.618], dtype=np.float32)
     tuck_specs = [
         # Soft blades tucking over lower brim edge so hat rests physically nestled in meadow
         (hx - rx_b * 0.78, hy + ry_b * 0.84, hx - rx_b * 0.30, hy + ry_b * 0.48, -10.0, 5.2, g_mid_c, g_lit_c, 0.90),
         (hx - rx_b * 0.45, hy + ry_b * 0.95, hx + rx_b * 0.06, hy + ry_b * 0.62,  -9.0, 4.8, g_dk_c,  g_mid_c, 0.88),
         (hx + rx_b * 0.20, hy + ry_b * 0.92, hx + rx_b * 0.72, hy + ry_b * 0.50, -10.0, 5.2, g_mid_c, g_lit_c, 0.90),
+        (hx + rx_b * 0.56, hy + ry_b * 0.78, hx + rx_b * 1.02, hy + ry_b * 0.40, -11.0, 4.8, g_mid_c, g_lit_c, 0.88),
         # Soft blades tucking gently across bottom-left scalloped skirt hem
         (0.06 * W, 0.65 * H, 0.15 * W, 0.56 * H, -10.0, 4.8, g_mid_c, g_lit_c, 0.88),
         (0.18 * W, 0.80 * H, 0.27 * W, 0.71 * H, -11.0, 5.2, g_mid_c, g_lit_c, 0.90),
@@ -611,8 +629,17 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         draw_curved_stroke_fn(
             canvas, gx0, gy0, gx1, gy1, gsag * s, ghw * s,
             sweep_b[ti % len(sweep_b)], gc0, gc1, galp,
-            val_mod_tex=(sweep_v[ti % len(sweep_v)] if sweep_v is not None else None), val_strength=0.055,
+            val_mod_tex=(sweep_v[ti % len(sweep_v)] if sweep_v is not None else None), val_strength=0.062,
         )
+        # Warm sunlit golden-cream impasto catchlight along upper 38% of sunlit grass tips
+        if ti % 2 == 0:
+            tx0 = gx0 + 0.60 * (gx1 - gx0)
+            ty0 = gy0 + 0.60 * (gy1 - gy0)
+            draw_curved_stroke_fn(
+                canvas, tx0, ty0, gx1, gy1, gsag * 0.32 * s, ghw * 0.44 * s,
+                sweep_b[(ti + 1) % len(sweep_b)], gc1, g_tip_imp, 0.84,
+                val_mod_tex=(sweep_v[(ti + 1) % len(sweep_v)] if sweep_v is not None else None), val_strength=0.055,
+            )
 
 
 def draw_f6_bottom_grass_fringe(canvas, W, H, sky, brushes, pitch_deg,

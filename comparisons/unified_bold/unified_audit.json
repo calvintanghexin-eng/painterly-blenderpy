@@ -71,13 +71,13 @@
       "num_24fps_frames": 24,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.05183,
-      "max_before_vs_after_mae": 0.0525,
+      "mean_before_vs_after_mae": 0.05172,
+      "max_before_vs_after_mae": 0.05239,
       "dynamic_range_before_p95_p05": 0.4938,
-      "dynamic_range_after_p95_p05": 0.5631,
-      "dynamic_range_gain_pct": 14.03,
+      "dynamic_range_after_p95_p05": 0.5626,
+      "dynamic_range_gain_pct": 13.93,
       "mean_adj_luma_delta_before": 0.02354,
-      "mean_adj_luma_delta_after": 0.01829,
+      "mean_adj_luma_delta_after": 0.01828,
       "lighting_mode_flips": 0,
       "horizon_flips": 0
     },
@@ -96,11 +96,27 @@
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Includes 1 intentional cut between 05-04b daylight_meadow (slots 0..11) and 05-06a/b/e white_night (slots 12..23)"
+    },
+    "seq7_05_03b_and_05_04a_overhead_pullback": {
+      "num_unique_drawings": 24,
+      "num_24fps_frames": 48,
+      "forbidden_color_warnings": 0,
+      "all_palette_ok": true,
+      "mean_before_vs_after_mae": 0.0455,
+      "max_before_vs_after_mae": 0.04869,
+      "dynamic_range_before_p95_p05": 0.3857,
+      "dynamic_range_after_p95_p05": 0.5056,
+      "dynamic_range_gain_pct": 31.07,
+      "mean_adj_luma_delta_before": 0.03166,
+      "mean_adj_luma_delta_after": 0.0477,
+      "lighting_mode_flips": 0,
+      "horizon_flips": 0,
+      "note": "Includes 1 intentional cut between 05-03b straw hat/skirt (slots 0..11) and 05-04a overhead ascent (slots 12..23)"
     }
   },
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 85.32
+    "elapsed_sec": 82.94
   }
 }

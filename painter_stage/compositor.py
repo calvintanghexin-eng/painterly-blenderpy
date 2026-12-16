@@ -139,6 +139,13 @@ def compute_cut_aware_post_cfg(
     elif shot_id == "05-04b" or smode == "f4b_hand_pov":
         # Warm backlit sky glow behind reaching hand
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.08, 0.0, 0.35))
+    elif shot_id.startswith("05-05") or shot_grp == "F5":
+        # Round 6: Smooth twilight-to-white-night atmospheric bridge across 05-05a..d into 05-06a..e
+        local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
+        shot_len = max(1.0, float(shot_info.get("shot_len_24", 162.0)))
+        u_twilight = float(np.clip(local_f / shot_len, 0.0, 1.0))
+        overrides["tonal_cohesion_strength"] = float(np.clip(base_cfg.tonal_cohesion_strength * (1.00 + 0.04 * u_twilight), 0.0, 0.30))
+        overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * (1.02 + 0.08 * u_twilight), 0.0, 0.35))
     elif shot_id.startswith("05-06") or shot_grp == "F6":
         # Cohesive nocturnal white-night luminance continuity across 05-06a..e
         overrides["tonal_cohesion_strength"] = float(np.clip(base_cfg.tonal_cohesion_strength * 1.04, 0.0, 0.30))
