@@ -137,8 +137,9 @@ def compute_cut_aware_post_cfg(
                 local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
                 shot_len = max(2.0, float(shot_info.get("shot_len_24", 44.0)))
                 u_1b = float(np.clip(local_f / max(shot_len - 1.0, 1.0), 0.0, 1.0))
-                vel_1b = float(np.clip((u_1b - 0.18) / 0.82, 0.0, 1.0))
-                overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.72)
+                antic_1b = float(tm.smoothstep(max(0.0, (shot_len - 5.0) / max(shot_len - 1.0, 1.0)), 1.0, u_1b))
+                vel_1b = float(np.clip((u_1b - 0.18) / 0.82 + 0.22 * antic_1b, 0.0, 1.0))
+                overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.72 + 0.14 * antic_1b)
                 overrides["sakuga_speed_lines_mode"] = "lateral_rush"
                 overrides["sakuga_speed_lines_velocity"] = vel_1b
                 if u_1b >= 0.88:
@@ -188,16 +189,18 @@ def compute_cut_aware_post_cfg(
         # + Round 17 velocity-gated periphery dry-brush ascent pull (hero center stays crisp!)
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
         shot_len = max(1.0, float(shot_info.get("shot_len_24", 49.0)))
-        u_ascent = float(np.clip(local_f / shot_len, 0.0, 1.0))
-        vel_4a = float(np.clip(0.40 + 0.38 * math.sin(math.pi * u_ascent), 0.0, 1.0))
+        u_ascent = float(np.clip(local_f / max(shot_len - 1.0, 1.0), 0.0, 1.0))
+        # Round 5 (Cut 3): Crisp final-6f peripheral radial ascent acceleration (r_ell > 0.50 ONLY!)
+        ascent_boost = float(tm.smoothstep(max(0.0, (shot_len - 7.0) / max(shot_len - 1.0, 1.0)), 1.0, u_ascent))
+        vel_4a = float(np.clip(0.40 + 0.38 * math.sin(math.pi * u_ascent) + 0.52 * ascent_boost, 0.0, 1.0))
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * (1.02 + 0.14 * u_ascent), 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.72)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_overhead_figure_integrate"] = max(float(base_cfg.impasto_overhead_figure_integrate), 0.96)
-            overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.68)
+            overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.68 + 0.16 * ascent_boost)
             overrides["impasto_kinetic_smear_mode"] = "ascent_periphery"
             overrides["impasto_kinetic_smear_velocity"] = vel_4a
-            overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.72)
+            overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.72 + 0.16 * ascent_boost)
             overrides["sakuga_speed_lines_mode"] = "radial_ascent"
             overrides["sakuga_speed_lines_velocity"] = vel_4a
             if u_ascent >= 0.90:

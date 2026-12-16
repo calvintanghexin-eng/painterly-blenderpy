@@ -1170,15 +1170,19 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
 
     # Layer 4: Lush curved foreground gouache blades IN FRONT OF Amy's white dress & dark hair
     #          (deep olive-moss undersides + crisp warm golden-ochre sunlit edges, 8fps breeze locked!)
+    # Round 5 (Cut 2: 05-02 -> 05-03a): Arrival 4-6f wind-gust follow-through settle sweeping laterally
+    # out of 05-02's CCW spin direction and easing smoothly into the gentle breeze (strictly on-3s locked!)
+    gust_settle = 1.0 if step_8fps == 0 else (0.46 if step_8fps == 1 else (0.12 if step_8fps == 2 else 0.0))
     c_moss_under = np.array([0.238, 0.328, 0.148], dtype=np.float32)  # deep olive-moss underside
     c_ochre_edge = np.array([0.928, 0.858, 0.445], dtype=np.float32)  # warm golden-ochre sunlit edge
     c_rim_imp    = np.array([0.946, 0.902, 0.565], dtype=np.float32)  # crisp sunlit tip catchlight
     for fg_i, (depth_fg, x0, y0, ang, L, hw, sag_r, sway_a, sway_ph, b_idx, c_jit, use_br) in enumerate(fg_items):
-        sway_dx = sway_a * (0.72 * math.sin(t_8fps * 4.6 + sway_ph) + 0.34 * math.sin(t_8fps * 7.8 + sway_ph * 1.4 - 0.6))
+        gust_dx = -16.5 * s * gust_settle * (0.65 + 0.55 * depth_fg)
+        sway_dx = sway_a * (0.72 * math.sin(t_8fps * 4.6 + sway_ph) + 0.34 * math.sin(t_8fps * 7.8 + sway_ph * 1.4 - 0.6)) + gust_dx
         sway_dy = abs(sway_dx) * 0.16
         x1 = x0 + math.cos(ang) * L + sway_dx
         y1 = y0 + math.sin(ang) * L + sway_dy
-        sag = sag_r * L + 0.24 * sway_dx
+        sag = sag_r * L + 0.24 * sway_dx + 0.18 * gust_dx
 
         if depth_fg < 0.34:
             c0 = c_moss_under
@@ -1224,9 +1228,44 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ffx = fu_x * float(W)
         ffy = fu_y * float(H)
         fph = fu_x * 5.4 + 4.5 + 0.4 * ffi
-        fsw = (4.8 * s) * (0.72 * math.sin(t_8fps * 4.6 + fph) + 0.34 * math.sin(t_8fps * 7.8 + fph * 1.4 - 0.6))
+        fsw = (4.8 * s) * (0.72 * math.sin(t_8fps * 4.6 + fph) + 0.34 * math.sin(t_8fps * 7.8 + fph * 1.4 - 0.6)) - 10.5 * s * gust_settle
         draw_stamp(canvas, ffx + fsw, ffy, fr_px * s, fr_px * 0.86 * s, 0.7 * ffi, fp_b[ffi % len(fp_b)], fl_w, alpha_scale=0.95)
         draw_stamp(canvas, ffx + fsw, ffy, fr_px * 0.34 * s, fr_px * 0.32 * s, 0.7 * ffi, fc_b[ffi % len(fc_b)], fl_c, alpha_scale=0.96)
+
+    # Layer 4c: Round 5 (Cut 2: 05-02 -> 05-03a) Sunlit meadow pollen motes sweeping laterally out of
+    # 05-02's spin direction on arrival frames (step_8fps=0..2) and easing smoothly into a gentle breeze,
+    # strictly keeping Amy's sunlit face/cheek 100% clear and readable!
+    pollen_specs = [
+        (0.14, 0.32, 3.2, 0.4), (0.22, 0.56, 2.8, 1.1), (0.31, 0.24, 2.6, 2.0),
+        (0.68, 0.28, 3.0, 2.7), (0.76, 0.48, 3.4, 3.5), (0.84, 0.34, 2.7, 4.1),
+        (0.89, 0.62, 3.1, 4.9), (0.18, 0.72, 2.9, 5.4), (0.72, 0.74, 2.8, 0.8),
+        (0.92, 0.44, 2.5, 1.7),
+    ]
+    c_pollen_hi = np.array([0.948, 0.916, 0.765], dtype=np.float32)
+    c_pollen_warm = np.array([0.928, 0.868, 0.545], dtype=np.float32)
+    # Face/cheek exclusion box (strictly protects Amy's portrait face/cheek from any stray pollen mote!)
+    face_x0, face_x1 = 0.34 * float(W), 0.64 * float(W)
+    face_y0, face_y1 = 0.14 * float(H), 0.62 * float(H)
+    for pmi, (pu_x, pu_y, pr_px, pph) in enumerate(pollen_specs):
+        # Sweeps laterally leftward out of 05-02's CCW spin and eases smoothly into calm breeze
+        drift_x = (-34.0 * gust_settle + 7.5 * math.sin(t_8fps * 3.8 + pph) + 10.0 * t_8fps) * s
+        drift_y = (-6.5 * gust_settle + 4.5 * math.cos(t_8fps * 3.1 + pph * 1.3)) * s
+        pmx = pu_x * float(W) + drift_x
+        pmy = pu_y * float(H) + drift_y
+        if pmx < 6.0 * s or pmx > float(W) - 6.0 * s or pmy < 6.0 * s or pmy > float(H) - 6.0 * s:
+            continue
+        if (face_x0 <= pmx <= face_x1) and (face_y0 <= pmy <= face_y1):
+            continue
+        ix_p = int(np.clip(round(pmx), 0, W - 1))
+        iy_p = int(np.clip(round(pmy), 0, H - 1))
+        if char_mask[iy_p, ix_p]:
+            continue
+        # Elongate slightly along horizontal wind vector during arrival gust, round out as breeze settles
+        rx_m = pr_px * (1.0 + 1.45 * gust_settle) * s
+        ry_m = pr_px * (0.85 - 0.15 * gust_settle) * s
+        c_mote = c_pollen_hi if (pmi % 2 == 0) else c_pollen_warm
+        alp_m = float(np.clip(0.56 + 0.28 * gust_settle, 0.48, 0.86))
+        draw_stamp(canvas, pmx, pmy, rx_m, ry_m, -0.14 * gust_settle, fp_b[pmi % len(fp_b)], c_mote, alpha_scale=alp_m)
 
     # Layer 5: Hero hand-painted gouache white petal — STRICT 8fps (on 3s!) non-linear aerodynamic flutter!
     _draw_hero_8fps_gouache_petal(canvas, W, H, brushes, step_8fps, draw_stamp)

@@ -128,7 +128,10 @@ def _get_05_01b_cam_dynamics(draw_idx, u_shot, H=720.0):
     speed_gain = 0.85 + 1.30 * (u ** 1.32)
 
     # Dynamic wide-angle FOV rush factor (1.00 -> 1.32 across Act I -> III for anime action-cut velocity!)
-    fov_scale = 1.0 + 0.07 * math.sin(math.pi * u) + 0.30 * (u ** 1.42)
+    # Round 5 (Cut 1): Subtle anticipation Dutch-roll ease-in on final 4 frames (draw_idx >= 20)
+    # feeding rotational momentum directly into 05-02's -188 deg rolling cloud-sea!
+    antic_w = 0.45 if draw_idx == 20 else (1.0 if draw_idx >= 21 else 0.0)
+    fov_scale = 1.0 + 0.07 * math.sin(math.pi * u) + 0.30 * (u ** 1.42) + 0.045 * antic_w
 
     # Sky pan synchronized with accelerating flight
     sky_du = -0.175 * d - 0.088 * d * (u ** 1.28)
@@ -145,8 +148,8 @@ def _get_05_01b_cam_dynamics(draw_idx, u_shot, H=720.0):
     cam_turb_y = float(rng_t.uniform(-turb_amp, turb_amp)) * float(H)
     turb_tilt = float(rng_t.uniform(-0.009, 0.009)) * (0.5 + 1.0 * u)
 
-    # Dynamic sweeping hillside banking (carves gracefully into the turn -> intensifies in Act III)
-    slope_norm = -0.058 - 0.056 * math.sin(math.pi * (u ** 0.85)) - 0.032 * (u ** 1.48) + turb_tilt
+    # Dynamic sweeping hillside banking (carves gracefully into the turn -> intensifies in Act III + final-4f Dutch-roll!)
+    slope_norm = -0.058 - 0.056 * math.sin(math.pi * (u ** 0.85)) - 0.032 * (u ** 1.48) - 0.042 * antic_w + turb_tilt
     return s_scroll, sky_du, sky_dv, y_hor_norm, slope_norm, speed_gain, cam_turb_y, fov_scale
 
 
@@ -343,27 +346,35 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             d2 = 0.56 * math.exp(-((uu - p2u) / 0.30) ** 2)
             return edge * (0.28 + d1 + d2)
 
-        # 3a) Crisp flat periwinkle-slate underbelly planes anchored along lower-right (blocky gouache!)
-        for si in range(13):
-            uu_s = float(rng_skel.uniform(-0.68, 0.76)) + float(rng_c.uniform(-0.03, 0.03))
-            vv_s = float(rng_skel.uniform(0.00, 0.28)) + float(rng_c.uniform(-0.02, 0.02))
-            hl_u = float(rng_skel.uniform(0.24, 0.44)) * float(rng_c.uniform(0.94, 1.06))
-            p0 = _cld_pt(uu_s + 0.08 - hl_u, vv_s + 0.14)
-            pm = _cld_pt(uu_s + 0.08,        vv_s + 0.14 + float(rng_c.uniform(-0.04, 0.04)))
-            p1 = _cld_pt(uu_s + 0.08 + hl_u, vv_s + 0.14)
-            hw_px = float(np.clip(th_b * H * float(rng_c.uniform(0.28, 0.42)), 14.0 * s, 42.0 * s))
-            bi = int(rng_c.integers(0, len(flat_b)))
-            base_under = c_cld_under if (si % 3 == 0 or vv_s > 0.15) else c_cld_shd
+        # 3a) Round 5: Organic stepped, overlapping flat-brush gouache cloud-base dabs with dry-brush bristle ends
+        #     (softens rigid straight rectangular bottom bar while staying rock-solid across frames!)
+        for si in range(18):
+            uu_s = float(rng_skel.uniform(-0.72, 0.74)) + float(rng_c.uniform(-0.025, 0.025))
+            # Organic stepped base profile (billow-hugging condensation steps instead of a ruler-straight bar)
+            step_wave = 0.04 * math.sin(uu_s * 4.2 + float(cseed) * 0.17) + 0.03 * math.cos(uu_s * 7.5 - float(cseed) * 0.11)
+            vv_s = float(rng_skel.uniform(-0.04, 0.16)) + step_wave + float(rng_c.uniform(-0.018, 0.018))
+            hl_u = float(rng_skel.uniform(0.11, 0.23)) * float(rng_c.uniform(0.94, 1.06))
+            tilt_u = float(rng_skel.uniform(-0.055, 0.055))
+            p0 = _cld_pt(uu_s + 0.05 - hl_u, vv_s + 0.08 - tilt_u)
+            pm = _cld_pt(uu_s + 0.05,        vv_s + 0.08 + float(rng_skel.uniform(-0.035, 0.045)))
+            p1 = _cld_pt(uu_s + 0.05 + hl_u, vv_s + 0.08 + tilt_u)
+            hw_px = float(np.clip(th_b * H * float(rng_skel.uniform(0.20, 0.34)), 10.0 * s, 32.0 * s))
+            use_dry = (si % 3 == 2)
+            bi = int(rng_skel.integers(0, len(cloud_b if use_dry else flat_b)))
+            bt_u = cloud_b[bi] if use_dry else flat_b[bi]
+            vt_u = (cloud_v[bi] if cloud_v is not None else None) if use_dry else (flat_v[bi] if flat_v is not None else None)
+            base_under = c_cld_under if (si % 4 == 0 and vv_s > 0.09) else c_cld_shd
             ts_now = _temp_shift_active()
             if ts_now > 1e-4:
                 col_s = pal.apply_painterly_temp_shift(
-                    base_under, float(rng_c.uniform(-0.08, 0.01)), temp_strength=ts_now, min_val=0.08, max_val=0.94
+                    base_under, float(rng_skel.uniform(-0.06, 0.02)), temp_strength=ts_now, min_val=0.08, max_val=0.94
                 )
             else:
-                col_s = np.clip(base_under * float(rng_c.uniform(0.96, 1.03)), 0.08, 0.94).astype(np.float32)
+                col_s = np.clip(base_under * float(rng_skel.uniform(0.96, 1.03)), 0.08, 0.94).astype(np.float32)
+            alp_u = float(rng_skel.uniform(0.70, 0.86)) if use_dry else float(rng_skel.uniform(0.76, 0.89))
             _draw_arc_3pt(
-                canvas, p0, pm, p1, hw_px, flat_b[bi], col_s, c_cld_shd, 0.97, draw_curved_stroke_fn,
-                v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.070 if ts_now > 1e-4 else 0.045),
+                canvas, p0, pm, p1, hw_px, bt_u, col_s, c_cld_shd, alp_u, draw_curved_stroke_fn,
+                v_tex=vt_u, v_str=(0.075 if ts_now > 1e-4 else 0.048),
                 capillary_rim=0.0,
             )
 
@@ -1133,9 +1144,31 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
                 draw_curved_stroke_fn, v_str=0.055, capillary_rim=0.0,
             )
 
-        # Brief, punchy Act III climax rim-light & high-contrast silhouette snap on final 2 sheets (draw_idx >= 20)
+        # Round 5 (Cut 1): Final 4 frames (draw_idx >= 20) velocity-gated grass-tip whip & directional dry-brush
+        # motion streaks + brief Act III climax rim-light snap feeding rotational momentum into 05-02!
         if draw_idx >= 20:
-            imp_w = 0.55 if draw_idx == 20 else 0.85
+            imp_w = 0.55 if draw_idx == 20 else 0.92
+            rng_whip = np.random.default_rng(99993 + draw_idx * 1301)
+            n_whip = 10 if draw_idx == 20 else 16
+            for wi in range(n_whip):
+                x_w = float(rng_whip.uniform(0.05, 0.95)) * W
+                y_w = float(rng_whip.uniform(0.58, 0.96)) * H if (wi % 3 != 0) else float(rng_whip.uniform(0.08, 0.28)) * H
+                span_w = float(rng_whip.uniform(0.30, 0.68)) * W
+                # Low-angled sweeping whip (-7..-13.5 deg) anticipating 05-02 CCW roll while preserving horiz_flow_ratio!
+                ang_w = math.radians(-(7.2 + 5.8 * imp_w + float(rng_whip.uniform(-1.5, 1.5))))
+                dx_w, dy_w = math.cos(ang_w) * span_w, -math.sin(ang_w) * span_w
+                c0_w = c_sl_dk if (wi % 2 == 0 and y_w > 0.5 * H) else c_sl_sun
+                c1_w = c_crest_gold if (y_w > 0.5 * H) else c_sl_sky
+                _draw_arc_3pt(
+                    canvas,
+                    (x_w - 0.50 * dx_w, y_w + 0.50 * dy_w),
+                    (x_w, y_w - (4.5 + 3.5 * imp_w) * s),
+                    (x_w + 0.50 * dx_w, y_w - 0.50 * dy_w),
+                    float(rng_whip.uniform(2.2, 5.2)) * s,
+                    sweep_b[wi % len(sweep_b)], c0_w, c1_w,
+                    float(rng_whip.uniform(0.24, 0.42)) * imp_w,
+                    draw_curved_stroke_fn, v_str=0.06, capillary_rim=0.0,
+                )
             luma_c = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2])
             # Deepen cool-olive foreground shadow troughs & lift warm sunlit rim crests (strictly palette-safe!)
             shd_m = np.clip((0.46 - luma_c) / 0.28, 0.0, 1.0)[..., None] * (0.24 * imp_w)

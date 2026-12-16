@@ -366,11 +366,18 @@ def test_impasto_sakuga_impact_frame_accent_palette_safe():
     img = ppost.enforce_palette_safety(img)
     assert pal.check_forbidden_colors(img)["ok"]
 
-    for imode in ("daylight_gold", "white_night_cobalt"):
+    outs = {}
+    for imode in ("daylight_gold", "nocturnal_indigo", "white_night_cobalt"):
         out = imp_eng.apply_sakuga_impact_frame_accent(img, strength=0.75, mode=imode, frame_idx=62)
         assert float(np.abs(out - img).mean()) > 0.008
         aud = pal.check_forbidden_colors(out)
         assert aud["ok"], f"Impact accent {imode} produced forbidden colors: {aud}"
+        outs[imode] = out
+
+    # Both nocturnal aliases must produce identical nocturnal palettes and be distinct from daylight_gold
+    assert np.allclose(outs["nocturnal_indigo"], outs["white_night_cobalt"])
+    assert float(np.abs(outs["nocturnal_indigo"] - outs["daylight_gold"]).mean()) > 0.01
+    assert float(np.abs(outs["white_night_cobalt"] - outs["daylight_gold"]).mean()) > 0.01
 
 
 # ---------------------------------------------------------------------------
@@ -909,6 +916,235 @@ def test_round4_unified_audit_pure_hard_cuts_112f_and_zero_warnings():
     assert m9["num_24fps_frames"] == 48
     assert m9["forbidden_color_warnings"] == 0
     assert m9["all_palette_ok"] is True
+
+
+# ---------------------------------------------------------------------------
+# Round 5 Unit Tests: Code-Review Bug Fixes, Kinetic Hard-Cut Momentum & Gouache Polish
+# ---------------------------------------------------------------------------
+
+def test_round5_build_world_no_5tuple_rgba_and_shift_reset(monkeypatch):
+    """Verify build_world.py has zero 5-tuple (*_srgb_to_lin(...), 1.0) assignments and
+    apply_camera_pose always resets shift_x/shift_y to 0.0 when omitted from a subsequent pose.
+    """
+    import importlib
+    import os
+    from collections import defaultdict
+
+    bw_path = os.path.join(str(ROOT), "blender_stage", "build_world.py")
+    with open(bw_path, "r", encoding="utf-8") as f:
+        src = f.read()
+    assert "*_srgb_to_lin(" not in src, "Found 5-tuple (*_srgb_to_lin(...), 1.0) assignment in build_world.py!"
+
+    class _Mat4:
+        def __init__(self, rows=None):
+            self.rows = rows
+
+    class _Socket:
+        def __init__(self):
+            self.default_value = None
+
+    class _Node:
+        def __init__(self, ntype):
+            self.type = ntype
+            self.inputs = defaultdict(_Socket)
+            self.outputs = defaultdict(_Socket)
+            self.color_ramp = types.SimpleNamespace(
+                elements=[
+                    types.SimpleNamespace(position=0.0, color=(0, 0, 0, 1)),
+                    types.SimpleNamespace(position=1.0, color=(1, 1, 1, 1)),
+                ]
+            )
+
+    class _Nodes:
+        def __init__(self):
+            self._list = []
+
+        def clear(self):
+            self._list.clear()
+
+        def new(self, ntype):
+            n = _Node(ntype)
+            self._list.append(n)
+            return n
+
+        def __iter__(self):
+            return iter(self._list)
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+
+        def from_pydata(self, v, e, f):
+            pass
+
+        def update(self):
+            pass
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name
+            self.data = data
+            self.pass_index = 0
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = True
+            self.node_tree = types.SimpleNamespace(nodes=_Nodes(), links=types.SimpleNamespace(new=lambda a, b: None))
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=lambda name: _Mesh(name)),
+        objects=types.SimpleNamespace(new=lambda name, data: _Obj(name, data)),
+        materials=types.SimpleNamespace(new=lambda name: _Mat(name)),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: None))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Matrix = _Mat4
+    fake_mathutils.Vector = lambda vals=(0, 0, 0): vals
+    fake_bmesh = types.ModuleType("bmesh")
+
+    monkeypatch.setitem(sys.modules, "bpy", fake_bpy)
+    monkeypatch.setitem(sys.modules, "mathutils", fake_mathutils)
+    monkeypatch.setitem(sys.modules, "bmesh", fake_bmesh)
+    sys.modules.pop("build_world", None)
+    bw_mod = importlib.import_module("build_world")
+
+    cam_data = types.SimpleNamespace(lens=24.0, sensor_width=36.0, clip_start=0.04, clip_end=8000.0, shift_x=0.0, shift_y=0.0)
+    cam_obj = types.SimpleNamespace(location=(0.0, 0.0, 0.0), matrix_world=None, data=cam_data)
+
+    pose_with_shift = {
+        "pos": np.array([0.0, 0.0, 1.0]),
+        "R": np.eye(3),
+        "focal_mm": 18.0,
+        "sensor_width_mm": 36.0,
+        "shift_x": -0.025,
+        "shift_y": -0.032,
+    }
+    bw_mod.apply_camera_pose(cam_obj, pose_with_shift)
+    assert abs(cam_data.shift_x - (-0.025)) < 1e-6
+    assert abs(cam_data.shift_y - (-0.032)) < 1e-6
+
+    pose_without_shift = {
+        "pos": np.array([0.0, 0.0, 1.0]),
+        "R": np.eye(3),
+        "focal_mm": 26.0,
+        "sensor_width_mm": 36.0,
+    }
+    bw_mod.apply_camera_pose(cam_obj, pose_without_shift)
+    assert cam_data.shift_x == 0.0, f"shift_x leaked: {cam_data.shift_x}"
+    assert cam_data.shift_y == 0.0, f"shift_y leaked: {cam_data.shift_y}"
+
+    # Verify _srgb_to_lin returns 4-tuple RGBA and build_sakuga_speed_ribbon_cards assigns 4-tuple colors
+    rgba = bw_mod._srgb_to_lin((0.5, 0.6, 0.7))
+    assert len(rgba) == 4
+    res = bw_mod.build_sakuga_speed_ribbon_cards(None, shot_id="05-01b", n_ribbons=8, frame_idx=62)
+    mat = res["material"]
+    for node in mat.node_tree.nodes:
+        if "Color" in node.inputs and node.inputs["Color"].default_value is not None:
+            assert len(node.inputs["Color"].default_value) == 4
+
+
+def test_round5_radial_ascent_strictly_protects_hero_center():
+    """Verify mode='radial_ascent' enforces pixel-level r_ell > 0.50 protection mask
+    so radial speed-lines never paint over the central lying figure.
+    """
+    H, W = 180, 320
+    rng = np.random.default_rng(5050)
+    base = np.full((H, W, 3), np.array([0.36, 0.48, 0.24], dtype=np.float32), dtype=np.float32)
+    base += rng.uniform(-0.02, 0.02, size=base.shape).astype(np.float32)
+    base = ppost.enforce_palette_safety(base)
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out, h_out = imp_eng.apply_sakuga_speed_lines_and_smear(
+        base, h_buf, base, tooth, brushes,
+        strength=0.95, mode="radial_ascent", velocity=1.0, frame_idx=274,
+    )
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    r_ell = np.sqrt(((xx - 0.5 * W) / (0.5 * W)) ** 2 + ((yy - 0.5 * H) / (0.5 * H)) ** 2)
+    center_mask = (r_ell <= 0.50)
+    periph_mask = (r_ell >= 0.72)
+
+    assert float(np.abs(out[center_mask] - base[center_mask]).max()) < 1e-6, "radial_ascent modified central hero pixels (r_ell <= 0.50)!"
+    assert float(np.abs(h_out[center_mask] - h_buf[center_mask]).max()) < 1e-6
+    assert float(np.abs(out[periph_mask] - base[periph_mask]).max()) > 0.02, "radial_ascent must paint visible speed-lines on periphery!"
+    assert float(np.abs(out[periph_mask] - base[periph_mask]).mean()) > 0.0002
+    assert pal.check_forbidden_colors(out)["ok"]
+
+
+def test_round5_kinetic_hard_cut_momentum_curves_3d_and_2d():
+    """Verify Round 5 kinetic hard-cut momentum curves across all 4 pure hard cuts:
+      - Cut 1 (05-01b final 4f): Dutch-roll anticipation ease-in (2D + 3D), audit_24fps_constraints passes
+      - Cut 2 (05-02 -> 05-03a): arrival wind-gust follow-through settle (on-3s locked, Amy face clear)
+      - Cut 3 (05-04a final 6f): radial ascent speed_line_energy boost into 05-04b
+      - Cut 4 (05-05b -> 05-06a): hypnotic rotational drift + subtle macro push, 05-06e exact stillness
+    """
+    # 3D Cut 1: 05-01b final 4 frames (f24=62..65) show Dutch-roll anticipation vs mid-shot f24=50
+    t_mid = tl24.get_sakuga_camera_tension_24(50)
+    t_end = tl24.get_sakuga_camera_tension_24(65)
+    assert t_end["roll_antic_deg"] < -2.5
+    assert abs(t_end["roll_tension_deg"]) > abs(t_mid["roll_tension_deg"]) + 1.5
+
+    # 3D Cut 3: 05-04a final 6 frames (f24=270..275) boost speed_line_energy cleanly
+    t_4a_pre = tl24.get_sakuga_camera_tension_24(260)
+    t_4a_end = tl24.get_sakuga_camera_tension_24(275)
+    assert t_4a_end["speed_line_energy"] > t_4a_pre["speed_line_energy"]
+    assert t_4a_end["speed_line_energy"] >= 0.90
+
+    # 3D Cut 4: 05-05b (f24=516..519) gentle hypnotic drift + macro push, while 05-06e stays bit-exact 0.0
+    p_5b_0 = tl24.get_camera_pose_24(516)
+    p_5b_3 = tl24.get_camera_pose_24(519)
+    assert p_5b_3["focal_mm"] > p_5b_0["focal_mm"] + 1.5
+    assert not np.allclose(p_5b_3["R"], p_5b_0["R"])
+    for f_hold in (664, 680, 707):
+        t_hold = tl24.get_sakuga_camera_tension_24(f_hold)
+        assert t_hold["roll_tension_deg"] == 0.0
+        assert t_hold["speed_line_energy"] == 0.0
+
+    # All 3D shots still satisfy 24fps audit constraints
+    aud = tl24.audit_24fps_constraints()
+    assert aud["max_beat_err_frames"] < 1.0
+    assert aud["max_rot_deg_by_shot"]["05-06e"] == 0.0
+    assert aud["max_rot_deg_by_shot"]["05-01b"] <= 5.0
+    assert aud["max_rot_deg_by_shot"]["05-04a"] <= 5.0
+
+    # 2D Cut 1: yuasa_opening _get_05_01b_cam_dynamics anticipation Dutch-roll on draw_idx=21 vs 18
+    _, _, _, _, slope_18, _, _, fov_18 = yo._get_05_01b_cam_dynamics(18, 18.0 / 21.0, H=360.0)
+    _, _, _, _, slope_21, _, _, fov_21 = yo._get_05_01b_cam_dynamics(21, 1.0, H=360.0)
+    assert slope_21 < slope_18 - 0.015
+    assert slope_21 < -0.11
+    assert fov_21 > fov_18 + 0.04
+
+
+def test_round5_05_05b_curved_sweeps_drift_and_on2s():
+    """Verify 05-05b sculpt_macro_white_petal produces layered curved sweeps with hypnotic on-2s drift,
+    strict on-2s lock, and 0 forbidden colors.
+    """
+    H, W = 180, 320
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.full((H, W, 3), np.array([0.08, 0.14, 0.32], dtype=np.float32), dtype=np.float32)
+    pet = (((xx - 0.5 * W) / (0.16 * W)) ** 2 + ((yy - 0.52 * H) / (0.11 * H)) ** 2) <= 1.0
+    ref[pet] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_516, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.96, frame_idx=516)
+    out_517, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.96, frame_idx=517)
+    out_518, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.96, frame_idx=518)
+
+    # Strictly on-2s locked (516 == 517), gentle hypnotic drift on next on-2s sheet (516 != 518)
+    assert np.allclose(out_516, out_517)
+    drift_mae = float(np.abs(out_518 - out_516).mean())
+    assert 0.0005 < drift_mae < 0.06, f"Unexpected 05-05b drift MAE: {drift_mae}"
+    assert pal.check_forbidden_colors(out_516)["ok"]
+    assert pal.check_forbidden_colors(out_518)["ok"]
+
 
 
 

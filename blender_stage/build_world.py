@@ -676,10 +676,10 @@ def apply_camera_pose(cam_obj, pose):
             cam_obj.data.dof.focus_distance = float(pose["focus_distance"])
         if "aperture_fstop" in pose:
             cam_obj.data.dof.aperture_fstop = float(pose["aperture_fstop"])
-    if "shift_x" in pose and hasattr(cam_obj.data, "shift_x"):
-        cam_obj.data.shift_x = float(pose["shift_x"])
-    if "shift_y" in pose and hasattr(cam_obj.data, "shift_y"):
-        cam_obj.data.shift_y = float(pose["shift_y"])
+    if hasattr(cam_obj.data, "shift_x"):
+        cam_obj.data.shift_x = float(pose.get("shift_x", 0.0))
+    if hasattr(cam_obj.data, "shift_y"):
+        cam_obj.data.shift_y = float(pose.get("shift_y", 0.0))
 
 
 def build_animated_camera():
@@ -2055,12 +2055,12 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010, shot_id="05-01b"
     ramp.color_ramp.interpolation = "B_SPLINE"
     e0 = ramp.color_ramp.elements[0]
     e0.position = 0.16
-    e0.color = (*_srgb_to_lin(pigs["trough_slate_green"]), 1.0)
+    e0.color = _srgb_to_lin(pigs["trough_slate_green"])
     em = ramp.color_ramp.elements.new(0.52)
-    em.color = (*_srgb_to_lin(pigs["mid_olive_sage"]), 1.0)
+    em.color = _srgb_to_lin(pigs["mid_olive_sage"])
     e1 = ramp.color_ramp.elements[1]
     e1.position = 0.86
-    e1.color = (*_srgb_to_lin(pigs["crest_olive_gold"]), 1.0)
+    e1.color = _srgb_to_lin(pigs["crest_olive_gold"])
 
     nt.links.new(geo.outputs["Position"], wave.inputs["Vector"])
     nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
@@ -2166,7 +2166,7 @@ def build_sakuga_speed_ribbon_cards(sky, shot_id="05-01b", n_ribbons=16, frame_i
     lw = nt.nodes.new("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.32
     emit = nt.nodes.new("ShaderNodeEmission")
-    emit.inputs["Color"].default_value = (*_srgb_to_lin(pigs["ribbon_sun_cream"]), 1.0)
+    emit.inputs["Color"].default_value = _srgb_to_lin(pigs["ribbon_sun_cream"])
     emit.inputs["Strength"].default_value = 1.05
     transp = nt.nodes.new("ShaderNodeBsdfTransparent")
     mix_s = nt.nodes.new("ShaderNodeMixShader")
@@ -2195,10 +2195,10 @@ def _make_simple_gouache_grass_mat(mat_name, col_lit_srgb, col_dark_srgb):
     lw = nt.nodes.new("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.28
     emit_lit = nt.nodes.new("ShaderNodeEmission")
-    emit_lit.inputs["Color"].default_value = (*_srgb_to_lin(col_lit_srgb), 1.0)
+    emit_lit.inputs["Color"].default_value = _srgb_to_lin(col_lit_srgb)
     emit_lit.inputs["Strength"].default_value = 1.0
     emit_dk = nt.nodes.new("ShaderNodeEmission")
-    emit_dk.inputs["Color"].default_value = (*_srgb_to_lin(col_dark_srgb), 1.0)
+    emit_dk.inputs["Color"].default_value = _srgb_to_lin(col_dark_srgb)
     emit_dk.inputs["Strength"].default_value = 0.95
     mix_s = nt.nodes.new("ShaderNodeMixShader")
     nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])

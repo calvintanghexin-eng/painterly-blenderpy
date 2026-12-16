@@ -284,8 +284,12 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
             z = float(tm.terrain_height(x, y)) + (1.25 - 0.57 * u)
             pitch = 7.0 - 12.2 * u
             yaw = 76.0 + 10.0 * u
-            roll = -4.8 * (u ** 1.45) * math.sin(math.pi * (0.25 + 0.55 * u))
-            focal = 25.5 - 9.7 * (u ** 1.32)
+            # Round 5 (Cut 1): Subtle anticipation Dutch-roll ease-in on final 4 frames (f24=62..65)
+            # feeding rotational momentum directly into 05-02's -188 deg rolling cloud-sea!
+            antic_u = float(tm.smoothstep(max(0.0, (slen - 5.0) / max(slen - 1.0, 1.0)), 1.0, u))
+            roll_antic = -3.8 * (antic_u ** 1.45)
+            roll = -4.8 * (u ** 1.45) * math.sin(math.pi * (0.25 + 0.55 * u)) + roll_antic
+            focal = 25.5 - 9.7 * (u ** 1.32) - 0.6 * antic_u
         pos = np.array([x, y, z], dtype=np.float64)
         R = tm.yaw_pitch_roll_matrix(yaw, pitch, roll)
 
@@ -358,8 +362,10 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         z = float(tm.terrain_height(x, y)) + 0.25 + breath
         pos = np.array([x, y, z], dtype=np.float64)
         if sid == "05-05b":
-            focal = 65.0
-            R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
+            # Round 5 (Cut 4): Gentle, hypnotic rotational drift + subtle macro push leading into 05-06a
+            # (strictly preserving 05-06e exact stillness: 0 pixel drift on final held frames!)
+            focal = 65.0 + 2.8 * u
+            R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 2.4 * u)
         elif sid == "05-05d":
             focal = 28.0
             R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
@@ -444,15 +450,18 @@ def get_sakuga_camera_tension_24(f24: int, cut_overrides=None) -> dict:
     u = float(np.clip(lf / max(slen - 1.0, 1.0), 0.0, 1.0))
 
     if sid == "05-01b":
-        # Accelerating lateral meadow skim -> climactic wide-angle FOV rush & Act III impact accent
+        # Accelerating lateral meadow skim -> climactic wide-angle FOV rush & final-4f Dutch-roll anticipation
         rush = float(np.clip(u ** 1.32, 0.0, 1.0))
-        speed_e = float(np.clip((u - 0.18) / 0.82, 0.0, 1.0))
+        antic_u = float(tm.smoothstep(max(0.0, (slen - 5.0) / max(slen - 1.0, 1.0)), 1.0, u))
+        roll_antic = -3.8 * (antic_u ** 1.45)
+        speed_e = float(np.clip((u - 0.18) / 0.82 + 0.22 * antic_u, 0.0, 1.0))
         impact = float(tm.smoothstep(0.86, 0.98, u)) * 0.72
         return {
             "shot_id": sid,
-            "fov_rush_factor": round(1.0 + 0.34 * rush, 4),
-            "perspective_stretch": round(0.32 * rush, 4),
-            "roll_tension_deg": round(-4.8 * (u ** 1.45) * math.sin(math.pi * (0.25 + 0.55 * u)), 4),
+            "fov_rush_factor": round(1.0 + 0.34 * rush + 0.04 * antic_u, 4),
+            "perspective_stretch": round(0.32 * rush + 0.06 * antic_u, 4),
+            "roll_tension_deg": round(-4.8 * (u ** 1.45) * math.sin(math.pi * (0.25 + 0.55 * u)) + roll_antic, 4),
+            "roll_antic_deg": round(roll_antic, 4),
             "shift_x": round(-0.024 * rush, 5),
             "shift_y": round(-0.032 * rush, 5),
             "speed_line_energy": round(speed_e, 4),
@@ -491,8 +500,9 @@ def get_sakuga_camera_tension_24(f24: int, cut_overrides=None) -> dict:
         }
 
     if sid == "05-04a":
-        # High-energy vertical overhead ascent with wide-angle rush & radial periphery speed-lines
-        vel = float(np.clip(0.42 + 0.48 * math.sin(math.pi * u), 0.0, 1.0))
+        # High-energy vertical overhead ascent with wide-angle rush & final-6f radial periphery acceleration (r_ell > 0.50 ONLY!)
+        ascent_boost = float(tm.smoothstep(max(0.0, (slen - 7.0) / max(slen - 1.0, 1.0)), 1.0, u))
+        vel = float(np.clip(0.42 + 0.48 * math.sin(math.pi * u) + 0.52 * ascent_boost, 0.0, 1.0))
         impact = float(tm.smoothstep(0.88, 0.99, u)) * 0.62
         return {
             "shot_id": sid,
@@ -503,6 +513,19 @@ def get_sakuga_camera_tension_24(f24: int, cut_overrides=None) -> dict:
             "shift_y": round(-0.018 * math.sin(math.pi * u), 5),
             "speed_line_energy": round(vel, 4),
             "impact_accent": round(impact, 4),
+        }
+
+    if sid == "05-05b":
+        # Round 5 (Cut 4): Gentle, hypnotic rotational drift + subtle macro push leading into 05-06a
+        return {
+            "shot_id": sid,
+            "fov_rush_factor": round(1.0 + 0.043 * u, 4),
+            "perspective_stretch": 0.0,
+            "roll_tension_deg": round(2.4 * u, 4),
+            "shift_x": 0.0,
+            "shift_y": 0.0,
+            "speed_line_energy": 0.0,
+            "impact_accent": 0.0,
         }
 
     # Calm/held shots & 05-06e exact freeze: strictly zero sakuga tension
