@@ -1720,10 +1720,14 @@ def _draw_hollow_sunlit_rim(canvas, cam_pos, cam_R, focal_mm, sensor_w_mm, sky, 
         cloud_v_h = brushes.get("cloud_val", flat_v_h)
 
         c_nest_deep = pal.grass_color_for_sky(pal.GRASS_DARK * 0.72 + pal.MOON_BLUE * 0.16, sky).astype(np.float32)
+        c_nest_slate = pal.grass_color_for_sky(pal.GRASS_DARK * 0.58 + pal.MOON_BLUE * 0.28, sky).astype(np.float32)
         c_nest_mid  = pal.grass_color_for_sky(pal.GRASS_DARK * 0.88 + pal.GRASS_MID * 0.12, sky).astype(np.float32)
         c_meadow_m  = pal.grass_color_for_sky(pal.GRASS_MID * 0.82 + pal.GRASS_BRIGHT * 0.18, sky).astype(np.float32)
         c_rim_soft  = pal.grass_color_for_sky(pal.GRASS_MID * 0.56 + pal.GRASS_BRIGHT * 0.44, sky).astype(np.float32)
         c_rim_lit   = pal.grass_color_for_sky(pal.GRASS_MID * 0.28 + pal.GRASS_BRIGHT * 0.72, sky).astype(np.float32)
+        c_dapple_w  = pal.grass_color_for_sky(
+            np.clip(pal.GRASS_BRIGHT * 1.02 + np.array([0.055, 0.030, -0.015], dtype=np.float32), 0.06, 0.92), sky
+        ).astype(np.float32)
         rng_ov = np.random.default_rng(20260809)
 
         # 1) Soft broad tonal concave depression washes for BOTH West (-0.90, 0.0) & East (0.0, 0.0) hollows!
@@ -1789,7 +1793,12 @@ def _draw_hollow_sunlit_rim(canvas, cam_pos, cam_R, focal_mm, sensor_w_mm, sky, 
                 if L_px_o < 5.0 * s:
                     continue
                 hw_m = float(np.clip(0.048 * f_px_o / max(float(sz_o[0]), 0.5), 4.5 * s, 13.0 * s))
-                col_m = c_nest_deep if (u_x < -0.05) else (c_nest_mid if (mk % 3 != 0) else c_meadow_m)
+                if h_i == 0 and u_x < -0.06 and (mk % 3 != 2):
+                    col_m = c_nest_slate
+                elif u_x < -0.05:
+                    col_m = c_nest_deep
+                else:
+                    col_m = c_nest_mid if (mk % 3 != 0) else c_meadow_m
                 bi_f = (mk + h_i * 17) % len(flat_b_h)
                 draw_curved_stroke(
                     canvas, float(sx_o[0]), float(sy_o[0]), float(sx_o[1]), float(sy_o[1]),
@@ -1797,6 +1806,44 @@ def _draw_hollow_sunlit_rim(canvas, cam_pos, cam_R, focal_mm, sensor_w_mm, sky, 
                     val_mod_tex=(flat_v_h[bi_f] if flat_v_h is not None else None), val_strength=0.048,
                     char_mask=char_mask, stroke_z=float(sz_o[0]), depth_buf=None, force_behind_char=(char_mask is not None),
                 )
+
+            # 1c) Round 8 (West shadow hollow h_i == 0): Directional wind-swept grass-blade brushwork &
+            #     warm dappled sunlit-edge wisps integrating the empty resting hollow organically into the meadow!
+            if h_i == 0:
+                t_w8 = float(eff_frame) / 12.0
+                for wk in range(22):
+                    ang_w = (2.0 * math.pi * wk) / 22.0 + float(rng_ov.uniform(-0.10, 0.10))
+                    ca_w, sa_w = math.cos(ang_w), math.sin(ang_w)
+                    r_w = float(rng_ov.uniform(0.86, 1.08))
+                    px_w = hx_o + ca_w * 0.40 * r_w
+                    py_w = hy_o + sa_w * 0.92 * r_w
+                    pz_w = float(tm.terrain_height(px_w, py_w)) + 0.018
+                    # Wind-swept ENE tangential flow along hollow rim
+                    sw_w = 0.08 * math.sin(t_w8 * 1.15 + wk * 0.55)
+                    dir_ang = math.atan2(-0.28 + 0.45 * ca_w, 0.72 - 0.35 * sa_w) + sw_w
+                    L_w = float(rng_ov.uniform(0.24, 0.42))
+                    p_w = np.array([
+                        [px_w - 0.35 * L_w * math.cos(dir_ang), py_w - 0.35 * L_w * math.sin(dir_ang), pz_w],
+                        [px_w + 0.65 * L_w * math.cos(dir_ang), py_w + 0.65 * L_w * math.sin(dir_ang), pz_w + 0.02],
+                    ], dtype=np.float64)
+                    sx_w, sy_w, sz_w, f_px_w = project_points(p_w, cam_pos, cam_R, focal_mm, sensor_w_mm, W, H)
+                    if sz_w[0] < 0.3 or sz_w[1] < 0.3:
+                        continue
+                    L_px_w = math.hypot(sx_w[1] - sx_w[0], sy_w[1] - sy_w[0])
+                    if L_px_w < 4.5 * s:
+                        continue
+                    hw_w = float(np.clip(0.036 * f_px_w / max(float(sz_w[0]), 0.5), 3.2 * s, 9.5 * s))
+                    is_sun_w = (ca_w > -0.10)
+                    col_w0 = c_rim_soft if is_sun_w else c_nest_mid
+                    col_w1 = c_dapple_w if (is_sun_w and wk % 2 == 0) else c_meadow_m
+                    bi_w = (wk + 5) % len(flat_b_h)
+                    draw_curved_stroke(
+                        canvas, float(sx_w[0]), float(sy_w[0]), float(sx_w[1]), float(sy_w[1]),
+                        0.08 * L_px_w, hw_w, flat_b_h[bi_w], col_w0, col_w1,
+                        0.46 if is_sun_w else 0.42,
+                        val_mod_tex=(flat_v_h[bi_w] if flat_v_h is not None else None), val_strength=0.052,
+                        char_mask=char_mask, stroke_z=float(sz_w[0]), depth_buf=None, force_behind_char=(char_mask is not None),
+                    )
 
         # 2) Broad, effortless sunlit gouache value planes along the raised hollow rim & central grass ridge divider
         #    (Pure warm value lift & broad cloud_b/flat_b thickness — blends seamlessly into meadow, ZERO sharp blades!)

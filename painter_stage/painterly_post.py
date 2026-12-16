@@ -89,6 +89,9 @@ class PainterlyPostParams:
     # 3c. Filmic gouache highlight-shoulder roll-off (tames hot yellow-green sunlit peaks into creamy olive-ochre)
     highlight_shoulder_rolloff: float = 0.38
 
+    # 3d. Round 8: Twilight-to-white-night emotional atmospheric color-temperature bridge (0.0 = off, (0..1] = progress)
+    twilight_bridge_progress: float = 0.0
+
     # 4. Palette & gamut safety
     min_value: float = 0.032
     max_value: float = 0.962
@@ -179,6 +182,21 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "impasto_ridge_strength": 0.62,
         "impasto_temp_split": 0.52,
         "sky_id": 4,
+    },
+    "twilight_to_white_night": {
+        "paper_tooth_strength": 0.040,
+        "paper_sky_protection": 0.50,
+        "atmosphere_strength": 0.135,
+        "halation_strength": 0.185,
+        "halation_threshold": 0.54,
+        "tonal_cohesion_strength": 0.145,
+        "pigment_edge_strength": 0.125,
+        "impasto_strength": 0.92,
+        "impasto_brush_scale": 1.02,
+        "impasto_ridge_strength": 0.62,
+        "impasto_temp_split": 0.56,
+        "highlight_shoulder_rolloff": 0.52,
+        "twilight_bridge_progress": 0.50,
     },
 }
 
@@ -721,6 +739,77 @@ def apply_gouache_highlight_rolloff(
     return out.astype(np.float32)
 
 
+def apply_twilight_to_white_night_bridge(
+    img_f32: np.ndarray,
+    progress: float,
+    sky: Dict[str, Any],
+    scene_lighting_mode: str = "dusk_twilight",
+) -> np.ndarray:
+    """Round 8: Expressive twilight-to-white-night emotional color-temperature bridge (`05-05 -> 05-06`).
+
+    - During golden/dusk twilight (`progress` in (0, 0.55]): deepens the warm amber/ochre twilight
+      horizon & backlit cloud/grass rim glow against a rich muted slate-indigo zenith wash.
+    - Transitioning into white-night (`progress` in [0.55, 1.0]): smoothly fades amber twilight into
+      luminous ultramarine/slate white-night depth with crisp moonlit cloud & floating ink-drop clarity.
+    Strictly deterministic, palette-safe (no pure black/white, no pink/magenta or cyan/teal),
+    and preserves bit-exact on-2s cadence lock.
+    """
+    p = float(np.clip(progress, 0.0, 1.0))
+    if p <= 1e-4:
+        return img_f32
+
+    H, W, _ = img_f32.shape
+    r, g, b = img_f32[..., 0], img_f32[..., 1], img_f32[..., 2]
+    luma, sat = _compute_luma_and_sat(img_f32)
+
+    # Vertical sky-to-horizon coordinate (0 = zenith top, 1 = lower horizon/grass opening)
+    y_norm = np.linspace(0.0, 1.0, H, dtype=np.float32)[:, None]
+    # Smooth twilight warmth envelope peaks during dusk (p ~ 0.25..0.50), fading cleanly to 0 by p >= 0.72
+    if scene_lighting_mode == "white_night":
+        warm_env = float(np.clip((0.68 - p) / 0.30, 0.0, 1.0)) * 0.45
+        night_env = float(np.clip((p - 0.35) / 0.45, 0.28, 1.0))
+    else:
+        warm_env = float(np.sin(math.pi * np.clip(p / 0.72, 0.0, 1.0))) * 0.85
+        night_env = float(np.clip((p - 0.38) / 0.48, 0.0, 1.0))
+
+    out = img_f32.copy()
+
+    # 1) Warm amber/ochre twilight horizon & sunlit cloud-edge glow vs cool slate-indigo zenith depth
+    if warm_env > 1e-4:
+        # Horizon/mid-sky warmth (strongest in lower-mid sky & backlit clouds, zero pure white clipping)
+        hor_band = np.exp(-0.5 * ((y_norm - 0.58) / 0.28) ** 2)
+        zen_band = np.clip((0.52 - y_norm) / 0.52, 0.0, 1.0) ** 1.25
+        # Protect dark foreground grass silhouettes from getting washed out by horizon glow
+        sky_luma_gate = np.clip((luma - 0.22) / 0.36, 0.0, 1.0)
+        amber_col = np.array([0.92, 0.75, 0.40], dtype=np.float32)[None, None, :]
+        slate_zen = np.array([0.21, 0.28, 0.47], dtype=np.float32)[None, None, :]
+
+        w_hor = (hor_band * sky_luma_gate * (0.20 * warm_env))[..., None]
+        w_zen = (zen_band * sky_luma_gate * (0.16 * warm_env))[..., None]
+        out = out * (1.0 - w_hor) + amber_col * w_hor
+        out = out * (1.0 - w_zen) + slate_zen * w_zen
+
+    # 2) Luminous ultramarine/slate white-night atmospheric depth & moonlit cloud/floater clarity
+    if night_env > 1e-4:
+        # Deepen upper sky toward luminous ultramarine-slate while keeping lower horizon airy
+        zen_n = np.clip((0.72 - y_norm) / 0.72, 0.0, 1.0)
+        ultra_col = np.array([0.13, 0.22, 0.50], dtype=np.float32)[None, None, :]
+        # Protect bright white petals, moonlit clouds, and bright cobalt ink drops from darkening
+        mid_sky_gate = np.clip((luma - 0.10) / 0.24, 0.0, 1.0) * np.clip((0.68 - luma) / 0.34, 0.0, 1.0)
+        w_ultra = (zen_n * mid_sky_gate * (0.18 * night_env))[..., None]
+        out = out * (1.0 - w_ultra) + ultra_col * w_ultra
+
+        # Crisp moonlit silver-blue luminance lift on clouds & cobalt ink drops
+        # (bell-curve capped below luma=0.78 so bright macro white petals keep their internal gouache brushwork!)
+        blue_exc = np.clip((b - 0.5 * (r + g) - 0.16) / 0.20, 0.0, 1.0)
+        hi_cloud = np.clip((luma - 0.34) / 0.24, 0.0, 1.0) * np.clip((0.78 - luma) / 0.24, 0.0, 1.0)
+        luminous_w = np.maximum(hi_cloud, blue_exc * 0.72) * (0.12 * night_env)
+        moon_tint = np.array([0.74, 0.84, 0.96], dtype=np.float32)[None, None, :]
+        out = out + (moon_tint - out * 0.35) * luminous_w[..., None]
+
+    return np.clip(out, 0.032, 0.962).astype(np.float32)
+
+
 # ---------------------------------------------------------------------------
 # Stage 3: Gouache Pigment Edge Richness (No Ringing / Halos)
 # ---------------------------------------------------------------------------
@@ -962,6 +1051,15 @@ def apply_painterly_post(
         out = apply_gouache_highlight_rolloff(
             out,
             strength=float(cfg.highlight_shoulder_rolloff),
+            scene_lighting_mode=scene_lighting_mode,
+        )
+
+    # 3c. Round 8: Twilight-to-white-night emotional atmospheric color-temperature bridge (`05-05 -> 05-06`)
+    if float(cfg.twilight_bridge_progress) > 1e-4:
+        out = apply_twilight_to_white_night_bridge(
+            out,
+            progress=float(cfg.twilight_bridge_progress),
+            sky=sky,
             scene_lighting_mode=scene_lighting_mode,
         )
 

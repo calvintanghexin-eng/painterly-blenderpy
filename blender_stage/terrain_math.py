@@ -1260,6 +1260,63 @@ def compute_overhead_tuft_ring_geometry(
     return np.asarray(verts, dtype=np.float64), np.asarray(faces, dtype=np.int32)
 
 
+def compute_shadow_hollow_modulation(
+    x,
+    y,
+    hollow_center=(-0.90, 0.0),
+    frame_idx=100,
+    sky_id=1,
+):
+    """Round 8 pure-NumPy shadow-hollow painterly grass & dappled-edge modulation field for `05-04a`.
+
+    Computes the recessed cool-olive / muted slate-indigo shadow core, warm dappled sunlit-edge
+    rim modulation, and directional wind-swept grass-blade tangents around the empty West
+    human-shaped hollow (`hollow_center=(-0.90, 0.0)`), mirroring `impasto_engine._enrich_overhead_shadow_hollow`.
+    """
+    x_a = np.asarray(x, dtype=np.float64)
+    y_a = np.asarray(y, dtype=np.float64)
+    hx, hy = float(hollow_center[0]), float(hollow_center[1])
+
+    # Normalized human-shaped hollow footprint (rx=0.38m, ry=0.92m)
+    du = (x_a - hx) / 0.38
+    dv = (y_a - hy) / 0.92
+    r_ell = np.sqrt(du * du + dv * dv)
+
+    # Recessed shadow-core weight inside the hollow (1.0 at center -> 0.0 past rim)
+    core_weight = (1.0 - smoothstep(0.42, 1.02, r_ell)).astype(np.float32)
+
+    # Warm dappled sunlit-edge modulation hugging the hollow perimeter (r in [0.74, 1.32]),
+    # strongest along the sunlit East/upper-right rim facing the surrounding meadow
+    rim_ring = np.exp(-(((r_ell - 1.00) / 0.24) ** 2))
+    t_f = float(frame_idx) / FPS
+    dapple_wave = (
+        0.52
+        + 0.30 * np.sin(du * 4.8 - dv * 6.2 + 0.35 * t_f)
+        + 0.18 * np.cos(du * 7.5 + dv * 4.0 - 0.22 * t_f)
+    )
+    sun_side = np.clip(0.40 + 0.60 * (du * 0.65 + 0.5), 0.15, 1.0)
+    rim_dapple = np.clip(rim_ring * np.clip((dapple_wave - 0.32) / 0.58, 0.0, 1.0) * sun_side, 0.0, 1.0).astype(np.float32)
+
+    # Directional wind-swept grass-blade tangents inside & around the shadow hollow
+    bend_e, bend_n, _, _ = grass_wave_at(x_a, y_a, frame_idx, "aftermath")
+    vx = 0.68 + 0.32 * bend_e - 0.16 * dv
+    vy = -0.26 + 0.32 * bend_n + 0.22 * du
+    blade_angle_rad = np.arctan2(vy, vx).astype(np.float32)
+
+    # Palette-safe cool-olive/slate-indigo shadow core & warm olive-ochre dappled edge colors
+    cool_slate_tint = np.array([0.218, 0.262, 0.308], dtype=np.float32)
+    warm_dapple_tint = np.array([0.708, 0.738, 0.362], dtype=np.float32)
+
+    return {
+        "core_weight": core_weight,
+        "rim_dapple": rim_dapple,
+        "blade_angle_rad": blade_angle_rad,
+        "cool_slate_tint": cool_slate_tint,
+        "warm_dapple_tint": warm_dapple_tint,
+    }
+
+
+
 
 
 

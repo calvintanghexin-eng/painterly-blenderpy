@@ -1088,6 +1088,270 @@ def test_round7_blender_stage_overhead_tuck_and_tuft_ring_mock_bpy():
                 sys.modules[k] = v
 
 
+def test_round8_05_04a_shadow_hollow_brushwork_and_dappled_edge_modulation(brush_lib):
+    """Verify Round 8 enriches the dark human-shaped meadow shadow hollow next to the lying figure
+    in 05-04a with directional wind-swept grass-blade brushwork, cool-olive/muted slate-indigo
+    shadow-core variation, and warm dappled sunlit-edge wisps across both impasto_engine and
+    stroke_engine, with bit-exact on-2s cadence lock and 0 forbidden colors.
+    """
+    import impasto_engine as ie
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / float(W), yy / float(H)
+
+    # Synthetic 05-04a overhead frame: sunlit meadow + lying figure (right) + dark human-shaped shadow hollow (left)
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[..., 0] = 0.50 + 0.05 * np.sin(u * 8.0 + v * 4.0)
+    img[..., 1] = 0.64 + 0.05 * np.sin(u * 8.0 + v * 4.0)
+    img[..., 2] = 0.24 + 0.03 * np.cos(u * 6.0)
+
+    # Dark human-shaped empty shadow hollow to the left of the figure (u ~ 0.34..0.42, v ~ 0.24..0.80)
+    hol_m = (((u - 0.38) / 0.045) ** 2 + ((v - 0.52) / 0.27) ** 2) < 1.0
+    img[hol_m] = np.array([0.24, 0.33, 0.16], dtype=np.float32)
+
+    # Lying figure on the right (u ~ 0.50)
+    shirt_m = (np.abs(u - 0.50) < 0.042) & (v >= 0.30) & (v <= 0.52)
+    jeans_m = (np.abs(u - 0.50) < 0.038) & (v > 0.52) & (v <= 0.80)
+    head_m = (((u - 0.50) / 0.022) ** 2 + ((v - 0.255) / 0.040) ** 2) < 1.0
+    hair_m = head_m & (v < 0.245)
+    skin_m = head_m & (~hair_m)
+
+    img[shirt_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    img[jeans_m] = np.array([0.33, 0.38, 0.49], dtype=np.float32)
+    img[skin_m] = np.array([0.88, 0.78, 0.72], dtype=np.float32)
+    img[hair_m] = np.array([0.18, 0.20, 0.28], dtype=np.float32)
+
+    tooth = np.zeros((H, W), dtype=np.float32)
+    out_off = ie.apply_impasto_brushwork(img, tooth, strength=0.92, frame_idx=20, seed=808, overhead_figure_integrate=0.0)
+    out_on0 = ie.apply_impasto_brushwork(img, tooth, strength=0.92, frame_idx=20, seed=808, overhead_figure_integrate=0.96)
+    out_on1 = ie.apply_impasto_brushwork(img, tooth, strength=0.92, frame_idx=21, seed=808, overhead_figure_integrate=0.96)
+
+    # 1. Bit-exact on-2s cadence lock
+    assert np.array_equal(out_on0, out_on1)
+    # 2. Shadow hollow gains lively spatial brushwork variation (per-channel spatial std, no uniform dark patch!)
+    hol_std_off = float(np.mean([np.std(out_off[hol_m, c]) for c in range(3)]))
+    hol_std_on = float(np.mean([np.std(out_on0[hol_m, c]) for c in range(3)]))
+    assert hol_std_on > hol_std_off + 0.002, f"Expected enriched shadow hollow spatial texture: on={hol_std_on:.4f}, off={hol_std_off:.4f}"
+    assert float(np.mean(np.abs(out_on0[hol_m] - out_off[hol_m]))) > 0.010
+    # 3. Cool slate-indigo shadow-core variation lifts blue-to-red coolness slightly inside left shadow core
+    left_core = hol_m & (u < 0.38)
+    cool_off = float(np.mean(out_off[left_core, 2] - out_off[left_core, 0]))
+    cool_on = float(np.mean(out_on0[left_core, 2] - out_on0[left_core, 0]))
+    assert cool_on > cool_off + 0.015, f"Expected cool slate-indigo core modulation: on={cool_on:.4f}, off={cool_off:.4f}"
+    # 4. Zero forbidden colors
+    assert pal.check_forbidden_colors(out_on0)["ok"] is True
+
+    # 5. Stroke-engine 3D-derived overhead hollow rim pass (down_amt=0.95)
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    canvas[:] = pal.GRASS_MID.astype(np.float32)[None, None, :]
+    pose = tm.get_camera_pose(100)  # 05-04a overhead nadir pose
+    with se.paint_physics_context(params=params, paper_state=0):
+        se._draw_hollow_sunlit_rim(
+            canvas, pose["pos"], pose["R"], pose["focal_mm"], pose["sensor_width_mm"],
+            sky1, brush_lib, W, H, eff_frame=100, wind_state="aftermath", char_mask=None, down_amt=0.95,
+        )
+    assert float(np.std(canvas)) > 0.025
+    _, aud_se = se._finish_and_save_canvas(canvas, H, W, 0, params, False, 100, out_png=None)
+    assert aud_se["ok"] is True
+
+
+def test_round8_twilight_to_white_night_bridge_and_floater_choreography(brush_lib):
+    """Verify Round 8 05-05 -> 05-06 twilight-to-white-night atmospheric bridge, twilight/night
+    upward framing grass rims, organic F5 floater wind-sweep choreography, and 24fps timeline constraints.
+    """
+    import compositor
+    import upward_grass_and_props as ugp
+    import wind_and_floaters as wf
+    import timeline_24fps as tl
+
+    # 1. Cut-aware compositor smooth monotonic twilight_bridge_progress across 05-05a/b/d -> 05-06a
+    base_cfg = ppost.get_preset("twilight_to_white_night")
+    c_5a_early = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05a", "shot": "F5", "local_f24": 10, "shot_len_24": 162})
+    c_5a_late = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05a", "shot": "F5", "local_f24": 148, "shot_len_24": 162})
+    c_5b = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05b", "shot": "F5", "local_f24": 0, "shot_len_24": 4})
+    c_5d = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-05d", "shot": "F5", "local_f24": 0, "shot_len_24": 6})
+    c_6a = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-06a", "shot": "F6", "local_f24": 0, "shot_len_24": 116})
+    assert c_5a_late.twilight_bridge_progress > c_5a_early.twilight_bridge_progress
+    assert c_5b.twilight_bridge_progress > c_5a_late.twilight_bridge_progress
+    assert c_5d.twilight_bridge_progress > c_5b.twilight_bridge_progress
+    assert c_6a.twilight_bridge_progress > c_5d.twilight_bridge_progress
+
+    # 2. Dusk twilight bridge warms lower-mid sky toward amber/ochre while cooling zenith toward slate-indigo
+    H, W = 180, 320
+    dusk_img = np.full((H, W, 3), [0.42, 0.44, 0.50], dtype=np.float32)
+    sky3 = pal.get_sky(3)
+    bridged_dusk = ppost.apply_twilight_to_white_night_bridge(dusk_img, progress=0.36, sky=sky3, scene_lighting_mode="dusk_twilight")
+    warm_hor = float(np.mean(bridged_dusk[int(H * 0.50):int(H * 0.68), :, 0] - bridged_dusk[int(H * 0.50):int(H * 0.68), :, 2]))
+    warm_zen = float(np.mean(bridged_dusk[:int(H * 0.22), :, 0] - bridged_dusk[:int(H * 0.22), :, 2]))
+    assert warm_hor > warm_zen + 0.04, f"Expected warm amber horizon vs cool slate zenith: hor={warm_hor:.4f}, zen={warm_zen:.4f}"
+    assert pal.check_forbidden_colors(bridged_dusk)["ok"] is True
+
+    # White-night bridge deepens ultramarine sky cleanly with 0 forbidden colors and on-2s cadence lock
+    wn_img = np.full((H, W, 3), [0.16, 0.24, 0.44], dtype=np.float32)
+    sky5 = pal.get_sky(5)
+    bridged_wn = ppost.apply_twilight_to_white_night_bridge(wn_img, progress=0.96, sky=sky5, scene_lighting_mode="white_night")
+    assert pal.check_forbidden_colors(bridged_wn)["ok"] is True
+    u8_wn = np.clip(wn_img * 255.0, 0, 255).astype(np.uint8)
+    out0, inf0 = ppost.apply_painterly_post(u8_wn, c_6a, frame_idx=540, sky_id=5)
+    out1, inf1 = ppost.apply_painterly_post(u8_wn, c_6a, frame_idx=541, sky_id=5)
+    assert np.array_equal(out0, out1)
+    assert inf0["palette_audit"]["ok"] is True and inf1["palette_audit"]["ok"] is True
+
+    # 3. Twilight (Sky 3) and White-Night (Sky 5) upward framing grass pass palette audit cleanly
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    for sky_id_t in (3, 5):
+        sky_t = pal.get_sky(sky_id_t)
+        can = np.zeros((270, 480, 3), dtype=np.float32)
+        can[:] = sky_t["mid_sky"].astype(np.float32)[None, None, :]
+        with se.paint_physics_context(params=params, paper_state=0):
+            ugp.draw_upward_framing_grass(can, 480, 270, sky_t, brush_lib, frame_idx=200, shot="F5")
+        _, aud_g = se._finish_and_save_canvas(can, 270, 480, 0, params, False, 200, out_png=None)
+        assert aud_g["ok"] is True
+
+    # 4. F5 floaters move strictly upward with organic lateral wind-sweep sway & 24fps audit passes
+    fl_a = wf.get_floaters_for_info_24(tl.get_shot_info_24(480))
+    fl_d = wf.get_floaters_for_info_24(tl.get_shot_info_24(528))
+    assert len(fl_a) >= 15 and len(fl_d) >= 10
+    assert all(float(f["pos_curr"][2]) >= float(f["pos_prev"][2]) for f in fl_a)
+    assert all(float(f["pos_curr"][2]) >= float(f["pos_prev"][2]) for f in fl_d)
+
+    audit = tl.audit_24fps_constraints()
+    assert audit["max_beat_err_frames"] < 1.0
+    assert audit["max_rot_deg_by_shot"]["05-05a"] == 0.0
+    assert tl.get_camera_pose_24(514)["focal_mm"] > tl.get_camera_pose_24(356)["focal_mm"]
+
+
+def test_round8_blender_stage_shadow_hollow_modulation_and_wisp_cards_mock_bpy():
+    """Verify Round 8 pure-NumPy compute_shadow_hollow_modulation in terrain_math.py and
+    3D build_shadow_hollow_wisp_cards in build_world.py via mock-bpy.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1. Pure-NumPy shadow-hollow modulation field
+    xs = np.array([-0.90, -0.52, -1.28, 0.50], dtype=np.float64)
+    ys = np.array([0.00, 0.00, 0.00, 0.00], dtype=np.float64)
+    mod = tm.compute_shadow_hollow_modulation(xs, ys, hollow_center=(-0.90, 0.0), frame_idx=100, sky_id=1)
+    assert float(mod["core_weight"][0]) > 0.95
+    assert float(mod["core_weight"][3]) < 0.05
+    assert float(mod["rim_dapple"][1]) > float(mod["rim_dapple"][0])
+    assert np.isfinite(mod["blade_angle_rad"]).all()
+    assert pal.check_forbidden_colors(mod["cool_slate_tint"][None, None, :])["ok"] is True
+    assert pal.check_forbidden_colors(mod["warm_dapple_tint"][None, None, :])["ok"] is True
+
+    # 2. Mock-bpy verification of build_world.build_shadow_hollow_wisp_cards
+    class _Sock:
+        def __init__(self, val=0.0):
+            self.default_value = val
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _RampElems(list):
+        def new(self, pos):
+            el = _RampElem(pos)
+            self.append(el)
+            return el
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = 'LINEAR'
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (0, 1, 2, "Value", "Vector", "A", "B", "Factor", "Fac", "Color", "Surface",
+                                                 "From Min", "From Max", "To Min", "To Max", "Scale", "Detail", "Roughness",
+                                                 "Strength", "Blend", "Normal", "Elevation")}
+            self.outputs = {k: _Sock() for k in ("Value", "Vector", "Result", "Fac", "Color", "Normal", "Position", "Generated",
+                                                  "View Z Depth", "Emission", "BSDF", "Shader", "Facing", "X", "Y", "Z")}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(
+                new=lambda a, b: self._links.append((a, b)),
+            )
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(new=_Mat),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        bw = importlib.import_module("build_world")
+
+        obj, mat = bw.build_shadow_hollow_wisp_cards(pal.get_sky(1), center_xy=(-0.90, 0.0), n_wisps=28, seed=8104)
+        assert obj.name == "Meadow_ShadowHollowWisps"
+        assert obj.pass_index == 2
+        assert obj.data.updated is True
+        assert len(obj.data.verts_data) == 28 * 5
+        assert len(obj.data.faces_data) == 28 * 2
+        assert mat.name == "Mat_ShadowHollow_DappledWisps"
+        assert len(mat.node_tree._nodes) >= 10
+        assert obj in linked
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
 
 
 

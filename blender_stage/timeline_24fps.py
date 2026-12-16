@@ -359,7 +359,8 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
             focal = 28.0
             R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
         else:
-            focal = 24.0
+            # Round 8: Gentle emotional focal breath (24.0 -> 25.2mm) as twilight dissolves into white-night wonder
+            focal = 24.0 + 1.2 * float(tm.smoothstep(0.18, 0.92, u))
             R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
 
     elif sid == "05-06a":

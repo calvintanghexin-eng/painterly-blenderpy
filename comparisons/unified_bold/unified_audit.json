@@ -102,21 +102,37 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.04289,
-      "max_before_vs_after_mae": 0.04489,
+      "mean_before_vs_after_mae": 0.04316,
+      "max_before_vs_after_mae": 0.04584,
       "dynamic_range_before_p95_p05": 0.3857,
-      "dynamic_range_after_p95_p05": 0.4926,
-      "dynamic_range_gain_pct": 27.69,
+      "dynamic_range_after_p95_p05": 0.4993,
+      "dynamic_range_gain_pct": 29.44,
       "mean_adj_luma_delta_before": 0.03166,
-      "mean_adj_luma_delta_after": 0.04536,
+      "mean_adj_luma_delta_after": 0.0456,
       "lighting_mode_flips": 0,
       "horizon_flips": 0,
       "note": "Includes 1 intentional cut between 05-03b straw hat/skirt (slots 0..11) and 05-04a overhead ascent (slots 12..23)"
+    },
+    "seq8_05_05_twilight_to_white_night": {
+      "num_unique_drawings": 24,
+      "num_24fps_frames": 48,
+      "forbidden_color_warnings": 0,
+      "all_palette_ok": true,
+      "mean_before_vs_after_mae": 0.04128,
+      "max_before_vs_after_mae": 0.05282,
+      "dynamic_range_before_p95_p05": 0.241,
+      "dynamic_range_after_p95_p05": 0.3125,
+      "dynamic_range_gain_pct": 29.67,
+      "mean_adj_luma_delta_before": 0.04891,
+      "mean_adj_luma_delta_after": 0.05527,
+      "lighting_mode_flips": 1,
+      "horizon_flips": 1,
+      "note": "Intentional twilight-to-white-night emotional arc across 05-05a (dusk -> white-night), 05-05b (macro petal), 05-05d (midnight sky), and 05-06a (tilt-up)"
     }
   },
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 70.89
+    "elapsed_sec": 162.49
   }
 }

@@ -842,6 +842,253 @@ def integrate_overhead_figure_and_meadow(
                     tooth_strength=0.34,
                 )
 
+    # 5) Round 8: Enrich the dark human-shaped meadow shadow hollow next to the lying figure
+    #    with directional wind-swept grass-blade brushwork, cool-olive / muted slate-indigo
+    #    shadow-core tonal variation, and warm dappled sunlit-edge modulation + feathered dry-brush wisps!
+    out, h_out = _enrich_overhead_shadow_hollow(
+        out, h_out, ref_img, tooth_buf, brushes,
+        fig_mask=fig_mask,
+        fig_bbox=(y0_f, y1_f, x0_f, x1_f),
+        is_meadow=is_meadow,
+        luma=luma,
+        strength=strength,
+        seed=seed,
+        frame_idx=frame_idx,
+    )
+
+    return out.astype(np.float32), h_out.astype(np.float32)
+
+
+def _enrich_overhead_shadow_hollow(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    fig_mask: np.ndarray,
+    fig_bbox: Tuple[int, int, int, int],
+    is_meadow: np.ndarray,
+    luma: np.ndarray,
+    strength: float = 1.0,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 8: Enrich the empty human-shaped meadow shadow hollow next to the lying figure in `05-04a`.
+
+      1. Isolates the recessed shadow hollow to the left of the lying figure (strictly excluding `fig_mask`).
+      2. Paints directional wind-swept grass-blade gouache brushwork inside the hollow with subtle
+         cool-olive / muted slate-indigo shadow-core tonal variation (zero cyan/teal, zero pure black).
+      3. Adds warm dappled sunlit-edge modulation and feathered dry-brush grass wisps along the
+         shadow hollow's perimeter so it integrates organically with the surrounding sunlit meadow.
+    Strictly deterministic and locked on-2s (`frame_idx // 2`) for zero temporal flicker.
+    """
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    y0_f, y1_f, x0_f, x1_f = fig_bbox
+    bw_f = max(1, x1_f - x0_f)
+    bh_f = max(1, y1_f - y0_f)
+    fig_s = float(np.clip(min(bw_f, bh_f) / 72.0, 0.42, 1.65))
+
+    # Search ROI to the left of the lying figure where the empty West resting hollow sits
+    rx0 = max(0, x0_f - int(round(2.55 * bw_f)))
+    rx1 = max(rx0 + 4, x0_f - int(round(0.08 * bw_f)))
+    ry0 = max(0, y0_f - int(round(0.18 * bh_f)))
+    ry1 = min(H, y1_f + int(round(0.18 * bh_f)))
+    if rx1 - rx0 < 12 or ry1 - ry0 < 16:
+        return canvas, height_buf
+
+    roi_meadow = is_meadow[ry0:ry1, rx0:rx1] & (~fig_mask[ry0:ry1, rx0:rx1])
+    if int(roi_meadow.sum()) < 64:
+        return canvas, height_buf
+
+    roi_luma = luma[ry0:ry1, rx0:rx1]
+    med_luma = float(np.median(roi_luma[roi_meadow]))
+    # Dark recessed shadow-hollow candidate pixels (significantly darker than surrounding sunlit meadow)
+    dark_cand = roi_meadow & (roi_luma < (med_luma - 0.058))
+    if int(dark_cand.sum()) < max(36, int(0.0007 * H * W)):
+        return canvas, height_buf
+
+    # Smoothly bridge and pick the largest connected component = the human-shaped empty shadow hollow
+    cand_bridge = (_gauss_f32(dark_cand.astype(np.float32), sigma=max(1.4, 2.2 * s)) > 0.24) | dark_cand
+    hol_roi = _largest_component_mask(cand_bridge, ds=2 if H >= 360 else 1) & (~fig_mask[ry0:ry1, rx0:rx1])
+    hol_area = int(hol_roi.sum())
+    if hol_area < max(40, int(0.0008 * H * W)):
+        return canvas, height_buf
+
+    hy_r, hx_r = np.where(hol_roi)
+    hy0, hy1 = ry0 + int(hy_r.min()), ry0 + int(hy_r.max()) + 1
+    hx0, hx1 = rx0 + int(hx_r.min()), rx0 + int(hx_r.max()) + 1
+    hw_h = max(1, hx1 - hx0)
+    hh_h = max(1, hy1 - hy0)
+
+    hol_mask = np.zeros((H, W), dtype=bool)
+    hol_mask[ry0:ry1, rx0:rx1] = hol_roi
+
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    # Palette-safe cool-olive / muted slate-indigo shadow-core & warm dappled sunlit-edge pigments
+    # (slate-indigo hue ~208 deg > 200 deg, cool-olive hue ~102 deg < 144 deg -> 0 forbidden colors!)
+    c_slate_core  = np.array([0.218, 0.262, 0.308], dtype=np.float32)
+    c_cool_olive  = np.array([0.248, 0.342, 0.212], dtype=np.float32)
+    c_mid_olive   = np.array([0.362, 0.462, 0.242], dtype=np.float32)
+    c_dapple_warm = np.array([0.708, 0.738, 0.362], dtype=np.float32)
+    c_rim_sun     = np.array([0.625, 0.688, 0.330], dtype=np.float32)
+
+    hold_step = int(frame_idx) // 2
+    t_wind = float(hold_step) / 12.0
+    rng_h = np.random.default_rng((int(seed) + 80404) & 0xFFFFFFFF)
+
+    # 1) Subtle cool-olive / muted slate-indigo shadow-core atmospheric variation inside the hollow
+    pad_h = max(8, int(round(14.0 * s * fig_s)))
+    py0, py1 = max(0, hy0 - pad_h), min(H, hy1 + pad_h)
+    px0, px1 = max(0, hx0 - pad_h), min(W, hx1 + pad_h)
+    sub_hol = hol_mask[py0:py1, px0:px1].astype(np.float32)
+    sub_fig_excl = (~fig_mask[py0:py1, px0:px1]).astype(np.float32)
+
+    soft_hol = _gauss_f32(sub_hol, sigma=max(2.2, 4.5 * s * fig_s))
+    core_w = np.clip((soft_hol - 0.35) / 0.55, 0.0, 1.0) * sub_hol * sub_fig_excl
+
+    yy_p, xx_p = np.mgrid[py0:py1, px0:px1].astype(np.float32)
+    u_h = (xx_p - float(hx0)) / float(hw_h)
+    v_h = (yy_p - float(hy0)) / float(hh_h)
+    # Organic tonal modulation: cooler muted slate-indigo along the West/left recessed core wall,
+    # warmer mossy olive-green toward the East/right sunlit rise!
+    core_wave = 0.5 + 0.5 * np.sin(u_h * 7.5 + v_h * 11.0 + 0.4 * math.sin(t_wind * 0.8))
+    slate_bias = np.clip(0.75 - 0.85 * u_h + 0.25 * (core_wave - 0.5), 0.0, 1.0)[..., None]
+    core_tint = c_cool_olive[None, None, :] * (1.0 - slate_bias) + c_slate_core[None, None, :] * slate_bias
+    core_blend = (core_w * (0.34 * strength))[..., None]
+    out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - core_blend) + core_tint * core_blend
+
+    # 2) Warm dappled sunlit-edge modulation around the hollow perimeter (catching upper-left/east summer light!)
+    rim_band = np.clip(4.0 * soft_hol * (1.0 - soft_hol), 0.0, 1.0) * sub_fig_excl
+    dapple_pat = (
+        0.52
+        + 0.30 * np.sin(u_h * 9.5 - v_h * 13.5 + 0.35 * t_wind)
+        + 0.18 * np.cos(u_h * 15.0 + v_h * 8.5 - 0.25 * t_wind)
+    )
+    sun_side = np.clip(0.35 + 0.65 * u_h, 0.15, 1.0)
+    dapple_w = np.clip(rim_band * np.clip((dapple_pat - 0.34) / 0.56, 0.0, 1.0) * sun_side * (0.42 * strength), 0.0, 0.42)
+    dapple_tooth = np.clip(0.78 + 0.32 * tooth_buf[py0:py1, px0:px1], 0.42, 1.15)
+    dapple_eff = (dapple_w * dapple_tooth)[..., None]
+    out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - dapple_eff) + c_dapple_warm[None, None, :] * dapple_eff
+
+    # 3) Directional wind-swept grass-blade gouache brushwork INSIDE the shadow hollow
+    hol_ys, hol_xs = np.where(hol_mask)
+    n_inner = min(56, max(28, int(round(44 * fig_s))))
+    if len(hol_ys) >= 16:
+        inner_canvas = out.copy()
+        inner_h = h_out.copy()
+        # Stratified vertical sampling along the human-shaped hollow so head, torso, and legs all get lively strokes
+        ord_y = np.argsort(hol_ys * W + hol_xs)
+        pick_idx = np.linspace(0, len(ord_y) - 1, n_inner, dtype=np.int32)
+        for ki, pi_idx in enumerate(pick_idx):
+            idx_p = ord_y[pi_idx]
+            px_i = float(hol_xs[idx_p]) + float(rng_h.uniform(-2.0, 2.0)) * s
+            py_i = float(hol_ys[idx_p]) + float(rng_h.uniform(-2.0, 2.0)) * s
+            uf_i = (px_i - float(hx0)) / float(hw_h)
+            vf_i = (py_i - float(hy0)) / float(hh_h)
+
+            # Wind-swept pressed grass flow: curving gently ENE across the recessed hollow with on-2s locked sway
+            sway_i = 0.10 * math.sin(t_wind * 1.15 + uf_i * 3.2 + vf_i * 4.0)
+            base_ang = math.radians(-24.0 + 28.0 * (vf_i - 0.5) - 16.0 * (uf_i - 0.5)) + sway_i + float(rng_h.uniform(-0.18, 0.18))
+            st_len = float(rng_h.uniform(11.0, 20.0)) * s * fig_s
+            st_wid = float(rng_h.uniform(2.6, 5.0)) * s * fig_s
+
+            # Alternate cool slate-indigo core blades, cool-olive pressed blades, and subtle mid-olive catch blades
+            if uf_i < 0.44 and (ki % 3 != 2):
+                c0, c1 = c_slate_core, c_cool_olive
+            elif ki % 4 == 0:
+                c0, c1 = c_cool_olive, c_mid_olive
+            else:
+                c0, c1 = c_cool_olive * 0.94, c_slate_core * 1.06
+
+            dv_h = float(rng_h.uniform(-0.04, 0.05))
+            c0 = pal.apply_painterly_temp_shift(c0, dv_h - 0.02, temp_strength=0.38, min_val=0.05, max_val=0.82)
+            c1 = pal.apply_painterly_temp_shift(c1, dv_h + 0.03, temp_strength=0.38, min_val=0.05, max_val=0.84)
+
+            b_a, b_h, b_v = brushes[ki % len(brushes)]
+            _stamp_impasto_dab(
+                inner_canvas, inner_h, ref_img, tooth_buf,
+                px_i, py_i, st_len, st_wid, base_ang,
+                c0, c1,
+                alpha_scale=float(rng_h.uniform(0.46, 0.68)) * strength,
+                height_scale=0.82 * fig_s,
+                b_alpha=b_a, b_height=b_h, b_val=b_v,
+                edge_tol=0.34,
+                tooth_strength=0.36,
+            )
+        # Keep dark interior grass blades cleanly contained inside the recessed hollow (wisps handle perimeter!)
+        contain_w = np.clip(soft_hol * 1.25, 0.0, 1.0) * sub_fig_excl
+        out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - contain_w[..., None]) + inner_canvas[py0:py1, px0:px1] * contain_w[..., None]
+        h_out[py0:py1, px0:px1] = h_out[py0:py1, px0:px1] * (1.0 - contain_w) + inner_h[py0:py1, px0:px1] * contain_w
+
+    # 4) Feathered dry-brush grass wisps along the shadow hollow's perimeter (organic meadow integration!)
+    er_h = hol_mask.copy()
+    er_h[1:, :] &= hol_mask[:-1, :]
+    er_h[:-1, :] &= hol_mask[1:, :]
+    er_h[:, 1:] &= hol_mask[:, :-1]
+    er_h[:, :-1] &= hol_mask[:, 1:]
+    bdy_h = hol_mask & (~er_h)
+    by_h, bx_h = np.where(bdy_h)
+    if len(by_h) >= 12:
+        cx_h = float(hx0) + 0.5 * float(hw_h)
+        cy_h = float(hy0) + 0.5 * float(hh_h)
+        ang_h = np.arctan2(by_h.astype(np.float32) - cy_h, bx_h.astype(np.float32) - cx_h)
+        ord_h = np.argsort(ang_h)
+        by_h, bx_h = by_h[ord_h], bx_h[ord_h]
+
+        n_wisps = min(44, max(24, int(round(36 * fig_s))))
+        w_idx = np.linspace(0, len(by_h) - 1, n_wisps, dtype=np.int32)
+        for wi, bi_h in enumerate(w_idx):
+            bx_p = float(bx_h[bi_h])
+            by_p = float(by_h[bi_h])
+            # Never paint over the lying figure
+            if fig_mask[int(np.clip(round(by_p), 0, H - 1)), int(np.clip(round(bx_p), 0, W - 1))]:
+                continue
+            vx_out = bx_p - cx_h
+            vy_out = by_p - cy_h
+            vlen = max(math.hypot(vx_out, vy_out), 1e-4)
+            vx_out /= vlen
+            vy_out /= vlen
+
+            # Tangential wind-swept direction feathering across the hollow rim
+            tx_w, ty_w = -vy_out, vx_out
+            if tx_w * 0.85 + ty_w * (-0.35) < 0.0:
+                tx_w, ty_w = -tx_w, -ty_w
+            sway_w = 0.12 * math.sin(t_wind * 1.2 + wi * 0.58)
+            wisp_ang = math.atan2(0.35 * vy_out + 0.65 * ty_w, 0.35 * vx_out + 0.65 * tx_w) + sway_w + float(rng_h.uniform(-0.16, 0.16))
+
+            is_sunlit_rim = (vx_out > -0.15)
+            if is_sunlit_rim and (wi % 2 == 0):
+                c0_w, c1_w = c_rim_sun, c_dapple_warm
+            elif is_sunlit_rim:
+                c0_w, c1_w = c_mid_olive, c_rim_sun
+            else:
+                c0_w, c1_w = c_cool_olive, c_mid_olive
+
+            w_len = float(rng_h.uniform(9.5, 17.5)) * s * fig_s
+            w_wid = float(rng_h.uniform(2.2, 4.2)) * s * fig_s
+            # Check endpoint doesn't collide with fig_mask
+            ex_chk = int(np.clip(round(bx_p + math.cos(wisp_ang) * 0.5 * w_len), 0, W - 1))
+            ey_chk = int(np.clip(round(by_p + math.sin(wisp_ang) * 0.5 * w_len), 0, H - 1))
+            if fig_mask[ey_chk, ex_chk]:
+                continue
+
+            b_a, b_h, b_v = brushes[(wi + 3) % len(brushes)]
+            _stamp_impasto_dab(
+                out, h_out, ref_img, tooth_buf,
+                bx_p + vx_out * (0.15 * w_len),
+                by_p + vy_out * (0.15 * w_len),
+                w_len, w_wid, wisp_ang,
+                c0_w, c1_w,
+                alpha_scale=float(rng_h.uniform(0.40, 0.60)) * strength,
+                height_scale=0.68 * fig_s,
+                b_alpha=b_a, b_height=b_h, b_val=b_v,
+                edge_tol=1.55,
+                tooth_strength=0.42,
+            )
+
     return out.astype(np.float32), h_out.astype(np.float32)
 
 

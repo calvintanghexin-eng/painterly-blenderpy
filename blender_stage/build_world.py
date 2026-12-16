@@ -1337,6 +1337,70 @@ def generate_world_anchors():
     return out_path
 
 
+def build_shadow_hollow_wisp_cards(sky, center_xy=(-0.90, 0.0), n_wisps=36, seed=8104):
+    """Round 8: Build 3D feathered grass-wisp cards & dappled-edge painterly shader around/inside
+    the empty West shadow hollow (`(-0.90, 0.0)`), mirroring `impasto_engine._enrich_overhead_shadow_hollow`.
+    Uses `tm.compute_shadow_hollow_modulation` for wind-swept blade lean and cool-slate/warm-dapple shading.
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    n_w = max(12, int(n_wisps))
+
+    # Sample both interior shadow-core blades (first half) and perimeter feathered wisps (second half)
+    angs = np.linspace(0.0, 2.0 * math.pi, n_w, endpoint=False) + rng.uniform(-0.12, 0.12, n_w)
+    r_norm = np.where(np.arange(n_w) < (n_w // 2), rng.uniform(0.18, 0.78, n_w), rng.uniform(0.88, 1.16, n_w))
+    xs = cx + r_norm * 0.38 * np.cos(angs)
+    ys = cy + r_norm * 0.92 * np.sin(angs)
+    mod = tm.compute_shadow_hollow_modulation(xs, ys, hollow_center=center_xy, frame_idx=100, sky_id=1)
+
+    verts = []
+    faces = []
+    for i in range(n_w):
+        bx, by = float(xs[i]), float(ys[i])
+        bz = float(tm.terrain_height(bx, by)) + 0.012
+        ang_b = float(mod["blade_angle_rad"][i])
+        L_b = float(rng.uniform(0.14, 0.26))
+        h_b = float(rng.uniform(0.07, 0.16))
+        w_b = float(rng.uniform(0.022, 0.044))
+        dx = math.cos(ang_b) * L_b
+        dy = math.sin(ang_b) * L_b
+        nx = -math.sin(ang_b) * (0.5 * w_b)
+        ny = math.cos(ang_b) * (0.5 * w_b)
+
+        b_idx = len(verts)
+        verts.append((bx - nx, by - ny, bz))
+        verts.append((bx + nx, by + ny, bz))
+        verts.append((bx + 0.55 * dx + 0.65 * nx, by + 0.55 * dy + 0.65 * ny, bz + 0.62 * h_b))
+        verts.append((bx + 0.55 * dx - 0.65 * nx, by + 0.55 * dy - 0.65 * ny, bz + 0.62 * h_b))
+        verts.append((bx + dx, by + dy, bz + h_b))
+        faces.append((b_idx, b_idx + 1, b_idx + 2, b_idx + 3))
+        faces.append((b_idx + 3, b_idx + 2, b_idx + 4))
+
+    mesh = bpy.data.meshes.new("Meadow_ShadowHollowWisps_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Meadow_ShadowHollowWisps", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.pass_index = 2
+
+    # Painterly 3-tier cool-slate shadow-core -> cool-olive -> warm dappled sunlit-edge material
+    mat = make_3tier_material(
+        "Mat_ShadowHollow_DappledWisps",
+        mod["warm_dapple_tint"],
+        pal.GRASS_MID * 0.84 + pal.GRASS_DARK * 0.16,
+        mod["cool_slate_tint"],
+        sky["horizon"],
+        sky["sun_dir"],
+        fog_start=45.0, fog_far=2000.0, max_fog=0.88,
+        enable_cloud_shadows=False,
+        t_mid=0.48, t_bright=0.64,
+        normal_perturb_strength=0.18, normal_noise_scale=3.2,
+        warm_sun_tint=0.16, cool_shadow_tint=0.20, shadow_mode="indigo",
+    )
+    mesh.materials.append(mat)
+    return obj, mat
+
+
 def main():
     t0 = time.time()
     clear_scene()
@@ -1379,6 +1443,7 @@ def main():
     # Sculpted 3D painterly props (straw hat, pleated linen skirt, foreground grass tufts)
     props = build_sculpted_meadow_props(sky1)
     props["Meadow_ForegroundTufts"].data.materials.append(mat_terrain)
+    build_shadow_hollow_wisp_cards(sky1)
 
     # Restore online-sourced CC0 grey-blockout characters (user instruction 2026-11-26: '临时恢复人物灰模，但是不要自己建，建议网上找')
     from blockout_characters import build_all_blockout_characters

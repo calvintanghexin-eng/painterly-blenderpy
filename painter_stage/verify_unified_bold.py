@@ -722,6 +722,7 @@ def main():
     ap.add_argument("--only-round5", action="store_true", help="Regenerate Seq 4 + Seq 5 (organic curved hairline) + Seq 6 (velocity-coupled impasto) and merge into unified_audit.json")
     ap.add_argument("--only-round6", action="store_true", help="Regenerate Seq 5 (clean rooted bangs) + Seq 7 (05-03b & 05-04a overhead/pull-back) and merge into unified_audit.json")
     ap.add_argument("--only-round7", action="store_true", help="Regenerate Seq 4 + Seq 6 + Seq 7 (Round 7 overhead figure/meadow integration & gouache highlight roll-off) and merge into unified_audit.json")
+    ap.add_argument("--only-round8", action="store_true", help="Regenerate Seq 7 (05-04a shadow hollow brushwork) + Seq 8 (05-05 -> 05-06 twilight-to-white-night) and merge into unified_audit.json")
     ap.add_argument("--only-seq7", action="store_true", help="Regenerate only Seq 7 (05-03b & 05-04a) and merge into unified_audit.json")
     ap.add_argument("--only-seq5", action="store_true", help="Regenerate only Seq 5 (05-03a) and merge into unified_audit.json")
     args = ap.parse_args()
@@ -731,14 +732,14 @@ def main():
     W, H = args.width, args.height
 
     audit_path = os.path.join(OUT_DIR, "unified_audit.json")
-    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
+    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
         with open(audit_path, "r", encoding="utf-8") as f:
             audit_all = json.load(f)
     else:
         audit_all = {"resolution": [W, H], "sequences": {}}
 
     with tempfile.TemporaryDirectory(prefix="main_baseline_frames_") as tmp_before:
-        if not (args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_seq7 or args.only_seq5):
+        if not (args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_seq7 or args.only_seq5):
             print(f"[1/4] Rendering TRUE main baseline frames ({W}x{H}) from {args.main_dir}...", flush=True)
             _render_main_baseline_frames(args.main_dir, tmp_before, W, H, args.workers, only_seq3=args.only_seq3)
 
@@ -815,7 +816,7 @@ def main():
 
         # Seq 4: Real footage TRUE Thick-Paint Impasto Brushwork Showcase (multi-scale depth + cumulative optical-flow advection!)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
-        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[4/5] Rendering Seq 4: Real Footage Thick-Paint Impasto (Multi-Scale Depth + Optical-Flow Advection)...", flush=True)
             idx_day = list(range(140, 164, 2))
             idx_night = list(range(560, 584, 2))
@@ -876,7 +877,7 @@ def main():
             print(f"  -> {stem4}: MAE={m4['mean_before_vs_after_mae']} DR={m4['dynamic_range_before_p95_p05']}->{m4['dynamic_range_after_p95_p05']} (+{m4['dynamic_range_gain_pct']}%) warnings={m4['forbidden_color_warnings']}", flush=True)
 
         # Seq 5: Shot 05-03a Chorus Meadow + Amy + Hero Petal (Round 3 Chorus Expansion, 24f @ 24fps on-3s!)
-        if (not args.only_seq3) and (not args.only_round7) and (not args.only_seq7):
+        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_seq7):
             print("[5/5] Rendering Seq 5: Shot 05-03a Chorus Meadow Impasto & Multi-Harmonic Breeze...", flush=True)
             _render_seq5_05_03a_main_baseline(args.main_dir, tmp_before, W, H)
             brush_lib = _get_worker_brushes()
@@ -921,7 +922,7 @@ def main():
             print(f"  -> {stem5}: MAE={m5['mean_before_vs_after_mae']} DR={m5['dynamic_range_before_p95_p05']}->{m5['dynamic_range_after_p95_p05']} (+{m5['dynamic_range_gain_pct']}%) warnings={m5['forbidden_color_warnings']}", flush=True)
 
         # Seq 6: Shot 05-04b Backlit Hand + Shot 05-06a..e White-Night Finale Impasto Showcase (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[6/6] Rendering Seq 6: Shot 05-04b Backlit Hand & 05-06 White-Night Finale Impasto...", flush=True)
             idx_4b = list(range(284, 308, 2))                  # 12 unique on-2s drawings from 05-04b (backlit hand + cuff + meadow framing)
             idx_6f = list(range(600, 616, 2)) + [648, 650, 668, 672]  # 12 unique on-2s drawings from 05-06a, 05-06b macro, 05-06e freeze
@@ -1053,12 +1054,98 @@ def main():
             _save_filmstrip(pairs7, label7, os.path.join(OUT_DIR, f"{stem7}_filmstrip.png"))
             _save_macro200_sheet(
                 pairs7, label7, os.path.join(OUT_DIR, f"{stem7}_macro200.png"),
-                crop_centers=[(0.52, 0.56), (0.28, 0.72), (0.50, 0.52), (0.50, 0.50)],
+                crop_centers=[(0.52, 0.56), (0.28, 0.72), (0.45, 0.54), (0.48, 0.52)],
             )
             m7 = _compute_seq_metrics(b7_list, a7_list, aud7_list, pi7_list)
             m7["note"] = "Includes 1 intentional cut between 05-03b straw hat/skirt (slots 0..11) and 05-04a overhead ascent (slots 12..23)"
             audit_all["sequences"][stem7] = m7
             print(f"  -> {stem7}: MAE={m7['mean_before_vs_after_mae']} DR={m7['dynamic_range_before_p95_p05']}->{m7['dynamic_range_after_p95_p05']} (+{m7['dynamic_range_gain_pct']}%) warnings={m7['forbidden_color_warnings']}", flush=True)
+
+        # Seq 8: Round 8 Twilight-to-White-Night Emotional Transition Showcase (05-05a/b/d -> 05-06a, 48f @ 24fps on-2s!)
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+            import compositor as comp_mod
+            print("[8/8] Rendering Seq 8: 05-05 -> 05-06 Twilight-to-White-Night Emotional Transition...", flush=True)
+            idx_5a_twi = [398, 402, 406, 410, 414, 418, 422, 428]   # 8 slots: warm amber dusk twilight -> blue hour
+            idx_5a_wn  = [468, 476, 484, 494, 504, 514]             # 6 slots: white-night arrival & emerging cobalt ink drops/petals
+            idx_5b     = [516, 518]                                 # 2 slots: 05-05b macro floating white petal
+            idx_5d     = [526, 530]                                 # 2 slots: 05-05d wide-open midnight sky tail
+            idx_6a     = [532, 538, 544, 550, 556, 562]             # 6 slots: 05-06a white-night horizon tilt-up
+            all_idx8 = idx_5a_twi + idx_5a_wn + idx_5b + idx_5d + idx_6a
+            raw_frames8 = _extract_video_frames(real_mp4, all_idx8)
+
+            H8, W8 = raw_frames8[0].shape[:2]
+            cum_u8 = np.zeros((H8, W8), dtype=np.float32)
+            cum_v8 = np.zeros((H8, W8), dtype=np.float32)
+            flow_list8 = [(cum_u8.copy(), cum_v8.copy())]
+            for idx in range(1, len(raw_frames8)):
+                prev_f = raw_frames8[idx - 1].astype(np.float32) / 255.0
+                curr_f = raw_frames8[idx].astype(np.float32) / 255.0
+                du, dv, is_cut = imp_eng.estimate_coarse_optical_flow(prev_f, curr_f, max_disp_px=14.0)
+                if is_cut:
+                    cum_u8[:] = 0.0
+                    cum_v8[:] = 0.0
+                else:
+                    cum_u8 = cum_u8 * 0.88 + du
+                    cum_v8 = cum_v8 * 0.88 + dv
+                flow_list8.append((cum_u8.copy(), cum_v8.copy()))
+
+            base_twi8 = ppost.get_preset("twilight_to_white_night")
+            jobs8 = []
+            shot_tags8 = []
+            for idx, (f24_8, fb) in enumerate(zip(all_idx8, raw_frames8)):
+                if f24_8 < 516:
+                    stag = "05-05a"
+                    s_info8 = {"shot_id": "05-05a", "shot": "F5", "local_f24": f24_8 - 354, "shot_len_24": 162}
+                    is_cut8 = (idx == 0)
+                elif f24_8 < 520:
+                    stag = "05-05b"
+                    s_info8 = {"shot_id": "05-05b", "shot": "F5", "local_f24": f24_8 - 516, "shot_len_24": 4}
+                    is_cut8 = (f24_8 == 516)
+                elif f24_8 < 532:
+                    stag = "05-05d"
+                    s_info8 = {"shot_id": "05-05d", "shot": "F5", "local_f24": f24_8 - 526, "shot_len_24": 6}
+                    is_cut8 = (f24_8 == 526)
+                else:
+                    stag = "05-06a"
+                    s_info8 = {"shot_id": "05-06a", "shot": "F6", "local_f24": f24_8 - 532, "shot_len_24": 116}
+                    is_cut8 = (f24_8 == 532)
+                shot_tags8.append(stag)
+                cfg8 = comp_mod.compute_cut_aware_post_cfg(base_twi8, s_info8, is_cut_start=is_cut8)
+                cfg8_dict = {**cfg8.to_dict(), "paper_hold_cadence": 2}
+                jobs8.append((idx, fb, cfg8_dict, flow_list8[idx]))
+
+            with ProcessPoolExecutor(max_workers=args.workers) as ex8:
+                res8 = sorted(ex8.map(_seq4_impasto_worker, jobs8), key=lambda x: x[0])
+
+            sbs8_12, sbs8_24, pairs8 = [], [], []
+            b8_list, a8_list, aud8_list, pi8_list = [], [], [], []
+            label8 = "Seq 8: 05-05 -> 05-06 Twilight-to-White-Night Emotional Transition"
+            total8_24 = len(raw_frames8) * 2
+            for idx, fa, pinfo in res8:
+                fb = raw_frames8[idx]
+                shot_tag = shot_tags8[idx]
+                b8_list.append(fb)
+                a8_list.append(fa)
+                aud8_list.append(pinfo["palette_audit"])
+                pi8_list.append(pinfo)
+                pairs8.append((shot_tag, fb, fa))
+                f_even = _compose_sbs_frame(fb, fa, label8, shot_tag, idx * 2 + 1, total8_24, idx + 1)
+                f_odd = _compose_sbs_frame(fb, fa, label8, shot_tag, idx * 2 + 2, total8_24, idx + 1)
+                sbs8_12.append(f_even)
+                sbs8_24.extend([f_even, f_odd])
+
+            stem8 = "seq8_05_05_twilight_to_white_night"
+            _encode_mp4_24fps(sbs8_24, os.path.join(OUT_DIR, f"{stem8}.mp4"))
+            _encode_webp_and_gif(sbs8_12, os.path.join(OUT_DIR, f"{stem8}.webp"), os.path.join(OUT_DIR, f"{stem8}.gif"), target_w=960)
+            _save_filmstrip(pairs8, label8, os.path.join(OUT_DIR, f"{stem8}_filmstrip.png"))
+            _save_macro200_sheet(
+                pairs8, label8, os.path.join(OUT_DIR, f"{stem8}_macro200.png"),
+                crop_centers=[(0.62, 0.42), (0.50, 0.56), (0.50, 0.56), (0.50, 0.62)],
+            )
+            m8 = _compute_seq_metrics(b8_list, a8_list, aud8_list, pi8_list)
+            m8["note"] = "Intentional twilight-to-white-night emotional arc across 05-05a (dusk -> white-night), 05-05b (macro petal), 05-05d (midnight sky), and 05-06a (tilt-up)"
+            audit_all["sequences"][stem8] = m8
+            print(f"  -> {stem8}: MAE={m8['mean_before_vs_after_mae']} DR={m8['dynamic_range_before_p95_p05']}->{m8['dynamic_range_after_p95_p05']} (+{m8['dynamic_range_gain_pct']}%) warnings={m8['forbidden_color_warnings']}", flush=True)
 
     total_warnings = sum(v["forbidden_color_warnings"] for v in audit_all["sequences"].values())
     audit_all["summary"] = {
