@@ -1025,7 +1025,7 @@ def render_hard_cut_momentum_strip(
         (
             "Cut 2: 05-02 -> 05-03a",
             "seq2_05_02_rolling_sky_before_after_24fps.mp4", [36, 38],
-            "seq5_05_03a_meadow_chorus_before_after_24fps.mp4", [0, 3],
+            "seq5_05_03a_meadow_chorus_before_after_24fps.mp4", [0, 2],
         ),
         (
             "Cut 3: 05-04a -> 05-04b",
@@ -1129,6 +1129,130 @@ def render_hard_cut_momentum_strip(
     }
 
 
+def compute_temporal_stability_audit(
+    out_dir: str = OUT_DIR,
+    hard_cut_strip_info: dict = None,
+) -> dict:
+    """Round 7: Automated Temporal Stability & Zero-Boiling Audit recorded in `unified_audit.json`.
+
+    Audits three invariants:
+      1. Per-cut kinetic handoff metrics (`lead_energy`, `cut_energy`, `arrival_energy`) across all 4 pure hard cuts.
+      2. High-frequency flicker / zero-boiling check across held/slow frames (on-2s paper-lock bit-exactness +
+         MP4 held-pair consistency across rendered sequences).
+      3. Exact `05-06e` stillness check (`max_abs_diff == 0.0` across final held frames).
+    """
+    if hard_cut_strip_info is None:
+        hard_cut_strip_info = render_hard_cut_momentum_strip(out_dir=out_dir)
+
+    # 1. Per-cut kinetic handoff metrics across all 4 pure hard cuts
+    per_cut_handoffs = []
+    for c in hard_cut_strip_info.get("cuts", []):
+        lead_e = float(c["motion_energy_lead_in"])
+        cut_e = float(c["motion_energy_hard_cut"])
+        arr_e = float(c["motion_energy_arrival"])
+        per_cut_handoffs.append({
+            "cut": c["cut"],
+            "lead_energy": round(lead_e, 4),
+            "cut_energy": round(cut_e, 4),
+            "arrival_energy": round(arr_e, 4),
+            "kinetic_arrival_active": bool(arr_e > 0.015),
+        })
+    all_4_cuts_kinetic_arrival_ok = bool(
+        len(per_cut_handoffs) == 4 and all(item["kinetic_arrival_active"] for item in per_cut_handoffs)
+    )
+
+    # 2. High-frequency flicker / zero-boiling audit on on-2s paper-lock & held/slow frames
+    #    2a) Direct deterministic on-2s paper-lock check (apply_painterly_post at f=0 vs f=1, cadence=2)
+    h_chk, w_chk = 180, 320
+    rng_chk = np.random.default_rng(70707)
+    base_day_chk = np.clip(
+        np.full((h_chk, w_chk, 3), np.array([0.52, 0.64, 0.34], dtype=np.float32), dtype=np.float32)
+        + rng_chk.normal(0.0, 0.015, (h_chk, w_chk, 3)).astype(np.float32),
+        0.10, 0.88,
+    )
+    cfg_lock = ppost.get_preset("impasto_daylight")
+    cfg_lock_2s = ppost.PainterlyPostParams(**{**cfg_lock.to_dict(), "paper_hold_cadence": 2})
+    post_f0, _ = ppost.apply_painterly_post(base_day_chk, cfg_lock_2s, frame_idx=0)
+    post_f1, _ = ppost.apply_painterly_post(base_day_chk, cfg_lock_2s, frame_idx=1)
+    on2s_paper_lock_max_abs_diff = float(np.max(np.abs(post_f1 - post_f0)))
+
+    #    2b) Direct deterministic 05-03a hold-pair lock check (arrival on-2s 132==133, calm 8fps 138==139)
+    brushes_chk = _get_worker_brushes()
+    sky1_chk = pal.get_sky(1)
+    b3a_rgb, b3a_obj, b3a_dep = _make_synthetic_05_03a_buffers(w_chk, h_chk)
+    params_chk = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params_chk, paper_state=0):
+        c132 = s03a.render_05_03a_canvas(w_chk, h_chk, b3a_rgb, b3a_obj, b3a_dep, sky1_chk, brushes_chk, 132, se.draw_curved_stroke, se.draw_stamp)
+        c133 = s03a.render_05_03a_canvas(w_chk, h_chk, b3a_rgb, b3a_obj, b3a_dep, sky1_chk, brushes_chk, 133, se.draw_curved_stroke, se.draw_stamp)
+        c138 = s03a.render_05_03a_canvas(w_chk, h_chk, b3a_rgb, b3a_obj, b3a_dep, sky1_chk, brushes_chk, 138, se.draw_curved_stroke, se.draw_stamp)
+        c139 = s03a.render_05_03a_canvas(w_chk, h_chk, b3a_rgb, b3a_obj, b3a_dep, sky1_chk, brushes_chk, 139, se.draw_curved_stroke, se.draw_stamp)
+    s03a_hold_max_abs_diff = float(max(np.max(np.abs(c133 - c132)), np.max(np.abs(c139 - c138))))
+
+    #    2c) Decoded MP4 held-pair high-frequency boiling check across rendered on-2s/on-3s sequences
+    mp4_hold_checks = [
+        ("seq1_05_01ab_opening_skim_before_after_24fps.mp4", [(0, 1), (20, 21), (62, 63)]),
+        ("seq2_05_02_rolling_sky_before_after_24fps.mp4", [(0, 1), (20, 21), (42, 43)]),
+        ("seq5_05_03a_meadow_chorus_before_after_24fps.mp4", [(0, 1), (2, 3), (6, 7), (12, 13)]),
+        ("seq6_05_04b_and_05_06_finale_before_after_24fps.mp4", [(0, 1), (24, 25), (46, 47)]),
+        ("seq7_05_03b_and_05_04a_overhead_pullback_before_after_24fps.mp4", [(0, 1), (24, 25), (46, 47)]),
+        ("seq8_05_05_twilight_to_white_night.mp4", [(0, 1), (28, 29), (46, 47)]),
+    ]
+    mp4_hold_diffs = []
+    for mp4_name, pair_list in mp4_hold_checks:
+        mp4_path = os.path.join(out_dir, mp4_name)
+        if not os.path.exists(mp4_path):
+            continue
+        uniq_idx = sorted(set(i for p in pair_list for i in p))
+        ext = _extract_sbs_panels_from_mp4(mp4_path, uniq_idx)
+        by_idx = {idx_v: ext[k][1].astype(np.float32) / 255.0 for k, idx_v in enumerate(uniq_idx)}
+        for i0, i1 in pair_list:
+            if i0 in by_idx and i1 in by_idx:
+                mp4_hold_diffs.append(float(np.abs(by_idx[i1] - by_idx[i0]).mean()))
+
+    mp4_mean_hold_diff = round(float(np.mean(mp4_hold_diffs)) if mp4_hold_diffs else 0.0, 5)
+    mp4_max_hold_diff = round(float(np.max(mp4_hold_diffs)) if mp4_hold_diffs else 0.0, 5)
+    zero_boiling_ok = bool(
+        on2s_paper_lock_max_abs_diff == 0.0
+        and s03a_hold_max_abs_diff == 0.0
+        and mp4_max_hold_diff < 0.025
+    )
+
+    # 3. Exact 05-06e stillness check (max_abs_diff == 0.0 on final held frames)
+    import compositor as comp_mod
+    base_night_chk = np.full((h_chk, w_chk, 3), np.array([0.11, 0.18, 0.38], dtype=np.float32), dtype=np.float32)
+    cfg_wn_base = ppost.get_preset("impasto_white_night")
+    cfg_6e = comp_mod.compute_cut_aware_post_cfg(cfg_wn_base, {"shot_id": "05-06e", "shot": "F6"}, is_cut_start=False)
+    cfg_6e_locked = ppost.PainterlyPostParams(**{**cfg_6e.to_dict(), "paper_hold_cadence": 0})
+    f6e_frames = [
+        ppost.apply_painterly_post(base_night_chk, cfg_6e_locked, frame_idx=f_hold)[0]
+        for f_hold in (664, 668, 672, 707)
+    ]
+    max_abs_diff_05_06e = float(max(np.max(np.abs(fr - f6e_frames[0])) for fr in f6e_frames[1:]))
+    exact_05_06e_stillness_ok = bool(max_abs_diff_05_06e == 0.0)
+
+    all_checks_ok = bool(
+        all_4_cuts_kinetic_arrival_ok and zero_boiling_ok and exact_05_06e_stillness_ok
+    )
+    return {
+        "per_cut_kinetic_handoffs": per_cut_handoffs,
+        "all_4_cuts_kinetic_arrival_ok": all_4_cuts_kinetic_arrival_ok,
+        "zero_boiling_on2s_audit": {
+            "on2s_paper_lock_max_abs_diff": on2s_paper_lock_max_abs_diff,
+            "shot_05_03a_hold_max_abs_diff": s03a_hold_max_abs_diff,
+            "mp4_held_pairs_checked": len(mp4_hold_diffs),
+            "mp4_mean_hold_pair_diff": mp4_mean_hold_diff,
+            "mp4_max_hold_pair_diff": mp4_max_hold_diff,
+            "zero_boiling_ok": zero_boiling_ok,
+        },
+        "shot_05_06e_stillness": {
+            "frames_checked": [664, 668, 672, 707],
+            "max_abs_diff": max_abs_diff_05_06e,
+            "exact_stillness_ok": exact_05_06e_stillness_ok,
+        },
+        "all_checks_ok": all_checks_ok,
+    }
+
+
 def render_seq9_sakuga_showcase(out_dir: str = OUT_DIR, panel_w: int = 640, panel_h: int = 360) -> dict:
     """Seq 9: Dedicated 24fps Pure Hard-Cut Kinetic Sakuga & Camera Tension Showcase.
 
@@ -1147,7 +1271,7 @@ def render_seq9_sakuga_showcase(out_dir: str = OUT_DIR, panel_w: int = 640, pane
         (
             "05-02 -> 05-03a (Hard Cut: Rolling Sky -> Meadow Breeze)",
             "seq2_05_02_rolling_sky_before_after_24fps.mp4", [28, 30, 32, 34, 36, 38],
-            "seq5_05_03a_meadow_chorus_before_after_24fps.mp4", [0, 3, 6, 9, 12, 15],
+            "seq5_05_03a_meadow_chorus_before_after_24fps.mp4", [0, 2, 4, 6, 9, 12],
             "lead_in", 0,
         ),
         (
@@ -1264,6 +1388,7 @@ def main():
     ap.add_argument("--only-sakuga-r4", action="store_true", help="Regenerate Seq 9 (pure hard-cut kinetic sakuga showcase) & 112f pure hard-cut Master Showcase Reel")
     ap.add_argument("--only-sakuga-r5", action="store_true", help="Regenerate Seq 1, Seq 2, Seq 5, Seq 6, Seq 7, Seq 8, Seq 9 & 112f pure hard-cut Master Showcase Reel (Round 5)")
     ap.add_argument("--only-sakuga-r6", action="store_true", help="Regenerate Seq 1, Seq 5, Seq 6, Seq 7, Seq 8, Seq 9, hard_cut_momentum_strip.png & 112f pure hard-cut Master Showcase Reel (Round 6)")
+    ap.add_argument("--only-sakuga-r7", action="store_true", help="Regenerate Seq 1, Seq 2, Seq 5, Seq 6, Seq 7, Seq 8, Seq 9, hard_cut_momentum_strip.png, temporal_stability_audit & 112f pure hard-cut Master Showcase Reel (Round 7)")
     ap.add_argument("--only-seq7", action="store_true", help="Regenerate only Seq 7 (05-03b & 05-04a) and merge into unified_audit.json")
     ap.add_argument("--only-seq5", action="store_true", help="Regenerate only Seq 5 (05-03a) and merge into unified_audit.json")
     args = ap.parse_args()
@@ -1273,7 +1398,7 @@ def main():
     W, H = args.width, args.height
 
     audit_path = os.path.join(OUT_DIR, "unified_audit.json")
-    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
+    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
         with open(audit_path, "r", encoding="utf-8") as f:
             audit_all = json.load(f)
     else:
@@ -1287,7 +1412,7 @@ def main():
                 only_seq3=args.only_seq3, only_seq2=args.only_round10,
                 only_seq1=(args.only_round13 or args.only_round14 or args.only_round18 or args.only_round19 or args.only_sakuga_r6),
                 only_seq1_and_seq3=args.only_round16,
-                only_seq1_and_seq2=(args.only_round17 or args.only_sakuga or args.only_sakuga_r3 or args.only_sakuga_r5),
+                only_seq1_and_seq2=(args.only_round17 or args.only_sakuga or args.only_sakuga_r3 or args.only_sakuga_r5 or args.only_sakuga_r7),
             )
 
             print(f"[2/4] Rendering Unified Bold 1+3 frames ({W}x{H})...", flush=True)
@@ -1307,7 +1432,7 @@ def main():
                     jobs.append(("seq3", slot, "sky1_grass", slot * 2, 12 + slot, W, H))
                 for slot in range(12):
                     jobs.append(("seq3", 12 + slot, "sky5_ink", 24 + slot * 2, 24 + slot, W, H))
-            elif args.only_round17 or args.only_sakuga or args.only_sakuga_r3 or args.only_sakuga_r5:
+            elif args.only_round17 or args.only_sakuga or args.only_sakuga_r3 or args.only_sakuga_r5 or args.only_sakuga_r7:
                 for slot in range(11):
                     jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
                 for slot in range(22):
@@ -1352,7 +1477,7 @@ def main():
                 seq_meta = [m for m in seq_meta if m[0] == "seq1"]
             elif args.only_round16:
                 seq_meta = [m for m in seq_meta if m[0] in ("seq1", "seq3")]
-            elif args.only_round17 or args.only_sakuga or args.only_sakuga_r3 or args.only_sakuga_r5:
+            elif args.only_round17 or args.only_sakuga or args.only_sakuga_r3 or args.only_sakuga_r5 or args.only_sakuga_r7:
                 seq_meta = [m for m in seq_meta if m[0] in ("seq1", "seq2")]
 
             print("[3/4] Encoding 24fps MP4s, 960px WebP/GIF previews & filmstrips...", flush=True)
@@ -1401,7 +1526,7 @@ def main():
 
         # Seq 4: Real footage TRUE Thick-Paint Impasto Brushwork Showcase (Round 15: Cut-Aware Auto-Routed Rounds 7-15 Presets!)
         real_mp4 = os.path.join(ROOT, "best", "chorus1_meadow_selfiter_1280x720_24fps.mp4")
-        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r2) and (not args.only_sakuga_r3) and (not args.only_sakuga_r4) and (not args.only_sakuga_r5) and (not args.only_sakuga_r6) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round4) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r2) and (not args.only_sakuga_r3) and (not args.only_sakuga_r4) and (not args.only_sakuga_r5) and (not args.only_sakuga_r6) and (not args.only_sakuga_r7) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             import timeline_24fps as tl24
             print("[4/5] Rendering Seq 4: Real Footage Thick-Paint Impasto (Cut-Aware Auto-Routed Presets + Optical-Flow Advection)...", flush=True)
@@ -1494,13 +1619,20 @@ def main():
             b5_list, a5_list, aud5_list, pi5_list = [], [], [], []
             label5 = "Seq 5: Shot 05-03a Chorus Meadow + Sculpted Painterly Character (Cloth/Hair/Rim-Light)"
             total5_24 = 24
-            for step in range(8):
-                f24 = 132 + step * 3
-                img_b = np.array(Image.open(os.path.join(tmp_before, f"seq5_{step:03d}.png")).convert("RGB"))
-                with se.paint_physics_context(params=params5, paper_state=step % 3):
+            # Round 7 (Cut 2: 05-02 -> 05-03a): First 6 arrival frames on-2s (f24=132, 134, 136, each held 2f)
+            # before relaxing into the calm 8fps (on-3s) breeze (f24=138..153, each held 3f -> still 24f @ 24fps!)
+            seq5_schedule = [
+                (132, 2), (134, 2), (136, 2),
+                (138, 3), (141, 3), (144, 3), (147, 3), (150, 3), (153, 3),
+            ]
+            f_cursor5 = 0
+            for draw_i, (f24, hold_len) in enumerate(seq5_schedule):
+                base_step = min(7, (f24 - 132) // 3)
+                img_b = np.array(Image.open(os.path.join(tmp_before, f"seq5_{base_step:03d}.png")).convert("RGB"))
+                with se.paint_physics_context(params=params5, paper_state=draw_i % 3):
                     canvas = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, f24, se.draw_curved_stroke, se.draw_stamp)
                 img_a, aud_a, pinfo = _finish_frame(
-                    canvas, params5, frame_idx=f24, b_state=step % 3,
+                    canvas, params5, frame_idx=f24, b_state=draw_i % 3,
                     apply_post=True, sky_id=1, impasto_strength=0.44, shot_id="05-03a",
                 )
                 b5_list.append(img_b)
@@ -1508,8 +1640,9 @@ def main():
                 aud5_list.append(aud_a)
                 pi5_list.append(pinfo)
                 pairs5.append(("05-03a", img_b, img_a))
-                for hold_i in range(3):
-                    f_sbs = _compose_sbs_frame(img_b, img_a, label5, "05-03a", step * 3 + hold_i + 1, total5_24, step + 1)
+                for hold_i in range(hold_len):
+                    f_cursor5 += 1
+                    f_sbs = _compose_sbs_frame(img_b, img_a, label5, "05-03a", f_cursor5, total5_24, draw_i + 1)
                     sbs_24.append(f_sbs)
                     if hold_i == 0:
                         sbs_8.append(f_sbs)
@@ -1530,7 +1663,7 @@ def main():
         # Seq 6: Shot 05-04b Backlit Hand + Shot 05-06a..e White-Night Finale Impasto Showcase (48f @ 24fps on-2s!)
         if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r4) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[6/6] Rendering Seq 6: Shot 05-04b Backlit Hand & 05-06 White-Night Finale Impasto...", flush=True)
-            idx_4b = list(range(284, 308, 2))                  # 12 unique on-2s drawings from 05-04b (backlit hand + cuff + meadow framing)
+            idx_4b = list(range(292, 316, 2))                  # 12 unique on-2s drawings from 05-04b (arrival grass-parting + earlier backlit hand reach!)
             idx_6f = list(range(600, 616, 2)) + [648, 650, 668, 672]  # 12 unique on-2s drawings from 05-06a, 05-06b macro, 05-06e freeze
             raw_frames6 = _extract_video_frames(real_mp4, idx_4b + idx_6f)
 
@@ -1556,12 +1689,14 @@ def main():
             jobs6 = []
             for idx, fb in enumerate(raw_frames6):
                 if idx < len(idx_4b):
-                    s_info6 = {"shot_id": "05-04b", "special_mode": "f4b_hand_pov"}
+                    s_info6 = {"shot_id": "05-04b", "special_mode": "f4b_hand_pov", "local_f24": idx * 2, "shot_len_24": 78}
                     cfg6 = comp_mod.compute_cut_aware_post_cfg(base_day6, s_info6, is_cut_start=(idx == 0))
                 else:
-                    s_info6 = {"shot_id": "05-06a" if idx < len(idx_4b) + 8 else "05-06e", "shot": "F6"}
+                    loc_6 = (idx - len(idx_4b)) * 2
+                    sid_6 = "05-06a" if idx < len(idx_4b) + 8 else "05-06e"
+                    s_info6 = {"shot_id": sid_6, "shot": "F6", "local_f24": loc_6, "shot_len_24": 116}
                     cfg6 = comp_mod.compute_cut_aware_post_cfg(base_night6, s_info6, is_cut_start=(idx == len(idx_4b)))
-                cfg6_dict = {**cfg6.to_dict(), "paper_hold_cadence": 2}
+                cfg6_dict = {**cfg6.to_dict(), "paper_hold_cadence": (0 if (idx >= len(idx_4b) + 8) else 2)}
                 jobs6.append((idx, fb, cfg6_dict, flow_list6[idx]))
             with ProcessPoolExecutor(max_workers=args.workers) as ex6:
                 res6 = sorted(ex6.map(_seq4_impasto_worker, jobs6), key=lambda x: x[0])
@@ -1608,7 +1743,7 @@ def main():
             import compositor as comp_mod
             print("[7/7] Rendering Seq 7: Shot 05-03b Straw Hat/Skirt & 05-04a Overhead Ascent Impasto...", flush=True)
             idx_3b = [156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 176]  # 12 slots from 05-03b (straw hat + skirt + tufts)
-            idx_4a = [180, 186, 192, 198, 204, 210, 216, 222, 228, 234, 242, 250]  # 12 slots from 05-04a vertical overhead ascent
+            idx_4a = [180, 186, 192, 198, 204, 210, 216, 224, 236, 250, 264, 274]  # 12 slots reaching final-6f pullback acceleration of 05-04a
             raw_frames7 = _extract_video_frames(real_mp4, idx_3b + idx_4a)
 
             H7, W7 = raw_frames7[0].shape[:2]
@@ -1762,7 +1897,7 @@ def main():
             print(f"  -> {stem8}: MAE={m8['mean_before_vs_after_mae']} DR={m8['dynamic_range_before_p95_p05']}->{m8['dynamic_range_after_p95_p05']} (+{m8['dynamic_range_gain_pct']}%) warnings={m8['forbidden_color_warnings']}", flush=True)
 
     # Seq 9: Pure Hard-Cut Kinetic Sakuga & Camera Tension Showcase (0 inserted abstract transitions)
-    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga_r3 or args.only_seq7 or args.only_seq5):
+    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga_r3 or args.only_seq7 or args.only_seq5):
         print("[Seq 9] Rendering Pure Hard-Cut Kinetic Sakuga & Camera Tension Showcase...", flush=True)
         m9 = render_seq9_sakuga_showcase(OUT_DIR)
         audit_all["sequences"].pop("seq9_sakuga_camera_tension_and_transitions", None)
@@ -1773,9 +1908,19 @@ def main():
             f"(+{m9['dynamic_range_gain_pct']}%) warnings={m9['forbidden_color_warnings']}",
             flush=True,
         )
+        print("[Temporal Audit] Running Automated Temporal Stability & Zero-Boiling Audit...", flush=True)
+        ts_audit = compute_temporal_stability_audit(OUT_DIR, hard_cut_strip_info=m9.get("hard_cut_momentum_strip"))
+        audit_all["temporal_stability_audit"] = ts_audit
+        print(
+            f"  -> temporal_stability_audit: all_checks_ok={ts_audit['all_checks_ok']} "
+            f"4cuts_arrival_ok={ts_audit['all_4_cuts_kinetic_arrival_ok']} "
+            f"zero_boiling_ok={ts_audit['zero_boiling_on2s_audit']['zero_boiling_ok']} "
+            f"05-06e_max_diff={ts_audit['shot_05_06e_stillness']['max_abs_diff']}",
+            flush=True,
+        )
 
     # Round 10/11/12/13/14/15/16/17/18/19 + Sakuga: Assemble Full Chorus 05-01 -> 05-06 Continuous 24fps Master Showcase Reel (Pure Hard Cuts, 112f)
-    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
+    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
         print("[Master Reel] Assembling continuous 05-01 -> 05-06 Before vs. After 24fps Showcase Reel...", flush=True)
         master_audit = assemble_master_showcase_reel(OUT_DIR)
         audit_all["master_reel_05_01_to_05_06"] = master_audit

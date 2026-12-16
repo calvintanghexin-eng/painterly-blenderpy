@@ -95,11 +95,14 @@ def _get_rolling_sky_dynamics(draw_idx, s=1.0):
       - Subtle organic handheld whip-drift settling gently as angular velocity coasts down.
     """
     u = float(draw_idx) / 21.0
-    ease_fast_slow = 0.18 * u + 0.82 * (1.0 - (1.0 - u) ** 2.45)
+    # Round 7 (Cut 1): Crisp rotational whip ease-out on first 4 arrival frames (draw_idx=0..1)
+    # snapping cleanly out of 05-01b's banked rush into the -188 deg rolling cloud-sea!
+    ease_fast_slow = 0.16 * u + 0.84 * (1.0 - (1.0 - u) ** 2.75)
     roll_deg = -188.0 * ease_fast_slow
-    omega_rel = (0.18 + 0.82 * 2.45 * ((1.0 - u) ** 1.45)) / 0.92
+    omega_rel = (0.16 + 0.84 * 2.75 * ((1.0 - u) ** 1.75)) / 0.92
     # Dynamic lens breathing: wide exhilarating launch -> dreamy push-in settle
-    fov_scale = 0.84 + 0.34 * (1.0 - (1.0 - u) ** 1.72)
+    arr_snap = 0.032 if draw_idx == 0 else (0.014 if draw_idx == 1 else 0.0)
+    fov_scale = 0.84 - arr_snap + 0.34 * (1.0 - (1.0 - u) ** 1.72)
     drift_amp = (1.0 - u) ** 1.25
     cx_off = 38.0 * drift_amp * math.cos(math.radians(roll_deg) * 1.15) * s
     cy_off = 28.0 * drift_amp * math.sin(math.radians(roll_deg) * 1.15) * s
@@ -228,16 +231,18 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             v_tex=(flat_v_sky[bi_a2] if flat_v_sky is not None else None), v_str=0.062, capillary_rim=0.0,
         )
 
-    # 2c) Round 10 & 17 + Sakuga Exploration: Velocity-gated whip-roll dry-brush kinetic smear wakes
+    # 2c) Round 10 & 17 + Sakuga Exploration + Round 7: Velocity-gated whip-roll dry-brush kinetic smear wakes
     #     & radial acceleration speed-lines following the -188 deg ease-out curve!
-    #     Bold during fast launch (omega_rel ~ 2.0), easing cleanly to crisp stillness at the settle!
-    streak_energy = float(np.clip((omega_rel - 0.34) / 1.50, 0.0, 1.0))
+    #     Crisp arrival whip boost on first 4 frames (draw_idx <= 1), easing cleanly to stillness at the settle!
+    arr_whip_2d = 1.0 if draw_idx == 0 else (0.55 if draw_idx == 1 else 0.0)
+    streak_energy = float(np.clip((omega_rel - 0.34) / 1.50 + 0.24 * arr_whip_2d, 0.0, 1.0))
     if streak_energy > 0.04:
         rng_ws = np.random.default_rng(20261052)
-        for wi in range(28):
+        n_ws = 28 + (8 if arr_whip_2d > 0.0 else 0)
+        for wi in range(n_ws):
             r_ws = float(rng_ws.uniform(0.18, 0.64)) * H * fov_scale
             th_ws = float(rng_ws.uniform(0.0, 2.0 * math.pi)) + roll_rad * float(rng_ws.uniform(0.94, 1.06))
-            arc_ws = math.radians(float(rng_ws.uniform(20.0, 48.0)) * (0.42 + 1.05 * streak_energy))
+            arc_ws = math.radians(float(rng_ws.uniform(20.0, 48.0)) * (0.42 + 1.05 * streak_energy + 0.22 * arr_whip_2d))
             hw_ws = float(rng_ws.uniform(2.4, 6.8)) * s
             alp_ws = float(rng_ws.uniform(0.14, 0.28)) * (0.28 + 0.72 * streak_energy)
             col_w0 = c_streak if (wi % 3 != 0) else (P["cld_rim"] * 0.64 + c_rim * 0.36).astype(np.float32)

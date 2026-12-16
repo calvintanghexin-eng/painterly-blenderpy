@@ -1980,6 +1980,7 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     strength: float = 0.92,
     seed: int = 20250501,
     frame_idx: int = 0,
+    arrival_gust: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Round 11: Volumetric cumulus cloud-plume impasto & backlit finger-silhouette rim integration (`05-04b`).
 
@@ -2252,6 +2253,56 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         out = out * (1.0 - g_und_w[..., None]) + c_g_moss[None, None, :] * g_und_w[..., None]
         out = out * (1.0 - g_rim_w[..., None]) + c_g_ochre[None, None, :] * g_rim_w[..., None]
 
+        # 3d. Round 7 (Cut 3: 05-04a -> 05-04b): Active arrival grass-parting gust (t+0..t+5, strictly on-2s locked!)
+        #     Framing curved grass blades visibly sway/part outward from center on arrival, with sunlit golden-ochre
+        #     gust-sweep highlights, strictly contained inside fg_grass_soft (leaving cloud plume & hand 100% crisp!).
+        ag = float(np.clip(arrival_gust, 0.0, 1.0))
+        if ag > 1e-4:
+            cx_g = 0.50 * float(W)
+            cy_g = 0.44 * float(H)
+            dx_c = xx - cx_g
+            dy_c = yy - cy_g
+            dist_c = np.sqrt(dx_c * dx_c + dy_c * dy_c + 1e-4)
+            ux_out = dx_c / dist_c
+            uy_out = dy_c / dist_c
+            # Outward parting displacement strongest along upper/inner grass tips (edge of grass opening)
+            tip_weight = fg_grass_soft * np.clip(1.0 - dist_c / max(0.72 * float(W), 1.0), 0.18, 1.0)
+            shift_px = (14.5 * ag * s) * tip_weight
+            src_x = np.clip(xx - ux_out * shift_px, 0.0, float(W - 1))
+            src_y = np.clip(yy - uy_out * shift_px * 0.65, 0.0, float(H - 1))
+            ix0 = np.floor(src_x).astype(np.int32)
+            iy0 = np.floor(src_y).astype(np.int32)
+            ix1 = np.minimum(ix0 + 1, W - 1)
+            iy1 = np.minimum(iy0 + 1, H - 1)
+            fx_w = (src_x - ix0)[..., None]
+            fy_w = (src_y - iy0)[..., None]
+            warped_g = (
+                out[iy0, ix0] * (1.0 - fx_w) * (1.0 - fy_w)
+                + out[iy0, ix1] * fx_w * (1.0 - fy_w)
+                + out[iy1, ix0] * (1.0 - fx_w) * fy_w
+                + out[iy1, ix1] * fx_w * fy_w
+            ).astype(np.float32)
+            blend_ag = np.clip(fg_grass_soft * (0.88 * ag), 0.0, 0.90)[..., None]
+            out = out * (1.0 - blend_ag) + warped_g * blend_ag
+            # Sweeping golden-ochre backlit grass-tip wind arcs parting left & right along bottom/sides
+            rng_ag = np.random.default_rng((int(seed) + 70408) & 0xFFFFFFFF)
+            for gi_a in range(14):
+                side_s = -1.0 if (gi_a % 2 == 0) else 1.0
+                px_a = float(W) * (0.16 + 0.14 * rng_ag.random()) if side_s < 0 else float(W) * (0.70 + 0.18 * rng_ag.random())
+                py_a = float(H) * (0.52 + 0.40 * rng_ag.random())
+                ang_a = math.radians((-42.0 if side_s < 0 else -138.0) + side_s * 18.0 * ag + float(rng_ag.uniform(-10.0, 10.0)))
+                b_a, b_h, b_v = brushes[(gi_a * 3) % len(brushes)]
+                _stamp_impasto_dab(
+                    out, h_out, ref_img, tooth_buf,
+                    px_a + side_s * 12.0 * ag * s, py_a + 4.0 * ag * s,
+                    float(rng_ag.uniform(34.0, 62.0)) * s,
+                    float(rng_ag.uniform(4.2, 8.2)) * s,
+                    ang_a, c_g_ochre, c_g_moss,
+                    float(rng_ag.uniform(0.32, 0.54)) * ag * strength,
+                    0.35 * ag * strength,
+                    b_a, b_h, b_v, edge_tol=0.48, tooth_strength=0.35,
+                )
+
     # 4. Round 2: Clean warm peach/ochre gouache skin planes on the raised hand (NO muddy cross-hatching!)
     #    + crisp bright golden-cream backlit rim-light along EVERY finger and thumb edge!
     if np.any(hand_mask):
@@ -2317,6 +2368,7 @@ def sculpt_white_night_particles_and_veils(
     strength: float = 0.92,
     seed: int = 20250501,
     frame_idx: int = 0,
+    arrival_drift: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Round 12: White-night drifting ink-drop/petal painterly edges & moonlit cloud-veil depth (`05-06a..e`).
 
@@ -2497,9 +2549,12 @@ def sculpt_white_night_particles_and_veils(
         out = out * (1.0 - w_pc[..., None]) + c_pet_cream_hi[None, None, :] * w_pc[..., None]
         h_out = h_out + pet_feathered * (0.72 * strength)
 
-    # 3b. Round 6: Paint 7 crisp floating cream-white curved petals among the pale-blue white-night motes
-    #     for unmistakable botanical continuity from 05-05b! Anchored deterministically to seed (independent
-    #     of frame_idx) so 05-06e maintains bit-exact 0-drift stillness.
+    # 3b. Round 6 & 7: Paint 7 crisp floating cream-white curved petals among the pale-blue white-night motes
+    #     for unmistakable botanical continuity from 05-05b!
+    #     Round 7 (Cut 4: 05-05b -> 05-06a): When arrival_drift > 0 (05-06a t+0..t+6 ONLY, strictly 0.0 on 05-06e!),
+    #     apply a gentle upward breeze drift burst on petals & glowing pale-blue motes that smoothly decelerates
+    #     into serene bit-exact 05-06e stillness (0.0 pixel drift when arrival_drift == 0.0)!
+    ad = float(np.clip(arrival_drift, 0.0, 1.0))
     rng_pet6 = np.random.default_rng((int(seed) + 60619) & 0xFFFFFFFF)
     petal_anchors = [
         (0.18, 0.32, -24.0, 15.5, 5.2),
@@ -2511,9 +2566,11 @@ def sculpt_white_night_particles_and_veils(
         (0.40, 0.52,  14.0, 11.5, 3.8),
     ]
     for p_idx, (u_pa, v_pa, ang_deg_pa, len_pa, wid_pa) in enumerate(petal_anchors):
-        px_pa = (u_pa + float(rng_pet6.uniform(-0.025, 0.025))) * float(W)
-        py_pa = (v_pa + float(rng_pet6.uniform(-0.025, 0.025))) * float(H)
-        ang_pa = math.radians(ang_deg_pa + float(rng_pet6.uniform(-6.0, 6.0)))
+        # Gentle upward breeze drift burst on 05-06a arrival (ad: 1.0 -> 0.0 lifts petals upward & eases to rest!)
+        lift_mul = 0.80 + 0.14 * (p_idx % 3)
+        px_pa = (u_pa + float(rng_pet6.uniform(-0.025, 0.025))) * float(W) - (11.5 * ad * lift_mul * s)
+        py_pa = (v_pa + float(rng_pet6.uniform(-0.025, 0.025))) * float(H) + (28.0 * ad * lift_mul * s)
+        ang_pa = math.radians(ang_deg_pa + float(rng_pet6.uniform(-6.0, 6.0)) - 10.5 * ad)
         L_pa = len_pa * s
         W_pa = wid_pa * s
         # Local bounding box for crisp curved crescent-oval cream-white botanical petal
@@ -2546,6 +2603,36 @@ def sculpt_white_night_particles_and_veils(
         patch_p[:] = patch_p * (1.0 - halo_a[..., None]) + c_pet_halo[None, None, :] * halo_a[..., None]
         patch_p[:] = patch_p * (1.0 - pet_a[..., None]) + pet_col_p * pet_a[..., None]
         h_out[py0_p:py1_p, px0_p:px1_p] = h_out[py0_p:py1_p, px0_p:px1_p] + pet_a * (0.58 * strength)
+
+    # 3c. Round 7 (Cut 4): Glowing pale-blue motes rising gently on 05-06a arrival (ad > 0 ONLY -> 0.0 on 05-06e!)
+    if ad > 1e-4:
+        c_mote_blue = np.array([0.625, 0.742, 0.935], dtype=np.float32)
+        c_mote_core = np.array([0.875, 0.902, 0.948], dtype=np.float32)
+        mote_anchors = [
+            (0.14, 0.48, 3.8), (0.24, 0.72, 4.4), (0.36, 0.38, 3.5), (0.49, 0.62, 4.6),
+            (0.62, 0.30, 3.9), (0.71, 0.58, 4.2), (0.82, 0.44, 3.6), (0.28, 0.26, 3.4),
+            (0.55, 0.78, 4.0), (0.88, 0.72, 3.8),
+        ]
+        for mi, (u_m, v_m, rad_m) in enumerate(mote_anchors):
+            lm = 0.85 + 0.15 * (mi % 3)
+            mx = u_m * float(W) - (8.5 * ad * lm * s)
+            my = v_m * float(H) + (24.0 * ad * lm * s)
+            rm = rad_m * s
+            rbox = int(math.ceil(rm * 2.4)) + 2
+            my0 = max(0, int(round(my)) - rbox)
+            my1 = min(H, int(round(my)) + rbox + 1)
+            mx0 = max(0, int(round(mx)) - rbox)
+            mx1 = min(W, int(round(mx)) + rbox + 1)
+            if my1 <= my0 or mx1 <= mx0:
+                continue
+            yy_m, xx_m = np.mgrid[my0:my1, mx0:mx1].astype(np.float32)
+            # Subtle vertical upward-drift elongation as motes rise out of 05-05b
+            d_m = np.sqrt(((xx_m - mx) / max(rm, 1.0)) ** 2 + ((yy_m - my) / max(rm * (1.0 + 0.45 * ad), 1.0)) ** 2)
+            core_a = np.clip((1.0 - d_m) / 0.45, 0.0, 1.0) * (0.72 * ad * strength)
+            glow_a = np.exp(-((d_m / 1.45) ** 2)) * (1.0 - core_a) * (0.32 * ad * strength)
+            patch_m = out[my0:my1, mx0:mx1]
+            patch_m[:] = patch_m * (1.0 - glow_a[..., None]) + c_mote_blue[None, None, :] * glow_a[..., None]
+            patch_m[:] = patch_m * (1.0 - core_a[..., None]) + c_mote_core[None, None, :] * core_a[..., None]
 
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
@@ -3474,6 +3561,8 @@ def apply_impasto_brushwork(
     sakuga_speed_lines_strength: float = 0.0,
     sakuga_speed_lines_mode: str = "whip_roll",
     sakuga_speed_lines_velocity: float = 0.0,
+    sakuga_05_04b_arrival_gust: float = 0.0,
+    sakuga_05_06a_arrival_drift: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -3760,6 +3849,7 @@ def apply_impasto_brushwork(
             strength=float(backlit_plume_sculpt),
             seed=seed,
             frame_idx=frame_idx,
+            arrival_gust=float(sakuga_05_04b_arrival_gust),
         )
 
     # 3f. Round 12: Optional white-night drifting ink-drop/petal gouache edges & moonlit cloud-veil depth (`05-06a..e`):
@@ -3771,6 +3861,7 @@ def apply_impasto_brushwork(
             strength=float(white_night_particle_sculpt),
             seed=seed,
             frame_idx=frame_idx,
+            arrival_drift=float(sakuga_05_06a_arrival_drift),
         )
 
     # 3g. Round 12: Optional woven straw-hat concentric bristle rim & linen-skirt crease impasto (`05-03b`):

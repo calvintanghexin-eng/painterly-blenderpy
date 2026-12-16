@@ -4250,7 +4250,7 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
     if override_info is None and sid_curr == "05-04b":
         lf_4b = int(info.get("local_f24", 99))
         hold_4b = lf_4b // 2
-        parting_gust = 0.72 if hold_4b == 0 else (0.34 if hold_4b == 1 else (0.12 if hold_4b == 2 else 0.0))
+        parting_gust = 0.96 if hold_4b == 0 else (0.56 if hold_4b == 1 else (0.22 if hold_4b == 2 else 0.0))
         draw_upward_framing_grass(
             canvas, W, H, sky, brushes, int(info.get("content_f12", frame_idx)), "F4",
             roll_deg=0.0, cam_field=m_prof, abstraction=0.0,

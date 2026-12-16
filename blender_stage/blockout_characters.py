@@ -992,7 +992,9 @@ def _pose_live_f4b_hand(b: float):
                             progressive active finger splaying so bright sky light widens dramatically between fingers!
     """
     arm, m_obj, base_M, (right_c, up_c, fwd_c) = _ensure_live_f4b_hand_rig()
-    if b < 10.05:
+    # Round 7 (Cut 3): Start backlit hand upward reach earlier (Beat 9.15) with smooth sakuga ease-out overshoot
+    # into the diagonal cloud plume so 05-04b arrival carries unmistakable kinetic follow-through!
+    if b < 9.15:
         m_obj.hide_render = True
         m_obj.hide_viewport = True
         return
@@ -1001,9 +1003,9 @@ def _pose_live_f4b_hand(b: float):
     m_obj.hide_viewport = False
     pb = arm.pose.bones
 
-    # Stage 1: Natural arcing raise (10.05..12.15) with gentle overshoot settle
-    u1 = float(np.clip((b - 10.05) / 2.10, 0.0, 1.0))
-    e1 = 1.0 - (1.0 - u1) ** 2.6 + 0.032 * math.sin(math.pi * (u1 ** 1.7))
+    # Stage 1: Earlier arcing raise (9.15..11.85) with smooth sakuga ease-out overshoot settle
+    u1 = float(np.clip((b - 9.15) / 2.70, 0.0, 1.0))
+    e1 = 1.0 - (1.0 - u1) ** 2.85 + 0.052 * math.sin(math.pi * (u1 ** 1.55))
 
     # Stage 2: Gentle breathing & inquisitive wrist sway after lift (12.15..16.0)
     t_hold = max(0.0, b - 12.15)

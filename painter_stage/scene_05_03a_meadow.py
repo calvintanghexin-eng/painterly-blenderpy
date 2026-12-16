@@ -1096,10 +1096,24 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     char_mask = (obj_id == 9)
     amy_top = _compute_amy_top_profile(char_mask)
 
-    # Unified 8fps (on 3s) clock for grass breathing, gentle rightward cloud drift & floating petal!
-    step_8fps = max(0, min(7, (int(f24) - 132) // 3))
-    t_8fps = float(step_8fps) / 8.0        # 0.000 .. 0.875s
-    cloud_dx = float(step_8fps) * 2.8 * s  # gentle calm rightward drift (~+19.6*s px total across 1.0s!)
+    # Round 7 (Cut 2: 05-02 -> 05-03a): Upgrade first 6 arrival frames (local_f = 0..5, f24=132..137)
+    # to on-2s (12fps) wind-gust follow-through settle (arr_hold = 0, 1, 2 -> f24=132..133, 134..135, 136..137,
+    # keeping f24=132 == f24=133 bit-exact!) before relaxing smoothly into the calm 8fps (on-3s) breeze at f24 >= 138!
+    local_f = max(0, int(f24) - 132)
+    step_8fps = max(0, min(7, local_f // 3))
+    if local_f < 6:
+        arr_hold = local_f // 2  # 0 (132-133), 1 (134-135), 2 (136-137)
+        t_8fps = float(arr_hold * 2) / 24.0  # 0.000, 0.0833, 0.1667 -> meets 0.250s seamlessly at f24=138!
+        gust_settle = 1.00 if arr_hold == 0 else (0.56 if arr_hold == 1 else 0.22)
+        cam_settle_dx = (-7.5 if arr_hold == 0 else (-3.4 if arr_hold == 1 else -1.0)) * s
+        cam_settle_dy = (-2.2 if arr_hold == 0 else (-0.9 if arr_hold == 1 else -0.2)) * s
+        cloud_dx = float(arr_hold) * 1.9 * s + cam_settle_dx * 0.45
+    else:
+        t_8fps = float(step_8fps) / 8.0        # 0.250 .. 0.875s (serene 8fps on-3s!)
+        gust_settle = 0.06 if step_8fps == 2 else 0.0
+        cam_settle_dx = 0.0
+        cam_settle_dy = 0.0
+        cloud_dx = float(step_8fps) * 2.8 * s  # gentle calm rightward drift (~+19.6*s px total across 1.0s!)
 
     # Layer 1: Unified dry-brush gouache sky + gently rightward-drifting hog-bristle clouds
     _paint_painterly_sky_and_clouds(canvas, W, H, sky, brushes, amy_top, cloud_dx, draw_curved_stroke)
@@ -1121,10 +1135,10 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     fp_b = brushes["flower_petal"]
     fc_b = brushes["flower_core"]
 
-    # Layer 2A: Sweeping hog-bristle hillside foundation strokes (8fps multi-harmonic breeze + warm/cool temperature shift!)
+    # Layer 2A: Sweeping hog-bristle hillside foundation strokes (on-2s arrival settle -> 8fps breeze!)
     for (_, xc, yc, ang, L, hw, sag, tone, d_f, b_idx, c_jit) in rib_strokes:
         ph_r = (xc / float(W)) * 5.2 + d_f * 3.8
-        sw_r = (2.0 + 4.4 * d_f) * s * (0.72 * math.sin(t_8fps * 4.4 + ph_r) + 0.34 * math.sin(t_8fps * 7.6 + ph_r * 1.35 - 0.5))
+        sw_r = (2.0 + 4.4 * d_f) * s * (0.72 * math.sin(t_8fps * 4.4 + ph_r) + 0.34 * math.sin(t_8fps * 7.6 + ph_r * 1.35 - 0.5)) - (9.5 * d_f * s * gust_settle)
         ux, uy = math.cos(ang), math.sin(ang)
         x0 = xc - 0.5 * L * ux
         y0 = yc - 0.5 * L * uy
@@ -1146,11 +1160,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             val_mod_tex=(br_v[b_idx] if br_v is not None else None), val_strength=0.078,
         )
 
-    # Layer 2B: ~595 looser expressive painterly grass strokes & wildflowers wrapping 360 deg around Amy (8fps!)
+    # Layer 2B: ~595 looser expressive painterly grass strokes & wildflowers wrapping 360 deg around Amy
     for it in bg_items:
         if it[1] == 0:
             (_, _, x0, y0, ang, L, hw, sag_r, root_sh, tip_lit, d_frac, sway_a, sway_ph, b_idx, c_jit, use_br) = it
-            sway_dx = sway_a * (0.72 * math.sin(t_8fps * 4.6 + sway_ph) + 0.34 * math.sin(t_8fps * 7.8 + sway_ph * 1.4 - 0.6))
+            gust_bg = -12.5 * s * gust_settle * (0.45 + 0.75 * d_frac)
+            sway_dx = sway_a * (0.72 * math.sin(t_8fps * 4.6 + sway_ph) + 0.34 * math.sin(t_8fps * 7.8 + sway_ph * 1.4 - 0.6)) + gust_bg
             sway_dy = abs(sway_dx) * 0.14
             x1 = x0 + math.cos(ang) * L + sway_dx
             y1 = y0 + math.sin(ang) * L + sway_dy
@@ -1178,7 +1193,7 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             )
         else:
             (_, _, fx, fy, frad, fang, fbi, fd_u, fph) = it
-            sw_f = (1.6 + 4.4 * fd_u) * s * (0.72 * math.sin(t_8fps * 4.6 + fph) + 0.34 * math.sin(t_8fps * 7.8 + fph * 1.4 - 0.6))
+            sw_f = (1.6 + 4.4 * fd_u) * s * (0.72 * math.sin(t_8fps * 4.6 + fph) + 0.34 * math.sin(t_8fps * 7.8 + fph * 1.4 - 0.6)) - 6.5 * s * gust_settle
             f_col = (fl_w * (1.0 - 0.10 * (1.0 - fd_u)) + sky["horizon"] * (0.10 * (1.0 - fd_u))).astype(np.float32)
             draw_stamp(canvas, fx + sw_f, fy, frad, frad * 0.88, fang, fp_b[fbi], f_col, alpha_scale=0.94)
             draw_stamp(canvas, fx + sw_f, fy, frad * 0.34, frad * 0.32, fang, fc_b[fbi], fl_c, alpha_scale=0.95)
@@ -1187,20 +1202,19 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     _paint_amy_placeholder(canvas, base_rgb, char_mask, sky, brushes, draw_curved_stroke, t_8fps=t_8fps)
 
     # Layer 4: Lush curved foreground gouache blades IN FRONT OF Amy's white dress & dark hair
-    #          (deep olive-moss undersides + crisp warm golden-ochre sunlit edges, 8fps breeze locked!)
-    # Round 5 (Cut 2: 05-02 -> 05-03a): Arrival 4-6f wind-gust follow-through settle sweeping laterally
-    # out of 05-02's CCW spin direction and easing smoothly into the gentle breeze (strictly on-3s locked!)
-    gust_settle = 1.0 if step_8fps == 0 else (0.46 if step_8fps == 1 else (0.12 if step_8fps == 2 else 0.0))
+    #          (deep olive-moss undersides + crisp warm golden-ochre sunlit edges)
+    # Round 7 (Cut 2: 05-02 -> 05-03a): First 6 arrival frames on-2s wind-gust follow-through settle
+    # visibly sweeping & recovering from 05-02's CCW spin direction before relaxing into calm 8fps breeze!
     c_moss_under = np.array([0.238, 0.328, 0.148], dtype=np.float32)  # deep olive-moss underside
     c_ochre_edge = np.array([0.928, 0.858, 0.445], dtype=np.float32)  # warm golden-ochre sunlit edge
     c_rim_imp    = np.array([0.946, 0.902, 0.565], dtype=np.float32)  # crisp sunlit tip catchlight
     for fg_i, (depth_fg, x0, y0, ang, L, hw, sag_r, sway_a, sway_ph, b_idx, c_jit, use_br) in enumerate(fg_items):
-        gust_dx = -16.5 * s * gust_settle * (0.65 + 0.55 * depth_fg)
+        gust_dx = -34.0 * s * gust_settle * (0.68 + 0.58 * depth_fg)
         sway_dx = sway_a * (0.72 * math.sin(t_8fps * 4.6 + sway_ph) + 0.34 * math.sin(t_8fps * 7.8 + sway_ph * 1.4 - 0.6)) + gust_dx
         sway_dy = abs(sway_dx) * 0.16
         x1 = x0 + math.cos(ang) * L + sway_dx
         y1 = y0 + math.sin(ang) * L + sway_dy
-        sag = sag_r * L + 0.24 * sway_dx + 0.18 * gust_dx
+        sag = sag_r * L + 0.24 * sway_dx + 0.22 * gust_dx
 
         if depth_fg < 0.34:
             c0 = c_moss_under
@@ -1237,7 +1251,7 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
                 val_mod_tex=(sw_v[b_idx] if sw_v is not None else None), val_strength=0.050,
             )
 
-    # Layer 4b: Sparse tiny crisp white wildflowers peeking through the tall foreground meadow blades (8fps locked!)
+    # Layer 4b: Sparse tiny crisp white wildflowers peeking through the tall foreground meadow blades
     fg_flowers = [
         (0.11, 0.78, 7.2), (0.16, 0.86, 8.0), (0.29, 0.91, 7.6),
         (0.51, 0.93, 7.4), (0.78, 0.84, 8.2), (0.86, 0.76, 7.8), (0.93, 0.88, 8.6),
@@ -1246,18 +1260,18 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ffx = fu_x * float(W)
         ffy = fu_y * float(H)
         fph = fu_x * 5.4 + 4.5 + 0.4 * ffi
-        fsw = (4.8 * s) * (0.72 * math.sin(t_8fps * 4.6 + fph) + 0.34 * math.sin(t_8fps * 7.8 + fph * 1.4 - 0.6)) - 10.5 * s * gust_settle
+        fsw = (4.8 * s) * (0.72 * math.sin(t_8fps * 4.6 + fph) + 0.34 * math.sin(t_8fps * 7.8 + fph * 1.4 - 0.6)) - 16.5 * s * gust_settle
         draw_stamp(canvas, ffx + fsw, ffy, fr_px * s, fr_px * 0.86 * s, 0.7 * ffi, fp_b[ffi % len(fp_b)], fl_w, alpha_scale=0.95)
         draw_stamp(canvas, ffx + fsw, ffy, fr_px * 0.34 * s, fr_px * 0.32 * s, 0.7 * ffi, fc_b[ffi % len(fc_b)], fl_c, alpha_scale=0.96)
 
-    # Layer 4c: Round 5 (Cut 2: 05-02 -> 05-03a) Sunlit meadow pollen motes sweeping laterally out of
-    # 05-02's spin direction on arrival frames (step_8fps=0..2) and easing smoothly into a gentle breeze,
+    # Layer 4c: Round 5 & 7 (Cut 2: 05-02 -> 05-03a) Sunlit pollen/petal flecks drifting laterally across
+    # the upper meadow on arrival frames (f24=132..137 on-2s) and easing smoothly into a gentle 8fps breeze,
     # strictly keeping Amy's sunlit face/cheek 100% clear and readable!
     pollen_specs = [
-        (0.14, 0.32, 3.2, 0.4), (0.22, 0.56, 2.8, 1.1), (0.31, 0.24, 2.6, 2.0),
-        (0.68, 0.28, 3.0, 2.7), (0.76, 0.48, 3.4, 3.5), (0.84, 0.34, 2.7, 4.1),
-        (0.89, 0.62, 3.1, 4.9), (0.18, 0.72, 2.9, 5.4), (0.72, 0.74, 2.8, 0.8),
-        (0.92, 0.44, 2.5, 1.7),
+        (0.16, 0.30, 4.2, 0.4), (0.26, 0.46, 3.8, 1.1), (0.35, 0.22, 3.6, 2.0),
+        (0.66, 0.26, 4.0, 2.7), (0.76, 0.44, 4.4, 3.5), (0.86, 0.32, 3.8, 4.1),
+        (0.89, 0.58, 3.4, 4.9), (0.18, 0.68, 3.2, 5.4), (0.72, 0.70, 3.1, 0.8),
+        (0.92, 0.42, 3.0, 1.7),
     ]
     c_pollen_hi = np.array([0.948, 0.916, 0.765], dtype=np.float32)
     c_pollen_warm = np.array([0.928, 0.868, 0.545], dtype=np.float32)
@@ -1266,8 +1280,8 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     face_y0, face_y1 = 0.14 * float(H), 0.62 * float(H)
     for pmi, (pu_x, pu_y, pr_px, pph) in enumerate(pollen_specs):
         # Sweeps laterally leftward out of 05-02's CCW spin and eases smoothly into calm breeze
-        drift_x = (-34.0 * gust_settle + 7.5 * math.sin(t_8fps * 3.8 + pph) + 10.0 * t_8fps) * s
-        drift_y = (-6.5 * gust_settle + 4.5 * math.cos(t_8fps * 3.1 + pph * 1.3)) * s
+        drift_x = (-58.0 * gust_settle + 7.5 * math.sin(t_8fps * 3.8 + pph) + 12.0 * t_8fps) * s
+        drift_y = (-9.5 * gust_settle + 4.5 * math.cos(t_8fps * 3.1 + pph * 1.3)) * s
         pmx = pu_x * float(W) + drift_x
         pmy = pu_y * float(H) + drift_y
         if pmx < 6.0 * s or pmx > float(W) - 6.0 * s or pmy < 6.0 * s or pmy > float(H) - 6.0 * s:
@@ -1279,13 +1293,25 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         if char_mask[iy_p, ix_p]:
             continue
         # Elongate slightly along horizontal wind vector during arrival gust, round out as breeze settles
-        rx_m = pr_px * (1.0 + 1.45 * gust_settle) * s
+        rx_m = pr_px * (1.0 + 1.65 * gust_settle) * s
         ry_m = pr_px * (0.85 - 0.15 * gust_settle) * s
         c_mote = c_pollen_hi if (pmi % 2 == 0) else c_pollen_warm
-        alp_m = float(np.clip(0.56 + 0.28 * gust_settle, 0.48, 0.86))
-        draw_stamp(canvas, pmx, pmy, rx_m, ry_m, -0.14 * gust_settle, fp_b[pmi % len(fp_b)], c_mote, alpha_scale=alp_m)
+        alp_m = float(np.clip(0.60 + 0.30 * gust_settle, 0.50, 0.90))
+        draw_stamp(canvas, pmx, pmy, rx_m, ry_m, -0.16 * gust_settle, fp_b[pmi % len(fp_b)], c_mote, alpha_scale=alp_m)
 
-    # Layer 5: Hero hand-painted gouache white petal — STRICT 8fps (on 3s!) non-linear aerodynamic flutter!
+    # Layer 5: Hero hand-painted gouache white petal — non-linear aerodynamic flutter!
     _draw_hero_8fps_gouache_petal(canvas, W, H, brushes, step_8fps, draw_stamp)
+
+    # Layer 6: Subtle edge-safe camera settle-in on first 6 arrival frames (f24=132..137 on-2s)
+    # carrying physical momentum out of 05-02's spin into serene 05-03a stillness (zero border seams!)
+    dx_px = int(round(cam_settle_dx))
+    dy_px = int(round(cam_settle_dy))
+    if dx_px != 0 or dy_px != 0:
+        pad_x = abs(dx_px)
+        pad_y = abs(dy_px)
+        padded = np.pad(canvas, ((pad_y, pad_y), (pad_x, pad_x), (0, 0)), mode="edge")
+        y0_s = pad_y - dy_px
+        x0_s = pad_x - dx_px
+        canvas = padded[y0_s:y0_s + H, x0_s:x0_s + W].copy()
 
     return canvas

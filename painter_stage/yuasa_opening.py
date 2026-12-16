@@ -128,10 +128,10 @@ def _get_05_01b_cam_dynamics(draw_idx, u_shot, H=720.0):
     speed_gain = 0.85 + 1.30 * (u ** 1.32)
 
     # Dynamic wide-angle FOV rush factor (1.00 -> 1.32 across Act I -> III for anime action-cut velocity!)
-    # Round 5 (Cut 1): Subtle anticipation Dutch-roll ease-in on final 4 frames (draw_idx >= 20)
+    # Round 5 & 7 (Cut 1): Stronger anticipation Dutch-roll ease-in on final 4 frames (draw_idx >= 20)
     # feeding rotational momentum directly into 05-02's -188 deg rolling cloud-sea!
-    antic_w = 0.45 if draw_idx == 20 else (1.0 if draw_idx >= 21 else 0.0)
-    fov_scale = 1.0 + 0.07 * math.sin(math.pi * u) + 0.30 * (u ** 1.42) + 0.045 * antic_w
+    antic_w = 0.50 if draw_idx == 20 else (1.0 if draw_idx >= 21 else 0.0)
+    fov_scale = 1.0 + 0.07 * math.sin(math.pi * u) + 0.30 * (u ** 1.42) + 0.068 * antic_w
 
     # Sky pan synchronized with accelerating flight
     sky_du = -0.175 * d - 0.088 * d * (u ** 1.28)
@@ -149,7 +149,7 @@ def _get_05_01b_cam_dynamics(draw_idx, u_shot, H=720.0):
     turb_tilt = float(rng_t.uniform(-0.009, 0.009)) * (0.5 + 1.0 * u)
 
     # Dynamic sweeping hillside banking (carves gracefully into the turn -> intensifies in Act III + final-4f Dutch-roll!)
-    slope_norm = -0.058 - 0.056 * math.sin(math.pi * (u ** 0.85)) - 0.032 * (u ** 1.48) - 0.042 * antic_w + turb_tilt
+    slope_norm = -0.058 - 0.056 * math.sin(math.pi * (u ** 0.85)) - 0.032 * (u ** 1.48) - 0.068 * antic_w + turb_tilt
     return s_scroll, sky_du, sky_dv, y_hor_norm, slope_norm, speed_gain, cam_turb_y, fov_scale
 
 
@@ -1176,30 +1176,50 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
                 draw_curved_stroke_fn, v_str=0.055, capillary_rim=0.0,
             )
 
-        # Round 5 (Cut 1): Final 4 frames (draw_idx >= 20) velocity-gated grass-tip whip & directional dry-brush
-        # motion streaks + brief Act III climax rim-light snap feeding rotational momentum into 05-02!
+        # Round 5 & 7 (Cut 1): Final 4 frames (draw_idx >= 20) velocity-gated grass-tip whip & fast-passing
+        # foreground meadow-tip wind streaks + Act III climax rim-light snap feeding momentum into 05-02!
         if draw_idx >= 20:
-            imp_w = 0.55 if draw_idx == 20 else 0.92
+            imp_w = 0.62 if draw_idx == 20 else 1.00
             rng_whip = np.random.default_rng(99993 + draw_idx * 1301)
-            n_whip = 10 if draw_idx == 20 else 16
+            n_whip = 14 if draw_idx == 20 else 22
             for wi in range(n_whip):
-                x_w = float(rng_whip.uniform(0.05, 0.95)) * W
-                y_w = float(rng_whip.uniform(0.58, 0.96)) * H if (wi % 3 != 0) else float(rng_whip.uniform(0.08, 0.28)) * H
-                span_w = float(rng_whip.uniform(0.30, 0.68)) * W
+                x_w = float(rng_whip.uniform(0.04, 0.96)) * W
+                y_w = float(rng_whip.uniform(0.56, 0.96)) * H if (wi % 4 != 0) else float(rng_whip.uniform(0.08, 0.28)) * H
+                span_w = float(rng_whip.uniform(0.32, 0.72)) * W
                 # Low-angled sweeping whip (-7..-13.5 deg) anticipating 05-02 CCW roll while preserving horiz_flow_ratio!
-                ang_w = math.radians(-(7.2 + 5.8 * imp_w + float(rng_whip.uniform(-1.5, 1.5))))
+                ang_w = math.radians(-(7.2 + 5.6 * imp_w + float(rng_whip.uniform(-1.5, 1.5))))
                 dx_w, dy_w = math.cos(ang_w) * span_w, -math.sin(ang_w) * span_w
                 c0_w = c_sl_dk if (wi % 2 == 0 and y_w > 0.5 * H) else c_sl_sun
                 c1_w = c_crest_gold if (y_w > 0.5 * H) else c_sl_sky
                 _draw_arc_3pt(
                     canvas,
                     (x_w - 0.50 * dx_w, y_w + 0.50 * dy_w),
-                    (x_w, y_w - (4.5 + 3.5 * imp_w) * s),
+                    (x_w, y_w - (4.5 + 3.8 * imp_w) * s),
                     (x_w + 0.50 * dx_w, y_w - 0.50 * dy_w),
-                    float(rng_whip.uniform(2.2, 5.2)) * s,
+                    float(rng_whip.uniform(2.4, 5.8)) * s,
                     sweep_b[wi % len(sweep_b)], c0_w, c1_w,
-                    float(rng_whip.uniform(0.24, 0.42)) * imp_w,
+                    float(rng_whip.uniform(0.28, 0.48)) * imp_w,
                     draw_curved_stroke_fn, v_str=0.06, capillary_rim=0.0,
+                )
+            # Round 7: Fast-passing foreground meadow-tip wind streaks sweeping across lower lens edge
+            n_fg_tips = 6 if draw_idx == 20 else 10
+            for ti in range(n_fg_tips):
+                x_t = float(rng_whip.uniform(0.06, 0.94)) * W
+                y_t = float(rng_whip.uniform(0.70, 0.97)) * H
+                span_t = float(rng_whip.uniform(0.36, 0.74)) * W
+                ang_t = math.radians(-(8.5 + 4.8 * imp_w + float(rng_whip.uniform(-1.2, 1.2))))
+                dx_t, dy_t = math.cos(ang_t) * span_t, -math.sin(ang_t) * span_t
+                c0_t = P["g_root"] if (ti % 2 == 0) else c_sl_dk
+                c1_t = c_crest_gold if (ti % 3 != 0) else c_sl_sun
+                _draw_arc_3pt(
+                    canvas,
+                    (x_t - 0.48 * dx_t, y_t + 0.48 * dy_t),
+                    (x_t, y_t - (5.0 + 3.0 * imp_w) * s),
+                    (x_t + 0.52 * dx_t, y_t - 0.52 * dy_t),
+                    float(rng_whip.uniform(3.4, 7.2)) * s,
+                    sweep_b[(ti + 2) % len(sweep_b)], c0_t, c1_t,
+                    float(rng_whip.uniform(0.34, 0.54)) * imp_w,
+                    draw_curved_stroke_fn, v_str=0.065, capillary_rim=0.0,
                 )
             luma_c = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2])
             # Deepen cool-olive foreground shadow troughs & lift warm sunlit rim crests (strictly palette-safe!)

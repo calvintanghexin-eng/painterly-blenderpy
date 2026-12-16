@@ -231,11 +231,12 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
     t_phys = float(frame_idx) / 12.0  # content_f12 (strictly 12fps twos!)
     is_gale = (shot == "F2")
     st_val = float(np.clip(sakuga_tension, 0.0, 1.0))
-    wind_amp = (1.05 if is_gale else (0.38 if shot == "F5" else 0.14)) * (1.0 + 0.45 * st_val)
-    # Velocity-coupled perspective foreshortening: expands sky opening slightly while stretching peripheral tips
+    wind_amp = (1.05 if is_gale else (0.38 if shot == "F5" else 0.14)) * (1.0 + (0.95 if shot == "F4" else 0.45) * st_val)
+    # Velocity-coupled perspective foreshortening & active 05-04b arrival grass-parting gust
     if st_val > 1e-4:
-        base_rx = base_rx * (1.0 + 0.06 * st_val)
-        base_ry = base_ry * (1.0 + 0.06 * st_val)
+        part_exp = 0.095 if shot == "F4" else 0.06
+        base_rx = base_rx * (1.0 + part_exp * st_val)
+        base_ry = base_ry * (1.0 + part_exp * st_val)
 
     rng = np.random.default_rng(16202073 if shot != "F2" else 16202022)
 

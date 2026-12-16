@@ -115,6 +115,9 @@ class PainterlyPostParams:
     sakuga_speed_lines_velocity: float = 0.0
     sakuga_impact_accent: float = 0.0
     sakuga_impact_mode: str = "daylight_gold"
+    # Round 7: Active arrival follow-through kinetic cues (0.0 by default; strictly 0.0 on 05-06e)
+    sakuga_05_04b_arrival_gust: float = 0.0
+    sakuga_05_06a_arrival_drift: float = 0.0
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -1204,6 +1207,7 @@ def apply_painterly_post(
             frame_idx=0,  # Spatially locked tooth for stroke interaction (zero temporal boil!)
             hold_cadence=0,
         )
+        imp_frame_idx = 0 if int(cfg.paper_hold_cadence) <= 0 else int(frame_idx)
         img_f32 = imp_eng.apply_impasto_brushwork(
             img_f32,
             tooth_buf=tooth_imp,
@@ -1213,7 +1217,7 @@ def apply_painterly_post(
             temp_split=float(cfg.impasto_temp_split),
             scene_lighting_mode=scene_lighting_mode,
             seed=cfg.seed,
-            frame_idx=frame_idx,
+            frame_idx=imp_frame_idx,
             prev_img=prev_img,
             flow_uv=flow_uv,
             wind_advect_strength=float(cfg.impasto_wind_advect),
@@ -1233,6 +1237,8 @@ def apply_painterly_post(
             sakuga_speed_lines_strength=float(cfg.sakuga_speed_lines_strength),
             sakuga_speed_lines_mode=str(cfg.sakuga_speed_lines_mode),
             sakuga_speed_lines_velocity=float(cfg.sakuga_speed_lines_velocity),
+            sakuga_05_04b_arrival_gust=float(cfg.sakuga_05_04b_arrival_gust),
+            sakuga_05_06a_arrival_drift=float(cfg.sakuga_05_06a_arrival_drift),
         )
         used_impasto = True
 

@@ -1252,6 +1252,155 @@ def test_round6_hard_cut_momentum_strip_generation(tmp_path):
             assert 0.03 <= cm[lk] <= 0.96
 
 
+# ===========================================================================
+# Round 7 Tests: 24fps Kinetic Arrival/Departure Follow-Through, 05-06e Exact
+# Stillness & Automated Temporal Stability / Zero-Boiling Audit
+# ===========================================================================
+
+
+def test_round7_cut2_05_03a_and_cut3_05_04b_kinetic_arrival_followthrough():
+    """Verify Cut 2 (05-03a on-2s arrival settle) and Cut 3 (05-04b active grass-parting gust)
+    show measurable kinetic follow-through motion energy (> 0) across arrival frames without boiling,
+    strictly preserving on-2s/on-3s hold locks and 0 forbidden colors.
+    """
+    import compositor as comp_mod
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    import verify_unified_bold as vub
+
+    # --- Cut 2: 05-03a first 6 arrival frames on-2s (132==133, 132!=134, 138==139) ---
+    W, H = 320, 180
+    brushes_2d = vub._get_worker_brushes()
+    sky1 = pal.get_sky(1)
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c132 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes_2d, 132, se.draw_curved_stroke, se.draw_stamp)
+        c133 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes_2d, 133, se.draw_curved_stroke, se.draw_stamp)
+        c134 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes_2d, 134, se.draw_curved_stroke, se.draw_stamp)
+        c138 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes_2d, 138, se.draw_curved_stroke, se.draw_stamp)
+        c139 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes_2d, 139, se.draw_curved_stroke, se.draw_stamp)
+
+    # Zero boiling inside each hold pair
+    assert float(np.max(np.abs(c133 - c132))) == 0.0, "05-03a arrival on-2s hold (132==133) must be bit-exact"
+    assert float(np.max(np.abs(c139 - c138))) == 0.0, "05-03a calm 8fps hold (138==139) must be bit-exact"
+    # Measurable kinetic arrival follow-through between t+0 (132) and t+1 (134)
+    arr_3a_energy = float(np.abs(c134 - c132).mean())
+    assert arr_3a_energy > 0.010, f"Expected measurable 05-03a arrival follow-through (>0.010), got {arr_3a_energy:.5f}"
+    assert pal.check_forbidden_colors(c132)["ok"]
+    assert pal.check_forbidden_colors(c134)["ok"]
+
+    # --- Cut 3: 05-04b active arrival grass-parting gust (t+0..t+5, on-2s locked) ---
+    base_day = ppost.get_preset("impasto_daylight")
+    cfg_4b_0 = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-04b", "local_f24": 0, "shot_len_24": 78})
+    cfg_4b_1 = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-04b", "local_f24": 1, "shot_len_24": 78})
+    cfg_4b_2 = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-04b", "local_f24": 2, "shot_len_24": 78})
+    cfg_4b_8 = comp_mod.compute_cut_aware_post_cfg(base_day, {"shot_id": "05-04b", "local_f24": 8, "shot_len_24": 78})
+    assert cfg_4b_0.sakuga_05_04b_arrival_gust == cfg_4b_1.sakuga_05_04b_arrival_gust == 1.0
+    assert 0.0 < cfg_4b_2.sakuga_05_04b_arrival_gust < cfg_4b_0.sakuga_05_04b_arrival_gust
+    assert cfg_4b_8.sakuga_05_04b_arrival_gust == 0.0
+
+    # Synthetic 05-04b frame (Sky 1 sky + diagonal cloud plume + bottom/side framing grass)
+    sky1_col = np.array([0.44, 0.58, 0.82], dtype=np.float32)
+    ref_4b = np.full((H, W, 3), sky1_col, dtype=np.float32)
+    ref_4b[20:150, 120:175] = np.array([0.90, 0.88, 0.82], dtype=np.float32)  # cloud plume
+    ref_4b[100:, :110] = np.array([0.46, 0.54, 0.22], dtype=np.float32)      # left framing grass
+    ref_4b[100:, 210:] = np.array([0.48, 0.56, 0.24], dtype=np.float32)      # right framing grass
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes_imp = imp_eng._get_impasto_brushes()
+
+    out_4b_0, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref_4b, h_buf, ref_4b, tooth, brushes_imp, strength=0.92, frame_idx=0, arrival_gust=1.0,
+    )
+    out_4b_1, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref_4b, h_buf, ref_4b, tooth, brushes_imp, strength=0.92, frame_idx=1, arrival_gust=1.0,
+    )
+    out_4b_2, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref_4b, h_buf, ref_4b, tooth, brushes_imp, strength=0.92, frame_idx=2, arrival_gust=0.56,
+    )
+    assert np.array_equal(out_4b_0, out_4b_1), "05-04b arrival gust must stay bit-exact within on-2s hold"
+    arr_4b_energy = float(np.abs(out_4b_2 - out_4b_0).mean())
+    assert arr_4b_energy > 0.002, f"Expected measurable 05-04b arrival grass-parting energy (>0.002), got {arr_4b_energy:.5f}"
+    post_4b_0, _ = ppost.apply_painterly_post(ref_4b, cfg_4b_0, frame_idx=0)
+    post_4b_2, _ = ppost.apply_painterly_post(ref_4b, cfg_4b_2, frame_idx=2)
+    assert pal.check_forbidden_colors(post_4b_0)["ok"]
+    assert pal.check_forbidden_colors(post_4b_2)["ok"]
+
+
+def test_round7_cut4_05_06a_upward_breeze_drift_and_05_06e_exact_stillness():
+    """Verify Cut 4 (05-06a upward breeze petal/mote drift) smoothly decelerates while
+    05-06e maintains bit-exact stillness (max_abs_diff == 0.0) across final held frames.
+    """
+    import compositor as comp_mod
+
+    H, W = 180, 320
+    ref_wn = np.full((H, W, 3), np.array([0.11, 0.18, 0.38], dtype=np.float32), dtype=np.float32)
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes_imp = imp_eng._get_impasto_brushes()
+
+    base_wn = ppost.get_preset("impasto_white_night")
+    cfg_6a_0 = comp_mod.compute_cut_aware_post_cfg(base_wn, {"shot_id": "05-06a", "shot": "F6", "local_f24": 0, "shot_len_24": 116})
+    cfg_6a_2 = comp_mod.compute_cut_aware_post_cfg(base_wn, {"shot_id": "05-06a", "shot": "F6", "local_f24": 2, "shot_len_24": 116})
+    cfg_6e = comp_mod.compute_cut_aware_post_cfg(base_wn, {"shot_id": "05-06e", "shot": "F6", "local_f24": 0, "shot_len_24": 44})
+    assert cfg_6a_0.sakuga_05_06a_arrival_drift == 1.0
+    assert 0.0 < cfg_6a_2.sakuga_05_06a_arrival_drift < cfg_6a_0.sakuga_05_06a_arrival_drift
+    assert cfg_6e.sakuga_05_06a_arrival_drift == 0.0
+
+    out_6a_0, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref_wn, h_buf, ref_wn, tooth, brushes_imp, strength=0.92, frame_idx=0, arrival_drift=1.0,
+    )
+    out_6a_2, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref_wn, h_buf, ref_wn, tooth, brushes_imp, strength=0.92, frame_idx=2, arrival_drift=0.68,
+    )
+    drift_6a = float(np.abs(out_6a_2 - out_6a_0).mean())
+    assert drift_6a > 0.001, f"Expected measurable 05-06a arrival upward breeze drift (>0.001), got {drift_6a:.5f}"
+    assert pal.check_forbidden_colors(out_6a_0)["ok"]
+    assert pal.check_forbidden_colors(out_6a_2)["ok"]
+
+    # Exact 05-06e stillness check through full painterly_post (max_abs_diff == 0.0)
+    cfg_6e_locked = ppost.PainterlyPostParams(**{**cfg_6e.to_dict(), "paper_hold_cadence": 0})
+    f6e_list = [ppost.apply_painterly_post(ref_wn, cfg_6e_locked, frame_idx=fh)[0] for fh in (664, 668, 672, 707)]
+    max_diff_6e = float(max(np.max(np.abs(fr - f6e_list[0])) for fr in f6e_list[1:]))
+    assert max_diff_6e == 0.0, f"05-06e must have exact 0.0 pixel drift, got {max_diff_6e}"
+    assert pal.check_forbidden_colors(f6e_list[0])["ok"]
+
+
+def test_round7_temporal_stability_audit_in_unified_audit_json():
+    """Verify temporal_stability_audit is present and passing in comparisons/unified_bold/unified_audit.json."""
+    import json
+    import os
+    import verify_unified_bold as vub
+
+    audit_path = os.path.join(vub.OUT_DIR, "unified_audit.json")
+    assert os.path.exists(audit_path), f"Missing {audit_path}"
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    assert audit["summary"]["all_palette_ok"] is True
+    assert audit["summary"]["total_forbidden_color_warnings"] == 0
+    assert audit["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
+    assert audit["master_reel_05_01_to_05_06"]["num_24fps_frames"] == 112
+
+    tsa = audit.get("temporal_stability_audit")
+    assert tsa is not None, "Missing temporal_stability_audit block in unified_audit.json"
+    assert tsa["all_checks_ok"] is True, f"temporal_stability_audit failed: {tsa}"
+    assert tsa["all_4_cuts_kinetic_arrival_ok"] is True
+    assert len(tsa["per_cut_kinetic_handoffs"]) == 4
+    for item in tsa["per_cut_kinetic_handoffs"]:
+        assert item["lead_energy"] > 0.0
+        assert item["cut_energy"] > 0.0
+        assert item["arrival_energy"] > 0.015
+        assert item["kinetic_arrival_active"] is True
+    assert tsa["zero_boiling_on2s_audit"]["on2s_paper_lock_max_abs_diff"] == 0.0
+    assert tsa["zero_boiling_on2s_audit"]["shot_05_03a_hold_max_abs_diff"] == 0.0
+    assert tsa["zero_boiling_on2s_audit"]["zero_boiling_ok"] is True
+    assert tsa["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+    assert tsa["shot_05_06e_stillness"]["exact_stillness_ok"] is True
+
+
+
 
 
 
