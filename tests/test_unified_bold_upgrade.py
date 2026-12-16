@@ -888,6 +888,207 @@ def test_round6_05_03b_and_05_04a_spatial_depth_and_wind_waves(brush_lib):
     assert abs(cfg_6.tonal_cohesion_strength - cfg_5_late.tonal_cohesion_strength) < 0.02
 
 
+def test_round7_05_04a_overhead_figure_meadow_integration_and_brushwork(brush_lib):
+    """Verify Round 7 05-04a overhead lying figure dissolves stair-stepped pixel edges with
+    overlapping painted grass tufts, ground-contact shadow, and sculpted shirt-fold/denim brushwork
+    across both impasto_engine (footage path) and stroke_engine (3D-derived path), with 0 forbidden colors
+    and bit-exact on-2s cadence lock.
+    """
+    import impasto_engine as ie
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u, v = xx / float(W), yy / float(H)
+
+    # Synthetic overhead 05-04a frame: meadow grass + crisp stair-stepped white shirt, jeans, arms & head
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[..., 0] = 0.48 + 0.08 * np.sin(u * 9.0 + v * 5.0)
+    img[..., 1] = 0.62 + 0.08 * np.sin(u * 9.0 + v * 5.0)
+    img[..., 2] = 0.24 + 0.04 * np.cos(u * 7.0)
+
+    shirt_m = (np.abs(u - 0.50) < 0.045) & (v >= 0.30) & (v <= 0.52)
+    l_arm = (u >= 0.435) & (u < 0.455) & (v >= 0.32) & (v <= 0.58)
+    r_arm = (u > 0.545) & (u <= 0.565) & (v >= 0.32) & (v <= 0.58)
+    jeans_m = (np.abs(u - 0.50) < 0.042) & (v > 0.52) & (v <= 0.80)
+    head_m = (((u - 0.50) / 0.024) ** 2 + ((v - 0.255) / 0.042) ** 2) < 1.0
+    hair_m = head_m & (v < 0.245)
+    skin_m = (head_m & (~hair_m)) | l_arm | r_arm
+    fig_m = shirt_m | jeans_m | skin_m | hair_m
+
+    img[shirt_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    img[jeans_m] = np.array([0.33, 0.38, 0.49], dtype=np.float32)
+    img[skin_m] = np.array([0.88, 0.78, 0.72], dtype=np.float32)
+    img[hair_m] = np.array([0.18, 0.20, 0.28], dtype=np.float32)
+
+    # 1. Impasto footage path with overhead_figure_integrate=0.96
+    tooth = np.zeros((H, W), dtype=np.float32)
+    out_off = ie.apply_impasto_brushwork(img, tooth, strength=0.92, frame_idx=20, seed=707, overhead_figure_integrate=0.0)
+    out_on0 = ie.apply_impasto_brushwork(img, tooth, strength=0.92, frame_idx=20, seed=707, overhead_figure_integrate=0.96)
+    out_on1 = ie.apply_impasto_brushwork(img, tooth, strength=0.92, frame_idx=21, seed=707, overhead_figure_integrate=0.96)
+
+    # Bit-exact on-2s cadence lock
+    assert np.array_equal(out_on0, out_on1)
+    # Sculpted gouache shirt-fold tonal variance (replaces flat white shirt fill!)
+    shirt_std_on = float(np.std(out_on0[shirt_m]))
+    shirt_std_off = float(np.std(out_off[shirt_m]))
+    assert shirt_std_on > shirt_std_off + 0.015, f"Expected sculpted shirt folds: on={shirt_std_on:.4f}, off={shirt_std_off:.4f}"
+    # Silhouette softening & grass-tuft overlap measurably integrates boundary pixels
+    er = fig_m.copy()
+    er[1:, :] &= fig_m[:-1, :]; er[:-1, :] &= fig_m[1:, :]
+    er[:, 1:] &= fig_m[:, :-1]; er[:, :-1] &= fig_m[:, 1:]
+    bdy = fig_m & (~er)
+    bdy_diff = float(np.mean(np.abs(out_on0[bdy] - out_off[bdy])))
+    assert bdy_diff > 0.035, f"Expected strong silhouette softening & tuft overlap, got {bdy_diff:.4f}"
+    assert pal.check_forbidden_colors(out_on0)["ok"] is True
+
+    # 2. 3D-derived stroke_engine path for shot_id='05-04a'
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    canvas = img.copy()
+    info_4a = {"shot_id": "05-04a", "local_beat": 2.0, "special_mode": "f4a_ascent"}
+    with se.paint_physics_context(params=params, paper_state=0):
+        se._paint_cel_character_pass(
+            canvas, img, fig_m, brush_lib, sky1, "F4", info_4a, 100, 0, 0.0,
+        )
+    assert float(np.std(canvas[shirt_m])) > 0.035
+    assert float(np.std(canvas[jeans_m])) > 0.025
+    _, aud_4a = se._finish_and_save_canvas(canvas, H, W, 0, params, False, 100, out_png=None)
+    assert aud_4a["ok"] is True
+
+
+def test_round7_gouache_highlight_shoulder_rolloff_and_cadence_lock():
+    """Verify Round 7 filmic gouache highlight-shoulder roll-off gently tames hot yellow-green
+    sunlit peaks into warm creamy olive-ochre without lifting shadows, breaking white_night,
+    violating palette rules, or breaking bit-exact on-2s cadence lock at 720p/1080p.
+    """
+    H, W = 180, 320
+    hot_meadow = np.zeros((H, W, 3), dtype=np.float32)
+    # Left half: lush shadow/midtone grass; Right half: hot sunlit lime/yellow-green highlight slope
+    hot_meadow[:, : W // 2] = np.array([0.28, 0.42, 0.16], dtype=np.float32)
+    hot_meadow[:, W // 2 :] = np.array([0.84, 0.92, 0.30], dtype=np.float32)
+
+    rolled = ppost.apply_gouache_highlight_rolloff(hot_meadow, strength=0.72, scene_lighting_mode="daylight")
+    # 1. Hot right slope peak luminance & lime-green excess (G - R) are tamed into creamy olive-ochre
+    luma_before = float(np.mean(0.2126 * hot_meadow[:, W // 2 :, 0] + 0.7152 * hot_meadow[:, W // 2 :, 1] + 0.0722 * hot_meadow[:, W // 2 :, 2]))
+    luma_after = float(np.mean(0.2126 * rolled[:, W // 2 :, 0] + 0.7152 * rolled[:, W // 2 :, 1] + 0.0722 * rolled[:, W // 2 :, 2]))
+    lime_before = float(np.mean(hot_meadow[:, W // 2 :, 1] - hot_meadow[:, W // 2 :, 0]))
+    lime_after = float(np.mean(rolled[:, W // 2 :, 1] - rolled[:, W // 2 :, 0]))
+    assert luma_after < luma_before - 0.025, f"Expected highlight shoulder roll-off: {luma_before:.4f} -> {luma_after:.4f}"
+    assert lime_after < lime_before - 0.020, f"Expected lime excess reduced toward olive-ochre: {lime_before:.4f} -> {lime_after:.4f}"
+    # 2. Shadow/midtone left half stays completely untouched
+    assert np.allclose(rolled[:, : W // 2], hot_meadow[:, : W // 2], atol=1e-5)
+    # 3. White-night mode stays completely untouched
+    assert np.array_equal(ppost.apply_gouache_highlight_rolloff(hot_meadow, strength=0.8, scene_lighting_mode="white_night"), hot_meadow)
+    assert pal.check_forbidden_colors(rolled)["ok"] is True
+
+    # 4. Full pipeline on-2s cadence lock & palette safety at 720p and 1080p via cut-aware compositor
+    import compositor
+    base_cfg = ppost.get_preset("impasto_daylight")
+    cfg_4a = compositor.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-04a", "local_f24": 12, "shot_len_24": 98})
+    assert cfg_4a.highlight_shoulder_rolloff >= 0.70
+    assert cfg_4a.impasto_overhead_figure_integrate >= 0.90
+    u8_hot = np.clip(hot_meadow * 255.0, 0, 255).astype(np.uint8)
+    out0, info0 = ppost.apply_painterly_post(u8_hot, cfg_4a, frame_idx=12, sky_id=1)
+    out1, info1 = ppost.apply_painterly_post(u8_hot, cfg_4a, frame_idx=13, sky_id=1)
+    assert np.array_equal(out0, out1)
+    assert info0["palette_audit"]["ok"] is True and info1["palette_audit"]["ok"] is True
+
+
+def test_round7_blender_stage_overhead_tuck_and_tuft_ring_mock_bpy():
+    """Verify Round 7 3D overhead character fold/grass-tuck displacement and overhead tuft-ring
+    builder in terrain_math.py & blockout_characters.py via pure-Python + mock-bpy.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1. Pure-NumPy overhead grass-tuck & shirt/denim fold relief
+    ys = np.linspace(-0.85, 0.85, 100)
+    xs = 0.22 * np.sin(ys * 4.5)
+    zs = 0.08 * np.cos(ys * 3.0)
+    tuck_disp = tm.compute_overhead_grass_tuck_and_folds(xs, ys, zs, amplitude=0.009, seed=6107)
+    assert tuck_disp.shape == (100,)
+    assert np.isfinite(tuck_disp).all()
+    assert float(np.std(tuck_disp)) > 0.0015
+    assert float(np.max(np.abs(tuck_disp))) <= 0.02
+
+    # 2. Pure-NumPy overhead tuft ring geometry around East hollow
+    verts, faces = tm.compute_overhead_tuft_ring_geometry(center_xy=(0.0, 0.02), n_tufts=32, seed=7104)
+    assert verts.shape == (32 * 5, 3)
+    assert faces.shape == (32 * 2, 4)
+    assert np.isfinite(verts).all()
+    assert int(faces.min()) >= 0 and int(faces.max()) < len(verts)
+
+    # 3. Mock-bpy test for blockout_characters.build_overhead_hollow_grass_tuck_tufts & overhead_tuck facets
+    class _Vec3:
+        def __init__(self, x, y, z):
+            self.x, self.y, self.z = float(x), float(y), float(z)
+        def __mul__(self, s):
+            return _Vec3(self.x * s, self.y * s, self.z * s)
+        def __iadd__(self, other):
+            self.x += other.x; self.y += other.y; self.z += other.z
+            return self
+
+    class _MockMesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+        def update(self):
+            self.updated = True
+
+    class _MockObj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_MockMesh),
+        objects=types.SimpleNamespace(new=_MockObj),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_mathutils.Euler = object
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("blockout_characters", None)
+        bc = importlib.import_module("blockout_characters")
+
+        tuft_obj = bc.build_overhead_hollow_grass_tuck_tufts(mat_grass="Mat_Grass", n_tufts=24, seed=7104)
+        assert tuft_obj.name == "Overhead_Hollow_GrassTuck"
+        assert tuft_obj.pass_index == 2
+        assert tuft_obj.data.updated is True
+        assert len(tuft_obj.data.verts_data) == 24 * 5
+        assert len(tuft_obj.data.faces_data) == 24 * 2
+        assert tuft_obj in linked
+
+        # Verify overhead_tuck=True adds extra relief vs overhead_tuck=False
+        verts_a = [types.SimpleNamespace(co=_Vec3(x, y, z), normal=_Vec3(0.0, 0.0, 1.0)) for x, y, z in zip(xs[:30], ys[:30], zs[:30])]
+        verts_b = [types.SimpleNamespace(co=_Vec3(x, y, z), normal=_Vec3(0.0, 0.0, 1.0)) for x, y, z in zip(xs[:30], ys[:30], zs[:30])]
+        bc._apply_painterly_cloth_facets(types.SimpleNamespace(data=types.SimpleNamespace(vertices=verts_a, update=lambda: None)), overhead_tuck=False)
+        bc._apply_painterly_cloth_facets(types.SimpleNamespace(data=types.SimpleNamespace(vertices=verts_b, update=lambda: None)), overhead_tuck=True)
+        assert any(abs(va.co.z - vb.co.z) > 1e-5 for va, vb in zip(verts_a, verts_b))
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

@@ -1164,5 +1164,102 @@ def compute_overhead_ascent_field(
     }
 
 
+def compute_overhead_grass_tuck_and_folds(
+    xs,
+    ys,
+    zs,
+    amplitude=0.009,
+    seed=6107,
+):
+    """Round 7 pure-NumPy 3D overhead character relief for `05-04a` supine lying passes:
+      1. Sculpted overhead shirt-fold & denim-crease relief readable from top-down nadir cameras
+         (diagonal chest/waist linen ridges + longitudinal denim leg folds).
+      2. Perimeter grass-tuck displacement along outer shoulders, arms, waist & ankles so 3D-derived
+         overhead silhouettes break organically into the surrounding grass hollow instead of sharp edges.
+    Returns deterministic finite normal-offset amplitudes in meters.
+    """
+    x = np.asarray(xs, dtype=np.float64)
+    y = np.asarray(ys, dtype=np.float64)
+    z = np.asarray(zs, dtype=np.float64)
+    if x.size == 0:
+        return np.zeros_like(x, dtype=np.float64)
+
+    y_min, y_max = float(np.min(y)), float(np.max(y))
+    x_min, x_max = float(np.min(x)), float(np.max(x))
+    h_span = max(y_max - y_min, 1e-4)
+    w_span = max(0.5 * (x_max - x_min), 1e-4)
+    ty = np.clip((y - y_min) / h_span, 0.0, 1.0)
+    cx = 0.5 * (x_min + x_max)
+    nx_rel = np.clip(np.abs(x - cx) / w_span, 0.0, 1.0)
+    dx = x - cx
+    ph = float((int(seed) % 991) * 0.019)
+
+    # 1) Sculpted top-down shirt-fold relief (0.50 <= ty <= 0.85)
+    in_shirt = (ty >= 0.50) & (ty <= 0.85)
+    shirt_ridges = (
+        0.58 * np.sin(dx * 24.0 + ty * 30.0 + ph)
+        + 0.34 * np.cos(dx * 18.0 - ty * 22.0 + ph * 1.3)
+    )
+    shirt_relief = np.where(in_shirt, shirt_ridges * amplitude, 0.0)
+
+    # 2) Sculpted top-down denim leg-fold relief (0.06 <= ty < 0.50)
+    in_jeans = (ty >= 0.06) & (ty < 0.50)
+    jeans_ridges = (
+        0.52 * np.sin(dx * 32.0 + ty * 14.0 - ph * 0.7)
+        + 0.28 * np.cos(ty * 28.0 + dx * 12.0 + ph)
+    )
+    jeans_relief = np.where(in_jeans, jeans_ridges * (amplitude * 0.80), 0.0)
+
+    # 3) Perimeter grass-tuck displacement along outer silhouette below the head (ty < 0.86, nx_rel > 0.55)
+    perim_w = np.clip((nx_rel - 0.52) / 0.48, 0.0, 1.0) * (ty < 0.86)
+    tuck_wave = np.sin(ty * 58.0 + dx * 16.0 + ph * 2.1) * np.cos(ty * 26.0 - ph)
+    grass_tuck = perim_w * tuck_wave * (amplitude * 0.95)
+
+    return np.clip(shirt_relief + jeans_relief + grass_tuck, -amplitude * 1.75, amplitude * 1.75)
+
+
+def compute_overhead_tuft_ring_geometry(
+    center_xy=(0.0, 0.02),
+    n_tufts=36,
+    seed=7104,
+):
+    """Build deterministic pure-NumPy 3D grass-tuft blade cards arranged around the supine figure's
+    East hollow perimeter, leaning gently inward over shoulders, arms, shirt hem & jeans edges.
+    Returns (vertices_Nx3, faces_Mx4) in world space.
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    verts = []
+    faces = []
+
+    for i in range(max(8, int(n_tufts))):
+        # Distribute around both sides of the supine body (skipping directly over the face crown)
+        side = -1.0 if (i % 2 == 0) else 1.0
+        ty_w = float(rng.uniform(-0.82, 0.62))
+        half_w = 0.24 if ty_w > 0.04 else 0.19
+        bx = cx + side * (half_w + float(rng.uniform(0.03, 0.14)))
+        by = cy + ty_w
+        bz = float(terrain_height(bx, by)) + 0.015
+
+        # Lean inward over the silhouette + gentle East-Northeast meadow breeze
+        inward = -side * float(rng.uniform(0.08, 0.16))
+        breeze_x = float(rng.uniform(0.03, 0.08))
+        breeze_y = float(rng.uniform(-0.04, 0.05))
+        h_blade = float(rng.uniform(0.10, 0.22))
+        w_base = float(rng.uniform(0.022, 0.042))
+
+        base_idx = len(verts)
+        verts.append([bx, by - 0.5 * w_base, bz])
+        verts.append([bx, by + 0.5 * w_base, bz])
+        verts.append([bx + 0.55 * (inward + breeze_x), by + 0.5 * breeze_y + 0.35 * w_base, bz + 0.60 * h_blade])
+        verts.append([bx + 0.55 * (inward + breeze_x), by + 0.5 * breeze_y - 0.35 * w_base, bz + 0.60 * h_blade])
+        verts.append([bx + inward + breeze_x, by + breeze_y, bz + h_blade])
+        faces.append([base_idx, base_idx + 1, base_idx + 2, base_idx + 3])
+        faces.append([base_idx + 3, base_idx + 2, base_idx + 4, base_idx + 4])
+
+    return np.asarray(verts, dtype=np.float64), np.asarray(faces, dtype=np.int32)
+
+
+
 
 

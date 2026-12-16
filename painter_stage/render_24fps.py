@@ -303,7 +303,8 @@ def render_range_24(
             prev_raw_img = None
             continue
         info = t24.get_shot_info_24(f24, cut_overrides=ov)
-        if info["shot_id"] != prev_shot_id:
+        is_cut_start = (info["shot_id"] != prev_shot_id)
+        if is_cut_start:
             prev_raw_img = None
             prev_shot_id = info["shot_id"]
 
@@ -325,11 +326,13 @@ def render_range_24(
         frame_h, frame_w = img_u8.shape[0], img_u8.shape[1]
 
         if post_cfg.enabled:
+            from compositor import compute_cut_aware_post_cfg
             depth = _extract_depth_from_npz(c_npz)
             raw_for_flow = img_u8
+            shot_post_cfg = compute_cut_aware_post_cfg(post_cfg, info, is_cut_start=is_cut_start)
             img_u8, post_info = apply_painterly_post(
                 img_u8,
-                params=post_cfg,
+                params=shot_post_cfg,
                 depth=depth,
                 frame_idx=f24,
                 sky_id=info.get("sky_id"),

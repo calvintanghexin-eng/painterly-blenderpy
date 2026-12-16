@@ -84,6 +84,10 @@ class PainterlyPostParams:
     impasto_temp_split: float = 0.54
     impasto_wind_advect: float = 0.85
     impasto_velocity_energy: float = 0.55
+    impasto_overhead_figure_integrate: float = 0.0
+
+    # 3c. Filmic gouache highlight-shoulder roll-off (tames hot yellow-green sunlit peaks into creamy olive-ochre)
+    highlight_shoulder_rolloff: float = 0.38
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -145,6 +149,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "impasto_brush_scale": 1.0,
         "impasto_ridge_strength": 0.66,
         "impasto_temp_split": 0.58,
+        "highlight_shoulder_rolloff": 0.62,
     },
     "impasto_daylight": {
         "paper_tooth_strength": 0.045,
@@ -158,6 +163,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
         "impasto_brush_scale": 1.0,
         "impasto_ridge_strength": 0.68,
         "impasto_temp_split": 0.60,
+        "highlight_shoulder_rolloff": 0.64,
         "sky_id": 1,
     },
     "impasto_white_night": {
@@ -658,6 +664,63 @@ def apply_tonal_cohesion(
     return out
 
 
+def apply_gouache_highlight_rolloff(
+    img_f32: np.ndarray,
+    strength: float = 0.58,
+    scene_lighting_mode: str = "daylight",
+) -> np.ndarray:
+    """Filmic gouache highlight-shoulder roll-off (Round 7).
+
+    Gently tames extreme yellow-green / lime sunlit highlight peaks into warm,
+    creamy sunlit olive-ochre gouache tones while keeping midtone grass vibrance,
+    shadow anchoring, blue skies, and white-night frames 100% untouched.
+    Pure pixelwise deterministic transform -> preserves bit-exact on-2s cadence lock.
+    """
+    strength = float(np.clip(strength, 0.0, 1.0))
+    if strength <= 1e-5 or scene_lighting_mode == "white_night":
+        return img_f32
+
+    r, g, b = img_f32[..., 0], img_f32[..., 1], img_f32[..., 2]
+    luma, sat = _compute_luma_and_sat(img_f32)
+
+    # Identify hot yellow-green sunlit highlight shoulder (high luma + strong green/yellow excess over blue)
+    yg_excess = np.clip((g - b - 0.14) / 0.28, 0.0, 1.0) * np.clip((r - b - 0.08) / 0.26, 0.0, 1.0)
+    lime_bias = np.clip((g - r + 0.06) / 0.16, 0.0, 1.0)
+    hi_knee = 0.64
+    hi_w = np.clip((luma - hi_knee) / 0.24, 0.0, 1.0)
+    hi_w = hi_w * hi_w * (3.0 - 2.0 * hi_w)
+    sat_w = np.clip((sat - 0.28) / 0.30, 0.0, 1.0)
+
+    # Weight peaks exclusively on bright, hot yellow-green sunlit slopes (zero effect on shadows/midtones/skies!)
+    roll_w = hi_w * yg_excess * (0.45 + 0.55 * lime_bias) * (0.35 + 0.65 * sat_w) * strength
+    if float(roll_w.max()) < 1e-4:
+        return img_f32
+
+    out = img_f32.copy()
+
+    # 1) Soft filmic luminance shoulder compression on hot peaks (prevents harsh blown-out lime slopes)
+    luma_span = 0.18
+    luma_soft = np.where(
+        luma > hi_knee,
+        hi_knee + luma_span * np.tanh((luma - hi_knee) / luma_span),
+        luma,
+    )
+    luma_ratio = np.where(luma > 1e-4, luma_soft / np.maximum(luma, 1e-4), 1.0)
+    eff_luma_scale = 1.0 - roll_w * (1.0 - luma_ratio) * 0.72
+    out = out * eff_luma_scale[..., None]
+
+    # 2) Gently shift hot lime-green peaks toward warm creamy sunlit olive-ochre gouache
+    #    (softly eases excess G, warms R slightly, and lifts B slightly to calm neon yellow-green chroma)
+    cream_ochre = np.array([0.855, 0.805, 0.545], dtype=np.float32)[None, None, :]
+    out_luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2])[..., None]
+    ochre_luma = 0.2126 * 0.855 + 0.7152 * 0.805 + 0.0722 * 0.545
+    target_ochre = np.clip(cream_ochre * (out_luma / ochre_luma), 0.04, 0.94)
+
+    tint_w = (roll_w * 0.44)[..., None]
+    out = out * (1.0 - tint_w) + target_ochre * tint_w
+    return out.astype(np.float32)
+
+
 # ---------------------------------------------------------------------------
 # Stage 3: Gouache Pigment Edge Richness (No Ringing / Halos)
 # ---------------------------------------------------------------------------
@@ -880,6 +943,7 @@ def apply_painterly_post(
             wind_advect_strength=float(cfg.impasto_wind_advect),
             depth=depth,
             velocity_energy=float(cfg.impasto_velocity_energy),
+            overhead_figure_integrate=float(cfg.impasto_overhead_figure_integrate),
         )
         used_impasto = True
 
@@ -892,6 +956,14 @@ def apply_painterly_post(
 
     # 3. Luminous gouache tonal cohesion (anchored shadows, preserved saturation)
     out = apply_tonal_cohesion(out, sky, cfg, scene_lighting_mode=scene_lighting_mode)
+
+    # 3b. Round 7: Filmic gouache highlight-shoulder roll-off (creamy sunlit olive-ochre peaks)
+    if float(cfg.highlight_shoulder_rolloff) > 1e-5:
+        out = apply_gouache_highlight_rolloff(
+            out,
+            strength=float(cfg.highlight_shoulder_rolloff),
+            scene_lighting_mode=scene_lighting_mode,
+        )
 
     # 4. Watercolor/gouache pigment edge pooling (edge-gated, clamped, zero ringing)
     out = apply_pigment_edge_richness(out, cfg)

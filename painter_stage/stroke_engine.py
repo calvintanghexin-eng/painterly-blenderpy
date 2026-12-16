@@ -971,6 +971,74 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
         char_buf[is_trouser] = np.where((lum_c[is_trouser] > 0.28)[:, None], trou_lit, trou_shd)
         char_buf[is_skin] = np.where((lum_c[is_skin] > 0.62)[:, None], skin_lit, skin_shd)
         char_buf[is_hair] = hair_col
+
+        # Round 7 (05-04a overhead lying figure): Sculpted warm-cream/periwinkle shirt folds,
+        # directional indigo-slate denim shading, and warm-to-cool painterly arm/head shading!
+        if override_info is None and sid_c == "05-04a" and max(bw, bh) >= 36 * s:
+            yy_o, xx_o = np.mgrid[0:bh, 0:bw].astype(np.float32)
+            uf_o = xx_o / float(max(bw, 1))
+            vf_o = yy_o / float(max(bh, 1))
+
+            # 2a) Sculpted gouache shirt-fold shading (warm cream sunlit crests vs cool periwinkle fold hollows)
+            if np.any(is_shirt):
+                sh_fold_w = (
+                    0.50 * np.sin((uf_o - 0.48) * 11.0 + (vf_o - 0.28) * 17.5)
+                    + 0.32 * np.cos((uf_o - 0.35) * 15.0 - (vf_o - 0.32) * 10.5)
+                )
+                sh_grad = np.clip(0.56 - 0.40 * (uf_o - 0.46) - 0.28 * (vf_o - 0.25) + 0.26 * sh_fold_w, 0.0, 1.0)
+                t_hi_s = np.clip((sh_grad - 0.56) / 0.24, 0.0, 1.0)[..., None]
+                t_lo_s = np.clip((sh_grad - 0.28) / 0.26, 0.0, 1.0)[..., None]
+                sh_sculpt = (
+                    np.array([0.645, 0.695, 0.805], dtype=np.float32) * (1.0 - t_lo_s)
+                    + shirt_mid * (t_lo_s * (1.0 - t_hi_s))
+                    + np.array([0.955, 0.935, 0.870], dtype=np.float32) * (t_lo_s * t_hi_s)
+                )
+                char_buf[is_shirt] = char_buf[is_shirt] * 0.28 + sh_sculpt[is_shirt] * 0.72
+
+            # 2b) Directional indigo/slate denim fabric planes on jeans
+            if np.any(is_trouser):
+                dn_wave = 0.50 * np.sin((uf_o - 0.50) * 18.0 + vf_o * 8.0)
+                dn_t = np.clip(0.52 - 0.45 * (uf_o - 0.46) + 0.25 * dn_wave, 0.0, 1.0)[..., None]
+                dn_sculpt = (
+                    np.array([0.245, 0.288, 0.405], dtype=np.float32) * (1.0 - dn_t)
+                    + np.array([0.435, 0.488, 0.602], dtype=np.float32) * dn_t
+                )
+                char_buf[is_trouser] = char_buf[is_trouser] * 0.45 + dn_sculpt[is_trouser] * 0.55
+
+            # 2c) Warm-to-cool painterly arm/face shading & cool-indigo hair crown sheen
+            if np.any(is_skin):
+                sk_t = np.clip(0.60 - 0.55 * (uf_o - 0.48) - 0.20 * (vf_o - 0.35), 0.0, 1.0)[..., None]
+                sk_sculpt = skin_shd * (1.0 - sk_t) + skin_lit * sk_t
+                char_buf[is_skin] = char_buf[is_skin] * 0.48 + sk_sculpt[is_skin] * 0.52
+            if np.any(is_hair):
+                hr_t = np.clip(0.65 - 0.70 * (uf_o - 0.45) - 0.45 * vf_o, 0.0, 1.0)[..., None]
+                hr_sculpt = np.array([0.165, 0.195, 0.295], dtype=np.float32) * (1.0 - hr_t) + np.array([0.285, 0.328, 0.455], dtype=np.float32) * hr_t
+                char_buf[is_hair] = char_buf[is_hair] * 0.50 + hr_sculpt[is_hair] * 0.50
+
+            # Directional screen-locked brush strokes on shirt folds & denim legs (works with or without cam_pos!)
+            sw_4a = brushes["sweep"]
+            sw_4av = brushes.get("sweep_val")
+            fl_4a = brushes["flat"]
+            fl_4av = brushes.get("flat_val")
+            paint_4a = char_buf.copy()
+            for k4, (u0, v0, u1, v1, sag4, hw4, col4, alp4, use_fl4) in enumerate([
+                (0.28, 0.20, 0.64, 0.28, -2.5, 4.2, np.array([0.952, 0.934, 0.880], dtype=np.float32), 0.58, True),
+                (0.32, 0.31, 0.68, 0.38,  2.2, 3.8, np.array([0.705, 0.748, 0.835], dtype=np.float32), 0.56, False),
+                (0.28, 0.39, 0.66, 0.46, -2.0, 3.6, np.array([0.945, 0.928, 0.882], dtype=np.float32), 0.54, False),
+                (0.34, 0.54, 0.38, 0.88, -1.8, 3.8, np.array([0.435, 0.488, 0.602], dtype=np.float32), 0.58, False),
+                (0.62, 0.54, 0.66, 0.88,  1.8, 3.8, np.array([0.255, 0.300, 0.415], dtype=np.float32), 0.56, False),
+            ]):
+                b_a4 = fl_4a if use_fl4 else sw_4a
+                v_a4 = fl_4av if use_fl4 else sw_4av
+                bi4 = k4 % len(b_a4)
+                draw_curved_stroke(
+                    paint_4a, u0 * bw, v0 * bh, u1 * bw, v1 * bh,
+                    sag4 * s, hw4 * s, b_a4[bi4], col4, None, alp4,
+                    val_mod_tex=(v_a4[bi4] if v_a4 is not None else None), val_strength=0.048,
+                    capillary_rim=0.0,
+                )
+            char_buf[is_shirt] = paint_4a[is_shirt]
+            char_buf[is_trouser] = paint_4a[is_trouser]
     elif is_f4b_hand:
         # Round S8b (Kills anti_07 flat sticker hand AND r08 vertical stripes!):
         # Genuine backlit Moebius anime hand + tailored white cotton shirt cuff (100% locked to 3D silhouette!):
@@ -1473,19 +1541,74 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
 
     patch_dst = canvas[by0:by1, bx0:bx1]
     if (shot == "F1" or sid_c == "05-04a") and not is_f3a:
-        # Soft 1px gouache edge feather on wide/overhead shots so Amy rests naturally in the meadow (no hard cutout!)
-        inner_m = local_mask.copy()
-        for dy_e, dx_e in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-            s_r0, s_r1 = max(0, -dy_e), bh - max(0, dy_e)
-            s_c0, s_c1 = max(0, -dx_e), bw - max(0, dx_e)
-            d_r0, d_r1 = max(0, dy_e), bh - max(0, -dy_e)
-            d_c0, d_c1 = max(0, dx_e), bw - max(0, -dx_e)
-            tmp = np.zeros_like(local_mask, dtype=bool)
-            tmp[d_r0:d_r1, d_c0:d_c1] = local_mask[s_r0:s_r1, s_c0:s_c1]
-            inner_m &= tmp
-        edge_1px = local_mask & (~inner_m)
-        patch_dst[inner_m] = char_buf[inner_m]
-        patch_dst[edge_1px] = patch_dst[edge_1px] * 0.35 + char_buf[edge_1px] * 0.65
+        # Round 7: 2px dry-brush gouache contour softening on wide/overhead shots so Amy rests organically
+        # inside the windswept meadow hollow with ZERO stair-stepped pixel edges!
+        def _erode1(m_in):
+            out_e = m_in.copy()
+            for dy_e, dx_e in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                s_r0, s_r1 = max(0, -dy_e), bh - max(0, dy_e)
+                s_c0, s_c1 = max(0, -dx_e), bw - max(0, dx_e)
+                d_r0, d_r1 = max(0, dy_e), bh - max(0, -dy_e)
+                d_c0, d_c1 = max(0, dx_e), bw - max(0, -dx_e)
+                tmp = np.zeros_like(m_in, dtype=bool)
+                tmp[d_r0:d_r1, d_c0:d_c1] = m_in[s_r0:s_r1, s_c0:s_c1]
+                out_e &= tmp
+            return out_e
+
+        inner_1 = _erode1(local_mask)
+        inner_2 = _erode1(inner_1)
+        edge_1px = local_mask & (~inner_1)
+        edge_2px = inner_1 & (~inner_2)
+        p_tooth_loc = get_cold_press_tooth(H, W, state=b_state)[by0:by1, bx0:bx1]
+        a_e1 = np.clip(0.56 + 0.18 * p_tooth_loc[edge_1px], 0.34, 0.78)[:, None]
+        a_e2 = np.clip(0.84 + 0.10 * p_tooth_loc[edge_2px], 0.70, 0.95)[:, None]
+        patch_dst[inner_2] = char_buf[inner_2]
+        patch_dst[edge_2px] = patch_dst[edge_2px] * (1.0 - a_e2) + char_buf[edge_2px] * a_e2
+        patch_dst[edge_1px] = patch_dst[edge_1px] * (1.0 - a_e1) + char_buf[edge_1px] * a_e1
+
+        # Round 7: Weave soft painted grass tufts across 05-04a figure silhouette (shoulders, hem, arms & jeans;
+        # keeps face clean above v=0.16) so the lying figure nests organically into the meadow hollow!
+        if sid_c == "05-04a" and max(bw, bh) >= 36 * s:
+            by_e, bx_e = np.where(edge_1px)
+            if len(by_e) >= 10:
+                keep_e = (by_e.astype(np.float32) / float(max(bh, 1))) >= 0.16
+                by_k, bx_k = by_e[keep_e], bx_e[keep_e]
+                if len(by_k) >= 8:
+                    cx_e, cy_e = 0.5 * float(bw), 0.5 * float(bh)
+                    ang_e = np.arctan2(by_k.astype(np.float32) - cy_e, bx_k.astype(np.float32) - cx_e)
+                    ord_e = np.argsort(ang_e)
+                    by_k, bx_k = by_k[ord_e], bx_k[ord_e]
+                    n_ov_t = min(38, max(18, int(round(0.28 * min(bw, bh)))))
+                    s_idx = np.linspace(0, len(by_k) - 1, n_ov_t, dtype=np.int32)
+                    rng_ov = np.random.default_rng(70404 + int(b_state))
+                    g_t_cols = [
+                        pal.grass_color_for_sky(pal.GRASS_DARK * 0.90, sky).astype(np.float32),
+                        pal.grass_color_for_sky(pal.GRASS_MID, sky).astype(np.float32),
+                        pal.grass_color_for_sky(pal.GRASS_BRIGHT * 0.92, sky).astype(np.float32),
+                    ]
+                    for ti, ii in enumerate(s_idx):
+                        px_g = float(bx0 + bx_k[ii])
+                        py_g = float(by0 + by_k[ii])
+                        vx_i = (bx0 + cx_e) - px_g
+                        vy_i = (by0 + cy_e) - py_g
+                        vl = max(math.hypot(vx_i, vy_i), 1e-4)
+                        vx_i /= vl
+                        vy_i /= vl
+                        t_len = float(rng_ov.uniform(6.5, 13.0)) * s
+                        t_hw = float(rng_ov.uniform(1.8, 3.2)) * s
+                        x0_t = px_g - vx_i * (0.65 * t_len)
+                        y0_t = py_g - vy_i * (0.65 * t_len)
+                        x1_t = px_g + vx_i * (0.35 * t_len) + 0.25 * t_len
+                        y1_t = py_g + vy_i * (0.35 * t_len) - 0.14 * t_len
+                        bi_t = ti % len(sweep_b)
+                        draw_curved_stroke(
+                            canvas, x0_t, y0_t, x1_t, y1_t,
+                            float(rng_ov.uniform(-2.0, 2.0)) * s, t_hw,
+                            sweep_b[bi_t], g_t_cols[ti % 3], g_t_cols[(ti + 1) % 3],
+                            float(rng_ov.uniform(0.55, 0.78)),
+                            val_mod_tex=(sweep_v[bi_t] if sweep_v is not None else None),
+                            val_strength=0.045, capillary_rim=0.0,
+                        )
     else:
         patch_dst[local_mask] = char_buf[local_mask]
 

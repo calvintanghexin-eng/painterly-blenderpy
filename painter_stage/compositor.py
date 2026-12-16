@@ -128,14 +128,20 @@ def compute_cut_aware_post_cfg(
 
     if shot_id == "05-03b" or smode == "f3b_hat_hold":
         # Crisp sunlit foreground clarity for Elma's straw hat & pleated linen skirt
+        # + creamy gouache highlight-shoulder roll-off on bright sunlit grass slopes
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * 0.94, 0.0, 0.35))
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
+        overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.68)
     elif shot_id == "05-04a" or smode == "f4a_ascent":
         # Slightly deeper aerial perspective haze on the vertical overhead meadow pullback
+        # + Round 7 overhead figure/meadow integration & creamy sunlit slope highlight roll-off
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
         shot_len = max(1.0, float(shot_info.get("shot_len_24", 49.0)))
         u_ascent = float(np.clip(local_f / shot_len, 0.0, 1.0))
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * (1.02 + 0.14 * u_ascent), 0.0, 0.35))
+        overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.72)
+        if float(base_cfg.impasto_strength) > 1e-4:
+            overrides["impasto_overhead_figure_integrate"] = max(float(base_cfg.impasto_overhead_figure_integrate), 0.96)
     elif shot_id == "05-04b" or smode == "f4b_hand_pov":
         # Warm backlit sky glow behind reaching hand
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.08, 0.0, 0.35))

@@ -501,6 +501,351 @@ def _stamp_impasto_dab(
 
 
 # ---------------------------------------------------------------------------
+# 4b. Overhead Lying Figure & Meadow Hollow Integration (05-04a)
+# ---------------------------------------------------------------------------
+
+def _largest_component_mask(mask: np.ndarray, ds: int = 2) -> np.ndarray:
+    """Fast pure-NumPy largest connected component on a downsampled binary mask."""
+    H, W = mask.shape
+    ds = max(1, int(ds))
+    small = mask[::ds, ::ds]
+    sh, sw = small.shape
+    visited = np.zeros((sh, sw), dtype=bool)
+    ys_all, xs_all = np.where(small)
+    if len(ys_all) == 0:
+        return np.zeros_like(mask, dtype=bool)
+
+    best_comp = []
+    for y0, x0 in zip(ys_all.tolist(), xs_all.tolist()):
+        if visited[y0, x0]:
+            continue
+        stack = [(y0, x0)]
+        visited[y0, x0] = True
+        comp = []
+        while stack:
+            cy, cx = stack.pop()
+            comp.append((cy, cx))
+            for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                if 0 <= ny < sh and 0 <= nx < sw and not visited[ny, nx] and small[ny, nx]:
+                    visited[ny, nx] = True
+                    stack.append((ny, nx))
+        if len(comp) > len(best_comp):
+            best_comp = comp
+
+    if not best_comp:
+        return np.zeros_like(mask, dtype=bool)
+
+    out_small = np.zeros((sh, sw), dtype=np.uint8)
+    cy_idx = np.array([p[0] for p in best_comp], dtype=np.int32)
+    cx_idx = np.array([p[1] for p in best_comp], dtype=np.int32)
+    out_small[cy_idx, cx_idx] = 255
+    if ds == 1:
+        return out_small > 0
+    up = np.asarray(Image.fromarray(out_small).resize((W, H), Image.BILINEAR), dtype=np.float32)
+    return (up > 96.0) & mask
+
+
+def integrate_overhead_figure_and_meadow(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 1.0,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Dissolve stair-stepped pixel cutouts on the overhead lying figure (`05-04a`) into
+    hand-painted meadow-hollow integration:
+      1. Ground-contact shadow occlusion nesting the figure recessed inside the grass hollow.
+      2. Sculpted gouache shirt-fold brushwork (warm-cream impasto ridges + cool periwinkle/slate
+         fold shadows), directional indigo/slate denim strokes on jeans, and warm-to-cool arm/head shading.
+      3. Dry-brush silhouette contour softening + figure-locked overlapping painted grass tufts
+         weaving organically across shoulders, shirt hem, arms, and jeans edges (protecting the face).
+    Strictly deterministic and locked on-2s (`frame_idx // 2`) for zero temporal flicker.
+    """
+    strength = float(np.clip(strength, 0.0, 1.0))
+    if strength <= 1e-4:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    r, g, b = ref_img[..., 0], ref_img[..., 1], ref_img[..., 2]
+    luma = (0.2126 * r + 0.7152 * g + 0.0722 * b).astype(np.float32)
+    cmax = np.maximum(np.maximum(r, g), b)
+    cmin = np.minimum(np.minimum(r, g), b)
+    sat = np.where(cmax > 1e-6, (cmax - cmin) / (cmax + 1e-6), 0.0).astype(np.float32)
+
+    # Identify non-grass figure pixels: white/ivory shirt, indigo/slate jeans, pale skin, dark hair/shoes
+    green_exc = g - 0.5 * (r + b)
+    is_meadow = (green_exc > 0.045) & (g > b + 0.075)
+    shirt_raw = (~is_meadow) & (luma > 0.68) & (sat < 0.24) & ((g - b) < 0.13)
+    jeans_raw = (~is_meadow) & (b > g + 0.010) & (b > r + 0.010) & (luma < 0.68)
+    skin_raw = (~is_meadow) & (~shirt_raw) & (~jeans_raw) & (r > b + 0.025) & (r >= g - 0.01) & (luma > 0.48)
+    hair_raw = (~is_meadow) & (luma < 0.36) & (b >= r - 0.03) & ((g - b) < 0.065)
+
+    # Keep only the primary connected figure (filters out scattered tiny wildflowers in the meadow!)
+    core_raw = shirt_raw | jeans_raw | skin_raw | hair_raw
+    core_bridge = (_gauss_f32(core_raw.astype(np.float32), sigma=max(1.2, 1.8 * s)) > 0.18) | core_raw
+    fig_comp = _largest_component_mask(core_bridge, ds=2 if H >= 360 else 1)
+    fig_mask = fig_comp & core_raw
+
+    # Guard: require a genuine overhead figure (shirt + jeans/skin mass, >= 0.12% of frame area)
+    fig_area = int(fig_mask.sum())
+    if fig_area < max(40, int(0.0012 * H * W)):
+        return canvas, height_buf
+
+    ys_f, xs_f = np.where(fig_mask)
+    y0_f, y1_f = int(ys_f.min()), int(ys_f.max()) + 1
+    x0_f, x1_f = int(xs_f.min()), int(xs_f.max()) + 1
+    bw_f = max(1, x1_f - x0_f)
+    bh_f = max(1, y1_f - y0_f)
+    if int((shirt_raw & fig_mask).sum()) < 16:
+        return canvas, height_buf
+
+    shirt_m = fig_mask & shirt_raw
+    jeans_m = fig_mask & jeans_raw
+    skin_m = fig_mask & skin_raw
+    hair_m = fig_mask & hair_raw
+
+    # Normalized figure-local coordinates (u_f, v_f) in [0, 1] for figure-locked brushwork
+    yy_all, xx_all = np.mgrid[y0_f:y1_f, x0_f:x1_f].astype(np.float32)
+    u_f = (xx_all - float(x0_f)) / float(bw_f)
+    v_f = (yy_all - float(y0_f)) / float(bh_f)
+    fig_s = float(np.clip(min(bw_f, bh_f) / 72.0, 0.42, 1.65))
+
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    # 1) Ground-contact shadow occlusion around the figure perimeter (nests figure recessed in the hollow!)
+    pad_sh = max(6, int(round(12.0 * fig_s * s)))
+    sy0, sy1 = max(0, y0_f - pad_sh), min(H, y1_f + pad_sh)
+    sx0, sx1 = max(0, x0_f - pad_sh), min(W, x1_f + pad_sh)
+    sub_fig = fig_mask[sy0:sy1, sx0:sx1].astype(np.float32)
+    # Shift slightly down-right (+2.2*s, +2.0*s) opposite upper-left summer sun
+    ox_sh = max(1, int(round(2.2 * s * fig_s)))
+    oy_sh = max(1, int(round(2.0 * s * fig_s)))
+    shifted = np.zeros_like(sub_fig)
+    shifted[oy_sh:, ox_sh:] = sub_fig[:-oy_sh, :-ox_sh]
+    sh_halo = _gauss_f32(np.maximum(sub_fig, shifted), sigma=max(2.0, 4.2 * s * fig_s))
+    sh_alpha = np.clip((sh_halo * 1.45) * (1.0 - sub_fig) * (0.34 * strength), 0.0, 0.36)
+    sh_col = np.array([0.235, 0.292, 0.215], dtype=np.float32)[None, None, :]
+    out[sy0:sy1, sx0:sx1] = out[sy0:sy1, sx0:sx1] * (1.0 - sh_alpha[..., None]) + sh_col * sh_alpha[..., None]
+
+    # 2) Sculpted gouache brushwork inside figure zones (shirt folds, denim strokes, arm/head shading)
+    fig_canvas = out[y0_f:y1_f, x0_f:x1_f].copy()
+    fig_h = h_out[y0_f:y1_f, x0_f:x1_f].copy()
+    fig_ref = ref_img[y0_f:y1_f, x0_f:x1_f]
+    fig_tooth = tooth_buf[y0_f:y1_f, x0_f:x1_f]
+
+    # 2a) Sculpted white-shirt gouache folds: warm-cream sunlit impasto ridges + cool periwinkle/slate fold shadows
+    sh_lit = np.array([0.955, 0.934, 0.868], dtype=np.float32)
+    sh_mid = np.array([0.855, 0.868, 0.896], dtype=np.float32)
+    sh_shd = np.array([0.665, 0.715, 0.818], dtype=np.float32)
+    sh_deep = np.array([0.558, 0.618, 0.748], dtype=np.float32)
+    sub_shirt = shirt_m[y0_f:y1_f, x0_f:x1_f]
+    if np.any(sub_shirt):
+        # Soft directional gouache base shading across torso (warm upper-left sun -> cool lower-right fold pocket)
+        fold_wave = (
+            0.55 * np.sin((u_f - 0.50) * 12.0 + (v_f - 0.28) * 19.0)
+            + 0.35 * np.cos((u_f - 0.35) * 16.5 - (v_f - 0.32) * 11.5)
+        )
+        sun_grad = np.clip(0.55 - 0.44 * (u_f - 0.45) - 0.32 * (v_f - 0.25) + 0.30 * fold_wave, 0.0, 1.0)
+        t_hi = np.clip((sun_grad - 0.56) / 0.24, 0.0, 1.0)[..., None]
+        t_lo = np.clip((sun_grad - 0.26) / 0.28, 0.0, 1.0)[..., None]
+        shirt_base = sh_shd * (1.0 - t_lo) + sh_mid * (t_lo * (1.0 - t_hi)) + sh_lit * (t_lo * t_hi)
+        blend_s = 0.68 * strength
+        fig_canvas[sub_shirt] = fig_canvas[sub_shirt] * (1.0 - blend_s) + shirt_base[sub_shirt] * blend_s
+
+        # Directional hog-bristle shirt-fold strokes (diagonal creases across chest, shoulders & hem!)
+        shirt_strokes = [
+            # (uf, vf, len_f, wid_f, ang_deg, col0, col1, alpha, h_mul, bid)
+            (0.36, 0.20, 0.38, 0.11, -28.0, sh_lit,  sh_mid,  0.80, 1.15, 0),
+            (0.56, 0.22, 0.40, 0.11, -22.0, sh_shd,  sh_deep, 0.78, 1.05, 1),
+            (0.42, 0.30, 0.44, 0.12, -32.0, sh_lit,  sh_mid,  0.82, 1.25, 2),
+            (0.60, 0.33, 0.42, 0.11, -26.0, sh_shd,  sh_deep, 0.78, 1.05, 3),
+            (0.38, 0.40, 0.46, 0.11, -18.0, sh_lit,  sh_lit,  0.80, 1.20, 4),
+            (0.55, 0.43, 0.44, 0.11, -24.0, sh_deep, sh_shd,  0.78, 1.10, 5),
+            (0.46, 0.48, 0.48, 0.10, -12.0, sh_deep, sh_shd,  0.74, 0.95, 6),
+            (0.28, 0.26, 0.30, 0.10,  76.0, sh_lit,  sh_mid,  0.74, 1.00, 7),
+            (0.72, 0.28, 0.30, 0.10, -78.0, sh_shd,  sh_deep, 0.74, 1.00, 1),
+        ]
+        shirt_paint = fig_canvas.copy()
+        shirt_h_tmp = fig_h.copy()
+        for uf0, vf0, lf, wf, ang_d, c0, c1, alp, hm, bid in shirt_strokes:
+            b_a, b_h, b_v = brushes[bid % len(brushes)]
+            _stamp_impasto_dab(
+                shirt_paint, shirt_h_tmp, fig_ref, fig_tooth,
+                uf0 * bw_f, vf0 * bh_f,
+                max(6.0, lf * bw_f), max(3.0, wf * bw_f),
+                math.radians(ang_d), c0, c1,
+                alp * strength, hm * 0.95,
+                b_a, b_h, b_v, edge_tol=0.65, tooth_strength=0.28,
+            )
+        fig_canvas[sub_shirt] = shirt_paint[sub_shirt]
+        fig_h[sub_shirt] = shirt_h_tmp[sub_shirt]
+
+    # 2b) Directional indigo/slate denim fabric strokes on jeans
+    dn_lit = np.array([0.435, 0.488, 0.602], dtype=np.float32)
+    dn_mid = np.array([0.340, 0.392, 0.505], dtype=np.float32)
+    dn_shd = np.array([0.238, 0.282, 0.398], dtype=np.float32)
+    sub_jeans = jeans_m[y0_f:y1_f, x0_f:x1_f]
+    if np.any(sub_jeans):
+        jeans_paint = fig_canvas.copy()
+        jeans_h_tmp = fig_h.copy()
+        denim_strokes = [
+            (0.36, 0.56, 0.26, 0.09,  82.0, dn_lit, dn_mid, 0.72, 1.00, 0),
+            (0.62, 0.57, 0.26, 0.09,  94.0, dn_mid, dn_shd, 0.70, 0.95, 2),
+            (0.35, 0.68, 0.28, 0.09,  85.0, dn_lit, dn_shd, 0.70, 1.05, 4),
+            (0.64, 0.70, 0.28, 0.09,  92.0, dn_shd, dn_mid, 0.68, 0.95, 5),
+            (0.37, 0.82, 0.26, 0.08,  86.0, dn_mid, dn_lit, 0.66, 0.90, 3),
+            (0.62, 0.83, 0.26, 0.08,  92.0, dn_shd, dn_mid, 0.66, 0.90, 6),
+            (0.49, 0.60, 0.30, 0.08, -22.0, dn_shd, dn_mid, 0.58, 0.85, 1),
+        ]
+        for uf0, vf0, lf, wf, ang_d, c0, c1, alp, hm, bid in denim_strokes:
+            b_a, b_h, b_v = brushes[bid % len(brushes)]
+            _stamp_impasto_dab(
+                jeans_paint, jeans_h_tmp, fig_ref, fig_tooth,
+                uf0 * bw_f, vf0 * bh_f,
+                max(5.5, lf * bh_f * 0.45), max(2.6, wf * bw_f),
+                math.radians(ang_d), c0, c1,
+                alp * strength, hm * 0.90,
+                b_a, b_h, b_v, edge_tol=0.65, tooth_strength=0.25,
+            )
+        fig_canvas[sub_jeans] = jeans_paint[sub_jeans]
+        fig_h[sub_jeans] = jeans_h_tmp[sub_jeans]
+
+    # 2c) Warm-to-cool painterly arm & head skin shading + hair crown sheen
+    sk_lit = np.array([0.922, 0.840, 0.768], dtype=np.float32)
+    sk_shd = np.array([0.768, 0.692, 0.662], dtype=np.float32)
+    sub_skin = skin_m[y0_f:y1_f, x0_f:x1_f]
+    if np.any(sub_skin):
+        sk_t = np.clip(0.62 - 0.55 * (u_f - 0.48) - 0.22 * (v_f - 0.35), 0.0, 1.0)[..., None]
+        sk_grad = sk_shd * (1.0 - sk_t) + sk_lit * sk_t
+        fig_canvas[sub_skin] = fig_canvas[sub_skin] * (1.0 - 0.42 * strength) + sk_grad[sub_skin] * (0.42 * strength)
+
+    sub_hair = hair_m[y0_f:y1_f, x0_f:x1_f]
+    if np.any(sub_hair):
+        hr_lit = np.array([0.275, 0.318, 0.445], dtype=np.float32)
+        hr_shd = np.array([0.165, 0.195, 0.295], dtype=np.float32)
+        hr_t = np.clip(0.65 - 0.70 * (u_f - 0.45) - 0.50 * v_f, 0.0, 1.0)[..., None]
+        hr_grad = hr_shd * (1.0 - hr_t) + hr_lit * hr_t
+        fig_canvas[sub_hair] = fig_canvas[sub_hair] * (1.0 - 0.38 * strength) + hr_grad[sub_hair] * (0.38 * strength)
+
+    out[y0_f:y1_f, x0_f:x1_f] = fig_canvas
+    h_out[y0_f:y1_f, x0_f:x1_f] = fig_h
+
+    # 3) Dry-brush contour softening along the figure silhouette (dissolves stair-stepped pixel edges!)
+    fig_f = fig_mask[sy0:sy1, sx0:sx1].astype(np.float32)
+    soft_m = _gauss_f32(fig_f, sigma=max(0.85, 1.35 * s))
+    edge_band = np.clip(4.0 * soft_m * (1.0 - soft_m), 0.0, 1.0)
+    # Modulate edge softness slightly with cold-press tooth so silhouette reads as dry-brush gouache, not digital blur
+    edge_tooth = np.clip(0.72 + 0.36 * tooth_buf[sy0:sy1, sx0:sx1], 0.35, 1.15)
+    edge_w = np.clip(edge_band * edge_tooth * (0.76 * strength), 0.0, 0.80)
+    if np.any(edge_w > 0.02):
+        sub_out = out[sy0:sy1, sx0:sx1]
+        sub_blur = _gauss_f32(sub_out, sigma=max(0.95, 1.45 * s))
+        out[sy0:sy1, sx0:sx1] = sub_out * (1.0 - edge_w[..., None]) + sub_blur * edge_w[..., None]
+
+    # 4) Figure-locked overlapping painted grass tufts weaving across shoulders, shirt hem, arms & jeans edges!
+    # Compute boundary pixels of fig_mask strictly below the face (v_f >= 0.14) so face stays clean
+    eroded = fig_mask.copy()
+    eroded[1:, :] &= fig_mask[:-1, :]
+    eroded[:-1, :] &= fig_mask[1:, :]
+    eroded[:, 1:] &= fig_mask[:, :-1]
+    eroded[:, :-1] &= fig_mask[:, 1:]
+    bdy_mask = fig_mask & (~eroded)
+    by_all, bx_all = np.where(bdy_mask)
+    if len(by_all) >= 12:
+        # Filter out top head/face crown (keep shoulders, arms, shirt hem, jeans & ankles!)
+        v_bdy = (by_all.astype(np.float32) - float(y0_f)) / float(bh_f)
+        keep_b = v_bdy >= 0.15
+        by_k = by_all[keep_b]
+        bx_k = bx_all[keep_b]
+        if len(by_k) >= 8:
+            # Sort boundary pixels angularly around the figure centroid for deterministic even spacing!
+            cx_c = float(x0_f) + 0.5 * float(bw_f)
+            cy_c = float(y0_f) + 0.5 * float(bh_f)
+            ang_b = np.arctan2(by_k.astype(np.float32) - cy_c, bx_k.astype(np.float32) - cx_c)
+            ord_b = np.argsort(ang_b)
+            by_k = by_k[ord_b]
+            bx_k = bx_k[ord_b]
+
+            n_tufts = min(54, max(28, int(round(44 * fig_s))))
+            sample_idx = np.linspace(0, len(by_k) - 1, n_tufts, dtype=np.int32)
+            rng_t = np.random.default_rng((int(seed) + 70404) & 0xFFFFFFFF)
+            hold_step = int(frame_idx) // 2
+            t_wind = float(hold_step) / 12.0
+
+            # Precompute soft blurred meadow color outside fig_mask for natural local color sampling
+            meadow_only = np.where(fig_mask[..., None], 0.0, out).astype(np.float32)
+            meadow_w = (~fig_mask).astype(np.float32)
+            m_num = _gauss_f32(meadow_only, sigma=max(2.5, 4.5 * s))
+            m_den = np.maximum(_gauss_f32(meadow_w, sigma=max(2.5, 4.5 * s)), 1e-4)
+            local_meadow = (m_num / m_den[..., None]).astype(np.float32)
+
+            for ti, bi_idx in enumerate(sample_idx):
+                bx_p = float(bx_k[bi_idx])
+                by_p = float(by_k[bi_idx])
+                # Inward vector from boundary toward figure center + gentle windswept breeze angle
+                vx_in = cx_c - bx_p
+                vy_in = cy_c - by_p
+                vlen = max(math.hypot(vx_in, vy_in), 1e-4)
+                vx_in /= vlen
+                vy_in /= vlen
+
+                # Verify this boundary point faces genuine outer meadow (skip narrow inner arm-to-torso gaps!)
+                ox_chk = int(np.clip(round(bx_p - vx_in * 5.5 * s), 0, W - 1))
+                oy_chk = int(np.clip(round(by_p - vy_in * 5.5 * s), 0, H - 1))
+                if fig_mask[oy_chk, ox_chk]:
+                    continue
+
+                # Gentle on-2s locked wind sway
+                sway = 0.12 * math.sin(t_wind * 1.25 + ti * 0.65)
+                # Sweep mostly tangential/diagonal along the meadow breeze so tips feather the edge organically
+                # rather than slicing perpendicularly across thin arms!
+                tx_tan = -vy_in
+                ty_tan = vx_in
+                # Pick tangent sign aligned with the rightward/upward breeze
+                if tx_tan * 0.85 + ty_tan * (-0.35) < 0.0:
+                    tx_tan, ty_tan = -tx_tan, -ty_tan
+                dir_x = 0.42 * vx_in + 0.58 * tx_tan
+                dir_y = 0.42 * vy_in + 0.58 * ty_tan
+                tuft_ang = math.atan2(dir_y, dir_x) + sway + float(rng_t.uniform(-0.18, 0.18))
+
+                # Sample local meadow color just outside the silhouette
+                sx_m = int(np.clip(round(bx_p - vx_in * 4.5 * s), 0, W - 1))
+                sy_m = int(np.clip(round(by_p - vy_in * 4.5 * s), 0, H - 1))
+                base_g = local_meadow[sy_m, sx_m]
+                if float(base_g[1]) < float(base_g[2]) + 0.04:
+                    base_g = np.array([0.46, 0.56, 0.27], dtype=np.float32)
+
+                dv_t = float(rng_t.uniform(-0.055, 0.075))
+                col0 = pal.apply_painterly_temp_shift(base_g * 0.94, dv_t - 0.03, temp_strength=0.42, min_val=0.06, max_val=0.88)
+                col1 = pal.apply_painterly_temp_shift(base_g * 1.08, dv_t + 0.05, temp_strength=0.42, min_val=0.08, max_val=0.90)
+
+                tuft_len = float(rng_t.uniform(6.5, 11.5)) * s * fig_s
+                tuft_wid = float(rng_t.uniform(2.0, 3.6)) * s * fig_s
+                # Anchor center outside the boundary so ONLY the soft feathered tip (outer ~2-3px) kisses the silhouette!
+                tcx = bx_p - vx_in * (0.42 * tuft_len)
+                tcy = by_p - vy_in * (0.42 * tuft_len)
+
+                b_a, b_h, b_v = brushes[ti % len(brushes)]
+                _stamp_impasto_dab(
+                    out, h_out, ref_img, tooth_buf,
+                    tcx, tcy, tuft_len, tuft_wid, tuft_ang,
+                    col0, col1,
+                    alpha_scale=float(rng_t.uniform(0.45, 0.66)) * strength,
+                    height_scale=0.72 * fig_s,
+                    b_alpha=b_a, b_height=b_h, b_val=b_v,
+                    edge_tol=1.8,  # Intentionally feather across the grass-to-figure silhouette!
+                    tooth_strength=0.34,
+                )
+
+    return out.astype(np.float32), h_out.astype(np.float32)
+
+
+# ---------------------------------------------------------------------------
 # 5. Main Impasto Synthesis Entry Point
 # ---------------------------------------------------------------------------
 
@@ -519,6 +864,7 @@ def apply_impasto_brushwork(
     wind_advect_strength: float = 1.0,
     depth: Optional[np.ndarray] = None,
     velocity_energy: float = 0.55,
+    overhead_figure_integrate: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -763,6 +1109,17 @@ def apply_impasto_brushwork(
         tooth_k=0.34, hero_only=True, tier_id=2,
     )
 
+    # 3b. Round 7: Optional overhead lying figure & meadow hollow integration (`05-04a`):
+    # weaves overlapping painted grass tufts, dry-brush contour softening, ground-contact shadow,
+    # and sculpted gouache shirt-fold / denim / arm brushwork BEFORE 3D impasto relief lighting!
+    if (not is_night) and float(overhead_figure_integrate) > 1e-4:
+        canvas, height_buf = integrate_overhead_figure_and_meadow(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(overhead_figure_integrate),
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
     # 4. Physical 3D Impasto Paint-Ridge Relief Lighting (foreground-weighted so sky stays creamy & hero ridges pop!)
     if ridge_strength > 1e-4:
         h_smooth = _gauss_f32(height_buf, sigma=max(0.75, 1.05 * s))
@@ -780,9 +1137,14 @@ def apply_impasto_brushwork(
             sh_tint = np.array([0.05, 0.07, 0.18], dtype=np.float32)[None, None, :]
             r_gain = float(ridge_strength) * 0.36
         else:
-            hi_tint = np.array([0.98, 0.94, 0.78], dtype=np.float32)[None, None, :]
+            # Round 7: Creamy warm olive-ochre ridge catchlight + gentle highlight-shoulder attenuation
+            # so sunlit yellow-green grass peaks never blow out into hot lime highlights!
+            hi_tint = np.array([0.95, 0.90, 0.74], dtype=np.float32)[None, None, :]
             sh_tint = np.array([0.16, 0.21, 0.18], dtype=np.float32)[None, None, :]
-            r_gain = float(ridge_strength) * 0.48
+            r_gain = float(ridge_strength) * 0.46
+            c_luma = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2])
+            hi_shoulder = np.clip(1.0 - np.clip((c_luma - 0.66) / 0.24, 0.0, 1.0) * 0.58, 0.42, 1.0)[..., None]
+            pos_r = pos_r * hi_shoulder
 
         canvas = canvas + pos_r * r_gain * (hi_tint - canvas * 0.34) - neg_r * (r_gain * 0.74) * (canvas - sh_tint * 0.45)
 

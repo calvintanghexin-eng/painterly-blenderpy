@@ -324,9 +324,17 @@ def _assign_amy_clothing_materials(amy_obj, mats):
             poly.material_index = 4  # dark shoes
 
 
-def _apply_painterly_cloth_facets(obj, amplitude=0.0075, scale=18.0, seed=6101, include_silhouette_folds=True):
+def _apply_painterly_cloth_facets(
+    obj,
+    amplitude=0.0075,
+    scale=18.0,
+    seed=6101,
+    include_silhouette_folds=True,
+    overhead_tuck=True,
+):
     """Apply sculpted impasto brush-plane facets + region-aware collar/cloth-fold and hair-tuft
-    silhouette displacement so character meshes catch rich 3-tier painterly planes instead of smooth CGI shading.
+    silhouette displacement (plus Round 7 overhead grass-tuck & top-down shirt/denim fold relief)
+    so character meshes catch rich 3-tier painterly planes instead of smooth CGI shading.
     """
     mesh = obj.data
     if not mesh or len(mesh.vertices) == 0:
@@ -337,6 +345,11 @@ def _apply_painterly_cloth_facets(obj, amplitude=0.0075, scale=18.0, seed=6101, 
             coords[:, 0], coords[:, 1], coords[:, 2],
             amplitude=amplitude, seed=seed,
         )
+        if overhead_tuck:
+            disp = disp + 0.55 * tm.compute_overhead_grass_tuck_and_folds(
+                coords[:, 0], coords[:, 1], coords[:, 2],
+                amplitude=amplitude, seed=seed + 6,
+            )
     else:
         disp = tm.painterly_facet_displacement(
             coords[:, 0], coords[:, 1], coords[:, 2],
@@ -345,6 +358,29 @@ def _apply_painterly_cloth_facets(obj, amplitude=0.0075, scale=18.0, seed=6101, 
     for v, d in zip(mesh.vertices, disp):
         v.co += v.normal * float(d)
     mesh.update()
+
+
+def build_overhead_hollow_grass_tuck_tufts(
+    mat_grass=None,
+    center_xy=(0.0, 0.02),
+    n_tufts=36,
+    seed=7104,
+):
+    """Round 7: Build 3D overhead grass-tuck tuft ring around Amy_Lying in the East hollow so
+    3D-derived overhead passes (`05-04a`) naturally nestle the lying figure inside meadow blades.
+    """
+    verts, faces = tm.compute_overhead_tuft_ring_geometry(center_xy=center_xy, n_tufts=n_tufts, seed=seed)
+    mesh = bpy.data.meshes.new("Overhead_Hollow_GrassTuck_Mesh")
+    mesh.from_pydata([tuple(v) for v in verts], [], [tuple(int(i) for i in f) for f in faces])
+    mesh.update()
+    obj = bpy.data.objects.new("Overhead_Hollow_GrassTuck", mesh)
+    if getattr(bpy.context, "collection", None) is not None:
+        bpy.context.collection.objects.link(obj)
+    obj.pass_index = 2
+    if mat_grass is not None:
+        obj.data.materials.clear()
+        obj.data.materials.append(mat_grass)
+    return obj
 
 
 def _build_amy_lying(mats):
