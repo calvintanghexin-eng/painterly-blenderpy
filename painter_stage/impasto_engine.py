@@ -1553,6 +1553,293 @@ def sculpt_rolling_cloud_sea(
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
 
+def sculpt_backlit_cloud_plume_and_hand_rim(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    brushes: list,
+    strength: float = 0.92,
+    seed: int = 20250501,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 11: Volumetric cumulus cloud-plume impasto & backlit finger-silhouette rim integration (`05-04b`).
+
+    1. Isolates the bright diagonal-vertical cloud plume (and upper sky clouds, strictly excluding the
+       raised hand and bottom white shirt cuff) and fits its natural diagonal-vertical ascent axis.
+    2. Carves layered warm-cream / pale-ochre sunlit cloud crowns, cool slate-periwinkle volumetric
+       billow shadows, and sweeping upward hog-bristle / palette-knife impasto texture along the
+       plume's ascent, matching `05-02`'s sculpted cumulus richness.
+    3. When the backlit raised hand is in frame, refines the warm golden-ivory backlit finger-silhouette
+       rim glow and delicate atmospheric light wrap along the finger edges without losing crisp hand
+       silhouette readability or dorsal gouache skin brushwork.
+    Strictly deterministic & locked on-2s (`frame_idx // 2`), zero forbidden colors.
+    """
+    strength = float(np.clip(strength, 0.0, 1.0))
+    if strength <= 1e-4:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    r_ch = ref_img[..., 0]
+    g_ch = ref_img[..., 1]
+    b_ch = ref_img[..., 2]
+    luma = (0.2126 * r_ch + 0.7152 * g_ch + 0.0722 * b_ch).astype(np.float32)
+    cmax = np.maximum(np.maximum(r_ch, g_ch), b_ch)
+    cmin = np.minimum(np.minimum(r_ch, g_ch), b_ch)
+    sat = (cmax - cmin) / np.maximum(cmax, 1e-4)
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1. Detect backlit raised hand silhouette (warm sunlit skin in center/lower-right, distinct from yellow grass)
+    hand_cand = (
+        (r_ch > g_ch + 0.020)
+        & (r_ch > b_ch + 0.048)
+        & (b_ch > 0.36)
+        & (luma > 0.40)
+        & (luma < 0.87)
+        & (xx > 0.30 * float(W))
+        & (xx < 0.84 * float(W))
+        & (yy > 0.16 * float(H))
+    )
+    hand_mask = np.zeros((H, W), dtype=bool)
+    if int(hand_cand.sum()) >= max(150, int(0.008 * H * W)):
+        hand_bridge = (_gauss_f32(hand_cand.astype(np.float32), sigma=max(1.0, 1.4 * s)) > 0.32) | hand_cand
+        hm_cand = _largest_component_mask(hand_bridge, ds=2 if H >= 360 else 1) & hand_cand
+        if int(hm_cand.sum()) >= max(150, int(0.008 * H * W)):
+            hand_mask = hm_cand
+
+    # 2. Detect bright vertical/diagonal cumulus cloud plume & upper sky clouds (exclude hand & bottom shirt cuff)
+    #    Use BOTH a core mask (for PCA/sampling) AND a smooth soft alpha mask (eliminates any speckled edge pixels!)
+    is_cuff_zone = (yy > 0.84 * float(H)) & (xx > 0.48 * float(W)) & (xx < 0.82 * float(W))
+    cloud_plume = (
+        (luma > 0.72)
+        & (sat < 0.24)
+        & (b_ch > g_ch * 0.86)
+        & (~hand_mask)
+        & (~is_cuff_zone)
+    )
+    if int(cloud_plume.sum()) < max(120, int(0.004 * H * W)):
+        return canvas, height_buf
+
+    cloud_soft_raw = (
+        np.clip((luma - 0.67) / 0.11, 0.0, 1.0)
+        * np.clip((0.28 - sat) / 0.09, 0.0, 1.0)
+        * np.clip((b_ch - g_ch * 0.82) / 0.08, 0.0, 1.0)
+        * (~hand_mask).astype(np.float32)
+        * (~is_cuff_zone).astype(np.float32)
+    ).astype(np.float32)
+    cloud_soft = np.clip(_gauss_f32(cloud_soft_raw, sigma=max(0.85, 1.25 * s)), 0.0, 1.0)
+    cloud_soft = np.where(hand_mask | is_cuff_zone, 0.0, cloud_soft)
+
+    # Fit natural diagonal-vertical ascent axis via 2D PCA on the primary cloud plume component
+    plume_bridge = (_gauss_f32(cloud_plume.astype(np.float32), sigma=max(1.2, 2.0 * s)) > 0.28) | cloud_plume
+    main_plume = _largest_component_mask(plume_bridge, ds=2 if H >= 360 else 1) & cloud_plume
+    if int(main_plume.sum()) >= 80:
+        py_m, px_m = np.where(main_plume)
+    else:
+        py_m, px_m = np.where(cloud_plume)
+
+    cx_p = float(px_m.mean())
+    cy_p = float(py_m.mean())
+    dx_m = px_m.astype(np.float64) - cx_p
+    dy_m = py_m.astype(np.float64) - cy_p
+    cxx = float(np.mean(dx_m * dx_m))
+    cxy = float(np.mean(dx_m * dy_m))
+    cyy = float(np.mean(dy_m * dy_m))
+    ang_pca = 0.5 * math.atan2(2.0 * cxy, cxx - cyy)
+    # Ascent unit vector (ex, ey) oriented UPWARD (ey <= 0) along the plume's natural diagonal-vertical rise
+    ex, ey = math.cos(ang_pca), math.sin(ang_pca)
+    if ey > 0.0:
+        ex, ey = -ex, -ey
+    # Across-plume normal (nx, ny) oriented toward the anti-sun RIGHT/LOWER side (nx >= 0)
+    nx, ny = -ey, ex
+    if nx < 0.0:
+        nx, ny = -nx, -ny
+
+    s_along_m = dx_m * ex + dy_m * ey
+    s_across_m = dx_m * nx + dy_m * ny
+    s_min = float(np.percentile(s_along_m, 2))
+    s_max = float(np.percentile(s_along_m, 98))
+    L_span = max(s_max - s_min, 24.0 * s)
+    W_half = max(float(np.percentile(np.abs(s_across_m), 92)), 14.0 * s)
+
+    # Smooth edge gradients on cloud mask to distinguish sunward upper-left crowns from anti-sun right/lower bellies
+    plume_f = _gauss_f32(cloud_soft, sigma=max(1.8, 3.4 * s))
+    gx_c, gy_c = _sobel_xy(plume_f)
+    gmag_c = np.sqrt(gx_c * gx_c + gy_c * gy_c + 1e-8)
+    # Outward normal is (-gx_c, -gy_c); sun comes from upper-left (-0.72, -0.69) -> dot = +0.72*gx_c + 0.69*gy_c
+    sun_edge = np.clip((0.72 * gx_c + 0.69 * gy_c) / np.maximum(gmag_c, 0.03), -1.0, 1.0)
+    edge_band = np.clip(gmag_c / 0.085, 0.0, 1.0)
+
+    # Global plume coordinates & organic volumetric cumulus billows along the diagonal-vertical ascent
+    dx_all = xx - float(cx_p)
+    dy_all = yy - float(cy_p)
+    u_asc = np.clip((dx_all * float(ex) + dy_all * float(ey) - float(s_min)) / float(L_span), 0.0, 1.0)
+    v_acr = np.clip((dx_all * float(nx) + dy_all * float(ny)) / float(W_half), -1.4, 1.4)
+
+    # Multi-scale billowing cumulus puffs (carves sculptural cloud domes & cool slate-periwinkle crevices!)
+    billow = (
+        0.52 * np.sin(u_asc * 14.5 + 1.15 * v_acr + 0.4)
+        + 0.30 * np.cos(u_asc * 25.0 - 2.65 * v_acr - 0.7)
+        + 0.18 * np.sin(v_acr * 4.8 + u_asc * 8.5 + 1.1)
+    ).astype(np.float32)
+    tooth_mod = np.clip(0.76 + 0.38 * tooth_buf, 0.36, 1.22).astype(np.float32)
+
+    # Palette-safe volumetric cumulus pigments (harmonized with 05-02 rolling cloud-sea!)
+    c_rim_gold   = np.array([0.952, 0.916, 0.768], dtype=np.float32)  # warm golden-cream sunlit rim
+    c_ochre_crn  = np.array([0.914, 0.864, 0.716], dtype=np.float32)  # warm pale-ochre sunlit cloud crown
+    c_warm_cream = np.array([0.918, 0.892, 0.812], dtype=np.float32)  # sunlit warm cream cumulus body
+    c_soft_peri  = np.array([0.718, 0.768, 0.868], dtype=np.float32)  # soft pearlescent periwinkle halftone
+    c_peri_shd   = np.array([0.508, 0.582, 0.768], dtype=np.float32)  # cool slate-periwinkle volumetric billow shadow
+    c_slate_deep = np.array([0.378, 0.448, 0.664], dtype=np.float32)  # deep muted slate-periwinkle crevice/underbelly
+
+    # Volumetric lighting weights inside cloud_plume:
+    # - Sunward left/upper edge & positive billow crests -> warm golden-cream / pale-ochre crowns
+    # - Anti-sun right/lower belly & recessed billow crevices -> rich cool slate-periwinkle volumetric shadows
+    sun_side = np.where(main_plume, np.clip(0.46 - 0.62 * v_acr + 0.32 * sun_edge * edge_band, 0.0, 1.0),
+                        np.clip(0.48 + 0.50 * sun_edge * edge_band + 0.25 * billow, 0.0, 1.0))
+    crown_w = np.clip((sun_side - 0.38) / 0.50 + 0.30 * billow + 0.14 * u_asc, 0.0, 1.0)
+    shd_w = np.clip((0.58 - sun_side) / 0.52 - 0.34 * billow + 0.16 * (1.0 - u_asc), 0.0, 1.0)
+    deep_shd_w = np.clip((shd_w - 0.42) / 0.54, 0.0, 1.0) ** 1.30
+    rim_w = np.clip(sun_edge * edge_band * (0.58 + 0.42 * np.clip(billow + 0.5, 0.0, 1.0)), 0.0, 1.0)
+
+    # Compose sculpted volumetric cloud color
+    vol_col = (
+        c_warm_cream[None, None, :] * (1.0 - 0.42 * crown_w[..., None])
+        + c_ochre_crn[None, None, :] * (0.42 * crown_w[..., None])
+    )
+    vol_col = vol_col * (1.0 - (0.38 * np.clip(shd_w * 0.78, 0.0, 1.0))[..., None]) + c_soft_peri[None, None, :] * (0.38 * np.clip(shd_w * 0.78, 0.0, 1.0))[..., None]
+    vol_col = vol_col * (1.0 - (0.64 * shd_w)[..., None]) + c_peri_shd[None, None, :] * (0.64 * shd_w)[..., None]
+    vol_col = vol_col * (1.0 - (0.48 * deep_shd_w)[..., None]) + c_slate_deep[None, None, :] * (0.48 * deep_shd_w)[..., None]
+    vol_col = vol_col * (1.0 - (0.46 * rim_w)[..., None]) + c_rim_gold[None, None, :] * (0.46 * rim_w)[..., None]
+
+    # Smoothly blend sculpted volumetric base using soft anti-aliased cloud_soft (zero speckled edge pixels!)
+    blend_v = np.clip(0.76 * strength * (0.80 + 0.20 * tooth_mod), 0.0, 0.88) * cloud_soft
+    out = out * (1.0 - blend_v[..., None]) + vol_col * blend_v[..., None]
+    ridge_add = (0.36 * np.clip(billow + 0.45, 0.0, 1.0) + 0.38 * rim_w + 0.22 * crown_w) * tooth_mod * strength * cloud_soft
+    h_out = h_out * (1.0 - 0.45 * cloud_soft) + ridge_add * 1.25
+
+    # 3. Stamp sweeping upward hog-bristle / palette-knife impasto dabs along the plume's natural ascent
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 11048 + hold_step * 991) & 0xFFFFFFFF)
+    ascent_ang = math.atan2(ey, ex)
+
+    plume_canvas = out.copy()
+    plume_h = h_out.copy()
+
+    # 3a. Interior volumetric cumulus billow brushwork (grid-sampled strictly inside cloud_plume)
+    stride = max(7, int(round(11.5 * s)))
+    ys_g = np.arange(stride // 2, H, stride)
+    xs_g = np.arange(stride // 2, W, stride)
+    gy_g, gx_g = np.meshgrid(ys_g, xs_g, indexing="ij")
+    fy = gy_g.ravel()
+    fx = gx_g.ravel()
+    in_pl = cloud_plume[fy, fx]
+    fy, fx = fy[in_pl], fx[in_pl]
+
+    for idx_k, (yy_k, xx_k) in enumerate(zip(fy, fx)):
+        sw_k = float(shd_w[yy_k, xx_k])
+        cw_k = float(crown_w[yy_k, xx_k])
+        bv_k = float(billow[yy_k, xx_k])
+        # Sweeping upward diagonal-vertical ascent angle with gentle organic cumulus billow curl
+        ang_k = ascent_ang + 0.26 * bv_k + float(rng.uniform(-0.18, 0.18))
+        b_a, b_h, b_v = brushes[(idx_k * 3 + 1) % len(brushes)]
+        base_c = out[yy_k, xx_k]
+        if sw_k > 0.40:
+            c0 = (base_c * 0.42 + c_peri_shd * 0.58).astype(np.float32)
+            c1 = (base_c * 0.44 + c_slate_deep * 0.56).astype(np.float32)
+            h_m = 1.04 * strength
+            alp_k = 0.66 * strength
+        elif cw_k > 0.50:
+            c0 = (base_c * 0.44 + c_ochre_crn * 0.56).astype(np.float32)
+            c1 = (base_c * 0.42 + c_rim_gold * 0.58).astype(np.float32)
+            h_m = 1.32 * strength
+            alp_k = 0.68 * strength
+        else:
+            c0 = (base_c * 0.48 + c_soft_peri * 0.52).astype(np.float32)
+            c1 = (base_c * 0.48 + c_warm_cream * 0.52).astype(np.float32)
+            h_m = 1.12 * strength
+            alp_k = 0.60 * strength
+        _stamp_impasto_dab(
+            plume_canvas, plume_h, ref_img, tooth_buf,
+            float(xx_k) + float(rng.uniform(-2.5, 2.5)) * s,
+            float(yy_k) + float(rng.uniform(-2.5, 2.5)) * s,
+            float(rng.uniform(22.0, 44.0)) * s,
+            float(rng.uniform(6.0, 12.5)) * s,
+            ang_k, c0, c1,
+            alp_k, h_m,
+            b_a, b_h, b_v, edge_tol=0.38, tooth_strength=0.40,
+        )
+
+    # 3b. Palette-knife sunlit crown catchlights along sunward plume boundaries
+    rim_cand = cloud_plume & (rim_w > 0.28)
+    ry, rx = np.where(rim_cand)
+    if len(ry) >= 12:
+        n_rim = min(56, max(18, len(ry) // max(1, int(round(28.0 * s)))))
+        pick = rng.choice(len(ry), size=n_rim, replace=False) if len(ry) > n_rim else np.arange(len(ry))
+        for idx_i, pi in enumerate(pick):
+            px_i = float(rx[pi])
+            py_i = float(ry[pi])
+            ang_i = ascent_ang + float(rng.uniform(-0.22, 0.22))
+            b_a, b_h, b_v = brushes[idx_i % len(brushes)]
+            _stamp_impasto_dab(
+                plume_canvas, plume_h, ref_img, tooth_buf,
+                px_i, py_i,
+                float(rng.uniform(16.0, 32.0)) * s,
+                float(rng.uniform(4.2, 8.8)) * s,
+                ang_i, c_rim_gold, c_ochre_crn,
+                float(rng.uniform(0.60, 0.80)) * strength,
+                1.40 * strength,
+                b_a, b_h, b_v, edge_tol=0.34, tooth_strength=0.36,
+            )
+
+    # Keep cloud plume brushwork smoothly contained inside cloud_soft (zero jagged edge bleed!)
+    out = out * (1.0 - cloud_soft[..., None]) + plume_canvas * cloud_soft[..., None]
+    h_out = h_out * (1.0 - cloud_soft) + plume_h * cloud_soft
+
+    # 4. Refined warm backlit finger-silhouette rim glow & subtle atmospheric light wrap around raised hand
+    if np.any(hand_mask):
+        # Fast smooth inward/outward rim bands around hand silhouette via multi-sigma Gaussian proximity
+        hm_f = hand_mask.astype(np.float32)
+        hm_blur_in = _gauss_f32(hm_f, sigma=max(1.8, 3.2 * s))
+        hm_blur_tight = _gauss_f32(hm_f, sigma=max(0.55, 0.75 * s))
+        hm_blur_out = _gauss_f32(hm_f, sigma=max(2.0, 3.6 * s))
+
+        # Local sky/cloud luminance around hand silhouette (fingers backlit by bright cloud plume glow warmer!)
+        bg_luma_loc = _gauss_f32(np.where(hand_mask, 0.55, luma).astype(np.float32), sigma=max(4.0, 8.0 * s))
+        backlit_boost = np.clip((bg_luma_loc - 0.38) / 0.42, 0.45, 1.20)
+        upper_finger_bias = np.clip((0.88 * float(H) - yy) / (0.48 * float(H)), 0.35, 1.0)
+
+        # 4a. Warm golden-ivory backlit finger-silhouette rim strictly INSIDE hand_mask (outer ~3..8*s px)
+        #     Leaves dorsal interior gouache skin brushwork untouched!
+        in_rim = np.where(hand_mask, np.clip((0.92 - hm_blur_in) / 0.50, 0.0, 1.0) ** 1.25, 0.0)
+        in_rim_w = np.clip(in_rim * backlit_boost * upper_finger_bias * 0.74 * strength, 0.0, 0.78)
+        c_finger_rim = np.array([0.958, 0.906, 0.772], dtype=np.float32)
+        out = out * (1.0 - in_rim_w[..., None]) + c_finger_rim[None, None, :] * in_rim_w[..., None]
+        # Subtle physical paint ridge along backlit finger rim
+        h_out = np.where(hand_mask, h_out + in_rim_w * 0.35, h_out)
+
+        # 4b. Ultra-delicate ~1px silhouette readability edge only on lower/darker non-backlit wrist contour
+        #     (keeps upper backlit fingers luminous while preserving crisp palm/wrist silhouette readability!)
+        outer_crisp = np.where(hand_mask, np.clip((0.50 - hm_blur_tight) / 0.20, 0.0, 1.0) * (1.0 - 0.65 * upper_finger_bias), 0.0)
+        c_hand_edge = np.array([0.655, 0.572, 0.505], dtype=np.float32)
+        crisp_w = np.clip(outer_crisp * 0.14 * strength, 0.0, 0.16)
+        out = out * (1.0 - crisp_w[..., None]) + c_hand_edge[None, None, :] * crisp_w[..., None]
+
+        # 4c. Delicate warm atmospheric light wrap spilling 2..5px onto immediately adjacent sky/cloud pixels
+        is_sky_or_cloud = (~hand_mask) & (~is_cuff_zone) & (b_ch > g_ch * 0.84) & (luma > 0.38)
+        out_wrap = np.where(is_sky_or_cloud, np.clip((hm_blur_out - 0.06) / 0.42, 0.0, 1.0) ** 1.65, 0.0)
+        wrap_w = np.clip(out_wrap * backlit_boost * upper_finger_bias * 0.16 * strength, 0.0, 0.18)
+        c_atm_wrap = np.array([0.942, 0.906, 0.808], dtype=np.float32)
+        out = out * (1.0 - wrap_w[..., None]) + c_atm_wrap[None, None, :] * wrap_w[..., None]
+
+    return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
+
+
 # ---------------------------------------------------------------------------
 # 5. Main Impasto Synthesis Entry Point
 # ---------------------------------------------------------------------------
@@ -1575,6 +1862,7 @@ def apply_impasto_brushwork(
     overhead_figure_integrate: float = 0.0,
     macro_petal_sculpt: float = 0.0,
     rolling_sky_sculpt: float = 0.0,
+    backlit_plume_sculpt: float = 0.0,
 ) -> np.ndarray:
     """Repaint an RGB float32 frame with structure-tensor guided thick-paint impasto brushwork.
 
@@ -1848,6 +2136,17 @@ def apply_impasto_brushwork(
         canvas, height_buf = sculpt_rolling_cloud_sea(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(rolling_sky_sculpt),
+            seed=seed,
+            frame_idx=frame_idx,
+        )
+
+    # 3e. Round 11: Optional backlit vertical cloud-plume volumetric impasto & finger-silhouette rim (`05-04b`):
+    # carves warm-cream/pale-ochre crowns, cool slate-periwinkle billows, upward ascent hog-bristle strokes,
+    # and refined warm backlit finger-rim glow + atmospheric wrap BEFORE 3D relief lighting (on-2s locked)!
+    if (not is_night) and float(backlit_plume_sculpt) > 1e-4:
+        canvas, height_buf = sculpt_backlit_cloud_plume_and_hand_rim(
+            canvas, height_buf, img_f32, tooth_buf, brushes,
+            strength=float(backlit_plume_sculpt),
             seed=seed,
             frame_idx=frame_idx,
         )

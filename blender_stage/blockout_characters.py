@@ -47,6 +47,7 @@ def make_grey_blockout_material(
     rim_light_strength=0.22,
     warm_sun_tint=0.10,
     cool_shadow_tint=0.14,
+    backlit_rim_scatter=0.0,
 ):
     """Sculpted 3-tier painterly Cel Emission shader (warm sunlit / mid / cool shadow + procedural
     brush-normal perturbation + Fresnel backlit rim-light, zero outlines, zero pure black/white).
@@ -143,6 +144,28 @@ def make_grey_blockout_material(
         nt.links.new(rim_mul.outputs["Value"], rim_mix.inputs["Factor"])
         nt.links.new(col_out, rim_mix.inputs["A"])
         col_out = rim_mix.outputs["Result"]
+
+    if float(backlit_rim_scatter) > 1e-4:
+        # Round 11: Enhanced Fresnel backlit finger-silhouette rim scattering (grazing warm translucent wrap)
+        lw_b = nt.nodes.new("ShaderNodeLayerWeight")
+        lw_b.inputs["Blend"].default_value = 0.36
+        pow_b = nt.nodes.new("ShaderNodeMath")
+        pow_b.operation = 'POWER'
+        pow_b.use_clamp = True
+        pow_b.inputs[1].default_value = 1.65
+        nt.links.new(lw_b.outputs["Fresnel"], pow_b.inputs[0])
+        sc_mul = nt.nodes.new("ShaderNodeMath")
+        sc_mul.operation = 'MULTIPLY'
+        sc_mul.use_clamp = True
+        sc_mul.inputs[1].default_value = float(np.clip(backlit_rim_scatter, 0.0, 0.85))
+        nt.links.new(pow_b.outputs["Value"], sc_mul.inputs[0])
+        sc_mix = nt.nodes.new("ShaderNodeMix")
+        sc_mix.data_type = 'RGBA'
+        scatter_col = np.array([0.956, 0.902, 0.768], dtype=np.float32)
+        sc_mix.inputs["B"].default_value = _srgb_to_lin(scatter_col)
+        nt.links.new(sc_mul.outputs["Value"], sc_mix.inputs["Factor"])
+        nt.links.new(col_out, sc_mix.inputs["A"])
+        col_out = sc_mix.outputs["Result"]
 
     if sky_horizon is not None:
         cam_d = nt.nodes.new("ShaderNodeCameraData")
@@ -629,7 +652,7 @@ def build_all_blockout_characters():
             c_dark=(0.13, 0.15, 0.20),
             sun_dir=sky1["sun_dir"], sky_horizon=sky1["horizon"], fog_far=1200.0,
         ),
-        # Backlit pale hand (for F4 subjective upward hand blocking bright sky: crisp backlit shadow + pale sunlit rim!)
+        # Backlit pale hand (for F4 subjective upward hand blocking bright sky: crisp backlit shadow + warm Fresnel rim scatter!)
         "hand_backlit": make_grey_blockout_material(
             "Mat_Cel_AmyHandBacklit",
             c_bright=(0.88, 0.84, 0.79),
@@ -637,6 +660,7 @@ def build_all_blockout_characters():
             c_dark=(0.45, 0.46, 0.52),
             sun_dir=np.array([-0.55, -0.35, -0.75], dtype=np.float32),  # warm backlit rim along finger edges!
             sky_horizon=sky1["horizon"], fog_far=1200.0,
+            backlit_rim_scatter=0.42,
         ),
         # Light shirt sleeve cuff on F4 raised forearm
         "cuff": make_grey_blockout_material(
@@ -749,6 +773,7 @@ def _ensure_live_f4b_hand_rig():
                 c_mid=(0.68, 0.65, 0.64),
                 c_dark=(0.45, 0.46, 0.52),
                 sun_dir=np.array([-0.55, -0.35, -0.75], dtype=np.float32),
+                backlit_rim_scatter=0.42,
             )
         )
     mat_cuff_live = bpy.data.materials.get("Blockout_Amy_LiveCuff")

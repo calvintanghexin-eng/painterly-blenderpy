@@ -1159,11 +1159,12 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
             )
             char_buf[is_hand] = base_hand_c[is_hand]
 
-            # Soft organic warm backlit translucent sunlight rim along spread fingers, finger-webs & thumb!
-            rim_reach = np.where(fy_h < 0.62, 11.0 * s, 7.5 * s)
-            rim_k = np.clip((rim_reach - dist_in) / rim_reach, 0.0, 1.0) ** 1.65
-            sky_bias = np.clip(0.72 + 0.28 * (0.65 - fy_h) - 0.16 * (fx_h - 0.45), 0.40, 1.0)
-            rk = np.clip(rim_k * sky_bias * 0.82, 0.0, 0.85)
+            # Round 11: Refined warm backlit translucent sunlight rim along spread fingers, finger-webs & thumb
+            # with slightly richer golden-ivory translucency near upper backlit fingertips + preserved silhouette crispness!
+            rim_reach = np.where(fy_h < 0.62, 12.2 * s, 8.0 * s)
+            rim_k = np.clip((rim_reach - dist_in) / rim_reach, 0.0, 1.0) ** 1.55
+            sky_bias = np.clip(0.76 + 0.26 * (0.65 - fy_h) - 0.14 * (fx_h - 0.45), 0.44, 1.0)
+            rk = np.clip(rim_k * sky_bias * 0.86, 0.0, 0.88)
             char_buf[is_hand] = char_buf[is_hand] * (1.0 - rk[is_hand, None]) + hand_rim[None, :] * rk[is_hand, None]
 
             # Subtle cast shadow of crisp shirt cuff onto wrist skin (2..5*s px directly above cuff seam)
@@ -2786,6 +2787,111 @@ def _compute_world_stroke_endpoints(anchors, frame_idx, wind_state, cloud_shift_
     return p_root, p_tip, bright_wave
 
 
+def _paint_backlit_cloud_plume_procedural(
+    sky_canvas: np.ndarray,
+    W: int,
+    H: int,
+    brushes: dict,
+    b_state: int = 0,
+    seed: int = 11048,
+) -> None:
+    """Round 11: Paint a sculpted volumetric diagonal-vertical cumulus cloud plume for `05-04b`.
+
+    Replaces flat near-white zenith cloud streaks with 4 volumetric impasto gouache tiers:
+      1) Cool slate-periwinkle & muted periwinkle-indigo volumetric billow shadows on the right/lower belly
+      2) Soft pearlescent periwinkle-cream halftone body
+      3) Warm-cream & pale-ochre sunlit cumulus crowns along the sunward upper-left edge
+      4) Sweeping upward hog-bristle / palette-knife impasto strokes along the plume's diagonal ascent.
+    Strictly palette-safe (zero pure white/black, zero pink/magenta or cyan/teal) and deterministic on-2s.
+    """
+    s = float(H) / 720.0
+    rng = np.random.default_rng((int(seed) + int(b_state) * 31) & 0xFFFFFFFF)
+    cloud_b = brushes.get("cloud", brushes["flat"])
+    cloud_v = brushes.get("cloud_val", brushes.get("flat_val"))
+    sweep_b = brushes.get("sweep", brushes["flat"])
+    sweep_v = brushes.get("sweep_val", brushes.get("flat_val"))
+
+    c_slate = np.array([0.428, 0.498, 0.696], dtype=np.float32)
+    c_peri = np.array([0.556, 0.626, 0.794], dtype=np.float32)
+    c_half = np.array([0.752, 0.796, 0.882], dtype=np.float32)
+    c_cream = np.array([0.928, 0.902, 0.822], dtype=np.float32)
+    c_ochre = np.array([0.916, 0.868, 0.724], dtype=np.float32)
+    c_rim = np.array([0.952, 0.916, 0.768], dtype=np.float32)
+
+    # Natural diagonal-vertical ascending plume spine from lower-mid (0.50*W, 0.74*H) up to upper-left (0.33*W, 0.05*H)
+    x_bot, y_bot = 0.50 * float(W), 0.74 * float(H)
+    x_top, y_top = 0.33 * float(W), 0.05 * float(H)
+    dx_sp, dy_sp = x_top - x_bot, y_top - y_bot
+    L_sp = max(math.hypot(dx_sp, dy_sp), 1.0)
+    ux_sp, uy_sp = dx_sp / L_sp, dy_sp / L_sp
+    # Perpendicular pointing toward anti-sun RIGHT/LOWER side (+x)
+    nx_sp, ny_sp = -uy_sp, ux_sp
+    if nx_sp < 0.0:
+        nx_sp, ny_sp = -nx_sp, -ny_sp
+
+    n_lobes = 11
+    for li in range(n_lobes):
+        u = float(li) / float(max(n_lobes - 1, 1))
+        # Organic billowing width envelope (fuller in mid-plume, tapered at base & summit)
+        env_w = (0.55 + 0.55 * math.sin(math.pi * (0.12 + 0.78 * u))) * (0.048 * float(W))
+        wob = float(rng.uniform(-0.18, 0.18)) * env_w
+        cx = x_bot + u * dx_sp + wob * nx_sp
+        cy = y_bot + u * dy_sp + wob * ny_sp
+        seg_l = (0.125 + 0.05 * math.sin(u * math.pi)) * L_sp
+        sag = float(rng.uniform(-0.14, 0.14)) * seg_l
+        bi = li % len(cloud_b)
+        b_tex = cloud_b[bi]
+        v_tex = cloud_v[bi] if cloud_v is not None else None
+
+        # 1) Cool slate-periwinkle volumetric billow shadow shifted toward anti-sun right/lower belly
+        sh_x = cx + nx_sp * (0.38 * env_w)
+        sh_y = cy + ny_sp * (0.38 * env_w) + 4.0 * s
+        c_sh = c_slate if (li % 3 == 0) else c_peri
+        draw_curved_stroke(
+            sky_canvas,
+            sh_x - 0.50 * seg_l * ux_sp, sh_y - 0.50 * seg_l * uy_sp,
+            sh_x + 0.50 * seg_l * ux_sp, sh_y + 0.50 * seg_l * uy_sp,
+            sag, env_w * 0.92, b_tex, c_sh, None, 0.76,
+            val_mod_tex=v_tex, val_strength=0.042, capillary_rim=0.0,
+        )
+
+        # 2) Soft pearlescent periwinkle-cream mid-billow
+        draw_curved_stroke(
+            sky_canvas,
+            cx - 0.48 * seg_l * ux_sp, cy - 0.48 * seg_l * uy_sp,
+            cx + 0.48 * seg_l * ux_sp, cy + 0.48 * seg_l * uy_sp,
+            sag * 0.8, env_w * 0.84, b_tex, c_half if (li % 2 == 0) else c_cream, None, 0.74,
+            val_mod_tex=v_tex, val_strength=0.038, capillary_rim=0.0,
+        )
+
+        # 3) Warm-cream / pale-ochre sunlit cloud crown along sunward upper-left edge
+        cr_x = cx - nx_sp * (0.28 * env_w)
+        cr_y = cy - ny_sp * (0.28 * env_w) - 3.0 * s
+        c_cr = c_ochre if (li % 2 == 1) else c_cream
+        draw_curved_stroke(
+            sky_canvas,
+            cr_x - 0.46 * seg_l * ux_sp, cr_y - 0.46 * seg_l * uy_sp,
+            cr_x + 0.46 * seg_l * ux_sp, cr_y + 0.46 * seg_l * uy_sp,
+            -sag * 0.6, env_w * 0.66, b_tex, c_cr, None, 0.82,
+            val_mod_tex=v_tex, val_strength=0.044, capillary_rim=0.0,
+        )
+
+        # 4) Sweeping upward hog-bristle / palette-knife sunlit golden-cream rim catchlight
+        if li % 2 == 0 or u > 0.45:
+            si = (li * 2 + 1) % len(sweep_b)
+            rm_x = cx - nx_sp * (0.46 * env_w)
+            rm_y = cy - ny_sp * (0.46 * env_w) - 4.0 * s
+            draw_curved_stroke(
+                sky_canvas,
+                rm_x - 0.42 * seg_l * ux_sp, rm_y - 0.42 * seg_l * uy_sp,
+                rm_x + 0.52 * seg_l * ux_sp, rm_y + 0.52 * seg_l * uy_sp,
+                sag * 0.5, max(5.0 * s, env_w * 0.34),
+                sweep_b[si], c_rim, None, 0.78,
+                val_mod_tex=(sweep_v[si] if sweep_v is not None else None),
+                val_strength=0.048, capillary_rim=0.0,
+            )
+
+
 def _paint_macro_white_petal_procedural(
     canvas: np.ndarray,
     fx: float,
@@ -3480,6 +3586,10 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
             alp = (0.76 if is_fly else params["cloud_stroke_alpha"]) * (1.0 - 0.20 * eff_abstraction) * night_cld_fade
             draw_curved_stroke(sky_canvas, x0, y0, x1, y1, sag, hw, b_tex, col, None, alp,
                                val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0)
+
+    # Round 11: Sculpted volumetric cumulus impasto cloud plume on 05-04b (behind backlit raised hand!)
+    if override_info is None and sid_curr == "05-04b":
+        _paint_backlit_cloud_plume_procedural(sky_canvas, W, H, brushes, b_state=b_state)
 
     # Composite painted sky onto canvas strictly behind terrain!
     canvas = np.where(is_sky_pix[..., None], sky_canvas, canvas)

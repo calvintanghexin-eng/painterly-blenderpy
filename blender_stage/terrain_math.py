@@ -1503,6 +1503,123 @@ def sculpted_cumulus_billow_geometry(
     }
 
 
+def sculpted_backlit_cloud_plume_geometry(
+    base_center=(-4.5, 16.0, 26.0),
+    plume_length=28.0,
+    plume_width=5.4,
+    plume_depth=3.6,
+    tilt_rad=0.34,
+    n_u=26,
+    n_v=14,
+    sun_dir=(-0.62, -0.42, 0.66),
+    seed=11048,
+):
+    """Round 11 pure-NumPy sculpted 3D ascending diagonal-vertical cumulus cloud plume for `05-04b`.
+
+    Generates a multi-lobe towering backlit cumulus plume rising behind Amy's raised hand with:
+      - Organic tapered ascent envelope + multi-lobe volumetric billows + planar brush-facet breakup
+      - `sunlit_crown_weight`: sunward upper-left crown mask for warm-cream / pale-ochre sunlit rims
+      - `billow_shadow_weight`: anti-sun right/lower belly mask for cool slate-periwinkle shadows
+      - `ascent_tangent`: per-vertex upward diagonal-vertical brush direction along the plume's ascent
+      - Strictly palette-safe volumetric cumulus pigment RGBs (zero pure white/black, zero pink/cyan).
+    """
+    bx, by, bz = float(base_center[0]), float(base_center[1]), float(base_center[2])
+    nu = max(10, int(n_u))
+    nv = max(8, int(n_v))
+    sun_v = np.asarray(sun_dir, dtype=np.float64)
+    sun_v = sun_v / max(float(np.linalg.norm(sun_v)), 1e-8)
+
+    # Diagonal-vertical ascent basis: axis_up rises along (-sin(tilt), 0.18, cos(tilt))
+    ax_x = -math.sin(float(tilt_rad))
+    ax_y = 0.18
+    ax_z = math.cos(float(tilt_rad))
+    ax_len = max(math.sqrt(ax_x * ax_x + ax_y * ax_y + ax_z * ax_z), 1e-8)
+    ax_x, ax_y, ax_z = ax_x / ax_len, ax_y / ax_len, ax_z / ax_len
+    # Side axis pointing toward anti-sun RIGHT (+X)
+    sx, sy, sz = math.cos(float(tilt_rad)), 0.0, math.sin(float(tilt_rad))
+    # Depth axis orthogonal to ascent and side
+    dx_a = ay_d = az_d = 0.0
+    d_vec = np.cross([ax_x, ax_y, ax_z], [sx, sy, sz])
+    d_vec = d_vec / max(float(np.linalg.norm(d_vec)), 1e-8)
+    dx_a, ay_d, az_d = float(d_vec[0]), float(d_vec[1]), float(d_vec[2])
+
+    us = np.linspace(0.0, 1.0, nu)
+    thetas = np.linspace(0.0, 2.0 * math.pi, nv, endpoint=False)
+
+    verts = []
+    uvs = []
+    crown_weights = []
+    shadow_weights = []
+    ascent_tangents = []
+    grid = []
+
+    for ui, u in enumerate(us):
+        row = []
+        # Tapered billowing plume radius envelope (fuller through mid-ascent, sculpted tip & base)
+        taper = math.sin(math.pi * (0.08 + 0.84 * u)) ** 0.72
+        lobe_u = 1.0 + 0.24 * math.sin(u * math.pi * 5.0 + 0.4) + 0.14 * math.cos(u * math.pi * 9.0 - 0.8)
+        r_w = 0.5 * float(plume_width) * taper * lobe_u
+        r_d = 0.5 * float(plume_depth) * taper * (0.88 + 0.18 * math.sin(u * math.pi * 4.0 + 1.1))
+        # Gentle organic S-curve drift along the plume's ascent
+        spine_wob = 0.45 * math.sin(u * math.pi * 2.2 + 0.35)
+        cx_u = bx + ax_x * (u * float(plume_length)) + sx * spine_wob
+        cy_u = by + ax_y * (u * float(plume_length)) + sy * spine_wob
+        cz_u = bz + ax_z * (u * float(plume_length)) + sz * spine_wob
+
+        for vi, th in enumerate(thetas):
+            v_frac = float(vi) / float(nv)
+            c_th = math.cos(th)
+            s_th = math.sin(th)
+            puff = 1.0 + 0.16 * math.sin(3.0 * th + u * 6.5 + 0.2 * seed)
+            lx = sx * (r_w * c_th * puff) + dx_a * (r_d * s_th * puff)
+            ly = sy * (r_w * c_th * puff) + ay_d * (r_d * s_th * puff)
+            lz = sz * (r_w * c_th * puff) + az_d * (r_d * s_th * puff)
+
+            nx = sx * c_th + dx_a * s_th + 0.16 * ax_x * (u - 0.5)
+            ny = sy * c_th + ay_d * s_th + 0.16 * ax_y * (u - 0.5)
+            nz = sz * c_th + az_d * s_th + 0.16 * ax_z * (u - 0.5)
+            n_len = max(math.sqrt(nx * nx + ny * ny + nz * nz), 1e-8)
+            nx, ny, nz = nx / n_len, ny / n_len, nz / n_len
+
+            facet = float(painterly_facet_displacement(cx_u + lx, cy_u + ly, cz_u + lz, scale=0.35, amplitude=0.32, levels=5, seed=seed))
+            wx = cx_u + lx + nx * facet
+            wy = cy_u + ly + ny * facet
+            wz = cz_u + lz + nz * facet
+
+            ndotl = nx * sun_v[0] + ny * sun_v[1] + nz * sun_v[2]
+            crown_w = float(np.clip((ndotl - 0.08) / 0.88, 0.0, 1.0) * (0.45 + 0.55 * u))
+            shd_w = float(np.clip((0.20 - ndotl) / 0.92, 0.0, 1.0) * (1.10 - 0.45 * u))
+
+            row.append(len(verts))
+            verts.append((wx, wy, wz))
+            uvs.append((float(u), v_frac))
+            crown_weights.append(crown_w)
+            shadow_weights.append(shd_w)
+            ascent_tangents.append((ax_x, ax_y, ax_z))
+        grid.append(row)
+
+    faces = []
+    for ui in range(nu - 1):
+        for vi in range(nv):
+            vi_next = (vi + 1) % nv
+            faces.append((grid[ui][vi], grid[ui][vi_next], grid[ui + 1][vi_next], grid[ui + 1][vi]))
+
+    return {
+        "verts": np.asarray(verts, dtype=np.float64),
+        "faces": faces,
+        "uv": np.asarray(uvs, dtype=np.float32),
+        "sunlit_crown_weight": np.asarray(crown_weights, dtype=np.float32),
+        "billow_shadow_weight": np.asarray(shadow_weights, dtype=np.float32),
+        "ascent_tangent": np.asarray(ascent_tangents, dtype=np.float32),
+        "pigments": {
+            "rim_gold_cream": np.array([0.952, 0.916, 0.768], dtype=np.float32),
+            "ochre_crown": np.array([0.918, 0.872, 0.728], dtype=np.float32),
+            "mid_cream": np.array([0.928, 0.902, 0.824], dtype=np.float32),
+            "slate_periwinkle": np.array([0.548, 0.618, 0.788], dtype=np.float32),
+        },
+    }
+
+
 
 
 

@@ -150,8 +150,11 @@ def compute_cut_aware_post_cfg(
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_overhead_figure_integrate"] = max(float(base_cfg.impasto_overhead_figure_integrate), 0.96)
     elif shot_id == "05-04b" or smode == "f4b_hand_pov":
-        # Warm backlit sky glow behind reaching hand
-        overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.08, 0.0, 0.35))
+        # Round 11: Volumetric impasto cloud plume + refined backlit finger-silhouette rim & warm sky glow
+        overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
+        overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.56)
+        if float(base_cfg.impasto_strength) > 1e-4:
+            overrides["impasto_backlit_plume_sculpt"] = max(float(base_cfg.impasto_backlit_plume_sculpt), 0.92)
     elif shot_id.startswith("05-05") or shot_grp == "F5":
         # Round 8: Deepened twilight-to-white-night atmospheric & color-temperature bridge across 05-05a/b/c/d
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))

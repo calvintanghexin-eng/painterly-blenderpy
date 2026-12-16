@@ -1749,6 +1749,253 @@ def test_round10_full_chorus_05_01_to_05_06_master_reel_cut_cohesion_audit():
         assert os.path.exists(full_p) and os.path.getsize(full_p) > 4096, f"Missing or empty artifact: {rel_p}"
 
 
+def test_round11_05_04b_volumetric_cloud_plume_and_backlit_hand_rim_integration(brush_lib):
+    """Verify Round 11 `05-04b` volumetric impasto cloud plume & backlit finger-silhouette rim
+    integration across `impasto_engine`, `painterly_post`, `compositor`, and `stroke_engine`,
+    checking internal cloud-plume tonal/chroma texture richness, on-2s cadence lock, and 0 forbidden colors.
+    """
+    import compositor as comp_mod
+
+    # 1. Cut-aware compositor auto-activates impasto_backlit_plume_sculpt for 05-04b / f4b_hand_pov only
+    base_cfg = ppost.PainterlyPostParams(**{**ppost.get_preset("impasto_daylight").to_dict(), "paper_hold_cadence": 2})
+    c_4a = comp_mod.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-04a", "special_mode": "f4a_ascent"})
+    c_4b = comp_mod.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-04b"})
+    c_4b_sm = comp_mod.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "", "special_mode": "f4b_hand_pov"})
+    c_6a = comp_mod.compute_cut_aware_post_cfg(base_cfg, {"shot_id": "05-06a", "shot": "F6"})
+    assert c_4a.impasto_backlit_plume_sculpt == 0.0
+    assert c_4b.impasto_backlit_plume_sculpt >= 0.85
+    assert c_4b_sm.impasto_backlit_plume_sculpt >= 0.85
+    assert c_6a.impasto_backlit_plume_sculpt == 0.0
+
+    # 2. Synthetic 05-04b frame: zenith blue sky + flat pale diagonal-vertical cloud plume + backlit hand silhouette
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    img = np.zeros((H, W, 3), dtype=np.float32)
+    img[:] = np.array([0.43, 0.62, 0.85], dtype=np.float32)[None, None, :]
+
+    # Diagonal-vertical flat pale cloud plume (worst-case flat input, rising from (0.50*W, 0.72*H) to (0.33*W, 0.06*H))
+    t_pl = np.clip((0.72 * H - yy) / (0.66 * H), 0.0, 1.0)
+    cx_pl = (0.50 - 0.17 * t_pl) * W
+    hw_pl = (0.045 + 0.022 * np.sin(np.pi * t_pl)) * W
+    plume_mask = (yy >= 0.06 * H) & (yy <= 0.72 * H) & (np.abs(xx - cx_pl) <= hw_pl)
+    img[plume_mask] = np.array([0.906, 0.910, 0.894], dtype=np.float32)
+
+    # Raised backlit hand silhouette (palm + 3 fingers) overlapping lower-right side of cloud plume
+    palm_mask = (((xx - 0.58 * W) / (0.085 * W)) ** 2 + ((yy - 0.66 * H) / (0.14 * H)) ** 2) <= 1.0
+    f1 = (np.abs(xx - (0.50 * W + (0.60 * H - yy) * 0.25)) < 0.018 * W) & (yy > 0.36 * H) & (yy < 0.62 * H)
+    f2 = (np.abs(xx - 0.56 * W) < 0.018 * W) & (yy > 0.32 * H) & (yy < 0.58 * H)
+    f3 = (np.abs(xx - 0.63 * W) < 0.018 * W) & (yy > 0.36 * H) & (yy < 0.60 * H)
+    hand_mask = palm_mask | f1 | f2 | f3
+    img[hand_mask] = np.array([0.725, 0.650, 0.590], dtype=np.float32)
+    plume_only = plume_mask & (~hand_mask)
+
+    u8_in = np.clip(np.rint(img * 255.0), 0, 255).astype(np.uint8)
+    out0, inf0 = ppost.apply_painterly_post(u8_in, c_4b, frame_idx=298, sky_id=1)
+    out1, inf1 = ppost.apply_painterly_post(u8_in, c_4b, frame_idx=299, sky_id=1)
+    assert np.array_equal(out0, out1), "Expected bit-exact on-2s cadence lock on 05-04b volumetric cloud plume"
+    assert inf0["palette_audit"]["ok"] is True and inf1["palette_audit"]["ok"] is True
+
+    # Verify rich internal cloud-plume tonal & warm-cream/ochre vs cool-periwinkle chroma variation
+    out_f = out0.astype(np.float32) / 255.0
+    pl_luma = (0.2126 * out_f[..., 0] + 0.7152 * out_f[..., 1] + 0.0722 * out_f[..., 2])[plume_only]
+    pl_rb = (out_f[..., 0] - out_f[..., 2])[plume_only]
+    assert float(np.std(pl_luma)) > 0.035, f"Expected rich internal cloud-plume luminance texture, got std={float(np.std(pl_luma)):.4f}"
+    assert float(np.percentile(pl_rb, 90) - np.percentile(pl_rb, 10)) > 0.12, (
+        f"Expected warm-cream/ochre vs cool-periwinkle chroma split inside cloud plume, got {float(np.percentile(pl_rb, 90) - np.percentile(pl_rb, 10)):.4f}"
+    )
+
+    # Verify backlit finger-silhouette rim glow warms/brightens outer finger silhouette pixels vs backlit_plume_sculpt=0.0 baseline
+    c_4b_off = ppost.PainterlyPostParams(**{**c_4b.to_dict(), "impasto_backlit_plume_sculpt": 0.0})
+    out_off, _ = ppost.apply_painterly_post(u8_in, c_4b_off, frame_idx=298, sky_id=1)
+    out_off_f = out_off.astype(np.float32) / 255.0
+    er_h = hand_mask.copy()
+    er_h[1:, :] &= hand_mask[:-1, :]
+    er_h[:-1, :] &= hand_mask[1:, :]
+    er_h[:, 1:] &= hand_mask[:, :-1]
+    er_h[:, :-1] &= hand_mask[:, 1:]
+    finger_edge = (f2 | f3) & (yy < 0.52 * H) & (~er_h)
+    luma_on = 0.2126 * out_f[..., 0] + 0.7152 * out_f[..., 1] + 0.0722 * out_f[..., 2]
+    luma_off = 0.2126 * out_off_f[..., 0] + 0.7152 * out_off_f[..., 1] + 0.0722 * out_off_f[..., 2]
+    assert float(luma_on[finger_edge].mean()) > float(luma_off[finger_edge].mean()) + 0.015, (
+        f"Expected warm backlit finger-silhouette rim ({float(luma_on[finger_edge].mean()):.4f}) "
+        f"to glow brighter than un-sculpted baseline ({float(luma_off[finger_edge].mean()):.4f})"
+    )
+
+    # 3. Procedural stroke_engine._paint_backlit_cloud_plume_procedural path
+    sky1 = pal.get_sky(1)
+    canvas = np.zeros((H, W, 3), dtype=np.float32)
+    canvas[:] = sky1["mid_sky"].astype(np.float32)[None, None, :]
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        se._paint_backlit_cloud_plume_procedural(canvas, W, H, brush_lib, b_state=0, seed=11048)
+    luma_se = 0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]
+    rb_se = canvas[..., 0] - canvas[..., 2]
+    se_plume = np.abs(canvas - sky1["mid_sky"].astype(np.float32)[None, None, :]).max(axis=-1) > 0.03
+    assert int(se_plume.sum()) > 1500
+    assert float(np.std(luma_se[se_plume])) > 0.030
+    assert float(np.percentile(rb_se[se_plume], 90) - np.percentile(rb_se[se_plume], 10)) > 0.08
+    _, aud_se = se._finish_and_save_canvas(canvas, H, W, 0, params, False, 298, out_png=None)
+    assert aud_se["ok"] is True
+
+
+def test_round11_blender_stage_backlit_cloud_plume_and_hand_rim_scatter_mock_bpy():
+    """Verify Round 11 pure-NumPy sculpted_backlit_cloud_plume_geometry in terrain_math.py,
+    3D build_backlit_cloud_plume_prop in build_world.py, and Fresnel backlit finger-rim
+    scattering in blockout_characters.make_grey_blockout_material via mock-bpy.
+    """
+    import importlib
+    import types
+    import terrain_math as tm
+
+    # 1. Pure-NumPy 3D sculpted backlit cloud plume geometry
+    plume = tm.sculpted_backlit_cloud_plume_geometry(
+        base_center=(-4.5, 16.0, 26.0), plume_length=28.0, plume_width=5.4,
+        n_u=24, n_v=14, seed=11048,
+    )
+    assert plume["verts"].shape == (24 * 14, 3)
+    assert len(plume["faces"]) == 23 * 14
+    assert plume["uv"].shape == (24 * 14, 2)
+    assert plume["ascent_tangent"].shape == (24 * 14, 3)
+    assert np.isfinite(plume["verts"]).all()
+    assert float(plume["sunlit_crown_weight"].max()) > 0.55
+    assert float(plume["billow_shadow_weight"].max()) > 0.55
+    # Verify upward diagonal-vertical ascent (+Z dominant, -X diagonal lean)
+    assert float(plume["ascent_tangent"][:, 2].mean()) > 0.80
+    assert float(plume["ascent_tangent"][:, 0].mean()) < -0.20
+    for name_p, rgb_p in plume["pigments"].items():
+        assert pal.check_forbidden_colors(rgb_p[None, None, :])["ok"] is True, f"Forbidden pigment in {name_p}"
+
+    # 2. Mock-bpy verification of build_world.build_backlit_cloud_plume_prop & blockout_characters Fresnel rim scatter
+    class _Sock:
+        def __init__(self, val=0.0):
+            self.default_value = val
+
+    class _RampElem:
+        def __init__(self, pos=0.0):
+            self.position = pos
+            self.color = (0.0, 0.0, 0.0, 1.0)
+
+    class _RampElems(list):
+        def new(self, pos):
+            el = _RampElem(pos)
+            self.append(el)
+            return el
+
+    class _ColorRamp:
+        def __init__(self):
+            self.interpolation = 'LINEAR'
+            self.elements = _RampElems([_RampElem(0.0), _RampElem(1.0)])
+
+    class _Node:
+        def __init__(self, ntype):
+            self.ntype = ntype
+            self.operation = ""
+            self.data_type = ""
+            self.clamp = False
+            self.use_clamp = False
+            self.color_ramp = _ColorRamp()
+            self.inputs = {k: _Sock() for k in (0, 1, 2, "Value", "Vector", "A", "B", "Factor", "Fac", "Color", "Surface",
+                                                 "From Min", "From Max", "To Min", "To Max", "Scale", "Detail", "Roughness",
+                                                 "Strength", "Blend", "Normal", "Elevation")}
+            self.outputs = {k: _Sock() for k in ("Value", "Vector", "Result", "Fac", "Color", "Normal", "Position", "Generated",
+                                                  "View Z Depth", "Emission", "BSDF", "Shader", "Facing", "Fresnel", "X", "Y", "Z")}
+
+    class _NodeTree:
+        def __init__(self):
+            self._nodes = []
+            self._links = []
+            self.nodes = types.SimpleNamespace(
+                clear=lambda: self._nodes.clear(),
+                new=lambda t: (self._nodes.append(_Node(t)) or self._nodes[-1]),
+            )
+            self.links = types.SimpleNamespace(
+                new=lambda a, b: self._links.append((a, b)),
+            )
+
+    class _Mat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = False
+            self.node_tree = _NodeTree()
+
+    class _Mesh:
+        def __init__(self, name):
+            self.name = name
+            self.verts_data = []
+            self.faces_data = []
+            self.materials = []
+            self.updated = False
+        def from_pydata(self, v, e, f):
+            self.verts_data = list(v); self.faces_data = list(f)
+        def update(self):
+            self.updated = True
+
+    class _Obj:
+        def __init__(self, name, data):
+            self.name = name; self.data = data; self.pass_index = 0
+
+    linked = []
+    mats_store = {}
+    fake_bpy = types.ModuleType("bpy")
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=_Mesh),
+        objects=types.SimpleNamespace(new=_Obj),
+        materials=types.SimpleNamespace(
+            new=lambda n: mats_store.setdefault(n, _Mat(n)),
+            get=lambda n: mats_store.get(n),
+            remove=lambda m: mats_store.pop(m.name, None),
+        ),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+    fake_mathutils = types.ModuleType("mathutils")
+    fake_mathutils.Vector = lambda x: x
+    fake_mathutils.Matrix = object
+    fake_mathutils.Euler = object
+    fake_bmesh = types.ModuleType("bmesh")
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mathutils
+        sys.modules.pop("build_world", None)
+        sys.modules.pop("blockout_characters", None)
+        bw = importlib.import_module("build_world")
+        bc = importlib.import_module("blockout_characters")
+
+        obj, mat = bw.build_backlit_cloud_plume_prop(pal.get_sky(1), seed=11048)
+        assert obj.name == "BacklitCloudPlume_05_04b"
+        assert obj.pass_index == 6
+        assert obj.data.updated is True
+        assert len(obj.data.verts_data) == 26 * 14
+        assert mat.name == "Mat_BacklitCloudPlume_Impasto"
+        node_types = {n.ntype for n in mat.node_tree._nodes}
+        assert {"ShaderNodeNewGeometry", "ShaderNodeTexNoise", "ShaderNodeValToRGB", "ShaderNodeLayerWeight", "ShaderNodeEmission"}.issubset(node_types)
+        assert obj in linked
+
+        hand_mat = bc.make_grey_blockout_material(
+            "Mat_Cel_AmyHandBacklit_Test",
+            c_bright=(0.88, 0.84, 0.79),
+            c_mid=(0.68, 0.65, 0.64),
+            c_dark=(0.45, 0.46, 0.52),
+            sun_dir=np.array([-0.55, -0.35, -0.75], dtype=np.float32),
+            backlit_rim_scatter=0.42,
+        )
+        lw_nodes = [n for n in hand_mat.node_tree._nodes if n.ntype == "ShaderNodeLayerWeight"]
+        pow_nodes = [n for n in hand_mat.node_tree._nodes if n.ntype == "ShaderNodeMath" and n.operation == "POWER"]
+        assert len(lw_nodes) >= 2, "Expected both standard rim and enhanced Fresnel backlit finger-rim scattering LayerWeight nodes"
+        assert len(pow_nodes) >= 1, "Expected Fresnel POWER curve node for backlit finger-rim scattering"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 
