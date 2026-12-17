@@ -1003,10 +1003,11 @@ def sculpted_linen_skirt_geometry(
             # Fan skirt pleats naturally outward from hip toward hem
             lx = u * length + 0.025 * math.sin(v * math.pi * n_pleats) * u
             ly = v * fan_w
-            # Asymmetric sculptural linen pleats + Round 12 crisp secondary linen crease ridges
-            pleat_phase = v * math.pi * n_pleats * 2.0 + 0.35 * math.sin(u * 3.1)
-            pleat_h = (0.012 + 0.034 * (u ** 0.9)) * (0.55 * math.sin(pleat_phase) + 0.25 * math.sin(2.0 * pleat_phase + 0.6))
-            crease_sub = 0.0042 * (0.45 + 0.55 * u) * math.sin(3.0 * pleat_phase - 0.4)
+            # Round 33: Soft organic S-curved billowing linen folds (replaces stiff straight radial stripes!)
+            s_warp_3d = 0.65 * math.sin(u * 3.8 + 0.55) + 0.28 * math.cos(u * 6.2 - v * 2.4)
+            pleat_phase = v * math.pi * n_pleats * 1.45 + s_warp_3d
+            pleat_h = (0.010 + 0.026 * (u ** 0.9)) * (0.62 * math.sin(pleat_phase) + 0.22 * math.sin(1.8 * pleat_phase + 0.6))
+            crease_sub = 0.0028 * (0.45 + 0.55 * u) * math.sin(2.5 * pleat_phase - 0.35)
             facet = float(painterly_facet_displacement(lx, ly, pleat_h, scale=14.0, amplitude=0.0065, levels=4, seed=seed))
             gx = ox + lx
             gy = oy + ly
@@ -1029,6 +1030,13 @@ def sculpted_linen_skirt_geometry(
         "faces": faces,
         "fold_crest": fc_arr,
         "crease_weight": crease_weight,
+        "billow_soft_folds": True,
+        "organic_curved_pleats": True,
+        "pigments": {
+            "ivory_crest": np.array([0.958, 0.946, 0.906], dtype=np.float32),       # #FAF6EA sunlit ivory crest
+            "periwinkle_soft": np.array([0.725, 0.769, 0.855], dtype=np.float32),   # #B9C4DA gentle crease
+            "periwinkle_shadow": np.array([0.608, 0.667, 0.788], dtype=np.float32), # #9BAAC9 soft shadow
+        },
     }
 
 
@@ -1555,11 +1563,12 @@ def sculpted_cumulus_billow_geometry(
         "wind_streak_dir": np.asarray(streak_dirs, dtype=np.float32),
         "cumulus_style": "rounded_blocky_gouache" if blocky_puff_mode else "billow_cumulus",
         "flat_underside_shelf": bool(blocky_puff_mode),
+        "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
         "pigments": {
-            "rim_gold_cream": np.array([0.955, 0.922, 0.772], dtype=np.float32),
-            "crown_cream": np.array([0.916, 0.902, 0.856], dtype=np.float32),
-            "mid_periwinkle": np.array([0.525, 0.595, 0.768], dtype=np.float32),
-            "under_indigo": np.array([0.348, 0.415, 0.618], dtype=np.float32),
+            "rim_gold_cream": np.array([0.960, 0.946, 0.892], dtype=np.float32),    # #FDF7E6 warm cream-ivory crest
+            "crown_cream": np.array([0.954, 0.925, 0.808], dtype=np.float32),       # #F7ECCD sunlit ivory body
+            "mid_periwinkle": np.array([0.635, 0.725, 0.867], dtype=np.float32),    # #A2B9DD soft periwinkle-cerulean
+            "under_indigo": np.array([0.494, 0.600, 0.780], dtype=np.float32),      # #7E99C7 soft periwinkle underside
         },
     }
 
@@ -2465,6 +2474,8 @@ def compute_05_04b_curved_framing_grass(
         "tapered_pointed_tips": True,
         "deep_olive_corner_grounding": True,
         "hero_corridor_clear": True,
+        "cuff_foreground_grass_overlap": True,
+        "cuff_fold_style": "broad_painterly_gouache_folds",
         "hold_step": int(hold_step),
         "arrival_gust": round(arrival_gust, 4),
         "sunlit_rim_weight": np.asarray(sunlit_rim_weight, dtype=np.float32),
@@ -3067,13 +3078,10 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         sway = (0.18 + 0.08 * math.sin(2.0 * math.pi * (0.42 * t_breeze + 0.11 * bi))) * blade_h
         ca, sa = math.cos(yaw), math.sin(yaw)
 
-        # Round 32: 5-ring / 4-segment pointed gouache taper (w_t -> 0.0 at tip) for tall sweeping 05-01a flank grass!
-        ring_ts = (0.0, 0.32, 0.65, 0.84, 1.0) if shot_id == "05-01a" else (0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0)
+        # Round 32 + Round 33: 5-ring / 4-segment pointed gouache taper (w_t -> 0.0 at tip) for BOTH 05-01a & 05-02!
+        ring_ts = (0.0, 0.32, 0.65, 0.84, 1.0)
         for t in ring_ts:
-            if shot_id == "05-01a":
-                w_t = blade_w * (1.0 - 0.44 * (min(t, 0.65) / 0.65)) if t <= 0.65 else blade_w * 0.56 * (max(0.0, 1.0 - (t - 0.65) / 0.35) ** 1.32)
-            else:
-                w_t = blade_w * ((1.0 - 0.85 * t) ** 1.05)
+            w_t = blade_w * (1.0 - 0.44 * (min(t, 0.65) / 0.65)) if t <= 0.65 else blade_w * 0.56 * (max(0.0, 1.0 - (t - 0.65) / 0.35) ** 1.32)
             dx_b = sway * (t ** 1.50) * ca
             dy_b = sway * (t ** 1.50) * sa
             dz_b = blade_h * (t - 0.16 * (t ** 2.0))
@@ -3098,9 +3106,10 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "num_blades": len(root_zs),
         "framing_depth_frac": 0.36,
         "flank_reach_frac": 0.62 if shot_id == "05-01a" else 0.36,
-        "tapered_pointed_tips": True if shot_id == "05-01a" else False,
+        "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
-        "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "outline_free_broad_flat_brush",
+        "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
+        "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
         "sky_circular_arc_count": 44 if shot_id == "05-02" else 40,
         "cumulus_edge_mode": "blocky_crisp_gouache",
         "cumulus_lobe_style": "sculptural_multi_lobe_gouache",
@@ -3110,9 +3119,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "golden_ochre_edge": np.array([0.784, 0.729, 0.337], dtype=np.float32),     # #C8BA56 golden-ochre edge
             "olive_moss_underside": np.array([0.176, 0.220, 0.098], dtype=np.float32),  # #2D3819 deep umber-moss grounding
             "warm_olive_mid": np.array([0.290, 0.329, 0.133], dtype=np.float32),        # #4A5422 warm-olive moss
-            "cumulus_warm_cream": np.array([0.958, 0.946, 0.898], dtype=np.float32),    # #FDF9EC warm cream crown
-            "cumulus_periwinkle_slate": np.array([0.561, 0.635, 0.776], dtype=np.float32), # #8FA2C6 periwinkle shadow
-            "cumulus_periwinkle_deep": np.array([0.482, 0.565, 0.722], dtype=np.float32),  # #7B90B8 deep faceted shadow
+            "cumulus_warm_cream": np.array([0.960, 0.946, 0.892], dtype=np.float32),    # #FDF7E6 warm cream-ivory crest
+            "cumulus_periwinkle_slate": np.array([0.635, 0.725, 0.867], dtype=np.float32), # #A2B9DD soft periwinkle
+            "cumulus_periwinkle_deep": np.array([0.494, 0.600, 0.780], dtype=np.float32),  # #7E99C7 soft periwinkle underside
             "sky_cerulean_rich": np.array([0.320, 0.480, 0.785], dtype=np.float32),
         },
     }

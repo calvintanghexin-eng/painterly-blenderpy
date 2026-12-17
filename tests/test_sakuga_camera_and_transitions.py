@@ -5021,9 +5021,10 @@ def test_round30_05_04b_tall_arching_grass_seamless_cloud_plume_and_clean_masks(
     tall_grass_px = int(((upper_flanks[:, 1] > upper_flanks[:, 2] + 0.07) & (upper_flanks[:, 0] > 0.18)).sum())
     assert tall_grass_px >= 140, f"Expected tall upward-arching framing grass on upper flanks, got {tall_grass_px} px"
 
-    # 3) Dynamic hand & cuff masks remain 100% clean (zero sky/grass bleed)
+    # 3) Dynamic hand & upper cuff masks remain 100% clean (Round 33 layers foreground grass strictly at bottom cuff edge)
     hand_rgb = o0[hand]
-    cuff_rgb = o0[cuff]
+    upper_cuff = cuff & (yy < 0.84 * H)
+    cuff_rgb = o0[upper_cuff]
     assert int((hand_rgb[:, 2] > hand_rgb[:, 0] + 0.02).sum()) == 0
     assert int((cuff_rgb[:, 1] > cuff_rgb[:, 2] + 0.08).sum()) == 0
 
@@ -5256,9 +5257,10 @@ def test_round31_05_04b_seamless_tapered_grass_shadow_depth_and_sculptural_cloud
     deep_lr = int(((lr_corner[..., 1] > lr_corner[..., 2] + 0.05) & (lr_luma < 0.34)).sum())
     assert deep_ll >= 350 and deep_lr >= 350, f"Expected deep olive-moss corner grounding, got LL={deep_ll}, LR={deep_lr}"
 
-    # 2) Sculptural warm-cream cloud plume with bridged tail & clean hand/cuff masks
+    # 2) Sculptural warm-cream cloud plume with bridged tail & clean hand / upper-cuff masks
     hand_rgb = o0[hand]
-    cuff_rgb = o0[cuff]
+    upper_cuff = cuff & (yy < 0.80 * H)
+    cuff_rgb = o0[upper_cuff]
     assert int((hand_rgb[:, 2] > hand_rgb[:, 0] + 0.02).sum()) == 0
     assert int((cuff_rgb[:, 1] > cuff_rgb[:, 2] + 0.08).sum()) == 0
 
@@ -5506,6 +5508,192 @@ def test_round32_05_01a_tall_flank_grass_and_multitier_cumulus_distinct_from_05_
     assert spec_3d["tapered_pointed_tips"] is True
     assert spec_3d["cumulus_tier_style"] == "multi_tiered_diagonally_banked_gouache"
     assert np.allclose(spec_3d["root_z"], spec_3d["terrain_z"] - 0.015, atol=1e-4)
+
+
+def test_round33_05_02_cloud_lighting_polarity_and_earthy_tapered_grass_parity():
+    """Round 33: 05-02 rolling cloud-sea preserves consistent screen-space sunlit warm cream-ivory crests
+    above soft periwinkle-cerulean undersides across the entire -188° roll (no inverted dark-blue cap on top),
+    and upgrades border grass to earthy olive-ochre tapered pointed gouache blades matching 05-01a.
+    """
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import verify_unified_bold as vub
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    bdict = vub._get_worker_brushes()
+    sky = pal.get_sky(1)
+
+    for f24 in (88, 102, 116, 130):
+        can = yrs.render_rolling_sky_canvas(W, H, sky, bdict, f24, se.draw_curved_stroke)
+        can = ppost.enforce_palette_safety(can, 0.032, 0.962)
+        assert pal.check_forbidden_colors(can)["ok"], f"05-02 f24={f24} must have 0 forbidden colors"
+
+        # 1) Consistent screen-space cloud lighting polarity across the -188° roll:
+        #    On the central-mid cloud region, the upper 35% of cloud pixels must be brighter & warmer
+        #    than the lower 35% (no inverted dark-blue shadow cap on the top edge!).
+        roi = can[int(0.16 * H):int(0.84 * H), int(0.18 * W):int(0.82 * W)]
+        luma = 0.2126 * roi[..., 0] + 0.7152 * roi[..., 1] + 0.0722 * roi[..., 2]
+        is_grass_roi = (roi[..., 1] > roi[..., 2] + 0.05) & (roi[..., 2] < 0.56)
+        is_cloud = (luma > 0.66) & (~is_grass_roi)
+        cy, _ = np.where(is_cloud)
+        assert len(cy) >= 600, f"Expected substantial cloud mass on f24={f24}, got {len(cy)} px"
+        y_hi = float(np.percentile(cy, 35))
+        y_lo = float(np.percentile(cy, 65))
+        upper_m = is_cloud & (np.arange(roi.shape[0])[:, None] <= y_hi)
+        lower_m = is_cloud & (np.arange(roi.shape[0])[:, None] >= y_lo)
+        upper_luma = float(luma[upper_m].mean())
+        lower_luma = float(luma[lower_m].mean())
+        upper_warm = float((roi[..., 0] - roi[..., 2])[upper_m].mean())
+        lower_warm = float((roi[..., 0] - roi[..., 2])[lower_m].mean())
+        assert upper_luma >= lower_luma - 0.015, (
+            f"05-02 f24={f24} inverted cloud luma polarity: upper={upper_luma:.3f} vs lower={lower_luma:.3f}"
+        )
+        assert upper_warm >= lower_warm - 0.015, (
+            f"05-02 f24={f24} inverted cloud warmth polarity: upper={upper_warm:.3f} vs lower={lower_warm:.3f}"
+        )
+
+        # 2) Earthy olive-ochre grass palette parity with 05-01a (no overly bright neon yellow-chartreuse spikes)
+        neon_yellow = (can[..., 0] > 0.80) & (can[..., 1] > 0.80) & (can[..., 2] < 0.30)
+        assert float(neon_yellow.mean()) < 0.015, (
+            f"05-02 f24={f24} neon yellow-chartreuse grass fraction too high: {float(neon_yellow.mean()):.4f}"
+        )
+        earthy_grass = (can[..., 1] > can[..., 2] + 0.05) & (can[..., 2] < 0.45) & (can[..., 0] < 0.82)
+        assert float(earthy_grass.mean()) >= 0.05, (
+            f"05-02 f24={f24} expected earthy olive-ochre border grass (>=0.05), got {float(earthy_grass.mean()):.4f}"
+        )
+
+    # 3) 3D mirror parity
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02", n_blades=24, frame_idx=88)
+    assert spec_02["tapered_pointed_tips"] is True
+    assert spec_02["cloud_lighting_polarity"] == "sunlit_top_soft_periwinkle_underside"
+    cloud_3d = tm.sculpted_cumulus_billow_geometry()
+    assert cloud_3d["cloud_lighting_polarity"] == "sunlit_top_soft_periwinkle_underside"
+
+
+def test_round33_05_03b_organic_billowing_skirt_folds_and_chunky_meadow_impasto():
+    """Round 33: 05-03b replaces ruler-straight dark-blue skirt stripes with soft organic billowing ivory &
+    periwinkle-lavender gouache folds (+ delicate overlapping grass blades along the outer skirt edge), and
+    upgrades the meadow ground to bold directional chunky flat-brush gouache slabs.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.48, 0.58, 0.25], dtype=np.float32), dtype=np.float32)
+    hat = (((xx - 0.50 * W) / (0.18 * W)) ** 2 + ((yy - 0.34 * H) / (0.13 * H)) ** 2) <= 1.0
+    ref[hat] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    ribbon = (yy > 0.32 * H) & (yy < 0.39 * H) & (xx > 0.42 * W) & (xx < 0.80 * W)
+    ref[ribbon] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    skirt = (xx < 0.34 * W) & (yy > 0.62 * H)
+    ref[skirt] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    out0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=0)
+    out1, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=1)
+    assert np.array_equal(out0, out1), "05-03b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Soft organic billowing skirt folds: no harsh dark-blue ruler stripes (interior p10 luma > 0.62)
+    skirt_inner = (xx < 0.24 * W) & (yy > 0.72 * H)
+    sk_luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2])[skirt_inner]
+    assert float(np.percentile(sk_luma, 10)) > 0.62, (
+        f"05-03b skirt shadows too dark/harsh (p10={float(np.percentile(sk_luma, 10)):.3f} <= 0.62)"
+    )
+    sk_cool = (out0[..., 2] - out0[..., 0])[skirt_inner]
+    assert float(np.percentile(sk_cool, 92) - np.percentile(sk_cool, 8)) >= 0.025, (
+        "05-03b skirt must retain gentle warm-ivory to cool-periwinkle fold modeling"
+    )
+
+    # 2) Delicate earthy olive-ochre grass blades lightly overlapping the outer skirt hem
+    skirt_edge = skirt & (~skirt_inner)
+    edge_grass = (out0[..., 1] > out0[..., 2] + 0.04) & (out0[..., 2] < 0.58)
+    assert int((skirt_edge & edge_grass).sum()) >= 15, (
+        f"Expected delicate grass overlap on outer skirt edge (>=15 px), got {int((skirt_edge & edge_grass).sum())}"
+    )
+
+    # 3) Bold chunky flat-brush gouache meadow impasto (rich painterly contrast, not flat airbrush)
+    meadow_roi = (xx > 0.42 * W) & (yy > 0.58 * H)
+    m_luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2])[meadow_roi]
+    assert float(m_luma.std()) >= 0.065, f"Expected chunky gouache meadow contrast (std>=0.065), got {float(m_luma.std()):.4f}"
+
+    # 4) 3D mirror parity
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert sk_3d["billow_soft_folds"] is True
+    assert sk_3d["organic_curved_pleats"] is True
+
+
+def test_round33_05_04b_painterly_cuff_and_foreground_grass_depth_overlap():
+    """Round 33: 05-04b shirt cuff uses broad painterly warm-ivory & cool-periwinkle gouache fabric folds
+    (zero mechanical vertical pinstripes) with 4-6 subtle tapered olive-gold foreground grass blades crossing
+    strictly the lower cuff edge while keeping the backlit raised hand, splayed fingers, and upper cuff 100% clean.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.20, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.22, 0.42, 0.78], dtype=np.float32), dtype=np.float32)
+    plume = (xx > 0.25 * W) & (xx < 0.78 * W) & (yy > 0.14 * H) & (yy < 0.80 * H)
+    ref[plume] = np.array([0.92, 0.90, 0.84], dtype=np.float32)
+    hand = (
+        (((xx - 0.50 * W) / (0.095 * W)) ** 2 + ((yy - 0.55 * H) / (0.19 * H)) ** 2) <= 1.0
+    )
+    ref[hand] = np.array([0.74, 0.56, 0.48], dtype=np.float32)
+    cuff = (xx > 0.36 * W) & (xx < 0.64 * W) & (yy >= 0.72 * H)
+    ref[cuff] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    out0, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=0)
+    out1, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=1)
+    assert np.array_equal(out0, out1), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Upper cuff stays 100% clean (zero green grass intrusion) and exhibits broad painterly folds
+    #    with low high-frequency vertical pinstripe energy
+    upper_cuff = cuff & (yy >= 0.74 * H) & (yy < 0.82 * H) & (xx > 0.40 * W) & (xx < 0.60 * W)
+    uc_rgb = out0[upper_cuff]
+    assert int((uc_rgb[:, 1] > uc_rgb[:, 2] + 0.08).sum()) == 0, "Upper cuff must stay 100% grass-free"
+    uc_row_prof = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2])[
+        int(0.75 * H):int(0.81 * H), int(0.40 * W):int(0.60 * W)
+    ].mean(axis=0)
+    hf_pinstripe = float(np.abs(np.diff(uc_row_prof, n=2)).mean())
+    assert hf_pinstripe < 0.008, f"Upper cuff has mechanical vertical pinstripe ringing (hf={hf_pinstripe:.5f})"
+
+    # 2) Subtle tapered olive-gold foreground grass blades gently cross strictly the lower cuff edge
+    lower_cuff = cuff & (yy >= 0.84 * H)
+    lc_rgb = out0[lower_cuff]
+    grass_on_lower_cuff = int(((lc_rgb[:, 1] > lc_rgb[:, 2] + 0.06) & (lc_rgb[:, 2] < 0.58)).sum())
+    assert grass_on_lower_cuff >= 20, (
+        f"Expected subtle foreground grass blades crossing lower cuff edge (>=20 px), got {grass_on_lower_cuff}"
+    )
+
+    # 3) Backlit raised hand & fingers stay 100% unobstructed (zero green grass pixels on hand!)
+    hand_rgb = out0[hand & (yy < 0.70 * H)]
+    assert int(((hand_rgb[:, 1] > hand_rgb[:, 0]) & (hand_rgb[:, 1] > hand_rgb[:, 2] + 0.06)).sum()) == 0, (
+        "Backlit hand must stay 100% unobstructed"
+    )
+
+    # 4) 3D mirror parity
+    g3d = tm.compute_05_04b_curved_framing_grass(n_blades=16, frame_idx=0)
+    assert g3d["cuff_foreground_grass_overlap"] is True
+    assert g3d["cuff_fold_style"] == "broad_painterly_gouache_folds"
+
 
 
 

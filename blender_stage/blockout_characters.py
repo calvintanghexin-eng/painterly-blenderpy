@@ -691,6 +691,8 @@ def make_05_04b_backlit_hand_gouache_material(name="Mat_05_04b_Hand_Gouache_Rim"
         "skin_peach_lit": np.array([0.858, 0.688, 0.562], dtype=np.float32),
         "skin_ochre_shd": np.array([0.678, 0.506, 0.408], dtype=np.float32),
         "rim_golden_cream": np.array([0.960, 0.916, 0.742], dtype=np.float32),
+        "cuff_ivory_lit": np.array([0.958, 0.946, 0.908], dtype=np.float32),
+        "cuff_periwinkle_fold": np.array([0.628, 0.692, 0.824], dtype=np.float32),
     }
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
