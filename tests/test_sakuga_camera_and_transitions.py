@@ -4350,6 +4350,116 @@ def test_round25_05_04a_relaxed_grass_tucked_boy_and_shadow_hollow():
                 sys.modules[k] = v
 
 
+# ===========================================================================
+# Round 26 Tests: Botanical Branching Reed Stalks, Outline-Free Hog-Bristle
+# Gouache Grass, Warm Golden-Olive Palette & Refined Amy Neck / Cumulus Clouds
+# ===========================================================================
+
+
+def test_round26_branching_reed_stalks_and_kinked_side_leaves():
+    """Verify Round 26 left-foreground branching reed stalks (4-5 stalks in x=0.02..0.30, each with
+    3-5 alternating V-angle 25-55 deg side leaves), exact root anchoring, < 2% arc-length error,
+    and 3D mirror branching side-leaf geometry in `compute_05_03a_botanical_grass_mesh`.
+    """
+    import math
+    import scene_05_03a_meadow as s03a
+
+    W, H = 960, 540
+    stalks = s03a._build_branching_reed_stalks(W, H)
+    assert 4 <= len(stalks) <= 6, f"Expected 4-6 branching left-foreground stalks, got {len(stalks)}"
+
+    canvas = np.full((H, W, 3), 0.55, dtype=np.float32)
+    for st in stalks:
+        u_root = float(st[0])
+        leaves = st[10]
+        assert 0.02 <= u_root <= 0.30, f"Branching stalk u_root={u_root} outside [0.02, 0.30]"
+        assert 3 <= len(leaves) <= 5, f"Expected 3-5 alternating side leaves per stalk, got {len(leaves)}"
+        sides = [lf[1] for lf in leaves]
+        assert -1 in sides and +1 in sides, f"Expected alternating left/right side leaves, got {sides}"
+        for lf in leaves:
+            v_ang = float(lf[2])
+            assert 25.0 <= v_ang <= 55.0, f"Side-leaf V-angle {v_ang} deg outside [25, 55]"
+
+        res = s03a._draw_branching_reed_stalk(canvas, st, W, H, t_wind=0.25, gust_settle=0.0)
+        sp = res["stalk_pose"]
+        assert float(sp["points"][0, 0] - u_root * float(W)) == 0.0
+        assert abs(sp["bent_length"] - sp["rest_length"]) / sp["rest_length"] < 0.02
+        assert len(res["leaf_poses"]) == len(leaves)
+        for lp in res["leaf_poses"]:
+            assert abs(lp["bent_length"] - lp["rest_length"]) / lp["rest_length"] < 0.02
+
+    # Verify 3D mirror includes branching reed stalks & alternating side leaves
+    spec3d = tm.compute_05_03a_botanical_grass_mesh(center=(0.0, 0.0), n_blades=36, frame_idx=138, seed=23030)
+    assert spec3d["branching_reed_stalk_count"] >= 4
+    assert spec3d["branching_side_leaf_count"] >= 12
+
+
+def test_round26_outline_free_textured_gouache_grass_and_warm_palette():
+    """Verify Round 26 `_draw_cantilever_ribbon_blade` renders textured hog-bristle flat-brush gouache
+    strokes with ZERO dark vector outline border and warm golden-straw / olive-moss palette harmony.
+    """
+    import math
+    import scene_05_03a_meadow as s03a
+
+    # Warm golden-straw sunlit pigment (R > G > B, warm ochre harmony, zero neon green)
+    assert float(s03a._C_SUN_HI[0]) > float(s03a._C_SUN_HI[1]) > float(s03a._C_SUN_HI[2])
+    assert float(s03a._C_OCHRE_MID[0]) > float(s03a._C_OCHRE_MID[1]) > float(s03a._C_OCHRE_MID[2])
+
+    # Render a single broad sunlit gouache blade over a bright cream-sky background and verify
+    # there is NO dark vector outline ring darker than the blade's olive-moss midtone!
+    H, W = 240, 240
+    canvas = np.full((H, W, 3), np.array([0.65, 0.78, 0.88], dtype=np.float32), dtype=np.float32)
+    pose = tm.eval_05_03a_cantilever_blade_pose(
+        x_root=100.0, y_root=220.0, depth=0.90, length=180.0,
+        base_angle_rad=-0.5 * math.pi + 0.12, rest_droop_rad=0.35,
+        t_sec=0.25, n_segments=9, stiffness=1.0, width_base=22.0,
+        blade_seed=5.0, x_span=float(W), wind_amp=0.24, flat_brush_fullness=0.86,
+    )
+    s03a._draw_cantilever_ribbon_blade(
+        canvas, pose,
+        c_root=s03a._C_SAGE_LO, c_under=s03a._C_SAGE_LO, c_mid=s03a._C_OCHRE_MID,
+        c_sun=s03a._C_SUN_HI, c_edge=s03a._C_SUN_EDGE,
+        alpha=0.92, blade_seed=5.0, sun_boost=0.78, edge_strength=0.30, plane_bias=0.20,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(canvas))["ok"]
+    luma = 0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]
+    # No harsh dark vector border pixels (min luma stays well above dark-black outline threshold 0.16)
+    assert float(luma.min()) > 0.20, f"Detected harsh dark outline pixels: min_luma={luma.min():.3f}"
+
+
+def test_round26_refined_amy_neck_proportion_and_fuller_cumulus_clouds():
+    """Verify Round 26 shortened natural neck proportion on Amy (2D + 3D), unobstructed sunlit peach
+    cheek, and fuller multi-tiered cumulus clouds in the upper sky with 0 forbidden colors.
+    """
+    import brushes as br
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    from verify_unified_bold import _make_synthetic_05_03a_buffers
+
+    W, H = 640, 360
+    am = s03a.build_amy_reclining_anime_masks(W, H)
+    _, neck_xs = np.where(am["neck_mask"])
+    neck_u_span = float(neck_xs.max() - neck_xs.min()) / float(W)
+    # Round 26 neck is ~35% shorter than Round 25's 0.086 span
+    assert 0.030 <= neck_u_span <= 0.064, f"Expected shortened natural neck span in [0.030, 0.064], got {neck_u_span:.4f}"
+
+    base_rgb, obj_id, depth = _make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c138 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 138, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c138))["ok"]
+    # Fuller sculptural cumulus clouds in both upper-left & upper-right sky
+    ul_sky = c138[:int(0.24 * H), :int(0.38 * W)]
+    ur_sky = c138[:int(0.26 * H), int(0.60 * W):]
+    ul_cloud_frac = float(((ul_sky[..., 0] > 0.82) & (ul_sky[..., 1] > 0.80)).mean())
+    ur_cloud_frac = float(((ur_sky[..., 0] > 0.82) & (ur_sky[..., 1] > 0.80)).mean())
+    assert ul_cloud_frac >= 0.25, f"Expected fuller upper-left cumulus cloud (>=25%), got {ul_cloud_frac:.3f}"
+    assert ur_cloud_frac >= 0.25, f"Expected fuller upper-right cumulus cloud (>=25%), got {ur_cloud_frac:.3f}"
+
+
+
 
 
 

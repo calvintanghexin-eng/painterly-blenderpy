@@ -1220,22 +1220,22 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
     t_sec = float(hold_step * 2) / 24.0
 
     # Longitudinal profile along body axis y_local in [-0.72, +0.72] (skirt hem -> waist -> chest -> neck -> smooth oval head)
-    # Round 25: Smooth continuous upturned three-quarter oval/egg head (~24 deg tilt) & seamless curved neck join!
+    # Round 26: ~35% shorter, softer natural neck joining gently angled upper chest/shoulder into a fuller serene oval head
     profile_specs = [
         # (y_off, half_w_x, height_z, z_base_off, zone)
         (-0.72, 0.165, 0.110, 0.010, "dress"),   # relaxed skirt hem nestled in grass
         (-0.56, 0.215, 0.150, 0.008, "dress"),   # lower draped skirt fold
         (-0.38, 0.205, 0.168, 0.008, "dress"),   # hip drape crest
         (-0.22, 0.142, 0.145, 0.010, "dress"),   # soft waist taper (distinctly narrower than hip & chest!)
-        (-0.06, 0.178, 0.188, 0.010, "dress"),   # gentle chest/ribcage rise
-        (+0.10, 0.192, 0.172, 0.012, "dress"),   # relaxed shoulder & sleeve contour
-        (+0.20, 0.122, 0.124, 0.018, "dress"),   # open scoop neckline / collarbone
-        (+0.27, 0.058, 0.094, 0.026, "neck"),    # smooth curved sunlit neck meeting neckline seamlessly
-        (+0.34, 0.060, 0.104, 0.028, "neck"),    # upper neck curving smoothly into rounded jawline
-        (+0.43, 0.088, 0.158, 0.026, "head"),    # smooth upturned oval chin & cheek (no sharp bumps!)
-        (+0.53, 0.098, 0.182, 0.022, "head"),    # serene sunlit cream-peach oval cheek & brow (~24 deg upturned)
-        (+0.63, 0.094, 0.168, 0.018, "hair"),    # smooth crown of flowing dark-indigo hair
-        (+0.72, 0.068, 0.115, 0.010, "hair"),    # back of head nestling into grass
+        (-0.06, 0.180, 0.194, 0.010, "dress"),   # gentle upward chest/ribcage rise
+        (+0.11, 0.194, 0.178, 0.012, "dress"),   # relaxed shoulder & sleeve contour
+        (+0.22, 0.124, 0.128, 0.018, "dress"),   # open scoop neckline / collarbone
+        (+0.27, 0.062, 0.102, 0.026, "neck"),    # shorter, natural curved sunlit neck
+        (+0.31, 0.064, 0.112, 0.028, "neck"),    # upper neck curving smoothly into rounded jawline
+        (+0.39, 0.094, 0.166, 0.026, "head"),    # fuller smooth upturned oval chin & cheek
+        (+0.50, 0.104, 0.190, 0.022, "head"),    # serene sunlit peach oval cheek & brow (~24 deg upturned)
+        (+0.61, 0.098, 0.174, 0.018, "hair"),    # smooth crown of flowing dark-indigo hair
+        (+0.70, 0.070, 0.118, 0.010, "hair"),    # back of head nestling into grass
     ]
 
     n_ring = 12

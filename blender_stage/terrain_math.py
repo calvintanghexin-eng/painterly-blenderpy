@@ -3381,6 +3381,49 @@ def compute_05_03a_botanical_grass_mesh(
         faces.append((r_last + 1, r_last + 2, v_tip))
         v_off += n_seg * 3 + 1
 
+        # Round 26: Left-foreground branching reed stalks sprout 3 alternating V-angle (25-55 deg) side leaves!
+        if is_hero_left:
+            for li_s, (s_att, side_s, v_deg, l_frac) in enumerate([
+                (0.36, +1.0, 36.0, 0.34),
+                (0.56, -1.0, 40.0, 0.30),
+                (0.76, +1.0, 32.0, 0.24),
+            ]):
+                idx_a = min(n_seg - 1, max(1, int(round(s_att * n_seg))))
+                ax_l = float(pts2d[idx_a, 0] - u)
+                az_u = float(-pts2d[idx_a, 1])
+                lx0 = bx + ax_l * cyaw
+                ly0 = by + ax_l * syaw
+                lz0 = bz + az_u
+                l_len = blade_h * l_frac
+                l_wid = blade_w * 0.82
+                l_ang = math.radians(side_s * v_deg)
+                l_segs = 4
+                for seg_l in range(l_segs):
+                    tf = float(seg_l) / float(l_segs)
+                    # Natural botanical knee bend around tf ~ 0.45
+                    knee_k = 1.0 / (1.0 + math.exp(-((tf - 0.45) / 0.14)))
+                    lat_d = l_len * tf * math.sin(l_ang) * (1.0 + 0.28 * knee_k)
+                    up_d = l_len * tf * math.cos(l_ang) * (1.0 - 0.55 * knee_k)
+                    hw_l = 0.5 * l_wid * ((1.0 - tf) ** 0.72)
+                    px_l = lx0 + lat_d * cyaw
+                    py_l = ly0 + lat_d * syaw
+                    pz_l = lz0 + up_d
+                    verts.append((px_l - (-syaw * hw_l), py_l - (cyaw * hw_l), pz_l))
+                    verts.append((px_l + (-syaw * hw_l), py_l + (cyaw * hw_l), pz_l))
+                # Pointed leaf tip
+                lat_t = l_len * math.sin(l_ang) * 1.28
+                up_t = l_len * math.cos(l_ang) * 0.45
+                verts.append((lx0 + lat_t * cyaw, ly0 + lat_t * syaw, lz0 + up_t))
+                for seg_l in range(l_segs - 1):
+                    q0 = v_off + seg_l * 2
+                    faces.append((q0, q0 + 1, q0 + 3, q0 + 2))
+                q_last = v_off + (l_segs - 1) * 2
+                faces.append((q_last, q_last + 1, v_off + l_segs * 2))
+                v_off += l_segs * 2 + 1
+
+    branching_stalk_count = len(hero_left_list)
+    branching_leaf_count = branching_stalk_count * 3
+
     return {
         "shot_id": "05-03a",
         "hold_step": hold_step,
@@ -3392,15 +3435,17 @@ def compute_05_03a_botanical_grass_mesh(
         "num_blades": len(root_zs),
         "tier_counts": tier_counts,
         "hero_reed_count": int(hero_reed_count),
+        "branching_reed_stalk_count": int(branching_stalk_count),
+        "branching_side_leaf_count": int(branching_leaf_count),
         "hero_lean_angles_deg": hero_lean_angles_deg,
         "hero_droop_angles_deg": hero_droop_angles_deg,
         "fg_mean_width": float(np.mean(fg_widths)) if fg_widths else 0.0,
         "pigments": {
-            "sunlit_yellow_olive": np.array([0.839, 0.800, 0.392], dtype=np.float32),   # #D6CC64
-            "sunlit_gold_hi": np.array([0.902, 0.871, 0.518], dtype=np.float32),        # #E6DE84
-            "sage_midtone": np.array([0.604, 0.659, 0.282], dtype=np.float32),          # #9AA848
-            "deep_moss_underside": np.array([0.196, 0.290, 0.133], dtype=np.float32),   # #324A22
-            "pale_sunlit_edge": np.array([0.922, 0.898, 0.588], dtype=np.float32),      # #EBE596
+            "sunlit_yellow_olive": np.array([0.847, 0.784, 0.431], dtype=np.float32),   # #D8C86E warm golden-straw
+            "sunlit_gold_hi": np.array([0.769, 0.698, 0.322], dtype=np.float32),        # #C4B252 sunlit golden-ochre
+            "sage_midtone": np.array([0.510, 0.549, 0.212], dtype=np.float32),          # #828C36 warm sage-olive
+            "deep_moss_underside": np.array([0.275, 0.345, 0.149], dtype=np.float32),   # #465826 deep olive-moss
+            "pale_sunlit_edge": np.array([0.902, 0.851, 0.525], dtype=np.float32),      # #E6D986 warm pale straw
             "wildflower_white": np.array([0.948, 0.940, 0.892], dtype=np.float32),
         },
     }
