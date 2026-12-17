@@ -115,8 +115,9 @@ class PainterlyPostParams:
     sakuga_speed_lines_velocity: float = 0.0
     sakuga_impact_accent: float = 0.0
     sakuga_impact_mode: str = "daylight_gold"
-    # Round 7: Active arrival follow-through kinetic cues (0.0 by default; strictly 0.0 on 05-06e)
+    # Round 7 + Round 11: Active arrival/lead-in kinetic cues (0.0 by default; strictly 0.0 on 05-06e)
     sakuga_05_04b_arrival_gust: float = 0.0
+    sakuga_05_05b_lead_swirl: float = 0.0
     sakuga_05_06a_arrival_drift: float = 0.0
 
     # 4. Palette & gamut safety
@@ -1238,6 +1239,7 @@ def apply_painterly_post(
             sakuga_speed_lines_mode=str(cfg.sakuga_speed_lines_mode),
             sakuga_speed_lines_velocity=float(cfg.sakuga_speed_lines_velocity),
             sakuga_05_04b_arrival_gust=float(cfg.sakuga_05_04b_arrival_gust),
+            sakuga_05_05b_lead_swirl=float(cfg.sakuga_05_05b_lead_swirl),
             sakuga_05_06a_arrival_drift=float(cfg.sakuga_05_06a_arrival_drift),
         )
         used_impasto = True

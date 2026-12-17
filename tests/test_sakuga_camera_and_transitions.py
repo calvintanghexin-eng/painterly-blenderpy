@@ -1742,6 +1742,16 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
     r_twi = bw_mod.build_twilight_backlit_grass_and_petals(sky3, n_blades=16, n_petals=6, frame_idx=468)
     assert r_twi["mote_trails"] is not None and r_twi["dusk_cloud_drift_phase"] > 0.0
 
+    # Verify Round 11 3D mirrors: 05-06 3-plane DoF parallax & horizon mist (frozen on 05-06e) + 05-04b fuller plume
+    r_wn_6a = bw_mod.build_white_night_particles_and_veils(sky5, n_drops=8, n_veils=2, frame_idx=600, shot_id="05-06a")
+    r_wn_6e_a = bw_mod.build_white_night_particles_and_veils(sky5, n_drops=8, n_veils=2, frame_idx=664, shot_id="05-06e")
+    r_wn_6e_b = bw_mod.build_white_night_particles_and_veils(sky5, n_drops=8, n_veils=2, frame_idx=672, shot_id="05-06e")
+    assert r_wn_6a["foreground_bokeh"] is not None and r_wn_6a["background_specks"] is not None and r_wn_6a["horizon_mist"] is not None
+    assert r_wn_6a["parallax_planes"]["foreground_speed"] > r_wn_6a["parallax_planes"]["midground_speed"] > r_wn_6a["parallax_planes"]["background_speed"] > 0.0
+    assert r_wn_6a["stillness_frozen"] is False and r_wn_6e_a["stillness_frozen"] is True and r_wn_6e_b["stillness_frozen"] is True
+    assert r_wn_6e_a["foreground_bokeh"].data.verts_data == r_wn_6e_b["foreground_bokeh"].data.verts_data
+    assert r_wn_6e_a["horizon_mist"].data.verts_data == r_wn_6e_b["horizon_mist"].data.verts_data
+
     # 3. Exercise blockout_characters.make_05_04b_backlit_hand_gouache_material
     mat_hand, hand_pigs = bc_mod.make_05_04b_backlit_hand_gouache_material()
     assert mat_hand is not None and "rim_golden_cream" in hand_pigs
@@ -2020,6 +2030,170 @@ def test_round10_05_05b_multi_step_hypnotic_breathing_and_audit():
     assert audit.get("summary", {}).get("total_forbidden_color_warnings", -1) == 0
     shots_by_id = {s["shot"]: s for s in tsa.get("per_shot_motion_readability", {}).get("shots", [])}
     assert shots_by_id["05-05b"]["active_transitions"] >= 3, f"Expected 05-05b >= 3 active transitions, got {shots_by_id['05-05b']}"
+    assert shots_by_id["05-05b"]["readable_ok"] is True
+
+
+# ===========================================================================
+# Round 11 Tests: 05-06 3-Plane DoF Parallax & Nocturnal Horizon Mist,
+# 05-04b Fuller Billowing Cloud Plume & Backlit Grass Rims, and
+# Cut 4 Poetic Lead-In Momentum Lift + all_4_cuts_lead_energy_ok Audit
+# ===========================================================================
+
+
+def test_round11_05_06_three_plane_dof_parallax_and_horizon_mist():
+    """Verify Round 11 05-06a..d 3-plane DoF parallax & nocturnal horizon mist:
+      1. Distinct 3-plane parallax motion on 05-06a..d (foreground perimeter bokeh,
+         midground hero petals/motes, background specks + cool indigo-periwinkle horizon mist
+         hovering above the dark curved hill silhouette).
+      2. Smooth on-2s deceleration across 05-06a..d in compositor.compute_cut_aware_post_cfg,
+         dropping strictly to 0.0 on 05-06e.
+      3. Bit-exact 05-06e stillness (max_abs_diff == 0.0) & 0 forbidden colors.
+    """
+    import compositor as comp_mod
+
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.full((H, W, 3), np.array([0.11, 0.18, 0.39], dtype=np.float32), dtype=np.float32)
+    # Curved dark hill silhouette along bottom of 05-06a frame
+    hill_top = 0.84 * H - 0.04 * H * np.sin(np.pi * (xx / float(W)))
+    hill_m = yy >= hill_top
+    ref[hill_m] = np.array([0.055, 0.085, 0.165], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_a, _ = imp_eng.sculpt_white_night_particles_and_veils(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=0, arrival_drift=1.0)
+    out_b, _ = imp_eng.sculpt_white_night_particles_and_veils(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=4, arrival_drift=0.48)
+    out_6e_0, _ = imp_eng.sculpt_white_night_particles_and_veils(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=664, arrival_drift=0.0)
+    out_6e_1, _ = imp_eng.sculpt_white_night_particles_and_veils(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=672, arrival_drift=0.0)
+
+    assert np.array_equal(out_6e_0, out_6e_1), "05-06e must remain bit-exact frozen (max_abs_diff == 0.0)"
+    for o in (out_a, out_b, out_6e_0):
+        assert pal.check_forbidden_colors(o)["ok"]
+
+    # Horizon mist band hovering just above dark curved hill lifts blue/periwinkle luminance softly above sky baseline
+    mist_band = (yy >= hill_top - 0.11 * H) & (yy < hill_top - 0.02 * H)
+    upper_sky = (yy > 0.25 * H) & (yy < 0.40 * H)
+    assert float(out_6e_0[mist_band, 2].mean()) > float(out_6e_0[upper_sky, 2].mean()) + 0.015, (
+        "Expected subtle cool indigo-periwinkle nocturnal mist band hovering above dark curved hill horizon"
+    )
+    # Perimeter foreground bokeh + midground petals produce clear parallax shift across 05-06a..d
+    perim_m = (xx < 0.18 * W) | (xx > 0.82 * W)
+    assert float(np.abs(out_a[perim_m] - out_b[perim_m]).mean()) > 0.0025
+
+    # Compositor smooth on-2s deceleration across 05-06a..d -> 0.0 on 05-06e
+    base_wn = ppost.get_preset("impasto_white_night")
+    c6a_0 = comp_mod.compute_cut_aware_post_cfg(base_wn, {"shot_id": "05-06a", "shot": "F6", "local_f24": 0, "shot_len_24": 116})
+    c6a_12 = comp_mod.compute_cut_aware_post_cfg(base_wn, {"shot_id": "05-06a", "shot": "F6", "local_f24": 12, "shot_len_24": 116})
+    c6c = comp_mod.compute_cut_aware_post_cfg(base_wn, {"shot_id": "05-06c", "shot": "F6", "local_f24": 8, "shot_len_24": 24})
+    c6e = comp_mod.compute_cut_aware_post_cfg(base_wn, {"shot_id": "05-06e", "shot": "F6", "local_f24": 0, "shot_len_24": 44})
+    assert c6a_0.sakuga_05_06a_arrival_drift > c6a_12.sakuga_05_06a_arrival_drift > 0.0
+    assert c6c.sakuga_05_06a_arrival_drift > 0.0
+    assert c6e.sakuga_05_06a_arrival_drift == 0.0
+
+
+def test_round11_05_04b_billowing_cloud_plume_and_backlit_grass_rims():
+    """Verify Round 11 05-04b fuller billowing gouache cloud plume & backlit grass rims:
+      1. Upper/mid cloud plume edges broaden organically with warm-cream billowing dabs & cool
+         periwinkle-slate shadow planes into adjacent sky (never narrow/straight-edged).
+      2. Rising hand, fingertips, and white shirt cuff stay 100% razor-clean (zero bleed).
+      3. Lower-left & lower-right framing grass blades gain crisp golden-ochre backlit rims.
+      4. Strictly on-2s locked & 0 forbidden colors.
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.44, 0.63, 0.87
+    # Narrow diagonal cloud plume
+    plume_x = 0.28 * W + 0.14 * W * (yy / H)
+    plume = (np.abs(xx - plume_x) < 0.045 * W) & (yy > 0.06 * H) & (yy < 0.72 * H)
+    ref[plume] = np.array([0.89, 0.88, 0.85], dtype=np.float32)
+    # Framing lower-left & lower-right foreground grass
+    grass = (yy > 0.64 * H) & ((xx < 0.36 * W) | (xx > 0.74 * W))
+    ref[grass] = np.array([0.34, 0.46, 0.18], dtype=np.float32)
+    # Raised backlit hand + white cuff
+    hand = (yy > 0.28 * H) & (yy < 0.76 * H) & (xx > 0.52 * W) & (xx < 0.68 * W)
+    cuff = (yy >= 0.76 * H) & (xx > 0.55 * W) & (xx < 0.66 * W)
+    ref[hand] = np.array([0.82, 0.67, 0.56], dtype=np.float32)
+    ref[cuff] = np.array([0.90, 0.91, 0.93], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_0, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=300)
+    out_1, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=301)
+    assert np.array_equal(out_0, out_1), "05-04b cloud plume & grass rims must remain on-2s locked"
+    assert pal.check_forbidden_colors(out_0)["ok"]
+
+    # Upper/mid cloud plume outer margin (just outside raw narrow plume) should have fuller billowing warm-cream paint
+    upper_margin = (np.abs(xx - plume_x) >= 0.045 * W) & (np.abs(xx - plume_x) < 0.105 * W) & (yy > 0.08 * H) & (yy < 0.52 * H) & (~hand)
+    warm_billow_px = int((out_0[upper_margin, 0] > ref[upper_margin, 0] + 0.10).sum())
+    assert warm_billow_px >= 40, f"Expected fuller billowing warm-cream cloud dabs along upper/mid plume edges, got {warm_billow_px} px"
+
+    # Framing grass rims gain golden-ochre sunlit warmth
+    grass_rim_gain = float((out_0[grass, 0] - ref[grass, 0]).max())
+    assert grass_rim_gain > 0.14, f"Expected crisp golden-ochre sunlit grass rim highlights, got max R gain {grass_rim_gain:.4f}"
+
+    # Hand & white cuff remain razor-clean
+    assert float((out_0[cuff, 0] - out_0[cuff, 2]).mean()) < 0.045
+
+
+def test_round11_cut4_poetic_lead_in_momentum_and_audit():
+    """Verify Round 11 Cut 4 (05-05b -> 05-06a) poetic lead-in momentum lift & audit gates:
+      1. compute_cut_aware_post_cfg schedules sakuga_05_05b_lead_swirl on 05-05b pre-cut frames.
+      2. sculpt_macro_white_petal produces poetic circular vortex swirl & petal-glint momentum lift
+         between t-2 (lead_swirl=0.22) and t-1 (lead_swirl=1.00) with 0 forbidden colors.
+      3. unified_audit.json confirms all_4_cuts_lead_energy_ok=True, Cut 4 lead_energy >= 0.018,
+         Cut 4 arrival_energy >= 0.020, 05-05b active_transitions >= 3, 05-06e max_abs_diff == 0.0,
+         temporal_stability_audit.all_checks_ok=True, and 0 forbidden colors.
+    """
+    import json
+    import compositor as comp_mod
+
+    base_twi = ppost.get_preset("twilight_to_white_night")
+    c_t2 = comp_mod.compute_cut_aware_post_cfg(base_twi, {"shot_id": "05-05b", "shot": "F5", "local_f24": 2, "shot_len_24": 4})
+    c_t1 = comp_mod.compute_cut_aware_post_cfg(base_twi, {"shot_id": "05-05b", "shot": "F5", "local_f24": 3, "shot_len_24": 4})
+    assert 0.0 <= c_t2.sakuga_05_05b_lead_swirl < c_t1.sakuga_05_05b_lead_swirl == 1.0
+
+    H, W = 180, 320
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.full((H, W, 3), np.array([0.08, 0.14, 0.32], dtype=np.float32), dtype=np.float32)
+    pet = (((xx - 0.5 * W) / (0.16 * W)) ** 2 + ((yy - 0.52 * H) / (0.11 * H)) ** 2) <= 1.0
+    ref[pet] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+    tooth = np.zeros((H, W), dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    o_t2, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.96, frame_idx=28, lead_swirl=c_t2.sakuga_05_05b_lead_swirl)
+    o_t1, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.96, frame_idx=30, lead_swirl=c_t1.sakuga_05_05b_lead_swirl)
+    assert pal.check_forbidden_colors(o_t2)["ok"]
+    assert pal.check_forbidden_colors(o_t1)["ok"]
+    lead_mae = float(np.abs(o_t1 - o_t2).mean())
+    assert lead_mae >= 0.014, f"Expected Cut 4 poetic lead-in vortex swirl MAE >= 0.014, got {lead_mae:.5f}"
+
+    audit_path = ROOT / "comparisons" / "unified_bold" / "unified_audit.json"
+    assert audit_path.exists()
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    tsa = audit.get("temporal_stability_audit", {})
+    assert tsa.get("all_checks_ok") is True
+    assert tsa.get("all_4_cuts_lead_energy_ok") is True
+    assert tsa.get("all_4_cuts_kinetic_arrival_ok") is True
+    assert tsa["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+    assert audit.get("summary", {}).get("total_forbidden_color_warnings", -1) == 0
+
+    cuts_by_name = {c["cut"]: c for c in tsa.get("per_cut_kinetic_handoffs", [])}
+    cut4 = cuts_by_name["Cut 4: 05-05b -> 05-06a"]
+    assert cut4["lead_energy"] >= 0.018, f"Expected Cut 4 lead_energy >= 0.018, got {cut4}"
+    assert cut4["arrival_energy"] >= 0.020, f"Expected Cut 4 arrival_energy >= 0.020, got {cut4}"
+    assert cut4["lead_energy_active"] is True
+
+    shots_by_id = {s["shot"]: s for s in tsa.get("per_shot_motion_readability", {}).get("shots", [])}
+    assert shots_by_id["05-05b"]["active_transitions"] >= 3
     assert shots_by_id["05-05b"]["readable_ok"] is True
 
 

@@ -1569,11 +1569,16 @@ def sculpted_backlit_cloud_plume_geometry(
 
     for ui, u in enumerate(us):
         row = []
-        # Tapered billowing plume radius envelope (fuller through mid-ascent, sculpted tip & base)
-        taper = math.sin(math.pi * (0.08 + 0.84 * u)) ** 0.72
-        lobe_u = 1.0 + 0.24 * math.sin(u * math.pi * 5.0 + 0.4) + 0.14 * math.cos(u * math.pi * 9.0 - 0.8)
+        # Round 11: Fuller billowing cumulus plume envelope (broader rounded mid/upper domes, less narrow tip)
+        taper = math.sin(math.pi * (0.09 + 0.85 * u)) ** 0.56
+        upper_crown_boost = 1.0 + 0.28 * math.sin(math.pi * max(0.0, (u - 0.28) / 0.72)) ** 1.15
+        lobe_u = (
+            1.0
+            + 0.28 * math.sin(u * math.pi * 5.0 + 0.4)
+            + 0.18 * math.cos(u * math.pi * 8.5 - 0.7)
+        ) * upper_crown_boost
         r_w = 0.5 * float(plume_width) * taper * lobe_u
-        r_d = 0.5 * float(plume_depth) * taper * (0.88 + 0.18 * math.sin(u * math.pi * 4.0 + 1.1))
+        r_d = 0.5 * float(plume_depth) * taper * (0.92 + 0.20 * math.sin(u * math.pi * 4.0 + 1.1)) * (0.94 + 0.14 * upper_crown_boost)
         # Gentle organic S-curve drift along the plume's ascent
         spine_wob = 0.45 * math.sin(u * math.pi * 2.2 + 0.35)
         cx_u = bx + ax_x * (u * float(plume_length)) + sx * spine_wob
@@ -1638,26 +1643,36 @@ def sculpted_white_night_veil_and_drop_geometry(
     n_drops: int = 18,
     n_veils: int = 4,
     seed: int = 12060,
+    frame_idx: int = 600,
+    shot_id: str = "05-06a",
 ):
-    """Round 12: Pure-NumPy 3D white-night feathered ink-drop teardrops & directional nocturnal
-    cloud-veil ribbons for `05-06a..e` (matching `impasto_engine.sculpt_white_night_particles_and_veils`).
+    """Round 12 + Round 11 (Sakuga): Pure-NumPy 3D white-night 3-plane parallax particles,
+    nocturnal cloud-veil ribbons & curved horizon mist band anchored above `terrain_height(x, y)`.
 
     Returns dict with:
-      - drop_verts, drop_faces, drop_wake_weight (organic teardrop/bloom geometry)
+      - drop_verts, drop_faces, drop_wake_weight (midground hero teardrop ink drops, 1.00x parallax)
       - veil_verts, veil_faces, veil_alpha_weight (sweeping nocturnal indigo cloud-veil ribbons)
+      - foreground_bokeh_verts, foreground_bokeh_faces (perimeter soft bokeh motes, 1.85x parallax)
+      - background_speck_verts, background_speck_faces (distant nocturnal specks, 0.38x parallax)
+      - horizon_mist_verts, horizon_mist_faces (cool indigo-periwinkle mist band hovering above curved hill)
+      - parallax_planes, stillness_frozen, hold_step
       - pigments: strictly palette-safe moonlit-indigo / ultramarine / ivory RGB colors
     """
     rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    is_still = (str(shot_id) == "05-06e")
+    hold_step = 0 if is_still else (int(frame_idx) // 2)
+    # Smooth decelerating drift across 05-06a..d, strictly 0.0 on 05-06e!
+    drift_t = 0.0 if is_still else float(np.clip(1.0 - max(0, hold_step - 300) / 36.0, 0.06, 1.0))
 
-    # 1. Soft organic teardrop ink drops with trailing wake bloom weight
+    # 1. Midground hero plane (1.00x parallax): Soft organic teardrop ink drops with trailing wake bloom weight
     drop_verts = []
     drop_faces = []
     drop_wake_weight = []
     n_u_d, n_v_d = 8, 10
     for di in range(max(4, int(n_drops))):
-        cx = float(rng.uniform(-4.5, 4.5))
+        cx = float(rng.uniform(-4.5, 4.5)) - 0.14 * drift_t
         cy = float(rng.uniform(-5.5, -1.8))
-        cz = float(rng.uniform(2.2, 7.8))
+        cz = float(rng.uniform(2.2, 7.8)) + 0.32 * drift_t
         rad = float(rng.uniform(0.055, 0.125))
         grid_d = []
         for ui in range(n_u_d):
@@ -1711,6 +1726,64 @@ def sculpted_white_night_veil_and_drop_geometry(
             for wi in range(n_v_v - 1):
                 veil_faces.append((grid_v[ui][wi], grid_v[ui + 1][wi], grid_v[ui + 1][wi + 1], grid_v[ui][wi + 1]))
 
+    # 3. Round 11 Foreground plane (1.85x parallax): Larger soft-edged luminous pale-blue/periwinkle bokeh motes
+    #    distributed around the frame perimeter (closer to camera: y in [-2.6, -1.2])
+    rng_p3 = np.random.default_rng((int(seed) + 11061) & 0xFFFFFFFF)
+    fg_bokeh_verts = []
+    fg_bokeh_faces = []
+    perim_coords = [(-3.4, 1.8), (3.5, 2.0), (-3.1, 4.9), (3.3, 4.7), (-1.9, 5.6), (2.1, 1.4)]
+    for bi, (bx, bz) in enumerate(perim_coords):
+        px_b = bx - 0.26 * drift_t * 1.85
+        py_b = float(rng_p3.uniform(-2.4, -1.3))
+        pz_b = bz + 0.58 * drift_t * 1.85
+        rad_b = float(rng_p3.uniform(0.18, 0.28))
+        v0 = len(fg_bokeh_verts)
+        fg_bokeh_verts.append((px_b, py_b, pz_b))
+        n_sides = 8
+        for si in range(n_sides):
+            th = (2.0 * math.pi * si) / float(n_sides)
+            fg_bokeh_verts.append((px_b + rad_b * math.cos(th), py_b, pz_b + rad_b * math.sin(th)))
+        for si in range(n_sides):
+            fg_bokeh_faces.append((v0, v0 + 1 + si, v0 + 1 + ((si + 1) % n_sides)))
+
+    # 4. Round 11 Background plane (0.38x parallax): Tiny distant drifting nocturnal specks (y in [-16.0, -9.5])
+    bg_speck_verts = []
+    bg_speck_faces = []
+    for si in range(18):
+        sx = float(rng_p3.uniform(-11.0, 11.0)) - 0.05 * drift_t * 0.38
+        sy = float(rng_p3.uniform(-15.5, -9.5))
+        sz = float(rng_p3.uniform(2.5, 11.5)) + 0.12 * drift_t * 0.38
+        rs = float(rng_p3.uniform(0.032, 0.058))
+        v0 = len(bg_speck_verts)
+        bg_speck_verts.extend([
+            (sx - rs, sy, sz - rs),
+            (sx + rs, sy, sz - rs),
+            (sx + rs, sy, sz + rs),
+            (sx - rs, sy, sz + rs),
+        ])
+        bg_speck_faces.append((v0, v0 + 1, v0 + 2, v0 + 3))
+
+    # 5. Round 11 Nocturnal horizon mist band hovering softly above the shared macro terrain hill silhouette
+    mist_verts = []
+    mist_faces = []
+    n_u_m, n_v_m = 20, 4
+    mist_y = -24.0
+    grid_m = []
+    for ui in range(n_u_m):
+        u = float(ui) / float(n_u_m - 1)
+        mx = -26.0 + 52.0 * u - 0.18 * drift_t * 0.38
+        base_z = float(terrain_height(mx, mist_y))
+        row = []
+        for wi in range(n_v_m):
+            w = float(wi) / float(n_v_m - 1)
+            mz = base_z + 0.35 + w * 4.2 + 0.35 * math.sin(u * math.pi * 3.0 + 0.6)
+            row.append(len(mist_verts))
+            mist_verts.append((mx, mist_y + 0.4 * w, mz))
+        grid_m.append(row)
+    for ui in range(n_u_m - 1):
+        for wi in range(n_v_m - 1):
+            mist_faces.append((grid_m[ui][wi], grid_m[ui + 1][wi], grid_m[ui + 1][wi + 1], grid_m[ui][wi + 1]))
+
     return {
         "drop_verts": np.asarray(drop_verts, dtype=np.float64),
         "drop_faces": drop_faces,
@@ -1718,12 +1791,27 @@ def sculpted_white_night_veil_and_drop_geometry(
         "veil_verts": np.asarray(veil_verts, dtype=np.float64),
         "veil_faces": veil_faces,
         "veil_alpha_weight": np.asarray(veil_alpha_weight, dtype=np.float32),
+        "foreground_bokeh_verts": np.asarray(fg_bokeh_verts, dtype=np.float64),
+        "foreground_bokeh_faces": fg_bokeh_faces,
+        "background_speck_verts": np.asarray(bg_speck_verts, dtype=np.float64),
+        "background_speck_faces": bg_speck_faces,
+        "horizon_mist_verts": np.asarray(mist_verts, dtype=np.float64),
+        "horizon_mist_faces": mist_faces,
+        "parallax_planes": {
+            "foreground_speed": 1.85,
+            "midground_speed": 1.00,
+            "background_speed": 0.38,
+        },
+        "stillness_frozen": bool(is_still),
+        "hold_step": int(hold_step),
         "pigments": {
             "veil_deep_indigo": np.array([0.115, 0.195, 0.425], dtype=np.float32),
             "veil_mid_ultramarine": np.array([0.185, 0.290, 0.560], dtype=np.float32),
             "bloom_moonlit_indigo": np.array([0.235, 0.370, 0.715], dtype=np.float32),
             "halo_ultramarine": np.array([0.335, 0.490, 0.855], dtype=np.float32),
             "drop_moon_rim": np.array([0.645, 0.755, 0.942], dtype=np.float32),
+            "bokeh_periwinkle": np.array([0.520, 0.645, 0.915], dtype=np.float32),
+            "horizon_mist_indigo": np.array([0.245, 0.345, 0.625], dtype=np.float32),
         },
     }
 

@@ -1911,11 +1911,15 @@ def build_backlit_cloud_plume_prop(sky, base_center=(-4.5, 16.0, 26.0), seed=110
     return obj, mat
 
 
-def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060):
-    """Round 12: Build sculpted 3D white-night feathered cobalt ink drops & nocturnal cloud-veil ribbons
-    (`05-06a..e`) with Fresnel-feathered Cycles shaders (`Mat_WhiteNight_InkBloom`, `Mat_WhiteNight_CloudVeil`).
+def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060, frame_idx=600, shot_id="05-06a"):
+    """Round 12 + Round 11 (Sakuga): Build sculpted 3D white-night 3-plane DoF parallax particles
+    (foreground perimeter bokeh, midground hero drops, background distant specks), nocturnal
+    cloud-veil ribbons, and curved horizon mist band anchored above `terrain_height(x, y)`
+    with Fresnel-feathered Cycles shaders (4-tuple RGBA, preserving `05-06e` exact stillness).
     """
-    wn = tm.sculpted_white_night_veil_and_drop_geometry(n_drops=n_drops, n_veils=n_veils, seed=seed)
+    wn = tm.sculpted_white_night_veil_and_drop_geometry(
+        n_drops=n_drops, n_veils=n_veils, seed=seed, frame_idx=frame_idx, shot_id=shot_id,
+    )
     pig = wn["pigments"]
 
     def _make_feathered_nocturnal_mat(name, col_core, col_edge, blend_val=0.38):
@@ -1946,6 +1950,8 @@ def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060
 
     mat_drop = _make_feathered_nocturnal_mat("Mat_WhiteNight_InkBloom", pig["drop_moon_rim"], pig["bloom_moonlit_indigo"], blend_val=0.36)
     mat_veil = _make_feathered_nocturnal_mat("Mat_WhiteNight_CloudVeil", pig["veil_mid_ultramarine"], pig["veil_deep_indigo"], blend_val=0.45)
+    mat_bokeh = _make_feathered_nocturnal_mat("Mat_WhiteNight_ForegroundBokeh", pig["bokeh_periwinkle"], pig["bloom_moonlit_indigo"], blend_val=0.52)
+    mat_mist = _make_feathered_nocturnal_mat("Mat_WhiteNight_HorizonMist", pig["horizon_mist_indigo"], pig["veil_deep_indigo"], blend_val=0.58)
 
     m_drop = bpy.data.meshes.new("WhiteNight_InkDrops_05_06_Mesh")
     m_drop.from_pydata([tuple(v) for v in wn["drop_verts"]], [], wn["drop_faces"])
@@ -1963,7 +1969,44 @@ def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060
     bpy.context.collection.objects.link(obj_veil)
     obj_veil.pass_index = 6
 
-    return {"drops": obj_drop, "veils": obj_veil, "mat_drop": mat_drop, "mat_veil": mat_veil}
+    m_bokeh = bpy.data.meshes.new("WhiteNight_ForegroundBokeh_05_06_Mesh")
+    m_bokeh.from_pydata([tuple(v) for v in wn["foreground_bokeh_verts"]], [], wn["foreground_bokeh_faces"])
+    m_bokeh.update()
+    m_bokeh.materials.append(mat_bokeh)
+    obj_bokeh = bpy.data.objects.new("WhiteNight_ForegroundBokeh_05_06", m_bokeh)
+    bpy.context.collection.objects.link(obj_bokeh)
+    obj_bokeh.pass_index = 4
+
+    m_specks = bpy.data.meshes.new("WhiteNight_BackgroundSpecks_05_06_Mesh")
+    m_specks.from_pydata([tuple(v) for v in wn["background_speck_verts"]], [], wn["background_speck_faces"])
+    m_specks.update()
+    m_specks.materials.append(mat_drop)
+    obj_specks = bpy.data.objects.new("WhiteNight_BackgroundSpecks_05_06", m_specks)
+    bpy.context.collection.objects.link(obj_specks)
+    obj_specks.pass_index = 4
+
+    m_mist = bpy.data.meshes.new("WhiteNight_HorizonMist_05_06_Mesh")
+    m_mist.from_pydata([tuple(v) for v in wn["horizon_mist_verts"]], [], wn["horizon_mist_faces"])
+    m_mist.update()
+    m_mist.materials.append(mat_mist)
+    obj_mist = bpy.data.objects.new("WhiteNight_HorizonMist_05_06", m_mist)
+    bpy.context.collection.objects.link(obj_mist)
+    obj_mist.pass_index = 6
+
+    return {
+        "drops": obj_drop,
+        "veils": obj_veil,
+        "foreground_bokeh": obj_bokeh,
+        "background_specks": obj_specks,
+        "horizon_mist": obj_mist,
+        "mat_drop": mat_drop,
+        "mat_veil": mat_veil,
+        "mat_bokeh": mat_bokeh,
+        "mat_mist": mat_mist,
+        "parallax_planes": wn["parallax_planes"],
+        "stillness_frozen": wn["stillness_frozen"],
+        "hold_step": wn["hold_step"],
+    }
 
 
 def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame_idx=468, seed=15050):

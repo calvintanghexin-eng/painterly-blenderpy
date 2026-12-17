@@ -231,6 +231,16 @@ def compute_cut_aware_post_cfg(
             overrides["rack_focus_mode"] = "macro_petal"
             if float(base_cfg.impasto_strength) > 1e-4:
                 overrides["impasto_macro_petal_sculpt"] = max(float(base_cfg.impasto_macro_petal_sculpt), 0.96)
+                # Round 11 (Cut 4: 05-05b -> 05-06a): Gentle poetic final-2f circular vortex swirl
+                # & luminous petal-glint lift right before the hard cut into 05-06a
+                if "local_f24" in shot_info:
+                    lf_5b = int(shot_info["local_f24"])
+                    slen_5b = max(2, int(shot_info.get("shot_len_24", 4)))
+                    rem_5b = slen_5b - 1 - lf_5b
+                    if rem_5b <= 0:
+                        overrides["sakuga_05_05b_lead_swirl"] = 1.00
+                    else:
+                        overrides["sakuga_05_05b_lead_swirl"] = 0.0
         elif shot_id == "05-05a" or (not shot_id and shot_grp == "F5"):
             u_twilight = float(np.clip(local_f / shot_len, 0.0, 1.0))
             bridge_p = float(np.clip(0.12 + 0.72 * u_twilight, 0.12, 0.84))
@@ -259,14 +269,21 @@ def compute_cut_aware_post_cfg(
         overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.020)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_white_night_particle_sculpt"] = max(float(base_cfg.impasto_white_night_particle_sculpt), 0.92)
-            # Round 7 (Cut 4: 05-05b -> 05-06a): Gentle upward breeze drift burst on 05-06a initial arrival (t+0..t+6,
-            # strictly on-2s locked) smoothly decelerating into serene 05-06e exact stillness (always 0.0 on 05-06e!)
-            if shot_id == "05-06a" and "local_f24" in shot_info:
-                lf_6a = int(shot_info["local_f24"])
-                if 0 <= lf_6a < 8:
-                    hold_6a = lf_6a // 2
+            # Round 7 & Round 11 (Cut 4 + 05-06a..d 3-Plane DoF Parallax): Gentle upward breeze drift burst
+            # on 05-06a initial arrival smoothly decelerating on-2s across 05-06a..d into bit-exact 05-06e stillness!
+            if shot_id in ("05-06a", "05-06b", "05-06c", "05-06d") and "local_f24" in shot_info:
+                lf_6 = int(shot_info["local_f24"])
+                hold_6 = max(0, lf_6 // 2)
+                if shot_id == "05-06a" and 0 <= lf_6 < 8:
                     overrides["sakuga_05_06a_arrival_drift"] = (
-                        1.00 if hold_6a == 0 else (0.68 if hold_6a == 1 else (0.36 if hold_6a == 2 else 0.14))
+                        1.00 if hold_6 == 0 else (0.68 if hold_6 == 1 else (0.48 if hold_6 == 2 else 0.34))
+                    )
+                else:
+                    slen_6 = max(12.0, float(shot_info.get("shot_len_24", 116)))
+                    u_dec = float(np.clip(float(hold_6) / max(slen_6 * 0.5, 8.0), 0.0, 1.0))
+                    shot_scale = 1.0 if shot_id == "05-06a" else (0.65 if shot_id == "05-06b" else (0.42 if shot_id == "05-06c" else 0.22))
+                    overrides["sakuga_05_06a_arrival_drift"] = round(
+                        float(np.clip((0.06 + 0.24 * ((1.0 - u_dec) ** 1.35)) * shot_scale, 0.04, 0.30)), 4
                     )
             elif shot_id == "05-06e":
                 overrides["sakuga_05_06a_arrival_drift"] = 0.0
