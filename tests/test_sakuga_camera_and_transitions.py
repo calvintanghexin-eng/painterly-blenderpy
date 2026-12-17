@@ -2780,6 +2780,114 @@ def test_round15_05_04b_clean_lower_sky_inpaint_and_upper_right_corner_cloud():
     )
 
 
+def test_round16_seq3_unified_gouache_craft_sky1_and_sky5():
+    """Verify Round 16 Seq 3 (`sky1_grass` & `sky5_ink`) unified gouache craft:
+      1. `draw_organic_curved_framing_grass` is strictly on-2s locked (`f=24 == f=25`), produces
+         living breeze motion on next on-2s step (`f=26 != f=24`), and has 0 forbidden colors
+         for both daylight (`sky1_grass`) and nocturnal (`sky5_ink`) palettes.
+      2. `draw_rounded_blocky_cumulus_puff` produces warm-cream sunlit crowns + flat periwinkle-slate
+         undersides with 0 forbidden colors.
+      3. `draw_white_night_bokeh_pollen_and_petals` is strictly on-2s locked (`f=48 == f=49`), advances
+         smoothly on next step (`f=50 != f=48`), paints crisp floating cream-white curved petals + soft
+         pale-blue bokeh/pollen drifts, and has 0 forbidden colors.
+      4. Full `_render_sky1_upward_grass_bold` & `_render_sky5_night_ink_bold` pass palette safety.
+    """
+    import upward_grass_and_props as ugp
+    import verify_unified_bold as vub
+
+    H, W = 270, 480
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    sky5 = pal.get_sky(5)
+
+    # 1) Daylight organic curved grass + superellipse rounded-blocky cumulus puff
+    c_day_24 = np.full((H, W, 3), np.array([0.46, 0.65, 0.86], dtype=np.float32), dtype=np.float32)
+    c_day_25 = c_day_24.copy()
+    c_day_26 = c_day_24.copy()
+    ugp.draw_rounded_blocky_cumulus_puff(c_day_24, 0.28 * W, 0.22 * H, 78.0, 32.0, phase=0.0)
+    ugp.draw_rounded_blocky_cumulus_puff(c_day_25, 0.28 * W, 0.22 * H, 78.0, 32.0, phase=0.0)
+    ugp.draw_rounded_blocky_cumulus_puff(c_day_26, 0.28 * W, 0.22 * H, 78.0, 32.0, phase=0.0)
+    ugp.draw_organic_curved_framing_grass(c_day_24, W, H, sky1, brush_lib, frame_idx=24, shallow_rim=False)
+    ugp.draw_organic_curved_framing_grass(c_day_25, W, H, sky1, brush_lib, frame_idx=25, shallow_rim=False)
+    ugp.draw_organic_curved_framing_grass(c_day_26, W, H, sky1, brush_lib, frame_idx=26, shallow_rim=False)
+
+    assert np.array_equal(c_day_24, c_day_25), "Seq 3 sky1_grass must be bit-exact on-2s locked (f=24 == f=25)"
+    assert float(np.abs(c_day_26 - c_day_24).mean()) > 1e-4, "Seq 3 sky1_grass must animate on next on-2s step"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c_day_24))["ok"]
+
+    # Verify warm-cream cloud crown pixels present in upper-left cloud ROI
+    cld_roi = c_day_24[int(0.08 * H):int(0.28 * H), int(0.14 * W):int(0.42 * W)]
+    warm_cld_px = int(((cld_roi[..., 0] > 0.86) & (cld_roi[..., 1] > 0.84) & (cld_roi[..., 0] > cld_roi[..., 2] + 0.04)).sum())
+    assert warm_cld_px >= 200, f"Expected superellipse warm-cream cumulus cloud pixels on sky1_grass, got {warm_cld_px}"
+
+    # 2) White-night organic curved Prussian-indigo grass + soft bokeh/pollen/cream-white petals
+    c_wn_48 = np.full((H, W, 3), np.array([0.11, 0.19, 0.42], dtype=np.float32), dtype=np.float32)
+    c_wn_49 = c_wn_48.copy()
+    c_wn_50 = c_wn_48.copy()
+    for c_buf, fi in ((c_wn_48, 48), (c_wn_49, 49), (c_wn_50, 50)):
+        ugp.draw_organic_curved_framing_grass(c_buf, W, H, sky5, brush_lib, frame_idx=fi, shallow_rim=True)
+        ugp.draw_white_night_bokeh_pollen_and_petals(c_buf, W, H, brush_lib, frame_idx=fi, draw_curved_stroke_fn=se.draw_curved_stroke)
+
+    assert np.array_equal(c_wn_48, c_wn_49), "Seq 3 sky5_ink must be bit-exact on-2s locked (f=48 == f=49)"
+    assert float(np.abs(c_wn_50 - c_wn_48).mean()) > 1e-4, "Seq 3 sky5_ink must animate on next on-2s step"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c_wn_48))["ok"]
+
+    # Verify crisp cream-white floating petals present in open night sky
+    cream_petal_px = int(((c_wn_48[..., 0] > 0.78) & (c_wn_48[..., 1] > 0.76) & (c_wn_48[..., 2] > 0.70)).sum())
+    assert cream_petal_px >= 30, f"Expected floating cream-white curved petals on sky5_ink, got {cream_petal_px}"
+
+    # 3) Full Seq 3 bold renderers return 0 forbidden colors
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    img1, aud1, _ = vub._render_sky1_upward_grass_bold(W, H, brush_lib, params, draw_idx=0, b_state=0)
+    img5, aud5, _ = vub._render_sky5_night_ink_bold(W, H, brush_lib, params, draw_idx=0, b_state=0)
+    assert aud1["ok"], f"sky1_grass palette audit failed: {aud1}"
+    assert aud5["ok"], f"sky5_ink palette audit failed: {aud5}"
+    assert img1.shape == (H, W, 3) and img5.shape == (H, W, 3)
+
+
+def test_round16_05_03a_top_left_cloud_tight_elongated_aspect_ratio():
+    """Verify Round 16 `sculpt_daylight_horizon_cumulus` isolates the primary upper-sky vertical span
+    so disconnected lower horizon haze NEVER stretches the top-left 05-03a cloud into a tall blob:
+      - Top-left cloud stays cleanly in the upper sky band (y < 0.28 * H) with clean cerulean sky
+        directly beneath it (y in 0.28..0.38 * H), zero forbidden colors, and bit-exact on-2s lock.
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    sky = yy < 0.48 * H
+    ref[sky] = np.array([0.45, 0.65, 0.87], dtype=np.float32)
+    ref[~sky] = np.array([0.48, 0.58, 0.24], dtype=np.float32)
+    # Elongated top-left cumulus cloud (y in 0.04..0.17*H, x in 0..0.24*W)
+    cld_l = (yy > 0.04 * H) & (yy < 0.17 * H) & (xx < 0.24 * W)
+    # Disconnected pale horizon haze band right above meadow on the left (y in 0.39..0.44*H)
+    haze_l = (yy > 0.39 * H) & (yy < 0.44 * H) & (xx < 0.22 * W)
+    # Elongated right cumulus cloud
+    cld_r = (yy > 0.04 * H) & (yy < 0.20 * H) & (xx > 0.65 * W) & (xx < 0.96 * W)
+    ref[cld_l | haze_l | cld_r] = np.array([0.90, 0.90, 0.88], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out_140, _ = imp_eng.sculpt_daylight_horizon_cumulus(ref, h_buf, ref, tooth, brushes, strength=0.90, frame_idx=140)
+    out_141, _ = imp_eng.sculpt_daylight_horizon_cumulus(ref, h_buf, ref, tooth, brushes, strength=0.90, frame_idx=141)
+    assert np.array_equal(out_140, out_141), "05-03a horizon cumulus must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_140))["ok"]
+
+    # The mid-sky band directly beneath the top-left cloud (y in 0.24..0.36*H, x in 0.02..0.22*W)
+    # must stay clean cerulean sky (not swallowed by a vertically stretched cloud puff!)
+    mid_sky_below_tl = out_140[int(0.24 * H):int(0.36 * H), int(0.02 * W):int(0.22 * W)]
+    assert float((mid_sky_below_tl[..., 2] - mid_sky_below_tl[..., 0]).mean()) > 0.24, (
+        f"Top-left cloud stretched too low into cerulean sky: B-R={float((mid_sky_below_tl[..., 2] - mid_sky_below_tl[..., 0]).mean()):.4f}"
+    )
+    # Top-left cloud itself still has crisp warm-cream rounded-blocky gouache pixels
+    tl_roi = out_140[int(0.03 * H):int(0.20 * H), :int(0.26 * W)]
+    tl_warm_px = int(((tl_roi[..., 0] > 0.84) & (tl_roi[..., 1] > 0.82) & (tl_roi[..., 0] > tl_roi[..., 2] + 0.04)).sum())
+    assert tl_warm_px >= 120, f"Expected warm-cream top-left rounded-blocky cumulus pixels, got {tl_warm_px}"
+
+
+
 
 
 

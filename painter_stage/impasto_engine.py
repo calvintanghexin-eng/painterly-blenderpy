@@ -2179,6 +2179,37 @@ def sculpt_daylight_horizon_cumulus(
                 continue
             comp_m = np.zeros((H, W), dtype=bool)
             comp_m[:, sx0:sx1 + 1] = cloud_lit_upper[:, sx0:sx1 + 1]
+            # Round 16: Isolate the primary upper-sky vertical row span inside each horizontal span so
+            # disconnected pale horizon haze near the meadow NEVER stretches the cloud's vertical bounding box!
+            row_has_cld = comp_m.sum(axis=1) >= max(4, int(round(6.0 * s)))
+            v_spans = []
+            in_vs = False
+            vs_start = 0
+            v_gap = 0
+            v_gap_tol = max(6, int(round(10.0 * s)))
+            for yi in range(H):
+                if row_has_cld[yi]:
+                    if not in_vs:
+                        vs_start = yi
+                        in_vs = True
+                    v_gap = 0
+                elif in_vs:
+                    v_gap += 1
+                    if v_gap >= v_gap_tol:
+                        v_spans.append((vs_start, yi - v_gap))
+                        in_vs = False
+                        v_gap = 0
+            if in_vs:
+                v_spans.append((vs_start, H - 1 - v_gap))
+            if v_spans:
+                # Pick the largest upper-sky vertical cloud span (preferring spans above lower horizon haze)
+                best_vs = max(
+                    v_spans,
+                    key=lambda vs: int(comp_m[vs[0]:vs[1] + 1, sx0:sx1 + 1].sum()) * (1.25 if vs[1] < int(0.42 * H) else 0.70),
+                )
+                comp_iso = np.zeros((H, W), dtype=bool)
+                comp_iso[best_vs[0]:best_vs[1] + 1, sx0:sx1 + 1] = comp_m[best_vs[0]:best_vs[1] + 1, sx0:sx1 + 1]
+                comp_m = comp_iso
             if int(comp_m.sum()) < max(90, int(0.0022 * H * W)):
                 continue
             cy_c, cx_c = np.where(comp_m)
@@ -2189,13 +2220,14 @@ def sculpt_daylight_horizon_cumulus(
             cx_c0 = 0.5 * (x0_c + x1_c)
             cy_c0 = 0.5 * (y0_c + y1_c) + 0.08 * (y1_c - y0_c)
             rx_c = max(24.0 * s, 0.52 * (x1_c - x0_c))
-            ry_c = max(11.0 * s, 0.62 * (y1_c - y0_c))
             if touches_left:
                 cx_c0 -= 0.14 * rx_c
                 rx_c *= 1.18
             if touches_right:
                 cx_c0 += 0.14 * rx_c
                 rx_c *= 1.18
+            # Round 16: Slightly tighter vertical puff scaling so rounded-blocky clouds hug the elongated cumulus silhouette
+            ry_c = max(11.0 * s, min(0.56 * (y1_c - y0_c), 0.42 * rx_c))
 
             # Inpaint jagged baseline edge halo cleanly back into local cerulean sky
             comp_dil = _gauss_f32(comp_m.astype(np.float32), sigma=max(2.2, 3.6 * s))

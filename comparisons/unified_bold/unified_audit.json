@@ -39,13 +39,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.06959,
-      "max_before_vs_after_mae": 0.09288,
+      "mean_before_vs_after_mae": 0.09838,
+      "max_before_vs_after_mae": 0.12993,
       "dynamic_range_before_p95_p05": 0.36,
-      "dynamic_range_after_p95_p05": 0.468,
-      "dynamic_range_gain_pct": 30.01,
+      "dynamic_range_after_p95_p05": 0.3485,
+      "dynamic_range_gain_pct": -3.2,
       "mean_adj_luma_delta_before": 0.03417,
-      "mean_adj_luma_delta_after": 0.04049,
+      "mean_adj_luma_delta_after": 0.04473,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Includes 1 intentional cut between Sky 1 daylight (slots 0..11) and Sky 5 white_night (slots 12..23)"
@@ -55,13 +55,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.05697,
+      "mean_before_vs_after_mae": 0.05544,
       "max_before_vs_after_mae": 0.05978,
       "dynamic_range_before_p95_p05": 0.3115,
       "dynamic_range_after_p95_p05": 0.3711,
       "dynamic_range_gain_pct": 19.13,
       "mean_adj_luma_delta_before": 0.03847,
-      "mean_adj_luma_delta_after": 0.04255,
+      "mean_adj_luma_delta_after": 0.04226,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Cut-aware auto-routed Rounds 7-15 presets across 05-03a (slots 0..7), 05-03b (slots 8..11), and 05-06a white_night (slots 12..23)"
@@ -204,7 +204,7 @@
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 242.55
+    "elapsed_sec": 166.05
   },
   "master_reel_05_01_to_05_06": {
     "cut_mode": "pure_hard_cuts",

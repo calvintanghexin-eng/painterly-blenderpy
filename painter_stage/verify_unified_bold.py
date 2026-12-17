@@ -146,39 +146,23 @@ def _render_sky1_upward_grass_bold(W, H, brush_lib, params, draw_idx, b_state):
                 val_strength=0.055, capillary_rim=0.0,
             )
 
-        # Sculpted sunlit cumulus clouds drifting overhead!
-        c_cld_top = np.array([0.955, 0.938, 0.872], dtype=np.float32)
-        c_cld_shd = np.array([0.578, 0.652, 0.802], dtype=np.float32)
-        clouds = [(0.26 + 0.08 * u, 0.24, 155.0), (0.72 + 0.09 * u, 0.20, 185.0)]
-        for ci, (cxf, cyf, rad) in enumerate(clouds):
-            cx, cy = cxf * W, cyf * H
-            rng_c = np.random.default_rng(71500 + ci * 97)
-            for si in range(7):
-                ox = float(rng_c.uniform(-0.65, 0.65)) * rad * s
-                oy = float(rng_c.uniform(0.08, 0.28)) * rad * s
-                se.draw_curved_stroke(
-                    canvas, cx + ox - 0.55 * rad * s, cy + oy, cx + ox + 0.55 * rad * s, cy + oy - 14.0 * s,
-                    12.0 * s, 26.0 * s, cloud_b[(ci + si) % len(cloud_b)], c_cld_shd, None, 0.88,
-                    val_mod_tex=(cloud_v[(ci + si) % len(cloud_v)] if cloud_v is not None else None),
-                    val_strength=0.055, capillary_rim=0.0,
-                )
-            for li in range(14):
-                ox = float(rng_c.uniform(-0.72, 0.72)) * rad * s
-                oy = float(rng_c.uniform(-0.34, 0.10)) * rad * s
-                se.draw_curved_stroke(
-                    canvas, cx + ox - 0.52 * rad * s, cy + oy, cx + ox + 0.52 * rad * s, cy + oy - 16.0 * s,
-                    -10.0 * s, 30.0 * s, cloud_b[(ci * 3 + li) % len(cloud_b)], c_cld_top, None, 0.94,
-                    val_mod_tex=(cloud_v[(ci * 3 + li) % len(cloud_v)] if cloud_v is not None else None),
-                    val_strength=0.05, capillary_rim=0.0,
-                )
+        # Round 16: Superellipse (p=2.7) rounded-blocky warm-cream gouache cumulus puffs + flat periwinkle-slate undersides!
+        clouds = [
+            (0.26 + 0.07 * u, 0.24, 155.0 * s, 64.0 * s, 0.0),
+            (0.73 + 0.08 * u, 0.20, 185.0 * s, 72.0 * s, 1.37),
+        ]
+        for (cxf, cyf, rx_c, ry_c, ph_c) in clouds:
+            ugp.draw_rounded_blocky_cumulus_puff(
+                canvas, cxf * W, cyf * H, rx_c, ry_c, phase=ph_c, strength=0.96,
+            )
 
-        # Upward backlit swaying grass with enhanced golden rims
-        ugp.draw_upward_framing_grass(
+        # Round 16: Graceful multi-segment curved tapering organic gouache framing grass blades
+        # (warm golden-ochre sunlit rims + deep olive-moss undersides, on-2s locked on terrain_math.terrain_height!)
+        ugp.draw_organic_curved_framing_grass(
             canvas, W, H, sky1, brush_lib,
-            frame_idx=12 + draw_idx, shot="F5",
-            b_state=b_state, b_pos_px=b_pos_px,
+            frame_idx=(12 + draw_idx) * 2, shot="F5",
+            shallow_rim=False, b_state=b_state,
             sample_bilinear_fn=se._sample_bilinear,
-            shallow_rim=False,
         )
 
         # Airborne sunlit dandelion seeds & warm petals drifting upward across the summer breeze!
@@ -295,50 +279,23 @@ def _render_sky5_night_ink_bold(W, H, brush_lib, params, draw_idx, b_state):
                     val_mod_tex=v_tex, val_strength=0.035, capillary_rim=0.0,
                 )
 
-        ugp.draw_upward_framing_grass(
+        # Round 16: Graceful curved tapering Prussian-indigo organic gouache framing grass blades
+        # with subtle pale-blue/periwinkle moonlight rim glints (matching 05-05a KF #08, on-2s locked!)
+        ugp.draw_organic_curved_framing_grass(
             canvas, W, H, sky5, brush_lib,
-            frame_idx=24 + draw_idx, shot="F5",
-            b_state=b_state, b_pos_px=b_pos_px,
+            frame_idx=(24 + draw_idx) * 2, shot="F5",
+            shallow_rim=True, b_state=b_state,
             sample_bilinear_fn=se._sample_bilinear,
-            shallow_rim=True,
         )
 
-        # Luminous matte cobalt streaks + gracefully tapered gossamer rising wakes
-        c_wake_tail = np.array([0.22, 0.36, 0.68], dtype=np.float32)
-        c_wake_mid = np.array([0.34, 0.52, 0.86], dtype=np.float32)
-        for i, (xf, yf, rx, ry, rise, ang0, bi) in enumerate(streaks):
-            cx = (xf + 0.028 * math.cos(t * math.pi * 1.2 + i)) * W
-            cy = (yf - rise * t) * H
-            sway_dx = -4.5 * math.sin(t * math.pi * 1.2 + i) * s
-            # Slender tapered outer wake + delicate inner filament so ink drops remain the crisp focal point
-            se.draw_curved_stroke(
-                canvas, cx + sway_dx, cy + 36.0 * s, cx, cy - 2.0 * s,
-                3.2 * s, 3.2 * s, sweep_b[i % len(sweep_b)], c_wake_tail, c_wake_mid, 0.18,
-                capillary_rim=0.0,
-            )
-            se.draw_curved_stroke(
-                canvas, cx + 0.5 * sway_dx, cy + 26.0 * s, cx, cy,
-                -2.0 * s, 1.7 * s, sweep_b[(i + 2) % len(sweep_b)], c_wake_mid, pal.INK_NIGHT_RIM, 0.26,
-                capillary_rim=0.0,
-            )
-            se.draw_stamp(
-                canvas, cx, cy, rx * s, ry * s, ang0 + 0.16 * t,
-                is_a[bi % len(is_a)], pal.INK_NIGHT_CORE,
-                edge_tex=is_e[bi % len(is_e)], col_edge=pal.INK_NIGHT_RIM,
-                alpha_scale=0.90, val_tex=is_v[bi % len(is_v)], val_strength=0.15,
-            )
-
-        for i, (xf, yf, rad, rise, sway, ph, bi, alp) in enumerate(drops):
-            cx = (xf + sway * math.sin(t * math.pi * 1.4 + ph)) * W
-            cy = (yf - rise * t) * H
-            ang = ph + 0.38 * t * (1.0 if i % 2 == 0 else -1.0)
-            r_px = rad * s
-            se.draw_stamp(
-                canvas, cx, cy, r_px, r_px * 0.86, ang,
-                ink_a[bi % len(ink_a)], pal.INK_NIGHT_CORE,
-                edge_tex=ink_e[bi % len(ink_e)], col_edge=pal.INK_NIGHT_RIM,
-                alpha_scale=alp, val_tex=ink_v[bi % len(ink_v)], val_strength=0.15,
-            )
+        # Round 16: Soft glowing pale-blue/periwinkle bokeh dabs + delicate curved luminous pollen drifts
+        # + crisp floating cream-white curved petals (matching 05-06a, strictly 0 forbidden colors, on-2s locked!)
+        ugp.draw_white_night_bokeh_pollen_and_petals(
+            canvas, W, H, brush_lib,
+            frame_idx=(24 + draw_idx) * 2,
+            draw_curved_stroke_fn=se.draw_curved_stroke,
+            strength=0.95,
+        )
     return _finish_frame(canvas, params, frame_idx=24 + draw_idx, b_state=b_state, apply_post=True, sky_id=5)
 
 
@@ -1543,6 +1500,7 @@ def main():
     ap.add_argument("--only-sakuga-r13", action="store_true", help="Regenerate Seq 1, Seq 8, Seq 9, hard_cut_momentum_strip.png, temporal_stability_audit, cross_shot_continuity_audit & 112f pure hard-cut Master Showcase Reel (Round 13)")
     ap.add_argument("--only-sakuga-r14", action="store_true", help="Regenerate Seq 2 (05-02 rounded-blocky clouds), Seq 6 (05-04b curved organic framing grass), Seq 8 (05-05a rounded-blocky lone twilight cloud), Seq 9, hard_cut_momentum_strip.png, temporal_stability_audit, cross_shot_continuity_audit & 112f pure hard-cut Master Showcase Reel (Round 14)")
     ap.add_argument("--only-sakuga-r15", action="store_true", help="Regenerate Seq 4 (05-03a/b real-footage post-compositor parity), Seq 6 (05-04b clean lower-center sky inpaint & rounded-blocky upper-right corner cloud), Seq 9, hard_cut_momentum_strip.png, temporal_stability_audit, cross_shot_continuity_audit & 112f pure hard-cut Master Showcase Reel (Round 15)")
+    ap.add_argument("--only-sakuga-r16", action="store_true", help="Regenerate Seq 3 (unified Round 12-15 gouache craft for sky1_grass & sky5_ink), Seq 4 (tightened 05-03a top-left rounded-blocky cloud aspect ratio), Seq 9, hard_cut_momentum_strip.png, temporal_stability_audit, cross_shot_continuity_audit & 112f pure hard-cut Master Showcase Reel (Round 16)")
     ap.add_argument("--only-seq7", action="store_true", help="Regenerate only Seq 7 (05-03b & 05-04a) and merge into unified_audit.json")
     ap.add_argument("--only-seq5", action="store_true", help="Regenerate only Seq 5 (05-03a) and merge into unified_audit.json")
     args = ap.parse_args()
@@ -1552,7 +1510,7 @@ def main():
     W, H = args.width, args.height
 
     audit_path = os.path.join(OUT_DIR, "unified_audit.json")
-    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_sakuga_r8 or args.only_sakuga_r9 or args.only_sakuga_r10 or args.only_sakuga_r11 or args.only_sakuga_r12 or args.only_sakuga_r13 or args.only_sakuga_r14 or args.only_sakuga_r15 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
+    if (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_sakuga_r8 or args.only_sakuga_r9 or args.only_sakuga_r10 or args.only_sakuga_r11 or args.only_sakuga_r12 or args.only_sakuga_r13 or args.only_sakuga_r14 or args.only_sakuga_r15 or args.only_sakuga_r16 or args.only_seq7 or args.only_seq5) and os.path.exists(audit_path):
         with open(audit_path, "r", encoding="utf-8") as f:
             audit_all = json.load(f)
     else:
@@ -1563,7 +1521,7 @@ def main():
             print(f"[1/4] Rendering TRUE main baseline frames ({W}x{H}) from {args.main_dir}...", flush=True)
             _render_main_baseline_frames(
                 args.main_dir, tmp_before, W, H, args.workers,
-                only_seq3=args.only_seq3, only_seq2=(args.only_round10 or args.only_sakuga_r12 or args.only_sakuga_r14),
+                only_seq3=(args.only_seq3 or args.only_sakuga_r16), only_seq2=(args.only_round10 or args.only_sakuga_r12 or args.only_sakuga_r14),
                 only_seq1=(args.only_round13 or args.only_round14 or args.only_round18 or args.only_round19 or args.only_sakuga_r6 or args.only_sakuga_r13),
                 only_seq1_and_seq3=args.only_round16,
                 only_seq1_and_seq2=(args.only_round17 or args.only_sakuga or args.only_sakuga_r3 or args.only_sakuga_r5 or args.only_sakuga_r7 or args.only_sakuga_r9),
@@ -1597,7 +1555,7 @@ def main():
                 for slot in range(22):
                     jobs.append(("seq2", slot, "05-02", 88 + slot * 2, 44 + slot, W, H))
             else:
-                if not args.only_seq3:
+                if not (args.only_seq3 or args.only_sakuga_r16):
                     for slot in range(11):
                         jobs.append(("seq1", slot, "05-01a", slot * 2, slot, W, H))
                     for slot in range(22):
@@ -1623,7 +1581,7 @@ def main():
                 ("seq2", "seq2_05_02_rolling_sky", "Seq 2: 05-02 Rolling Cloud-Sea + Backlit Curved Grass"),
                 ("seq3", "seq3_upward_grass_and_white_night", "Seq 3: Upward Backlit Grass (Sky 1) & White-Night Ink (Sky 5)"),
             ]
-            if args.only_seq3:
+            if args.only_seq3 or args.only_sakuga_r16:
                 seq_meta = [m for m in seq_meta if m[0] == "seq3"]
             elif args.only_round10 or args.only_sakuga_r12 or args.only_sakuga_r14:
                 seq_meta = [m for m in seq_meta if m[0] == "seq2"]
@@ -1762,7 +1720,7 @@ def main():
             print(f"  -> {stem4}: MAE={m4['mean_before_vs_after_mae']} DR={m4['dynamic_range_before_p95_p05']}->{m4['dynamic_range_after_p95_p05']} (+{m4['dynamic_range_gain_pct']}%) warnings={m4['forbidden_color_warnings']}", flush=True)
 
         # Seq 5: Shot 05-03a Chorus Meadow + Amy + Hero Petal (Round 3 Chorus Expansion, 24f @ 24fps on-3s!)
-        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round15) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r3) and (not args.only_sakuga_r4) and (not args.only_sakuga_r9) and (not args.only_sakuga_r10) and (not args.only_sakuga_r11) and (not args.only_sakuga_r13) and (not args.only_sakuga_r14) and (not args.only_sakuga_r15) and (not args.only_seq7):
+        if (not args.only_seq3) and (not args.only_round7) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round15) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r3) and (not args.only_sakuga_r4) and (not args.only_sakuga_r9) and (not args.only_sakuga_r10) and (not args.only_sakuga_r11) and (not args.only_sakuga_r13) and (not args.only_sakuga_r14) and (not args.only_sakuga_r15) and (not args.only_sakuga_r16) and (not args.only_seq7):
             print("[5/5] Rendering Seq 5: Shot 05-03a Chorus Meadow Impasto & Multi-Harmonic Breeze...", flush=True)
             _render_seq5_05_03a_main_baseline(args.main_dir, tmp_before, W, H)
             brush_lib = _get_worker_brushes()
@@ -1815,7 +1773,7 @@ def main():
             print(f"  -> {stem5}: MAE={m5['mean_before_vs_after_mae']} DR={m5['dynamic_range_before_p95_p05']}->{m5['dynamic_range_after_p95_p05']} (+{m5['dynamic_range_gain_pct']}%) warnings={m5['forbidden_color_warnings']}", flush=True)
 
         # Seq 6: Shot 05-04b Backlit Hand + Shot 05-06a..e White-Night Finale Impasto Showcase (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r4) and (not args.only_sakuga_r9) and (not args.only_sakuga_r10) and (not args.only_sakuga_r12) and (not args.only_sakuga_r13) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round6) and (not args.only_round8) and (not args.only_round9) and (not args.only_round10) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round17) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r4) and (not args.only_sakuga_r9) and (not args.only_sakuga_r10) and (not args.only_sakuga_r12) and (not args.only_sakuga_r13) and (not args.only_sakuga_r16) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             print("[6/6] Rendering Seq 6: Shot 05-04b Backlit Hand & 05-06 White-Night Finale Impasto...", flush=True)
             idx_4b = list(range(292, 316, 2))                  # 12 unique on-2s drawings from 05-04b (arrival grass-parting + earlier backlit hand reach!)
             idx_6f = list(range(600, 616, 2)) + [648, 650, 668, 672]  # 12 unique on-2s drawings from 05-06a, 05-06b macro, 05-06e freeze
@@ -1893,7 +1851,7 @@ def main():
             print(f"  -> {stem6}: MAE={m6['mean_before_vs_after_mae']} DR={m6['dynamic_range_before_p95_p05']}->{m6['dynamic_range_after_p95_p05']} (+{m6['dynamic_range_gain_pct']}%) warnings={m6['forbidden_color_warnings']}", flush=True)
 
         # Seq 7: Round 6 Overhead & Pull-Back Chorus Showcase: 05-03b (Straw Hat + Linen Skirt) + 05-04a (Vertical Ascent) (48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga_r3) and (not args.only_sakuga_r4) and (not args.only_sakuga_r11) and (not args.only_sakuga_r12) and (not args.only_sakuga_r13) and (not args.only_sakuga_r14) and (not args.only_sakuga_r15) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round9) and (not args.only_round10) and (not args.only_round11) and (not args.only_round13) and (not args.only_round14) and (not args.only_round15) and (not args.only_round16) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga_r3) and (not args.only_sakuga_r4) and (not args.only_sakuga_r11) and (not args.only_sakuga_r12) and (not args.only_sakuga_r13) and (not args.only_sakuga_r14) and (not args.only_sakuga_r15) and (not args.only_sakuga_r16) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             print("[7/7] Rendering Seq 7: Shot 05-03b Straw Hat/Skirt & 05-04a Overhead Ascent Impasto...", flush=True)
             idx_3b = [156, 158, 160, 162, 164, 166, 168, 170, 172, 174, 176, 176]  # 12 slots from 05-03b (straw hat + skirt + tufts)
@@ -1965,7 +1923,7 @@ def main():
             print(f"  -> {stem7}: MAE={m7['mean_before_vs_after_mae']} DR={m7['dynamic_range_before_p95_p05']}->{m7['dynamic_range_after_p95_p05']} (+{m7['dynamic_range_gain_pct']}%) warnings={m7['forbidden_color_warnings']}", flush=True)
 
         # Seq 8: Round 8 Twilight-to-White-Night Emotional Transition Showcase (05-05a/b/d -> 05-06a, 48f @ 24fps on-2s!)
-        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round16) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r2) and (not args.only_sakuga_r4) and (not args.only_sakuga_r8) and (not args.only_sakuga_r12) and (not args.only_sakuga_r15) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
+        if (not args.only_seq3) and (not args.only_round3) and (not args.only_round4) and (not args.only_round5) and (not args.only_round6) and (not args.only_round7) and (not args.only_round10) and (not args.only_round11) and (not args.only_round12) and (not args.only_round13) and (not args.only_round14) and (not args.only_round16) and (not args.only_round18) and (not args.only_round19) and (not args.only_sakuga) and (not args.only_sakuga_r2) and (not args.only_sakuga_r4) and (not args.only_sakuga_r8) and (not args.only_sakuga_r12) and (not args.only_sakuga_r15) and (not args.only_sakuga_r16) and (not args.only_seq7) and (not args.only_seq5) and os.path.exists(real_mp4):
             import compositor as comp_mod
             print("[8/8] Rendering Seq 8: 05-05 -> 05-06 Twilight-to-White-Night Emotional Transition...", flush=True)
             idx_5a_twi = [398, 402, 406, 410, 416, 422, 428]        # 7 slots: warm amber dusk twilight -> blue hour
@@ -2051,7 +2009,7 @@ def main():
             print(f"  -> {stem8}: MAE={m8['mean_before_vs_after_mae']} DR={m8['dynamic_range_before_p95_p05']}->{m8['dynamic_range_after_p95_p05']} (+{m8['dynamic_range_gain_pct']}%) warnings={m8['forbidden_color_warnings']}", flush=True)
 
     # Seq 9: Pure Hard-Cut Kinetic Sakuga & Camera Tension Showcase (0 inserted abstract transitions)
-    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_sakuga_r8 or args.only_sakuga_r9 or args.only_sakuga_r10 or args.only_sakuga_r11 or args.only_sakuga_r12 or args.only_sakuga_r13 or args.only_sakuga_r14 or args.only_sakuga_r15 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga_r3 or args.only_seq7 or args.only_seq5):
+    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_sakuga_r8 or args.only_sakuga_r9 or args.only_sakuga_r10 or args.only_sakuga_r11 or args.only_sakuga_r12 or args.only_sakuga_r13 or args.only_sakuga_r14 or args.only_sakuga_r15 or args.only_sakuga_r16 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or args.only_sakuga_r3 or args.only_seq7 or args.only_seq5):
         print("[Seq 9] Rendering Pure Hard-Cut Kinetic Sakuga & Camera Tension Showcase...", flush=True)
         m9 = render_seq9_sakuga_showcase(OUT_DIR)
         audit_all["sequences"].pop("seq9_sakuga_camera_tension_and_transitions", None)
@@ -2076,7 +2034,7 @@ def main():
         )
 
     # Round 10/11/12/13/14/15/16/17/18/19 + Sakuga: Assemble Full Chorus 05-01 -> 05-06 Continuous 24fps Master Showcase Reel (Pure Hard Cuts, 112f)
-    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_sakuga_r8 or args.only_sakuga_r9 or args.only_sakuga_r10 or args.only_sakuga_r11 or args.only_sakuga_r12 or args.only_sakuga_r13 or args.only_sakuga_r14 or args.only_sakuga_r15 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
+    if args.only_sakuga or args.only_sakuga_r2 or args.only_sakuga_r3 or args.only_sakuga_r4 or args.only_sakuga_r5 or args.only_sakuga_r6 or args.only_sakuga_r7 or args.only_sakuga_r8 or args.only_sakuga_r9 or args.only_sakuga_r10 or args.only_sakuga_r11 or args.only_sakuga_r12 or args.only_sakuga_r13 or args.only_sakuga_r14 or args.only_sakuga_r15 or args.only_sakuga_r16 or args.only_round10 or args.only_round11 or args.only_round12 or args.only_round13 or args.only_round14 or args.only_round15 or args.only_round16 or args.only_round17 or args.only_round18 or args.only_round19 or not (args.only_seq3 or args.only_round3 or args.only_round4 or args.only_round5 or args.only_round6 or args.only_round7 or args.only_round8 or args.only_round9 or args.only_seq7 or args.only_seq5):
         print("[Master Reel] Assembling continuous 05-01 -> 05-06 Before vs. After 24fps Showcase Reel...", flush=True)
         master_audit = assemble_master_showcase_reel(OUT_DIR)
         audit_all["master_reel_05_01_to_05_06"] = master_audit
