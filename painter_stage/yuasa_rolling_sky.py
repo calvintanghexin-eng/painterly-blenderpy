@@ -744,33 +744,10 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
 
 def _paint_spiraling_petals(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx,
                             omega_rel=1.0, cx_off=0.0, cy_off=0.0, fov_scale=1.0):
-    """Luminous sunlit meadow petals & seeds spiraling gently across the open rolling summer sky!"""
-    s = float(H) / 720.0
-    sweep_b = brushes["sweep"]
-    cx, cy = 0.48 * W + cx_off * 1.1, 0.46 * H + cy_off * 1.1
-    c_cr, c_gd = P["pet_cream"], P["pet_gold"]
-    u = float(draw_idx) / 21.0
-    rng_p = np.random.default_rng(20269913)
-    for pi in range(20):
-        r0 = float(rng_p.uniform(0.14, 0.56)) * H * fov_scale
-        th0 = float(rng_p.uniform(0.0, 2.0 * math.pi))
-        spd_p = float(rng_p.uniform(0.75, 1.35))
-        th = th0 + roll_rad * spd_p + 0.35 * math.sin(u * 4.5 + pi)
-        r_p = r0 * (1.0 + 0.08 * math.sin(u * 3.8 + pi * 1.4))
-        xp = cx + r_p * math.cos(th)
-        yp = cy + r_p * math.sin(th)
-        if xp < -20 * s or xp > W + 20 * s or yp < -20 * s or yp > H + 20 * s:
-            continue
-        tang = th + 0.5 * math.pi + float(rng_p.uniform(-0.35, 0.35))
-        len_p = float(rng_p.uniform(11.0, 26.0)) * (0.70 + 0.35 * min(omega_rel, 2.0)) * s
-        hw_p = float(rng_p.uniform(2.2, 4.4)) * s
-        dx_p, dy_p = 0.5 * len_p * math.cos(tang), 0.5 * len_p * math.sin(tang)
-        col_p = c_cr if (pi % 3 != 0) else c_gd
-        _draw_arc_3pt(
-            canvas, (xp - dx_p, yp - dy_p), (xp + 2.0 * s, yp - 2.0 * s), (xp + dx_p, yp + dy_p),
-            hw_p, sweep_b[pi % len(sweep_b)], col_p, c_cr, 0.90, draw_curved_stroke_fn,
-            v_str=0.04, capillary_rim=0.0,
-        )
+    """Round 43: Clean sky/cloud macro preservation for `05-02` — suppresses stray 2-3px yellow-white
+    dot specks inside cloud shadow undersides and open macro sky, leaving the sweeping cerulean sky arcs,
+    sculpted multi-lobed cumulus, and Cut 2 eye-trace petal (`_paint_cut2_eyetrace_petal`) spotless!"""
+    return
 
 
 def _paint_cut2_eyetrace_petal(canvas, W, H, brushes, draw_idx, draw_curved_stroke_fn):

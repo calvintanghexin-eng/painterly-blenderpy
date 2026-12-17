@@ -2883,9 +2883,10 @@ def _paint_backlit_cloud_plume_procedural(
     c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
     c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
-    # Natural diagonal-vertical ascending plume spine terminating cleanly near thumb edge (0.46*W, 0.62*H) up to (0.33*W, 0.05*H)
+    # Natural diagonal-vertical ascending plume spine terminating cleanly near thumb edge (0.46*W, 0.62*H)
+    # and tapering gracefully toward the upper-left corner (0.24*W, 0.04*H)
     x_bot, y_bot = 0.46 * float(W), 0.62 * float(H)
-    x_top, y_top = 0.33 * float(W), 0.05 * float(H)
+    x_top, y_top = 0.24 * float(W), 0.04 * float(H)
     dx_sp, dy_sp = x_top - x_bot, y_top - y_bot
     L_sp = max(math.hypot(dx_sp, dy_sp), 1.0)
     ux_sp, uy_sp = dx_sp / L_sp, dy_sp / L_sp
@@ -2894,21 +2895,23 @@ def _paint_backlit_cloud_plume_procedural(
     if nx_sp < 0.0:
         nx_sp, ny_sp = -nx_sp, -ny_sp
 
-    n_lobes = 11
+    n_lobes = 12
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Round 22 + 41 + 42: Cohesive rounded-blocky cumulus width envelope with soft receding lower atmospheric wisp taper!
+        # Round 42 + 43: Windswept, airy multi-puff diagonal cloud stream — receding lower atmospheric wisp
+        # above thumb/wrist gap, fuller mid-body (u~0.35..0.65), and graceful wispy taper into upper-left corner!
         tail_taper = float(np.clip(u / 0.28, 0.24, 1.0))
-        env_w = (0.72 + 0.52 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.058 * float(W)) * tail_taper
-        wob = float(rng.uniform(-0.10, 0.10)) * env_w
+        ul_taper = float(np.clip((1.10 - u) / 0.42, 0.30, 1.0)) if u > 0.68 else 1.0
+        env_w = (0.68 + 0.48 * math.sin(math.pi * (0.12 + 0.80 * u))) * (0.052 * float(W)) * tail_taper * ul_taper
+        wob = float(rng.uniform(-0.14, 0.14)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
-        seg_l = (0.155 + 0.045 * math.sin(u * math.pi)) * L_sp
+        seg_l = (0.135 + 0.035 * math.sin(u * math.pi)) * L_sp * (0.65 + 0.35 * ul_taper)
         sag = float(rng.uniform(-0.05, 0.05)) * seg_l
         bi = li % len(flat_b)
         b_tex = flat_b[bi]
         v_tex = flat_v[bi] if flat_v is not None else None
-        tail_alp = float(np.clip(0.32 + 0.68 * tail_taper, 0.32, 1.0))
+        tail_alp = float(np.clip((0.30 + 0.70 * tail_taper) * (0.58 + 0.42 * ul_taper), 0.30, 1.0))
 
         # 1) Cool periwinkle-slate underside shadow plane (#95A8CE) shifted toward anti-sun right/lower belly
         sh_x = cx + nx_sp * (0.36 * env_w)

@@ -1092,9 +1092,9 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
         - 0.058 * np.exp(-((u - 0.584) / 0.055) ** 2)   # tapers smoothly up toward under-shoulder/back
         - 0.034 * np.exp(-((u - 0.095) / 0.055) ** 2)   # soft tapered left hem corner
     )
-    in_dress_u = (u >= 0.095) & (u <= 0.582)
+    in_dress_u = (u >= 0.095) & (u <= 0.572)
     cap_l = np.clip((u - 0.095) / 0.045, 0.0, 1.0)
-    cap_r = np.clip((0.582 - u) / 0.032, 0.0, 1.0)
+    cap_r = np.clip((0.572 - u) / 0.028, 0.0, 1.0)
     v_mid_d = 0.5 * (v_top_dress + v_bot_dress)
     v_half_d = 0.5 * np.maximum(0.01, v_bot_dress - v_top_dress) * np.sqrt(np.minimum(cap_l, cap_r))
     dress_mask = in_dress_u & (np.abs(v - v_mid_d) <= v_half_d)
@@ -1104,7 +1104,7 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     ca_a, sa_a = math.cos(ang_arm), math.sin(ang_arm)
     au = (u - 0.482) * ca_a + (v - 0.818) * sa_a
     av = -(u - 0.482) * sa_a + (v - 0.818) * ca_a
-    sleeve_mask = ((au / 0.094) ** 2 + (av / 0.056) ** 2) <= 1.0
+    sleeve_mask = ((au / 0.090) ** 2 + (av / 0.056) ** 2) <= 1.0
     dress_mask = dress_mask | sleeve_mask
 
     # 2+3) Round 27: ~20% larger serene upturned oval head (~24 deg upturned tilt) + tucked, short,
@@ -1124,15 +1124,15 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     rb_eff = rb_h * (1.0 - 0.10 * (chin_t ** 1.6))
     head_all = ((lu_h / ra_h) ** 2 + (lv_h / np.maximum(rb_eff, 1e-4)) ** 2) <= 1.0
 
-    # Round 28: Softly tapered, curved jaw-to-collarbone neck contour nestled naturally under chin/jawline
-    # (natural ~0.036 span curving smoothly into collarbone & jaw with zero horizontal protruding tab!)
-    u_collar_seam = 0.570 + 0.010 * np.clip(((v - 0.796) / 0.036) ** 2, 0.0, 1.0)
+    # Round 28 + 43: Smoothly tucked, concave jaw-to-scoop-collar neck contour curving cleanly into the
+    # cream-white dress with ZERO upward-left protruding pinkish-tan tab into the green meadow!
+    u_collar_seam = 0.571 + 0.006 * np.clip(((v - 0.806) / 0.028) ** 2, 0.0, 1.0)
     in_neck_u = (u >= u_collar_seam) & (u <= 0.614)
-    t_nk = np.clip((u - 0.570) / (0.614 - 0.570), 0.0, 1.0)
-    # Gentle concave throat curve on top & smooth collarbone slope below (eliminates rectangular bar look!)
-    v_nk_top = 0.768 - 0.012 * t_nk + 0.014 * np.sin(math.pi * t_nk)
-    v_nk_bot = 0.832 - 0.016 * t_nk - 0.008 * ((1.0 - t_nk) ** 2)
-    nk_ell = (((u - 0.598) / 0.032) ** 2 + ((v - 0.796) / 0.042) ** 2) <= 1.0
+    t_nk = np.clip((u - 0.571) / (0.614 - 0.571), 0.0, 1.0)
+    # Concave throat hollow sitting strictly below the scoop-collar-to-chin line (eliminates stubby tab!)
+    v_nk_top = 0.793 - 0.014 * (t_nk ** 1.35) + 0.007 * np.sin(math.pi * t_nk)
+    v_nk_bot = 0.830 - 0.015 * t_nk - 0.006 * ((1.0 - t_nk) ** 2)
+    nk_ell = (((u - 0.598) / 0.034) ** 2 + ((v - 0.806) / 0.036) ** 2) <= 1.0
     neck_mask = in_neck_u & (v >= v_nk_top) & (v <= v_nk_bot) & nk_ell
 
     # 4) Flowing dark-indigo hair: fuller wrap around BOTH upper-right crown & lower-right underside resting in tall grass
@@ -1159,10 +1159,10 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
         | (hair_under_wrap & (signed_hair_dist >= -10.0))
     )
 
-    # Clean non-overlapping anatomical regions (hair > head_skin > neck > dress)
+    # Clean non-overlapping anatomical regions (hair > head_skin > dress scoop collar > tucked neck)
     head_skin_mask = head_all & (~hair_mask)
-    neck_clean = neck_mask & (~head_skin_mask) & (~hair_mask)
-    dress_clean = dress_mask & (~head_skin_mask) & (~hair_mask) & (~neck_clean)
+    dress_clean = dress_mask & (~head_skin_mask) & (~hair_mask)
+    neck_clean = neck_mask & (~head_skin_mask) & (~hair_mask) & (~dress_clean)
     char_mask = dress_clean | neck_clean | head_skin_mask | hair_mask
 
     # Compute column-wise vertical thickness for geometry audit (waist taper & slender neck verification)
@@ -1294,9 +1294,9 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     hair_deep      = np.array([0.102, 0.133, 0.212], dtype=np.float32)  # #1A2236 rich dark-indigo hair core
     hair_mid       = np.array([0.157, 0.204, 0.306], dtype=np.float32)  # #28344E dark-indigo mid lock
     hair_sheen     = np.array([0.275, 0.332, 0.468], dtype=np.float32)  # sky-lit indigo crown sheen
-    hair_sepia_nav = np.array([0.302, 0.312, 0.404], dtype=np.float32)  # #4D5067 sunlit sepia-navy crown lift
-    hair_rim_umber = np.array([0.525, 0.412, 0.312], dtype=np.float32)  # #866950 subtle sunlit warm-umber crown rim
-    hair_rim_gold  = np.array([0.885, 0.822, 0.648], dtype=np.float32)  # warm sunlit hair rim-strand
+    hair_sepia_nav = np.array([0.272, 0.290, 0.388], dtype=np.float32)  # #454A63 subtle slate-navy crown lift
+    hair_rim_umber = np.array([0.392, 0.338, 0.308], dtype=np.float32)  # #64564E soft warm sepia-indigo gouache rim
+    hair_rim_gold  = np.array([0.448, 0.402, 0.372], dtype=np.float32)  # #72665F muted warm sepia-slate rim (zero bright scratch!)
 
     char_buf = np.zeros((bh, bw, 3), dtype=np.float32)
 
@@ -1466,25 +1466,25 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
                 val_mod_tex=(v_arr_h[bi] if v_arr_h is not None else None), val_strength=0.058,
             )
 
-        # Round 42: Gently lift Amy's dark hair crown silhouette with subtle sunlit warm-umber / sepia-navy
-        # rim highlights along the upper-left edge so her hair separates cleanly from deep meadow shadow pockets!
-        crown_rim_m = is_hair & (dist_in <= 7.2 * s) & (hv < 0.42) & (hu < 0.68)
+        # Round 42 + 43: Subtle, painterly warm sepia-indigo / slate-navy gouache rim highlight blended
+        # naturally along the upper hair crown flow (zero thin bright whitish-grey scratch line!)
+        crown_rim_m = is_hair & (dist_in <= 7.8 * s) & (hv < 0.40) & (hu < 0.72)
         if np.any(crown_rim_m):
-            rk_h = np.clip((7.2 * s - dist_in[crown_rim_m]) / (7.2 * s), 0.0, 1.0) ** 1.15
-            ul_w = np.clip(1.0 - hv[crown_rim_m] / 0.42, 0.0, 1.0) * np.clip(1.0 - hu[crown_rim_m] / 0.72, 0.18, 1.0)
-            rim_blend = np.clip(rk_h * (0.48 + 0.42 * ul_w), 0.0, 0.78)[:, None]
+            rk_h = np.clip((7.8 * s - dist_in[crown_rim_m]) / (7.8 * s), 0.0, 1.0) ** 1.25
+            ul_w = np.clip(1.0 - hv[crown_rim_m] / 0.40, 0.0, 1.0) * np.clip(1.0 - hu[crown_rim_m] / 0.76, 0.16, 1.0)
+            rim_blend = np.clip(rk_h * (0.34 + 0.32 * ul_w), 0.0, 0.56)[:, None]
             rim_tint = (
-                hair_sepia_nav[None, :] * (1.0 - 0.58 * ul_w[:, None])
-                + hair_rim_umber[None, :] * (0.58 * ul_w[:, None])
+                hair_sepia_nav[None, :] * (1.0 - 0.42 * ul_w[:, None])
+                + hair_rim_umber[None, :] * (0.42 * ul_w[:, None])
             )
             hair_buf[crown_rim_m] = hair_buf[crown_rim_m] * (1.0 - rim_blend) + rim_tint * rim_blend
 
-        # Warm sunlit warm-umber / sepia-navy / golden rim-strands along upper-left crown of dark-indigo hair
+        # Soft painterly sepia-indigo / slate-navy rim-strands blended naturally along upper hair flow
         for ri, (ru0, rv0, ru1, rv1, rhw, ralp, rc0, rc1) in enumerate([
-            (0.03, 0.04, 0.56, 0.14, 4.6, 0.84, hair_rim_umber, hair_sepia_nav),
-            (0.08, 0.03, 0.70, 0.21, 3.6, 0.76, hair_rim_gold,  hair_rim_umber),
-            (0.04, 0.13, 0.46, 0.32, 3.2, 0.70, hair_sepia_nav, hair_sheen),
-            (0.14, 0.07, 0.64, 0.26, 2.8, 0.64, hair_rim_umber, hair_sheen),
+            (0.03, 0.05, 0.56, 0.15, 5.4, 0.54, hair_sepia_nav, hair_mid),
+            (0.08, 0.04, 0.70, 0.22, 4.8, 0.48, hair_rim_umber, hair_sepia_nav),
+            (0.04, 0.13, 0.46, 0.32, 4.2, 0.50, hair_sepia_nav, hair_sheen),
+            (0.14, 0.08, 0.64, 0.26, 3.8, 0.44, hair_sheen,     hair_mid),
         ]):
             bi = (ri + 3) % len(sw_b)
             draw_curved_stroke(
@@ -1559,21 +1559,21 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     #    resting in the tall golden-olive grass + soft backlit rim-strands & gentle on-2s breeze wisps!
     spilling_locks = [
         # (u0, v0, u1, v1, sag_px, hw_px, col0, col1, alp, flutter_w)
-        (0.718, 0.642, 0.798, 0.686, -5.5, 6.4, hair_deep,     hair_rim_gold, 0.90, 0.75),
-        (0.732, 0.672, 0.832, 0.718, -5.0, 6.8, hair_mid,      hair_sheen,    0.90, 0.82),
-        (0.744, 0.708, 0.862, 0.760,  4.2, 7.0, hair_deep,     hair_mid,      0.92, 0.88),
-        (0.748, 0.748, 0.882, 0.806,  5.5, 7.2, hair_deep,     hair_mid,      0.92, 0.90),
-        (0.742, 0.788, 0.888, 0.854,  6.2, 7.0, hair_mid,      hair_deep,     0.90, 0.85),
-        (0.728, 0.824, 0.870, 0.896,  6.0, 6.6, hair_deep,     hair_sheen,    0.88, 0.78),
-        (0.710, 0.850, 0.838, 0.924,  5.5, 6.2, hair_deep,     hair_mid,      0.86, 0.72),
+        (0.718, 0.644, 0.798, 0.688, -5.2, 6.4, hair_deep,      hair_sepia_nav, 0.88, 1.45),
+        (0.732, 0.672, 0.832, 0.718, -5.0, 6.8, hair_mid,       hair_sheen,     0.90, 1.55),
+        (0.744, 0.708, 0.862, 0.760,  4.2, 7.0, hair_deep,      hair_mid,       0.92, 1.35),
+        (0.748, 0.748, 0.882, 0.806,  5.5, 7.2, hair_deep,      hair_mid,       0.92, 1.25),
+        (0.742, 0.788, 0.888, 0.854,  6.2, 7.0, hair_mid,       hair_deep,      0.90, 1.10),
+        (0.728, 0.824, 0.870, 0.896,  6.0, 6.6, hair_deep,      hair_sheen,     0.88, 0.95),
+        (0.710, 0.850, 0.838, 0.924,  5.5, 6.2, hair_deep,      hair_mid,       0.86, 0.85),
         # Lower-right underside hair wrap cradling jaw/neck back into the tall golden-olive grass
-        (0.695, 0.842, 0.792, 0.916,  5.0, 6.0, hair_deep,     hair_mid,      0.86, 0.68),
+        (0.695, 0.842, 0.792, 0.916,  5.0, 6.0, hair_deep,      hair_mid,       0.86, 0.80),
         # Soft side-swept forehead bangs curving gently across upper-right temple (clear of cheek!)
-        (0.724, 0.644, 0.680, 0.674, -4.4, 5.2, hair_deep,     hair_mid,      0.90, 0.88),
-        (0.732, 0.662, 0.690, 0.700, -4.0, 4.6, hair_mid,      hair_sheen,    0.86, 0.92),
-        # Sunlit golden-cream crown rim wisps
-        (0.714, 0.636, 0.790, 0.668, -4.8, 3.0, hair_rim_gold, hair_sheen,    0.82, 0.95),
-        (0.730, 0.664, 0.822, 0.702, -4.2, 2.8, hair_rim_gold, hair_mid,      0.76, 1.00),
+        (0.724, 0.644, 0.680, 0.674, -4.4, 5.6, hair_deep,      hair_mid,       0.92, 2.20),
+        (0.732, 0.662, 0.690, 0.700, -4.0, 5.0, hair_mid,       hair_sheen,     0.90, 2.30),
+        # Round 43: Soft integrated sepia-indigo / slate-navy crown rim wisps (replaces bright scratch line!)
+        (0.714, 0.642, 0.790, 0.674, -4.5, 4.6, hair_sepia_nav, hair_mid,       0.52, 1.25),
+        (0.730, 0.668, 0.822, 0.706, -4.0, 4.4, hair_rim_umber, hair_mid,       0.46, 1.30),
         # Delicate breeze-lifted trailing wisps at the outer hair tips (on-2s synced to meadow wind!)
         (0.774, 0.696, 0.868, 0.716, -5.2, 2.3, hair_deep,     hair_sheen,    0.84, 1.12),
         (0.790, 0.752, 0.896, 0.782,  4.8, 2.2, hair_mid,      hair_sheen,    0.82, 1.18),
@@ -1585,7 +1585,7 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         x0_h = u0_h * float(W)
         y0_h = v0_h * float(H)
         x1_h = u1_h * float(W) + fl_h * 0.85
-        y1_h = v1_h * float(H) - abs(fl_h) * 0.28
+        y1_h = v1_h * float(H) + fl_h * 0.42
         bi_h = (li + 1) % len(sw_b)
         draw_curved_stroke(
             canvas, x0_h, y0_h, x1_h, y1_h,

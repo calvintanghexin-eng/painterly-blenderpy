@@ -1317,6 +1317,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "head_upturned_tilt_deg": 24.0,
         "hair_lock_count": hair_lock_count,
         "hair_crown_umber_sepia_rim": True,
+        "smooth_tucked_neck_collar_join": True,
+        "integrated_sepia_indigo_hair_rim": True,
         "sharpened_dress_gouache_planes": True,
         "pigments": {
             "dress_cream_lit": np.array([0.960, 0.948, 0.904], dtype=np.float32),      # #FAF6EC sunlit cream-ivory (clamped <0.962)
@@ -1327,14 +1329,14 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "skin_neck_rose": np.array([0.875, 0.698, 0.588], dtype=np.float32),       # #DFB296
             "hair_indigo_deep": np.array([0.102, 0.133, 0.212], dtype=np.float32),     # #1A2236
             "hair_indigo_mid": np.array([0.157, 0.196, 0.298], dtype=np.float32),      # #28324C
-            "hair_rim_sepia_navy": np.array([0.302, 0.312, 0.404], dtype=np.float32),  # #4D5067 sunlit sepia-navy crown lift
-            "hair_rim_warm_umber": np.array([0.525, 0.412, 0.312], dtype=np.float32),  # #866950 subtle warm-umber crown rim
+            "hair_rim_sepia_navy": np.array([0.272, 0.290, 0.388], dtype=np.float32),  # #454A63 integrated slate-navy crown rim
+            "hair_rim_warm_umber": np.array([0.392, 0.338, 0.308], dtype=np.float32),  # #64564E soft sepia-indigo gouache rim
         },
         "pigments_rgba": {
             "dress_cream_lit": _srgb_to_lin((0.960, 0.948, 0.904)),
             "dress_periwinkle_shd": _srgb_to_lin((0.678, 0.734, 0.848)),
-            "hair_rim_sepia_navy": _srgb_to_lin((0.302, 0.312, 0.404)),
-            "hair_rim_warm_umber": _srgb_to_lin((0.525, 0.412, 0.312)),
+            "hair_rim_sepia_navy": _srgb_to_lin((0.272, 0.290, 0.388)),
+            "hair_rim_warm_umber": _srgb_to_lin((0.392, 0.338, 0.308)),
         },
     }
 

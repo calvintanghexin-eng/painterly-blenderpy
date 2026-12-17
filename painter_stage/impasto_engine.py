@@ -1016,28 +1016,51 @@ def integrate_overhead_figure_and_meadow(
     yy_4a, xx_4a = np.mgrid[0:H, 0:W].astype(np.float32)
     wx_4a = ((xx_4a - cx_f_w) / px_per_m_eff * world_scale_4a).astype(np.float32)
     wy_4a = ((cy_f_w - yy_4a) / px_per_m_eff * world_scale_4a).astype(np.float32)
-    wc_4a, lean_4a, sdx_4a, sdy_4a = _tm_wind.eval_meadow_wind_wave_field(wx_4a, wy_4a, frame_idx)
+    wc_4a_raw, lean_4a, sdx_4a, sdy_4a = _tm_wind.eval_meadow_wind_wave_field(wx_4a, wy_4a, frame_idx)
 
-    # 0) Round 28: Warm earthy olive-gold / ochre-sage / deep-moss chunky flat-brush gouache meadow
-    #    (#7D8A38, #9FA342, #B9B44E, #5B6B2D — ZERO acid lemon-lime washout!).
+    # Round 43: Dissolve 05-04a's vertical center-spotlight tunnel vignette into an even, organic,
+    # all-over gouache meadow tapestry! Combines the primary ENE travelling wind wave with a
+    # world-anchored, on-2s ENE-advected multi-scale asymmetric patchwork field so warm olive-ochre,
+    # sage, and mossy-gold patches distribute organically across left, center, and right (zero dark
+    # vertical side-wall vignetting while preserving coherent ENE wind-wave propagation & DR >= 0.44!).
+    hold_step_4a = int(frame_idx) // 2
+    t_4a = float(hold_step_4a) / 12.0
+    ux_w, uy_w = np.float32(0.92718385), np.float32(0.37460659)
+    vx_w, vy_w = np.float32(-0.37460659), np.float32(0.92718385)
+    sa_4a = wx_4a * ux_w + wy_4a * uy_w - np.float32(1.95 * t_4a)
+    sc_4a = wx_4a * vx_w + wy_4a * vy_w
+    tap_wave = (
+        np.float32(0.46) * np.sin(np.float32(2.35) * sa_4a + np.float32(1.45) * sc_4a + np.float32(0.85))
+        + np.float32(0.34) * np.cos(np.float32(1.85) * sc_4a - np.float32(1.65) * sa_4a + np.float32(2.10))
+        + np.float32(0.20) * np.sin(np.float32(3.10) * sa_4a - np.float32(2.40) * sc_4a - np.float32(0.65))
+    )
+    tap_01 = np.clip(np.float32(0.50) + np.float32(0.54) * tap_wave, np.float32(0.04), np.float32(0.96))
+    # Gentle lateral balance lift on far left/right flanks to counter any single-wavelength dark side walls
+    x_norm_4a = (xx_4a / max(float(W), 1.0) - np.float32(0.5)) * np.float32(2.0)
+    flank_lift = np.clip(np.abs(x_norm_4a) - np.float32(0.30), np.float32(0.0), np.float32(0.70)) * np.float32(0.18)
+    center_damp = np.clip(np.float32(1.0) - np.abs(x_norm_4a) / np.float32(0.60), np.float32(0.0), np.float32(1.0)) * np.float32(0.09)
+    wc_4a = np.clip(
+        np.float32(0.52) * wc_4a_raw + np.float32(0.48) * tap_01 + flank_lift - center_damp,
+        np.float32(0.04), np.float32(0.96),
+    ).astype(np.float32)
+
+    # 0) Round 28 + 43: Warm earthy olive-ochre / warm-sage / mossy-gold all-over flat-brush gouache meadow
+    #    tapestry (matching 1797447520229.jpg — ZERO vertical spotlight tunnel vignette, ZERO acid-lime!).
     #    Paint cleanly across the FULL meadow canvas (erasing both the old lumpy amoeba shadow blob
     #    and the old blocky 3D boy silhouette so ZERO staircasing or green outline halo remains!).
     if int(is_meadow.sum()) >= max(200, int(0.05 * H * W)):
-        # Round 39: Harmonized earthy olive-ochre & warm-sage flat-brush gouache meadow patchwork
-        # (matching 1797447520229.jpg — softens extreme dark-green diagonal trough into cohesive warm
-        # earthy olive-sage & golden-ochre sweeps while maintaining 05-04a DR >= 0.44 and crisp cast shadow!)
-        c_m_sun_hi = np.array([0.908, 0.862, 0.378], dtype=np.float32)   # #E8DC60 luminous golden-ochre sunlit sweep
-        c_m_gold   = np.array([0.768, 0.748, 0.312], dtype=np.float32)   # #C4BF50 warm olive-ochre sunlit meadow
-        c_m_sage   = np.array([0.520, 0.566, 0.230], dtype=np.float32)   # #85903B cohesive warm-sage mid-meadow olive
-        c_m_moss_near = np.array([0.246, 0.300, 0.118], dtype=np.float32)  # warm earthy olive-moss trough (softer than R38)
-        c_m_moss_far  = np.array([0.274, 0.332, 0.135], dtype=np.float32)  # cohesive warm earthy olive-sage at pullback
+        c_m_sun_hi = np.array([0.892, 0.852, 0.376], dtype=np.float32)   # #E4D960 luminous warm golden-ochre sunlit patch
+        c_m_gold   = np.array([0.764, 0.746, 0.314], dtype=np.float32)   # #C3BE50 warm olive-ochre meadow tapestry
+        c_m_sage   = np.array([0.526, 0.570, 0.234], dtype=np.float32)   # #86913C cohesive warm-sage mid-meadow olive
+        c_m_moss_near = np.array([0.246, 0.302, 0.120], dtype=np.float32)  # #3F4D1F rich mossy-olive pocket (asymmetric all-over)
+        c_m_moss_far  = np.array([0.264, 0.322, 0.132], dtype=np.float32)  # #435222 cohesive warm earthy olive-sage at pullback
         c_m_moss = (c_m_moss_near * (1.0 - pullback_t) + c_m_moss_far * pullback_t).astype(np.float32)
         c_m_hol_dark = np.array([0.206, 0.258, 0.116], dtype=np.float32) # deep olive-moss pressed hollow
 
         # Soft figure-contact shade collar so sunlit golden-ochre crests never create bright chatter on dark trouser edges
         fig_collar_soft = np.clip(_gauss_f32(fig_mask.astype(np.float32), sigma=max(4.5, 7.5 * s)) * 1.85, 0.0, 1.0).astype(np.float32)
 
-        # Broad-scale sunlit-patchwork vs deep-moss trough modulation (strong, confident painterly value range)
+        # Even, organic all-over sunlit olive-ochre vs warm-sage/mossy-olive patchwork base
         base_t = np.clip((wc_4a - 0.16) / 0.66, 0.0, 1.0)
         base_t = (base_t * base_t * (3.0 - 2.0 * base_t))[..., None]
         earthy_base = (c_m_moss[None, None, :] * (1.0 - base_t) + c_m_gold[None, None, :] * base_t).astype(np.float32)
@@ -1119,23 +1142,23 @@ def integrate_overhead_figure_and_meadow(
                 edge_tol=0.60, tooth_strength=0.16,
             )
 
-        # Warm golden-ochre sunlit sweeps vs harmonized earthy olive-sage troughs
+        # Balanced warm olive-ochre sunlit patches vs soft earthy mossy-olive pockets (no harsh tunnel contrast!)
         hollow_sun_damp = ((1.0 - 0.94 * hol_core_protect) * (1.0 - 0.82 * fig_collar_soft)).astype(np.float32)
-        sun_crest_4a = (np.clip((wc_4a - 0.42) / 0.42, 0.0, 1.0) ** 1.00) * hollow_sun_damp
-        moss_trough_4a = np.clip((0.45 - wc_4a) / 0.40, 0.0, 1.0) ** 1.15
-        c_wave_gold_4a = np.array([0.908, 0.864, 0.380], dtype=np.float32)[None, None, :]  # warm golden-ochre sunlit sweep
+        sun_crest_4a = (np.clip((wc_4a - 0.44) / 0.40, 0.0, 1.0) ** 1.00) * hollow_sun_damp
+        moss_trough_4a = np.clip((0.44 - wc_4a) / 0.38, 0.0, 1.0) ** 1.12
+        c_wave_gold_4a = np.array([0.882, 0.844, 0.376], dtype=np.float32)[None, None, :]  # balanced warm golden-ochre sunlit patch
         c_wave_moss_4a = c_m_moss[None, None, :]
-        w_sun_4a = (sun_crest_4a * ((0.44 - 0.04 * pullback_t) * strength))[..., None]
-        w_shd_4a = (moss_trough_4a * ((0.27 - 0.04 * pullback_t) * strength))[..., None]
+        w_sun_4a = (sun_crest_4a * ((0.40 - 0.04 * pullback_t) * strength))[..., None]
+        w_shd_4a = (moss_trough_4a * ((0.25 - 0.03 * pullback_t) * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_sun_4a) + c_wave_gold_4a * w_sun_4a
         m_canvas = m_canvas * (1.0 - w_shd_4a) + c_wave_moss_4a * w_shd_4a
 
-        # Round 39: Harmonized broad flat-brush gouache grass-patch dabs along active ENE gusts & warm-sage pockets
+        # Round 39 + 43: Organic all-over flat-brush gouache grass-patch dabs along active ENE gusts & warm-sage pockets
         rng_fl4 = np.random.default_rng((int(seed) + 41904) & 0xFFFFFFFF)
-        c_fl4_sun  = np.array([0.914, 0.868, 0.384], dtype=np.float32)  # warm sunlit golden-ochre flat-brush dab
-        c_fl4_gold = np.array([0.768, 0.748, 0.312], dtype=np.float32)  # rich olive-ochre sunlit patch
-        c_fl4_oliv = np.array([0.520, 0.566, 0.230], dtype=np.float32)  # cohesive warm-sage mid-meadow olive patch
-        c_fl4_moss = np.array([0.252, 0.310, 0.122], dtype=np.float32)  # warm earthy olive-moss trough dab
+        c_fl4_sun  = np.array([0.886, 0.848, 0.380], dtype=np.float32)  # balanced sunlit golden-ochre flat-brush dab
+        c_fl4_gold = np.array([0.758, 0.742, 0.316], dtype=np.float32)  # rich olive-ochre sunlit patch
+        c_fl4_oliv = np.array([0.532, 0.576, 0.238], dtype=np.float32)  # cohesive warm-sage mid-meadow olive patch
+        c_fl4_moss = np.array([0.264, 0.320, 0.130], dtype=np.float32)  # rich mossy-olive shadow patch dab
         stride_fl4 = max(21, int(round(31.0 * s)))
         ys_fl4 = np.arange(stride_fl4 // 2, H, stride_fl4)
         xs_fl4 = np.arange(stride_fl4 // 2, W, stride_fl4)
@@ -3300,39 +3323,52 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     billow_alpha_map = np.clip(tail_fill_w, 0.0, 1.0).astype(np.float32)
     rng_bil = np.random.default_rng((int(seed) + 31048 + hold_step * 373) & 0xFFFFFFFF)
 
-    # Sculptural flat-brush gouache cloud puffs (Round 42: lower tail terminates cleanly near thumb edge
-    # as soft receding atmospheric wisps with zero white triangular spike below thumb/wrist gap!)
+    # Round 42 + 43: Airy, windswept, broken multi-puff diagonal gouache cloud stream tapering gracefully
+    # toward the upper-left corner (matching REF 1797447375823.jpg) with subtle soft sky breaks/feathered wisps
+    # along the upper-left tail, while keeping the lower tail cleanly dissolved above the thumb/wrist gap!
     lobe_specs = []
-    for bi in range(34):
-        u_b = 0.18 + 0.86 * (float(bi) / 33.0)
+    for bi in range(36):
+        u_b = 0.20 + 0.88 * (float(bi) / 35.0)
         side_b = -1.0 if (bi % 2 == 0) else 1.0
-        fan_expand = 0.64 + 1.48 * (u_b ** 0.88)
-        if u_b < 0.30:
+        # Graceful taper: airy wisps at lower tail (u<0.32), fuller sculpted mid-body (u~0.35..0.64),
+        # then windswept tapering multi-puff stream toward upper-left corner (u>0.66) with soft sky breaks!
+        ul_taper = float(np.clip((1.12 - u_b) / 0.44, 0.28, 1.0)) if u_b > 0.68 else 1.0
+        # Periodic subtle sky-break gap modulation along upper-left tail for airy broken multi-puff rhythm
+        if u_b > 0.72 and (bi % 4 == 1):
+            # Advance RNG deterministically then skip to create soft airy sky break between upper puffs
+            _ = float(rng_bil.uniform(0.0, 1.0))
+            _ = float(rng_bil.uniform(20.0, 40.0))
+            _ = float(rng_bil.uniform(14.0, 26.0))
+            _ = float(rng_bil.uniform(0.40, 0.70))
+            continue
+        fan_expand = (0.58 + 0.72 * math.sin(math.pi * min(u_b, 1.0))) * ul_taper
+        if u_b < 0.32:
             # Round 42: Soft receding atmospheric wisp lobes terminating cleanly near thumb edge
-            t_tail = float(np.clip((u_b - 0.17) / 0.13, 0.0, 1.0))
-            lat_frac = side_b * (0.04 + 0.16 * t_tail * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
-            rx_l = float(rng_bil.uniform(16.0, 28.0)) * (0.55 + 0.45 * t_tail) * s
-            ry_l = float(rng_bil.uniform(11.0, 19.0)) * (0.55 + 0.45 * t_tail) * s
+            t_tail = float(np.clip((u_b - 0.19) / 0.13, 0.0, 1.0))
+            lat_frac = side_b * (0.04 + 0.15 * t_tail * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
+            rx_l = float(rng_bil.uniform(15.0, 26.0)) * (0.52 + 0.48 * t_tail) * s
+            ry_l = float(rng_bil.uniform(10.0, 17.0)) * (0.52 + 0.48 * t_tail) * s
             soft_e = 0.56 - 0.18 * t_tail
-            alp_b = float(rng_bil.uniform(0.30, 0.54)) * (0.45 + 0.55 * t_tail)
-        elif u_b < 0.38:
-            lat_frac = side_b * (0.12 + 0.26 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
-            rx_l = float(rng_bil.uniform(34.0, 50.0)) * s
-            ry_l = float(rng_bil.uniform(24.0, 34.0)) * s
+            alp_b = float(rng_bil.uniform(0.28, 0.52)) * (0.45 + 0.55 * t_tail)
+        elif u_b < 0.42:
+            lat_frac = side_b * (0.10 + 0.28 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
+            rx_l = float(rng_bil.uniform(30.0, 44.0)) * s
+            ry_l = float(rng_bil.uniform(20.0, 30.0)) * s
             soft_e = 0.30
-            alp_b = float(rng_bil.uniform(0.74, 0.90))
-        elif u_b > 0.70:
-            lat_frac = side_b * (0.26 + 0.86 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand - 0.30 * u_b
-            rx_l = float(rng_bil.uniform(44.0, 76.0)) * s
-            ry_l = float(rng_bil.uniform(30.0, 52.0)) * s
-            soft_e = 0.24
-            alp_b = float(rng_bil.uniform(0.74, 0.92))
+            alp_b = float(rng_bil.uniform(0.72, 0.88))
+        elif u_b > 0.68:
+            # Round 43: Windswept tapering upper-left multi-puff tail & feathered wisps drifting toward upper-left corner
+            lat_frac = side_b * (0.18 + 0.62 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand - 0.56 * (u_b - 0.58)
+            rx_l = float(rng_bil.uniform(28.0, 48.0)) * ul_taper * s
+            ry_l = float(rng_bil.uniform(16.0, 28.0)) * ul_taper * s
+            soft_e = 0.28 + 0.22 * (1.0 - ul_taper)
+            alp_b = float(rng_bil.uniform(0.54, 0.82)) * (0.58 + 0.42 * ul_taper)
         else:
-            lat_frac = side_b * (0.30 + 0.64 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand - 0.15 * u_b
-            rx_l = float(rng_bil.uniform(38.0, 64.0)) * s
-            ry_l = float(rng_bil.uniform(25.0, 42.0)) * s
-            soft_e = 0.22
-            alp_b = float(rng_bil.uniform(0.74, 0.92))
+            lat_frac = side_b * (0.22 + 0.52 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand - 0.18 * u_b
+            rx_l = float(rng_bil.uniform(32.0, 52.0)) * s
+            ry_l = float(rng_bil.uniform(21.0, 34.0)) * s
+            soft_e = 0.24
+            alp_b = float(rng_bil.uniform(0.72, 0.90))
         s_along_b = float(s_min) + u_b * float(L_span)
         bx_p = float(cx_p) + s_along_b * float(ex) + lat_frac * float(W_half) * float(nx)
         by_p = float(cy_p) + s_along_b * float(ey) + lat_frac * float(W_half) * float(ny)
@@ -3340,21 +3376,22 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             continue
         lobe_specs.append((bx_p, by_p, rx_l, ry_l, side_b, u_b, soft_e, alp_b))
 
-    # Center-spine core puffs bridging the lower-to-mid tail seam (zero dark-blue eye/hole!)
-    # terminating cleanly near thumb edge as soft receding wisps (zero spike below thumb/wrist gap!)
+    # Windswept multi-puff spine & feathered upper-left trailing wisps (graceful taper into upper-left corner,
+    # zero blunt bean/club mass, and clean lower termination above thumb/wrist gap!)
     for du_t, dl_t, rxt, ryt, soft_t, alp_t in (
-        (0.21,  0.02, 22.0, 15.0, 0.54, 0.42),
-        (0.26,  0.02, 36.0, 24.0, 0.36, 0.78),
-        (0.32,  0.00, 46.0, 32.0, 0.26, 0.90),
-        (0.38, -0.06, 50.0, 34.0, 0.24, 0.90),
-        (0.32, -0.44, 42.0, 28.0, 0.30, 0.80),
-        (0.40, -0.66, 52.0, 34.0, 0.26, 0.82),
-        (0.52, -0.76, 54.0, 36.0, 0.26, 0.78),
-        (0.96, -0.84, 72.0, 46.0, 0.26, 0.84),
-        (0.84, -1.20, 64.0, 40.0, 0.28, 0.74),
-        (1.02, -0.14, 68.0, 48.0, 0.24, 0.86),
-        (0.74,  0.90, 58.0, 36.0, 0.26, 0.78),
-        (0.56, -0.88, 54.0, 32.0, 0.26, 0.72),
+        (0.22,  0.02, 20.0, 13.0, 0.54, 0.40),
+        (0.28,  0.00, 32.0, 21.0, 0.36, 0.76),
+        (0.35, -0.04, 42.0, 28.0, 0.26, 0.88),
+        (0.44, -0.10, 44.0, 29.0, 0.24, 0.88),
+        (0.54, -0.22, 40.0, 26.0, 0.26, 0.84),
+        (0.64, -0.34, 36.0, 22.0, 0.28, 0.80),
+        (0.76, -0.56, 32.0, 18.0, 0.32, 0.74),
+        (0.88, -0.82, 28.0, 15.0, 0.38, 0.66),
+        (0.98, -1.10, 24.0, 12.0, 0.44, 0.54),
+        (1.06, -1.36, 20.0, 10.0, 0.50, 0.42),
+        # Feathered wind-swept companion wisp detached slightly to upper-left
+        (0.84, -1.32, 26.0, 13.0, 0.42, 0.56),
+        (0.66,  0.34, 34.0, 21.0, 0.30, 0.70),
     ):
         s_along_t = float(s_min) + du_t * float(L_span)
         bx_t = float(cx_p) + s_along_t * float(ex) + dl_t * float(W_half) * float(nx)

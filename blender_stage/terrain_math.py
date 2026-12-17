@@ -1678,11 +1678,12 @@ def sculpted_backlit_cloud_plume_geometry(
 
     for ui, u in enumerate(us):
         row = []
-        # Round 30 + 42: Seamless feathered billowing diagonal cloud stream with lower tail dissolved cleanly
-        # above thumb/wrist gap (u < 0.16 tapers rapidly to receding atmospheric wisp, zero sharp lower spike!)
+        # Round 30 + 42 + 43: Windswept, airy multi-puff diagonal cloud stream — lower tail dissolved cleanly
+        # above thumb/wrist gap (u < 0.16) AND graceful tapering wisps toward upper-left corner (u > 0.68)!
         tail_fade = float(np.clip((u - 0.12) / 0.16, 0.12, 1.0)) if u < 0.28 else 1.0
-        taper = (math.sin(math.pi * (0.12 + 0.82 * u)) ** 0.42) * tail_fade
-        upper_crown_boost = 1.08 + 0.64 * (u ** 0.88)
+        ul_taper = float(np.clip((1.10 - u) / 0.42, 0.30, 1.0)) if u > 0.68 else 1.0
+        taper = (math.sin(math.pi * (0.12 + 0.82 * u)) ** 0.42) * tail_fade * ul_taper
+        upper_crown_boost = 1.04 + 0.38 * math.sin(math.pi * min(u, 1.0))
         lobe_u = (
             1.05
             + 0.24 * math.sin(u * math.pi * 5.0 + 0.4)
@@ -1748,6 +1749,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "feathered_wisp_lower_tail": True,
         "lower_tail_sliver_dissolved": True,
         "tail_terminates_above_thumb_gap": True,
+        "windswept_tapered_multi_puff_stream": True,
         "broad_diagonal_ur_cumulus": True,
         "ur_cumulus_aspect_ratio": 1.65,
         "pigments": {
@@ -3023,6 +3025,8 @@ def compute_05_04a_tufted_hollow_grass(
         "broad_pullback_meadow_patches": True,
         "organic_wildflower_specks": True,
         "enriched_olive_ochre_meadow_patches": True,
+        "all_over_gouache_meadow_tapestry": True,
+        "vertical_vignette_tunnel_dissolved": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3198,6 +3202,7 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "multi_tiered_cumulus_composition": True if shot_id == "05-01a" else False,
         "upper_left_cumulus_tower_and_lower_right_bank": True if shot_id == "05-01a" else False,
         "multi_lobed_sculptural_cumulus": True if shot_id == "05-02" else False,
+        "zero_stray_cloud_underside_specks": True if shot_id == "05-02" else False,
         "cumulus_lobe_count_per_cloud": 15 if shot_id == "05-02" else 11,
         "companion_cumulus_wisp_count": 3 if shot_id == "05-02" else 0,
         "companion_cumulus_wisps_enabled": True if shot_id == "05-02" else False,

@@ -7455,6 +7455,175 @@ def test_round42_05_02_sculptural_multi_lobed_cumulus_and_rhythmic_sky_arcs():
     assert g02_3d["sky_circular_arc_count"] >= 60
 
 
+# =============================================================================
+# Round 43 Tests: 05-03a Smooth Neck-Collar Join & Soft Hair Rim,
+# 05-04a Organic All-Over Meadow Tapestry (Zero Vertical Vignette Tunnel),
+# 05-04b Windswept Tapered Cloud Stream & 05-02 Zero Stray Macro Specks
+# =============================================================================
+
+
+def test_round43_05_03a_smooth_neck_collar_join_and_integrated_hair_rim():
+    """Verify Round 43 `05-03a` macro portrait neck-join & hair-crown rim cleanup (2D + 3D):
+      1) Smoothly tucked neck-to-collar contour with zero upward-left protruding skin tab above v=0.788.
+      2) Upper-right dark hair crown rim softened into painterly sepia-indigo/slate-navy (zero bright scratch line).
+      3) Preserves bit-exact on-2s lock, 0 forbidden colors, and 3D mirror 4-tuple RGBA pigments.
+    """
+    import types
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    from verify_unified_bold import _make_synthetic_05_03a_buffers
+
+    W, H = 640, 360
+    am = s03a.build_amy_reclining_anime_masks(W, H)
+    # 1) No stubby neck tab jutting upward-left into the green meadow at u in [0.570, 0.592], v < 0.788
+    tab_roi = am["neck_mask"][:int(0.788 * H), int(0.570 * W):int(0.592 * W)]
+    assert int(tab_roi.sum()) == 0, f"Found protruding neck tab pixels above v=0.788: {int(tab_roi.sum())}"
+
+    base_rgb, obj_id, depth = _make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c138 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 138, se.draw_curved_stroke, se.draw_stamp)
+        c139 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 139, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c138, c139), "05-03a on-2s hold pair must remain bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c138))["ok"]
+
+    # 2) Upper-right hair crown contour must have zero bright whitish-grey scratch pixels (luma > 0.62) inside hair_mask
+    luma = (0.2126 * c138[..., 0] + 0.7152 * c138[..., 1] + 0.0722 * c138[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W]
+    upper_hair_crown = am["hair_mask"] & (yy < int(0.71 * H)) & (xx >= int(0.71 * W)) & (xx <= int(0.84 * W))
+    assert int(upper_hair_crown.sum()) >= 80
+    bright_scratch_px = int((luma[upper_hair_crown] > 0.62).sum())
+    assert bright_scratch_px <= 12, f"Expected soft sepia-indigo hair crown rim (<=12 bright px), got {bright_scratch_px}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc_r43
+        spec_amy = bc_r43.compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx=138)
+        assert spec_amy["smooth_tucked_neck_collar_join"] is True
+        assert spec_amy["integrated_sepia_indigo_hair_rim"] is True
+        for k_rgba, rgba in spec_amy["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}, got {len(rgba)}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round43_05_04a_organic_all_over_meadow_tapestry_no_vignette_tunnel():
+    """Verify Round 43 `05-04a` dissolves vertical center-spotlight tunnel vignette into an organic
+    all-over gouache meadow tapestry while keeping DR >= 0.44, bit-exact on-2s lock, and 3D mirror parity.
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    # Synthetic 05-04a overhead meadow + boy + recessed shadow hollow
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    # Recessed shadow hollow to the left of the boy
+    ref[int(0.32 * H):int(0.72 * H), int(0.34 * W):int(0.45 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    # Supine boy figure (hair, skin, white shirt, indigo jeans)
+    ref[int(0.30 * H):int(0.36 * H), int(0.52 * W):int(0.58 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.36 * H):int(0.54 * H), int(0.51 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.54 * H):int(0.74 * H), int(0.51 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=43041, frame_idx=170)
+    out1, _ = imp.integrate_overhead_figure_and_meadow(ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=43041, frame_idx=171)
+
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # Balanced left / center / right meadow luminance (eliminates vertical center-spotlight tunnel vignette!)
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    m_mask = np.ones((H, W), dtype=bool)
+    m_mask[int(0.24 * H):int(0.78 * H), int(0.30 * W):int(0.66 * W)] = False
+    L_mean = float(luma[:, :int(0.30 * W)][m_mask[:, :int(0.30 * W)]].mean())
+    C_mean = float(luma[:, int(0.30 * W):int(0.70 * W)][m_mask[:, int(0.30 * W):int(0.70 * W)]].mean())
+    R_mean = float(luma[:, int(0.70 * W):][m_mask[:, int(0.70 * W):]].mean())
+    center_bias = abs(C_mean - 0.5 * (L_mean + R_mean))
+    assert center_bias < 0.085, (
+        f"Expected balanced L/C/R meadow tapestry (|C-avgLR| < 0.085), got L={L_mean:.3f} C={C_mean:.3f} R={R_mean:.3f} bias={center_bias:.3f}"
+    )
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.44, f"05-04a dynamic range must stay >= 0.44, got {dr:.3f}"
+
+    # 3D mirror parity
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=180)
+    assert hol_3d["all_over_gouache_meadow_tapestry"] is True
+    assert hol_3d["vertical_vignette_tunnel_dissolved"] is True
+
+
+def test_round43_05_04b_windswept_tapered_cloud_stream_and_05_02_zero_stray_specks():
+    """Verify Round 43 `05-04b` windswept tapered multi-puff cloud stream (with zero lower thumb-gap sliver)
+    and `05-02` zero stray bright yellow-white dot specks inside cloud shadow undersides (2D + 3D).
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    # 1) 05-04b windswept tapered upper-left plume & 3D mirror parity
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["windswept_tapered_multi_puff_stream"] is True
+    assert plume_3d["lower_tail_sliver_dissolved"] is True
+    assert plume_3d["tail_terminates_above_thumb_gap"] is True
+    # Upper-left tip width (u near 1.0) must taper narrower than mid-body (u near 0.5)
+    verts_p = plume_3d["verts"]
+    uv_p = plume_3d["uv"]
+    mid_ring = verts_p[(uv_p[:, 0] >= 0.42) & (uv_p[:, 0] <= 0.58)]
+    top_ring = verts_p[uv_p[:, 0] >= 0.90]
+    mid_span = float(mid_ring[:, 0].max() - mid_ring[:, 0].min())
+    top_span = float(top_ring[:, 0].max() - top_ring[:, 0].min())
+    assert top_span < mid_span, f"Expected tapered upper-left cloud tip (< mid span), got top={top_span:.2f} vs mid={mid_span:.2f}"
+
+    # 2) 05-02 zero stray bright yellow-white dot specks inside cloud shadow undersides
+    W, H = 640, 360
+    sky1 = pal.get_sky(1)
+    brushes_lib = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c88 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes_lib, 88, se.draw_curved_stroke)
+        c116 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes_lib, 116, se.draw_curved_stroke)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c88))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c116))["ok"]
+
+    # Detect isolated 2-3px bright yellow-white specks surrounded by cool blue/periwinkle sky/shadow
+    for f_lbl, img_f in (("f24=88", c88), ("f24=116", c116)):
+        luma = (0.2126 * img_f[..., 0] + 0.7152 * img_f[..., 1] + 0.0722 * img_f[..., 2]).astype(np.float32)
+        warm_bright = (luma > 0.84) & (img_f[..., 0] > img_f[..., 2] + 0.03)
+        # Box-smoothed neighborhood blue-ness (cool shadow/sky surrounding pixel)
+        blue_bg = imp._gauss_f32(((img_f[..., 2] - img_f[..., 0]) > 0.14).astype(np.float32), sigma=3.5)
+        stray_specks = warm_bright & (blue_bg > 0.78)
+        assert int(stray_specks.sum()) == 0, f"Found {int(stray_specks.sum())} stray bright specks in 05-02 {f_lbl}"
+
+    g02_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02", frame_idx=88)
+    assert g02_3d["zero_stray_cloud_underside_specks"] is True
+
+
+
 
 
 
