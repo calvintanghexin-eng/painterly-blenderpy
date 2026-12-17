@@ -2704,41 +2704,40 @@ def sculpt_05_03a_sunlit_face_planes(
                 if override_mask_out is not None:
                     override_mask_out[:] = np.maximum(override_mask_out, hair_soft * strength)
 
-            # Round 23: Real-footage `05-03a` cantilever botanical grass parity (Seq 4)
-            # Paints organic, gracefully arching & drooping tapered botanical ribbon blades across
-            # the lower foreground & mid-meadow (strictly outside Amy's sunlit face/cheek and below
-            # sky horizon), driven on-2s (`frame_idx // 2`) by `terrain_math.eval_05_03a_cantilever_blade_pose`!
+            # Round 23 + Round 24: Real-footage `05-03a` broad flat-brush cantilever reed parity (Seq 4)
+            # Paints broad flat-brush arching & drooping botanical reeds + 3 iconic far-left drooping hero reeds
+            # (strictly outside Amy's sunlit face/cheek and respecting Seq 4 real-footage mask!).
             import scene_05_03a_meadow as _s03a_m
             import terrain_math as _tm_3a
             step_12 = int(frame_idx) // 2
             t_w3a = float((step_12 % 12) * 2) / 24.0
             face_guard = (_gauss_f32(face_mask.astype(np.float32), sigma=max(2.5, 4.0 * s)) > 0.12)
             rng_g3a = np.random.default_rng(2305034)
-            for bi_g in range(38):
-                u_g = -0.02 + (float(bi_g) + float(rng_g3a.uniform(0.10, 0.90))) * (1.04 / 38.0)
+            for bi_g in range(34):
+                u_g = -0.02 + (float(bi_g) + float(rng_g3a.uniform(0.10, 0.90))) * (1.04 / 34.0)
                 if 0.56 <= u_g <= 0.74:
-                    # Keep shorter blades sweeping away from Amy's face/cheek
-                    len_g = float(rng_g3a.uniform(36.0, 68.0)) * s
+                    len_g = float(rng_g3a.uniform(34.0, 64.0)) * s
                     lean_g = float(rng_g3a.uniform(-38.0, -16.0)) if u_g < 0.65 else float(rng_g3a.uniform(18.0, 40.0))
                     droop_g = float(rng_g3a.uniform(-48.0, -24.0)) if u_g < 0.65 else float(rng_g3a.uniform(24.0, 50.0))
+                    wid_g = float(rng_g3a.uniform(6.4, 11.2)) * s
                 else:
                     len_g = float(rng_g3a.uniform(76.0, 178.0)) * s
                     counter_g = (float(rng_g3a.random()) < 0.34)
                     lean_g = float(rng_g3a.uniform(-32.0, -8.0)) if counter_g else float(rng_g3a.uniform(12.0, 42.0))
                     droop_g = float(rng_g3a.uniform(-64.0, -28.0)) if counter_g else float(rng_g3a.uniform(30.0, 68.0))
+                    wid_g = float(rng_g3a.uniform(8.2, 15.6)) * s
                 xr_g = u_g * float(W)
                 yr_g = float(H) + float(rng_g3a.uniform(2.0, 18.0)) * s
-                wid_g = float(rng_g3a.uniform(4.8, 11.2)) * s
                 d_g = float(rng_g3a.uniform(0.70, 1.00))
-                tone_g = float(rng_g3a.uniform(0.32, 0.92))
+                tone_g = float(rng_g3a.uniform(0.36, 0.94))
                 pose_g = _tm_3a.eval_05_03a_cantilever_blade_pose(
                     x_root=xr_g, y_root=yr_g, depth=d_g, length=len_g,
                     base_angle_rad=-0.5 * math.pi + math.radians(lean_g),
                     rest_droop_rad=math.radians(droop_g),
-                    t_sec=t_w3a, n_segments=7,
+                    t_sec=t_w3a, n_segments=8,
                     stiffness=float(rng_g3a.uniform(0.76, 1.12)),
                     gust_settle=0.0, width_base=wid_g, blade_seed=float(bi_g) * 1.37,
-                    x_span=float(W), wind_amp=0.36,
+                    x_span=float(W), wind_amp=0.36, flat_brush_fullness=0.84,
                 )
                 c_md_g = _s03a_m._C_SAGE_LO * (1.0 - tone_g) + _s03a_m._C_SAGE_HI * tone_g
                 c_sn_g = _s03a_m._C_SUN_LO * (1.0 - 0.55 * tone_g) + _s03a_m._C_SUN_HI * (0.55 * tone_g)
@@ -2746,10 +2745,31 @@ def sculpt_05_03a_sunlit_face_planes(
                     out, pose_g,
                     c_root=_s03a_m._C_MOSS_DEEP, c_under=_s03a_m._C_MOSS_MID,
                     c_mid=c_md_g, c_sun=c_sn_g, c_edge=_s03a_m._C_SUN_EDGE,
-                    alpha=0.86 * float(strength), blade_seed=float(bi_g) * 1.37,
-                    sun_boost=float(np.clip(0.38 + 0.48 * tone_g, 0.20, 0.90)),
-                    edge_strength=0.40 * tone_g,
+                    alpha=0.88 * float(strength), blade_seed=float(bi_g) * 1.37,
+                    sun_boost=float(np.clip(0.46 + 0.46 * tone_g, 0.24, 0.94)),
+                    edge_strength=0.48 * tone_g,
                     face_excl_mask=face_guard,
+                )
+            # 3 graceful far-left drooping hero reeds for Seq 4 real-footage parity
+            for hli, (u_hl, len_hl, wid_hl, lean_hl, droop_hl) in enumerate([
+                (0.025, 365.0, 17.5,  8.0, 90.0),
+                (0.068, 395.0, 19.0, 12.0, 84.0),
+                (0.112, 325.0, 15.5, 16.0, 76.0),
+            ]):
+                pose_hl = _tm_3a.eval_05_03a_cantilever_blade_pose(
+                    x_root=u_hl * float(W), y_root=float(H) + 14.0 * s, depth=0.96, length=len_hl * s,
+                    base_angle_rad=-0.5 * math.pi + math.radians(lean_hl),
+                    rest_droop_rad=math.radians(droop_hl),
+                    t_sec=t_w3a, n_segments=9, stiffness=0.76,
+                    gust_settle=0.0, width_base=wid_hl * s, blade_seed=50.0 + float(hli) * 3.1,
+                    x_span=float(W), wind_amp=0.36, flat_brush_fullness=0.90,
+                )
+                _s03a_m._draw_cantilever_ribbon_blade(
+                    out, pose_hl,
+                    c_root=_s03a_m._C_MOSS_DEEP, c_under=_s03a_m._C_MOSS_MID,
+                    c_mid=_s03a_m._C_SAGE_HI, c_sun=_s03a_m._C_SUN_HI, c_edge=_s03a_m._C_SUN_EDGE,
+                    alpha=0.90 * float(strength), blade_seed=50.0 + float(hli) * 3.1,
+                    sun_boost=0.82, edge_strength=0.56, face_excl_mask=face_guard,
                 )
 
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out

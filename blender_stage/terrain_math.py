@@ -3073,6 +3073,7 @@ def eval_05_03a_cantilever_blade_pose(
     blade_seed: float = 0.0,
     x_span: float = 1.0,
     wind_amp: float = 0.34,
+    flat_brush_fullness: float = 0.0,
 ) -> dict:
     """Round 23: Physically grounded root-anchored cantilever-beam grass sway solver for Shot `05-03a`.
 
@@ -3113,10 +3114,15 @@ def eval_05_03a_cantilever_blade_pose(
     delta_thetas = np.empty(n_seg, dtype=np.float32)
     s_vals = np.linspace(0.0, 1.0, n_seg + 1, dtype=np.float32)
 
-    # Smooth botanical ribbon width profile: slightly sheathed at soil root, full at lower-mid, fine pointed tip
+    # Smooth botanical ribbon width profile: slightly sheathed at soil root, full at lower-mid, fine pointed tip.
+    # Round 24: `flat_brush_fullness > 0` keeps loaded flat-brush reed ribbons broad through mid-span (s <= 0.68)
+    # before tapering smoothly to a crisp pointed tip so foreground reeds never read as thin 2-4px wires!
     hw_base = max(0.5, 0.5 * float(width_base))
-    taper_root = 0.82 + 0.18 * np.clip(s_vals / 0.18, 0.0, 1.0)
-    taper_tip = np.power(np.clip(1.0 - s_vals, 0.0, 1.0), 0.88)
+    taper_root = 0.84 + 0.16 * np.clip(s_vals / 0.16, 0.0, 1.0)
+    full_k = float(np.clip(flat_brush_fullness, 0.0, 1.0))
+    taper_std = np.power(np.clip(1.0 - s_vals, 0.0, 1.0), 0.88)
+    taper_flat = np.power(np.clip(1.0 - np.power(s_vals, 1.85), 0.0, 1.0), 0.72)
+    taper_tip = (1.0 - full_k) * taper_std + full_k * taper_flat
     half_widths = (hw_base * taper_root * taper_tip).astype(np.float32)
 
     cx = xr
@@ -3210,19 +3216,31 @@ def compute_05_03a_botanical_grass_mesh(
     root_zs = []
     terrain_zs = []
     tier_counts = {"horizon": 0, "mid": 0, "foreground": 0}
+    fg_widths = []
+    hero_reed_count = 0
     v_off = 0
+
+    # Round 24: Reserve 4 far-left iconic drooping hero reeds + 2 far-right framing reeds inside foreground tier
+    fg_indices = [i for i in range(total_blades) if (i % 6) in (4, 5)]
+    n_hero_left = min(4, max(2, len(fg_indices) // 3))
+    n_hero_right = min(2, max(1, (len(fg_indices) - n_hero_left) // 4))
+    hero_left_set = set(fg_indices[:n_hero_left])
+    hero_right_set = set(fg_indices[n_hero_left:n_hero_left + n_hero_right])
 
     for bi in range(total_blades):
         u = (float(bi) + float(rng.uniform(0.10, 0.90))) / float(total_blades)
         # Distribute continuously across 3 depth tiers spanning the full frame width
         tier_roll = bi % 6
+        is_hero_left = bi in hero_left_set
+        is_hero_right = bi in hero_right_set
+        flat_full = 0.0
         if tier_roll == 0:
             tier = "horizon"
             depth = float(rng.uniform(0.04, 0.22))
             bx = cx + (u - 0.5) * 4.8
             by = cy + float(rng.uniform(2.2, 4.2))
             blade_h = float(rng.uniform(0.34, 0.62))
-            blade_w = float(rng.uniform(0.022, 0.044))
+            blade_w = float(rng.uniform(0.024, 0.048))
             stiff = float(rng.uniform(0.95, 1.30))
         elif tier_roll in (1, 2, 3):
             tier = "mid"
@@ -3230,16 +3248,45 @@ def compute_05_03a_botanical_grass_mesh(
             bx = cx + (u - 0.5) * 3.6
             by = cy + float(rng.uniform(-0.35, 2.0))
             blade_h = float(rng.uniform(0.45, 0.85))
-            blade_w = float(rng.uniform(0.028, 0.058))
+            blade_w = float(rng.uniform(0.032, 0.068))
             stiff = float(rng.uniform(0.82, 1.22))
+            flat_full = 0.35
+        elif is_hero_left:
+            # Iconic graceful far-left arching/drooping foreground hero reed (fountain arc!)
+            tier = "foreground"
+            hero_reed_count += 1
+            depth = float(rng.uniform(0.86, 1.00))
+            u_hl = float(rng.uniform(0.02, 0.16))
+            bx = cx + (u_hl - 0.5) * 2.9
+            by = cy - 1.35 + float(rng.uniform(-0.32, 0.18))
+            blade_h = float(rng.uniform(1.05, 1.48))
+            blade_w = float(rng.uniform(0.092, 0.145))
+            stiff = float(rng.uniform(0.68, 0.96))
+            flat_full = 0.90
+            fg_widths.append(blade_w)
+        elif is_hero_right:
+            # Softer far-right framing reed arching organically
+            tier = "foreground"
+            hero_reed_count += 1
+            depth = float(rng.uniform(0.82, 0.98))
+            u_hr = float(rng.uniform(0.85, 0.98))
+            bx = cx + (u_hr - 0.5) * 2.9
+            by = cy - 1.25 + float(rng.uniform(-0.30, 0.22))
+            blade_h = float(rng.uniform(0.88, 1.24))
+            blade_w = float(rng.uniform(0.078, 0.122))
+            stiff = float(rng.uniform(0.72, 1.02))
+            flat_full = 0.85
+            fg_widths.append(blade_w)
         else:
             tier = "foreground"
             depth = float(rng.uniform(0.75, 1.00))
             bx = cx + (u - 0.5) * 2.9
             by = cy - 1.10 + float(rng.uniform(-0.55, 0.45))
             blade_h = float(rng.uniform(0.58, 1.12))
-            blade_w = float(rng.uniform(0.042, 0.088))
+            blade_w = float(rng.uniform(0.068, 0.128))
             stiff = float(rng.uniform(0.74, 1.12))
+            flat_full = 0.82
+            fg_widths.append(blade_w)
         tier_counts[tier] += 1
 
         gz = float(terrain_height(bx, by))
@@ -3247,11 +3294,20 @@ def compute_05_03a_botanical_grass_mesh(
         root_zs.append(bz)
         terrain_zs.append(gz)
 
-        # Organic lean & gravity droop (mostly leaning with breeze + ~28% counter-leaning cross-blades)
-        counter = (float(rng.random()) < 0.28)
-        base_lean = math.radians(float(rng.uniform(-24.0, -6.0)) if counter else float(rng.uniform(8.0, 32.0)))
-        rest_droop = math.radians(float(rng.uniform(-42.0, -18.0)) if counter else float(rng.uniform(24.0, 56.0)))
-        yaw = float(rng.uniform(-0.42, 0.42)) + (0.18 if not counter else -0.22)
+        # Organic lean & gravity droop (hero left reeds arch up and droop naturally rightward under gravity!)
+        if is_hero_left:
+            base_lean = math.radians(float(rng.uniform(6.0, 18.0)))
+            rest_droop = math.radians(float(rng.uniform(68.0, 102.0)))
+            yaw = float(rng.uniform(-0.22, 0.26)) + 0.16
+        elif is_hero_right:
+            base_lean = math.radians(float(rng.uniform(-18.0, -6.0)))
+            rest_droop = math.radians(float(rng.uniform(-86.0, -54.0)))
+            yaw = float(rng.uniform(-0.24, 0.22)) - 0.16
+        else:
+            counter = (float(rng.random()) < 0.28)
+            base_lean = math.radians(float(rng.uniform(-24.0, -6.0)) if counter else float(rng.uniform(8.0, 32.0)))
+            rest_droop = math.radians(float(rng.uniform(-42.0, -18.0)) if counter else float(rng.uniform(24.0, 56.0)))
+            yaw = float(rng.uniform(-0.42, 0.42)) + (0.18 if not counter else -0.22)
         cyaw, syaw = math.cos(yaw), math.sin(yaw)
 
         pose = eval_05_03a_cantilever_blade_pose(
@@ -3269,6 +3325,7 @@ def compute_05_03a_botanical_grass_mesh(
             blade_seed=float(bi) * 0.73,
             x_span=1.0,
             wind_amp=0.36,
+            flat_brush_fullness=flat_full,
         )
         pts2d = pose["points"]
         hws = pose["half_widths"]
@@ -3316,10 +3373,13 @@ def compute_05_03a_botanical_grass_mesh(
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
         "num_blades": len(root_zs),
         "tier_counts": tier_counts,
+        "hero_reed_count": int(hero_reed_count),
+        "fg_mean_width": float(np.mean(fg_widths)) if fg_widths else 0.0,
         "pigments": {
-            "sunlit_yellow_olive": np.array([0.847, 0.812, 0.408], dtype=np.float32),   # #D8CF68
-            "sage_midtone": np.array([0.557, 0.620, 0.275], dtype=np.float32),          # #8E9E46
-            "deep_moss_underside": np.array([0.212, 0.306, 0.141], dtype=np.float32),   # #364E24
+            "sunlit_yellow_olive": np.array([0.839, 0.800, 0.392], dtype=np.float32),   # #D6CC64
+            "sunlit_gold_hi": np.array([0.902, 0.871, 0.518], dtype=np.float32),        # #E6DE84
+            "sage_midtone": np.array([0.604, 0.659, 0.282], dtype=np.float32),          # #9AA848
+            "deep_moss_underside": np.array([0.196, 0.290, 0.133], dtype=np.float32),   # #324A22
             "pale_sunlit_edge": np.array([0.922, 0.898, 0.588], dtype=np.float32),      # #EBE596
             "wildflower_white": np.array([0.948, 0.940, 0.892], dtype=np.float32),
         },

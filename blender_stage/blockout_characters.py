@@ -1201,3 +1201,143 @@ def set_blockout_visibility_for_info(info: dict, mode: str = "frames"):
         if obj is not None:
             obj.hide_render = not show
             obj.hide_viewport = not show
+
+
+def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
+    """Round 24: Sculpted 3D reclining anime silhouette mesh for Amy in Shot `05-03a`.
+
+    Replaces a uniform geometric capsule/pill + sphere head with an anatomically graceful reclining
+    anime figure anchored cleanly on `terrain_math.terrain_height`:
+      - Draped cream-white linen dress with gentle shoulder/chest rise, soft waist taper,
+        relaxed skirt drape nestled in the grass, and subtle upper-arm/sleeve contour.
+      - Slender sunlit neck connecting shoulder to tilted-back anime head (natural chin & jawline).
+      - Flowing dark-indigo hair curving around the crown and spilling softly into the meadow
+        with gentle on-2s (`12fps`) breeze sway.
+    """
+    cx, cy = float(center[0]), float(center[1])
+    gz = float(tm.terrain_height(cx, cy))
+    hold_step = max(0, int(frame_idx) - 132) // 2
+    t_sec = float(hold_step * 2) / 24.0
+
+    # Longitudinal profile along body axis y_local in [-0.72, +0.72] (skirt hem -> waist -> chest -> neck -> head)
+    # Non-capsule contoured cross-section: skirt (wide) -> waist (tapered!) -> chest/shoulder -> neck (slender!) -> head
+    profile_specs = [
+        # (y_off, half_w_x, height_z, z_base_off, zone)
+        (-0.72, 0.165, 0.110, 0.010, "dress"),   # relaxed skirt hem nestled in grass
+        (-0.56, 0.215, 0.150, 0.008, "dress"),   # lower draped skirt fold
+        (-0.38, 0.205, 0.168, 0.008, "dress"),   # hip drape crest
+        (-0.22, 0.142, 0.145, 0.010, "dress"),   # soft waist taper (distinctly narrower than hip & chest!)
+        (-0.06, 0.178, 0.188, 0.010, "dress"),   # gentle chest/ribcage rise
+        (+0.10, 0.192, 0.172, 0.012, "dress"),   # relaxed shoulder & sleeve contour
+        (+0.20, 0.125, 0.120, 0.018, "dress"),   # open scoop neckline / collarbone
+        (+0.27, 0.056, 0.088, 0.032, "neck"),    # slender sunlit neck (narrower than shoulder & head!)
+        (+0.34, 0.058, 0.096, 0.036, "neck"),    # upper neck / throat under jaw
+        (+0.42, 0.086, 0.155, 0.030, "head"),    # chin & soft jawline tilted slightly back
+        (+0.52, 0.098, 0.185, 0.022, "head"),    # sunlit cream-peach cheek & brow
+        (+0.62, 0.094, 0.172, 0.018, "hair"),    # crown of flowing dark-indigo hair
+        (+0.72, 0.068, 0.115, 0.010, "hair"),    # back of head nestling into grass
+    ]
+
+    n_ring = 12
+    verts = []
+    faces = []
+    zones = []
+    for ri, (y_off, hw_x, h_z, zb_off, zone) in enumerate(profile_specs):
+        by = cy + y_off
+        g_loc = float(tm.terrain_height(cx, by))
+        for k in range(n_ring):
+            ang = 2.0 * math.pi * float(k) / float(n_ring)
+            ca, sa = math.cos(ang), math.sin(ang)
+            # Subtle organic linen drape undulation on dress rings (zero uniform pill symmetry)
+            fold_mod = 1.0 + (0.07 * math.sin(ang * 3.0 + ri * 0.9) if zone == "dress" else 0.0)
+            vx = cx + ca * hw_x * fold_mod
+            vz = g_loc + zb_off + max(0.0, 0.5 * (sa + 1.0)) * h_z * fold_mod
+            verts.append((vx, by, vz))
+        zones.append(zone)
+
+    for ri in range(len(profile_specs) - 1):
+        r0 = ri * n_ring
+        r1 = (ri + 1) * n_ring
+        for k in range(n_ring):
+            kn = (k + 1) % n_ring
+            faces.append((r0 + k, r0 + kn, r1 + kn, r1 + k))
+
+    # Flowing dark-indigo hair locks spilling organically into the meadow behind her head (on-2s breeze!)
+    hair_lock_count = 6
+    v_off = len(verts)
+    for li in range(hair_lock_count):
+        lat = -0.10 + 0.04 * float(li)
+        lock_len = 0.24 + 0.04 * ((li * 3) % 4)
+        breeze = 0.022 * math.sin(t_sec * 4.6 + 0.85 * li)
+        for seg in range(5):
+            u_s = float(seg) / 4.0
+            ly = cy + 0.66 + u_s * lock_len
+            lx = cx + lat * (1.0 + 0.45 * u_s) + breeze * (u_s ** 1.6)
+            lw = 0.026 * (1.0 - 0.78 * u_s)
+            lz = float(tm.terrain_height(lx, ly)) + 0.055 * (1.0 - 0.72 * u_s)
+            verts.append((lx - lw, ly, lz))
+            verts.append((lx + lw, ly, lz))
+        for seg in range(4):
+            q0 = v_off + seg * 2
+            faces.append((q0, q0 + 1, q0 + 3, q0 + 2))
+        v_off += 10
+
+    return {
+        "shot_id": "05-03a",
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "terrain_z": gz,
+        "waist_half_width": 0.142,
+        "shoulder_half_width": 0.192,
+        "hip_half_width": 0.215,
+        "neck_half_width": 0.056,
+        "head_half_width": 0.098,
+        "hair_lock_count": hair_lock_count,
+        "pigments": {
+            "dress_cream_lit": np.array([0.956, 0.942, 0.892], dtype=np.float32),      # #FAF6EC (clamped <0.96)
+            "dress_periwinkle_shd": np.array([0.722, 0.769, 0.863], dtype=np.float32), # #B8C4DC
+            "dress_periwinkle_mid": np.array([0.808, 0.847, 0.918], dtype=np.float32), # #CED8EA
+            "skin_cheek_sun": np.array([0.952, 0.835, 0.737], dtype=np.float32),       # #F5D5BC
+            "skin_neck_rose": np.array([0.875, 0.698, 0.588], dtype=np.float32),       # #DFB296
+            "hair_indigo_deep": np.array([0.102, 0.133, 0.212], dtype=np.float32),     # #1A2236
+            "hair_indigo_mid": np.array([0.157, 0.196, 0.298], dtype=np.float32),      # #28324C
+        },
+    }
+
+
+def build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx: int = 132):
+    """Round 24: Build dedicated 3D reclining anime silhouette for Amy in Shot `05-03a` with strict 4-tuple RGBA."""
+    spec = compute_05_03a_amy_reclining_mesh(center=center, frame_idx=frame_idx)
+    mesh = bpy.data.meshes.new("Amy_05_03a_RecliningAnime_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Amy_05_03a_RecliningAnime", mesh)
+    obj.pass_index = 9
+    bpy.context.collection.objects.link(obj)
+
+    mat = bpy.data.materials.new("Mat_Amy_05_03a_RecliningAnime")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = _srgb_to_lin(spec["pigments"]["dress_cream_lit"])
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+    obj.data.materials.append(mat)
+
+    return {
+        "shot_id": "05-03a",
+        "object": obj,
+        "material": mat,
+        "num_verts": int(len(spec["verts"])),
+        "num_faces": int(len(spec["faces"])),
+        "waist_half_width": spec["waist_half_width"],
+        "shoulder_half_width": spec["shoulder_half_width"],
+        "hip_half_width": spec["hip_half_width"],
+        "neck_half_width": spec["neck_half_width"],
+        "head_half_width": spec["head_half_width"],
+        "hair_lock_count": spec["hair_lock_count"],
+        "pigments": spec["pigments"],
+    }

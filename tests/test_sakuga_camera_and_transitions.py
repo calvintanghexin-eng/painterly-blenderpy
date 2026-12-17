@@ -3971,6 +3971,229 @@ def test_round23_05_03a_unobstructed_cheek_on2s_lock_and_audit_gates():
     assert aud["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
 
 
+def test_round24_broad_flat_brush_reeds_and_drooping_curvature():
+    """Verify Round 24 broad flat-brush foreground reed ribbon width, graceful drooping curvature,
+    arc-length preservation (< 2%), exact root anchor (dx(0)==0, dy(0)==0), and no vertical broom symmetry.
+    """
+    import math
+    import scene_05_03a_meadow as s03a
+
+    # 1) Broad flat-brush fullness preserves fuller mid-span width (s=0.5) while tapering to pointed tip (s=1.0)
+    pose_std = tm.eval_05_03a_cantilever_blade_pose(
+        x_root=48.0, y_root=550.0, depth=0.96, length=420.0,
+        base_angle_rad=-0.5 * math.pi + math.radians(4.0),
+        rest_droop_rad=math.radians(72.0), t_sec=0.25, n_segments=10,
+        stiffness=0.76, width_base=18.0, x_span=960.0, wind_amp=0.38,
+        flat_brush_fullness=0.0,
+    )
+    pose_flat = tm.eval_05_03a_cantilever_blade_pose(
+        x_root=48.0, y_root=550.0, depth=0.96, length=420.0,
+        base_angle_rad=-0.5 * math.pi + math.radians(4.0),
+        rest_droop_rad=math.radians(72.0), t_sec=0.25, n_segments=10,
+        stiffness=0.76, width_base=18.0, x_span=960.0, wind_amp=0.38,
+        flat_brush_fullness=0.92,
+    )
+    # Exact root anchor & <2% arc-length error
+    assert float(pose_flat["points"][0, 0] - 48.0) == 0.0
+    assert float(pose_flat["points"][0, 1] - 550.0) == 0.0
+    rel_err = abs(pose_flat["bent_length"] - pose_flat["rest_length"]) / pose_flat["rest_length"]
+    assert rel_err < 0.02, f"Arc-length error exceeded 2%: {rel_err:.5f}"
+    # Mid-span full ribbon width at working res (s=0.5) must be broad (7..16+ px) and wider than thin wire
+    mid_w_flat = 2.0 * float(pose_flat["half_widths"][5])
+    mid_w_std = 2.0 * float(pose_std["half_widths"][5])
+    assert mid_w_flat >= 10.0 and mid_w_flat > mid_w_std * 1.25, (
+        f"Expected broad flat-brush mid-span width >= 10px, got {mid_w_flat:.2f} vs std {mid_w_std:.2f}"
+    )
+    assert float(pose_flat["half_widths"][-1]) < 0.01, "Tip must taper smoothly to a crisp point"
+    # Graceful drooping rightward arc (tip x must sweep well right of root, NOT a stiff vertical stick!)
+    assert float(pose_flat["points"][-1, 0] - pose_flat["points"][0, 0]) > 120.0
+
+    # 2) Verify 2D foreground reed dataset at working res (960x540) has broad ribbons & asymmetric drooping hero reeds
+    W, H = 960, 540
+    amy_top = np.full(W, 0.72 * H, dtype=np.float32)
+    _, _, _, fg_items = s03a._build_painterly_meadow_data(W, H, amy_top)
+    fg_widths = [float(it[6]) for it in fg_items]
+    fg_droops = [abs(math.degrees(float(it[4]))) for it in fg_items]
+    assert float(np.median(fg_widths)) >= 11.5, f"Foreground reeds too thin at 540p: median={np.median(fg_widths):.2f}px"
+    assert float(np.median(fg_droops)) >= 45.0, f"Foreground reeds too stiff/vertical: median droop={np.median(fg_droops):.1f}deg"
+    # Left & right tall hero reeds must NOT be mirror-symmetric vertical brooms
+    left_tall = [it for it in fg_items if it[1] < 0.22 * W and it[5] > 0.65 * H]
+    right_tall = [it for it in fg_items if it[1] > 0.78 * W and it[5] > 0.65 * H]
+    assert len(left_tall) >= 4, f"Expected >= 4 iconic far-left hero reeds, got {len(left_tall)}"
+    assert len(right_tall) >= 2, f"Expected >= 2 softer far-right framing reeds, got {len(right_tall)}"
+    assert len(left_tall) != len(right_tall), "Left & right hero reed counts should be organic/asymmetric, not symmetric brooms"
+
+
+def test_round24_amy_reclining_anime_silhouette_and_unobstructed_cheek():
+    """Verify Round 24 Amy reclining anime silhouette has distinct non-capsule waist taper,
+    slender neck narrower than shoulder & head, flowing hair, and unobstructed sunlit cheek.
+    """
+    import brushes as br
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    from verify_unified_bold import _make_synthetic_05_03a_buffers
+
+    W, H = 480, 270
+    am = s03a.build_amy_reclining_anime_masks(W, H)
+    # 1) Non-capsule waist taper & slender neck check on column-wise vertical thickness
+    def _col_height(mask, u_val):
+        col = int(round(u_val * (W - 1)))
+        ys = np.where(mask[:, col])[0]
+        return float(ys.max() - ys.min()) if len(ys) > 0 else 0.0
+
+    h_hip = _col_height(am["dress_mask"], 0.26)
+    h_waist = _col_height(am["dress_mask"], 0.39)
+    h_chest = _col_height(am["dress_mask"], 0.49)
+    h_neck = _col_height(am["neck_mask"], 0.575)
+    h_head = _col_height(am["head_skin_mask"] | am["hair_mask"], 0.66)
+    assert h_waist > 0.0 and h_waist < h_hip and h_waist < h_chest, (
+        f"Expected non-capsule waist taper (waist < hip & chest), got hip={h_hip:.1f}, waist={h_waist:.1f}, chest={h_chest:.1f}"
+    )
+    assert h_neck > 0.0 and h_neck < 0.65 * h_head and h_neck < 0.65 * h_chest, (
+        f"Expected slender neck narrower than head & chest, got neck={h_neck:.1f}, head={h_head:.1f}, chest={h_chest:.1f}"
+    )
+    # Hair must spill organically past the head back (u > 0.78)
+    assert int(am["hair_mask"][:, int(0.78 * W):].sum()) > 20, "Expected flowing hair spilling rightward into grass"
+
+    # 2) Full 2D render check: unobstructed warm cream-peach cheek & 0 forbidden colors
+    base_rgb, obj_id, depth = _make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c138 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 138, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c138))["ok"]
+    cheek = c138[int(0.71 * H):int(0.81 * H), int(0.61 * W):int(0.68 * W)]
+    green_intrusion = int(((cheek[..., 1] > cheek[..., 0] + 0.02) & (cheek[..., 1] > cheek[..., 2] + 0.05)).sum())
+    assert green_intrusion == 0, f"Amy's sunlit cheek must stay 100% unobstructed, found {green_intrusion} green px"
+    assert float(cheek[..., 0].mean()) > float(cheek[..., 1].mean()) > float(cheek[..., 2].mean()), (
+        "Amy's sunlit cheek must read warm cream-peach (R > G > B)"
+    )
+
+
+def test_round24_3d_mock_bpy_amy_reclining_and_broad_hero_reeds():
+    """Verify Round 24 3D mirrors (`build_05_03a_amy_reclining_silhouette` & `build_05_03a_botanical_cantilever_grass`)
+    run cleanly under mock-bpy with strict 4-tuple RGBA, non-capsule waist/neck anatomy, and broad hero reeds.
+    """
+    import types
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bmesh = types.ModuleType("bmesh")
+    fake_mu = types.ModuleType("mathutils")
+    fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+    fake_mu.Matrix = object
+    fake_mu.Euler = object
+
+    class _FakeInput:
+        def __init__(self, default_value=None):
+            self.default_value = default_value
+
+    class _FakeNode:
+        def __init__(self, ntype):
+            self.type = ntype
+            self.inputs = {
+                "Base Color": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Color": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Color1": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Color2": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Fac": _FakeInput(0.5),
+                "A": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "B": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Factor": _FakeInput(0.5),
+                "Surface": _FakeInput(None),
+                "Strength": _FakeInput(1.0),
+                "Blend": _FakeInput(0.25),
+                1: _FakeInput(None),
+                2: _FakeInput(None),
+            }
+            self.outputs = {"Emission": "em", "Color": "col", "Result": "res", "Generated": "gen", "Z": "z", "Facing": "fac", "Shader": "sh"}
+            self.blend_type = "MIX"
+            self.data_type = "RGBA"
+
+    class _FakeLinks(list):
+        def new(self, a, b):
+            self.append((a, b))
+
+    class _FakeNodes(list):
+        def clear(self):
+            super().clear()
+
+        def new(self, ntype):
+            nd = _FakeNode(ntype)
+            self.append(nd)
+            return nd
+
+    class _FakeMat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = True
+            self.node_tree = types.SimpleNamespace(nodes=_FakeNodes(), links=_FakeLinks())
+
+    class _FakeMesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+            self.verts = []
+            self.faces = []
+
+        def from_pydata(self, v, e, f):
+            self.verts = v
+            self.faces = f
+
+        def update(self):
+            pass
+
+    class _FakeObj:
+        def __init__(self, name, data):
+            self.name = name
+            self.data = data
+            self.pass_index = 0
+
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=lambda n: _FakeMesh(n)),
+        objects=types.SimpleNamespace(new=lambda n, d: _FakeObj(n, d)),
+        materials=types.SimpleNamespace(new=lambda n: _FakeMat(n)),
+    )
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: None))
+    )
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("build_world", None)
+        sys.modules.pop("blockout_characters", None)
+        import build_world as bw_r24
+        import blockout_characters as bc_r24
+
+        res_amy = bc_r24.build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx=138)
+        assert res_amy["shot_id"] == "05-03a"
+        assert res_amy["num_verts"] > 150 and res_amy["num_faces"] > 100
+        assert res_amy["waist_half_width"] < res_amy["shoulder_half_width"]
+        assert res_amy["waist_half_width"] < res_amy["hip_half_width"]
+        assert res_amy["neck_half_width"] < res_amy["head_half_width"]
+        assert res_amy["hair_lock_count"] >= 6
+        for nd in res_amy["material"].node_tree.nodes:
+            v_col = nd.inputs["Color"].default_value
+            if isinstance(v_col, (tuple, list)):
+                assert len(v_col) == 4, f"Expected 4-tuple RGBA on Amy material, got {v_col}"
+
+        res_grass = bw_r24.build_05_03a_botanical_cantilever_grass(
+            pal.get_sky(1), n_blades=36, frame_idx=138, seed=23030, n_keyframe_steps=4,
+        )
+        assert res_grass["hero_reed_count"] >= 4
+        assert res_grass["fg_mean_width"] >= 0.075
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

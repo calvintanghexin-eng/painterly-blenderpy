@@ -2535,6 +2535,8 @@ def build_05_03a_botanical_cantilever_grass(
         "material": mat,
         "num_blades": spec["num_blades"],
         "tier_counts": spec["tier_counts"],
+        "hero_reed_count": spec.get("hero_reed_count", 0),
+        "fg_mean_width": spec.get("fg_mean_width", 0.0),
         "hold_step": spec["hold_step"],
         "root_z": spec["root_z"],
         "terrain_z": spec["terrain_z"],
