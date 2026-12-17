@@ -1362,7 +1362,7 @@ def sculpted_macro_petal_geometry(
     undersides = []
     grid = []
 
-    # Round 29: Gracefully tilted (~20 deg) cupped crescent-teardrop botanical petal
+    # Round 30: Gracefully tilted (~20 deg) cupped S-curve crescent-teardrop botanical petal
     tilt_deg = 20.0
     tilt_rad = math.radians(-tilt_deg)
     ct_t, st_t = math.cos(tilt_rad), math.sin(tilt_rad)
@@ -1370,8 +1370,12 @@ def sculpted_macro_petal_geometry(
     for ui, u in enumerate(us):
         row = []
         u_r = 2.0 * u - 1.0
-        # Crescent spine arch + subtle outer-right botanical scallop
-        spine_y = -0.14 * width * (math.sin(math.pi * u) ** 1.12) + 0.08 * width * ((1.0 - u) ** 2.1)
+        # Soft cupped S-curve crescent spine: lower-left tip sweeps gently upward-left, mid-belly cups softly
+        spine_y = (
+            -0.12 * width * ((1.0 - u) ** 2.1)
+            - 0.10 * width * (math.sin(math.pi * u) ** 1.12)
+            + 0.08 * width * math.sin(math.pi * u) * (u - 0.28)
+        )
         scallop_r = 1.0 + 0.075 * math.exp(-(((u - 0.80) / 0.14) ** 2)) - 0.055 * math.exp(-(((u - 0.93) / 0.07) ** 2))
         for vi, v in enumerate(vs):
             asym = 1.0 + 0.16 * (1.0 if v >= 0.0 else -1.0) * (u ** 0.78)
@@ -1382,14 +1386,14 @@ def sculpted_macro_petal_geometry(
             lx = lx0 * ct_t - ly0 * st_t
             ly = lx0 * st_t + ly0 * ct_t
 
-            # Longitudinal petal arch + transverse cupping + delicate curved organic botanical ribs
+            # Longitudinal petal arch + transverse cupping + silky soft botanical ribs (zero parallel banding)
             long_arch = 0.024 * math.sin(math.pi * u) - 0.008 * (u_r * u_r)
             cup_z = 0.016 * (1.0 - v * v) * math.sin(math.pi * u)
-            fan_c = v / (0.38 + 0.74 * (u ** 0.65))
-            v_wave = math.cos(fan_c * math.pi * 4.2 + 0.45 * math.sin(u * 4.8 + v * 2.0))
-            vein_r = max(0.0, (v_wave - 0.44) / 0.56) ** 1.45 * math.sin(math.pi * u)
-            facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0026, levels=4, seed=seed))
-            lz = long_arch + cup_z + 0.0032 * vein_r + facet
+            fan_c = v / (0.48 + 0.74 * (u ** 0.65))
+            v_wave = math.cos(fan_c * math.pi * 3.2 + 0.45 * math.sin(u * 4.2 + v * 1.8))
+            vein_r = max(0.0, (v_wave - 0.52) / 0.48) ** 1.60 * math.sin(math.pi * u) * max(0.0, min(1.0, (u - 0.12) / 0.20))
+            facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0022, levels=4, seed=seed))
+            lz = long_arch + cup_z + 0.0018 * vein_r + facet
 
             thick = float(np.clip(0.55 * (1.0 - 0.65 * u) + 0.45 * (1.0 - 0.75 * v * v), 0.12, 1.0))
             under_w = float(np.clip((v - 0.38) / 0.62, 0.0, 1.0) ** 1.30 * (0.62 + 0.38 * u))
@@ -1416,6 +1420,7 @@ def sculpted_macro_petal_geometry(
         "underside_weight": np.asarray(undersides, dtype=np.float32),
         "petal_tilt_deg": float(tilt_deg),
         "cupped_crescent_teardrop": True,
+        "s_curve_cupped_crescent": True,
         "pigments": {
             "cream_lit": np.array([0.958, 0.946, 0.900], dtype=np.float32),        # #FAF6EA silky cream-ivory crown
             "ochre_vein": np.array([0.910, 0.868, 0.742], dtype=np.float32),       # delicate warm-ivory rib
@@ -1605,13 +1610,14 @@ def sculpted_backlit_cloud_plume_geometry(
 
     for ui, u in enumerate(us):
         row = []
-        # Round 29: Feathered, billowing atmospheric diagonal cloud stream fanning wider toward upper-left sky
-        taper = math.sin(math.pi * (0.08 + 0.86 * u)) ** 0.48
-        upper_crown_boost = 1.0 + 0.68 * (u ** 0.90)
+        # Round 30: Seamless feathered billowing diagonal cloud stream with bridged lower-tail core
+        # and organic fanning lower-left/upper-left cumulus lobes (zero tail hole, zero straight edge clip!)
+        taper = math.sin(math.pi * (0.12 + 0.82 * u)) ** 0.42
+        upper_crown_boost = 1.08 + 0.64 * (u ** 0.88)
         lobe_u = (
-            1.0
-            + 0.30 * math.sin(u * math.pi * 5.0 + 0.4)
-            + 0.20 * math.cos(u * math.pi * 8.5 - 0.7)
+            1.05
+            + 0.24 * math.sin(u * math.pi * 5.0 + 0.4)
+            + 0.16 * math.cos(u * math.pi * 8.5 - 0.7)
         ) * upper_crown_boost
         r_w = 0.5 * float(plume_width) * taper * lobe_u
         r_d = 0.5 * float(plume_depth) * taper * (0.92 + 0.20 * math.sin(u * math.pi * 4.0 + 1.1)) * (0.94 + 0.14 * upper_crown_boost)
@@ -1667,6 +1673,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "billow_shadow_weight": np.asarray(shadow_weights, dtype=np.float32),
         "ascent_tangent": np.asarray(ascent_tangents, dtype=np.float32),
         "fanning_billow_plume": True,
+        "seamless_plume_bridge": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.945, 0.882], dtype=np.float32),   # #FFF8E6 sunlit golden-ivory
             "ochre_crown": np.array([0.954, 0.934, 0.862], dtype=np.float32),      # #FAF4E2 warm-cream billow
@@ -2239,25 +2246,25 @@ def compute_twilight_backlit_grass_and_petal_glow(
         by = 0.60 + rad * math.sin(ang) * 0.65
         bz = float(terrain_height(bx, by)) + 0.015
 
-        b_len = float(rng.uniform(0.24, 0.48))
-        b_wid = float(rng.uniform(0.016, 0.032))
+        b_len = float(rng.uniform(0.28, 0.54))
+        b_wid = float(rng.uniform(0.032, 0.058))
         sway = 0.08 * math.sin(2.4 * t_breeze + 0.35 * i)
-        in_x = -math.cos(ang) * 0.28 + sway
-        in_y = -math.sin(ang) * 0.22
+        in_x = -math.cos(ang) * 0.24 + sway
+        in_y = -math.sin(ang) * 0.20
         tx = -math.sin(ang)
         ty = math.cos(ang)
 
         v0 = len(blade_verts)
-        # Round 13: 5-ring / 4-segment graceful curved tapering organic gouache blade
-        # (quadratic + cubic parabolic arch inward/upward + natural tip droop, anchored on terrain_height!)
-        arch_amp = float(rng.uniform(0.16, 0.28)) * b_len
+        # Round 30: 5-ring / 4-segment outline-free broader flat-brush gouache silhouette grass blade
+        # (smooth tapered tips >= 0.18 width eliminate thin spiky hair-like dark-navy needles!)
+        arch_amp = float(rng.uniform(0.12, 0.22)) * b_len
         curve_sgn = 1.0 if ((i % 3) != 0) else -1.0
         ring_specs = (
             (0.00, 1.00, 0.08, 0.95, 0.04),
-            (0.26, 0.80, 0.30, 0.70, 0.22),
-            (0.54, 0.56, 0.58, 0.42, 0.48),
-            (0.80, 0.30, 0.84, 0.18, 0.76),
-            (1.00, 0.09, 0.97, 0.06, 0.96),
+            (0.26, 0.84, 0.30, 0.70, 0.22),
+            (0.54, 0.62, 0.58, 0.42, 0.48),
+            (0.80, 0.38, 0.84, 0.18, 0.76),
+            (1.00, 0.18, 0.97, 0.06, 0.96),
         )
         for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate(ring_specs):
             # Parabolic arch bend + graceful botanical tip recurve
@@ -2336,6 +2343,7 @@ def compute_twilight_backlit_grass_and_petal_glow(
         "blade_faces": blade_faces,
         "blade_segments": 4,
         "curved_organic_mode": True,
+        "broad_brush_silhouette_mode": True,
         "amber_rim_weight": np.asarray(amber_rim_weight, dtype=np.float32),
         "indigo_hollow_weight": np.asarray(indigo_hollow_weight, dtype=np.float32),
         "dry_tip_taper": np.asarray(dry_tip_taper, dtype=np.float32),
@@ -2397,13 +2405,13 @@ def compute_05_04b_curved_framing_grass(
         by = float(rng.uniform(-0.45, 0.95))
         bz = float(terrain_height(bx, by)) + 0.012
 
-        b_len = float(rng.uniform(0.36, 0.74)) * (0.85 + 0.30 * u_s)
-        b_wid = float(rng.uniform(0.032, 0.062))
+        b_len = float(rng.uniform(0.46, 0.88)) * (0.85 + 0.30 * u_s)
+        b_wid = float(rng.uniform(0.022, 0.044))
         sway = 0.065 * math.sin(2.2 * t_breeze + 0.42 * i)
-        # Gentle inward lean tempered by Cut 3 arrival outward parting
-        inward_x = -side * (0.20 - 0.14 * arrival_gust) + sway
+        # Graceful tall upward-arching framing lean tempered by Cut 3 arrival outward parting
+        inward_x = -side * (0.14 - 0.10 * arrival_gust) + sway
         inward_y = float(rng.uniform(-0.08, 0.10))
-        arch_amp = float(rng.uniform(0.18, 0.30)) * b_len
+        arch_amp = float(rng.uniform(0.11, 0.21)) * b_len
         curve_sgn = -side if ((i % 3) != 0) else side
 
         ring_specs = (
@@ -2444,6 +2452,7 @@ def compute_05_04b_curved_framing_grass(
         "blade_segments": 4,
         "curved_organic_mode": True,
         "broad_brush_reed_mode": True,
+        "tall_arching_reed_mode": True,
         "hero_corridor_clear": True,
         "hold_step": int(hold_step),
         "arrival_gust": round(arrival_gust, 4),
@@ -2984,6 +2993,7 @@ def compute_05_05b_circular_sky_and_petal_params(
         "arc_cards": arc_cards,
         "rib_curves": rib_curves,
         "seamless_vortex_mode": True,
+        "ring_free_broad_sweeps": True,
         "petal_tilt_deg": 20.0,
         "pigments": {
             "prussian_deep": np.array([0.055, 0.110, 0.239], dtype=np.float32),           # #0E1C3D velvety Prussian-navy

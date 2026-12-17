@@ -2197,6 +2197,7 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
         "lone_cloud_style": twi.get("lone_cloud_style", "rounded_blocky_gouache"),
         "dusk_cloud_drift_phase": round(t_twi_drift, 4),
         "curved_organic_mode": bool(twi.get("curved_organic_mode", True)),
+        "broad_brush_silhouette_mode": bool(twi.get("broad_brush_silhouette_mode", True)),
         "blade_segments": int(twi.get("blade_segments", 4)),
     }
 
@@ -2562,10 +2563,11 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
     rng = np.random.default_rng((int(seed) + 53) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     r_brim = 0.24
-    # Round 29: Earthy olive-ochre & deep moss tuft palette unified with Round 28 05-04a (#B9B44E / #35451D)
+    # Round 30: Earthy olive-ochre & deep moss chunky tuft palette + warm cream-ochre straw crown highlight
     pigs = {
         "tuft_olive_gold": np.array([0.725, 0.706, 0.306], dtype=np.float32),  # #B9B44E earthy ochre-gold
         "tuft_deep_moss": np.array([0.208, 0.271, 0.114], dtype=np.float32),   # #35451D deep olive-moss
+        "hat_crown_cream_ochre": np.array([0.956, 0.916, 0.655], dtype=np.float32),  # warm chunky crown highlight
     }
 
     verts = []

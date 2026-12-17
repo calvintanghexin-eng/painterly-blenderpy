@@ -4971,6 +4971,191 @@ def test_round29_05_05b_tilted_cupped_petal_seamless_vortex_and_audit_gates():
     assert cut4["motion_energy_lead_in"] >= 0.018
 
 
+def test_round30_05_04b_tall_arching_grass_seamless_cloud_plume_and_clean_masks():
+    """Verify Round 30 `05-04b` tall slender-to-medium upward-arching framing grass,
+    seamless diagonal cloud plume (bridging lower tail hole & softening bottom-left edge),
+    100% clean hand & cuff masks, 0 forbidden colors, and 3D mirror parity.
+    """
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Synthetic 05-04b with diagonal cloud plume containing a small lower-tail gap/hole + flank grass + hand/cuff
+    ref = np.full((H, W, 3), np.array([0.38, 0.59, 0.86], dtype=np.float32), dtype=np.float32)
+    plume = np.abs((xx - 0.34 * W) - 0.32 * (yy - 0.50 * H)) < 0.048 * W
+    plume &= (yy > 0.08 * H) & (yy < 0.78 * H)
+    # Introduce a small blue "eye/hole" cutout near x~0.36, y~0.65 inside the lower tail
+    tail_hole = (((xx - 0.36 * W) / (0.016 * W)) ** 2 + ((yy - 0.65 * H) / (0.022 * H)) ** 2) <= 1.0
+    ref[plume & (~tail_hole)] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    flank = ((xx < 0.24 * W) | (xx > 0.76 * W)) & (yy > 0.38 * H)
+    ref[flank] = np.array([0.36, 0.44, 0.14], dtype=np.float32)
+    palm = (((xx - 0.58 * W) / (0.075 * W)) ** 2 + ((yy - 0.60 * H) / (0.14 * H)) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_u, fy_top in ((0.51, 0.26), (0.56, 0.22), (0.61, 0.24), (0.66, 0.30)):
+        fingers |= (np.abs(xx - fx_u * W) <= 0.015 * W) & (yy >= fy_top * H) & (yy <= 0.56 * H)
+    hand = palm | fingers
+    ref[hand] = np.array([0.74, 0.66, 0.60], dtype=np.float32)
+    cuff = (np.abs(xx - (0.61 * W + 0.18 * (yy - 0.72 * H))) <= 0.048 * W) & (yy >= 0.72 * H) & (~hand)
+    ref[cuff] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o0, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=292)
+    o1, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=293)
+    assert np.array_equal(o0, o1), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
+
+    # 1) Lower-tail eye/hole near (0.36, 0.65) is bridged into warm cloud mass (no dark cerulean cutout)
+    hole_rgb = o0[tail_hole]
+    hole_luma = float((0.2126 * hole_rgb[:, 0] + 0.7152 * hole_rgb[:, 1] + 0.0722 * hole_rgb[:, 2]).mean())
+    assert hole_luma >= 0.74, f"Expected bridged cloud plume over lower tail hole (luma >= 0.74), got {hole_luma:.4f}"
+
+    # 2) Tall upward-arching framing grass reaches upper flanks (y in 0.24..0.52*H) without touching hand/cuff
+    upper_flanks = np.concatenate([
+        o0[int(0.24 * H):int(0.52 * H), :int(0.18 * W)].reshape(-1, 3),
+        o0[int(0.24 * H):int(0.52 * H), int(0.82 * W):].reshape(-1, 3),
+    ], axis=0)
+    tall_grass_px = int(((upper_flanks[:, 1] > upper_flanks[:, 2] + 0.07) & (upper_flanks[:, 0] > 0.18)).sum())
+    assert tall_grass_px >= 140, f"Expected tall upward-arching framing grass on upper flanks, got {tall_grass_px} px"
+
+    # 3) Dynamic hand & cuff masks remain 100% clean (zero sky/grass bleed)
+    hand_rgb = o0[hand]
+    cuff_rgb = o0[cuff]
+    assert int((hand_rgb[:, 2] > hand_rgb[:, 0] + 0.02).sum()) == 0
+    assert int((cuff_rgb[:, 1] > cuff_rgb[:, 2] + 0.08).sum()) == 0
+
+    # 4) 3D mirror parity
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["seamless_plume_bridge"] is True
+    grass_3d = tm.compute_05_04b_curved_framing_grass()
+    assert grass_3d["tall_arching_reed_mode"] is True
+    assert grass_3d["hero_corridor_clear"] is True
+
+
+def test_round30_05_05b_ring_free_broad_vortex_and_silky_scurve_petal():
+    """Verify Round 30 `05-05b` dissolves lead-in concentric ring arcs into broad velvety
+    atmospheric sweeps (preserving Cut 4 lead_energy >= 0.018), gently curves the petal's
+    lower-left tip upward-left into a silky cupped S-curve crescent with zero white specks,
+    and maintains 3D mirror parity + unified_audit.json gates.
+    """
+    import json
+    import os
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o_calm, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0, lead_swirl=0.0)
+    o_lead, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=22, lead_swirl=0.90)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_calm))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_lead))["ok"]
+
+    # 1) Lead-in swirl produces real atmospheric energy while staying velvety & ring-free (low radial high-freq contrast)
+    outer_bg = (((xx - 0.50 * W) / (0.24 * W)) ** 2 + ((yy - 0.50 * H) / (0.22 * H)) ** 2) > 1.0
+    lead_bg_diff = float(np.abs(o_lead[outer_bg] - o_calm[outer_bg]).mean())
+    assert lead_bg_diff >= 0.015, f"Expected active broad-brush atmospheric vortex energy, got {lead_bg_diff:.4f}"
+    # Zero competing bright white star-dots or sharp bright ring streaks in outer background
+    bg_luma_lead = 0.2126 * o_lead[..., 0] + 0.7152 * o_lead[..., 1] + 0.0722 * o_lead[..., 2]
+    assert int((outer_bg & (bg_luma_lead > 0.72)).sum()) == 0
+    # Radial profile smoothness check: adjacent-pixel radial gradient in outer background stays velvety (< 0.018 mean)
+    gx_b = np.abs(np.diff(bg_luma_lead, axis=1))
+    gy_b = np.abs(np.diff(bg_luma_lead, axis=0))
+    outer_grad = 0.5 * (float(gx_b[outer_bg[:, :-1]].mean()) + float(gy_b[outer_bg[:-1, :]].mean()))
+    assert outer_grad < 0.018, f"Expected velvety ring-free outer vortex (grad < 0.018), got {outer_grad:.5f}"
+
+    # 2) Silky cupped S-curve petal has smooth upper-left tip (no sharp parallel rib banding) & tilted silhouette
+    pet_luma = 0.2126 * o_calm[..., 0] + 0.7152 * o_calm[..., 1] + 0.0722 * o_calm[..., 2]
+    pet_m = (pet_luma > 0.72) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    py_c, px_c = np.where(pet_m)
+    assert len(px_c) >= 350
+    cov_xy = float(np.mean((px_c - px_c.mean()) * (py_c - py_c.mean())))
+    assert cov_xy < -15.0
+
+    # 3) 3D mirror parity
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["s_curve_cupped_crescent"] is True
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params()
+    assert sky_3d["ring_free_broad_sweeps"] is True
+
+    # 4) unified_audit.json Cut 4 lead_energy & all invariants preserved
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    cut4 = audit["sequences"]["seq9_sakuga_kinetic_hard_cuts"]["hard_cut_momentum_strip"]["cuts"][3]
+    assert cut4["motion_energy_lead_in"] >= 0.018
+    assert audit["cross_shot_continuity_audit"]["all_9_sequences_audit_ok"] is True
+    assert audit["cross_shot_continuity_audit"]["zero_boiling_ok"] is True
+    assert audit["cross_shot_continuity_audit"]["shot_05_06e_exact_stillness_ok"] is True
+
+
+def test_round30_05_05a_broad_brush_twilight_grass_and_05_03b_meadow_hat_polish():
+    """Verify Round 30 `05-05a` outline-free broader flat-brush twilight grass silhouettes
+    (dusk-gold -> moonlight-periwinkle rim, smooth anti-aliased silhouettes, 2D + 3D) and
+    `05-03b` chunky lower-right olive/moss meadow slabs + warm cream-ochre straw hat crown highlights.
+    """
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # 1) 05-05a deep twilight broad-brush grass silhouettes (is_night=True) + early dusk (is_night=False)
+    ref_twi = np.full((H, W, 3), np.array([0.22, 0.34, 0.62], dtype=np.float32), dtype=np.float32)
+    hs_m = (yy > (0.68 * H - 0.34 * H * np.power(np.abs(xx / float(W) - 0.5) * 2.0, 1.15)))
+    ref_twi[hs_m] = np.array([0.08, 0.11, 0.24], dtype=np.float32)
+    ref_twi = ppost.enforce_palette_safety(ref_twi)
+
+    twi_n0, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        ref_twi.copy(), h_buf.copy(), ref_twi, tooth, brushes, strength=1.0, is_night=True, frame_idx=440
+    )
+    twi_n1, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        ref_twi.copy(), h_buf.copy(), ref_twi, tooth, brushes, strength=1.0, is_night=True, frame_idx=441
+    )
+    assert np.array_equal(twi_n0, twi_n1), "05-05a twilight grass must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(twi_n0))["ok"]
+    # Broad Prussian-indigo silhouettes occupy the lower framing horseshoe cleanly
+    low_twi = twi_n0[int(0.72 * H):, :]
+    dark_sil_px = int(((low_twi[..., 2] > low_twi[..., 0] + 0.06) & (low_twi[..., 1] < 0.26)).sum())
+    assert dark_sil_px >= 3500, f"Expected broad-brush Prussian-indigo twilight grass silhouettes, got {dark_sil_px} px"
+
+    # 3D mirror for 05-05a broad-brush silhouette blades
+    twi_3d = tm.compute_twilight_backlit_grass_and_petal_glow()
+    assert twi_3d["broad_brush_silhouette_mode"] is True
+
+    # 2) 05-03b lower-right meadow chunky slabs & straw hat sunlit top crown cream-ochre highlights
+    ref_3b = np.full((H, W, 3), np.array([0.48, 0.58, 0.20], dtype=np.float32), dtype=np.float32)
+    hat = (((xx - 0.48 * W) / (0.18 * W)) ** 2 + ((yy - 0.46 * H) / (0.18 * H)) ** 2) <= 1.0
+    ref_3b[hat] = np.array([0.82, 0.68, 0.38], dtype=np.float32)
+    skirt = (xx < 0.26 * W) & (yy > 0.58 * H) & (~hat)
+    ref_3b[skirt] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+    ref_3b = ppost.enforce_palette_safety(ref_3b)
+
+    o3b, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.94, frame_idx=2)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o3b))["ok"]
+    # Warm sunlit crown cream-ochre impasto highlights present on upper-left/top crown dome
+    crown_roi = o3b[int(0.32 * H):int(0.48 * H), int(0.36 * W):int(0.56 * W)]
+    warm_crown_px = int(((crown_roi[..., 0] > 0.88) & (crown_roi[..., 1] > 0.78) & (crown_roi[..., 2] > 0.42)).sum())
+    assert warm_crown_px >= 250, f"Expected warmer chunky cream-ochre crown highlights on straw hat, got {warm_crown_px} px"
+    # Lower-right meadow stays earthy moss-olive (zero bright lemon glare, smooth broad slabs)
+    lr_meadow = o3b[int(0.64 * H):, int(0.64 * W):]
+    assert float(lr_meadow[..., 1].mean()) <= 0.62
+    assert float(lr_meadow[..., 1].mean()) > float(lr_meadow[..., 2].mean()) + 0.12
+
+
+
 
 
 
