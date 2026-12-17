@@ -169,14 +169,14 @@ def build_sculpted_meadow_props(sky1):
     obj_hat.pass_index = 7
     mat_hat = make_3tier_material(
         "Mat_Elma_StrawHat_Impasto",
-        np.array([0.94, 0.86, 0.58], dtype=np.float32),
-        np.array([0.81, 0.70, 0.42], dtype=np.float32),
-        np.array([0.47, 0.44, 0.30], dtype=np.float32),
+        np.array([0.935, 0.820, 0.440], dtype=np.float32),
+        np.array([0.810, 0.618, 0.280], dtype=np.float32),
+        np.array([0.485, 0.295, 0.142], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.18, t_bright=0.52,
-        normal_perturb_strength=0.18, normal_noise_scale=9.5,
-        warm_sun_tint=0.18, cool_shadow_tint=0.18, shadow_mode="olive",
+        normal_perturb_strength=0.22, normal_noise_scale=10.5,
+        warm_sun_tint=0.20, cool_shadow_tint=0.16, shadow_mode="olive",
     )
     # Round 12: Add concentric woven straw-coil ShaderNodeTexWave ('RINGS') modulation to Mat_Elma_StrawHat_Impasto
     if mat_hat.use_nodes and mat_hat.node_tree is not None:
@@ -215,14 +215,14 @@ def build_sculpted_meadow_props(sky1):
     obj_sk.pass_index = 8
     mat_sk = make_3tier_material(
         "Mat_Elma_LinenSkirt_Impasto",
-        np.array([0.95, 0.93, 0.88], dtype=np.float32),
-        np.array([0.84, 0.83, 0.80], dtype=np.float32),
-        np.array([0.56, 0.61, 0.74], dtype=np.float32),
+        np.array([0.955, 0.942, 0.900], dtype=np.float32),
+        np.array([0.845, 0.842, 0.822], dtype=np.float32),
+        np.array([0.525, 0.585, 0.748], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.22, t_bright=0.55,
-        normal_perturb_strength=0.16, normal_noise_scale=7.5,
-        warm_sun_tint=0.14, cool_shadow_tint=0.22, shadow_mode="indigo",
+        normal_perturb_strength=0.18, normal_noise_scale=8.0,
+        warm_sun_tint=0.14, cool_shadow_tint=0.26, shadow_mode="indigo",
     )
     # Round 12: Add directional linen-crease ShaderNodeTexWave ('BANDS') modulation to Mat_Elma_LinenSkirt_Impasto
     if mat_sk.use_nodes and mat_sk.node_tree is not None:
@@ -2476,9 +2476,10 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
     rng = np.random.default_rng((int(seed) + 53) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     r_brim = 0.24
+    # Round 20: Rich lush sunlit-gold & deep forest-moss tuft palette (matching opaque gouache clusters!)
     pigs = {
-        "tuft_olive_gold": np.array([0.905, 0.852, 0.412], dtype=np.float32),
-        "tuft_deep_moss": np.array([0.232, 0.328, 0.146], dtype=np.float32),
+        "tuft_olive_gold": np.array([0.895, 0.845, 0.368], dtype=np.float32),
+        "tuft_deep_moss": np.array([0.168, 0.285, 0.125], dtype=np.float32),
     }
 
     verts = []

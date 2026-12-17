@@ -3320,6 +3320,100 @@ def test_round19_05_04a_shadow_hollow_cohesion_under_bright_wave_crest():
     assert peak_wc_seen > 0.65, f"Test must exercise a bright wave crest over the hollow, got peak_wc={peak_wc_seen:.2f}"
 
 
+def test_round20_05_03a_towering_flank_grass_and_clean_horizon_clouds():
+    """Verify Round 20 `05-03a` generator & horizon-cloud stability:
+      1. Towering foreground grass stalks break boldly across the horizon on both left & right flanks
+         while keeping Amy's face unobstructed and producing 0 forbidden colors.
+      2. Running `sculpt_daylight_horizon_cumulus` on a frame with tall sky-breaking grass blades
+         produces ZERO 1px vertical column-notch artifacts across upper-sky clouds.
+    """
+    import brushes as br
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    from verify_unified_bold import _make_synthetic_05_03a_buffers
+
+    W, H = 480, 270
+    base_rgb, obj_id, depth = _make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c132 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 132, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))["ok"]
+
+    # Both left flank (x < 0.28*W) and right flank (x > 0.72*W) must have substantial green/gold grass
+    # reaching above y = 0.42*H (above the meadow horizon ridge)
+    is_grass = (c132[..., 1] > c132[..., 2] + 0.08) & (c132[..., 1] > 0.22)
+    upper_left_grass = int(is_grass[:int(0.45 * H), :int(0.30 * W)].sum())
+    upper_right_grass = int(is_grass[:int(0.45 * H), int(0.70 * W):].sum())
+    assert upper_left_grass >= 80, f"Expected towering sky-breaking left-flank grass, got {upper_left_grass} px"
+    assert upper_right_grass >= 80, f"Expected towering sky-breaking right-flank grass, got {upper_right_grass} px"
+
+    # Sculpting daylight horizon clouds on top of tall sky-breaking grass must NOT punch 1px vertical notches
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.20, dtype=np.float32)
+    out_c, _ = imp_eng.sculpt_daylight_horizon_cumulus(
+        c132, h_buf, c132, tooth, imp_eng._get_impasto_brushes(), strength=0.80,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_c))["ok"]
+    roi_cloud = out_c[int(0.04 * H):int(0.24 * H), int(0.66 * W):int(0.98 * W)]
+    cream_m = (roi_cloud[..., 0] > 0.84) & (roi_cloud[..., 1] > 0.80)
+    max_row_flips = int(np.abs(np.diff(cream_m.astype(np.int32), axis=1)).sum(axis=1).max())
+    assert max_row_flips <= 8, f"Detected vertical column-notch streaks in right cumulus cloud: max_row_flips={max_row_flips}"
+
+
+def test_round20_05_03b_and_05_04a_full_opacity_gouache_delta_and_audit_gates():
+    """Verify Round 20 full-opacity gouache visual leap on `05-03b` & `05-04a` and all `unified_audit.json` gates."""
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # 1) 05-03b: unmistakable substantial visual delta over flat baseline (MAE > 0.08) + 0 forbidden colors
+    ref_3b = np.full((H, W, 3), np.array([0.48, 0.58, 0.25], dtype=np.float32), dtype=np.float32)
+    hat = (((xx - 0.50 * W) / (0.18 * W)) ** 2 + ((yy - 0.34 * H) / (0.13 * H)) ** 2) <= 1.0
+    ref_3b[hat] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    skirt = (xx < 0.34 * W) & (yy > 0.62 * H)
+    ref_3b[skirt] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+    ref_3b = ppost.enforce_palette_safety(ref_3b)
+    o3b, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.94, frame_idx=0)
+    mae_3b = float(np.abs(o3b - ref_3b).mean())
+    assert mae_3b > 0.08, f"Round 20 05-03b full-opacity gouache delta too timid: mae={mae_3b:.4f}"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o3b))["ok"]
+
+    # 2) 05-04a: unmistakable visual delta (MAE > 0.07) + warm peach skin reclassification on head/arms
+    ref_4a = np.full((H, W, 3), np.array([0.52, 0.62, 0.26], dtype=np.float32), dtype=np.float32)
+    hol = ((((xx - 0.44 * W) / (0.032 * W)) ** 2 + ((yy - 0.50 * H) / (0.145 * H)) ** 2) <= 1.0)
+    ref_4a[hol] = np.array([0.28, 0.37, 0.19], dtype=np.float32)
+    shirt_4a = (xx >= int(0.515 * W)) & (xx <= int(0.555 * W)) & (yy >= int(0.37 * H)) & (yy <= int(0.51 * H))
+    jeans_4a = (xx >= int(0.515 * W)) & (xx <= int(0.555 * W)) & (yy > int(0.51 * H)) & (yy <= int(0.64 * H))
+    ref_4a[shirt_4a] = np.array([0.89, 0.89, 0.88], dtype=np.float32)
+    ref_4a[jeans_4a] = np.array([0.28, 0.33, 0.46], dtype=np.float32)
+    ref_4a = ppost.enforce_palette_safety(ref_4a)
+    o4a, _ = imp_eng.integrate_overhead_figure_and_meadow(ref_4a, h_buf, ref_4a, tooth, brushes, strength=0.92, frame_idx=0)
+    mae_4a = float(np.abs(o4a - ref_4a).mean())
+    assert mae_4a > 0.07, f"Round 20 05-04a full-opacity gouache delta too timid: mae={mae_4a:.4f}"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o4a))["ok"]
+
+    # 3) Verify unified_audit.json passes all Round 20 quality & continuity invariants
+    import json
+    import os
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        aud = json.load(f)
+    assert aud["summary"]["total_forbidden_color_warnings"] == 0
+    assert aud["cross_shot_continuity_audit"]["all_continuity_checks_ok"] is True
+    assert aud["cross_shot_continuity_audit"]["all_9_sequences_audit_ok"] is True
+    assert aud["temporal_stability_audit"]["zero_boiling_on2s_audit"]["zero_boiling_ok"] is True
+    assert aud["temporal_stability_audit"]["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+    assert aud["master_reel_05_01_to_05_06"]["num_24fps_frames"] == 112
+    assert aud["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
+    assert aud["sequences"]["seq5_05_03a_meadow_chorus"]["mean_before_vs_after_mae"] > 0.10
+    assert aud["sequences"]["seq7_05_03b_and_05_04a_overhead_pullback"]["mean_before_vs_after_mae"] > 0.10
+
+
+
 
 
 

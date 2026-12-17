@@ -458,6 +458,19 @@ def build_overhead_hollow_grass_tuck_tufts(
     if mat_grass is not None:
         obj.data.materials.clear()
         obj.data.materials.append(mat_grass)
+    else:
+        # Round 20: Default pressed-grass dark-olive shadow-hollow material (4-tuple RGBA)
+        mat_def = bpy.data.materials.new("Mat_Overhead_Hollow_GrassTuck_R20")
+        mat_def.use_nodes = True
+        nt_d = mat_def.node_tree
+        nt_d.nodes.clear()
+        out_d = nt_d.nodes.new("ShaderNodeOutputMaterial")
+        emit_d = nt_d.nodes.new("ShaderNodeEmission")
+        emit_d.inputs["Color"].default_value = (0.148, 0.252, 0.118, 1.0)
+        emit_d.inputs["Strength"].default_value = 1.0
+        nt_d.links.new(emit_d.outputs["Emission"], out_d.inputs["Surface"])
+        obj.data.materials.clear()
+        obj.data.materials.append(mat_def)
     return obj
 
 

@@ -414,11 +414,12 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     #    Clean continuous wavy scalloped cel silhouette filled with flat warm-ivory & periwinkle-slate
     #    pleat shadow planes + gentle gouache brushwork texture (ZERO detached hem blocks, ZERO spiky fringes!)
     # =========================================================================
-    sk_white = np.array([0.945, 0.930, 0.885], dtype=np.float32)  # sunlit warm ivory linen
-    sk_mid   = np.array([0.855, 0.850, 0.822], dtype=np.float32)  # mid cool-ivory linen
-    sk_fold  = np.array([0.660, 0.692, 0.768], dtype=np.float32)  # clean periwinkle-slate pleat shadow
-    sk_line  = np.array([0.465, 0.502, 0.595], dtype=np.float32)  # delicate Moebius cloth hem/crease line
-    sh_col   = (pal.GRASS_DARK * 0.64 + pal.MOON_BLUE * 0.24).astype(np.float32)
+    # Round 20: Full-opacity sculpted cream-white linen skirt with deep cool periwinkle-lavender shadow valleys
+    sk_white = np.array([0.955, 0.942, 0.902], dtype=np.float32)  # sunlit warm cream linen
+    sk_mid   = np.array([0.858, 0.856, 0.842], dtype=np.float32)  # mid cool-ivory linen
+    sk_fold  = np.array([0.558, 0.620, 0.776], dtype=np.float32)  # deep periwinkle-lavender pleat valley
+    sk_line  = np.array([0.395, 0.448, 0.590], dtype=np.float32)  # crisp Moebius cloth hem/crease line
+    sh_col   = np.array([0.142, 0.258, 0.118], dtype=np.float32)  # rich dark-olive/forest cast shadow on meadow
 
     ox, oy = -0.05 * W, 1.14 * H
     # Build pixel-accurate continuous scalloped skirt hem region on the lower-left patch
@@ -437,9 +438,9 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     r_hem = W * (0.375 + 0.022 * pleat_wave + 0.012 * pleat_wave2 - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
     # Softly fade radial boundary for smooth 1.5px anti-aliased hand-painted edge
     skirt_alpha = np.clip((r_hem - r_s) / 2.2, 0.0, 1.0) * (ang_deg_s > -74.0) * (ang_deg_s < 4.0)
-    # Cast meadow shadow extending cleanly 16-24px beyond hem toward lower-right
-    r_sh_s = np.sqrt((dx_s - 18.0 * s) ** 2 + (dy_s - 12.0 * s) ** 2)
-    sh_alpha = np.clip((r_hem + 14.0 * s - r_sh_s) / (14.0 * s), 0.0, 1.0) * (1.0 - skirt_alpha) * 0.36
+    # Cast meadow shadow extending cleanly 20-28px beyond hem toward lower-right
+    r_sh_s = np.sqrt((dx_s - 20.0 * s) ** 2 + (dy_s - 14.0 * s) ** 2)
+    sh_alpha = np.clip((r_hem + 18.0 * s - r_sh_s) / (15.0 * s), 0.0, 1.0) * (1.0 - skirt_alpha) * 0.64
     patch_s = canvas[sy_min:H, 0:sx_max]
     patch_s[:] = patch_s * (1.0 - sh_alpha[..., None]) + sh_col[None, None, :] * sh_alpha[..., None]
 
@@ -490,13 +491,14 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     #    Crisp Moebius WIDE-BRIMMED SUMMER STRAW HAT (wide graceful slightly-wavy elliptical brim +
     #    refined shorter flat-top straw crown + crisp sunlit/shadow cel planes + warm-cream silk band!)
     # =========================================================================
-    straw_lit  = np.array([0.925, 0.836, 0.558], dtype=np.float32)  # sunlit warm wheat plane
-    straw_mid  = np.array([0.818, 0.708, 0.432], dtype=np.float32)  # mid honey straw gouache
-    straw_shd  = np.array([0.618, 0.524, 0.318], dtype=np.float32)  # warm shaded straw plane
-    straw_deep = np.array([0.485, 0.408, 0.246], dtype=np.float32)  # subtle crown-base tuck shadow
-    straw_line = np.array([0.445, 0.372, 0.228], dtype=np.float32)  # crisp delicate Moebius contour line
-    band_lit   = np.array([0.950, 0.932, 0.868], dtype=np.float32)  # warm paper-white silk ribbon
-    band_shad  = np.array([0.818, 0.790, 0.718], dtype=np.float32)  # warm cream ribbon shadow
+    # Round 20: Richer golden-ochre / warm-amber / burnt-sienna woven summer straw hat palette
+    straw_lit  = np.array([0.938, 0.824, 0.442], dtype=np.float32)  # sunlit golden-ochre wheat plane
+    straw_mid  = np.array([0.812, 0.622, 0.282], dtype=np.float32)  # warm amber-honey straw gouache
+    straw_shd  = np.array([0.558, 0.342, 0.162], dtype=np.float32)  # burnt-sienna shaded straw plane
+    straw_deep = np.array([0.382, 0.222, 0.105], dtype=np.float32)  # deep crown-base tuck shadow
+    straw_line = np.array([0.352, 0.205, 0.098], dtype=np.float32)  # crisp Moebius contour line
+    band_lit   = np.array([0.955, 0.938, 0.882], dtype=np.float32)  # warm paper-white silk ribbon
+    band_shad  = np.array([0.742, 0.768, 0.838], dtype=np.float32)  # cool periwinkle ribbon shadow
 
     # Wide graceful summer straw hat proportions (unmistakably wide brim vs refined crown!)
     rx_b = r_brim_px * 1.18
@@ -515,10 +517,10 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         yy_h, xx_h = np.mgrid[by0:by1, bx0:bx1].astype(np.float32)
         patch_h = canvas[by0:by1, bx0:bx1]
 
-        # 2a) Soft organic hand-painted ground shadow right beneath brim (shifted slightly lower-right)
-        d_sh = np.sqrt(((xx_h - (hx + 0.14 * rx_b)) / (rx_b * 1.04)) ** 2 +
-                       ((yy_h - (hy + 0.18 * ry_b)) / (ry_b * 0.96)) ** 2)
-        sh_hat_a = np.clip((1.04 - d_sh) / 0.16, 0.0, 1.0) * 0.42
+        # 2a) Deep grounded hand-painted cast shadow right beneath brim (shifted slightly lower-right)
+        d_sh = np.sqrt(((xx_h - (hx + 0.16 * rx_b)) / (rx_b * 1.08)) ** 2 +
+                       ((yy_h - (hy + 0.20 * ry_b)) / (ry_b * 1.00)) ** 2)
+        sh_hat_a = np.clip((1.05 - d_sh) / 0.16, 0.0, 1.0) * 0.68
         patch_h[:] = patch_h * (1.0 - sh_hat_a[..., None]) + sh_col[None, None, :] * sh_hat_a[..., None]
 
         # 2b) Wide graceful slightly-wavy elliptical straw brim mask (with gentle natural wave!)
