@@ -1370,17 +1370,18 @@ def sculpted_macro_petal_geometry(
     for ui, u in enumerate(us):
         row = []
         u_r = 2.0 * u - 1.0
-        # Soft cupped S-curve crescent spine: lower-left tip sweeps gently upward-left, mid-belly cups softly
+        # Round 31: Cupped boat/crescent spine (upturned-left delicate tip, gently concave upper rim, fuller belly)
         spine_y = (
-            -0.12 * width * ((1.0 - u) ** 2.1)
-            - 0.10 * width * (math.sin(math.pi * u) ** 1.12)
-            + 0.08 * width * math.sin(math.pi * u) * (u - 0.28)
+            -0.18 * width * ((1.0 - u) ** 2.35)
+            + 0.12 * width * (math.sin(math.pi * u) ** 1.15)
+            - 0.08 * width * (u ** 2.2)
         )
-        scallop_r = 1.0 + 0.075 * math.exp(-(((u - 0.80) / 0.14) ** 2)) - 0.055 * math.exp(-(((u - 0.93) / 0.07) ** 2))
+        concave_dip = 1.0 - 0.34 * math.exp(-(((u - 0.46) / 0.28) ** 2))
+        scallop_r = 1.0 + 0.065 * math.sin(u * 8.4 - 0.65) - 0.045 * math.exp(-(((u - 0.92) / 0.08) ** 2))
         for vi, v in enumerate(vs):
-            asym = 1.0 + 0.16 * (1.0 if v >= 0.0 else -1.0) * (u ** 0.78)
-            # Tapered left tip -> fuller billowing scalloped right lobe
-            half_w = 0.5 * width * (max(u, 1e-4) ** 0.76) * (max(1.0 - u, 1e-4) ** 0.34) * 2.18 * asym * scallop_r
+            asym = (1.18 if v >= 0.0 else (0.72 * concave_dip)) * (0.88 + 0.24 * (u ** 0.78))
+            # Delicate upturned-left tip -> cupped boat/crescent belly
+            half_w = 0.5 * width * (max(u, 1e-4) ** 0.76) * (max(1.0 - u, 1e-4) ** 0.36) * 2.12 * asym * scallop_r
             lx0 = (u - 0.5) * length
             ly0 = spine_y + v * half_w
             lx = lx0 * ct_t - ly0 * st_t
@@ -1421,14 +1422,15 @@ def sculpted_macro_petal_geometry(
         "petal_tilt_deg": float(tilt_deg),
         "cupped_crescent_teardrop": True,
         "s_curve_cupped_crescent": True,
+        "boat_crescent_silhouette": True,
         "pigments": {
-            "cream_lit": np.array([0.958, 0.946, 0.900], dtype=np.float32),        # #FAF6EA silky cream-ivory crown
-            "ochre_vein": np.array([0.910, 0.868, 0.742], dtype=np.float32),       # delicate warm-ivory rib
-            "periwinkle_mid": np.array([0.553, 0.620, 0.769], dtype=np.float32),   # #8D9EC4 soft sculpted cupped hollow
-            "moon_underside": np.array([0.447, 0.518, 0.690], dtype=np.float32),   # deeper periwinkle-slate underside
-            "vortex_prussian": np.array([0.055, 0.110, 0.239], dtype=np.float32),
-            "vortex_slate_indigo": np.array([0.133, 0.227, 0.424], dtype=np.float32),
-            "vortex_center_halo": np.array([0.245, 0.368, 0.592], dtype=np.float32),
+            "cream_lit": np.array([0.960, 0.955, 0.922], dtype=np.float32),        # #FFFDF5 sunlit inner lip
+            "ochre_vein": np.array([0.916, 0.882, 0.778], dtype=np.float32),       # warm-ivory base glow
+            "periwinkle_mid": np.array([0.522, 0.588, 0.745], dtype=np.float32),   # #8596BE cupped underside shadow
+            "moon_underside": np.array([0.431, 0.502, 0.667], dtype=np.float32),   # #6E80AA deep cupped belly
+            "vortex_prussian": np.array([0.047, 0.102, 0.220], dtype=np.float32),  # #0C1A38 deep Prussian-navy
+            "vortex_slate_indigo": np.array([0.133, 0.235, 0.424], dtype=np.float32),  # #223C6C slate-indigo
+            "vortex_center_halo": np.array([0.238, 0.365, 0.592], dtype=np.float32),
         },
     }
 
@@ -1674,11 +1676,12 @@ def sculpted_backlit_cloud_plume_geometry(
         "ascent_tangent": np.asarray(ascent_tangents, dtype=np.float32),
         "fanning_billow_plume": True,
         "seamless_plume_bridge": True,
+        "sculptural_gouache_puffs": True,
         "pigments": {
-            "rim_gold_cream": np.array([0.960, 0.945, 0.882], dtype=np.float32),   # #FFF8E6 sunlit golden-ivory
-            "ochre_crown": np.array([0.954, 0.934, 0.862], dtype=np.float32),      # #FAF4E2 warm-cream billow
+            "rim_gold_cream": np.array([0.960, 0.948, 0.886], dtype=np.float32),   # #FAF4E2 sunlit warm-cream crown
+            "ochre_crown": np.array([0.952, 0.934, 0.866], dtype=np.float32),      # warm-cream sculptural puff
             "mid_cream": np.array([0.946, 0.926, 0.868], dtype=np.float32),
-            "slate_periwinkle": np.array([0.561, 0.635, 0.784], dtype=np.float32), # #8FA2C8 soft periwinkle-slate shadow
+            "slate_periwinkle": np.array([0.561, 0.651, 0.792], dtype=np.float32), # #8FA6CA cool periwinkle-slate underside
         },
     }
 
@@ -2255,16 +2258,15 @@ def compute_twilight_backlit_grass_and_petal_glow(
         ty = math.cos(ang)
 
         v0 = len(blade_verts)
-        # Round 30: 5-ring / 4-segment outline-free broader flat-brush gouache silhouette grass blade
-        # (smooth tapered tips >= 0.18 width eliminate thin spiky hair-like dark-navy needles!)
+        # Round 31: 5-ring / 4-segment smooth pointed gouache blade tapering to 0.0 over upper 35%
         arch_amp = float(rng.uniform(0.12, 0.22)) * b_len
         curve_sgn = 1.0 if ((i % 3) != 0) else -1.0
         ring_specs = (
             (0.00, 1.00, 0.08, 0.95, 0.04),
-            (0.26, 0.84, 0.30, 0.70, 0.22),
-            (0.54, 0.62, 0.58, 0.42, 0.48),
-            (0.80, 0.38, 0.84, 0.18, 0.76),
-            (1.00, 0.18, 0.97, 0.06, 0.96),
+            (0.32, 0.80, 0.34, 0.66, 0.26),
+            (0.65, 0.52, 0.68, 0.32, 0.60),
+            (0.84, 0.22, 0.88, 0.14, 0.84),
+            (1.00, 0.00, 0.98, 0.04, 1.00),
         )
         for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate(ring_specs):
             # Parabolic arch bend + graceful botanical tip recurve
@@ -2344,6 +2346,8 @@ def compute_twilight_backlit_grass_and_petal_glow(
         "blade_segments": 4,
         "curved_organic_mode": True,
         "broad_brush_silhouette_mode": True,
+        "tapered_pointed_tips": True,
+        "clean_mid_twilight_coverage": True,
         "amber_rim_weight": np.asarray(amber_rim_weight, dtype=np.float32),
         "indigo_hollow_weight": np.asarray(indigo_hollow_weight, dtype=np.float32),
         "dry_tip_taper": np.asarray(dry_tip_taper, dtype=np.float32),
@@ -2416,10 +2420,10 @@ def compute_05_04b_curved_framing_grass(
 
         ring_specs = (
             (0.00, 1.00, 0.10, 0.92, 0.04),
-            (0.26, 0.80, 0.32, 0.68, 0.24),
-            (0.54, 0.56, 0.60, 0.40, 0.50),
-            (0.80, 0.30, 0.86, 0.16, 0.78),
-            (1.00, 0.09, 0.96, 0.06, 0.96),
+            (0.32, 0.80, 0.36, 0.64, 0.28),
+            (0.65, 0.50, 0.70, 0.30, 0.62),
+            (0.84, 0.20, 0.88, 0.12, 0.86),
+            (1.00, 0.00, 0.98, 0.04, 1.00),
         )
         v0 = len(blade_verts)
         for frac, w_scale, rim_w, under_w, tap_w in ring_specs:
@@ -2453,6 +2457,8 @@ def compute_05_04b_curved_framing_grass(
         "curved_organic_mode": True,
         "broad_brush_reed_mode": True,
         "tall_arching_reed_mode": True,
+        "tapered_pointed_tips": True,
+        "deep_olive_corner_grounding": True,
         "hero_corridor_clear": True,
         "hold_step": int(hold_step),
         "arrival_gust": round(arrival_gust, 4),
@@ -2460,10 +2466,10 @@ def compute_05_04b_curved_framing_grass(
         "olive_underside_weight": np.asarray(olive_underside_weight, dtype=np.float32),
         "tip_taper": np.asarray(tip_taper, dtype=np.float32),
         "pigments": {
-            "deep_olive_moss": np.array([0.204, 0.282, 0.125], dtype=np.float32),   # #344820 deep olive-moss underside
-            "mid_meadow_olive": np.array([0.302, 0.384, 0.180], dtype=np.float32),  # #4D622E earthy olive-moss
-            "golden_ochre_rim": np.array([0.784, 0.737, 0.322], dtype=np.float32),  # #C8BC52 warm golden-olive face
-            "sunlit_cream_tip": np.array([0.878, 0.831, 0.447], dtype=np.float32),  # #E0D472 sunlit golden-olive tip
+            "deep_olive_moss": np.array([0.176, 0.220, 0.098], dtype=np.float32),   # #2D3819 deep umber-moss corner shadow
+            "mid_meadow_olive": np.array([0.290, 0.329, 0.133], dtype=np.float32),  # #4A5422 warm-olive moss shadow
+            "golden_ochre_rim": np.array([0.784, 0.729, 0.337], dtype=np.float32),  # #C8BA56 sunlit golden-ochre edge
+            "sunlit_cream_tip": np.array([0.851, 0.800, 0.424], dtype=np.float32),  # #D9CC6C warm sunlit golden-ochre
         },
     }
 
@@ -2994,13 +3000,16 @@ def compute_05_05b_circular_sky_and_petal_params(
         "rib_curves": rib_curves,
         "seamless_vortex_mode": True,
         "ring_free_broad_sweeps": True,
+        "tactile_hog_bristle_vortex": True,
         "petal_tilt_deg": 20.0,
         "pigments": {
-            "prussian_deep": np.array([0.055, 0.110, 0.239], dtype=np.float32),           # #0E1C3D velvety Prussian-navy
-            "prussian_mid": np.array([0.086, 0.165, 0.337], dtype=np.float32),            # #162A56 Prussian-indigo
-            "slate_indigo_halo": np.array([0.245, 0.368, 0.592], dtype=np.float32),       # soft radial periwinkle-indigo halo
-            "petal_cream_crown": np.array([0.958, 0.946, 0.900], dtype=np.float32),       # #FAF6EA silky cream-ivory crown
-            "petal_periwinkle_underside": np.array([0.553, 0.620, 0.769], dtype=np.float32), # #8D9EC4 cupped hollow shadow
+            "prussian_deep": np.array([0.047, 0.102, 0.220], dtype=np.float32),           # #0C1A38 deep Prussian-navy
+            "prussian_mid": np.array([0.086, 0.173, 0.345], dtype=np.float32),            # #162C58 Prussian-navy mid
+            "slate_indigo_swirl": np.array([0.133, 0.235, 0.424], dtype=np.float32),      # #223C6C muted slate-indigo
+            "slate_indigo_bristle": np.array([0.188, 0.306, 0.518], dtype=np.float32),    # #304E84 hog-bristle swirl
+            "slate_indigo_halo": np.array([0.238, 0.365, 0.592], dtype=np.float32),       # soft radial glow behind petal
+            "petal_cream_crown": np.array([0.960, 0.955, 0.922], dtype=np.float32),       # #FFFDF5 sunlit inner lip
+            "petal_periwinkle_underside": np.array([0.522, 0.588, 0.745], dtype=np.float32), # #8596BE cupped underside
         },
     }
 

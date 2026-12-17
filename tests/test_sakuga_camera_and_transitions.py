@@ -5155,6 +5155,191 @@ def test_round30_05_05a_broad_brush_twilight_grass_and_05_03b_meadow_hat_polish(
     assert float(lr_meadow[..., 1].mean()) > float(lr_meadow[..., 2].mean()) + 0.12
 
 
+def test_round31_05_05a_tapered_pointed_twilight_grass_and_clean_mid_twilight():
+    """Verify Round 31 `05-05a` twilight grass blades taper smoothly to crisp botanical pointed tips
+    over the upper 35% (zero chopped-off ribbon ends, zero segment joints), mid-twilight frames
+    (like Seq 8 f=4) have zero yellow-green daylight baseline bleed behind dark-indigo silhouettes,
+    and 3D mirror parity is preserved.
+    """
+    import terrain_math as tm
+    import upward_grass_and_props as ugp
+
+    # 1) Direct taper verification on _draw_pointed_gouache_blade: width tapers smoothly to a point over upper 35%
+    c_test = np.zeros((240, 240, 3), dtype=np.float32)
+    ugp._draw_pointed_gouache_blade(
+        c_test, 120.0, 210.0, 120.0, 30.0, sag_px=0.0, hw_root=12.0,
+        col_body=np.array([0.12, 0.16, 0.34], dtype=np.float32),
+        col_upper=np.array([0.20, 0.26, 0.46], dtype=np.float32),
+        col_rim=np.array([0.58, 0.66, 0.88], dtype=np.float32),
+        alpha=1.0,
+    )
+    blade_m = c_test[..., 2] > 0.10
+    w_base = int(blade_m[180, :].sum())   # u ~ 0.17
+    w_mid  = int(blade_m[93, :].sum())    # u ~ 0.65
+    w_tip  = int(blade_m[39, :].sum())    # u ~ 0.95
+    assert w_base >= 18, f"Expected broad base width >= 18px, got {w_base}px"
+    assert w_mid < w_base, f"Expected smooth taper by u=0.65 ({w_mid}px < {w_base}px)"
+    assert 0 < w_tip <= max(4, int(0.25 * w_base)), f"Expected crisp pointed tip at u=0.95, got {w_tip}px (base={w_base}px)"
+
+    # 2) Mid-twilight f=4 scenario: blue twilight sky + bright yellow-green baseline grass on outer flanks
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref_f4 = np.full((H, W, 3), np.array([0.24, 0.34, 0.58], dtype=np.float32), dtype=np.float32)
+    flank_bleed = (yy > 0.42 * H) & ((xx < 0.26 * W) | (xx > 0.78 * W))
+    ref_f4[flank_bleed] = np.array([0.62, 0.68, 0.14], dtype=np.float32)  # bright yellow-green daylight bleed!
+    ref_f4 = ppost.enforce_palette_safety(ref_f4)
+
+    o_f4_a, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        ref_f4.copy(), h_buf.copy(), ref_f4, tooth, brushes, strength=1.0, is_night=True, frame_idx=410
+    )
+    o_f4_b, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        ref_f4.copy(), h_buf.copy(), ref_f4, tooth, brushes, strength=1.0, is_night=True, frame_idx=411
+    )
+    assert np.array_equal(o_f4_a, o_f4_b), "05-05a mid-twilight must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_f4_a))["ok"]
+    # Zero residual yellow-green daylight grass bleed on mid-twilight flanks!
+    flank_roi = o_f4_a[flank_bleed]
+    yg_bleed_px = int(((flank_roi[:, 1] > flank_roi[:, 2] + 0.06) & (flank_roi[:, 0] > 0.35)).sum())
+    assert yg_bleed_px == 0, f"Expected zero yellow-green bleed on mid-twilight f=4 flanks, got {yg_bleed_px} px"
+
+    # 3) 3D mirror parity
+    twi_3d = tm.compute_twilight_backlit_grass_and_petal_glow()
+    assert twi_3d["tapered_pointed_tips"] is True
+    assert twi_3d["clean_mid_twilight_coverage"] is True
+    assert twi_3d["blade_segments"] == 4
+    # Verify final ring of first blade tapers cleanly to 0.0 width
+    v_tip_l = twi_3d["blade_verts"][8]
+    v_tip_r = twi_3d["blade_verts"][9]
+    assert float(np.linalg.norm(v_tip_r - v_tip_l)) < 1e-6
+
+
+def test_round31_05_04b_seamless_tapered_grass_shadow_depth_and_sculptural_cloud_plume():
+    """Verify Round 31 `05-04b` has seamless single-curve tapered framing grass with deep warm-olive /
+    umber-moss corner shadow grounding (#2D3819, #4A5422), sculptural flat-brush gouache cloud puffs
+    (#FAF4E2 / #8FA6CA), 100% clean dynamic hand/cuff masks, and 3D mirror parity.
+    """
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.40, 0.62, 0.88], dtype=np.float32), dtype=np.float32)
+    diag = np.abs((xx - 0.38 * W) + 0.55 * (yy - 0.50 * H)) < 0.055 * W
+    plume = diag & (yy > 0.12 * H) & (yy < 0.72 * H)
+    ref[plume] = np.array([0.93, 0.92, 0.88], dtype=np.float32)
+    fg_g = (yy > 0.70 * H) | ((xx < 0.20 * W) & (yy > 0.36 * H)) | ((xx > 0.80 * W) & (yy > 0.36 * H))
+    ref[fg_g] = np.array([0.46, 0.56, 0.16], dtype=np.float32)
+    hand = (((xx - 0.56 * W) / (0.09 * W)) ** 2 + ((yy - 0.52 * H) / (0.14 * H)) ** 2) <= 1.0
+    ref[hand] = np.array([0.84, 0.64, 0.52], dtype=np.float32)
+    cuff = (xx > 0.50 * W) & (xx < 0.63 * W) & (yy >= 0.64 * H) & (~hand)
+    ref[cuff] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o0, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=292)
+    o1, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=293)
+    assert np.array_equal(o0, o1), "05-04b must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
+
+    # 1) Rich dark-olive / umber-moss shadow grounding in lower-left & lower-right corners
+    ll_corner = o0[int(0.68 * H):, :int(0.24 * W)]
+    lr_corner = o0[int(0.68 * H):, int(0.76 * W):]
+    ll_luma = 0.2126 * ll_corner[..., 0] + 0.7152 * ll_corner[..., 1] + 0.0722 * ll_corner[..., 2]
+    lr_luma = 0.2126 * lr_corner[..., 0] + 0.7152 * lr_corner[..., 1] + 0.0722 * lr_corner[..., 2]
+    deep_ll = int(((ll_corner[..., 1] > ll_corner[..., 2] + 0.05) & (ll_luma < 0.34)).sum())
+    deep_lr = int(((lr_corner[..., 1] > lr_corner[..., 2] + 0.05) & (lr_luma < 0.34)).sum())
+    assert deep_ll >= 350 and deep_lr >= 350, f"Expected deep olive-moss corner grounding, got LL={deep_ll}, LR={deep_lr}"
+
+    # 2) Sculptural warm-cream cloud plume with bridged tail & clean hand/cuff masks
+    hand_rgb = o0[hand]
+    cuff_rgb = o0[cuff]
+    assert int((hand_rgb[:, 2] > hand_rgb[:, 0] + 0.02).sum()) == 0
+    assert int((cuff_rgb[:, 1] > cuff_rgb[:, 2] + 0.08).sum()) == 0
+
+    # 3) 3D mirror parity
+    g3d = tm.compute_05_04b_curved_framing_grass()
+    assert g3d["tapered_pointed_tips"] is True
+    assert g3d["deep_olive_corner_grounding"] is True
+    assert g3d["blade_segments"] == 4
+    p3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert p3d["sculptural_gouache_puffs"] is True
+    assert p3d["seamless_plume_bridge"] is True
+
+
+def test_round31_05_05b_boat_crescent_petal_and_tactile_hog_bristle_vortex():
+    """Verify Round 31 `05-05b` cupped boat/crescent petal silhouette (upturned-left tip, smooth
+    sunlit inner lip vs. periwinkle-slate cupped underside, zero fine parallel rib lines) and
+    visible tactile overlapping broad hog-bristle dry-brush vortex (ring-free, speck-free,
+    Cut 4 lead_energy >= 0.018), plus 3D mirror parity & unified_audit.json invariants.
+    """
+    import json
+    import os
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o_calm, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0, lead_swirl=0.0)
+    o_calm2, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1, lead_swirl=0.0)
+    o_lead, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=22, lead_swirl=0.90)
+    assert np.array_equal(o_calm, o_calm2), "05-05b must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_calm))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_lead))["ok"]
+
+    # 1) Visible tactile hog-bristle vortex texture in outer background (not flat/uniform, yet ring-free & speck-free!)
+    outer_bg = (((xx - 0.50 * W) / (0.24 * W)) ** 2 + ((yy - 0.50 * H) / (0.22 * H)) ** 2) > 1.0
+    outer_blue_std = float(o_calm[..., 2][outer_bg].std())
+    assert outer_blue_std >= 0.020, f"Expected visible tactile hog-bristle vortex texture (std >= 0.020), got {outer_blue_std:.4f}"
+    bg_luma_lead = 0.2126 * o_lead[..., 0] + 0.7152 * o_lead[..., 1] + 0.0722 * o_lead[..., 2]
+    assert int((outer_bg & (bg_luma_lead > 0.72)).sum()) == 0
+    gx_b = np.abs(np.diff(bg_luma_lead, axis=1))
+    gy_b = np.abs(np.diff(bg_luma_lead, axis=0))
+    outer_grad = 0.5 * (float(gx_b[outer_bg[:, :-1]].mean()) + float(gy_b[outer_bg[:-1, :]].mean()))
+    assert outer_grad < 0.018, f"Expected ring-free velvety vortex (grad < 0.018), got {outer_grad:.5f}"
+
+    # 2) Cupped boat/crescent petal silhouette & smooth painterly inner lip vs. periwinkle underside
+    pet_luma = 0.2126 * o_calm[..., 0] + 0.7152 * o_calm[..., 1] + 0.0722 * o_calm[..., 2]
+    pet_m = (pet_luma > 0.68) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    py_c, px_c = np.where(pet_m)
+    assert len(px_c) >= 320
+    cov_xy = float(np.mean((px_c - px_c.mean()) * (py_c - py_c.mean())))
+    assert cov_xy < -15.0
+
+    # 3) 3D mirror parity
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["boat_crescent_silhouette"] is True
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params()
+    assert sky_3d["tactile_hog_bristle_vortex"] is True
+    assert sky_3d["ring_free_broad_sweeps"] is True
+
+    # 4) unified_audit.json Cut 4 lead_energy & all invariants preserved
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    cut4 = audit["sequences"]["seq9_sakuga_kinetic_hard_cuts"]["hard_cut_momentum_strip"]["cuts"][3]
+    assert cut4["motion_energy_lead_in"] >= 0.018
+    assert audit["cross_shot_continuity_audit"]["all_9_sequences_audit_ok"] is True
+    assert audit["cross_shot_continuity_audit"]["all_continuity_checks_ok"] is True
+    assert audit["cross_shot_continuity_audit"]["zero_boiling_ok"] is True
+    assert audit["cross_shot_continuity_audit"]["shot_05_06e_exact_stillness_ok"] is True
+    assert audit["summary"]["total_forbidden_color_warnings"] == 0
+    assert audit["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
+
+
 
 
 

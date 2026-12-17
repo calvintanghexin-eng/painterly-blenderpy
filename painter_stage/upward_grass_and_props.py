@@ -126,6 +126,127 @@ def _draw_tapered_blade(canvas, x0, y0, x1, y1, sag_px, hw_root, hw_tip, brush_t
     patch[my_k, mx_k] = dst + (col - dst) * a[:, None]
 
 
+def _draw_pointed_gouache_blade(
+    canvas,
+    x0,
+    y0,
+    x1,
+    y1,
+    sag_px,
+    hw_root,
+    col_body,
+    col_upper=None,
+    col_rim=None,
+    alpha=0.98,
+    droop_px=0.0,
+    rim_strength=0.62,
+    tooth_buf=None,
+):
+    """Round 31: Seamless single-curve outline-free flat-brush gouache grass blade tapering smoothly
+    to a crisp botanical point over the upper 35% of the blade (`hw(u) -> 0` at `u = 1.0`).
+    Eliminates blunt chopped-off ribbon ends, polygon segment-joint steps, and center stripes.
+    """
+    H, W, _ = canvas.shape
+    dx = x1 - x0
+    dy = y1 - y0
+    L = math.hypot(dx, dy)
+    if L < 5.0 or hw_root < 0.8:
+        return
+    tx, ty = dx / L, dy / L
+    nx, ny = -ty, tx
+    mx = 0.5 * (x0 + x1) + sag_px * nx
+    my = 0.5 * (y0 + y1) + sag_px * ny
+    tip_x = x1 + droop_px * nx
+    tip_y = y1 + droop_px * ny
+    pad = hw_root + abs(sag_px) * 0.28 + abs(droop_px) * 0.25 + 4.0
+    bx0 = max(0, int(math.floor(min(x0, x1, mx, tip_x) - pad)))
+    bx1 = min(W, int(math.ceil(max(x0, x1, mx, tip_x) + pad)))
+    by0 = max(0, int(math.floor(min(y0, y1, my, tip_y) - pad)))
+    by1 = min(H, int(math.ceil(max(y0, y1, my, tip_y) + pad)))
+    if bx1 <= bx0 or by1 <= by0:
+        return
+
+    xs = np.arange(bx0, bx1, dtype=np.float32) + (0.5 - x0)
+    ys = np.arange(by0, by1, dtype=np.float32) + (0.5 - y0)
+    inv_L = 1.0 / L
+    u = xs[None, :] * (tx * inv_L) + ys[:, None] * (ty * inv_L)
+    d = xs[None, :] * nx + ys[:, None] * ny
+
+    u_c = np.clip(u, 0.0, 1.0)
+    # Smooth botanical width profile: gentle taper from root to u=0.65 (56% width), then smooth
+    # continuous taper all the way to 0.0 over the upper 35% of the blade (u in [0.65, 1.0]).
+    s_base = np.clip(u_c / 0.65, 0.0, 1.0)
+    s_tip = np.clip((u_c - 0.65) / 0.35, 0.0, 1.0)
+    hw_u = np.where(
+        u_c <= 0.65,
+        hw_root * (1.0 - 0.44 * np.power(s_base, 0.92)),
+        hw_root * 0.56 * np.power(np.maximum(1.0 - s_tip, 0.0), 1.32),
+    ).astype(np.float32)
+
+    # Single continuous analytical curve (parabolic arch + smooth botanical tip recurve, ZERO segment joints!)
+    if abs(sag_px) > 0.25 or abs(droop_px) > 0.25:
+        y_c = (4.0 * sag_px) * u_c * (1.0 - u_c) + droop_px * np.power(u_c, 2.2)
+        slope = ((4.0 * sag_px) * (1.0 - 2.0 * u_c) + (2.2 * droop_px) * np.power(u_c, 1.2)) * inv_L
+        perp_px = (d - y_c) / np.sqrt(1.0 + slope * slope)
+    else:
+        perp_px = d
+
+    # Pixel-space signed distance for smooth anti-aliased pointed tips at 200% macro
+    wob = (
+        0.030 * np.sin(u_c * 13.0 + (x0 + y0) * 0.06)
+        + 0.018 * np.cos(u_c * 24.0 + y1 * 0.05)
+    ) * (1.0 - 0.78 * s_tip)
+    signed_in_px = hw_u * (1.0 + wob) - np.abs(perp_px)
+
+    mask = (u >= 0.0) & (u <= 1.0) & (signed_in_px > -0.65)
+    if not mask.any():
+        return
+
+    u_m = u_c[mask]
+    perp_m = perp_px[mask]
+    hw_m = hw_u[mask]
+    sin_m = signed_in_px[mask]
+
+    # Smooth ~1.15px subpixel AA ramp right down to the fine botanical point
+    tip_end = np.clip((1.0 - u_m) * L / 1.15, 0.0, 1.0)
+    a = np.clip((sin_m + 0.56) / 1.16, 0.0, 1.0) * tip_end * float(alpha)
+    keep = a > 0.025
+    if not np.any(keep):
+        return
+
+    a = a[keep]
+    u_m = u_m[keep]
+    perp_m = perp_m[keep]
+    hw_m = hw_m[keep]
+    mask_idx = np.where(mask)
+    my_k = mask_idx[0][keep]
+    mx_k = mask_idx[1][keep]
+
+    col = np.broadcast_to(col_body[None, :], (len(u_m), 3)).copy()
+    if col_upper is not None:
+        t_up = np.power(np.clip((u_m - 0.22) / 0.74, 0.0, 1.0), 1.12)[:, None]
+        col = col * (1.0 - t_up) + col_upper[None, :] * t_up
+
+    if tooth_buf is not None:
+        t_k = tooth_buf[by0:by1, bx0:bx1][my_k, mx_k]
+        col = np.clip(col * (1.0 + 0.032 * (t_k - 0.5))[:, None], 0.036, 0.945)
+
+    if col_rim is not None and rim_strength > 1e-4:
+        # Subtle sunward/moonlit outer-edge catchlight (strictly along outer edge, never a center stripe!)
+        v_norm = perp_m / np.maximum(hw_m, 0.65)
+        rim_w = (
+            np.clip((v_norm - 0.52) / 0.32, 0.0, 1.0)
+            * np.clip((0.94 - u_m) / 0.16, 0.0, 1.0)
+            * np.clip((u_m - 0.06) / 0.14, 0.0, 1.0)
+        )
+        rw = float(np.clip(rim_strength, 0.0, 0.85)) * rim_w[:, None]
+        col = col * (1.0 - rw) + col_rim[None, :] * rw
+
+    patch = canvas[by0:by1, bx0:bx1]
+    dst = patch[my_k, mx_k]
+    patch[my_k, mx_k] = dst + (col - dst) * a[:, None]
+
+
 def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
                               roll_deg=0.0, cam_field=None, abstraction=0.0,
                               b_state=0, b_pos_px=1.0, sample_bilinear_fn=None, shallow_rim=False,

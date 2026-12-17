@@ -2198,6 +2198,7 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
         "dusk_cloud_drift_phase": round(t_twi_drift, 4),
         "curved_organic_mode": bool(twi.get("curved_organic_mode", True)),
         "broad_brush_silhouette_mode": bool(twi.get("broad_brush_silhouette_mode", True)),
+        "tapered_pointed_tips": bool(twi.get("tapered_pointed_tips", True)),
         "blade_segments": int(twi.get("blade_segments", 4)),
     }
 
