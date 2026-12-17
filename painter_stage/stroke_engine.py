@@ -2960,6 +2960,27 @@ def _paint_backlit_cloud_plume_procedural(
                 val_strength=0.028, capillary_rim=0.0,
             )
 
+    # Round 46: Broken wispy diagonal upper-right cumulus streaks sweeping across upper-right cerulean sky
+    # (replaces solitary oval corner puff and harmonizes with the tapered main diagonal cloud plume!)
+    ur_streak_specs = [
+        # (u0, v0, u1, v1, sag_f, hw_f, c_col, alpha)
+        (0.73, 0.21, 0.97, 0.10, -0.04, 0.017, c_peri,  0.54),
+        (0.72, 0.20, 0.96, 0.09, -0.04, 0.015, c_cream, 0.78),
+        (0.76, 0.11, 0.94, 0.03, -0.03, 0.011, c_rim,   0.64),
+        (0.81, 0.28, 0.98, 0.20, -0.03, 0.010, c_half,  0.52),
+    ]
+    for si_u, (u0_s, v0_s, u1_s, v1_s, sag_f, hw_f, c_us, alp_us) in enumerate(ur_streak_specs):
+        bi_u = si_u % len(flat_b)
+        draw_curved_stroke(
+            sky_canvas,
+            u0_s * float(W), v0_s * float(H),
+            u1_s * float(W), v1_s * float(H),
+            sag_f * float(W), hw_f * float(W),
+            flat_b[bi_u], c_us, None, alp_us,
+            val_mod_tex=(flat_v[bi_u] if flat_v is not None else None),
+            val_strength=0.028, capillary_rim=0.0,
+        )
+
 
 def _paint_macro_white_petal_procedural(
     canvas: np.ndarray,

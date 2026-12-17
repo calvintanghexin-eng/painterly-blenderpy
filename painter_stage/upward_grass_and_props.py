@@ -573,11 +573,12 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     r_hem = W * (0.376 + 0.018 * pleat_wave + 0.015 * pleat_wave2 + 0.011 * pleat_facet - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
     # Softly fade radial boundary for smooth 1.5px anti-aliased hand-painted edge
     skirt_alpha = np.clip((r_hem - r_s) / 2.2, 0.0, 1.0) * (ang_deg_s > -74.0) * (ang_deg_s < 4.0)
-    # Cast meadow shadow extending cleanly 20-28px beyond hem toward lower-right
-    r_sh_s = np.sqrt((dx_s - 20.0 * s) ** 2 + (dy_s - 14.0 * s) ** 2)
-    sh_alpha = np.clip((r_hem + 18.0 * s - r_sh_s) / (15.0 * s), 0.0, 1.0) * (1.0 - skirt_alpha) * 0.64
+    # Soft broad warm olive-moss ground shadow extending gently beyond hem (zero dark sticker contour!)
+    r_sh_s = np.sqrt((dx_s - 22.0 * s) ** 2 + (dy_s - 16.0 * s) ** 2)
+    sh_alpha = np.clip((r_hem + 20.0 * s - r_sh_s) / (24.0 * s), 0.0, 1.0) * (1.0 - skirt_alpha) * 0.28
+    sh_sk_warm = np.array([0.285, 0.348, 0.150], dtype=np.float32)
     patch_s = canvas[sy_min:H, 0:sx_max]
-    patch_s[:] = patch_s * (1.0 - sh_alpha[..., None]) + sh_col[None, None, :] * sh_alpha[..., None]
+    patch_s[:] = patch_s * (1.0 - sh_alpha[..., None]) + sh_sk_warm[None, None, :] * sh_alpha[..., None]
 
     # Shade continuous crisp 3-tier Cel pleats inside skirt mask (sunlit ridge / mid / cool shadow trough)
     pleat_v = 0.5 + 0.5 * np.sin((ang_deg_s + 52.0) * (math.pi / 11.5))
@@ -607,12 +608,10 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
             flat_b[pi % len(flat_b)], c_p, c_p1, 0.62 if is_valley_p else 0.56,
             val_mod_tex=(flat_v[pi % len(flat_v)] if flat_v is not None else None), val_strength=0.052,
         )
-    # Delicate Moebius hem contour line strictly hugging outer scalloped edge!
-    hem_edge = np.clip(1.0 - np.abs(r_hem - r_s - 1.4 * s) / (1.8 * s), 0.0, 1.0) * (skirt_alpha > 0.25)
-    sk_buf[:] = sk_buf * (1.0 - 0.52 * hem_edge[..., None]) + sk_line[None, None, :] * (0.52 * hem_edge[..., None])
-    # Delicate Moebius fold crease lines in pleat valleys
+    # Round 46: Outline-free painterly skirt hem edge (dissolved dark hem_edge contour!)
+    # Delicate Moebius fold crease lines in interior pleat valleys only
     valley_line = np.clip((0.10 - pleat_v) / 0.10, 0.0, 1.0) * (r_s > 0.18 * W) * (r_s < r_hem - 10.0 * s)
-    sk_buf[:] = sk_buf * (1.0 - 0.42 * valley_line[..., None]) + sk_line[None, None, :] * (0.42 * valley_line[..., None])
+    sk_buf[:] = sk_buf * (1.0 - 0.36 * valley_line[..., None]) + sk_line[None, None, :] * (0.36 * valley_line[..., None])
     # Round 6: Subtle green meadow bounce-light along the outer linen hem resting in sunlit grass
     hem_bounce = np.clip((hem_prox - 0.78) / 0.22, 0.0, 1.0) * 0.14
     g_b_sk = np.array([0.66, 0.77, 0.43], dtype=np.float32)

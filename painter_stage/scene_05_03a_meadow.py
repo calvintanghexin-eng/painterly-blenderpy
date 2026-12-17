@@ -32,6 +32,8 @@ _C_CREST_STRAW   = np.array([0.875, 0.816, 0.455], dtype=np.float32)  # #DFD074 
 _C_CREST_OCHRE   = np.array([0.796, 0.714, 0.329], dtype=np.float32)  # #CBB654 warm golden-ochre meadow highlight dab
 _C_OCHRE_MID     = np.array([0.765, 0.675, 0.302], dtype=np.float32)  # #C3AC4D sunlit ochre meadow tapestry
 _C_SAGE_HI       = np.array([0.518, 0.557, 0.216], dtype=np.float32)  # #848E37 warm sage-olive midtone
+_C_MEADOW_FRESH  = np.array([0.456, 0.598, 0.222], dtype=np.float32)  # #749839 fresh sunlit meadow-green flat-brush contrast
+_C_MEADOW_GREEN  = np.array([0.358, 0.512, 0.188], dtype=np.float32)  # #5B8330 rich lush meadow-green midtone
 _C_SAGE_LO       = np.array([0.306, 0.384, 0.173], dtype=np.float32)  # #4E622C rich deep olive-moss underside fold
 _C_MOSS_MID      = np.array([0.227, 0.298, 0.125], dtype=np.float32)  # #3A4C20 deep olive-moss underside fold
 _C_MOSS_DEEP     = np.array([0.165, 0.224, 0.098], dtype=np.float32)  # #2A3919 dark-olive nest shadow
@@ -302,28 +304,28 @@ def _build_branching_reed_stalks(W: int, H: int) -> list:
     # Each stalk: (u_root, y_root_off, stalk_len, stalk_wid, lean_deg, droop_deg, stiff, depth, tone, seed, leaves)
     # Each leaf:  (s_attach, side_sign [-1 left / +1 right], v_angle_deg, leaf_len, leaf_wid, knee_s, knee_fold_deg, is_lit)
     return [
-        # Stalk 1: Bold far-left tall reed rising into lower-left sky (y ~ 0.26) with 5 broad alternating leaves
-        (0.040, 22.0 * s, 535.0 * s, 20.0 * s,  5.0,  16.0, 1.18, 0.96, 0.86, 101.3, [
-            (0.30, +1, 34.0, 178.0 * s, 23.2 * s, 0.44,  48.0, True),
-            (0.45, -1, 38.0, 156.0 * s, 21.6 * s, 0.48, -42.0, False),
-            (0.60, +1, 30.0, 162.0 * s, 21.6 * s, 0.42,  52.0, True),
-            (0.74, -1, 32.0, 130.0 * s, 19.2 * s, 0.50, -38.0, True),
-            (0.86, +1, 26.0, 104.0 * s, 16.8 * s, 0.46,  42.0, True),
+        # Stalk 1 (Round 46): Tall graceful far-left branching reed rising cleanly against the cerulean sky (y ~ 0.14)
+        (0.042, 20.0 * s, 620.0 * s, 20.5 * s,  5.5,  15.0, 1.20, 0.96, 0.86, 101.3, [
+            (0.28, +1, 34.0, 182.0 * s, 23.2 * s, 0.44,  48.0, True),
+            (0.44, -1, 38.0, 158.0 * s, 21.6 * s, 0.48, -42.0, False),
+            (0.60, +1, 30.0, 168.0 * s, 21.6 * s, 0.42,  52.0, True),
+            (0.75, -1, 30.0, 138.0 * s, 19.2 * s, 0.50, -38.0, True),
+            (0.87, +1, 26.0, 114.0 * s, 16.8 * s, 0.46,  40.0, True),
         ]),
-        # Stalk 2: Bold inner-left reed rising to y ~ 0.28, leaning gently left with crisp crossing V-leaves
-        (0.116, 24.0 * s, 505.0 * s, 19.2 * s, -6.0, -14.0, 1.15, 0.94, 0.74, 107.9, [
-            (0.28, -1, 36.0, 162.0 * s, 22.4 * s, 0.46, -46.0, False),
-            (0.44, +1, 32.0, 180.0 * s, 23.2 * s, 0.42,  54.0, True),
-            (0.59, -1, 28.0, 144.0 * s, 20.8 * s, 0.48, -40.0, False),
-            (0.74, +1, 28.0, 132.0 * s, 19.2 * s, 0.44,  46.0, True),
-            (0.88, -1, 25.0,  98.0 * s, 16.0 * s, 0.50, -34.0, True),
+        # Stalk 2 (Round 46): Tall inner-left branching reed breaking cleanly into the cerulean sky (y ~ 0.18)
+        (0.118, 22.0 * s, 585.0 * s, 19.6 * s, -6.5, -14.0, 1.18, 0.94, 0.72, 107.9, [
+            (0.28, -1, 36.0, 166.0 * s, 22.4 * s, 0.46, -46.0, False),
+            (0.44, +1, 32.0, 184.0 * s, 23.2 * s, 0.42,  54.0, True),
+            (0.60, -1, 28.0, 150.0 * s, 20.8 * s, 0.48, -40.0, False),
+            (0.76, +1, 26.0, 138.0 * s, 19.2 * s, 0.44,  44.0, True),
+            (0.89, -1, 26.0, 108.0 * s, 16.0 * s, 0.50, -32.0, True),
         ]),
-        # Stalk 3: Confident sunlit golden-straw stalk at x ~ 0.186 rising to y ~ 0.36
-        (0.186, 20.0 * s, 452.0 * s, 18.4 * s,  9.0,  22.0, 1.12, 0.92, 0.90, 113.5, [
-            (0.32, -1, 42.0, 154.0 * s, 21.6 * s, 0.45, -48.0, True),
-            (0.49, +1, 36.0, 168.0 * s, 22.4 * s, 0.42,  56.0, True),
-            (0.67, -1, 32.0, 130.0 * s, 19.2 * s, 0.48, -42.0, False),
-            (0.83, +1, 28.0, 112.0 * s, 17.6 * s, 0.46,  44.0, True),
+        # Stalk 3 (Round 46): Graceful third sunlit sky-breaking reed at x ~ 0.184 rising into sky (y ~ 0.25)
+        (0.184, 20.0 * s, 528.0 * s, 18.6 * s,  8.5,  20.0, 1.14, 0.92, 0.90, 113.5, [
+            (0.32, -1, 42.0, 158.0 * s, 21.6 * s, 0.45, -48.0, True),
+            (0.50, +1, 35.0, 172.0 * s, 22.4 * s, 0.42,  54.0, True),
+            (0.68, -1, 30.0, 136.0 * s, 19.2 * s, 0.48, -40.0, False),
+            (0.84, +1, 26.0, 118.0 * s, 17.6 * s, 0.46,  42.0, True),
         ]),
         # Stalk 4: Rich deep olive-moss foreground stalk at x ~ 0.080 rising to y ~ 0.42 (lush contrast depth!)
         (0.080, 18.0 * s, 415.0 * s, 18.4 * s, 14.0,  26.0, 1.10, 0.98, 0.52, 121.1, [
@@ -1730,7 +1732,7 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
 
     g_deep = _C_MOSS_DEEP
     g_dk   = _C_MOSS_MID
-    g_mid  = _C_SAGE_LO * 0.45 + _C_SAGE_HI * 0.55
+    g_mid  = _C_MEADOW_GREEN * 0.52 + _C_MEADOW_FRESH * 0.48
     g_lit  = _C_SUN_LO * 0.50 + _C_SUN_HI * 0.50
     fl_w   = pal.FLOWER_WHITE.astype(np.float32)
     fl_c   = pal.FLOWER_CORE.astype(np.float32)
@@ -1794,18 +1796,20 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ang_sc = math.radians(ang_base + 5.5 * wave_sc)
         dx_sc = 0.5 * L_sc * math.cos(ang_sc)
         dy_sc = 0.5 * L_sc * math.sin(ang_sc)
-        # Rich luminous golden-straw (#DFD074) / warm-ochre (#CBB654) / sage-olive painterly tapestry
-        roll_c = sci % 5
+        # Round 46: Richer sunlit meadow-green vs. warm golden-ochre flat-brush tapestry contrast!
+        roll_c = sci % 6
         if roll_c == 0:
-            c_sc = (_C_CREST_OCHRE * (1.0 - 0.60 * crest_w) + _C_CREST_STRAW * (0.60 * crest_w)).astype(np.float32)
+            c_sc = (_C_CREST_OCHRE * (1.0 - 0.62 * crest_w) + _C_CREST_STRAW * (0.62 * crest_w)).astype(np.float32)
         elif roll_c == 1:
-            c_sc = (_C_OCHRE_MID * (1.0 - 0.55 * crest_w) + _C_CREST_OCHRE * (0.55 * crest_w)).astype(np.float32)
+            c_sc = (_C_MEADOW_GREEN * (1.0 - 0.55 * crest_w) + _C_MEADOW_FRESH * (0.55 * crest_w)).astype(np.float32)
         elif roll_c == 2:
-            c_sc = (_C_SAGE_HI * (1.0 - 0.50 * crest_w) + _C_CREST_OCHRE * (0.50 * crest_w)).astype(np.float32)
+            c_sc = (_C_OCHRE_MID * (1.0 - 0.55 * crest_w) + _C_CREST_OCHRE * (0.55 * crest_w)).astype(np.float32)
         elif roll_c == 3:
-            c_sc = (_C_SAGE_LO * 0.42 + _C_SAGE_HI * 0.58).astype(np.float32)
+            c_sc = (_C_MEADOW_FRESH * (1.0 - 0.42 * crest_w) + _C_CREST_OCHRE * (0.42 * crest_w)).astype(np.float32)
+        elif roll_c == 4:
+            c_sc = (_C_SAGE_LO * 0.36 + _C_MEADOW_GREEN * 0.64).astype(np.float32)
         else:
-            c_sc = (_C_CREST_OCHRE * (1.0 - 0.45 * crest_w) + _C_CREST_STRAW * (0.45 * crest_w)).astype(np.float32)
+            c_sc = (_C_CREST_OCHRE * (1.0 - 0.48 * crest_w) + _C_CREST_STRAW * (0.48 * crest_w)).astype(np.float32)
         use_sw = (sci % 2 == 1)
         b_arr_s = sw_b if use_sw else flt_b_m
         v_arr_s = sw_v if use_sw else flt_v_m
@@ -1884,7 +1888,7 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
                 x_span=float(W), wind_amp=0.26,
             )
             c_rt = _C_SAGE_LO * (1.0 - root_sh) + (_C_MOSS_MID * 0.55 + _C_MOSS_DEEP * 0.45) * root_sh
-            c_md = _C_SAGE_LO * (1.0 - tone_v) + (_C_SAGE_HI * 0.45 + _C_OCHRE_MID * 0.55) * tone_v
+            c_md = _C_MEADOW_GREEN * (1.0 - tone_v) + (_C_MEADOW_FRESH * 0.52 + _C_OCHRE_MID * 0.48) * tone_v
             c_sn = _C_OCHRE_MID * (1.0 - 0.62 * tone_v) + _C_SUN_HI * (0.62 * tone_v)
             haze = max(0.0, 1.0 - d_frac / 0.24) * 0.12
             sun_l = float(np.clip(0.32 + 0.54 * tone_v + 0.10 * pose_m["wind_load"], 0.12, 0.92))
@@ -2023,8 +2027,8 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             face_excl_mask=face_excl_mask, plane_bias=0.32,
         )
 
-    # Layer 4b (Round 42): 12 crisp, asymmetric, varied-size tiny cream-white wildflower dabs anchored visibly
-    #   to cantilever grass stems across the sunlit lower/mid meadow (zero uniform polka-dot grid, 100% clear of face!)
+    # Layer 4b (Round 42 + 46): 17 crisp, asymmetric, varied-size tiny cream-white wildflower clusters anchored visibly
+    #   to cantilever grass stems across the sunlit right & lower meadow (zero uniform polka-dot grid, 100% clear of face!)
     fg_flowers = [
         # (u_x, v_y, radius_px, stem_len_px, lean_rad, droop_rad) — organic asymmetric clusters & lone blossoms
         (0.068, 0.715, 5.4, 48.0,  0.24,  0.22),
@@ -2039,6 +2043,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.822, 0.884, 6.2, 46.0,  0.22,  0.20),
         (0.878, 0.684, 4.4, 42.0, -0.26, -0.22),
         (0.934, 0.796, 6.6, 54.0, -0.18, -0.20),
+        # Round 46: Crisper tiny white wildflower clusters across right & lower meadow (100% clear of face!)
+        (0.752, 0.552, 4.8, 38.0,  0.18,  0.16),
+        (0.844, 0.542, 5.4, 42.0, -0.22, -0.18),
+        (0.866, 0.566, 4.1, 36.0,  0.16,  0.14),
+        (0.912, 0.648, 5.2, 44.0, -0.20, -0.18),
+        (0.456, 0.924, 5.0, 34.0,  0.22,  0.18),
     ]
     fl_cream_bright = np.array([0.958, 0.946, 0.896], dtype=np.float32)  # crisp sunlit cream-white wildflower dab (<0.962)
     fl_shadow_cup = np.array([0.365, 0.412, 0.215], dtype=np.float32)    # subtle calyx shadow for crisp pop

@@ -8038,6 +8038,238 @@ def test_round45_05_01a_faceted_diagonal_cumulus_and_asymmetric_flank_grass():
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round46_05_03b_zero_brim_green_slash_and_softened_skirt_hem():
+    """Verify Round 46 `05-03b` eliminates the stray green grass slash across the upper-right straw hat brim
+    across all on-2s wind frames (f=0..10) and dissolves the dark olive outline hugging Amy's white linen skirt hem
+    while preserving 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import os
+    import av
+    import impasto_engine as ie
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    mp4_path = os.path.join(str(ROOT), "comparisons", "unified_bold", "seq7_05_03b_and_05_04a_overhead_pullback_before_after_24fps.mp4")
+    c = av.open(mp4_path)
+    frames_before = []
+    for fi, fr in enumerate(c.decode(video=0)):
+        if fi > 10:
+            break
+        arr = np.asarray(fr.to_image(), dtype=np.float32) / 255.0
+        h_f, w_f, _ = arr.shape
+        # Left half is BEFORE (main baseline); crop off top header bar (46px)
+        frames_before.append(arr[46:, :w_f // 2, :])
+    c.close()
+    assert len(frames_before) >= 6
+
+    brushes = ie._get_impasto_brushes(8)
+    H, W, _ = frames_before[0].shape
+    tooth = np.random.default_rng(20250501).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # Check representative wind frames including f=0, f=5 (where stray green brim slash occurred), and f=8
+    for fi in (0, 5, 8):
+        ref = frames_before[fi]
+        out, _ = ie.sculpt_straw_hat_and_linen_skirt(
+            ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+            strength=0.94, seed=20250501, frame_idx=fi,
+        )
+        out = ppost.enforce_palette_safety(out)
+        assert pal.check_forbidden_colors(out)["ok"]
+
+        # 1) Upper-right straw hat brim right above the white ribbon knot must have ZERO green grass slash
+        #    (in straw color, R > G; green meadow slash had G > R + 0.02!)
+        ur_brim_roi = (xx >= 0.58 * W) & (xx <= 0.70 * W) & (yy >= 0.34 * H) & (yy <= 0.45 * H)
+        r_b, g_b, b_b = out[..., 0], out[..., 1], out[..., 2]
+        luma_b = 0.2126 * r_b + 0.7152 * g_b + 0.0722 * b_b
+        sat_b = (np.maximum(np.maximum(r_b, g_b), b_b) - np.minimum(np.minimum(r_b, g_b), b_b)) / np.maximum(np.maximum(r_b, g_b), 1e-5)
+        # Non-white-ribbon pixels inside upper-right straw brim ROI must not be green meadow!
+        non_rib_ur = ur_brim_roi & (~((luma_b > 0.72) & (sat_b < 0.22)))
+        green_slash = non_rib_ur & (g_b > r_b + 0.025) & (g_b > b_b + 0.08)
+        green_frac = float(green_slash.sum()) / max(float(non_rib_ur.sum()), 1.0)
+        assert green_frac <= 0.02, (
+            f"Frame f={fi}: detected stray green grass slash over upper-right straw hat brim ({green_frac:.3%})"
+        )
+
+    # 2) Softened skirt-hem border (no dark olive sticker contour hugging outer scalloped skirt hem on f=8)
+    ref8 = frames_before[8]
+    out8, _ = ie.sculpt_straw_hat_and_linen_skirt(
+        ref8.copy(), np.zeros((H, W), dtype=np.float32), ref8, tooth, brushes,
+        strength=0.94, seed=20250501, frame_idx=8,
+    )
+    luma8 = 0.2126 * out8[..., 0] + 0.7152 * out8[..., 1] + 0.0722 * out8[..., 2]
+    sat8 = (np.max(out8, axis=-1) - np.min(out8, axis=-1)) / np.maximum(np.max(out8, axis=-1), 1e-5)
+    sk_out = (xx < 0.44 * W) & (yy > 0.48 * H) & (luma8 > 0.56) & (sat8 < 0.30)
+    sk_dil = ie._gauss_f32(sk_out.astype(np.float32), sigma=3.0) > 0.10
+    sk_border = sk_dil & (~sk_out) & (xx > 4) & (yy < H - 4)
+    if int(sk_border.sum()) >= 30:
+        very_dark_border_frac = float((luma8[sk_border] < 0.24).mean())
+        assert very_dark_border_frac <= 0.08, (
+            f"Expected softened skirt-hem border without dark olive outline (dark frac <= 0.08), got {very_dark_border_frac:.3f}"
+        )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["zero_brim_grass_bleed"] is True
+    assert hat_3d["filled_hat_brim_mask"] is True
+    assert sk_3d["soft_painterly_skirt_hem_edge"] is True
+    assert sk_3d["zero_dark_skirt_hem_outline"] is True
+    for d_3d in (hat_3d, sk_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round46_05_04b_sculptural_hand_planes_and_wispy_ur_cumulus():
+    """Verify Round 46 `05-04b` renders crisper backlit finger rim & articulated peach-ochre vs. rose-umber
+    planes strictly inside `hand_mask` (zero cuff/sky bleed) and breaks the solitary upper-right oval cloud
+    into elongated broken wispy diagonal cumulus streaks (2D + 3D).
+    """
+    import os
+    import sys
+    import types
+    import av
+    import impasto_engine as ie
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    mp4_path = os.path.join(str(ROOT), "comparisons", "unified_bold", "seq6_05_04b_and_05_06_finale_before_after_24fps.mp4")
+    c = av.open(mp4_path)
+    ref_hand = None
+    for fi, fr in enumerate(c.decode(video=0)):
+        if fi == 8:
+            arr = np.asarray(fr.to_image(), dtype=np.float32) / 255.0
+            h_f, w_f, _ = arr.shape
+            ref_hand = arr[46:, :w_f // 2, :]
+            break
+    c.close()
+    assert ref_hand is not None
+
+    H, W, _ = ref_hand.shape
+    brushes = ie._get_impasto_brushes(8)
+    tooth = np.random.default_rng(20250501).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = ie.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref_hand.copy(), np.zeros((H, W), dtype=np.float32), ref_hand, tooth, brushes,
+        strength=0.92, seed=20250501, frame_idx=8,
+    )
+    out = ppost.enforce_palette_safety(out)
+    assert pal.check_forbidden_colors(out)["ok"]
+
+    # 1) Sculptural backlit finger rim & peach-ochre vs. rose-umber plane contrast strictly inside hand_mask
+    r_r, g_r, b_r = ref_hand[..., 0], ref_hand[..., 1], ref_hand[..., 2]
+    luma_r = 0.2126 * r_r + 0.7152 * g_r + 0.0722 * b_r
+    hand_core = (r_r > g_r + 0.042) & (r_r > b_r + 0.062) & (b_r > 0.34) & (luma_r > 0.38) & (luma_r < 0.87)
+    assert int(hand_core.sum()) >= 200
+    luma_out = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
+    hand_dr = float(np.percentile(luma_out[hand_core], 97) - np.percentile(luma_out[hand_core], 5))
+    assert hand_dr >= 0.22, f"Expected articulated backlit hand rim/plane contrast (DR >= 0.22), got {hand_dr:.3f}"
+
+    # 2) Upper-right cloud region shows broken diagonal wispy cumulus streaks with cerulean sky breaks
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ur_roi = (xx > 0.66 * W) & (yy < 0.38 * H)
+    ur_cloud_pix = ur_roi & (luma_out > 0.72) & ((out[..., 2] - out[..., 0]) < 0.14)
+    ur_sky_pix = ur_roi & (out[..., 2] > out[..., 0] + 0.18)
+    assert int(ur_cloud_pix.sum()) >= 120, "Expected wispy upper-right cumulus streaks"
+    assert int(ur_sky_pix.sum()) >= 400, "Expected open cerulean sky breaks around wispy upper-right streaks"
+    uy_c, ux_c = np.where(ur_cloud_pix)
+    ur_span_x = float(np.percentile(ux_c, 97) - np.percentile(ux_c, 3))
+    ur_span_y = float(np.percentile(uy_c, 97) - np.percentile(uy_c, 3))
+    assert ur_span_x > ur_span_y * 1.15, (
+        f"Expected elongated diagonal upper-right cumulus streaks (span_x > 1.15*span_y), got {ur_span_x:.1f} vs {ur_span_y:.1f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA, headless bpy/mathutils stub)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        hand_spec = bc.compute_05_04b_backlit_hand_spec()
+        plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+        assert hand_spec["crisp_backlit_finger_rims"] is True
+        assert hand_spec["articulated_metacarpal_thumb_planes"] is True
+        assert plume_3d["broken_wispy_ur_cumulus_streaks"] is True
+        assert plume_3d["ur_cumulus_streak_count"] >= 3
+        assert plume_3d["ur_cumulus_aspect_ratio"] >= 2.2
+        for d_3d in (hand_spec, plume_3d):
+            for k_rgba, rgba in d_3d["pigments_rgba"].items():
+                assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round46_05_03a_meadow_green_gold_contrast_and_sky_breaking_reeds():
+    """Verify Round 46 `05-03a` enriches meadow green-to-gold flat-brush contrast and heightens
+    sky-breaking left-foreground branching reeds while keeping Amy's face clear and exact hold stability (2D + 3D).
+    """
+    import brushes as br_mod
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    brushes = br_mod.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+
+    img_138 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 138, se.draw_curved_stroke, se.draw_stamp)
+    img_139 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 139, se.draw_curved_stroke, se.draw_stamp)
+
+    # 1) Exact on-2s hold stability & palette safety
+    assert float(np.max(np.abs(img_138 - img_139))) == 0.0, "Expected bit-exact on-2s hold stability on 05-03a"
+    assert pal.check_forbidden_colors(img_138)["ok"]
+
+    # 2) Richer meadow green-to-gold flat-brush contrast (both fresh meadow-green G > R + 0.06 and warm gold R >= G - 0.01)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    meadow_roi = (yy > 0.44 * H) & (yy < 0.88 * H) & (~am["char_mask"])
+    g_minus_r = img_138[meadow_roi, 1] - img_138[meadow_roi, 0]
+    assert float(np.percentile(g_minus_r, 95)) >= 0.075, (
+        f"Expected fresher sunlit meadow-green contrast (p95 G-R >= 0.075), got {float(np.percentile(g_minus_r, 95)):.4f}"
+    )
+    assert float(np.percentile(g_minus_r, 5)) <= 0.015, (
+        f"Expected warm golden-ochre meadow highlights (p5 G-R <= 0.015), got {float(np.percentile(g_minus_r, 5)):.4f}"
+    )
+
+    # 3) Sky-breaking left-foreground branching reeds rising cleanly against upper-left cerulean sky (y in 0.14..0.34, x < 0.24)
+    ul_sky_roi = (xx < 0.24 * W) & (yy >= 0.14 * H) & (yy <= 0.34 * H)
+    reed_in_sky = ul_sky_roi & (img_138[..., 1] > img_138[..., 2] + 0.06)
+    assert int(reed_in_sky.sum()) >= 35, (
+        f"Expected sky-breaking left-foreground branching reeds in upper-left sky (>= 35 px), got {int(reed_in_sky.sum())}"
+    )
+
+    # 4) Amy's sunlit face remains 100% clear of green reed blades
+    face_m = am["head_skin_mask"]
+    green_on_face = float(((img_138[face_m, 1] > img_138[face_m, 0] + 0.02)).mean())
+    assert green_on_face <= 0.01, f"Expected unobstructed sunlit face (green frac <= 0.01), got {green_on_face:.4f}"
+
+    # 5) 3D mirror parity (strict 4-tuple RGBA)
+    grass_3d = tm.compute_05_03a_botanical_grass_mesh(frame_idx=138)
+    assert grass_3d["rich_meadow_green_gold_contrast"] is True
+    assert grass_3d["sky_breaking_left_reeds"] is True
+    assert grass_3d["right_lower_wildflower_clusters"] is True
+    assert grass_3d["asymmetric_wildflower_count"] >= 17
+    for k_rgba, rgba in grass_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
 
 
 

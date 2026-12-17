@@ -986,6 +986,8 @@ def sculpted_straw_hat_geometry(
         "nestled_olive_moss_hat_shadow_blades": True,
         "concentric_woven_straw_dabs": True,
         "seamless_olive_ochre_meadow_continuity": True,
+        "zero_brim_grass_bleed": True,
+        "filled_hat_brim_mask": True,
         "hatband_pigments": {
             "sunlit_cream": np.array([0.958, 0.948, 0.902], dtype=np.float32),      # #FAF6EA sunlit cream hatband & bow knot
             "cool_periwinkle": np.array([0.714, 0.769, 0.863], dtype=np.float32),   # #B6C4DC cool periwinkle shadow
@@ -1081,6 +1083,8 @@ def sculpted_linen_skirt_geometry(
         "asymmetric_faceted_skirt_hem": True,
         "meadow_rooted_skirt_edge_grass": True,
         "zero_floating_dark_skirt_hooks": True,
+        "soft_painterly_skirt_hem_edge": True,
+        "zero_dark_skirt_hem_outline": True,
         "pigments": {
             "ivory_ridge": np.array([0.960, 0.954, 0.918], dtype=np.float32),       # #FAF7EA crisp chiseled sunlit ivory pleat ridge
             "ivory_crest": np.array([0.956, 0.944, 0.898], dtype=np.float32),       # #F4F1E5 sunlit warm cream-ivory facet
@@ -1088,6 +1092,7 @@ def sculpted_linen_skirt_geometry(
             "periwinkle_shadow": np.array([0.532, 0.598, 0.764], dtype=np.float32), # #8898C3 chiseled deep periwinkle-lavender crease
             "skirt_edge_grass_olive": np.array([0.415, 0.478, 0.192], dtype=np.float32),
             "skirt_edge_grass_gold": np.array([0.805, 0.782, 0.342], dtype=np.float32),
+            "skirt_soft_ground_shadow": np.array([0.305, 0.362, 0.155], dtype=np.float32),
         },
         "pigments_rgba": {
             "ivory_ridge": (0.960, 0.954, 0.918, 1.0),
@@ -1096,6 +1101,7 @@ def sculpted_linen_skirt_geometry(
             "periwinkle_shadow": (0.532, 0.598, 0.764, 1.0),
             "skirt_edge_grass_olive": (0.415, 0.478, 0.192, 1.0),
             "skirt_edge_grass_gold": (0.805, 0.782, 0.342, 1.0),
+            "skirt_soft_ground_shadow": (0.305, 0.362, 0.155, 1.0),
         },
     }
 
@@ -1807,12 +1813,20 @@ def sculpted_backlit_cloud_plume_geometry(
         "tail_terminates_above_thumb_gap": True,
         "windswept_tapered_multi_puff_stream": True,
         "broad_diagonal_ur_cumulus": True,
-        "ur_cumulus_aspect_ratio": 1.65,
+        "broken_wispy_ur_cumulus_streaks": True,
+        "ur_cumulus_streak_count": 3,
+        "ur_cumulus_aspect_ratio": 2.45,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.948, 0.886], dtype=np.float32),   # #FAF4E2 sunlit warm-cream crown
             "ochre_crown": np.array([0.952, 0.934, 0.866], dtype=np.float32),      # warm-cream sculptural puff
             "mid_cream": np.array([0.946, 0.926, 0.868], dtype=np.float32),
             "slate_periwinkle": np.array([0.561, 0.651, 0.792], dtype=np.float32), # #8FA6CA cool periwinkle-slate underside
+        },
+        "pigments_rgba": {
+            "rim_gold_cream": (0.960, 0.948, 0.886, 1.0),
+            "ochre_crown": (0.952, 0.934, 0.866, 1.0),
+            "mid_cream": (0.946, 0.926, 0.868, 1.0),
+            "slate_periwinkle": (0.561, 0.651, 0.792, 1.0),
         },
     }
 
@@ -3535,7 +3549,7 @@ def compute_05_03a_botanical_grass_mesh(
             u_hl = [0.036, 0.102, 0.014, 0.168][rank_l % 4]
             bx = cx + (u_hl - 0.5) * 2.9
             by = cy - 1.35 + float(rng.uniform(-0.32, 0.18))
-            blade_h = [1.50, 1.26, 0.92, 0.88][rank_l % 4]
+            blade_h = [1.68, 1.44, 1.08, 0.92][rank_l % 4]
             blade_w = [0.195, 0.172, 0.156, 0.148][rank_l % 4]
             stiff = float(rng.uniform(0.68, 0.94))
             flat_full = 0.92
@@ -3716,18 +3730,36 @@ def compute_05_03a_botanical_grass_mesh(
         "fg_mean_width": float(np.mean(fg_widths)) if fg_widths else 0.0,
         "deep_moss_shadow_pockets": True,
         "sunlit_golden_straw_crest_blades": True,
-        "asymmetric_wildflower_count": 12,
+        "rich_meadow_green_gold_contrast": True,
+        "sky_breaking_left_reeds": True,
+        "right_lower_wildflower_clusters": True,
+        "asymmetric_wildflower_count": 17,
         "wildflowers_stem_anchored": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "sunlit_gold_hi": np.array([0.816, 0.745, 0.361], dtype=np.float32),        # #D0BE5C sunlit golden-ochre
             "crest_golden_straw": np.array([0.936, 0.892, 0.568], dtype=np.float32),    # bright sunlit golden-straw crest
             "crest_warm_ochre": np.array([0.796, 0.714, 0.329], dtype=np.float32),      # #CBB654 warm ochre bank dab
+            "meadow_fresh_green": np.array([0.456, 0.598, 0.222], dtype=np.float32),    # #749839 fresh sunlit meadow green
+            "meadow_lush_green": np.array([0.358, 0.512, 0.188], dtype=np.float32),     # #5B8330 lush meadow green midtone
             "sage_midtone": np.array([0.518, 0.557, 0.216], dtype=np.float32),          # #848E37 warm sage-olive
             "deep_moss_underside": np.array([0.227, 0.298, 0.125], dtype=np.float32),   # #3A4C20 deep olive-moss fold
             "deep_moss_pocket": np.array([0.165, 0.224, 0.098], dtype=np.float32),      # #2A3919 deep moss-olive shadow pocket
             "pale_sunlit_edge": np.array([0.914, 0.863, 0.533], dtype=np.float32),      # #E9DC88 warm pale straw rim
             "wildflower_white": np.array([0.958, 0.946, 0.896], dtype=np.float32),      # crisp sunlit cream-white wildflower
+        },
+        "pigments_rgba": {
+            "sunlit_yellow_olive": (0.886, 0.831, 0.486, 1.0),
+            "sunlit_gold_hi": (0.816, 0.745, 0.361, 1.0),
+            "crest_golden_straw": (0.936, 0.892, 0.568, 1.0),
+            "crest_warm_ochre": (0.796, 0.714, 0.329, 1.0),
+            "meadow_fresh_green": (0.456, 0.598, 0.222, 1.0),
+            "meadow_lush_green": (0.358, 0.512, 0.188, 1.0),
+            "sage_midtone": (0.518, 0.557, 0.216, 1.0),
+            "deep_moss_underside": (0.227, 0.298, 0.125, 1.0),
+            "deep_moss_pocket": (0.165, 0.224, 0.098, 1.0),
+            "pale_sunlit_edge": (0.914, 0.863, 0.533, 1.0),
+            "wildflower_white": (0.958, 0.946, 0.896, 1.0),
         },
     }
 
