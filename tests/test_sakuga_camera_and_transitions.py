@@ -5854,6 +5854,174 @@ def test_round34_05_04a_pullback_broad_meadow_patches_and_halo_free_shadow_hollo
     assert hol_3d["broad_pullback_meadow_patches"] is True
 
 
+def test_round35_05_03b_chunky_flat_brush_meadow_slabs_zero_speckle_regression():
+    """Verify Round 35 `05-03b` chunky overlapping flat-brush gouache meadow slabs:
+      1) Strong macro tonal contrast across sunlit golden-chartreuse/olive-ochre & moss-umber slabs (DR >= 0.20)
+         with zero fine pixel-speckle regression (hf_speckle < 0.032).
+      2) Crisp warm golden-ochre/amber-sienna lower hat brim preserved without dark tuft smudging.
+      3) Bit-exact on-2s lock, zero forbidden colors, and 3D mirror parity in `terrain_math`.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.54, 0.62, 0.24
+    hat_m = (((xx - 0.52 * W) / (0.20 * W)) ** 2 + ((yy - 0.42 * H) / (0.16 * H)) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=164)
+    out1, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=165)
+    assert np.array_equal(out0, out1), "05-03b must remain bit-exact on-2s locked on 164/165 pair"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    meadow_roi = out0[int(0.62 * H):int(0.95 * H), int(0.45 * W):int(0.95 * W)]
+    luma_m = 0.2126 * meadow_roi[..., 0] + 0.7152 * meadow_roi[..., 1] + 0.0722 * meadow_roi[..., 2]
+    hf_speckle = float(np.abs(np.diff(luma_m, axis=1)).mean() + np.abs(np.diff(luma_m, axis=0)).mean())
+    macro_dr = float(np.percentile(luma_m, 95) - np.percentile(luma_m, 5))
+    assert hf_speckle < 0.032, f"05-03b meadow regressed into fine pixel speckle (hf_speckle={hf_speckle:.5f})"
+    assert macro_dr >= 0.20, f"05-03b chunky flat-brush meadow slabs lack tonal contrast (DR={macro_dr:.4f})"
+
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["chunky_flat_brush_meadow_slabs"] is True
+    assert hat_3d["hat_shadow_tapered_grass_tufts"] is True
+
+
+def test_round35_05_04a_organic_wildflower_specks_and_halo_free_shadow_hollow():
+    """Verify Round 35 `05-04a` eliminates symmetrical 4-pixel `x` cross wildflower stamps in favor of
+    soft asymmetric painterly specks while preserving the halo-free human-shaped shadow hollow and 3D mirror.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.46, 0.52, 0.21], dtype=np.float32)
+    hol_m = (((xx - 0.44 * W) / 13.0) ** 2 + ((yy - 0.52 * H) / 36.0) ** 2) <= 1.0
+    ref[hol_m] = np.array([0.24, 0.30, 0.14], dtype=np.float32)
+    ref[106:114, 265:275] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[114:142, 260:280] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[142:180, 262:278] = np.array([0.24, 0.33, 0.48], dtype=np.float32)
+
+    emboss_suppress = np.zeros((H, W), dtype=np.float32)
+    out0, _ = imp_eng.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.ones((H, W), dtype=np.float32) * 0.5, ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.96, seed=20250501, frame_idx=240,
+        emboss_suppress_out=emboss_suppress,
+    )
+    out1, _ = imp_eng.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.ones((H, W), dtype=np.float32) * 0.5, ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.96, seed=20250501, frame_idx=241,
+    )
+    assert np.array_equal(out0, out1), "05-04a must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Wildflower specks present in meadow away from figure, and NOT rigid symmetrical 4-pixel crosses
+    luma_out = 0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]
+    meadow_only = (xx < 0.30 * W) | (xx > 0.70 * W)
+    wf_bright = meadow_only & (luma_out > 0.78) & (out0[..., 2] > 0.58)
+    assert int(wf_bright.sum()) >= 12, "05-04a should retain organic cream-white painterly wildflower specks"
+    # Check 90-degree rotational asymmetry on bright wildflower patches (rigid 4-petal cross stamps have near-0 diff)
+    wy, wx = np.where(wf_bright)
+    asym_scores = []
+    for k in range(0, len(wy), max(1, len(wy) // 8)):
+        cy_k, cx_k = int(wy[k]), int(wx[k])
+        if 4 <= cy_k < H - 4 and 4 <= cx_k < W - 4:
+            patch = luma_out[cy_k - 3:cy_k + 4, cx_k - 3:cx_k + 4]
+            rot90_diff = float(np.abs(patch - np.rot90(patch)).mean())
+            asym_scores.append(rot90_diff)
+    assert asym_scores and float(np.mean(asym_scores)) > 0.015, (
+        f"Wildflower specks appear too 4-fold symmetrical (mean rot90 diff={np.mean(asym_scores):.4f})"
+    )
+
+    # 2) Halo-free shadow hollow preserved
+    sdf_h, _, _ = imp_eng.build_05_04a_human_hollow_sdf(H, W, cx_h=0.44 * W, cy_h=0.52 * H, body_h=77.0)
+    rim_ring = (sdf_h > 0.004) & (sdf_h < 0.025)
+    outer_meadow = (sdf_h > 0.065) & (sdf_h < 0.130) & (xx < 0.52 * W)
+    assert float(luma_out[rim_ring].mean()) <= float(luma_out[outer_meadow].mean()) + 0.03
+
+    # 3) 3D mirror parity
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass()
+    assert hol_3d["organic_wildflower_specks"] is True
+    assert hol_3d["enriched_olive_ochre_meadow_patches"] is True
+
+
+def test_round35_05_04b_smooth_palm_shadow_gradient_and_sunlit_grass_tips():
+    """Verify Round 35 `05-04b` backlit hand has a smooth painterly palm-shadow gradient across the
+    thumb-web and palm (no sharp diagonal step discontinuity), retains the blazing golden-cream finger rim
+    and clean cuff zone, and mirrors sunlit grass-tip accents & soft palm shadow in `blender_stage/`.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.58, 0.86  # cerulean sky
+    # Diagonal cloud plume
+    plume_m = (np.abs((xx - 0.42 * W) + 0.45 * (yy - 0.50 * H)) < 0.07 * W) & (yy < 0.82 * H)
+    ref[plume_m] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    # Framing grass banks
+    grass_m = (yy > 0.68 * H) & ((xx < 0.28 * W) | (xx > 0.72 * W))
+    ref[grass_m] = np.array([0.36, 0.48, 0.18], dtype=np.float32)
+    # Synthetic raised hand silhouette (palm + thumb + fingers) + white shirt cuff
+    palm_m = (((xx - 0.56 * W) / (0.085 * W)) ** 2 + ((yy - 0.62 * H) / (0.14 * H)) ** 2) <= 1.0
+    thumb_m = (((xx - 0.45 * W) / (0.065 * W)) ** 2 + ((yy - 0.64 * H) / (0.042 * H)) ** 2) <= 1.0
+    idx_m = (np.abs(xx - 0.51 * W) < 0.018 * W) & (yy > 0.30 * H) & (yy < 0.54 * H)
+    mid_m = (np.abs(xx - 0.56 * W) < 0.018 * W) & (yy > 0.26 * H) & (yy < 0.54 * H)
+    hand_m = palm_m | thumb_m | idx_m | mid_m
+    ref[hand_m] = np.array([0.74, 0.62, 0.54], dtype=np.float32)
+    cuff_m = (np.abs(xx - 0.58 * W) < 0.055 * W) & (yy >= 0.76 * H) & (~hand_m)
+    ref[cuff_m] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), h_buf, ref, tooth, brushes, strength=0.92, seed=20250501, frame_idx=298,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Smooth painterly gradient across strictly interior thumb-web & palm (eroded away from outer backlit rim!)
+    hand_inner = imp_eng._gauss_f32(hand_m.astype(np.float32), sigma=3.0) > 0.94
+    interior_palm = (
+        hand_inner
+        & (xx > 0.44 * W) & (xx < 0.63 * W)
+        & (yy > 0.52 * H) & (yy < 0.72 * H)
+    )
+    assert int(interior_palm.sum()) >= 100
+    luma_h = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
+    gx_h = np.abs(np.diff(luma_h, axis=1, prepend=luma_h[:, :1]))
+    gy_h = np.abs(np.diff(luma_h, axis=0, prepend=luma_h[:1, :]))
+    grad_h = np.sqrt(gx_h * gx_h + gy_h * gy_h)
+    p99_palm_grad = float(np.percentile(grad_h[interior_palm], 99))
+    assert p99_palm_grad < 0.045, (
+        f"05-04b palm/thumb-web still has a sharp shadow step discontinuity (p99_grad={p99_palm_grad:.4f})"
+    )
+
+    # 2) Blazing golden-cream finger rim preserved
+    finger_edge = idx_m & (np.abs(xx - (0.51 - 0.015) * W) < 2.2) & (yy > 0.34 * H) & (yy < 0.48 * H)
+    assert float(luma_h[finger_edge].mean()) > float(luma_h[interior_palm].mean()) + 0.12
+
+    # 3) 3D mirror parity
+    fg_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=298)
+    assert fg_3d["sunlit_grass_tip_accents"] is True
+
+
 
 
 

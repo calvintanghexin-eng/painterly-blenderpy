@@ -970,6 +970,8 @@ def sculpted_straw_hat_geometry(
         "weave_ridge": weave_ridge,
         "warm_amber_brim_shadow": True,
         "meadow_slab_width_px": (45, 110),
+        "chunky_flat_brush_meadow_slabs": True,
+        "hat_shadow_tapered_grass_tufts": True,
     }
 
 
@@ -2479,6 +2481,7 @@ def compute_05_04b_curved_framing_grass(
         "hero_corridor_clear": True,
         "cuff_foreground_grass_overlap": True,
         "cuff_fold_style": "broad_painterly_gouache_folds",
+        "sunlit_grass_tip_accents": True,
         "hold_step": int(hold_step),
         "arrival_gust": round(arrival_gust, 4),
         "sunlit_rim_weight": np.asarray(sunlit_rim_weight, dtype=np.float32),
@@ -2488,7 +2491,7 @@ def compute_05_04b_curved_framing_grass(
             "deep_olive_moss": np.array([0.176, 0.220, 0.098], dtype=np.float32),   # #2D3819 deep umber-moss corner shadow
             "mid_meadow_olive": np.array([0.290, 0.329, 0.133], dtype=np.float32),  # #4A5422 warm-olive moss shadow
             "golden_ochre_rim": np.array([0.784, 0.729, 0.337], dtype=np.float32),  # #C8BA56 sunlit golden-ochre edge
-            "sunlit_cream_tip": np.array([0.851, 0.800, 0.424], dtype=np.float32),  # #D9CC6C warm sunlit golden-ochre
+            "sunlit_cream_tip": np.array([0.892, 0.846, 0.505], dtype=np.float32),  # #E4D881 warm backlit sunlit tip accent
         },
     }
 
@@ -2951,6 +2954,8 @@ def compute_05_04a_tufted_hollow_grass(
         "silhouette_mode": "human_shaped_supine_hollow",
         "halo_free_outer_rim": True,
         "broad_pullback_meadow_patches": True,
+        "organic_wildflower_specks": True,
+        "enriched_olive_ochre_meadow_patches": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,

@@ -2255,6 +2255,7 @@ def build_05_04b_curved_framing_grass(sky, n_blades=42, frame_idx=292, seed=1404
         "broad_brush_reed_mode": bool(fg.get("broad_brush_reed_mode", True)),
         "blade_segments": int(fg["blade_segments"]),
         "hero_corridor_clear": bool(fg["hero_corridor_clear"]),
+        "sunlit_grass_tip_accents": bool(fg.get("sunlit_grass_tip_accents", True)),
         "hold_step": int(fg["hold_step"]),
         "pigments": pigs,
     }
@@ -2564,11 +2565,13 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
     rng = np.random.default_rng((int(seed) + 53) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     r_brim = 0.24
-    # Round 30: Earthy olive-ochre & deep moss chunky tuft palette + warm cream-ochre straw crown highlight
+    # Round 35: Earthy olive-ochre, golden-chartreuse & deep moss-umber chunky slab/tuft palette
     pigs = {
-        "tuft_olive_gold": np.array([0.725, 0.706, 0.306], dtype=np.float32),  # #B9B44E earthy ochre-gold
-        "tuft_deep_moss": np.array([0.208, 0.271, 0.114], dtype=np.float32),   # #35451D deep olive-moss
-        "hat_crown_cream_ochre": np.array([0.956, 0.916, 0.655], dtype=np.float32),  # warm chunky crown highlight
+        "tuft_olive_gold": np.array([0.725, 0.706, 0.306], dtype=np.float32),       # #B9B44E earthy ochre-gold
+        "tuft_chartreuse_hi": np.array([0.824, 0.808, 0.328], dtype=np.float32),    # #D2CE54 golden-chartreuse highlight
+        "tuft_deep_moss": np.array([0.208, 0.271, 0.114], dtype=np.float32),        # #35451D deep olive-moss
+        "tuft_moss_umber": np.array([0.128, 0.176, 0.072], dtype=np.float32),       # #212D12 deep moss-umber shadow
+        "hat_crown_cream_ochre": np.array([0.956, 0.916, 0.655], dtype=np.float32), # warm chunky crown highlight
     }
 
     verts = []
@@ -2653,6 +2656,9 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         "blade_lengths": np.asarray(blade_lengths, dtype=np.float32),
         "root_z": np.asarray(root_zs, dtype=np.float32),
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "chunky_slab_contrast": True,
+        "hat_shadow_tapered_tufts": True,
+        "lower_right_corner_tufts": True,
         "pigments": pigs,
     }
 

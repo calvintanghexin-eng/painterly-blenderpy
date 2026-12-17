@@ -688,9 +688,11 @@ def make_05_04b_backlit_hand_gouache_material(name="Mat_05_04b_Hand_Gouache_Rim"
     golden-cream backlit rim-light along every finger and thumb edge (zero muddy cross-hatching).
     """
     pigs = {
-        "skin_peach_lit": np.array([0.858, 0.688, 0.562], dtype=np.float32),
-        "skin_ochre_shd": np.array([0.678, 0.506, 0.408], dtype=np.float32),
-        "rim_golden_cream": np.array([0.960, 0.916, 0.742], dtype=np.float32),
+        "skin_peach_lit": np.array([0.952, 0.768, 0.612], dtype=np.float32),
+        "skin_peach_sss": np.array([0.918, 0.616, 0.464], dtype=np.float32),
+        "skin_ochre_shd": np.array([0.784, 0.494, 0.369], dtype=np.float32),
+        "skin_terracotta_soft": np.array([0.714, 0.420, 0.306], dtype=np.float32),
+        "rim_golden_cream": np.array([0.960, 0.935, 0.780], dtype=np.float32),
         "cuff_ivory_lit": np.array([0.958, 0.946, 0.908], dtype=np.float32),
         "cuff_periwinkle_fold": np.array([0.628, 0.692, 0.824], dtype=np.float32),
     }

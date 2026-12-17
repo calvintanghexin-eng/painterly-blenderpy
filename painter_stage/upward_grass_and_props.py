@@ -141,6 +141,8 @@ def _draw_pointed_gouache_blade(
     droop_px=0.0,
     rim_strength=0.62,
     tooth_buf=None,
+    col_tip_accent=None,
+    tip_accent_strength=0.0,
 ):
     """Round 31: Seamless single-curve outline-free flat-brush gouache grass blade tapering smoothly
     to a crisp botanical point over the upper 35% of the blade (`hw(u) -> 0` at `u = 1.0`).
@@ -241,6 +243,14 @@ def _draw_pointed_gouache_blade(
         )
         rw = float(np.clip(rim_strength, 0.0, 0.85)) * rim_w[:, None]
         col = col * (1.0 - rw) + col_rim[None, :] * rw
+
+    if col_tip_accent is not None and tip_accent_strength > 1e-4:
+        # Round 35: Warm sunlit backlit rim accent along the upper 32% blade tip
+        v_norm_t = perp_m / np.maximum(hw_m, 0.65)
+        tip_u = np.power(np.clip((u_m - 0.66) / 0.30, 0.0, 1.0), 1.20)
+        tip_edge = 0.42 + 0.58 * np.clip((v_norm_t - 0.18) / 0.62, 0.0, 1.0)
+        tw = float(np.clip(tip_accent_strength, 0.0, 0.88)) * (tip_u * tip_edge)[:, None]
+        col = col * (1.0 - tw) + col_tip_accent[None, :] * tw
 
     patch = canvas[by0:by1, bx0:bx1]
     dst = patch[my_k, mx_k]
