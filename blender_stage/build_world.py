@@ -215,16 +215,17 @@ def build_sculpted_meadow_props(sky1):
     m_sk.update()
     obj_sk = bpy.data.objects.new("Elma_LinenSkirt", m_sk)
     obj_sk.pass_index = 8
+    sk_pig = skirt_geom["pigments"]
     mat_sk = make_3tier_material(
         "Mat_Elma_LinenSkirt_Impasto",
-        np.array([0.958, 0.946, 0.906], dtype=np.float32),   # #FAF6EA sunlit warm ivory crest
-        np.array([0.932, 0.922, 0.892], dtype=np.float32),   # soft warm-ivory mid linen plane
-        np.array([0.652, 0.706, 0.816], dtype=np.float32),   # #9BAAC9-#B9C4DA gentle curved periwinkle-lavender crease
+        sk_pig["ivory_ridge"],
+        sk_pig["ivory_crest"],
+        sk_pig["periwinkle_shadow"],
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
-        t_mid=0.22, t_bright=0.55,
-        normal_perturb_strength=0.14, normal_noise_scale=7.5,
-        warm_sun_tint=0.12, cool_shadow_tint=0.16, shadow_mode="indigo",
+        t_mid=0.26, t_bright=0.58,
+        normal_perturb_strength=0.16, normal_noise_scale=7.5,
+        warm_sun_tint=0.12, cool_shadow_tint=0.18, shadow_mode="indigo",
     )
     # Round 12: Add directional linen-crease ShaderNodeTexWave ('BANDS') modulation to Mat_Elma_LinenSkirt_Impasto
     if mat_sk.use_nodes and mat_sk.node_tree is not None:

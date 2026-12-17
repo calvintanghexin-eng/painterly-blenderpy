@@ -4621,16 +4621,18 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                                val_tex=v_t, val_strength=(0.40 if is_mac else 0.34))
             else:
                 if is_mac and info.get("special_mode") == "f5_petal_macro":
-                    # Round 9 + Round 5 (Cut 4): Sculpted botanical gouache macro white wildflower petal on 05-05b
+                    # Round 9 + Round 45 (Cut 4): Sculpted botanical gouache macro white wildflower petal on 05-05b
+                    # oriented as a broader graceful floating boat (~21.5 deg upward-right tilt, ~26% wider span)
                     # with gentle, hypnotic on-2s rotational drift + subtle macro push leading into 05-06a!
                     lf_5b = int(info.get("local_f24", 0))
                     hold_5b = float(lf_5b // 2)
                     push_5b = 1.0 + 0.028 * min(3.0, hold_5b)
-                    drift_rot_5b = 0.042 * min(3.0, hold_5b)
-                    L_mp = 0.255 * H * push_5b  # ~184*s px half-length -> graceful delicate floating wildflower petal
-                    W_mp = L_mp * 0.38
+                    drift_rot_5b = 0.032 * min(3.0, hold_5b)
+                    L_mp = 0.320 * H * push_5b  # ~26% broader horizontal floating-boat span
+                    W_mp = L_mp * 0.34
+                    boat_ang_5b = math.radians(-21.5) + drift_rot_5b
                     _paint_macro_white_petal_procedural(
-                        canvas, fx, fy, L_mp, W_mp, fl["rot_rad"] + drift_rot_5b, brushes, s, b_state=b_state
+                        canvas, fx, fy, L_mp, W_mp, boat_ang_5b, brushes, s, b_state=b_state
                     )
                     continue
 

@@ -7833,6 +7833,212 @@ def test_round44_05_03b_concentric_woven_straw_hat_and_olive_ochre_meadow_contin
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}, got {len(rgba)}"
 
 
+def test_round45_05_05b_floating_boat_petal_orientation_and_broader_span():
+    """Verify Round 45 `05-05b` re-orients the cupped petal to a gentle ~20-24 deg upward-right
+    floating-boat posture with ~25-30% broader horizontal span while preserving Round 44's 5
+    sculpted longitudinal ridges, zero dark outlines, and 3D mirror parity.
+    """
+    import math
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    # Baseline petal already tilted -26 deg (mimicking real Seq 8 baseline that previously compounded to ~50 deg!)
+    ang0 = math.radians(-26.0)
+    ca0, sa0 = math.cos(ang0), math.sin(ang0)
+    dx = xx - 0.50 * W
+    dy = yy - 0.50 * H
+    u0 = (dx * ca0 + dy * sa0) / (0.145 * W)
+    v0 = (-dx * sa0 + dy * ca0) / (0.068 * W)
+    in_base = (u0 * u0 + v0 * v0) <= 1.0
+    ref[in_base] = np.array([0.86, 0.87, 0.88], dtype=np.float32)
+    ys_in, xs_in = np.where(in_base)
+    base_bw = float(xs_in.max() - xs_in.min() + 1)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(45055)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=45055, frame_idx=244, lead_swirl=0.2,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=45055, frame_idx=245, lead_swirl=0.2,
+    )
+
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # Measure resulting petal mask PCA orientation and horizontal span
+    luma_o = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_o = luma_o > 0.52
+    assert int(pet_o.sum()) >= 1200
+    ys_o, xs_o = np.where(pet_o)
+    dx_o = xs_o.astype(np.float64) - float(xs_o.mean())
+    dy_o = ys_o.astype(np.float64) - float(ys_o.mean())
+    ang_o = 0.5 * math.atan2(2.0 * float(np.mean(dx_o * dy_o)), float(np.mean(dx_o * dx_o) - np.mean(dy_o * dy_o)))
+    tilt_up_right_deg = -math.degrees(ang_o)
+    assert 14.0 <= tilt_up_right_deg <= 32.0, (
+        f"Expected gentle horizontal floating-boat tilt (14..32 deg upward-right), got {tilt_up_right_deg:.1f} deg"
+    )
+    out_bw = float(xs_o.max() - xs_o.min() + 1)
+    out_bh = float(ys_o.max() - ys_o.min() + 1)
+    assert out_bw >= base_bw * 1.15, f"Expected broader horizontal boat span (>= 1.15x base {base_bw:.1f}), got {out_bw:.1f}"
+    assert out_bw / max(out_bh, 1.0) >= 1.35, f"Expected graceful elongated boat aspect ratio >= 1.35, got {out_bw / max(out_bh, 1.0):.2f}"
+
+    # Preserve Round 44 sculpted ridge tonal range & 3D mirror parity
+    pet_dr = float(np.percentile(luma_o[pet_o], 96) - np.percentile(luma_o[pet_o], 6))
+    assert pet_dr >= 0.22, f"Expected sculpted petal ridge DR >= 0.22, got {pet_dr:.3f}"
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["floating_boat_petal_orientation"] is True
+    assert pet_3d["horizontal_span_scale"] >= 1.25
+    assert 20.0 <= pet_3d["petal_tilt_deg"] <= 24.0
+    assert sky_3d["floating_boat_petal_orientation"] is True
+    assert 20.0 <= sky_3d["petal_tilt_deg"] <= 24.0
+    for d_3d in (pet_3d, sky_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round45_05_03b_relaxed_ribbon_drape_and_chiseled_linen_skirt():
+    """Verify Round 45 `05-03b` replaces stiff boomerang ribbon prongs with a relaxed draped fabric
+    bow & gentler downward-curling tail resting in the meadow, enriches the lower-left linen skirt
+    with expressive chiseled cream-ivory vs. periwinkle-lavender pleats, and mirrors in 3D.
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.50, 0.58, 0.22
+    hat_m = (((xx - 0.54 * W) / (0.18 * W)) ** 2 + ((yy - 0.38 * H) / (0.15 * H)) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    # Hatband + stiff horizontal right prongs
+    rib_m = (
+        (yy >= 0.36 * H) & (yy <= 0.42 * H)
+        & (xx >= 0.45 * W) & (xx <= 0.80 * W)
+    )
+    ref[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    sk_m = (xx < 0.30 * W) & (yy > 0.58 * H)
+    ref[sk_m] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(45038)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=45038, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=45038, frame_idx=157,
+    )
+
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma0 = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    cmax0 = np.max(out0, axis=-1)
+    cmin0 = np.min(out0, axis=-1)
+    sat0 = (cmax0 - cmin0) / np.maximum(cmax0, 1e-5)
+
+    # 1) Downward-curling draped ribbon tail rests naturally BELOW the old horizontal prong band
+    lower_tail_roi = (xx >= 0.64 * W) & (xx <= 0.88 * W) & (yy >= 0.44 * H) & (yy <= 0.68 * H)
+    draped_rib_pix = lower_tail_roi & (luma0 > 0.64) & (sat0 < 0.30)
+    assert int(draped_rib_pix.sum()) >= 60, (
+        f"Expected relaxed downward-curling ribbon tail pixels below knot (>= 60), got {int(draped_rib_pix.sum())}"
+    )
+
+    # 2) Chiseled sunlit cream-ivory vs. cool periwinkle-lavender linen skirt pleats
+    sk_in = (xx < 0.24 * W) & (yy > 0.66 * H)
+    sk_dr = float(np.percentile(luma0[sk_in], 95) - np.percentile(luma0[sk_in], 5))
+    assert sk_dr >= 0.20, f"Expected expressive chiseled linen skirt pleat DR >= 0.20, got {sk_dr:.3f}"
+    # Cool periwinkle-lavender shadow facets have B > R while sunlit cream-ivory ridges have R > B
+    sk_b_minus_r = (out0[sk_in, 2] - out0[sk_in, 0])
+    assert float(np.percentile(sk_b_minus_r, 95)) >= 0.06, "Expected cool periwinkle-lavender skirt shadow facets (B > R)"
+    assert float(np.percentile(sk_b_minus_r, 5)) <= -0.02, "Expected warm cream-ivory skirt ridge facets (R > B)"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["relaxed_draped_ribbon_bow"] is True
+    assert hat_3d["downward_curling_ribbon_tails"] is True
+    assert hat_3d["nestled_olive_moss_hat_shadow_blades"] is True
+    assert sk_3d["chiseled_angular_linen_pleats"] is True
+    assert sk_3d["asymmetric_faceted_skirt_hem"] is True
+    for d_3d in (hat_3d, sk_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round45_05_01a_faceted_diagonal_cumulus_and_asymmetric_flank_grass():
+    """Verify Round 45 `05-01a` ONLY upgrades clouds to faceted diagonally sweeping cumulus banks
+    with wispy broken tail puffs and breaks left/right flank grass symmetry with varied organic
+    heights & crossing angles while keeping `05-01b` 100% untouched and distinct (2D + 3D).
+    """
+    import brushes as br_mod
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    brushes = br_mod.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    img_1a = yo.render_yuasa_opening_canvas(
+        W, H, sky1, brushes, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp
+    )
+    img_1b = yo.render_yuasa_opening_canvas(
+        W, H, sky1, brushes, "05-01b", 44, se.draw_curved_stroke, se.draw_stamp
+    )
+
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(img_1a))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(img_1b))["ok"]
+
+    # 1) Left vs right foreground grass flanks on 05-01a are genuinely asymmetric (not mirror twins!)
+    y_fl0, y_fl1 = int(0.32 * H), int(0.95 * H)
+    w_fl = int(0.36 * W)
+    left_fl = img_1a[y_fl0:y_fl1, :w_fl]
+    right_fl_mirror = img_1a[y_fl0:y_fl1, W - w_fl:][:, ::-1, :]
+    flank_asym_mad = float(np.mean(np.abs(left_fl - right_fl_mirror)))
+    assert flank_asym_mad >= 0.06, (
+        f"Expected asymmetric organic left vs right flank grass on 05-01a (MAD >= 0.06), got {flank_asym_mad:.4f}"
+    )
+
+    # 2) Upper sky on 05-01a retains rich cerulean sky & faceted warm-ivory/slate-blue cumulus contrast
+    upper_sky = img_1a[:int(0.55 * H), :]
+    luma_sky = 0.2126 * upper_sky[..., 0] + 0.7152 * upper_sky[..., 1] + 0.0722 * upper_sky[..., 2]
+    sky_dr = float(np.percentile(luma_sky, 98) - np.percentile(luma_sky, 10))
+    assert sky_dr >= 0.26, f"Expected rich faceted cumulus-to-sky contrast (DR >= 0.26), got {sky_dr:.3f}"
+
+    # 3) 05-01b remains distinct from 05-01a (horizontal meadow skim without 05-01a upright flank grass)
+    diff_1a_1b = float(np.mean(np.abs(img_1a - img_1b)))
+    assert diff_1a_1b >= 0.12, f"Expected 05-01b to remain distinct from 05-01a (MAD >= 0.12), got {diff_1a_1b:.4f}"
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA, 05-01a gated)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=0)
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02", frame_idx=60)
+    assert spec_1a["faceted_diagonal_cumulus_banks"] is True
+    assert spec_1a["wispy_broken_cloud_tail_puffs"] is True
+    assert spec_1a["asymmetric_organic_flank_grass"] is True
+    assert spec_1a["crossing_flank_blade_angles"] is True
+    assert spec_02["asymmetric_organic_flank_grass"] is False
+    for k_rgba, rgba in spec_1a["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+
 
 
 

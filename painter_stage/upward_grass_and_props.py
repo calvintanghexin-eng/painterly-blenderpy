@@ -566,10 +566,11 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     ang_s = np.arctan2(dy_s, dx_s)  # angles from -65 deg (top-left) to -5 deg (bottom-right)
     # Organic scalloped pleated hem radius R_hem(ang): 5 graceful undulating cloth pleats!
     ang_deg_s = np.degrees(ang_s)
-    # Soft breeze ripple along hem + gentle pleat undulation
-    pleat_wave = np.sin((ang_deg_s + 54.0) * (math.pi / 11.5))
-    pleat_wave2 = np.cos((ang_deg_s + 48.0) * (math.pi / 23.0))
-    r_hem = W * (0.375 + 0.022 * pleat_wave + 0.012 * pleat_wave2 - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
+    # Round 45: Asymmetric chiseled pleated hem radius R_hem(ang) breaking up overly uniform outer scallop
+    pleat_wave = np.sin((ang_deg_s + 54.0) * (math.pi / 11.2))
+    pleat_wave2 = np.cos((ang_deg_s + 46.0) * (math.pi / 19.5))
+    pleat_facet = np.tanh(2.2 * np.sin((ang_deg_s + 52.0) * (math.pi / 14.5)))
+    r_hem = W * (0.376 + 0.018 * pleat_wave + 0.015 * pleat_wave2 + 0.011 * pleat_facet - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
     # Softly fade radial boundary for smooth 1.5px anti-aliased hand-painted edge
     skirt_alpha = np.clip((r_hem - r_s) / 2.2, 0.0, 1.0) * (ang_deg_s > -74.0) * (ang_deg_s < 4.0)
     # Cast meadow shadow extending cleanly 20-28px beyond hem toward lower-right
@@ -749,31 +750,34 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         # Composite crown cleanly on top of brim
         patch_h[:] = patch_h * (1.0 - crown_a[..., None]) + crown_buf * crown_a[..., None]
 
-    # 3) Delicate light warm-cream silk ribbon tails emerging cleanly from right side of hatband,
-    #    LIFTING ONCE with subtle secondary breeze ripple and SETTLING smoothly!
+    # 3) Round 45: Relaxed, organically draped cream-white silk fabric bow & gentler downward-curling
+    #    ribbon tails resting naturally in the meadow with smooth breeze flutter!
     t_hold = float(np.clip((local_beat - 2.25) / 1.40, 0.0, 1.0))
     st_3b = float(np.clip(sakuga_tension, 0.0, 1.0))
     flutter = ((math.sin(math.pi * t_hold) ** 1.45) + 0.12 * math.sin(2.0 * math.pi * t_hold) * math.sin(math.pi * t_hold)) * (1.0 + 0.35 * st_3b)
     rib_x0 = hx + rx_c * 0.88
     rib_y0 = hy_c_base + ry_c * 0.08
-    for r_i, (len_m, ang_base, lift_m) in enumerate([(1.48, 0.06, -0.34), (1.16, 0.28, -0.22)]):
+    for r_i, (len_m, ang_base, lift_m, sag_sgn) in enumerate([
+        (1.18, 0.42, -0.18, +1.0),   # Primary relaxed downward-curling tail resting in meadow
+        (0.76, 0.82, -0.12, -0.85),  # Secondary shorter tucked companion tail
+    ]):
         ang = ang_base + lift_m * flutter
         rx1 = rib_x0 + math.cos(ang) * r_brim_px * len_m
         ry1 = rib_y0 + math.sin(ang) * r_brim_px * len_m
-        sag_r = r_brim_px * (0.075 + 0.105 * flutter) * (-1.0 if r_i == 0 else 1.0)
+        sag_r = r_brim_px * (0.14 + 0.08 * flutter) * sag_sgn
         # Soft cast ribbon shadow on grass
-        draw_curved_stroke_fn(canvas, rib_x0 + 4.0 * s, rib_y0 + 7.0 * s, rx1 + 4.0 * s, ry1 + 9.0 * s + 18.0 * s * flutter,
-                              sag_r * 0.55, r_brim_px * 0.032, flat_b[r_i], sh_col, None, 0.28 + 0.12 * flutter)
+        draw_curved_stroke_fn(canvas, rib_x0 + 4.0 * s, rib_y0 + 7.0 * s, rx1 + 4.0 * s, ry1 + 9.0 * s + 12.0 * s * flutter,
+                              sag_r * 0.65, r_brim_px * 0.036, flat_b[r_i], sh_col, None, 0.28 + 0.10 * flutter)
         c_rib = band_lit if r_i == 0 else band_shad
-        draw_curved_stroke_fn(canvas, rib_x0, rib_y0, rx1, ry1, sag_r, r_brim_px * 0.036,
-                              flat_b[r_i], c_rib, band_lit, 0.97)
-    # Round 41: Crisp painterly cream-white silk ribbon bow & central knot where tails meet right side of hatband
-    draw_curved_stroke_fn(canvas, rib_x0 - 11.0 * s, rib_y0 - 9.0 * s, rib_x0 + 2.0 * s, rib_y0 - 2.0 * s,
-                          -5.0 * s, r_brim_px * 0.056, flat_b[0], band_lit, band_shad, 0.96)
-    draw_curved_stroke_fn(canvas, rib_x0 - 2.0 * s, rib_y0 + 2.0 * s, rib_x0 + 12.0 * s, rib_y0 + 9.0 * s,
-                          5.0 * s, r_brim_px * 0.054, flat_b[1 % len(flat_b)], band_lit, band_shad, 0.96)
+        draw_curved_stroke_fn(canvas, rib_x0, rib_y0, rx1, ry1, sag_r, r_brim_px * 0.044,
+                              flat_b[r_i], c_rib, band_lit if r_i == 0 else band_shad, 0.97)
+    # Relaxed organically draped silk fabric bow & gathered central knot where tails meet right side of hatband
+    draw_curved_stroke_fn(canvas, rib_x0 - 8.0 * s, rib_y0 - 8.0 * s, rib_x0 + 10.0 * s, rib_y0 - 3.0 * s,
+                          -7.0 * s, r_brim_px * 0.068, flat_b[0], band_lit, band_shad, 0.96)
+    draw_curved_stroke_fn(canvas, rib_x0 - 2.0 * s, rib_y0 + 2.0 * s, rib_x0 + 14.0 * s, rib_y0 + 13.0 * s,
+                          7.5 * s, r_brim_px * 0.064, flat_b[1 % len(flat_b)], band_lit, band_shad, 0.96)
     draw_curved_stroke_fn(canvas, rib_x0 - 6.0 * s, rib_y0 - 3.0 * s, rib_x0 + 7.0 * s, rib_y0 + 3.0 * s,
-                          2.5 * s, r_brim_px * 0.058, flat_b[0], band_lit, None, 0.98)
+                          2.5 * s, r_brim_px * 0.060, flat_b[0], band_lit, None, 0.98)
 
     # 4) Round 6 + Round 8: Natural varied-length curved meadow grass blades rising organically
     #    from the surrounding meadow IN FRONT OF the lower hat brim & scalloped skirt hem
