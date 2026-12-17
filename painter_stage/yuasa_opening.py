@@ -643,16 +643,16 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     c_moss_dark  = np.array([0.290, 0.329, 0.133], dtype=np.float32)  # #4A5422 rich warm-olive moss shadow
     c_sage_mid   = np.array([0.455, 0.492, 0.196], dtype=np.float32)  # lush olive-sage midtone
     c_ochre_mid  = np.array([0.625, 0.630, 0.268], dtype=np.float32)  # warm sunlit olive-ochre blade body
-    c_ochre_edge = np.array([0.784, 0.729, 0.337], dtype=np.float32)  # #C8BA56 sunlit golden-ochre edge
-    c_ochre_sun  = np.array([0.851, 0.800, 0.424], dtype=np.float32)  # #D9CC6C luminous golden-ochre highlight
-    c_ochre_tip  = np.array([0.914, 0.862, 0.508], dtype=np.float32)  # #E9DC82 warm golden-ochre backlit rim tip accent
+    c_ochre_edge = np.array([0.848, 0.778, 0.352], dtype=np.float32)  # #D8C65A warm golden-ochre sunlit inner rim
+    c_ochre_sun  = np.array([0.902, 0.842, 0.432], dtype=np.float32)  # #E6D76E luminous golden-ochre inner highlight
+    c_ochre_tip  = np.array([0.938, 0.886, 0.525], dtype=np.float32)  # #EFE286 warm golden-ochre backlit rim tip accent
 
     # 3a) Dense 3-tier tapered pointed bottom & lower-meadow framing blades (rises naturally with dive_acc!)
     bottom_tiers = [
         # (n_blades, hw_lo, hw_hi, h_base_fr, col_b, col_u, col_r, rim_s)
-        (26, 9.5, 16.0, 0.24, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.45),
-        (24, 7.5, 13.0, 0.27, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.58),
-        (20, 5.5, 10.0, 0.22, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.48),
+        (26, 9.5, 16.0, 0.24, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.68),
+        (24, 7.5, 13.0, 0.27, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.78),
+        (20, 5.5, 10.0, 0.22, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.66),
     ]
     for ti, (n_bl, hw_lo, hw_hi, h_fr, cb, cu, cr, r_s) in enumerate(bottom_tiers):
         rng_bt = np.random.default_rng(83200 + ti * 419)
@@ -686,16 +686,19 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 canvas, xr, yr, xt, yt, sag_px, hw_r,
                 col_body=cb, col_upper=cu, col_rim=cr,
                 alpha=0.97, droop_px=droop_px, rim_strength=r_s,
+                col_tip_accent=c_ochre_tip,
+                tip_accent_strength=0.62,
+                rim_side=(1.0 if nx_b <= 0.0 else -1.0),
             )
 
-    # 4) Round 32: TALL SWEEPING BILATERAL FLANK FRAMING BLADES (55-68% UP LEFT & RIGHT EDGES!)
-    #    Deep warm-olive / umber-moss corner grounding (#2D3819 / #4A5422) + sunlit golden-ochre edges (#C8BA56 / #D9CC6C),
-    #    curving gracefully inward along both left & right flanks while leaving the central-upper cerulean sky wide open!
+    # 4) Round 32 + Round 38: TALL SWEEPING BILATERAL FLANK FRAMING BLADES (55-68% UP LEFT & RIGHT EDGES!)
+    #    Deep warm-olive / umber-moss corner grounding (#2D3819 / #4A5422) + warm golden-ochre sunlit inner-curve
+    #    highlights (#D8C65A / #E6D76E / #EFE286) facing the open cerulean sky on BOTH left & right flanks!
     flank_tiers = [
         # (n_per_side, hw_lo, hw_hi, reach_lo, reach_hi, col_b, col_u, col_r, rim_s)
-        (16, 13.5, 22.0, 0.56, 0.68, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.50),  # Tall lush mid-back flank sweep
-        (15, 10.5, 17.5, 0.52, 0.65, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.64),  # Tall sunlit golden-ochre flank sweep
-        (14, 15.0, 25.0, 0.44, 0.62, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.54),  # Deep umber-moss foreground corner grounding
+        (16, 13.5, 22.0, 0.56, 0.68, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.76),  # Tall lush mid-back flank sweep
+        (15, 10.5, 17.5, 0.52, 0.65, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.86),  # Tall sunlit golden-ochre flank sweep
+        (14, 15.0, 25.0, 0.44, 0.62, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.74),  # Deep umber-moss foreground corner grounding
     ]
     for fti, (n_side, hw_lo, hw_hi, r_lo, r_hi, cb, cu, cr, r_s) in enumerate(flank_tiers):
         rng_fl = np.random.default_rng(84500 + fti * 521)
@@ -739,7 +742,8 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                     col_body=cb, col_upper=cu, col_rim=cr,
                     alpha=0.98, droop_px=droop_px, rim_strength=r_s,
                     col_tip_accent=c_ochre_tip,
-                    tip_accent_strength=(0.78 if fti == 1 else (0.68 if fti == 0 else 0.58)),
+                    tip_accent_strength=(0.84 if fti == 1 else (0.76 if fti == 0 else 0.68)),
+                    rim_side=in_sgn,
                 )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!

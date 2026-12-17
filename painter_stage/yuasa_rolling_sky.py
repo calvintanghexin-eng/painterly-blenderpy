@@ -343,13 +343,26 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         yy_r, xx_r = np.mgrid[by0:by1, bx0:bx1].astype(np.float32)
         dx_r = xx_r - float(ctr_x)
         dy_r = yy_r - float(ctr_y)
-        r_pix = np.sqrt(dx_r * dx_r + dy_r * dy_r + 1e-4)
-        th_pix = np.arctan2(dy_r, dx_r)
-        # Wrapped angular offset relative to cloud center angle th_c_p in [-pi, pi]
-        dth = np.arctan2(np.sin(th_pix - float(th_c_p)), np.cos(th_pix - float(th_c_p)))
+        ca_c, sa_c = math.cos(float(th_c_p)), math.sin(float(th_c_p))
+        c_scr_x = float(ctr_x) + float(r_mid_p) * ca_c
+        c_scr_y = float(ctr_y) + float(r_mid_p) * sa_c
+        dcx_r = xx_r - c_scr_x
+        dcy_r = yy_r - c_scr_y
 
-        lu = dth / max(float(half_arc_p), 0.12)
-        lv = (r_pix - float(r_mid_p)) / max(float(thick_p) * 0.55, 8.0)
+        if float(r_mid_p) < 0.28 * float(H):
+            # Round 38: Inner central cumulus uses local rotated Cartesian coordinates so puffs near the
+            # roll center NEVER suffer polar-origin pinch/beak singularities at 200% macro!
+            half_tan_px = max(float(r_mid_p) * float(half_arc_p) * 1.15, float(thick_p) * 0.62)
+            half_rad_px = max(float(thick_p) * 0.55, 8.0)
+            lu = (dcx_r * (-sa_c) + dcy_r * ca_c) / half_tan_px
+            lv = (dcx_r * ca_c + dcy_r * sa_c) / half_rad_px
+        else:
+            r_pix = np.sqrt(dx_r * dx_r + dy_r * dy_r + 1e-4)
+            th_pix = np.arctan2(dy_r, dx_r)
+            # Wrapped angular offset relative to cloud center angle th_c_p in [-pi, pi]
+            dth = np.arctan2(np.sin(th_pix - float(th_c_p)), np.cos(th_pix - float(th_c_p)))
+            lu = dth / max(float(half_arc_p), 0.12)
+            lv = (r_pix - float(r_mid_p)) / max(float(thick_p) * 0.55, 8.0)
 
         # Deterministic cloud-local locked cold-press paper tooth & gentle contour wobble (ZERO boiling!)
         seed_f = float(cseed_p) * 0.23
@@ -363,12 +376,6 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             + 0.40 * np.cos(lu * 16.5 - lv * 10.5 - seed_f * 0.6)
         ).astype(np.float32)
 
-        # Screen-space cloud centroid for consistent top-lit / bottom-shaded lighting across the entire -188 deg roll
-        ca_c, sa_c = math.cos(float(th_c_p)), math.sin(float(th_c_p))
-        c_scr_x = float(ctr_x) + float(r_mid_p) * ca_c
-        c_scr_y = float(ctr_y) + float(r_mid_p) * sa_c
-        dcx_r = xx_r - c_scr_x
-        dcy_r = yy_r - c_scr_y
         # Positive sun_dot_px = upper sunlit crest; negative = lower shaded underside (screen-space consistent!)
         sun_dot_px = np.clip(
             (dcx_r * float(rim_dx_unit) + dcy_r * float(rim_dy_unit)) / max(float(thick_p) * 0.52, 10.0),
@@ -381,13 +388,16 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         sdf_union = np.full(lu.shape, 1e3, dtype=np.float32)
         crown_weight = np.zeros(lu.shape, dtype=np.float32)
         crevice_weight = np.zeros(lu.shape, dtype=np.float32)
+        k_smin = 0.22
         for (pu_c, pv_c, ru_c, rv_c, is_hero) in puffs_p:
             ux_p = (lu - pu_c) / ru_c
             uy_p = (lv - pv_c) / rv_c
-            # Superellipse p=2.7: crisp chunky rounded-blocky gouache puffs, ZERO comb-tooth spikes!
-            d_se = (np.abs(ux_p) ** 2.7 + np.abs(uy_p) ** 2.7) ** (1.0 / 2.7) - 1.0
-            d_se = d_se + (wob_c * 0.028 + tooth_c * 0.010)
-            sdf_union = np.minimum(sdf_union, d_se)
+            # Round 38: Chunky, sculptural rounded gouache puff lobes (p=2.05 + polynomial smooth-min union)
+            # Eliminates sharp angular/beak-like polygon corners at 200% macro while staying cohesive & bold!
+            d_se = (np.abs(ux_p) ** 2.05 + np.abs(uy_p) ** 2.05) ** (1.0 / 2.05) - 1.0
+            d_se = d_se + (wob_c * 0.018 + tooth_c * 0.007)
+            h_sm = np.clip(0.5 + 0.5 * (sdf_union - d_se) / k_smin, 0.0, 1.0)
+            sdf_union = sdf_union * (1.0 - h_sm) + d_se * h_sm - k_smin * h_sm * (1.0 - h_sm)
             in_dome = np.clip((0.05 - d_se) / 0.16, 0.0, 1.0)
             sun_face = np.clip(0.56 + 0.54 * (ux_p * float(sun_tan) + uy_p * float(sun_rad)), 0.0, 1.0)
             if is_hero:
@@ -397,12 +407,14 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
                 in_dome * np.clip(0.48 - 0.52 * (ux_p * float(sun_tan) + uy_p * float(sun_rad)), 0.0, 1.0),
             )
 
-        # Softly cap angular ends so clouds stay chunky & rounded (zero comb-tooth spikes!)
-        d_ends = (np.abs(lu) - 0.98) / 0.20
-        sdf_cloud = np.maximum(sdf_union, d_ends - 0.14)
+        # Round 38: Smooth-maximum angular end rounding (eliminates straight radial corner slices!)
+        d_ends = (np.abs(lu) - 1.04) / 0.26 - 0.12
+        k_smax = 0.22
+        h_sx = np.clip(0.5 + 0.5 * (d_ends - sdf_union) / k_smax, 0.0, 1.0)
+        sdf_cloud = sdf_union * (1.0 - h_sx) + d_ends * h_sx + k_smax * h_sx * (1.0 - h_sx)
 
         pix_scale = max(float(thick_p) * 0.55, 16.0)
-        edge_w = max(0.026, 2.2 / pix_scale)
+        edge_w = max(0.032, 2.8 / pix_scale)
         cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w + 0.5, 0.0, 1.0)
         cloud_alpha = (cloud_alpha * cloud_alpha * (3.0 - 2.0 * cloud_alpha)).astype(np.float32)
         if not np.any(cloud_alpha > 0.01):
@@ -427,17 +439,19 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             c_cloud = np.clip(c_cloud * (1.0 + 0.014 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
             a_3 = (cloud_alpha * 0.82)[..., None]
         else:
-            # Round 33: Properly lit sunlit warm cream-ivory crests (#FDF7E6-#F7ECCD) above soft periwinkle-cerulean
-            # undersides (#A2B9DD-#7E99C7) — screen-space consistent across the full -188 deg roll!
+            # Round 38: Sunlit warm cream-ivory crests (#FDF7E6-#F7ECCD) with a softly feathered mid-tone bridge
+            # (#CBD4E0) into soft periwinkle-cerulean undersides (#A2B9DD-#7E99C7) — zero abrupt color seam!
             c_cream_hi = np.array([0.960, 0.946, 0.892], dtype=np.float32)  # #FDF7E6 sunlit warm cream-ivory crest
             c_cream_lo = np.array([0.954, 0.925, 0.808], dtype=np.float32)  # #F7ECCD warm sunlit ivory body
+            c_bridge   = np.array([0.798, 0.832, 0.876], dtype=np.float32)  # #CBD4E0 softly feathered mid-tone bridge
             c_peri_hi  = np.array([0.635, 0.725, 0.867], dtype=np.float32)  # #A2B9DD soft periwinkle-cerulean halftone
             c_peri_lo  = np.array([0.494, 0.600, 0.780], dtype=np.float32)  # #7E99C7 soft periwinkle-cerulean underside
             # Positive anti_sun_proj = lower screen-space underside of the cloud!
             anti_sun_proj = -sun_dot_px
-            shelf_t = np.clip((anti_sun_proj - 0.08 + 0.12 * wob_c) / 0.76, 0.0, 1.0)
-            shelf_step = np.clip((shelf_t - 0.44) / 0.28, 0.0, 1.0)
+            shelf_t = np.clip((anti_sun_proj - 0.04 + 0.11 * wob_c) / 0.82, 0.0, 1.0)
+            shelf_step = np.clip((shelf_t - 0.34) / 0.42, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
+            bridge_w = (4.0 * shelf_step * (1.0 - shelf_step) * 0.62)[..., None]
 
             planar_var = 0.022 * wob_c + 0.016 * tooth_c
             warm_w = np.clip(0.38 + 0.42 * crown_weight + planar_var, 0.0, 0.82)[..., None]
@@ -450,6 +464,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             under_w = np.clip((shelf_t - 0.56) / 0.36, 0.0, 1.0)[..., None]
             c_shelf = c_peri_hi[None, None, :] * (1.0 - 0.72 * under_w) + c_peri_lo[None, None, :] * (0.72 * under_w)
             c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf * shelf_step[..., None]
+            c_cloud = c_cloud * (1.0 - bridge_w) + c_bridge[None, None, :] * bridge_w
             c_cloud = np.clip(c_cloud * (1.0 + 0.008 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
             a_3 = (cloud_alpha * 0.97)[..., None]
 

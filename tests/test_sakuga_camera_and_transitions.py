@@ -6383,6 +6383,173 @@ def test_round37_05_03a_sculptural_multi_tiered_upper_right_cumulus_puffs():
     assert hgeo["ur_puff_count"] == 3
 
 
+def test_round38_05_05b_ruffled_petal_brushwork_and_swirling_backdrop():
+    """Round 38: Verify 05-05b macro white petal has organic ruffled/curved silhouette,
+    warm sunlit ivory-cream impasto ridge strokes & directional vein/fold striations
+    (zero cellular mottling, zero forbidden colors), framed by visible swirling deep
+    indigo-teal gouache backdrop strokes, while keeping twilight luma cleanly in band.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rng_t = np.random.default_rng(38055)
+    tooth = np.clip(0.50 + 0.35 * np.sin(xx * 0.45) * np.cos(yy * 0.45) + rng_t.normal(0.0, 0.12, (H, W)), 0.0, 1.0).astype(np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o0, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0, lead_swirl=0.0)
+    o1, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1, lead_swirl=0.0)
+    assert np.array_equal(o0, o1), "05-05b must remain bit-exact on-2s locked"
+    safe0 = ppost.enforce_palette_safety(o0)
+    assert pal.check_forbidden_colors(safe0)["ok"], f"05-05b forbidden color: {pal.check_forbidden_colors(safe0)}"
+
+    # 1) Internal petal brushwork/ridge variance (warm ivory-cream ridges vs cool grey-blue folds)
+    luma = 0.2126 * o0[..., 0] + 0.7152 * o0[..., 1] + 0.0722 * o0[..., 2]
+    pet_mask = (luma > 0.48) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    assert int(pet_mask.sum()) >= 1200, f"Expected substantial macro petal area, got {int(pet_mask.sum())}"
+    pet_luma_std = float(luma[pet_mask].std())
+    assert pet_luma_std >= 0.085, f"Expected rich internal petal ridge/fold variance (>= 0.085), got {pet_luma_std:.4f}"
+    # Warm sunlit ivory-cream ridge pixels (R > B + 0.04) present inside petal
+    warm_ridge = pet_mask & (luma > 0.84) & ((o0[..., 0] - o0[..., 2]) > 0.04)
+    assert int(warm_ridge.sum()) >= 180, f"Expected warm sunlit ivory-cream ridge strokes, got {int(warm_ridge.sum())} px"
+
+    # 2) Visible swirling deep indigo-teal gouache backdrop strokes (palette-safe, stronger texture)
+    outer_bg = (((xx - 0.50 * W) / (0.24 * W)) ** 2 + ((yy - 0.50 * H) / (0.22 * H)) ** 2) > 1.0
+    bg_b_std = float(o0[..., 2][outer_bg].std())
+    bg_g_std = float(o0[..., 1][outer_bg].std())
+    assert bg_b_std >= 0.032 and bg_g_std >= 0.024, (
+        f"Expected visible swirling indigo-teal backdrop strokes (std_b>=0.032, std_g>=0.024), got b={bg_b_std:.4f}, g={bg_g_std:.4f}"
+    )
+    # Twilight mean luma cleanly in monotonic twilight band
+    mean_luma = float(luma.mean())
+    assert 0.14 <= mean_luma <= 0.36, f"05-05b mean luma out of twilight band: {mean_luma:.4f}"
+
+    # 3) 3D mirror parity
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["ruffled_curved_silhouette"] is True
+    assert pet_3d["impasto_ridge_vein_striations"] is True
+    assert pet_3d["swirling_indigo_teal_backdrop"] is True
+
+
+def test_round38_05_04a_broad_flat_brush_meadow_dr_and_crisp_shadow():
+    """Round 38: Verify 05-04a overhead meadow has broad flat-brush gouache patchwork
+    lifting dynamic range cleanly (>= 0.42) and a crisp, grounded painterly dark-olive
+    cast shadow silhouette on the sunlit meadow patch.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.46, 0.52, 0.21], dtype=np.float32)
+    hol_m = (((xx - 0.475 * W) / 14.0) ** 2 + ((yy - 0.52 * H) / 38.0) ** 2) <= 1.0
+    ref[hol_m] = np.array([0.24, 0.30, 0.14], dtype=np.float32)
+    ref[102:111, 265:276] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[111:142, 260:281] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[142:182, 262:279] = np.array([0.24, 0.33, 0.48], dtype=np.float32)
+
+    out, _ = imp_eng.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.ones((H, W), dtype=np.float32) * 0.5, ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.96, seed=20250501, frame_idx=266,
+    )
+    safe = ppost.enforce_palette_safety(out)
+    assert pal.check_forbidden_colors(safe)["ok"], f"05-04a forbidden color: {pal.check_forbidden_colors(safe)}"
+
+    # 1) Dynamic range lift >= 0.42 across the overhead meadow frame
+    luma = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.42, f"Expected 05-04a DR >= 0.42 with broad flat-brush meadow patchwork, got {dr:.4f}"
+
+    # 2) Crisp grounded dark-olive cast shadow: sharp contrast between inside hollow and immediate exterior
+    sdf_h, _, _ = imp_eng.build_05_04a_human_hollow_sdf(H, W, cx_h=0.475 * W, cy_h=0.52 * H, body_h=83.2)
+    inner_shd = sdf_h < -0.015
+    outer_near = (sdf_h > 0.025) & (sdf_h < 0.075) & (xx < 0.52 * W)
+    assert int(inner_shd.sum()) >= 80 and int(outer_near.sum()) >= 80
+    shd_luma = float(luma[inner_shd].mean())
+    out_luma = float(luma[outer_near].mean())
+    assert shd_luma < 0.30, f"Expected grounded dark-olive cast shadow (luma < 0.30), got {shd_luma:.4f}"
+    assert (out_luma - shd_luma) >= 0.14, (
+        f"Expected crisp shadow-to-meadow separation (>= 0.14), got {out_luma - shd_luma:.4f}"
+    )
+
+    # 3) 3D mirror parity
+    shd_3d = tm.compute_shadow_hollow_modulation(
+        np.array([-0.90, -0.50], dtype=np.float64),
+        np.array([0.0, 0.0], dtype=np.float64),
+    )
+    assert shd_3d["crisp_grounded_cast_shadow"] is True
+    assert shd_3d["broad_flat_brush_meadow_patchwork"] is True
+
+
+def test_round38_05_02_rounded_cloud_lobes_and_05_01a_golden_ochre_grass_rims():
+    """Round 38: Verify 05-02 rolling sky clouds have rounded gouache puff lobes with
+    soft mid-tone cream-to-periwinkle bridge (no sharp jagged polygon corners) and
+    05-01a framing foreground grass blades feature warm golden-ochre sunlit inner-curve
+    highlights on BOTH left and right flanks without disturbing 05-01b.
+    """
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+    import yuasa_rolling_sky as yrs
+
+    W, H = 640, 360
+    sky = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+
+    # 1) 05-02 rounded gouache cloud lobes + soft mid-tone bridge
+    c02 = yrs.render_rolling_sky_canvas(W, H, sky, brushes, 74, se.draw_curved_stroke, se._sample_bilinear)
+    safe02 = ppost.enforce_palette_safety(c02)
+    assert pal.check_forbidden_colors(safe02)["ok"], f"05-02 forbidden color: {pal.check_forbidden_colors(safe02)}"
+    luma02 = 0.2126 * c02[..., 0] + 0.7152 * c02[..., 1] + 0.0722 * c02[..., 2]
+    dr02 = float(np.percentile(luma02, 95) - np.percentile(luma02, 5))
+    assert dr02 >= 0.45, f"Expected 05-02 DR preserved (>= 0.45), got {dr02:.4f}"
+    # Soft mid-tone bridge pixels between warm cream and cool periwinkle present in central sky ring
+    cy_m, cx_m = H // 2, W // 2
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    in_sky_ring = (((xx - cx_m) / (0.34 * W)) ** 2 + ((yy - cy_m) / (0.40 * H)) ** 2) <= 1.0
+    mid_bridge = in_sky_ring & (luma02 > 0.72) & (luma02 < 0.88) & (c02[..., 2] > 0.78)
+    assert int(mid_bridge.sum()) >= 400, f"Expected soft mid-tone cloud bridge pixels (>= 400), got {int(mid_bridge.sum())}"
+
+    # 2) 05-01a warm golden-ochre sunlit inner-curve edge highlights on BOTH left and right flanks
+    c01a = yo.render_yuasa_opening_canvas(W, H, sky, brushes, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    c01b = yo.render_yuasa_opening_canvas(W, H, sky, brushes, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c01a))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c01b))["ok"]
+    assert float(np.mean(np.abs(c01a - c01b))) >= 0.14, "05-01a and 05-01b must remain 100% distinct"
+
+    # Measure warm golden-ochre highlight pixels (warm yellow-gold: R>0.72, G>0.68, B<0.55) on both flanks
+    left_flank = c01a[int(0.42 * H):int(0.95 * H), :int(0.32 * W)]
+    right_flank = c01a[int(0.42 * H):int(0.95 * H), int(0.68 * W):]
+    gold_l = (left_flank[..., 0] > 0.72) & (left_flank[..., 1] > 0.68) & (left_flank[..., 2] < 0.55)
+    gold_r = (right_flank[..., 0] > 0.72) & (right_flank[..., 1] > 0.68) & (right_flank[..., 2] < 0.55)
+    assert int(gold_l.sum()) >= 350, f"Expected warm golden-ochre rim highlights on left flank (>= 350 px), got {int(gold_l.sum())}"
+    assert int(gold_r.sum()) >= 350, f"Expected warm golden-ochre rim highlights on right flank (>= 350 px), got {int(gold_r.sum())}"
+
+    # 3) 3D mirror parity
+    cld_3d = tm.sculpted_cumulus_billow_geometry(blocky_puff_mode=True)
+    assert cld_3d["rounded_gouache_puff_lobes"] is True
+    assert cld_3d["soft_midtone_bridge"] is True
+    g01a_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    assert g01a_3d["inner_sunlit_golden_ochre_rim"] is True
+
+
+
 
 
 

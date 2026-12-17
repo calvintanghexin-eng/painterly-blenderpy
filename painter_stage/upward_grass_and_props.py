@@ -143,6 +143,7 @@ def _draw_pointed_gouache_blade(
     tooth_buf=None,
     col_tip_accent=None,
     tip_accent_strength=0.0,
+    rim_side=1.0,
 ):
     """Round 31: Seamless single-curve outline-free flat-brush gouache grass blade tapering smoothly
     to a crisp botanical point over the upper 35% of the blade (`hw(u) -> 0` at `u = 1.0`).
@@ -234,22 +235,24 @@ def _draw_pointed_gouache_blade(
         col = np.clip(col * (1.0 + 0.032 * (t_k - 0.5))[:, None], 0.036, 0.945)
 
     if col_rim is not None and rim_strength > 1e-4:
-        # Subtle sunward/moonlit outer-edge catchlight (strictly along outer edge, never a center stripe!)
-        v_norm = perp_m / np.maximum(hw_m, 0.65)
+        # Subtle sunward/moonlit inner-or-outer-edge catchlight (strictly along one sunlit edge, never a center stripe!)
+        rim_sgn = 1.0 if float(rim_side) >= 0.0 else -1.0
+        v_norm = (perp_m * rim_sgn) / np.maximum(hw_m, 0.65)
         rim_w = (
-            np.clip((v_norm - 0.52) / 0.32, 0.0, 1.0)
-            * np.clip((0.94 - u_m) / 0.16, 0.0, 1.0)
+            np.clip((v_norm - 0.44) / 0.36, 0.0, 1.0)
+            * np.clip((0.96 - u_m) / 0.14, 0.0, 1.0)
             * np.clip((u_m - 0.06) / 0.14, 0.0, 1.0)
         )
-        rw = float(np.clip(rim_strength, 0.0, 0.85)) * rim_w[:, None]
+        rw = float(np.clip(rim_strength, 0.0, 0.88)) * rim_w[:, None]
         col = col * (1.0 - rw) + col_rim[None, :] * rw
 
     if col_tip_accent is not None and tip_accent_strength > 1e-4:
-        # Round 35: Warm sunlit backlit rim accent along the upper 32% blade tip
-        v_norm_t = perp_m / np.maximum(hw_m, 0.65)
-        tip_u = np.power(np.clip((u_m - 0.66) / 0.30, 0.0, 1.0), 1.20)
-        tip_edge = 0.42 + 0.58 * np.clip((v_norm_t - 0.18) / 0.62, 0.0, 1.0)
-        tw = float(np.clip(tip_accent_strength, 0.0, 0.88)) * (tip_u * tip_edge)[:, None]
+        # Round 35 + Round 38: Warm sunlit backlit rim accent along the upper 32% blade tip (aligned with rim_side!)
+        rim_sgn_t = 1.0 if float(rim_side) >= 0.0 else -1.0
+        v_norm_t = (perp_m * rim_sgn_t) / np.maximum(hw_m, 0.65)
+        tip_u = np.power(np.clip((u_m - 0.64) / 0.32, 0.0, 1.0), 1.15)
+        tip_edge = 0.44 + 0.56 * np.clip((v_norm_t - 0.14) / 0.62, 0.0, 1.0)
+        tw = float(np.clip(tip_accent_strength, 0.0, 0.90)) * (tip_u * tip_edge)[:, None]
         col = col * (1.0 - tw) + col_tip_accent[None, :] * tw
 
     patch = canvas[by0:by1, bx0:bx1]
