@@ -583,6 +583,7 @@ def integrate_overhead_figure_and_meadow(
     strength: float = 1.0,
     seed: int = 20250501,
     frame_idx: int = 0,
+    emboss_suppress_out: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Dissolve stair-stepped pixel cutouts on the overhead lying figure (`05-04a`) into
     hand-painted meadow-hollow integration:
@@ -740,10 +741,14 @@ def integrate_overhead_figure_and_meadow(
             patch_w[:] = patch_w * (1.0 - core_a[..., None]) + c_fl_c[None, None, :] * core_a[..., None]
 
     # 1) Ground-contact shadow occlusion around the figure perimeter (subtle grounding, zero dark ring halo!)
+    #    Round 17: Also smoothly tone down any bright pale-greenish/cream AA fringe hugging dark-denim
+    #    trouser legs and arms so scaled-down pullback frames have zero bright edge chatter at 200% macro.
     pad_sh = max(14, int(round(20.0 * max(fig_s, 0.75) * s)))
     sy0, sy1 = max(0, y0_f - pad_sh), min(H, y1_f + pad_sh)
     sx0, sx1 = max(0, x0_f - pad_sh), min(W, x1_f + pad_sh)
     sub_fig = fig_mask[sy0:sy1, sx0:sx1].astype(np.float32)
+    dark_limb_m = jeans_m | skin_m | hair_m
+    sub_dark_limb = dark_limb_m[sy0:sy1, sx0:sx1].astype(np.float32)
     # Shift slightly down-right (+1.8*s, +1.6*s) opposite upper-left summer sun
     ox_sh = max(1, int(round(1.8 * s * fig_s)))
     oy_sh = max(1, int(round(1.6 * s * fig_s)))
@@ -754,15 +759,29 @@ def integrate_overhead_figure_and_meadow(
     sh_col = np.array([0.255, 0.315, 0.222], dtype=np.float32)[None, None, :]
     out[sy0:sy1, sx0:sx1] = out[sy0:sy1, sx0:sx1] * (1.0 - sh_alpha[..., None]) + sh_col * sh_alpha[..., None]
 
-    # 2) Round 2 + Round 6 + Round 10: Clean, simplified gouache clothing planes inside the lying figure
+    # Round 17: Smooth dilated figure collar around dark-denim/skin silhouette to suppress bright
+    # pale-greenish/cream edge chatter where meadow emboss/highlights meet narrow trouser legs & arms.
+    limb_collar = np.clip(_gauss_f32(sub_dark_limb, sigma=max(2.6, 4.2 * s)) * 2.10, 0.0, 1.0)
+    limb_outer = np.clip(limb_collar * (1.0 - sub_fig), 0.0, 1.0)
+    sub_out_l = out[sy0:sy1, sx0:sx1]
+    sub_luma_l = (0.2126 * sub_out_l[..., 0] + 0.7152 * sub_out_l[..., 1] + 0.0722 * sub_out_l[..., 2])
+    bright_chatter = np.clip((sub_luma_l - 0.50) / 0.24, 0.0, 1.0) * limb_outer * (0.48 * strength)
+    mid_olive_collar = np.array([0.415, 0.505, 0.235], dtype=np.float32)[None, None, :]
+    out[sy0:sy1, sx0:sx1] = sub_out_l * (1.0 - bright_chatter[..., None]) + mid_olive_collar * bright_chatter[..., None]
+
+    # 2) Round 2 + Round 6 + Round 10 + Round 17: Clean, simplified gouache clothing planes inside the lying figure
     #    (off-white tee, slate-indigo trousers, warm skin, dark hair) — removes blotchy impasto noise &
     #    dampens heightfield relief UNIFORMLY inside the figure (including thin legs/arms at max pullback!)
     #    and across a wide smooth transition collar outside the silhouette (ZERO Sobel height cliff / wavy halo,
     #    ZERO hard rectangular ROI box seam!).
     fig_canvas = out[y0_f:y1_f, x0_f:x1_f].copy()
-    fig_h_collar = np.clip(_gauss_f32(sub_fig, sigma=max(4.2, 6.8 * s)) * 1.90, 0.0, 1.0)
-    fig_h_soft = np.maximum(sub_fig, fig_h_collar)
-    h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.92 * strength * fig_h_soft)
+    fig_h_collar = np.clip(_gauss_f32(sub_fig, sigma=max(5.2, 8.2 * s)) * 2.15, 0.0, 1.0)
+    fig_h_soft = np.maximum(sub_fig, np.maximum(fig_h_collar, limb_collar))
+    h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.96 * strength * fig_h_soft)
+    if emboss_suppress_out is not None:
+        # Suppress bright emboss/spec highlights inside the smooth dilated figure & dark-limb collar
+        emb_collar = np.clip(np.maximum(sub_fig, np.maximum(fig_h_collar * 0.92, limb_collar * 1.0)), 0.0, 1.0) * strength
+        emboss_suppress_out[sy0:sy1, sx0:sx1] = np.maximum(emboss_suppress_out[sy0:sy1, sx0:sx1], emb_collar)
     fig_ref = ref_img[y0_f:y1_f, x0_f:x1_f]
     fig_tooth = tooth_buf[y0_f:y1_f, x0_f:x1_f]
 
@@ -906,8 +925,20 @@ def integrate_overhead_figure_and_meadow(
                     base_g = np.array([0.46, 0.56, 0.27], dtype=np.float32)
 
                 dv_t = float(rng_t.uniform(-0.045, 0.055))
-                col0 = pal.apply_painterly_temp_shift(base_g * 0.96, dv_t - 0.02, temp_strength=0.36, min_val=0.06, max_val=0.88)
-                col1 = pal.apply_painterly_temp_shift(base_g * 1.06, dv_t + 0.04, temp_strength=0.36, min_val=0.08, max_val=0.90)
+                # Round 17: Along dark-denim trousers and thin arms, keep perimeter grass tufts
+                # harmoniously subdued (never bright pale-greenish/cream highlights hugging dark jeans!)
+                is_near_dark_limb = bool(dark_limb_m[int(np.clip(round(by_p), 0, H - 1)), int(np.clip(round(bx_p), 0, W - 1))])
+                if is_near_dark_limb:
+                    base_g = np.minimum(base_g, np.array([0.46, 0.56, 0.26], dtype=np.float32))
+                    col0 = pal.apply_painterly_temp_shift(base_g * 0.90, dv_t - 0.02, temp_strength=0.28, min_val=0.06, max_val=0.68)
+                    col1 = pal.apply_painterly_temp_shift(base_g * 0.96, dv_t, temp_strength=0.28, min_val=0.06, max_val=0.72)
+                    tuft_alp_mul = 0.55 * pullback_scale
+                    tuft_h_mul = 0.02 * fig_s
+                else:
+                    col0 = pal.apply_painterly_temp_shift(base_g * 0.96, dv_t - 0.02, temp_strength=0.36, min_val=0.06, max_val=0.88)
+                    col1 = pal.apply_painterly_temp_shift(base_g * 1.06, dv_t + 0.04, temp_strength=0.36, min_val=0.08, max_val=0.90)
+                    tuft_alp_mul = pullback_scale
+                    tuft_h_mul = 0.08 * fig_s
 
                 tuft_len = float(rng_t.uniform(5.5, 9.5)) * s * fig_s
                 tuft_wid = float(rng_t.uniform(1.8, 3.0)) * s * fig_s
@@ -920,20 +951,20 @@ def integrate_overhead_figure_and_meadow(
                     out, h_out, ref_img, tooth_buf,
                     tcx, tcy, tuft_len, tuft_wid, tuft_ang,
                     col0, col1,
-                    alpha_scale=float(rng_t.uniform(0.30, 0.48)) * strength * pullback_scale,
-                    height_scale=0.10 * fig_s,
+                    alpha_scale=float(rng_t.uniform(0.30, 0.48)) * strength * tuft_alp_mul,
+                    height_scale=tuft_h_mul,
                     b_alpha=b_a, b_height=b_h, b_val=b_v,
                     edge_tol=1.8,  # Intentionally feather across the grass-to-figure silhouette!
                     tooth_strength=0.28,
                 )
 
-    # Round 10: Re-dampen heightfield smoothly across the figure silhouette collar after Step 4 tufts
+    # Round 10 + Round 17: Re-dampen heightfield smoothly across the figure silhouette collar after Step 4 tufts
     # so the downstream 3D impasto relief pass NEVER produces a wavy vertical halo/ripple around legs/torso!
-    h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.88 * strength * fig_h_soft)
+    h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.96 * strength * fig_h_soft)
 
-    # 5) Round 8: Enrich the dark human-shaped meadow shadow hollow next to the lying figure
-    #    with directional wind-swept grass-blade brushwork, cool-olive / muted slate-indigo
-    #    shadow-core tonal variation, and warm dappled sunlit-edge modulation + feathered dry-brush wisps!
+    # 5) Round 8 + Round 17: Enrich the dark human-shaped meadow shadow hollow next to the lying figure
+    #    with broad, cohesive flat-brush dark-olive/moss gouache planes inside the hollow and subtle
+    #    low-contrast curved grass tufts restricted primarily to the outer rim!
     out, h_out = _enrich_overhead_shadow_hollow(
         out, h_out, ref_img, tooth_buf, brushes,
         fig_mask=fig_mask,
@@ -943,6 +974,7 @@ def integrate_overhead_figure_and_meadow(
         strength=strength,
         seed=seed,
         frame_idx=frame_idx,
+        emboss_suppress_out=emboss_suppress_out,
     )
 
     return out.astype(np.float32), h_out.astype(np.float32)
@@ -961,6 +993,7 @@ def _enrich_overhead_shadow_hollow(
     strength: float = 1.0,
     seed: int = 20250501,
     frame_idx: int = 0,
+    emboss_suppress_out: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Round 8: Enrich the empty human-shaped meadow shadow hollow next to the lying figure in `05-04a`.
 
@@ -1067,61 +1100,72 @@ def _enrich_overhead_shadow_hollow(
     dapple_eff = (dapple_w * dapple_tooth)[..., None]
     out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - dapple_eff) + c_dapple_warm[None, None, :] * dapple_eff
 
-    # 3) Round 10: Broad cohesive directional gouache grass brushwork INSIDE the shadow hollow
-    #    (replaces choppy short dark rectangles with broad, painterly olive-moss sweeps!)
+    # 3) Round 10 + Round 17: Broad, cohesive, confident FLAT-BRUSH dark-olive/moss gouache planes
+    #    INSIDE the shadow hollow (eliminating busy bright micro-relief squiggles at 200% macro!).
+    #    Flatten residual heightfield & suppress bright emboss catchlights inside the recessed hollow core.
+    h_out[py0:py1, px0:px1] = h_out[py0:py1, px0:px1] * (1.0 - 0.86 * strength * core_w)
+    if emboss_suppress_out is not None:
+        hol_emb_w = np.clip(soft_hol * 0.92, 0.0, 0.90) * sub_fig_excl * strength
+        emboss_suppress_out[py0:py1, px0:px1] = np.maximum(emboss_suppress_out[py0:py1, px0:px1], hol_emb_w)
+
     hol_ys, hol_xs = np.where(hol_mask)
-    n_inner = min(46, max(24, int(round(36 * fig_s))))
-    bristle_ids_h = (0, 1, 2, 4, 5, 6)
+    n_inner = min(30, max(16, int(round(24 * fig_s))))
+    flat_ids_h = (3, 7, 0, 4)
     if len(hol_ys) >= 16:
+        # Softly unify underlying noise inside hollow core before laying broad flat-brush gouache planes
+        sub_h_sm = _gauss_f32(out[py0:py1, px0:px1], sigma=max(1.8, 3.0 * s))
+        sm_blend = (core_w * (0.48 * strength))[..., None]
+        out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - sm_blend) + sub_h_sm * sm_blend
+
         inner_canvas = out.copy()
         inner_h = h_out.copy()
-        # Stratified vertical sampling along the human-shaped hollow so head, torso, and legs all get lively sweeps
+        # Stratified vertical sampling along the human-shaped hollow so head, torso, and legs get broad cohesive planes
         ord_y = np.argsort(hol_ys * W + hol_xs)
         pick_idx = np.linspace(0, len(ord_y) - 1, n_inner, dtype=np.int32)
         for ki, pi_idx in enumerate(pick_idx):
             idx_p = ord_y[pi_idx]
-            px_i = float(hol_xs[idx_p]) + float(rng_h.uniform(-2.2, 2.2)) * s
-            py_i = float(hol_ys[idx_p]) + float(rng_h.uniform(-2.2, 2.2)) * s
+            px_i = float(hol_xs[idx_p]) + float(rng_h.uniform(-2.0, 2.0)) * s
+            py_i = float(hol_ys[idx_p]) + float(rng_h.uniform(-2.0, 2.0)) * s
             uf_i = (px_i - float(hx0)) / float(hw_h)
             vf_i = (py_i - float(hy0)) / float(hh_h)
 
-            # Wind-swept pressed grass flow: curving gently ENE across the recessed hollow with on-2s locked sway
-            sway_i = 0.10 * math.sin(t_wind * 1.15 + uf_i * 3.2 + vf_i * 4.0)
-            base_ang = math.radians(-26.0 + 30.0 * (vf_i - 0.5) - 16.0 * (uf_i - 0.5)) + sway_i + float(rng_h.uniform(-0.22, 0.22))
-            st_len = float(rng_h.uniform(18.0, 32.0)) * s * fig_s
-            st_wid = float(rng_h.uniform(6.5, 12.5)) * s * fig_s
+            # Broad, confident flat-brush dark-olive/moss gouache planes sweeping ENE across the pressed hollow
+            sway_i = 0.08 * math.sin(t_wind * 1.15 + uf_i * 2.8 + vf_i * 3.4)
+            base_ang = math.radians(-24.0 + 22.0 * (vf_i - 0.5) - 12.0 * (uf_i - 0.5)) + sway_i + float(rng_h.uniform(-0.16, 0.16))
+            st_len = float(rng_h.uniform(24.0, 42.0)) * s * fig_s
+            st_wid = float(rng_h.uniform(10.0, 18.0)) * s * fig_s
 
-            # Harmonious olive-moss / cool-olive / sage-olive painterly tones (zero choppy dark blocks)
+            # Cohesive dark-olive / moss / muted slate-olive tones (zero high-contrast interior chatter)
             if uf_i < 0.42 and (ki % 3 == 0):
-                c0, c1 = c_slate_core * 0.55 + c_cool_olive * 0.45, c_cool_olive
+                c0, c1 = c_slate_core * 0.42 + c_cool_olive * 0.58, c_cool_olive
             elif ki % 3 == 1:
-                c0, c1 = c_cool_olive, c_mid_olive
+                c0, c1 = c_cool_olive, c_cool_olive * 0.55 + c_mid_olive * 0.45
             else:
-                c0, c1 = c_cool_olive * 0.96, c_mid_olive * 0.92
+                c0, c1 = c_cool_olive * 0.96, c_mid_olive * 0.84
 
-            dv_h = float(rng_h.uniform(-0.035, 0.045))
-            c0 = pal.apply_painterly_temp_shift(c0, dv_h - 0.015, temp_strength=0.34, min_val=0.06, max_val=0.82)
-            c1 = pal.apply_painterly_temp_shift(c1, dv_h + 0.025, temp_strength=0.34, min_val=0.06, max_val=0.84)
+            dv_h = float(rng_h.uniform(-0.025, 0.030))
+            c0 = pal.apply_painterly_temp_shift(c0, dv_h - 0.012, temp_strength=0.28, min_val=0.06, max_val=0.72)
+            c1 = pal.apply_painterly_temp_shift(c1, dv_h + 0.015, temp_strength=0.28, min_val=0.06, max_val=0.74)
 
-            b_a, b_h, b_v = brushes[bristle_ids_h[ki % len(bristle_ids_h)] % len(brushes)]
+            b_a, b_h, b_v = brushes[flat_ids_h[ki % len(flat_ids_h)] % len(brushes)]
             _stamp_impasto_dab(
                 inner_canvas, inner_h, ref_img, tooth_buf,
                 px_i, py_i, st_len, st_wid, base_ang,
                 c0, c1,
-                alpha_scale=float(rng_h.uniform(0.30, 0.46)) * strength,
-                height_scale=0.30 * fig_s,
+                alpha_scale=float(rng_h.uniform(0.38, 0.56)) * strength,
+                height_scale=0.06 * fig_s,
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=0.42,
-                tooth_strength=0.32,
+                edge_tol=0.45,
+                tooth_strength=0.18,
             )
-        # Keep interior grass brushwork seamlessly feathered inside the recessed hollow
+        # Keep interior gouache planes seamlessly feathered inside the recessed hollow
         contain_w = np.clip(soft_hol * 1.15, 0.0, 1.0) * sub_fig_excl
         out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - contain_w[..., None]) + inner_canvas[py0:py1, px0:px1] * contain_w[..., None]
         h_out[py0:py1, px0:px1] = h_out[py0:py1, px0:px1] * (1.0 - contain_w) + inner_h[py0:py1, px0:px1] * contain_w
 
-    # 4) Round 10: Cohesive, organic, multi-directional CURVED tapering gouache grass tufts along the
-    #    shadow hollow perimeter (replaces small dark rectangular stamp-like ticks with slightly larger,
-    #    tapering curved olive-moss brushwork matching broad meadow gouache!).
+    # 4) Round 10 + Round 17: Subtle, subdued curved gouache grass tufts restricted primarily to the
+    #    OUTER RIM of the shadow hollow with lower rim-light contrast (so it reads as lush pressed-down
+    #    shadow grass rather than busy bright squiggles inside the hollow!).
     er_h = hol_mask.copy()
     er_h[1:, :] &= hol_mask[:-1, :]
     er_h[:-1, :] &= hol_mask[1:, :]
@@ -1136,7 +1180,7 @@ def _enrich_overhead_shadow_hollow(
         ord_h = np.argsort(ang_h)
         by_h, bx_h = by_h[ord_h], bx_h[ord_h]
 
-        n_wisps = min(44, max(24, int(round(36 * fig_s))))
+        n_wisps = min(30, max(16, int(round(24 * fig_s))))
         w_idx = np.linspace(0, len(by_h) - 1, n_wisps, dtype=np.int32)
         for wi, bi_h in enumerate(w_idx):
             bx_p = float(bx_h[bi_h])
@@ -1150,35 +1194,35 @@ def _enrich_overhead_shadow_hollow(
             vx_out /= vlen
             vy_out /= vlen
 
-            # Multi-directional organic curved gouache grass tufts sweeping smoothly across the hollow rim
+            # Sweep primarily tangentially & outward along the outer hollow rim (never crossing busy across the interior!)
             tx_w, ty_w = -vy_out, vx_out
             if tx_w * 0.85 + ty_w * (-0.35) < 0.0:
                 tx_w, ty_w = -tx_w, -ty_w
-            sway_w = 0.10 * math.sin(t_wind * 1.2 + wi * 0.58)
+            sway_w = 0.09 * math.sin(t_wind * 1.2 + wi * 0.58)
             is_moss_tuft = (wi % 2 == 0)
             if is_moss_tuft:
-                # Olive-moss curved tuft bridging from recessed hollow into surrounding meadow
-                base_ang = math.atan2(0.46 * vy_out + 0.54 * ty_w, 0.46 * vx_out + 0.54 * tx_w) + sway_w + float(rng_h.uniform(-0.34, 0.34))
-                c_root = (c_cool_olive * 0.65 + c_mid_olive * 0.35).astype(np.float32)
-                c_tip = (c_mid_olive * 0.72 + c_rim_sun * 0.28).astype(np.float32)
-                tuft_len = float(rng_h.uniform(20.0, 34.0)) * s * fig_s
-                tuft_wid = float(rng_h.uniform(4.8, 8.2)) * s * fig_s
-                alp_base = float(rng_h.uniform(0.36, 0.52)) * strength
-                rx_0 = bx_p - vx_out * (0.14 * tuft_len)
-                ry_0 = by_p - vy_out * (0.14 * tuft_len)
+                # Deep olive-moss curved tuft feathering outward from the hollow rim into the meadow
+                base_ang = math.atan2(0.56 * vy_out + 0.44 * ty_w, 0.56 * vx_out + 0.44 * tx_w) + sway_w + float(rng_h.uniform(-0.26, 0.26))
+                c_root = (c_cool_olive * 0.72 + c_mid_olive * 0.28).astype(np.float32)
+                c_tip = (c_mid_olive * 0.84 + c_rim_sun * 0.16).astype(np.float32)
+                tuft_len = float(rng_h.uniform(16.0, 26.0)) * s * fig_s
+                tuft_wid = float(rng_h.uniform(4.2, 6.8)) * s * fig_s
+                alp_base = float(rng_h.uniform(0.26, 0.38)) * strength
+                rx_0 = bx_p + vx_out * (0.04 * tuft_len)
+                ry_0 = by_p + vy_out * (0.04 * tuft_len)
             else:
-                # Warm olive-sage sunlit tuft sweeping gently inward over the hollow rim
-                base_ang = math.atan2(-0.42 * vy_out + 0.58 * ty_w, -0.42 * vx_out + 0.58 * tx_w) + sway_w + float(rng_h.uniform(-0.32, 0.32))
-                c_root = c_mid_olive
-                c_tip = (c_rim_sun * 0.68 + c_dapple_warm * 0.32).astype(np.float32)
-                tuft_len = float(rng_h.uniform(18.0, 30.0)) * s * fig_s
-                tuft_wid = float(rng_h.uniform(4.4, 7.6)) * s * fig_s
-                alp_base = float(rng_h.uniform(0.34, 0.50)) * strength
-                rx_0 = bx_p + vx_out * (0.12 * tuft_len)
-                ry_0 = by_p + vy_out * (0.12 * tuft_len)
+                # Low-contrast olive-sage rim tuft curving tangentially along the outer perimeter
+                base_ang = math.atan2(0.24 * vy_out + 0.76 * ty_w, 0.24 * vx_out + 0.76 * tx_w) + sway_w + float(rng_h.uniform(-0.24, 0.24))
+                c_root = (c_cool_olive * 0.45 + c_mid_olive * 0.55).astype(np.float32)
+                c_tip = (c_mid_olive * 0.72 + c_rim_sun * 0.28).astype(np.float32)
+                tuft_len = float(rng_h.uniform(15.0, 24.0)) * s * fig_s
+                tuft_wid = float(rng_h.uniform(3.8, 6.2)) * s * fig_s
+                alp_base = float(rng_h.uniform(0.24, 0.36)) * strength
+                rx_0 = bx_p + vx_out * (0.14 * tuft_len)
+                ry_0 = by_p + vy_out * (0.14 * tuft_len)
 
-            curve_bend = float(rng_h.uniform(-0.52, 0.52))
-            b_a, b_h, b_v = brushes[bristle_ids_h[(wi + 2) % len(bristle_ids_h)] % len(brushes)]
+            curve_bend = float(rng_h.uniform(-0.42, 0.42))
+            b_a, b_h, b_v = brushes[flat_ids_h[(wi + 2) % len(flat_ids_h)] % len(brushes)]
             n_tseg = 4
             seg_step = tuft_len / float(n_tseg)
             cx_cur, cy_cur = rx_0, ry_0
@@ -1194,22 +1238,22 @@ def _enrich_overhead_shadow_hollow(
                 if fig_mask[iy_s, ix_s]:
                     break
                 # Smooth taper from fuller root to fine painted tip + soft root/tip alpha envelope
-                w_taper = max(0.28, (1.0 - 0.70 * t_s) ** 0.85)
+                w_taper = max(0.30, (1.0 - 0.68 * t_s) ** 0.85)
                 a_taper = math.sin(math.pi * (0.15 + 0.78 * t_s)) ** 0.80
                 c_s0 = (c_root * (1.0 - t_s) + c_tip * t_s).astype(np.float32)
                 c_s1 = (c_root * (1.0 - min(1.0, t_s + 0.25)) + c_tip * min(1.0, t_s + 0.25)).astype(np.float32)
                 _stamp_impasto_dab(
                     out, h_out, ref_img, tooth_buf,
                     mx_s, my_s,
-                    seg_step * 1.55,
+                    seg_step * 1.50,
                     max(1.8 * s, tuft_wid * w_taper),
                     ang_s,
                     c_s0, c_s1,
                     alpha_scale=alp_base * a_taper,
-                    height_scale=0.22 * fig_s * w_taper,
+                    height_scale=0.05 * fig_s * w_taper,
                     b_alpha=b_a, b_height=b_h, b_val=b_v,
                     edge_tol=1.65,
-                    tooth_strength=0.26,
+                    tooth_strength=0.20,
                 )
                 cx_cur, cy_cur = nx_cur, ny_cur
 
@@ -3707,6 +3751,27 @@ def sculpt_straw_hat_and_linen_skirt(
         out[meadow_3b] = m3_canvas[meadow_3b]
         h_out[meadow_3b] = m3_h[meadow_3b]
 
+        # Round 17: Gentle warm sunlit cloud-dapple drift gliding softly across the broad olive-gold
+        # vs. deep moss gouache meadow patches (strictly locked to `breeze_step_3b = frame_idx // 6`
+        # so zero boiling, tying the mid-chorus daylight trio 05-03a -> 05-03b -> 05-04a together!).
+        u_nx_3b = xx / max(float(W), 1.0)
+        v_ny_3b = yy / max(float(H), 1.0)
+        cloud_dapple_3b = (
+            0.50
+            + 0.34 * np.sin(u_nx_3b * 3.8 - t_breeze_3b * 0.72 + v_ny_3b * 1.9 + 0.40)
+            + 0.16 * np.cos(u_nx_3b * 2.2 - t_breeze_3b * 0.48 - v_ny_3b * 2.6)
+        ).astype(np.float32)
+        sun_patch_3b = np.clip((cloud_dapple_3b - 0.52) / 0.42, 0.0, 1.0)
+        shd_patch_3b = np.clip((0.46 - cloud_dapple_3b) / 0.42, 0.0, 1.0)
+        c_dapple_sun = np.array([0.845, 0.855, 0.365], dtype=np.float32)[None, None, :]
+        c_dapple_moss = np.array([0.228, 0.326, 0.148], dtype=np.float32)[None, None, :]
+        m3_pad_f = meadow_3b_pad.astype(np.float32)
+        w_sun_3b = (sun_patch_3b * m3_pad_f * (0.16 * strength))[..., None]
+        w_shd_3b = (shd_patch_3b * m3_pad_f * (0.14 * strength))[..., None]
+        m3_canvas = m3_canvas * (1.0 - w_sun_3b) + c_dapple_sun * w_sun_3b
+        m3_canvas = m3_canvas * (1.0 - w_shd_3b) + c_dapple_moss * w_shd_3b
+        out[meadow_3b] = m3_canvas[meadow_3b]
+
     # 1. Woven Straw Hat: Chunky Concentric Golden-Ochre Impasto Dabs + Crisp Cream Ribbon
     if int(hat_mask.sum()) >= max(120, int(0.008 * H * W)):
         hat_soft = np.clip((hat_soft_raw - 0.16) / 0.62, 0.0, 1.0) * (~ribbon_cand).astype(np.float32)
@@ -3817,8 +3882,13 @@ def sculpt_straw_hat_and_linen_skirt(
                 h_out[ribbon_tails] = m3_h[ribbon_tails]
 
                 u_tail = np.clip((xx - tail_anchor_x) / max(rx * 1.15, 24.0 * s), 0.0, 1.5).astype(np.float32)
-                dy_rib = (8.5 * s) * (u_tail ** 1.15) * np.sin(t_breeze_3b * 1.15 - u_tail * 2.8 + 0.35)
-                dx_rib = (2.6 * s) * u_tail * np.cos(t_breeze_3b * 1.15 - u_tail * 2.2)
+                # Round 17: Slightly more expressive multi-harmonic sinuous flutter on cream ribbon tails
+                # (strictly cadence-locked to `t_breeze_3b = (frame_idx // 6) * 0.90` -> zero boiling!)
+                dy_rib = (
+                    (11.2 * s) * (u_tail ** 1.18) * np.sin(t_breeze_3b * 1.15 - u_tail * 3.1 + 0.35)
+                    + (2.8 * s) * (u_tail ** 1.45) * np.sin(t_breeze_3b * 2.30 - u_tail * 5.2 + 0.90)
+                )
+                dx_rib = (3.4 * s) * u_tail * np.cos(t_breeze_3b * 1.15 - u_tail * 2.4)
                 src_x = np.clip(xx - dx_rib, 0.0, float(W - 1)).astype(np.float32)
                 src_y = np.clip(yy - dy_rib, 0.0, float(H - 1)).astype(np.float32)
 
@@ -3826,8 +3896,8 @@ def sculpt_straw_hat_and_linen_skirt(
                 tail_w = np.clip(_bilinear_sample_2d(tail_mask_f, src_x, src_y), 0.0, 1.0)
                 tail_col = _bilinear_sample_rgb(rib_clean, src_x, src_y)
                 # Subtle breeze-angle highlight shift along the fluttering ribbon wave
-                flutter_hi = np.clip(0.5 + 0.5 * np.cos(t_breeze_3b * 1.15 - u_tail * 2.8), 0.0, 1.0)[..., None]
-                tail_col = (tail_col * 0.82 + (c_rib_shd * (1.0 - flutter_hi) + c_rib_lit * flutter_hi) * 0.18).astype(np.float32)
+                flutter_hi = np.clip(0.5 + 0.5 * np.cos(t_breeze_3b * 1.15 - u_tail * 3.1), 0.0, 1.0)[..., None]
+                tail_col = (tail_col * 0.76 + (c_rib_shd * (1.0 - flutter_hi) + c_rib_lit * flutter_hi) * 0.24).astype(np.float32)
                 tw_a = (tail_w * np.clip(0.92 * strength, 0.0, 0.96))[..., None]
                 out = out * (1.0 - tw_a) + tail_col * tw_a
                 h_out = h_out * (1.0 - tail_w * 0.65 * strength) + (0.28 * tail_w * strength)
@@ -5195,15 +5265,19 @@ def apply_impasto_brushwork(
         tooth_k=0.34, hero_only=True, tier_id=2,
     )
 
-    # 3b. Round 7: Optional overhead lying figure & meadow hollow integration (`05-04a`):
+    # 3b. Round 7 + Round 17: Optional overhead lying figure & meadow hollow integration (`05-04a`):
     # weaves overlapping painted grass tufts, dry-brush contour softening, ground-contact shadow,
-    # and sculpted gouache shirt-fold / denim / arm brushwork BEFORE 3D impasto relief lighting!
+    # sculpted gouache clothing planes, and smooth emboss suppression around dark-denim/skin silhouette
+    # and recessed shadow-hollow interior BEFORE 3D impasto relief lighting!
+    emboss_suppress_mask = None
     if (not is_night) and float(overhead_figure_integrate) > 1e-4:
+        emboss_suppress_mask = np.zeros((H, W), dtype=np.float32)
         canvas, height_buf = integrate_overhead_figure_and_meadow(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(overhead_figure_integrate),
             seed=seed,
             frame_idx=frame_idx,
+            emboss_suppress_out=emboss_suppress_mask,
         )
 
     # 3c. Round 9: Optional sculpted botanical petal veining & impasto gouache (`05-05b`):
@@ -5334,6 +5408,11 @@ def apply_impasto_brushwork(
         relief_gate = (0.16 + 0.84 * fg_map * (0.45 + 0.55 * np.clip(detail_map * 1.8, 0.0, 1.0)))[..., None]
         pos_r = np.maximum(relief, 0.0)[..., None] * relief_gate
         neg_r = np.maximum(-relief, 0.0)[..., None] * relief_gate
+        if emboss_suppress_mask is not None:
+            # Round 17: Suppress bright emboss/spec highlights inside smooth dilated figure collar
+            # and recessed shadow-hollow interior so zero pale-greenish/cream edge chatter occurs!
+            pos_r = pos_r * (1.0 - 0.94 * emboss_suppress_mask[..., None])
+            neg_r = neg_r * (1.0 - 0.65 * emboss_suppress_mask[..., None])
 
         if is_night:
             hi_tint = np.array([0.48, 0.66, 0.95], dtype=np.float32)[None, None, :]

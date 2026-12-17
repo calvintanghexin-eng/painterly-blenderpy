@@ -2887,6 +2887,155 @@ def test_round16_05_03a_top_left_cloud_tight_elongated_aspect_ratio():
     assert tl_warm_px >= 120, f"Expected warm-cream top-left rounded-blocky cumulus pixels, got {tl_warm_px}"
 
 
+# ===========================================================================
+# Round 17 Tests: 05-04a Trouser-Edge Emboss Cleanup & Broad-Brush Shadow Hollow,
+# 05-03b Living-Breeze Cloud-Dapple & Ribbon Flutter, and Full 9-Sequence Audit Gate
+# ===========================================================================
+
+
+def test_round17_05_04a_trouser_edge_emboss_suppression_and_clean_shadow_hollow():
+    """Verify Round 17 05-04a 200% macro pullback trouser-edge cleanup & broad-brush shadow hollow:
+      1. `integrate_overhead_figure_and_meadow` populates `emboss_suppress_out` across the dilated
+         figure/dark-denim collar and recessed shadow-hollow core, suppressing bright emboss/spec
+         chatter in `apply_impasto_brushwork`.
+      2. Scaled-down dark-denim trouser legs have zero bright pale-greenish/cream outline halo chatter
+         around their perimeter, and the shadow hollow interior stays smooth & cohesive (low interior
+         heightfield relief chatter) while strictly on-2s locked with 0 forbidden colors.
+    """
+    H, W = 216, 384
+    ref = np.full((H, W, 3), np.array([0.52, 0.62, 0.27], dtype=np.float32), dtype=np.float32)
+    # Recessed dark-olive shadow hollow on the left
+    ref[74:156, 130:162] = np.array([0.23, 0.31, 0.15], dtype=np.float32)
+    # Scaled-down pullback lying figure on the right (narrow dark-indigo trouser legs & arms)
+    ref[74:86, 192:204] = np.array([0.84, 0.75, 0.68], dtype=np.float32)    # head
+    ref[86:116, 184:212] = np.array([0.90, 0.90, 0.88], dtype=np.float32)   # off-white shirt
+    ref[116:156, 190:206] = np.array([0.29, 0.35, 0.49], dtype=np.float32)  # dark-indigo jeans
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.48, dtype=np.float32)
+    h_in = np.full((H, W), 0.78, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    emb_sup = np.zeros((H, W), dtype=np.float32)
+    out_22, h_22 = imp_eng.integrate_overhead_figure_and_meadow(
+        ref, h_in, ref, tooth, brushes, strength=0.96, seed=20250501, frame_idx=22, emboss_suppress_out=emb_sup,
+    )
+    out_23, h_23 = imp_eng.integrate_overhead_figure_and_meadow(
+        ref, h_in, ref, tooth, brushes, strength=0.96, seed=20250501, frame_idx=23,
+    )
+
+    assert np.array_equal(out_22, out_23), "05-04a Round 17 must remain bit-exact on-2s locked"
+    assert np.array_equal(h_22, h_23)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_22))["ok"]
+
+    # Emboss suppression collar must be active around narrow dark-indigo trouser legs AND shadow-hollow interior
+    leg_collar_sup = float(emb_sup[118:154, 186:210].mean())
+    assert leg_collar_sup > 0.75, f"Expected strong emboss suppression collar around trouser legs, got {leg_collar_sup:.3f}"
+    hollow_core_sup = float(emb_sup[86:144, 136:156].mean())
+    assert hollow_core_sup > 0.65, f"Expected strong emboss suppression inside shadow hollow core, got {hollow_core_sup:.3f}"
+
+    # Shadow hollow interior heightfield must stay flat & cohesive (no bright squiggle relief spikes!)
+    hollow_core_h = float(h_22[86:144, 136:156].mean())
+    assert hollow_core_h < 0.22, f"Shadow hollow interior heightfield too high (squiggle risk): {hollow_core_h:.4f}"
+
+    # Full apply_impasto_brushwork end-to-end on 05-04a produces 0 forbidden colors and clean dark-denim collar
+    full_22 = imp_eng.apply_impasto_brushwork(
+        ref, tooth, strength=0.92, ridge_strength=0.58, overhead_figure_integrate=0.96, frame_idx=22,
+    )
+    full_23 = imp_eng.apply_impasto_brushwork(
+        ref, tooth, strength=0.92, ridge_strength=0.58, overhead_figure_integrate=0.96, frame_idx=23,
+    )
+    assert np.array_equal(full_22, full_23), "Full 05-04a impasto must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(full_22))["ok"]
+    # Outer trouser collar (just outside x=190..206) must NOT have bright cream/pale-greenish halo spikes (> 0.72 luma)
+    collar_l = full_22[120:152, 186:190]
+    collar_r = full_22[120:152, 206:210]
+    for side_name, strip in (("left", collar_l), ("right", collar_r)):
+        luma_s = 0.2126 * strip[..., 0] + 0.7152 * strip[..., 1] + 0.0722 * strip[..., 2]
+        assert float(np.percentile(luma_s, 95)) < 0.68, (
+            f"Detected bright pale-greenish/cream chatter on {side_name} trouser collar: p95_luma={np.percentile(luma_s, 95):.4f}"
+        )
+
+
+def test_round17_05_03b_living_breeze_cloud_dapple_and_ribbon_flutter():
+    """Verify Round 17 05-03b mid-chorus living-breeze continuity:
+      1. Strictly cadence-locked at `frame_idx // 6` (f=156 == f=157 == f=158 AND f=162 == f=163 -> zero boiling).
+      2. Drifting warm sunlit cloud-dapple modulates the broad olive-gold vs. deep moss meadow across
+         breeze steps (`f=156` vs `f=162` vs `f=168`), while straw hat's cream ribbon tails show
+         expressive sinuous flutter and the faceted white linen skirt stays crisp.
+      3. Zero forbidden colors.
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.full((H, W, 3), np.array([0.48, 0.58, 0.25], dtype=np.float32), dtype=np.float32)
+    # Straw hat ellipse in upper-center
+    hat = (((xx - 0.50 * W) / (0.18 * W)) ** 2 + ((yy - 0.36 * H) / (0.14 * H)) ** 2) <= 1.0
+    ref[hat] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    # Cream hatband + trailing ribbon tails extending to the right
+    ribbon = (yy > 0.34 * H) & (yy < 0.41 * H) & (xx > 0.42 * W) & (xx < 0.80 * W)
+    ref[ribbon] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    # Pleated white linen skirt in lower-left
+    skirt = (xx < 0.36 * W) & (yy > 0.60 * H)
+    ref[skirt] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    o156, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=156)
+    o157, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=157)
+    o158, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=158)
+    o162, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=162)
+    o168, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=168)
+
+    # Zero-boiling cadence lock (frame_idx // 6)
+    assert np.array_equal(o156, o157), "05-03b must be bit-exact within frame_idx // 6 hold (156==157)"
+    assert np.array_equal(o156, o158), "05-03b must be bit-exact within frame_idx // 6 hold (156==158)"
+    for o in (o156, o162, o168):
+        assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o))["ok"]
+
+    # Warm sunlit cloud-dapple drift visibly shifts open meadow patches across steps
+    open_meadow = (yy > 0.56 * H) & (xx > 0.50 * W)
+    meadow_drift = float(np.abs(o162[open_meadow] - o156[open_meadow]).mean())
+    assert 0.008 < meadow_drift < 0.14, f"Expected gentle cloud-dapple meadow drift, got MAE={meadow_drift:.5f}"
+
+    # Ribbon-tail region shows expressive sinuous flutter across breeze steps
+    tail_roi = (yy > 0.28 * H) & (yy < 0.48 * H) & (xx > 0.56 * W) & (xx < 0.82 * W)
+    ribbon_flutter = float(np.abs(o168[tail_roi] - o156[tail_roi]).mean())
+    assert ribbon_flutter > 0.015, f"Expected expressive ribbon-tail flutter, got MAE={ribbon_flutter:.5f}"
+
+
+def test_round17_all_9_sequences_audit_gate_in_cross_shot_continuity_audit():
+    """Verify Round 17 `all_9_sequences_audit_ok` gate in `compute_cross_shot_continuity_audit` and
+    `comparisons/unified_bold/unified_audit.json`:
+      - All 9 sequences (`Seq 1`..`Seq 9`) + `112f` Master Reel pass with 0 forbidden colors & clean DR lift.
+      - Negative guard: introducing a forbidden color warning in any sequence flips `all_9_sequences_audit_ok`
+        and `all_continuity_checks_ok` to False.
+    """
+    import json
+    import verify_unified_bold as vub
+
+    audit_path = ROOT / "comparisons" / "unified_bold" / "unified_audit.json"
+    assert audit_path.exists()
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    csca = audit.get("cross_shot_continuity_audit", {})
+    assert csca.get("all_9_sequences_audit_ok") is True
+    assert csca.get("all_continuity_checks_ok") is True
+    assert csca.get("total_forbidden_color_warnings") == 0
+    assert csca.get("inserted_transition_frames") == 0
+
+    # Negative guard: forbidden color in Seq 7 flips all_9_sequences_audit_ok & all_continuity_checks_ok to False
+    bad = json.loads(json.dumps(audit))
+    bad["sequences"]["seq7_05_03b_and_05_04a_overhead_pullback"]["forbidden_color_warnings"] = 1
+    bad_csca = vub.compute_cross_shot_continuity_audit(bad)
+    assert bad_csca["all_9_sequences_audit_ok"] is False
+    assert bad_csca["all_continuity_checks_ok"] is False
+
+
+
 
 
 
