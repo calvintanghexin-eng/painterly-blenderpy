@@ -450,7 +450,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             under_w = np.clip((shelf_t - 0.56) / 0.36, 0.0, 1.0)[..., None]
             c_shelf = c_peri_hi[None, None, :] * (1.0 - 0.72 * under_w) + c_peri_lo[None, None, :] * (0.72 * under_w)
             c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf * shelf_step[..., None]
-            c_cloud = np.clip(c_cloud * (1.0 + 0.018 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
+            c_cloud = np.clip(c_cloud * (1.0 + 0.008 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
             a_3 = (cloud_alpha * 0.97)[..., None]
 
         roi = canvas[by0:by1, bx0:bx1]
@@ -523,6 +523,41 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         _eval_polar_cloud_sdf(
             cx + fg_ox, cy + fg_oy, r_mid_fg, th_c_fg, half_arc * 0.96, thick_px * 0.92,
             puffs_fg, cseed + 37, is_fg_wisp=True,
+        )
+
+    # Round 36: 3 smaller organic companion cumulus wisps trailing along the -188 deg rolling sky arc
+    # around the central cumulus puff (using screen-space sunlit-top / cool periwinkle-underside polarity!)
+    # Spec: (r_frac_H, th0_deg, arc_deg, thick_H, seed_w)
+    companion_wisps = [
+        (0.355, +248.0, 28.0, 0.112, 304),  # Trailing companion puff above-left of central cumulus
+        (0.455,  +42.0, 22.0, 0.094, 305),  # Companion puff trailing between central & outer-right cumulus
+        (0.430, +296.0, 26.0, 0.102, 306),  # Upper-right trailing cumulus wisp along rolling arc
+    ]
+    for (r_wf, th_w0, arc_wd, th_wf, wseed) in companion_wisps:
+        r_mid_w = r_wf * H * fov_scale
+        th_cw = math.radians(th_w0) + roll_rad * 0.98
+        half_arc_w = math.radians(0.5 * arc_wd) * (0.94 + 0.08 * min(omega_rel, 2.0))
+        thick_w = th_wf * H * (0.90 + 0.12 * fov_scale)
+        puffs_wisp = [
+            (-0.22, -0.22, 0.42, 0.48, True),   # Sunlit warm-cream crown lobe
+            (+0.20, -0.14, 0.40, 0.44, True),   # Secondary upper cream puff
+            (0.00,  +0.08, 0.56, 0.40, False),  # Cohesive bridge mass
+            (-0.48, +0.06, 0.34, 0.34, False),  # Leading soft wisp tail
+            (+0.50, +0.10, 0.34, 0.34, False),  # Trailing soft wisp tail
+        ]
+        # Subtle periwinkle underbelly offset downward-right in screen space
+        _eval_polar_cloud_sdf(
+            cx + shd_dx_unit * thick_w * 0.11,
+            cy + shd_dy_unit * thick_w * 0.11,
+            r_mid_w * 0.985, th_cw - 0.03 * roll_rad, half_arc_w * 0.94, thick_w * 0.92,
+            puffs_wisp[:3], wseed + 11, is_underbelly=True,
+        )
+        # Main companion wisp with screen-space sunlit-top warm cream / cool periwinkle underside
+        _eval_polar_cloud_sdf(
+            cx + rim_dx_unit * thick_w * 0.04,
+            cy + rim_dy_unit * thick_w * 0.04,
+            r_mid_w, th_cw, half_arc_w, thick_w,
+            puffs_wisp, wseed, is_underbelly=False,
         )
 
 

@@ -948,7 +948,8 @@ def sculpted_straw_hat_geometry(
             py = cy + dist * math.sin(ang)
             pz = cz + 0.024 * (1.0 - 0.72 * u) + 0.010 * math.sin(u * math.pi * 2.2 + tail_i)
             nx_r, ny_r = -math.sin(ang), math.cos(ang)
-            hw = 0.5 * width_r * (1.0 - 0.25 * u)
+            # Round 36: Gentle painterly tip taper toward the far-right ends of the fluttering ribbon tails
+            hw = 0.5 * width_r * (1.0 - 0.55 * (u ** 1.35))
             row_a.append(len(verts))
             verts.append((px - nx_r * hw, py - ny_r * hw, pz))
             row_b.append(len(verts))
@@ -972,6 +973,14 @@ def sculpted_straw_hat_geometry(
         "meadow_slab_width_px": (45, 110),
         "chunky_flat_brush_meadow_slabs": True,
         "hat_shadow_tapered_grass_tufts": True,
+        "smooth_hatband_gradient": True,
+        "crown_base_shadow_ring": True,
+        "tapered_ribbon_tails": True,
+        "hatband_pigments": {
+            "sunlit_cream": np.array([0.958, 0.948, 0.902], dtype=np.float32),     # #FAF6EA sunlit cream hatband
+            "cool_periwinkle": np.array([0.714, 0.769, 0.863], dtype=np.float32),  # #B6C4DC cool periwinkle shadow
+            "crown_ring_sienna": np.array([0.608, 0.368, 0.148], dtype=np.float32), # warm burnt-sienna crown-base ring
+        },
     }
 
 
@@ -1694,6 +1703,9 @@ def sculpted_backlit_cloud_plume_geometry(
         "fanning_billow_plume": True,
         "seamless_plume_bridge": True,
         "sculptural_gouache_puffs": True,
+        "clean_cloud_plume_tail": True,
+        "broad_diagonal_ur_cumulus": True,
+        "ur_cumulus_aspect_ratio": 1.65,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.948, 0.886], dtype=np.float32),   # #FAF4E2 sunlit warm-cream crown
             "ochre_crown": np.array([0.952, 0.934, 0.866], dtype=np.float32),      # warm-cream sculptural puff
@@ -2482,16 +2494,17 @@ def compute_05_04b_curved_framing_grass(
         "cuff_foreground_grass_overlap": True,
         "cuff_fold_style": "broad_painterly_gouache_folds",
         "sunlit_grass_tip_accents": True,
+        "varied_crossing_grass_angles": True,
         "hold_step": int(hold_step),
         "arrival_gust": round(arrival_gust, 4),
         "sunlit_rim_weight": np.asarray(sunlit_rim_weight, dtype=np.float32),
         "olive_underside_weight": np.asarray(olive_underside_weight, dtype=np.float32),
         "tip_taper": np.asarray(tip_taper, dtype=np.float32),
         "pigments": {
-            "deep_olive_moss": np.array([0.176, 0.220, 0.098], dtype=np.float32),   # #2D3819 deep umber-moss corner shadow
-            "mid_meadow_olive": np.array([0.290, 0.329, 0.133], dtype=np.float32),  # #4A5422 warm-olive moss shadow
-            "golden_ochre_rim": np.array([0.784, 0.729, 0.337], dtype=np.float32),  # #C8BA56 sunlit golden-ochre edge
-            "sunlit_cream_tip": np.array([0.892, 0.846, 0.505], dtype=np.float32),  # #E4D881 warm backlit sunlit tip accent
+            "deep_olive_moss": np.array([0.149, 0.188, 0.078], dtype=np.float32),   # #263014 deep dark-umber/olive-moss corner
+            "mid_meadow_olive": np.array([0.227, 0.275, 0.110], dtype=np.float32),  # #3A461C rich dark olive-moss shadow
+            "golden_ochre_rim": np.array([0.862, 0.808, 0.428], dtype=np.float32),  # #DCCE6D warm golden-ochre edge streak
+            "sunlit_cream_tip": np.array([0.908, 0.858, 0.508], dtype=np.float32),  # warm backlit golden-ochre tip accent
         },
     }
 
@@ -3120,7 +3133,11 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
         "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
-        "sky_circular_arc_count": 44 if shot_id == "05-02" else 40,
+        "sky_circular_arc_count": 44 if shot_id == "05-02" else 56,
+        "sweeping_sky_arc_contrast": True if shot_id == "05-01a" else False,
+        "flank_grass_golden_tip_accents": True if shot_id == "05-01a" else False,
+        "companion_cumulus_wisp_count": 3 if shot_id == "05-02" else 0,
+        "companion_cumulus_wisps_enabled": True if shot_id == "05-02" else False,
         "cumulus_edge_mode": "blocky_crisp_gouache",
         "cumulus_lobe_style": "sculptural_multi_lobe_gouache",
         "cumulus_tier_style": "multi_tiered_diagonally_banked_gouache" if shot_id == "05-01a" else "sculptural_multi_lobe_gouache",

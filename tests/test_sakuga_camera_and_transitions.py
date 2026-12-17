@@ -6022,6 +6022,209 @@ def test_round35_05_04b_smooth_palm_shadow_gradient_and_sunlit_grass_tips():
     assert fg_3d["sunlit_grass_tip_accents"] is True
 
 
+def test_round36_05_03b_smooth_hatband_gradient_crown_depth_and_ribbon_taper():
+    """Verify Round 36 `05-03b`:
+      1) Smooth curved hatband light-to-shadow gradient (#FAF6EA sunlit cream -> #B6C4DC cool periwinkle)
+         with ZERO abrupt vertical color jump across the right side of the hatband at 200% macro.
+      2) Warm amber-ochre / burnt-sienna crown-base shadow ring giving sculptural 3D crown-to-brim volume.
+      3) Bit-exact on-2s lock, zero forbidden colors, and 3D mirror parity in `terrain_math`.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.54, 0.62, 0.24  # meadow
+    hx_s, hy_s, rx_s, ry_s = 0.56 * W, 0.36 * H, 0.21 * W, 0.15 * H
+    hat_m = (((xx - hx_s) / rx_s) ** 2 + ((yy - hy_s) / ry_s) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    # Curved white hatband wrapping across the crown + two fluttering tails extending right
+    dx_c = (xx - hx_s) / (rx_s * 0.54)
+    dy_c = (yy - (hy_s - 0.18 * ry_s)) / (ry_s * 0.58)
+    r_c = np.sqrt(dx_c * dx_c + dy_c * dy_c)
+    band_m = (r_c >= 0.82) & (r_c <= 1.04) & (dy_c > -0.10) & (xx <= hx_s + 0.44 * rx_s)
+    tail_1 = (xx > hx_s + 0.44 * rx_s) & (xx < hx_s + 1.10 * rx_s) & (np.abs(yy - (hy_s + 0.04 * ry_s)) < 4.5)
+    tail_2 = (xx > hx_s + 0.44 * rx_s) & (xx < hx_s + 0.98 * rx_s) & (np.abs(yy - (hy_s + 0.24 * ry_s)) < 4.0)
+    ref[band_m | tail_1 | tail_2] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=164)
+    out1, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=165)
+    assert np.array_equal(out0, out1), "05-03b must remain bit-exact on-2s locked on 164/165"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Smooth hatband gradient with NO abrupt vertical jump between adjacent pixels across the curved hatband!
+    band_both = band_m[:, 1:] & band_m[:, :-1]
+    assert int(band_both.sum()) >= 30
+    luma_0 = 0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]
+    gx_band = np.abs(luma_0[:, 1:] - luma_0[:, :-1])
+    max_h_jump = float(gx_band[band_both].max())
+    assert max_h_jump < 0.045, f"05-03b hatband has abrupt vertical color jump (max_h_jump={max_h_jump:.4f})"
+    left_band = band_m & (xx < hx_s - 0.12 * rx_s)
+    right_band = band_m & (xx > hx_s + 0.12 * rx_s)
+    assert float(luma_0[left_band].mean()) > float(luma_0[right_band].mean()) + 0.04, (
+        "Hatband should grade smoothly from sunlit cream (left) to cool periwinkle (right)"
+    )
+
+    # 2) Crown-base shadow ring creates sculptural 3D crown-to-brim contrast (darker than sunlit crown center)
+    crown_ctr = (r_c < 0.55) & hat_m & (~band_m)
+    crown_ring = (r_c > 1.00) & (r_c < 1.18) & (dx_c > 0.20) & hat_m & (~band_m) & (~tail_1) & (~tail_2)
+    assert float(luma_0[crown_ctr].mean()) > float(luma_0[crown_ring].mean()) + 0.08
+
+    # 3) 3D mirror parity
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["smooth_hatband_gradient"] is True
+    assert hat_3d["crown_base_shadow_ring"] is True
+    assert hat_3d["tapered_ribbon_tails"] is True
+
+
+def test_round36_05_04b_clean_cloud_tail_broad_ur_cumulus_and_enriched_grass():
+    """Verify Round 36 `05-04b`:
+      1) Small detached frayed speckles near the lower-right cloud-plume tail are cleaned into cerulean sky.
+      2) Upper-right corner cloud is reshaped from a pinched vertical teardrop into a broad diagonal cumulus
+         puff (width > height * 1.15) with warm cream crowns and cool periwinkle undersides.
+      3) Round 35's smooth palm shadow planes & blazing golden finger rim stay 100% preserved, while
+         framing grass has deep dark-umber corner grounding.
+      4) Bit-exact on-2s lock, zero forbidden colors, and 3D mirror parity in `terrain_math`.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.58, 0.86  # cerulean sky
+    # Main diagonal cloud plume
+    plume_m = (np.abs((xx - 0.36 * W) + 0.48 * (yy - 0.38 * H)) < 0.055 * W) & (yy < 0.68 * H)
+    ref[plume_m] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    # Small detached frayed speckles near lower-right tail behind thumb/wrist
+    speck_m = (
+        ((xx - 0.44 * W) ** 2 + (yy - 0.76 * H) ** 2 <= 3.0 ** 2)
+        | ((xx - 0.47 * W) ** 2 + (yy - 0.78 * H) ** 2 <= 2.5 ** 2)
+    )
+    ref[speck_m] = np.array([0.91, 0.91, 0.89], dtype=np.float32)
+    # Pinched vertical upper-right corner cloud in baseline
+    ur_pinched = (xx > 0.84 * W) & (xx < 0.91 * W) & (yy > 0.02 * H) & (yy < 0.32 * H)
+    ref[ur_pinched] = np.array([0.91, 0.91, 0.89], dtype=np.float32)
+    # Framing grass banks
+    grass_m = (yy > 0.66 * H) & ((xx < 0.28 * W) | (xx > 0.72 * W))
+    ref[grass_m] = np.array([0.34, 0.46, 0.18], dtype=np.float32)
+    # Raised hand + white shirt cuff
+    palm_m = (((xx - 0.58 * W) / (0.08 * W)) ** 2 + ((yy - 0.62 * H) / (0.14 * H)) ** 2) <= 1.0
+    thumb_m = (((xx - 0.48 * W) / (0.055 * W)) ** 2 + ((yy - 0.64 * H) / (0.038 * H)) ** 2) <= 1.0
+    idx_m = (np.abs(xx - 0.53 * W) < 0.017 * W) & (yy > 0.30 * H) & (yy < 0.54 * H)
+    hand_m = palm_m | thumb_m | idx_m
+    ref[hand_m] = np.array([0.74, 0.62, 0.54], dtype=np.float32)
+    cuff_m = (np.abs(xx - 0.60 * W) < 0.05 * W) & (yy >= 0.76 * H) & (~hand_m)
+    ref[cuff_m] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out0, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), h_buf, ref, tooth, brushes, strength=0.92, seed=20250501, frame_idx=298,
+    )
+    out1, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), h_buf, ref, tooth, brushes, strength=0.92, seed=20250501, frame_idx=299,
+    )
+    assert np.array_equal(out0, out1), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Detached speckles near lower-right tail are inpainted into cerulean sky (B clearly > G)
+    assert float((out0[speck_m, 2] - out0[speck_m, 1]).mean()) > 0.08, (
+        "Detached lower-right cloud tail speckles were not cleanly removed into cerulean sky"
+    )
+
+    # 2) Upper-right corner cloud reshaped into a broad diagonal cumulus (width > height * 1.15)
+    ur_roi = out0[:int(0.40 * H), int(0.68 * W):]
+    ur_luma = 0.2126 * ur_roi[..., 0] + 0.7152 * ur_roi[..., 1] + 0.0722 * ur_roi[..., 2]
+    ur_bright = (ur_luma > 0.82) & (ur_roi[..., 0] > 0.80)
+    assert int(ur_bright.sum()) >= 150
+    uy_b, ux_b = np.where(ur_bright)
+    ur_w = float(np.percentile(ux_b, 98) - np.percentile(ux_b, 2))
+    ur_h = float(np.percentile(uy_b, 98) - np.percentile(uy_b, 2))
+    assert ur_w > ur_h * 1.15, f"Upper-right cloud still pinched vertically (w={ur_w:.1f}, h={ur_h:.1f})"
+
+    # 3) Smooth palm shadow planes strictly preserved
+    hand_inner = imp_eng._gauss_f32(hand_m.astype(np.float32), sigma=3.0) > 0.94
+    interior_palm = hand_inner & (yy > 0.52 * H) & (yy < 0.72 * H)
+    luma_h = 0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]
+    grad_h = np.sqrt(
+        np.diff(luma_h, axis=1, prepend=luma_h[:, :1]) ** 2
+        + np.diff(luma_h, axis=0, prepend=luma_h[:1, :]) ** 2
+    )
+    assert float(np.percentile(grad_h[interior_palm], 99)) < 0.045
+
+    # 4) 3D mirror parity
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    fg_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=298)
+    assert plume_3d["clean_cloud_plume_tail"] is True
+    assert plume_3d["broad_diagonal_ur_cumulus"] is True
+    assert fg_3d["varied_crossing_grass_angles"] is True
+
+
+def test_round36_05_01a_sweeping_sky_arcs_and_05_02_companion_cumulus_wisps():
+    """Verify Round 36 `05-01a` & `05-02`:
+      1) `05-01a` has deepened sweeping cerulean-to-sky-blue flat-brush arcs (0% cyan-teal, 0 forbidden colors)
+         and remains 100% distinct from `05-01b` horizontal meadow skim.
+      2) `05-02` includes organic companion cumulus wisps along the -188 deg rolling sky arc with
+         screen-space sunlit-top / cool periwinkle-underside lighting polarity.
+      3) 3D mirror parity in `terrain_math.compute_05_01a_05_02_curved_framing_grass_and_sky`.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+    import yuasa_rolling_sky as yrs
+
+    H, W = 270, 480
+    sky1 = pal.get_sky(1)
+    brushes_2d = br.build_or_load_brush_library(force_rebuild=False)
+
+    img_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    img_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+    img_02 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes_2d, 88, se.draw_curved_stroke)
+
+    for tag, im in (("05-01a", img_1a), ("05-01b", img_1b), ("05-02", img_02)):
+        chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(im))
+        assert chk["ok"], f"{tag} failed forbidden color check: {chk}"
+
+    # 1) 05-01a sweeping sky brushwork contrast & distinctness from 05-01b
+    sky_patch_1a = img_1a[int(0.06 * H):int(0.32 * H), int(0.32 * W):int(0.68 * W)]
+    sky_blue_px = (sky_patch_1a[..., 2] > sky_patch_1a[..., 0] + 0.14)
+    assert int(sky_blue_px.sum()) >= 200
+    sky_luma_std = float(np.std(0.2126 * sky_patch_1a[sky_blue_px, 0] + 0.7152 * sky_patch_1a[sky_blue_px, 1] + 0.0722 * sky_patch_1a[sky_blue_px, 2]))
+    assert sky_luma_std > 0.020, f"05-01a open sky lacks sweeping brushwork contrast (std={sky_luma_std:.4f})"
+    assert float(np.abs(img_1a - img_1b).mean()) > 0.12, "05-01a and 05-01b must remain visually distinct"
+
+    # 2) 05-02 companion cumulus wisps present in upper-left/upper-right rolling sky arc with sunlit-top polarity
+    # Companion wisp #1 at (r=0.305*H, th=242 deg) sits in upper-left quadrant near (x~0.39W, y~0.18H) at f=88
+    wisp_roi = img_02[int(0.08 * H):int(0.34 * H), int(0.24 * W):int(0.52 * W)]
+    wisp_cream = (wisp_roi[..., 0] > 0.85) & (wisp_roi[..., 1] > 0.84) & (wisp_roi[..., 2] > 0.72)
+    assert int(wisp_cream.sum()) >= 60, f"Expected companion cumulus wisp in 05-02 rolling sky, got {int(wisp_cream.sum())} px"
+
+    # 3) 3D mirror parity
+    s1a_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    s02_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    assert s1a_3d["sky_circular_arc_count"] >= 52
+    assert s1a_3d["sweeping_sky_arc_contrast"] is True
+    assert s1a_3d["flank_grass_golden_tip_accents"] is True
+    assert s02_3d["companion_cumulus_wisps_enabled"] is True
+    assert s02_3d["companion_cumulus_wisp_count"] == 3
+
+
+
 
 
 

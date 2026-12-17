@@ -2931,6 +2931,16 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     else:
         py_m, px_m = np.where(cloud_plume)
 
+    # Round 36: Exclude tiny detached lower-tail speckles from cloud_plume_clean while keeping upper-right cloud
+    #           separate so frayed baseline specks behind the thumb/wrist are cleanly inpainted into cerulean sky!
+    ur_cloud_zone = (xx > 0.68 * float(W)) & (yy < 0.50 * float(H))
+    main_plume_cohesive = (
+        _gauss_f32(main_plume.astype(np.float32), sigma=max(1.8, 3.0 * s)) > 0.38
+    ) & main_plume
+    detached_tail_specks = cloud_plume & (~main_plume_cohesive) & (~ur_cloud_zone)
+    if np.any(detached_tail_specks):
+        cloud_soft = np.where(detached_tail_specks, 0.0, cloud_soft).astype(np.float32)
+
     cx_p = float(px_m.mean())
     cy_p = float(py_m.mean())
     dx_m = px_m.astype(np.float64) - cx_p
@@ -3065,7 +3075,7 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     gy_g, gx_g = np.meshgrid(ys_g, xs_g, indexing="ij")
     fy = gy_g.ravel()
     fx = gx_g.ravel()
-    in_pl = cloud_plume[fy, fx]
+    in_pl = (main_plume_cohesive | (cloud_plume & ur_cloud_zone))[fy, fx]
     fy, fx = fy[in_pl], fx[in_pl]
     flat_ids_p = (3, 7, 0, 4)
 
@@ -3156,10 +3166,11 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         side_b = -1.0 if (bi % 2 == 0) else 1.0
         fan_expand = 0.64 + 1.48 * (u_b ** 0.88)
         if u_b < 0.34:
-            lat_frac = side_b * (0.18 + 0.38 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
-            rx_l = float(rng_bil.uniform(32.0, 50.0)) * s
-            ry_l = float(rng_bil.uniform(22.0, 34.0)) * s
-            soft_e = 0.22
+            # Round 36: Cohesive, softly feathered lower-right cloud tail (zero detached jagged speckles!)
+            lat_frac = side_b * (0.12 + 0.28 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
+            rx_l = float(rng_bil.uniform(34.0, 52.0)) * s
+            ry_l = float(rng_bil.uniform(24.0, 36.0)) * s
+            soft_e = 0.28
             alp_b = float(rng_bil.uniform(0.76, 0.92))
         elif u_b > 0.70:
             lat_frac = side_b * (0.26 + 0.86 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand - 0.30 * u_b
@@ -3243,21 +3254,57 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     out = out * (1.0 - sky_guard_soft[..., None]) + billow_canvas * sky_guard_soft[..., None]
     h_out = h_out * (1.0 - sky_guard_soft) + billow_h * sky_guard_soft
 
-    # 3b-ii. Round 15: Soften & resculpt `05-04b`'s upper-right corner cloud edge into the same crisp
-    #        superellipse (`p=2.7`) rounded-blocky warm-cream gouache puff silhouette used across the other 7 shots!
+    # Round 36: Cleanly inpaint any detached frayed baseline speckles near the lower-right cloud-plume tail
+    # (behind thumb/wrist) back into surrounding cerulean sky while preserving the cohesive feathered plume!
+    raw_tail_fringe = (
+        cloud_plume & (~ur_cloud_zone) & (billow_alpha_map < 0.22)
+    ) | detached_tail_specks
+    if int(raw_tail_fringe.sum()) >= 6:
+        sp_dil = _gauss_f32(raw_tail_fringe.astype(np.float32), sigma=max(1.8, 3.0 * s))
+        sp_inp = (
+            np.clip((sp_dil - 0.03) / 0.14, 0.0, 1.0)
+            * np.clip(1.0 - billow_alpha_map * 1.35, 0.0, 1.0)
+            * sky_guard_soft
+        ).astype(np.float32)
+        sp_sky_valid = (
+            np.clip(1.0 - np.clip(sp_dil * 3.6, 0.0, 1.0), 0.0, 1.0)
+            * ((b_ch > g_ch + 0.070) & (out[..., 2] > out[..., 1] + 0.055)).astype(np.float32)
+            * (~fg_grass).astype(np.float32)
+            * (~hand_mask).astype(np.float32)
+            * (~cloud_plume).astype(np.float32)
+        )
+        sig_sp = max(12.0, 20.0 * s)
+        den_sp = _gauss_f32(sp_sky_valid, sigma=sig_sp)
+        num_sp = _gauss_f32(out * sp_sky_valid[..., None], sigma=sig_sp)
+        sp_fill = num_sp / np.maximum(den_sp[..., None], 1e-4)
+        open_sp = sp_sky_valid > 0.5
+        sky_med_sp = np.median(out[open_sp], axis=0).astype(np.float32) if np.any(open_sp) else np.array([0.44, 0.63, 0.87], dtype=np.float32)
+        w_sp = np.clip(den_sp / 0.10, 0.0, 1.0)[..., None]
+        sp_fill = sp_fill * w_sp + sky_med_sp[None, None, :] * (1.0 - w_sp)
+        sp_fill = np.clip(sp_fill * (1.0 + 0.012 * tooth_buf[..., None]), 0.038, 0.955).astype(np.float32)
+        sp_a = (sp_inp * np.clip(strength * 1.05, 0.0, 1.0))[..., None]
+        out = out * (1.0 - sp_a) + sp_fill * sp_a
+        h_out = h_out * (1.0 - sp_inp * 0.65 * strength)
+        if override_mask_out is not None:
+            override_mask_out[:] = np.maximum(override_mask_out, sp_inp * np.clip(strength * 1.02, 0.0, 1.0))
+
+    # 3b-ii. Round 36: Reshape `05-04b`'s upper-right corner cloud from a pinched vertical teardrop into a
+    #        broad diagonal drifting cumulus puff with warm sunlit cream crowns (#FAF4E2) and cool
+    #        periwinkle undersides (#8FA6CA) harmonizing with the main diagonal plume!
     ur_cloud = cloud_plume & (xx > 0.70 * float(W)) & (yy < 0.48 * float(H))
     if int(ur_cloud.sum()) >= max(80, int(0.002 * H * W)):
         uy_ur, ux_ur = np.where(ur_cloud)
         x0_ur, x1_ur = float(np.percentile(ux_ur, 2)), float(np.percentile(ux_ur, 98))
         y0_ur, y1_ur = float(np.percentile(uy_ur, 2)), float(np.percentile(uy_ur, 98))
-        cx_ur = 0.5 * (x0_ur + x1_ur) + 0.08 * (x1_ur - x0_ur)
-        cy_ur = 0.5 * (y0_ur + y1_ur) - 0.06 * (y1_ur - y0_ur)
-        rx_ur = max(22.0 * s, 0.58 * (x1_ur - x0_ur))
-        ry_ur = max(24.0 * s, 0.54 * (y1_ur - y0_ur))
+        cx_ur = 0.5 * (x0_ur + x1_ur) + 0.04 * (x1_ur - x0_ur)
+        cy_ur = 0.5 * (y0_ur + y1_ur) - 0.08 * (y1_ur - y0_ur)
+        base_ry_ur = max(24.0 * s, 0.46 * (y1_ur - y0_ur))
+        rx_ur = max(62.0 * s, 0.92 * (x1_ur - x0_ur), 1.48 * base_ry_ur)
+        ry_ur = max(24.0 * s, min(base_ry_ur, 0.62 * rx_ur))
 
-        # Inpaint jagged baseline edge halo of upper-right corner cloud back into clean cerulean sky
-        ur_dil = _gauss_f32(ur_cloud.astype(np.float32), sigma=max(2.4, 3.8 * s))
-        ur_inp = np.clip((ur_dil - 0.025) / 0.14, 0.0, 1.0) * (~fg_grass).astype(np.float32) * (~hand_mask).astype(np.float32) * (~cuff_excl).astype(np.float32)
+        # Fully inpaint old pinched vertical teardrop edge halo back into clean cerulean sky
+        ur_dil = _gauss_f32(ur_cloud.astype(np.float32), sigma=max(3.2, 5.2 * s))
+        ur_inp = np.clip((ur_dil - 0.018) / 0.12, 0.0, 1.0) * (~fg_grass).astype(np.float32) * (~hand_mask).astype(np.float32) * (~cuff_excl).astype(np.float32)
         ur_sky_valid = (
             np.clip(1.0 - np.clip(ur_dil * 3.8, 0.0, 1.0), 0.0, 1.0)
             * ((b_ch > g_ch + 0.075) & (out[..., 2] > out[..., 1] + 0.060)).astype(np.float32)
@@ -3278,14 +3325,19 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         out = out * (1.0 - ur_inp_a) + ur_fill * ur_inp_a
         h_out = h_out * (1.0 - ur_inp * 0.65 * strength)
 
-        bx0_ur = max(0, int(math.floor(cx_ur - rx_ur * 1.35)) - 4)
-        bx1_ur = min(W, int(math.ceil(cx_ur + rx_ur * 1.35)) + 4)
-        by0_ur = max(0, int(math.floor(cy_ur - ry_ur * 1.35)) - 4)
-        by1_ur = min(H, int(math.ceil(cy_ur + ry_ur * 1.25)) + 4)
+        bx0_ur = max(0, int(math.floor(cx_ur - rx_ur * 1.45)) - 4)
+        bx1_ur = min(W, int(math.ceil(cx_ur + rx_ur * 1.45)) + 4)
+        by0_ur = max(0, int(math.floor(cy_ur - ry_ur * 1.45)) - 4)
+        by1_ur = min(H, int(math.ceil(cy_ur + ry_ur * 1.40)) + 4)
         if bx1_ur > bx0_ur + 2 and by1_ur > by0_ur + 2:
             yy_ur, xx_ur = np.mgrid[by0_ur:by1_ur, bx0_ur:bx1_ur].astype(np.float32)
-            lu_ur = (xx_ur - float(cx_ur)) / float(rx_ur)
-            lv_ur = (yy_ur - float(cy_ur)) / float(ry_ur)
+            # Gentle diagonal tilt (-20 deg) harmonizing with main diagonal cumulus plume
+            ang_ur = math.radians(-20.0)
+            ca_ur, sa_ur = math.cos(ang_ur), math.sin(ang_ur)
+            dx_ur = xx_ur - float(cx_ur)
+            dy_ur = yy_ur - float(cy_ur)
+            lu_ur = (dx_ur * ca_ur + dy_ur * sa_ur) / float(rx_ur)
+            lv_ur = (-dx_ur * sa_ur + dy_ur * ca_ur) / float(ry_ur)
             tooth_ur = (
                 0.50 * np.sin(lu_ur * 48.0 + lv_ur * 34.0 + 1.2)
                 + 0.32 * np.cos(lu_ur * 96.0 - lv_ur * 64.0 + 0.5)
@@ -3295,13 +3347,14 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 0.60 * np.sin(lu_ur * 8.5 + lv_ur * 6.5 + 1.5)
                 + 0.40 * np.cos(lu_ur * 14.5 - lv_ur * 9.5 - 0.7)
             ).astype(np.float32)
-            # Chunky rounded-blocky warm-cream gouache puffs hugging the upper-right corner cloud silhouette
+            # Broad diagonal drifting cumulus puff (6 overlapping rounded-blocky lobes, rx > ry!)
             ur_puffs = [
-                (-0.18, -0.52, 0.52, 0.54, True),   # Upper-left sunlit crown dome
-                (-0.08, -0.04, 0.54, 0.46, True),   # Mid chunky dome
-                (+0.18, +0.34, 0.48, 0.44, False),  # Lower rounded billow lobe
-                (+0.36, -0.34, 0.58, 0.56, False),  # Upper-right anchor mass
-                (+0.02, +0.58, 0.42, 0.34, False),  # Rounded bottom puff tip
+                (-0.54, -0.24, 0.48, 0.52, True),   # Leading upper-left sunlit crown dome
+                (-0.18, -0.34, 0.54, 0.56, True),   # Hero sunlit cream crest dome
+                (+0.24, -0.22, 0.56, 0.54, True),   # Upper-right billowing crown mass
+                (+0.58, -0.06, 0.50, 0.48, False),  # Far-right anchor puff
+                (-0.28, +0.20, 0.52, 0.42, False),  # Lower-left soft periwinkle belly
+                (+0.18, +0.26, 0.56, 0.44, False),  # Lower-right cool periwinkle underside
             ]
             sdf_ur = np.full(lu_ur.shape, 1e3, dtype=np.float32)
             crn_ur = np.zeros(lu_ur.shape, dtype=np.float32)
@@ -3309,24 +3362,25 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 ux_t = (lu_ur - pu_t) / ru_t
                 uy_t = (lv_ur - pv_t) / rv_t
                 d_t = (np.abs(ux_t) ** 2.7 + np.abs(uy_t) ** 2.7) ** (1.0 / 2.7) - 1.0
-                d_t = d_t + (wob_ur * 0.025 + tooth_ur * 0.009)
+                d_t = d_t + (wob_ur * 0.026 + tooth_ur * 0.009)
                 sdf_ur = np.minimum(sdf_ur, d_t)
                 in_d = np.clip((0.05 - d_t) / 0.16, 0.0, 1.0)
                 if is_h:
-                    sun_f = np.clip(0.58 - 0.55 * ux_t - 0.45 * uy_t, 0.0, 1.0)
-                    crn_ur = np.maximum(crn_ur, in_d * (sun_f ** 1.25))
+                    sun_f = np.clip(0.60 - 0.52 * ux_t - 0.48 * uy_t, 0.0, 1.0)
+                    crn_ur = np.maximum(crn_ur, in_d * (sun_f ** 1.20))
 
-            edge_w_ur = max(0.032, 2.2 / max(float(rx_ur), 14.0))
+            edge_w_ur = max(0.034, 2.4 / max(float(rx_ur), 14.0))
             a_ur = np.clip((0.0 - sdf_ur) / edge_w_ur + 0.5, 0.0, 1.0)
             a_ur = (a_ur * a_ur * (3.0 - 2.0 * a_ur)).astype(np.float32)
             a_ur = a_ur * (~fg_grass[by0_ur:by1_ur, bx0_ur:bx1_ur]).astype(np.float32) * (~hand_mask[by0_ur:by1_ur, bx0_ur:bx1_ur]).astype(np.float32)
 
-            sh_ur = np.clip(0.52 + 0.44 * lu_ur + 0.36 * lv_ur, 0.0, 1.0)
-            sh_st_ur = np.clip((sh_ur - 0.56) / 0.30, 0.0, 1.0)
+            # Warm sunlit cream crowns (#FAF4E2) + cool periwinkle undersides (#8FA6CA)
+            sh_ur = np.clip(0.46 + 0.34 * lu_ur + 0.58 * lv_ur, 0.0, 1.0)
+            sh_st_ur = np.clip((sh_ur - 0.50) / 0.30, 0.0, 1.0)
             sh_st_ur = sh_st_ur * sh_st_ur * (3.0 - 2.0 * sh_st_ur)
-            cw_ur = np.clip((crn_ur - 0.30) / 0.34, 0.0, 1.0)[..., None]
-            c_ur_b = c_warm_cream[None, None, :] * (1.0 - cw_ur) + c_ochre_crn[None, None, :] * cw_ur
-            c_ur_f = c_ur_b * (1.0 - 0.42 * sh_st_ur[..., None]) + c_soft_peri[None, None, :] * (0.42 * sh_st_ur[..., None])
+            cw_ur = np.clip((crn_ur - 0.26) / 0.34, 0.0, 1.0)[..., None]
+            c_ur_b = c_plume_cream[None, None, :] * (1.0 - cw_ur) + c_plume_ivory[None, None, :] * cw_ur
+            c_ur_f = c_ur_b * (1.0 - 0.58 * sh_st_ur[..., None]) + c_plume_peri[None, None, :] * (0.58 * sh_st_ur[..., None])
             c_ur_f = np.clip(c_ur_f * (1.0 + 0.015 * tooth_ur[..., None]), 0.04, 0.955).astype(np.float32)
 
             a_ur_eff = (a_ur * min(0.98, 1.04 * strength))[..., None]
@@ -3432,15 +3486,15 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         out = out * (1.0 - inp_a4) + sky_fill_4 * inp_a4
         h_out = h_out * (1.0 - inpaint_full_4 * 0.78 * strength)
 
-        # Step 2 (Round 31): Seamless single-curve tapered pointed framing grass blades (ZERO polygon segment
-        # joints, ZERO blunt tips, ZERO bright yellow center stripes!) with rich dark-olive / umber-moss corner
-        # shadow grounding (#2D3819, #4A5422) and sunlit golden-ochre edges (#C8BA56, #D9CC6C).
-        c_g_deep  = np.array([0.176, 0.220, 0.098], dtype=np.float32)  # #2D3819 deep umber-moss shadow grounding
-        c_g_moss  = np.array([0.290, 0.329, 0.133], dtype=np.float32)  # #4A5422 rich warm-olive moss shadow
+        # Step 2 (Round 36): Seamless single-curve tapered pointed framing grass blades with deeper dark-umber/
+        # olive-moss corner base grounding (#263014-#3A461C), richer varied overlapping crossing angles, and
+        # warm golden-ochre sunlit edge streaks (#C8BA56, #D9CC6C, #E4D881).
+        c_g_deep  = np.array([0.149, 0.188, 0.078], dtype=np.float32)  # #263014 deep dark-umber/olive-moss corner grounding
+        c_g_moss  = np.array([0.227, 0.275, 0.110], dtype=np.float32)  # #3A461C rich dark olive-moss shadow
         c_g_mid   = np.array([0.435, 0.478, 0.188], dtype=np.float32)  # earthy olive-sage midtone
         c_g_lit   = np.array([0.784, 0.729, 0.337], dtype=np.float32)  # #C8BA56 sunlit golden-ochre
-        c_g_ochre = np.array([0.851, 0.800, 0.424], dtype=np.float32)  # #D9CC6C warm sunlit golden-ochre edge
-        c_g_tip   = np.array([0.892, 0.846, 0.505], dtype=np.float32)  # soft sunlit golden-ochre tip
+        c_g_ochre = np.array([0.862, 0.808, 0.428], dtype=np.float32)  # #DCCE6D warm sunlit golden-ochre edge streak
+        c_g_tip   = np.array([0.908, 0.858, 0.508], dtype=np.float32)  # warm backlit golden-ochre tip accent
 
         t_breeze_4 = float(hold_step) / 12.0
         ag = float(np.clip(arrival_gust, 0.0, 1.0))
@@ -3505,16 +3559,18 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 ) * (1.0 + 0.85 * ag)
 
                 if ct_b > 0.18:
-                    curve_sgn = -1.0 if ((ci % 5) != 0) else 0.75
+                    curve_sgn = -1.0 if ((ci % 3) != 0) else +0.85
                 elif ct_b < -0.18:
-                    curve_sgn = +1.0 if ((ci % 5) != 0) else -0.75
+                    curve_sgn = +1.0 if ((ci % 3) != 0) else -0.85
                 else:
                     curve_sgn = +1.0 if ((ci % 2) == 0) else -1.0
 
                 flank_lift = max(0.0, abs(ct_b) - 0.35) / 0.65
 
                 for bi in range(n_sub):
-                    fan_off = (bi - 0.5 * (n_sub - 1)) * float(rng_g4.uniform(0.036, 0.072))
+                    fan_off = (bi - 0.5 * (n_sub - 1)) * float(rng_g4.uniform(0.052, 0.105))
+                    # Organic crossing variation on secondary blades so framing grass weaves naturally!
+                    blade_curve_sgn = curve_sgn if (bi == 0 or (ci % 2 == 0)) else -0.78 * curve_sgn
                     th_i = th_b + fan_off
                     len_j = float(rng_g4.uniform(0.84, 1.18))
                     tx_0 = ocx_4 + math.cos(th_i) * (op_rx * reach_m * len_j)
@@ -3534,21 +3590,21 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                         continue
 
                     sag_mag = float(rng_g4.uniform(s_lo, s_hi))
-                    sag_b = (curve_sgn * sag_mag + 0.045 * gust_4) * L_b
-                    droop_b = curve_sgn * float(rng_g4.uniform(0.035, 0.070)) * L_b
+                    sag_b = (blade_curve_sgn * sag_mag + 0.045 * gust_4) * L_b
+                    droop_b = blade_curve_sgn * float(rng_g4.uniform(0.035, 0.075)) * L_b
                     w_j = float(rng_g4.uniform(0.80, 1.18))
                     hw_r = hw_rf * W * w_j
 
-                    # Deep olive-moss base transitioning smoothly to warm sunlit olive upper blade
+                    # Deep umber-moss base transitioning smoothly to warm sunlit olive upper blade & golden-ochre edge
                     c_base = col_b if ((ci + bi) % 3 != 0) else (c_g_deep if corners_only or t_idx == 3 else c_g_moss)
                     c_b_j = np.clip(c_base * float(rng_g4.uniform(0.93, 1.07)), 0.042, 0.92).astype(np.float32)
                     c_u_j = np.clip(col_u * float(rng_g4.uniform(0.94, 1.06)), 0.042, 0.92).astype(np.float32)
-                    has_rim = (not corners_only) and ((bi == 0) or ((ci + bi) % 2 == 0))
+                    has_rim = (not corners_only) and ((bi == 0) or ((ci + bi) % 2 == 0) or t_idx == 2)
                     rim_c = col_r if has_rim else None
-                    rim_st = 0.0 if corners_only else (0.88 if t_idx == 1 else (0.86 if t_idx == 2 else 0.82))
-                    # Round 35: Warm sunlit ochre-gold rim accents along the tips of the tall framing grass blades
+                    rim_st = 0.0 if corners_only else (0.92 if t_idx == 1 else (0.90 if t_idx == 2 else 0.86))
+                    # Round 35 + 36: Warm sunlit ochre-gold rim accents along the tips of the tall framing grass blades
                     tip_acc_c = c_g_tip if (not corners_only) else None
-                    tip_acc_st = 0.0 if corners_only else (0.76 if t_idx == 1 else (0.70 if t_idx == 2 else 0.64))
+                    tip_acc_st = 0.0 if corners_only else (0.80 if t_idx == 1 else (0.74 if t_idx == 2 else 0.68))
 
                     _ugp._draw_pointed_gouache_blade(
                         blade_canvas_4, x0_b, y0_b, x1_b, y1_b, sag_b,
@@ -4648,8 +4704,19 @@ def sculpt_straw_hat_and_linen_skirt(
         dy_cr = (yy - (hy - 0.18 * ry)) / (ry * 0.58)
         r_cr = np.sqrt(dx_cr * dx_cr + dy_cr * dy_cr + 1e-6).astype(np.float32)
         is_crown = np.clip((1.06 - r_cr) / 0.18, 0.0, 1.0)
-        # Crown-to-brim cast shadow crease on right/lower side of crown
-        crown_crease = np.clip((1.22 - r_cr) / 0.24, 0.0, 1.0) * (1.0 - is_crown) * np.clip(0.55 + 0.45 * dx_cr + 0.35 * dy_cr, 0.0, 1.0)
+        # Round 36: Subtle warm amber-ochre / burnt-sienna crown-base shadow ring where cylindrical crown meets brim
+        # plus gentle sunlit upper-left crown bevel highlight for sculptural 3D volume!
+        crown_ring_env = np.exp(-((r_cr - 1.06) / 0.16) ** 2).astype(np.float32)
+        crown_base_ring = (
+            crown_ring_env * (0.38 + 0.62 * np.clip(0.55 + 0.52 * dx_cr + 0.42 * dy_cr, 0.0, 1.0))
+        ).astype(np.float32)
+        crown_crease = np.maximum(
+            np.clip((1.22 - r_cr) / 0.24, 0.0, 1.0) * (1.0 - is_crown) * np.clip(0.55 + 0.45 * dx_cr + 0.35 * dy_cr, 0.0, 1.0),
+            crown_base_ring * 0.90,
+        )
+        crown_top_bevel = (
+            np.exp(-((r_cr - 0.86) / 0.14) ** 2) * np.clip(0.45 + 0.65 * sun_proj, 0.0, 1.0)
+        ).astype(np.float32)
 
         # Crisp concentric woven straw ridge pattern
         coil_wave = np.sin(r_ell * 28.0 * math.pi * 0.5 + 0.35 * np.sin(ang_ell * 4.0))
@@ -4664,9 +4731,9 @@ def sculpt_straw_hat_and_linen_skirt(
         c_straw_sienna = np.array([0.675, 0.435, 0.182], dtype=np.float32)  # #AC6F2E warm amber-sienna shaded brim
         c_straw_umber  = np.array([0.568, 0.348, 0.146], dtype=np.float32)  # #915925 warm golden-sienna crease (zero muddy brown!)
 
-        # Compute full-opacity sculpted straw tone map (keep lower brim floor warm amber-sienna >= 0.24!)
+        # Compute full-opacity sculpted straw tone map (keep lower brim floor warm amber-sienna >= 0.22!)
         lit_val = np.clip(
-            0.58 + 0.42 * sun_proj + 0.12 * is_crown - 0.28 * crown_crease + 0.08 * weave_tex,
+            0.58 + 0.42 * sun_proj + 0.12 * is_crown + 0.09 * crown_top_bevel - 0.30 * crown_crease + 0.08 * weave_tex,
             0.22, 1.0,
         )
         t_u = np.clip(lit_val / 0.28, 0.0, 1.0)[..., None]
@@ -4743,32 +4810,53 @@ def sculpt_straw_hat_and_linen_skirt(
                     b_a, b_h, b_v, edge_tol=0.68, tooth_strength=0.22,
                 )
 
+        # Round 36: Subtle warm amber-ochre / burnt-sienna crown-base shadow ring glazed cleanly after straw strokes
+        # so the cylindrical crown reads with crisp sculptural 3D volume above the wide brim!
+        c_crown_ring = np.array([0.608, 0.368, 0.148], dtype=np.float32)[None, None, :]
+        ring_glaze_w = (crown_base_ring * (~ribbon_cand).astype(np.float32) * (0.46 * strength))[..., None]
+        hat_canvas = hat_canvas * (1.0 - ring_glaze_w) + c_crown_ring * ring_glaze_w
+
         # Full-opacity composite of the rebuilt woven straw hat
         hat_comp = hat_soft * (~ribbon_cand).astype(np.float32) * float(np.clip(0.98 * strength, 0.0, 0.99))
         out = out * (1.0 - hat_comp[..., None]) + hat_canvas * hat_comp[..., None]
         h_out = h_out * (1.0 - hat_comp) + hat_h * hat_comp
 
-        # 1c) Crisp ribbon band, knot & sculptural curling cream-white ribbon tails with grounded cast shadow!
+        # 1c) Round 36: Smooth curved-crown hatband shading (#FAF6EA sunlit cream -> #B6C4DC cool periwinkle,
+        #     ZERO abrupt vertical step at 200% macro!) & tapered fluttering cream ribbon tails with soft
+        #     periwinkle underside shading and grounded cast shadow!
         if np.any(ribbon_cand):
-            c_rib_lit = np.array([0.956, 0.940, 0.886], dtype=np.float32)  # #F8F2E4 sunlit cream ribbon
-            c_rib_mid = np.array([0.872, 0.878, 0.885], dtype=np.float32)  # mid cream-ivory fold
-            c_rib_shd = np.array([0.706, 0.741, 0.831], dtype=np.float32)  # #B4BDD4 cool periwinkle ribbon shadow
-            rib_t = np.clip((sun_proj + 0.45) / 0.95, 0.0, 1.0)[..., None]
-            rib_clean = (c_rib_shd * (1.0 - rib_t) + c_rib_lit * rib_t).astype(np.float32)
+            c_rib_lit = np.array([0.958, 0.948, 0.902], dtype=np.float32)  # #FAF6EA sunlit warm-cream ribbon
+            c_rib_mid = np.array([0.892, 0.898, 0.900], dtype=np.float32)  # smooth ivory-mist transition
+            c_rib_shd = np.array([0.714, 0.769, 0.863], dtype=np.float32)  # #B6C4DC cool periwinkle shadow
+            # Smooth cubic-Hermite lighting ramp wrapping continuously around the curved cylindrical crown
+            rib_lin = np.clip(0.52 - 0.82 * dx_cr - 0.28 * dy_cr, 0.0, 1.0).astype(np.float32)
+            rib_t = (rib_lin * rib_lin * (3.0 - 2.0 * rib_lin)).astype(np.float32)
+            rib_hi = np.clip((rib_t - 0.45) / 0.55, 0.0, 1.0)[..., None]
+            rib_lo = np.clip(rib_t / 0.45, 0.0, 1.0)[..., None]
+            rib_clean = np.where(
+                (rib_t >= 0.45)[..., None],
+                c_rib_mid[None, None, :] * (1.0 - rib_hi) + c_rib_lit[None, None, :] * rib_hi,
+                c_rib_shd[None, None, :] * (1.0 - rib_lo) + c_rib_mid[None, None, :] * rib_lo,
+            ).astype(np.float32)
 
-            tail_anchor_x = hx + 0.24 * rx
-            ribbon_band = ribbon_cand & (xx <= tail_anchor_x)
+            # Anchor ribbon tails at the right crown edge (hx + 0.58 * rx, accounting for 4th-96th pct rx)
+            # and overlap ribbon_band across the knot seam so tail_gate blends seamlessly over rib_clean!
+            tail_anchor_x = hx + 0.58 * rx
+            ribbon_band = ribbon_cand & (xx <= tail_anchor_x + 2.5 * s)
             ribbon_tails = ribbon_cand & (xx > tail_anchor_x)
             if np.any(ribbon_band):
                 out[ribbon_band] = out[ribbon_band] * (1.0 - 0.94 * strength) + rib_clean[ribbon_band] * (0.94 * strength)
                 h_out[ribbon_band] *= (1.0 - 0.75 * strength)
 
             if np.any(ribbon_tails):
-                # Restore clean gouache meadow under vacated ribbon-tail pixels before painting cast shadow & waved tails
-                out[ribbon_tails] = m3_canvas[ribbon_tails]
-                h_out[ribbon_tails] = m3_h[ribbon_tails]
+                # Restore underlying hat brim (over hat) or clean gouache meadow (past brim) under vacated tail pixels
+                bg_under_tails = np.where((hat_soft > 0.5)[..., None], hat_canvas, m3_canvas)
+                bg_h_under_tails = np.where(hat_soft > 0.5, hat_h, m3_h)
+                vacate_tails = ribbon_tails & (xx > tail_anchor_x + 1.5 * s)
+                out[vacate_tails] = bg_under_tails[vacate_tails]
+                h_out[vacate_tails] = bg_h_under_tails[vacate_tails]
 
-                u_tail = np.clip((xx - tail_anchor_x) / max(rx * 1.15, 24.0 * s), 0.0, 1.5).astype(np.float32)
+                u_tail = np.clip((xx - tail_anchor_x) / max(rx * 0.95, 22.0 * s), 0.0, 1.5).astype(np.float32)
                 dy_rib = (
                     (14.5 * s) * (u_tail ** 1.12) * (lean_3b * 2.35)
                     + (4.2 * s) * (u_tail ** 1.35) * np.sin(t_breeze_3b * 1.45 - u_tail * 4.4 + 0.65)
@@ -4777,18 +4865,36 @@ def sculpt_straw_hat_and_linen_skirt(
                 src_x = np.clip(xx - dx_rib, 0.0, float(W - 1)).astype(np.float32)
                 src_y = np.clip(yy - dy_rib, 0.0, float(H - 1)).astype(np.float32)
 
-                tail_mask_f = _gauss_f32(ribbon_tails.astype(np.float32), sigma=max(0.7, 1.0 * s))
-                tail_w = np.clip(_bilinear_sample_2d(tail_mask_f, src_x, src_y), 0.0, 1.0)
+                # Pad source mask across the knot seam so warping never opens a 1px crack at xx == tail_anchor_x
+                tail_src_mask = ribbon_tails | (ribbon_band & (xx >= tail_anchor_x - 6.0 * s))
+                tail_mask_f = _gauss_f32(tail_src_mask.astype(np.float32), sigma=max(0.7, 1.0 * s))
+                tail_gate = np.clip((xx - tail_anchor_x) / max(1.5 * s, 1.0), 0.0, 1.0).astype(np.float32)
+                tail_w_raw = np.clip(_bilinear_sample_2d(tail_mask_f, src_x, src_y), 0.0, 1.0) * tail_gate
+                # Gentle painterly tip taper toward the far-right ends of both fluttering ribbon tails
+                taper_cut = (0.30 * (np.clip((u_tail - 0.48) / 0.68, 0.0, 1.0) ** 1.35)).astype(np.float32)
+                tail_w = np.clip((tail_w_raw - taper_cut) / np.maximum(1.0 - taper_cut, 0.28), 0.0, 1.0).astype(np.float32)
 
-                # Grounded dark cast shadow under the curling ribbon tails (offset down-right onto grass!)
+                # Grounded dark cast shadow under the curling ribbon tails (offset down-right onto grass, strictly outside hatband!)
                 sh_src_x = np.clip(src_x - 5.5 * s, 0.0, float(W - 1)).astype(np.float32)
                 sh_src_y = np.clip(src_y - 7.5 * s, 0.0, float(H - 1)).astype(np.float32)
-                rib_sh_w = np.clip(_bilinear_sample_2d(tail_mask_f, sh_src_x, sh_src_y), 0.0, 1.0) * (1.0 - tail_w) * (0.58 * strength)
+                rib_sh_w = (
+                    np.clip(_bilinear_sample_2d(tail_mask_f, sh_src_x, sh_src_y), 0.0, 1.0)
+                    * (1.0 - tail_w)
+                    * (~ribbon_band).astype(np.float32)
+                    * (0.58 * strength)
+                )
                 out = out * (1.0 - rib_sh_w[..., None]) + c_cast_forest * rib_sh_w[..., None]
 
-                # Sculptural curling cream-white ribbon tail shading (sunlit crests vs. cool periwinkle curls!)
-                curl_wave = (0.5 + 0.5 * np.sin(u_tail * 5.8 - t_breeze_3b * 1.35 + wc_3b * 2.4))[..., None]
-                tail_col = (c_rib_shd[None, None, :] * (1.0 - curl_wave) + c_rib_lit[None, None, :] * curl_wave).astype(np.float32)
+                # Soft periwinkle underside shading along the lower edge of each ribbon tail + smooth knot blend!
+                _, gy_tw = _sobel_xy(_gauss_f32(tail_w, sigma=max(0.8, 1.4 * s)))
+                under_rib = np.clip(-gy_tw / 0.14, 0.0, 1.0).astype(np.float32)[..., None]
+                curl_wave = (0.5 + 0.5 * np.sin(u_tail * 5.2 - t_breeze_3b * 1.35 + wc_3b * 2.2))[..., None]
+                tail_curl_col = (c_rib_mid[None, None, :] * (1.0 - 0.65 * curl_wave) + c_rib_lit[None, None, :] * (0.65 * curl_wave)).astype(np.float32)
+                tail_curl_col = tail_curl_col * (1.0 - 0.58 * under_rib) + c_rib_shd[None, None, :] * (0.58 * under_rib)
+                # Smoothly feather from hatband color at u_tail=0 into ribbon tail shading (zero vertical seam!)
+                u_seam = np.clip(u_tail / 0.24, 0.0, 1.0)
+                u_seam = (u_seam * u_seam * (3.0 - 2.0 * u_seam))[..., None]
+                tail_col = rib_clean * (1.0 - u_seam) + tail_curl_col * u_seam
                 tw_a = (tail_w * np.clip(0.96 * strength, 0.0, 0.98))[..., None]
                 out = out * (1.0 - tw_a) + tail_col * tw_a
                 h_out = h_out * (1.0 - tail_w * 0.65 * strength) + (0.34 * tail_w * strength)
@@ -4860,7 +4966,7 @@ def sculpt_straw_hat_and_linen_skirt(
                     rim_strength=(0.58 if bi_lr == 2 else 0.0), tooth_buf=tooth_buf,
                 )
 
-        outside_hat = (1.0 - hat_soft)[..., None]
+        outside_hat = ((1.0 - hat_soft) * (~ribbon_cand).astype(np.float32))[..., None]
         out = out * (1.0 - outside_hat) + tuft_canvas * outside_hat
 
     # 2. Round 20: FULL-OPACITY Chiseled Angular Pleated White Linen Skirt

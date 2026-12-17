@@ -187,16 +187,18 @@ def build_sculpted_meadow_props(sky1):
         wave_h.inputs["Scale"].default_value = 18.0
         wave_h.inputs["Detail"].default_value = 3.5
         nt_h.links.new(tc_h.outputs["Generated"], wave_h.inputs["Vector"])
+    # Round 36: Smooth curved hatband cream (#FAF6EA) to cool periwinkle (#B6C4DC) shading
+    hb_pig = hat_geom["hatband_pigments"]
     mat_rib = make_3tier_material(
         "Mat_Elma_HatRibbon_Impasto",
-        np.array([0.94, 0.92, 0.84], dtype=np.float32),
-        np.array([0.82, 0.80, 0.74], dtype=np.float32),
-        np.array([0.58, 0.60, 0.68], dtype=np.float32),
+        hb_pig["sunlit_cream"],
+        np.array([0.892, 0.898, 0.900], dtype=np.float32),
+        hb_pig["cool_periwinkle"],
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
-        t_mid=0.15, t_bright=0.48,
-        normal_perturb_strength=0.10, normal_noise_scale=11.0,
-        warm_sun_tint=0.12, cool_shadow_tint=0.18, shadow_mode="indigo",
+        t_mid=0.18, t_bright=0.52,
+        normal_perturb_strength=0.06, normal_noise_scale=9.0,
+        warm_sun_tint=0.10, cool_shadow_tint=0.14, shadow_mode="indigo",
     )
     obj_hat.data.materials.append(mat_hat)
     obj_hat.data.materials.append(mat_rib)
@@ -2256,6 +2258,7 @@ def build_05_04b_curved_framing_grass(sky, n_blades=42, frame_idx=292, seed=1404
         "blade_segments": int(fg["blade_segments"]),
         "hero_corridor_clear": bool(fg["hero_corridor_clear"]),
         "sunlit_grass_tip_accents": bool(fg.get("sunlit_grass_tip_accents", True)),
+        "varied_crossing_grass_angles": bool(fg.get("varied_crossing_grass_angles", True)),
         "hold_step": int(fg["hold_step"]),
         "pigments": pigs,
     }
@@ -2771,6 +2774,8 @@ def build_05_01a_05_02_curved_framing_grass(sky, shot_id="05-01a", n_blades=36, 
         "num_blades": spec["num_blades"],
         "hold_step": spec["hold_step"],
         "sky_circular_arc_count": spec["sky_circular_arc_count"],
+        "sweeping_sky_arc_contrast": bool(spec.get("sweeping_sky_arc_contrast", False)),
+        "companion_cumulus_wisp_count": int(spec.get("companion_cumulus_wisp_count", 0)),
         "cumulus_edge_mode": spec["cumulus_edge_mode"],
         "cumulus_lobe_style": spec["cumulus_lobe_style"],
         "flank_reach_frac": spec["flank_reach_frac"],
