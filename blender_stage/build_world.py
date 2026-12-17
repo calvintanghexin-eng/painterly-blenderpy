@@ -2484,6 +2484,65 @@ def build_05_03a_foreground_overlap_grass(sky, center=(0.0, 0.0), n_blades=36, f
     }
 
 
+def build_05_03a_botanical_cantilever_grass(
+    sky,
+    center=(0.0, 0.0),
+    n_blades=72,
+    frame_idx=132,
+    seed=23030,
+    n_keyframe_steps=12,
+):
+    """Round 23: Dedicated per-shot 3D curved botanical grass ribbon builder for Shot `05-03a`.
+
+    Builds multi-segment arched ribbon meshes with natural gravity droop curvature, longitudinal
+    mid-rib V-crease, tapered pointed tip vertices, and 3-tier per-clump height/lean variation
+    strictly anchored on `terrain_math.terrain_height`, using 4-tuple RGBA gouache materials and
+    on-2s (`12fps`) cantilever wind-physics displacement keyframes matching the 2D solver.
+    """
+    spec = tm.compute_05_03a_botanical_grass_mesh(
+        center=center, n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    mesh = bpy.data.meshes.new("Grass_05_03a_BotanicalCantilever_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_03a_BotanicalCantilever", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_03a_BotanicalCantilever_Gouache",
+        spec["pigments"]["sunlit_yellow_olive"],
+        spec["pigments"]["deep_moss_underside"],
+    )
+    obj.data.materials.append(mat)
+
+    # Precompute on-2s cantilever vertex-displacement keyframes matching 2D 05-03a wind physics
+    keyframe_poses = []
+    n_steps = max(2, int(n_keyframe_steps))
+    for step_i in range(n_steps):
+        f_kf = 132 + step_i * 2
+        sp_kf = tm.compute_05_03a_botanical_grass_mesh(
+            center=center, n_blades=n_blades, frame_idx=f_kf, seed=seed,
+        )
+        keyframe_poses.append({
+            "frame_24": f_kf,
+            "hold_step": sp_kf["hold_step"],
+            "verts": sp_kf["verts"],
+        })
+
+    return {
+        "shot_id": "05-03a",
+        "object": obj,
+        "material": mat,
+        "num_blades": spec["num_blades"],
+        "tier_counts": spec["tier_counts"],
+        "hold_step": spec["hold_step"],
+        "root_z": spec["root_z"],
+        "terrain_z": spec["terrain_z"],
+        "keyframe_poses": keyframe_poses,
+        "pigments": spec["pigments"],
+    }
+
+
 def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, frame_idx=156, seed=21035):
     """Round 2 + Round 8 + Round 18: Build per-shot `05-03b` natural, varied-length curved meadow grass blades
     rising organically from the surrounding meadow IN FRONT OF the lower straw hat brim edge,

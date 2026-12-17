@@ -2617,6 +2617,7 @@ def sculpt_05_03a_sunlit_face_planes(
     tooth_buf: np.ndarray,
     strength: float = 0.90,
     override_mask_out: Optional[np.ndarray] = None,
+    frame_idx: int = 0,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Round 15: Clean backlit sunlit gouache skin planes on Amy's face/cheek (`05-03a` real footage).
 
@@ -2702,6 +2703,54 @@ def sculpt_05_03a_sunlit_face_planes(
                 out = out * (1.0 - ha_eff) + hair_clean * ha_eff
                 if override_mask_out is not None:
                     override_mask_out[:] = np.maximum(override_mask_out, hair_soft * strength)
+
+            # Round 23: Real-footage `05-03a` cantilever botanical grass parity (Seq 4)
+            # Paints organic, gracefully arching & drooping tapered botanical ribbon blades across
+            # the lower foreground & mid-meadow (strictly outside Amy's sunlit face/cheek and below
+            # sky horizon), driven on-2s (`frame_idx // 2`) by `terrain_math.eval_05_03a_cantilever_blade_pose`!
+            import scene_05_03a_meadow as _s03a_m
+            import terrain_math as _tm_3a
+            step_12 = int(frame_idx) // 2
+            t_w3a = float((step_12 % 12) * 2) / 24.0
+            face_guard = (_gauss_f32(face_mask.astype(np.float32), sigma=max(2.5, 4.0 * s)) > 0.12)
+            rng_g3a = np.random.default_rng(2305034)
+            for bi_g in range(38):
+                u_g = -0.02 + (float(bi_g) + float(rng_g3a.uniform(0.10, 0.90))) * (1.04 / 38.0)
+                if 0.56 <= u_g <= 0.74:
+                    # Keep shorter blades sweeping away from Amy's face/cheek
+                    len_g = float(rng_g3a.uniform(36.0, 68.0)) * s
+                    lean_g = float(rng_g3a.uniform(-38.0, -16.0)) if u_g < 0.65 else float(rng_g3a.uniform(18.0, 40.0))
+                    droop_g = float(rng_g3a.uniform(-48.0, -24.0)) if u_g < 0.65 else float(rng_g3a.uniform(24.0, 50.0))
+                else:
+                    len_g = float(rng_g3a.uniform(76.0, 178.0)) * s
+                    counter_g = (float(rng_g3a.random()) < 0.34)
+                    lean_g = float(rng_g3a.uniform(-32.0, -8.0)) if counter_g else float(rng_g3a.uniform(12.0, 42.0))
+                    droop_g = float(rng_g3a.uniform(-64.0, -28.0)) if counter_g else float(rng_g3a.uniform(30.0, 68.0))
+                xr_g = u_g * float(W)
+                yr_g = float(H) + float(rng_g3a.uniform(2.0, 18.0)) * s
+                wid_g = float(rng_g3a.uniform(4.8, 11.2)) * s
+                d_g = float(rng_g3a.uniform(0.70, 1.00))
+                tone_g = float(rng_g3a.uniform(0.32, 0.92))
+                pose_g = _tm_3a.eval_05_03a_cantilever_blade_pose(
+                    x_root=xr_g, y_root=yr_g, depth=d_g, length=len_g,
+                    base_angle_rad=-0.5 * math.pi + math.radians(lean_g),
+                    rest_droop_rad=math.radians(droop_g),
+                    t_sec=t_w3a, n_segments=7,
+                    stiffness=float(rng_g3a.uniform(0.76, 1.12)),
+                    gust_settle=0.0, width_base=wid_g, blade_seed=float(bi_g) * 1.37,
+                    x_span=float(W), wind_amp=0.36,
+                )
+                c_md_g = _s03a_m._C_SAGE_LO * (1.0 - tone_g) + _s03a_m._C_SAGE_HI * tone_g
+                c_sn_g = _s03a_m._C_SUN_LO * (1.0 - 0.55 * tone_g) + _s03a_m._C_SUN_HI * (0.55 * tone_g)
+                _s03a_m._draw_cantilever_ribbon_blade(
+                    out, pose_g,
+                    c_root=_s03a_m._C_MOSS_DEEP, c_under=_s03a_m._C_MOSS_MID,
+                    c_mid=c_md_g, c_sun=c_sn_g, c_edge=_s03a_m._C_SUN_EDGE,
+                    alpha=0.86 * float(strength), blade_seed=float(bi_g) * 1.37,
+                    sun_boost=float(np.clip(0.38 + 0.48 * tone_g, 0.20, 0.90)),
+                    edge_strength=0.40 * tone_g,
+                    face_excl_mask=face_guard,
+                )
 
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
@@ -6007,6 +6056,7 @@ def apply_impasto_brushwork(
             canvas, height_buf, img_f32, tooth_buf,
             strength=float(horizon_cumulus_sculpt),
             override_mask_out=horizon_override_mask,
+            frame_idx=frame_idx,
         )
 
     # 3i. Round 15 + Round 13: Optional twilight curved organic grass blades & floating petal micro-glow (`05-05a`):

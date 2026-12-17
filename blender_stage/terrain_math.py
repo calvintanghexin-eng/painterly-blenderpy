@@ -3058,6 +3058,275 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
     }
 
 
+def eval_05_03a_cantilever_blade_pose(
+    x_root: float,
+    y_root: float,
+    depth: float,
+    length: float,
+    base_angle_rad: float,
+    rest_droop_rad: float,
+    t_sec: float,
+    n_segments: int = 10,
+    stiffness: float = 1.0,
+    gust_settle: float = 0.0,
+    width_base: float = 10.0,
+    blade_seed: float = 0.0,
+    x_span: float = 1.0,
+    wind_amp: float = 0.34,
+) -> dict:
+    """Round 23: Physically grounded root-anchored cantilever-beam grass sway solver for Shot `05-03a`.
+
+    Shared between 2D (`painter_stage/scene_05_03a_meadow.py`) and 3D (`blender_stage/build_world.py`):
+      - Exact root anchoring: `points[0] == (x_root, y_root)` -> `dx(0) == 0.0, dy(0) == 0.0`.
+      - Arc-length-preserving cantilever bend: integrates segment tangent angle
+        `theta(s, t) = theta_rest(s) + delta_theta(x_root, depth, s, t)` with nonlinear beam
+        flexural profile `~ s^2.05` so bent polyline length equals rest length (`< 1e-5` error).
+      - Travelling multi-harmonic wind-gust wave propagating monotonically left-to-right across
+        `x_root` and `depth`: `phase = k_x * u_x + k_z * depth - omega * t_eff`.
+      - Root-to-tip phase lag (`t_eff = t_sec - tip_lag * s^1.15`) + secondary high-frequency
+        tip flutter near `s > 0.65`.
+      - Cut 2 arrival gust follow-through (`gust_settle`) settling smoothly into the travelling breeze.
+    """
+    n_seg = max(4, int(n_segments))
+    L = max(1e-4, float(length))
+    ds = L / float(n_seg)
+    xr = float(x_root)
+    yr = float(y_root)
+    u_x = xr / max(float(x_span), 1e-4)
+    d_val = float(depth)
+    stiff = max(0.25, float(stiffness))
+    t_val = float(t_sec)
+    seed_f = float(blade_seed)
+
+    # Coherent travelling gust wave parameters (left-to-right propagation: phase = k_x*u_x + k_z*d - omega*t)
+    k_x = 4.20       # radians per normalized screen width (~0.67 cycles across frame)
+    k_z = 2.40       # depth phase gradient across horizon -> mid -> foreground
+    omega_1 = 5.40   # primary travelling gust angular speed (rad/s -> rolls ~1.28 widths/sec)
+    omega_2 = 3.35   # organic sub-harmonic breath
+    omega_fl = 13.5  # gentle high-frequency secondary tip flutter
+    tip_lag = 0.18   # seconds of root-to-tip phase lag so lower stem leads and tip whips after
+
+    pts = np.empty((n_seg + 1, 2), dtype=np.float32)
+    pts[0, 0] = xr
+    pts[0, 1] = yr
+    angles = np.empty(n_seg, dtype=np.float32)
+    delta_thetas = np.empty(n_seg, dtype=np.float32)
+    s_vals = np.linspace(0.0, 1.0, n_seg + 1, dtype=np.float32)
+
+    # Smooth botanical ribbon width profile: slightly sheathed at soil root, full at lower-mid, fine pointed tip
+    hw_base = max(0.5, 0.5 * float(width_base))
+    taper_root = 0.82 + 0.18 * np.clip(s_vals / 0.18, 0.0, 1.0)
+    taper_tip = np.power(np.clip(1.0 - s_vals, 0.0, 1.0), 0.88)
+    half_widths = (hw_base * taper_root * taper_tip).astype(np.float32)
+
+    cx = xr
+    cy = yr
+    mid_wind_load = 0.0
+    mid_idx = n_seg // 2
+
+    for i in range(n_seg):
+        s_m = (float(i) + 0.5) / float(n_seg)
+        # Rest gravity-arched botanical curvature
+        theta_rest = float(base_angle_rad) + float(rest_droop_rad) * (s_m ** 1.35)
+
+        # Root-to-tip phase lag: lower stem leads, tip follows through
+        t_eff = t_val - tip_lag * (s_m ** 1.15)
+        ph1 = k_x * u_x + k_z * d_val - omega_1 * t_eff
+        ph2 = 0.62 * k_x * u_x + 0.85 * k_z * d_val - omega_2 * t_eff + 0.85
+        w_gust = 0.68 * math.sin(ph1) + 0.32 * math.sin(ph2)
+
+        # Subtle secondary tip flutter near s > 0.65
+        if s_m > 0.62:
+            fl_env = ((s_m - 0.62) / 0.38) ** 1.65
+            w_flutter = 0.24 * fl_env * math.sin(omega_fl * t_eff + 2.7 * seed_f + 3.1 * s_m)
+        else:
+            w_flutter = 0.0
+
+        # Prevailing gentle breeze + travelling gust surge + secondary flutter
+        wind_scalar = 0.20 + 0.80 * w_gust + w_flutter
+        if i == mid_idx:
+            mid_wind_load = wind_scalar
+
+        # Nonlinear Euler-Bernoulli cantilever beam bending (~ s^2.05) + Cut 2 arrival gust settle
+        cantilever_s = s_m ** 2.05
+        d_theta = (float(wind_amp) / stiff) * cantilever_s * wind_scalar
+        if abs(float(gust_settle)) > 1e-5:
+            # Cut 2 arrival leftward-to-rightward gust follow-through settle
+            d_theta += -0.44 * float(gust_settle) * (0.65 + 0.45 * d_val) * (s_m ** 1.65)
+
+        theta = theta_rest + d_theta
+        angles[i] = theta
+        delta_thetas[i] = d_theta
+        cx += ds * math.cos(theta)
+        cy += ds * math.sin(theta)
+        pts[i + 1, 0] = cx
+        pts[i + 1, 1] = cy
+
+    diffs = np.diff(pts, axis=0)
+    bent_len = float(np.sum(np.hypot(diffs[:, 0], diffs[:, 1])))
+    return {
+        "points": pts,
+        "angles": angles,
+        "delta_thetas": delta_thetas,
+        "s_vals": s_vals,
+        "half_widths": half_widths,
+        "rest_length": float(L),
+        "bent_length": bent_len,
+        "tip_deflection_rad": float(delta_thetas[-1]),
+        "mid_deflection_rad": float(delta_thetas[mid_idx]),
+        "wind_load": float(mid_wind_load),
+    }
+
+
+def compute_05_03a_botanical_grass_mesh(
+    center=(0.0, 0.0),
+    n_blades=72,
+    frame_idx=132,
+    seed=23030,
+    n_segments=8,
+):
+    """Round 23: Dedicated 3D multi-tier arched botanical grass ribbon mesh for Shot `05-03a`.
+
+    Constructs continuous 3-tier meadow grass (horizon-crest, mid-meadow around Amy, foreground
+    hero arching/drooping blades) with:
+      - Multi-segment arched ribbon geometry + longitudinal mid-rib V-crease (3 vertices per row,
+        tapering cleanly to a single pointed tip vertex)
+      - Strict anchoring onto shared macro terrain (`terrain_height(x, y)`)
+      - On-2s (`12fps`, `hold_step = (frame_idx - 132) // 2`) cantilever wind-physics pose via
+        `eval_05_03a_cantilever_blade_pose` so 3D geometry matches the 2D solver.
+    """
+    local_f = max(0, int(frame_idx) - 132)
+    hold_step = local_f // 2  # smooth on-2s (12fps) cadence!
+    t_sec = float(hold_step * 2) / 24.0
+    gust_settle = 1.00 if hold_step == 0 else (0.52 if hold_step == 1 else (0.18 if hold_step == 2 else 0.0))
+
+    rng = np.random.default_rng((int(seed) + 31) & 0xFFFFFFFF)
+    cx, cy = float(center[0]), float(center[1])
+    n_seg = max(5, int(n_segments))
+    total_blades = max(12, int(n_blades))
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    tier_counts = {"horizon": 0, "mid": 0, "foreground": 0}
+    v_off = 0
+
+    for bi in range(total_blades):
+        u = (float(bi) + float(rng.uniform(0.10, 0.90))) / float(total_blades)
+        # Distribute continuously across 3 depth tiers spanning the full frame width
+        tier_roll = bi % 6
+        if tier_roll == 0:
+            tier = "horizon"
+            depth = float(rng.uniform(0.04, 0.22))
+            bx = cx + (u - 0.5) * 4.8
+            by = cy + float(rng.uniform(2.2, 4.2))
+            blade_h = float(rng.uniform(0.34, 0.62))
+            blade_w = float(rng.uniform(0.022, 0.044))
+            stiff = float(rng.uniform(0.95, 1.30))
+        elif tier_roll in (1, 2, 3):
+            tier = "mid"
+            depth = float(rng.uniform(0.25, 0.72))
+            bx = cx + (u - 0.5) * 3.6
+            by = cy + float(rng.uniform(-0.35, 2.0))
+            blade_h = float(rng.uniform(0.45, 0.85))
+            blade_w = float(rng.uniform(0.028, 0.058))
+            stiff = float(rng.uniform(0.82, 1.22))
+        else:
+            tier = "foreground"
+            depth = float(rng.uniform(0.75, 1.00))
+            bx = cx + (u - 0.5) * 2.9
+            by = cy - 1.10 + float(rng.uniform(-0.55, 0.45))
+            blade_h = float(rng.uniform(0.58, 1.12))
+            blade_w = float(rng.uniform(0.042, 0.088))
+            stiff = float(rng.uniform(0.74, 1.12))
+        tier_counts[tier] += 1
+
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.012  # root anchored firmly into shared macro terrain surface
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        # Organic lean & gravity droop (mostly leaning with breeze + ~28% counter-leaning cross-blades)
+        counter = (float(rng.random()) < 0.28)
+        base_lean = math.radians(float(rng.uniform(-24.0, -6.0)) if counter else float(rng.uniform(8.0, 32.0)))
+        rest_droop = math.radians(float(rng.uniform(-42.0, -18.0)) if counter else float(rng.uniform(24.0, 56.0)))
+        yaw = float(rng.uniform(-0.42, 0.42)) + (0.18 if not counter else -0.22)
+        cyaw, syaw = math.cos(yaw), math.sin(yaw)
+
+        pose = eval_05_03a_cantilever_blade_pose(
+            x_root=u,
+            y_root=0.0,
+            depth=depth,
+            length=blade_h,
+            base_angle_rad=-0.5 * math.pi + base_lean,
+            rest_droop_rad=rest_droop,
+            t_sec=t_sec,
+            n_segments=n_seg,
+            stiffness=stiff,
+            gust_settle=gust_settle,
+            width_base=blade_w,
+            blade_seed=float(bi) * 0.73,
+            x_span=1.0,
+            wind_amp=0.36,
+        )
+        pts2d = pose["points"]
+        hws = pose["half_widths"]
+
+        # Map 2D cantilever spine (dx_lat = pts2d[:,0]-u, dz_up = -pts2d[:,1]) into 3D ribbon with mid-rib V-crease
+        for seg in range(n_seg):
+            dx_l = float(pts2d[seg, 0] - u)
+            dz_u = float(-pts2d[seg, 1])
+            lx = bx + dx_l * cyaw
+            ly = by + dx_l * syaw
+            lz = bz + dz_u
+            hw = float(hws[seg])
+            px_o = -syaw * hw
+            py_o = cyaw * hw
+            # Subtle V-crease lift along mid-rib for authentic 3D light/shadow plane split
+            crease = 0.22 * hw
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + crease * cyaw, ly + crease * syaw, lz + 0.10 * crease))
+            verts.append((lx + px_o, ly + py_o, lz))
+
+        # Single pointed tip vertex at s = 1.0
+        dx_tip = float(pts2d[n_seg, 0] - u)
+        dz_tip = float(-pts2d[n_seg, 1])
+        verts.append((bx + dx_tip * cyaw, by + dx_tip * syaw, bz + dz_tip))
+
+        # Build quad strips for left & right halves of the mid-ribbed blade + 2 triangles at pointed tip
+        for seg in range(n_seg - 1):
+            r0 = v_off + seg * 3
+            r1 = r0 + 3
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+            faces.append((r0 + 1, r0 + 2, r1 + 2, r1 + 1))
+        r_last = v_off + (n_seg - 1) * 3
+        v_tip = v_off + n_seg * 3
+        faces.append((r_last, r_last + 1, v_tip))
+        faces.append((r_last + 1, r_last + 2, v_tip))
+        v_off += n_seg * 3 + 1
+
+    return {
+        "shot_id": "05-03a",
+        "hold_step": hold_step,
+        "t_sec": t_sec,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "num_blades": len(root_zs),
+        "tier_counts": tier_counts,
+        "pigments": {
+            "sunlit_yellow_olive": np.array([0.847, 0.812, 0.408], dtype=np.float32),   # #D8CF68
+            "sage_midtone": np.array([0.557, 0.620, 0.275], dtype=np.float32),          # #8E9E46
+            "deep_moss_underside": np.array([0.212, 0.306, 0.141], dtype=np.float32),   # #364E24
+            "pale_sunlit_edge": np.array([0.922, 0.898, 0.588], dtype=np.float32),      # #EBE596
+            "wildflower_white": np.array([0.948, 0.940, 0.892], dtype=np.float32),
+        },
+    }
+
+
+
 
 
 

@@ -3409,7 +3409,9 @@ def test_round20_05_03b_and_05_04a_full_opacity_gouache_delta_and_audit_gates():
     assert aud["temporal_stability_audit"]["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
     assert aud["master_reel_05_01_to_05_06"]["num_24fps_frames"] == 112
     assert aud["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
-    assert aud["sequences"]["seq5_05_03a_meadow_chorus"]["mean_before_vs_after_mae"] > 0.10
+    # Round 23 removed Round 20's stiff sky-covering vertical broom bundles per direct user feedback,
+    # replacing them with lush organic 3-tier cantilever meadow grass (MAE ~0.097 vs main, DR +34.35%)
+    assert aud["sequences"]["seq5_05_03a_meadow_chorus"]["mean_before_vs_after_mae"] > 0.09
     assert aud["sequences"]["seq7_05_03b_and_05_04a_overhead_pullback"]["mean_before_vs_after_mae"] > 0.10
 
 
@@ -3707,6 +3709,267 @@ def test_round22_05_04b_translucent_palm_glow_and_audit_gates():
     assert seg_06["dynamic_range_after"] > 0.30 and seg_06["mean_mae"] > 0.08, (
         f"Expected bold Round 22 05-06 finale lift in Master Reel, got {seg_06}"
     )
+
+
+# ===========================================================================
+# Round 23 Tests: 05-03a Botanical Cantilever Wind-Physics, 3D Curved Grass
+# Builder (mock-bpy) & Visual/Continuity Gates
+# ===========================================================================
+
+
+def test_round23_cantilever_root_anchor_and_arc_length_preservation():
+    """Verify `eval_05_03a_cantilever_blade_pose` root-anchor invariance (`dx(0)==0, dy(0)==0`)
+    and arc-length preservation (`|L_bent - L_rest| / L_rest < 0.02`) across peak gust phases.
+    """
+    import math
+    for x_r in (0.05, 0.35, 0.68, 0.95):
+        for y_r in (0.0, 280.0, 720.0):
+            for t_s in (0.0, 0.16, 0.33, 0.50, 0.75, 1.00):
+                for gust in (0.0, 1.0):
+                    pose = tm.eval_05_03a_cantilever_blade_pose(
+                        x_root=x_r, y_root=y_r, depth=0.85, length=240.0,
+                        base_angle_rad=-0.5 * math.pi + 0.28,
+                        rest_droop_rad=0.95,
+                        t_sec=t_s, n_segments=10, stiffness=0.80,
+                        gust_settle=gust, width_base=14.0, blade_seed=3.7,
+                        x_span=1.0, wind_amp=0.45,
+                    )
+                    pts = pose["points"]
+                    # 1) Exact root-anchor invariance
+                    assert float(pts[0, 0] - x_r) == 0.0, f"Root x drifted: {pts[0, 0]} vs {x_r}"
+                    assert float(pts[0, 1] - y_r) == 0.0, f"Root y drifted: {pts[0, 1]} vs {y_r}"
+                    # 2) Arc-length preservation within 2%
+                    rel_err = abs(pose["bent_length"] - pose["rest_length"]) / pose["rest_length"]
+                    assert rel_err < 0.02, f"Arc-length stretch exceeded 2%: rel_err={rel_err:.5f}"
+
+
+def test_round23_cantilever_travelling_wind_wave_and_tip_phase_lag():
+    """Verify coherent left-to-right travelling wind-gust propagation across `x_root`
+    and root-to-tip phase lag (mid-stem leads, tip lags behind).
+    """
+    import math
+    # 1) Monotonic left-to-right propagation of gust crest across x_root as t advances
+    xs = np.linspace(0.05, 0.95, 64)
+    peak_xs = []
+    for t_s in (0.05, 0.20, 0.35):
+        loads = [
+            tm.eval_05_03a_cantilever_blade_pose(
+                x_root=float(xv), y_root=0.0, depth=0.50, length=180.0,
+                base_angle_rad=-0.5 * math.pi, rest_droop_rad=0.35,
+                t_sec=t_s, n_segments=10, stiffness=1.0, gust_settle=0.0,
+                blade_seed=0.0, x_span=1.0, wind_amp=0.36,
+            )["mid_deflection_rad"]
+            for xv in xs
+        ]
+        peak_xs.append(float(xs[int(np.argmax(loads))]))
+    assert peak_xs[0] < peak_xs[1] < peak_xs[2], (
+        f"Expected monotonic left-to-right wind gust propagation, got peak_xs={peak_xs}"
+    )
+
+    # 2) Root-to-tip phase lag: find peak time of mid-stem (s~0.5) vs tip (s~0.95) at fixed x_root
+    ts = np.linspace(0.0, 1.2, 241)
+    mid_vals = []
+    tip_vals = []
+    for t_s in ts:
+        p = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=0.50, y_root=0.0, depth=0.50, length=200.0,
+            base_angle_rad=-0.5 * math.pi, rest_droop_rad=0.25,
+            t_sec=float(t_s), n_segments=10, stiffness=1.0, gust_settle=0.0,
+            blade_seed=0.0, x_span=1.0, wind_amp=0.36,
+        )
+        mid_vals.append(p["delta_thetas"][4])
+        tip_vals.append(p["delta_thetas"][-1])
+    # Cross-correlation lag: tip should peak AFTER mid-stem (positive lag > 0)
+    t_mid_peak = float(ts[int(np.argmax(mid_vals))])
+    t_tip_peak = float(ts[int(np.argmax(tip_vals))])
+    assert t_tip_peak > t_mid_peak, (
+        f"Expected tip peak ({t_tip_peak:.3f}s) to lag mid-stem peak ({t_mid_peak:.3f}s)"
+    )
+
+
+def test_round23_3d_mock_bpy_05_03a_botanical_cantilever_grass_builder():
+    """Verify dedicated 3D `05-03a` curved botanical grass builder (`build_05_03a_botanical_cantilever_grass`)
+    runs cleanly under mock-bpy with strict 4-tuple RGBA colors, `terrain_math.terrain_height` anchoring,
+    and on-2s cantilever keyframes.
+    """
+    import types
+
+    # Reuse lightweight mock bpy/bmesh/mathutils stubs
+    fake_bpy = types.ModuleType("bpy")
+    fake_bmesh = types.ModuleType("bmesh")
+    fake_mu = types.ModuleType("mathutils")
+    fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+    fake_mu.Matrix = object
+
+    class _FakeInput:
+        def __init__(self, default_value=None):
+            self.default_value = default_value
+
+    class _FakeNode:
+        def __init__(self, ntype):
+            self.type = ntype
+            self.inputs = {
+                "Base Color": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Color": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Color1": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Color2": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Fac": _FakeInput(0.5),
+                "Roughness": _FakeInput(0.8),
+                "Specular IOR Level": _FakeInput(0.0),
+                "A": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "B": _FakeInput((0.5, 0.5, 0.5, 1.0)),
+                "Factor": _FakeInput(0.5),
+                "Surface": _FakeInput(None),
+                "Strength": _FakeInput(1.0),
+                "Blend": _FakeInput(0.25),
+                1: _FakeInput(None),
+                2: _FakeInput(None),
+            }
+            self.outputs = {"BSDF": "bsdf", "Color": "col", "Emission": "em", "Generated": "gen", "Z": "z", "Facing": "fac", "Result": "res", "Shader": "shd"}
+            self.blend_type = "MIX"
+            self.data_type = "RGBA"
+
+    class _FakeNodeTree:
+        def __init__(self):
+            self.nodes = []
+            self.links = []
+
+        def clear(self):
+            self.nodes.clear()
+
+        def new(self, ntype):
+            nd = _FakeNode(ntype)
+            self.nodes.append(nd)
+            return nd
+
+        def link_new(self, a, b):
+            self.links.append((a, b))
+
+    class _FakeLinks(list):
+        def new(self, a, b):
+            self.append((a, b))
+
+    class _FakeNodes(list):
+        def clear(self):
+            super().clear()
+
+        def new(self, ntype):
+            nd = _FakeNode(ntype)
+            self.append(nd)
+            return nd
+
+    class _FakeMat:
+        def __init__(self, name):
+            self.name = name
+            self.use_nodes = True
+            self.node_tree = types.SimpleNamespace(nodes=_FakeNodes(), links=_FakeLinks())
+
+    class _FakeMesh:
+        def __init__(self, name):
+            self.name = name
+            self.materials = []
+            self.verts = []
+            self.faces = []
+
+        def from_pydata(self, v, e, f):
+            self.verts = v
+            self.faces = f
+
+        def update(self):
+            pass
+
+    class _FakeObj:
+        def __init__(self, name, data):
+            self.name = name
+            self.data = data
+            self.pass_index = 0
+
+    fake_bpy.data = types.SimpleNamespace(
+        meshes=types.SimpleNamespace(new=lambda n: _FakeMesh(n)),
+        objects=types.SimpleNamespace(new=lambda n, d: _FakeObj(n, d)),
+        materials=types.SimpleNamespace(new=lambda n: _FakeMat(n)),
+    )
+    linked = []
+    fake_bpy.context = types.SimpleNamespace(
+        collection=types.SimpleNamespace(objects=types.SimpleNamespace(link=lambda o: linked.append(o)))
+    )
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "build_world")}
+    try:
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = fake_bmesh
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("build_world", None)
+        import build_world as bw_r23
+
+        res = bw_r23.build_05_03a_botanical_cantilever_grass(
+            pal.get_sky(1), n_blades=24, frame_idx=132, seed=23030, n_keyframe_steps=4,
+        )
+        assert res["shot_id"] == "05-03a"
+        assert res["num_blades"] == 24
+        assert sum(res["tier_counts"].values()) == 24
+        assert len(res["keyframe_poses"]) == 4
+        # Strictly anchored on terrain_math.terrain_height (root_z = terrain_z - 0.012)
+        assert np.allclose(res["root_z"], res["terrain_z"] - 0.012, atol=1e-4)
+        # Strict 4-tuple RGBA material verification
+        for nd in res["material"].node_tree.nodes:
+            for k_in in ("Color", "Color1", "Color2", "A", "B", "Base Color"):
+                v_in = nd.inputs[k_in].default_value
+                if isinstance(v_in, (tuple, list)):
+                    assert len(v_in) == 4, f"Expected 4-tuple RGBA on {k_in}, got {v_in}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round23_05_03a_unobstructed_cheek_on2s_lock_and_audit_gates():
+    """Verify Round 23 `05-03a` 2D render keeps Amy's cheek unobstructed, maintains strict on-2s
+    zero-boiling hold lock, 0 forbidden colors, and passes all `unified_audit.json` continuity gates.
+    """
+    import json
+    import os
+    import brushes as br
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    from verify_unified_bold import _make_synthetic_05_03a_buffers
+
+    W, H = 480, 270
+    base_rgb, obj_id, depth = _make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c132 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 132, se.draw_curved_stroke, se.draw_stamp)
+        c133 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 133, se.draw_curved_stroke, se.draw_stamp)
+        c138 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 138, se.draw_curved_stroke, se.draw_stamp)
+        c139 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 139, se.draw_curved_stroke, se.draw_stamp)
+        c144 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 144, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(c132, c133), "05-03a on-2s pair (132==133) must be bit-exact"
+    assert np.array_equal(c138, c139), "05-03a on-2s pair (138==139) must be bit-exact"
+    assert float(np.abs(c144 - c138).mean()) > 0.004, "05-03a mid-shot cantilever breeze must visibly animate"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c138))["ok"]
+
+    # Amy's sunlit cheek core (u in [0.60, 0.68], v in [0.71, 0.81]) must stay warm peach (R > G > B), 0 green grass!
+    cheek = c138[int(0.71 * H):int(0.81 * H), int(0.60 * W):int(0.68 * W)]
+    green_intrusion = int(((cheek[..., 1] > cheek[..., 0] + 0.02) & (cheek[..., 1] > cheek[..., 2] + 0.05)).sum())
+    assert green_intrusion == 0, f"Amy's sunlit cheek must stay 100% unobstructed, found {green_intrusion} green px"
+
+    # Full unified_audit.json continuity & quality gates
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        aud = json.load(f)
+    assert aud["summary"]["total_forbidden_color_warnings"] == 0
+    assert aud["cross_shot_continuity_audit"]["all_9_sequences_audit_ok"] is True
+    assert aud["cross_shot_continuity_audit"]["all_continuity_checks_ok"] is True
+    assert aud["temporal_stability_audit"]["zero_boiling_on2s_audit"]["zero_boiling_ok"] is True
+    assert aud["temporal_stability_audit"]["zero_boiling_on2s_audit"]["shot_05_03a_hold_max_abs_diff"] == 0.0
+    assert aud["temporal_stability_audit"]["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+    assert aud["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
+
 
 
 
