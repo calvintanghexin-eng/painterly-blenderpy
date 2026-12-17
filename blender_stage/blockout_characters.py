@@ -683,16 +683,32 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     return hand_obj
 
 
+def compute_05_04b_backlit_hand_spec():
+    """Round 41: Sculpted dorsal/knuckle peach-apricot (#F4C29A) vs. translucent rose-terracotta (#C2765A)
+    backlit hand gouache specification for Shot `05-04b` (strictly 4-tuple RGBA via `_srgb_to_lin`).
+    """
+    return {
+        "shot_id": "05-04b",
+        "dorsal_knuckle_modeling": True,
+        "pigments_rgba": {
+            "skin_peach_lit": _srgb_to_lin((0.957, 0.761, 0.604)),        # #F4C29A sunlit peach-apricot ridge/dorsal
+            "skin_rose_terracotta": _srgb_to_lin((0.761, 0.463, 0.353)),  # #C2765A translucent rose-terracotta hollow
+            "rim_golden_cream": _srgb_to_lin((0.960, 0.935, 0.780)),      # #FFF4CC crisp backlit golden-cream rim
+        },
+    }
+
+
 def make_05_04b_backlit_hand_gouache_material(name="Mat_05_04b_Hand_Gouache_Rim"):
-    """Round 2 (Sakuga R2): Clean warm peach/ochre gouache skin shader with crisp bright
-    golden-cream backlit rim-light along every finger and thumb edge (zero muddy cross-hatching).
+    """Round 2 + 41 (Sakuga): Sculpted warm peach-apricot (#F4C29A) dorsal/finger-ridge & translucent
+    rose-terracotta (#C2765A) hollow gouache skin shader with crisp bright golden-cream backlit rim-light
+    along every finger and thumb edge (zero muddy cross-hatching; strictly 4-tuple RGBA in Blender nodes).
     """
     pigs = {
-        "skin_peach_lit": np.array([0.952, 0.768, 0.612], dtype=np.float32),
-        "skin_peach_sss": np.array([0.918, 0.616, 0.464], dtype=np.float32),
-        "skin_ochre_shd": np.array([0.784, 0.494, 0.369], dtype=np.float32),
-        "skin_terracotta_soft": np.array([0.714, 0.420, 0.306], dtype=np.float32),
-        "rim_golden_cream": np.array([0.960, 0.935, 0.780], dtype=np.float32),
+        "skin_peach_lit": np.array([0.957, 0.761, 0.604], dtype=np.float32),        # #F4C29A sunlit peach-apricot ridge/dorsal
+        "skin_peach_sss": np.array([0.916, 0.608, 0.456], dtype=np.float32),        # warm peach-coral subsurface bounce
+        "skin_ochre_shd": np.array([0.761, 0.463, 0.353], dtype=np.float32),        # #C2765A translucent rose-terracotta hollow
+        "skin_terracotta_soft": np.array([0.678, 0.384, 0.286], dtype=np.float32),  # #AD6249 deep rose-terracotta crease
+        "rim_golden_cream": np.array([0.960, 0.935, 0.780], dtype=np.float32),      # #FFF4CC crisp backlit golden-cream rim
         "cuff_ivory_lit": np.array([0.958, 0.946, 0.908], dtype=np.float32),
         "cuff_periwinkle_fold": np.array([0.628, 0.692, 0.824], dtype=np.float32),
     }

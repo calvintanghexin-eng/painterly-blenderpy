@@ -2897,8 +2897,9 @@ def _paint_backlit_cloud_plume_procedural(
     n_lobes = 11
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Round 22: Cohesive, fuller rounded-blocky cumulus width envelope (bridged lower tail, rounded top crown!)
-        env_w = (0.72 + 0.52 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.058 * float(W))
+        # Round 22 + 41: Cohesive rounded-blocky cumulus width envelope with softly feathered lower wisp taper!
+        tail_taper = float(np.clip((u + 0.04) / 0.26, 0.36, 1.0))
+        env_w = (0.72 + 0.52 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.058 * float(W)) * tail_taper
         wob = float(rng.uniform(-0.10, 0.10)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
@@ -2907,6 +2908,7 @@ def _paint_backlit_cloud_plume_procedural(
         bi = li % len(flat_b)
         b_tex = flat_b[bi]
         v_tex = flat_v[bi] if flat_v is not None else None
+        tail_alp = float(np.clip(0.52 + 0.48 * tail_taper, 0.52, 1.0))
 
         # 1) Cool periwinkle-slate underside shadow plane (#95A8CE) shifted toward anti-sun right/lower belly
         sh_x = cx + nx_sp * (0.36 * env_w)
@@ -2916,7 +2918,7 @@ def _paint_backlit_cloud_plume_procedural(
             sky_canvas,
             sh_x - 0.50 * seg_l * ux_sp, sh_y - 0.50 * seg_l * uy_sp,
             sh_x + 0.50 * seg_l * ux_sp, sh_y + 0.50 * seg_l * uy_sp,
-            sag, env_w * 0.92, b_tex, c_sh, None, 0.84,
+            sag, env_w * 0.92, b_tex, c_sh, None, 0.84 * tail_alp,
             val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0,
         )
 
@@ -2925,7 +2927,7 @@ def _paint_backlit_cloud_plume_procedural(
             sky_canvas,
             cx - 0.50 * seg_l * ux_sp, cy - 0.50 * seg_l * uy_sp,
             cx + 0.50 * seg_l * ux_sp, cy + 0.50 * seg_l * uy_sp,
-            sag * 0.4, env_w * 0.96, b_tex, c_cream if (li % 3 != 2) else c_half, None, 0.90,
+            sag * 0.4, env_w * 0.96, b_tex, c_cream if (li % 3 != 2) else c_half, None, 0.90 * tail_alp,
             val_mod_tex=v_tex, val_strength=0.026, capillary_rim=0.0,
         )
 
@@ -2937,7 +2939,7 @@ def _paint_backlit_cloud_plume_procedural(
             sky_canvas,
             cr_x - 0.46 * seg_l * ux_sp, cr_y - 0.46 * seg_l * uy_sp,
             cr_x + 0.46 * seg_l * ux_sp, cr_y + 0.46 * seg_l * uy_sp,
-            -sag * 0.35, env_w * 0.78, b_tex, c_cr, None, 0.92,
+            -sag * 0.35, env_w * 0.78, b_tex, c_cr, None, 0.92 * tail_alp,
             val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0,
         )
 

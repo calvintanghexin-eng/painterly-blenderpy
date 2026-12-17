@@ -975,11 +975,14 @@ def sculpted_straw_hat_geometry(
         "hat_shadow_tapered_grass_tufts": True,
         "smooth_hatband_gradient": True,
         "crown_base_shadow_ring": True,
+        "crown_volume_contrast_sculpted": True,
+        "ribbon_bow_knot_present": True,
         "tapered_ribbon_tails": True,
         "hatband_pigments": {
-            "sunlit_cream": np.array([0.958, 0.948, 0.902], dtype=np.float32),     # #FAF6EA sunlit cream hatband
-            "cool_periwinkle": np.array([0.714, 0.769, 0.863], dtype=np.float32),  # #B6C4DC cool periwinkle shadow
-            "crown_ring_sienna": np.array([0.608, 0.368, 0.148], dtype=np.float32), # warm burnt-sienna crown-base ring
+            "sunlit_cream": np.array([0.958, 0.948, 0.902], dtype=np.float32),      # #FAF6EA sunlit cream hatband & bow knot
+            "cool_periwinkle": np.array([0.714, 0.769, 0.863], dtype=np.float32),   # #B6C4DC cool periwinkle shadow
+            "crown_ul_bevel": np.array([0.958, 0.918, 0.672], dtype=np.float32),    # sunlit warm-cream upper-left crown rim
+            "crown_ring_sienna": np.array([0.548, 0.318, 0.126], dtype=np.float32), # rich warm burnt-sienna crown & brim-base shadow
         },
     }
 
@@ -1046,12 +1049,14 @@ def sculpted_linen_skirt_geometry(
         "billow_soft_folds": True,
         "organic_curved_pleats": True,
         "broad_soft_linen_pleats": True,
+        "crisp_sunlit_ivory_pleat_ridges": True,
         "meadow_rooted_skirt_edge_grass": True,
         "zero_floating_dark_skirt_hooks": True,
         "pigments": {
+            "ivory_ridge": np.array([0.960, 0.954, 0.922], dtype=np.float32),       # #FAF7EB crisp sunlit ivory radial pleat ridge
             "ivory_crest": np.array([0.958, 0.948, 0.908], dtype=np.float32),       # #FAF6EA sunlit ivory crest
-            "periwinkle_soft": np.array([0.718, 0.762, 0.862], dtype=np.float32),   # #B7C2DC soft periwinkle-lavender pleat
-            "periwinkle_shadow": np.array([0.582, 0.642, 0.788], dtype=np.float32), # #94A4C9 rich soft periwinkle-lavender trough
+            "periwinkle_soft": np.array([0.712, 0.758, 0.860], dtype=np.float32),   # #B6C1DB soft periwinkle-lavender pleat
+            "periwinkle_shadow": np.array([0.576, 0.638, 0.786], dtype=np.float32), # #93A3C8 rich soft periwinkle-lavender trough
             "skirt_edge_grass_olive": np.array([0.415, 0.478, 0.192], dtype=np.float32),
             "skirt_edge_grass_gold": np.array([0.805, 0.782, 0.342], dtype=np.float32),
         },
@@ -1402,22 +1407,22 @@ def sculpted_macro_petal_geometry(
     for ui, u in enumerate(us):
         row = []
         u_r = 2.0 * u - 1.0
-        # Round 38: Organic ruffled/curved botanical petal (gently pinched/curled left tip + scalloped upper-right curve)
+        # Round 41: Smooth, continuous, notch-free botanical petal silhouette (delicate upturned pinched left tip
+        # + softly waving upper-right lip, ZERO sharp V-notch or step indentation!)
         spine_y = (
-            -0.25 * width * ((1.0 - u) ** 2.15)
-            + 0.12 * width * (math.sin(math.pi * u) ** 1.15)
-            - 0.14 * width * (u ** 2.25)
+            -0.24 * width * ((1.0 - u) ** 2.15)
+            + 0.11 * width * (math.sin(math.pi * u) ** 1.15)
+            - 0.13 * width * (u ** 2.20)
         )
-        left_pinch = 1.0 - 0.22 * math.exp(-(((u - 0.14) / 0.13) ** 2))
-        concave_dip = 1.0 - 0.28 * math.exp(-(((u - 0.36) / 0.22) ** 2))
+        left_pinch = 1.0 - 0.24 * math.exp(-(((u - 0.12) / 0.13) ** 2))
+        concave_dip = 1.0 - 0.19 * math.exp(-(((u - 0.34) / 0.22) ** 2))
         upper_right_scallop = (
             1.0
-            + 0.18 * math.exp(-(((u - 0.64) / 0.14) ** 2))
-            + 0.15 * math.exp(-(((u - 0.84) / 0.11) ** 2))
-            - 0.08 * math.exp(-(((u - 0.74) / 0.07) ** 2))
+            + 0.24 * math.exp(-(((u - 0.72) / 0.22) ** 2))
+            + 0.048 * math.sin((u - 0.44) * 5.2) * max(0.0, min(1.0, (u - 0.38) / 0.36))
         )
-        right_slim = 1.0 - 0.12 * (max(0.0, min(1.0, (u - 0.68) / 0.32)) ** 1.30)
-        scallop_r = 1.0 + 0.068 * math.sin(u * 9.2 - 0.55) - 0.045 * math.exp(-(((u - 0.94) / 0.07) ** 2))
+        right_slim = 1.0 - 0.08 * (max(0.0, min(1.0, (u - 0.76) / 0.24)) ** 1.25)
+        scallop_r = 1.0 + 0.022 * math.sin(u * 5.4 - 0.45) * max(0.0, min(1.0, (u - 0.24) / 0.45))
         for vi, v in enumerate(vs):
             asym = (1.10 if v >= 0.0 else (0.70 * concave_dip * upper_right_scallop)) * (0.86 + 0.22 * (u ** 0.78)) * left_pinch * right_slim
             # Delicate pinched/curled left tip -> scalloped ruffled upper-right curve
@@ -1473,8 +1478,10 @@ def sculpted_macro_petal_geometry(
         "soft_luminous_petal_halo": True,
         "cupped_crescent_shell_folds": True,
         "open_cupped_fluted_petal": True,
+        "smooth_notch_free_upper_contour": True,
         "luminous_ivory_cool_ice_veins": True,
         "continuous_curved_drybrush_vortex": True,
+        "deepened_prussian_navy_vortex_corners": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.936, 0.855], dtype=np.float32),      # #F7EEDA warm sunlit ivory-cream impasto ridge
@@ -1482,9 +1489,10 @@ def sculpted_macro_petal_geometry(
             "ochre_vein": np.array([0.922, 0.892, 0.798], dtype=np.float32),       # warm-ivory base glow
             "periwinkle_mid": np.array([0.620, 0.690, 0.824], dtype=np.float32),   # #9EB0D2 soft cool inner fold shadow
             "moon_underside": np.array([0.431, 0.502, 0.667], dtype=np.float32),   # #6E80AA deep cupped belly
-            "vortex_prussian": np.array([0.048, 0.120, 0.242], dtype=np.float32),  # #0C1F3E deep indigo-teal corners
+            "vortex_prussian": np.array([0.036, 0.080, 0.172], dtype=np.float32),  # #09142C deepened Prussian-navy corners
+            "vortex_prussian_outer": np.array([0.052, 0.118, 0.252], dtype=np.float32), # #0D1E40 rich Prussian-navy outer field
             "vortex_slate_indigo": np.array([0.142, 0.276, 0.464], dtype=np.float32),  # #244676 swirling indigo-teal
-            "vortex_center_halo": np.array([0.285, 0.445, 0.668], dtype=np.float32),   # soft atmospheric halo behind petal
+            "vortex_center_halo": np.array([0.292, 0.454, 0.676], dtype=np.float32),   # luminous atmospheric halo behind petal
         },
     }
 
@@ -1736,6 +1744,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "seamless_plume_bridge": True,
         "sculptural_gouache_puffs": True,
         "clean_cloud_plume_tail": True,
+        "feathered_wisp_lower_tail": True,
         "broad_diagonal_ur_cumulus": True,
         "ur_cumulus_aspect_ratio": 1.65,
         "pigments": {

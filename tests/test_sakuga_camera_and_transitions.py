@@ -6953,6 +6953,282 @@ def test_round40_05_01a_multi_tiered_cumulus_lush_flank_grass_and_05_01b_distinc
     assert spec_1a["flank_reach_frac"] >= 0.68
 
 
+def test_round41_05_05b_smooth_notch_free_petal_and_deepened_prussian_vortex():
+    """Round 41: Verify 05-05b smooths the upper-left petal rim into a continuous notch-free botanical
+    contour (zero V-notch / step indentation) and deepens outer Prussian-navy vortex corners (#09142B-#102248)
+    for stronger contrast against the luminous center atmospheric halo, preserving Cut 4 lead_energy >= 0.018,
+    0 forbidden colors, on-2s lock, and 3D mirror parity.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rng_t = np.random.default_rng(41055)
+    tooth = np.clip(0.50 + 0.25 * np.sin(xx * 0.40) * np.cos(yy * 0.40) + rng_t.normal(0.0, 0.08, (H, W)), 0.0, 1.0).astype(np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o_calm, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0, lead_swirl=0.0)
+    o_calm2, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1, lead_swirl=0.0)
+    o_lead, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=6, lead_swirl=1.0)
+    assert np.array_equal(o_calm, o_calm2), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_calm))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_lead))["ok"]
+
+    luma_c = (0.2126 * o_calm[..., 0] + 0.7152 * o_calm[..., 1] + 0.0722 * o_calm[..., 2]).astype(np.float32)
+    rx_n = (xx - 0.50 * W) / (0.44 * W)
+    ry_n = (yy - 0.50 * H) / (0.52 * H)
+    rad_n = np.sqrt(rx_n * rx_n + ry_n * ry_n)
+    pet_c = (luma_c > 0.48) & (rad_n < 0.55)
+    ys_p, xs_p = np.where(pet_c)
+    x_min_p, x_max_p = int(xs_p.min()), int(xs_p.max())
+    x_span = max(1, x_max_p - x_min_p)
+
+    # 1) Smooth notch-free upper contour: extract top edge y_top(x) across interior [0.22, 0.86] of petal span
+    xs_eval = np.arange(x_min_p + int(0.22 * x_span), x_min_p + int(0.86 * x_span))
+    y_top = np.array([float(np.where(pet_c[:, xc])[0].min()) for xc in xs_eval], dtype=np.float32)
+    # Check maximum positive downward notch depth relative to local 7px chord (sharp V-notch produces > 3.5px dip!)
+    pad_w = 5
+    chord_avg = 0.5 * (y_top[:-2 * pad_w] + y_top[2 * pad_w:])
+    v_notch_depth = y_top[pad_w:-pad_w] - chord_avg
+    max_notch_px = float(np.max(v_notch_depth))
+    assert max_notch_px <= 2.5, f"Expected smooth notch-free upper petal rim (max dip <= 2.5px), got {max_notch_px:.2f}px"
+
+    # 2) Deepened outer Prussian-navy corners vs. luminous center atmospheric halo contrast
+    pet_dil = imp_eng._gauss_f32(pet_c.astype(np.float32), sigma=4.0) > 0.05
+    center_halo = (rad_n >= 0.22) & (rad_n <= 0.48) & (~pet_dil)
+    outer_corners = (rad_n >= 1.05) & (~pet_dil)
+    halo_luma = float(np.mean(luma_c[center_halo]))
+    corner_luma = float(np.mean(luma_c[outer_corners]))
+    assert corner_luma <= 0.16, f"Expected deepened Prussian-navy outer corners (luma <= 0.16), got {corner_luma:.4f}"
+    assert (halo_luma - corner_luma) >= 0.14, (
+        f"Expected strong halo-to-corner contrast (>= 0.14), got halo={halo_luma:.4f}, corner={corner_luma:.4f}"
+    )
+
+    # 3) Cut 4 lead_energy preserved
+    lead_energy = float(np.mean(np.abs(o_lead - o_calm)))
+    assert lead_energy >= 0.018, f"Expected Cut 4 lead_energy >= 0.018, got {lead_energy:.4f}"
+
+    # 4) 3D mirror parity
+    g3d = tm.sculpted_macro_petal_geometry()
+    assert g3d["smooth_notch_free_upper_contour"] is True
+    assert g3d["deepened_prussian_navy_vortex_corners"] is True
+    assert float(g3d["pigments"]["vortex_prussian"][2]) <= 0.20
+
+
+def test_round41_05_04b_backlit_hand_dorsal_modeling_and_clean_plume_tail():
+    """Round 41: Verify 05-04b refines backlit hand with sculpted dorsal/knuckle peach-apricot (#F4C29A) vs.
+    translucent rose-terracotta (#C2765A) tonal articulation strictly inside dynamic hand_mask (zero sky bleed),
+    cleans ragged lower-left cloud-plume tail into a soft feathered gouache wisp taper, and mirrors into 3D.
+    """
+    import types
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.42, 0.62, 0.87], dtype=np.float32), dtype=np.float32)
+    # Main diagonal cloud plume + synthetic ragged/spiky lower-left tail protrusion near the thumb
+    plume = np.abs((xx - 0.38 * W) - (-0.34) * (yy - 0.45 * H)) < (0.042 * W)
+    plume &= (yy > 0.08 * H) & (yy < 0.78 * H)
+    ragged_spike = (yy > 0.66 * H) & (yy < 0.76 * H) & (xx > 0.33 * W) & (xx < 0.41 * W)
+    ref[plume | ragged_spike] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    flank = ((xx < 0.22 * W) | (xx > 0.78 * W)) & (yy > 0.40 * H)
+    ref[flank] = np.array([0.36, 0.44, 0.14], dtype=np.float32)
+    palm = (((xx - 0.58 * W) / (0.075 * W)) ** 2 + ((yy - 0.60 * H) / (0.14 * H)) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_u, fy_top in ((0.51, 0.26), (0.56, 0.22), (0.61, 0.24), (0.66, 0.30)):
+        fingers |= (np.abs(xx - fx_u * W) <= 0.015 * W) & (yy >= fy_top * H) & (yy <= 0.56 * H)
+    thumb = (np.abs((xx - 0.48 * W) + 0.55 * (yy - 0.62 * H)) <= 0.018 * W) & (yy >= 0.54 * H) & (yy <= 0.68 * H)
+    hand = palm | fingers | thumb
+    ref[hand] = np.array([0.74, 0.66, 0.60], dtype=np.float32)
+    cuff = (np.abs(xx - (0.61 * W + 0.18 * (yy - 0.72 * H))) <= 0.048 * W) & (yy >= 0.72 * H) & (~hand)
+    ref[cuff] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o0, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=292)
+    o1, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=293)
+    assert np.array_equal(o0, o1), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
+
+    # 1) Sculpted dorsal/knuckle hand tonal articulation strictly within hand_mask (zero sky bleed!)
+    hand_rgb = o0[hand]
+    assert int((hand_rgb[:, 2] > hand_rgb[:, 0] + 0.02).sum()) == 0, "Zero sky bleed allowed inside hand_mask"
+    hand_luma = 0.2126 * hand_rgb[:, 0] + 0.7152 * hand_rgb[:, 1] + 0.0722 * hand_rgb[:, 2]
+    hand_contrast = float(np.percentile(hand_luma, 92) - np.percentile(hand_luma, 10))
+    assert hand_contrast >= 0.14, f"Expected sculpted hand dorsal/hollow tonal articulation (>= 0.14), got {hand_contrast:.4f}"
+    # Warm sunlit peach-apricot / golden-cream ridges AND translucent rose-terracotta hollows both present
+    lit_skin = (hand_rgb[:, 0] > 0.88) & (hand_rgb[:, 1] > 0.70)
+    shd_skin = (hand_rgb[:, 0] < 0.82) & (hand_rgb[:, 1] < 0.56) & (hand_rgb[:, 0] > hand_rgb[:, 2] + 0.22)
+    assert int(lit_skin.sum()) >= 250, f"Expected sunlit peach-apricot / golden-cream ridges, got {int(lit_skin.sum())} px"
+    assert int(shd_skin.sum()) >= 250, f"Expected translucent rose-terracotta hollows, got {int(shd_skin.sum())} px"
+
+    # 2) Ragged lower-left tail protrusion near the thumb is cleanly feathered/inpainted back toward cerulean sky
+    spike_only = ragged_spike & (~plume) & (~hand)
+    spike_rgb = o0[spike_only]
+    assert float((spike_rgb[:, 2] - spike_rgb[:, 0]).mean()) > 0.08, (
+        "Expected ragged lower-left cloud-plume tail fringe to be cleanly inpainted into cerulean sky"
+    )
+
+    # 3) 3D mirror parity (terrain_math + blockout_characters with mock bpy & strictly 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["feathered_wisp_lower_tail"] is True
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        class _FakeSocket:
+            def __init__(self):
+                self.default_value = None
+        class _FakeNode:
+            def __init__(self, ntype):
+                self.ntype = ntype
+                self.inputs = {"Blend": _FakeSocket(), "Color": _FakeSocket(), "Strength": _FakeSocket(),
+                               "Fac": _FakeSocket(), "Surface": _FakeSocket(), 1: _FakeSocket(), 2: _FakeSocket()}
+                self.outputs = {"Fresnel": _FakeSocket(), "Emission": _FakeSocket(), "Shader": _FakeSocket()}
+        class _FakeNodes:
+            def clear(self): pass
+            def new(self, ntype): return _FakeNode(ntype)
+        class _FakeLinks:
+            def new(self, a, b): pass
+        class _FakeMat:
+            def __init__(self, name):
+                self.name = name
+                self.use_nodes = True
+                self.node_tree = types.SimpleNamespace(nodes=_FakeNodes(), links=_FakeLinks())
+        fake_bpy = types.ModuleType("bpy")
+        fake_bpy.data = types.SimpleNamespace(materials=types.SimpleNamespace(new=lambda n: _FakeMat(n)))
+        sys.modules["bpy"] = fake_bpy
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc_r41
+
+        mat_h, pigs_h = bc_r41.make_05_04b_backlit_hand_gouache_material()
+        assert mat_h.name == "Mat_05_04b_Hand_Gouache_Rim"
+        assert "skin_peach_lit" in pigs_h and "skin_ochre_shd" in pigs_h
+        spec_h = bc_r41.compute_05_04b_backlit_hand_spec()
+        assert spec_h["dorsal_knuckle_modeling"] is True
+        for rgba in spec_h["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round41_05_03b_crown_volume_ribbon_bow_knot_and_crisp_skirt_ridges():
+    """Round 41: Verify 05-03b strengthens straw hat cylindrical crown 3D volume contrast, paints a crisp
+    painterly cream-white ribbon bow/knot at the right hatband junction, and sharpens sunlit ivory radial
+    pleat ridges on the lower-left white linen skirt while preserving 0 forbidden colors, on-2s lock & 3D mirror.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.52, 0.60, 0.24], dtype=np.float32)
+    hx_r, hy_r, rx_r, ry_r = 0.56 * W, 0.42 * H, 0.18 * W, 0.17 * H
+    hat_m = (((xx - hx_r) / rx_r) ** 2 + ((yy - hy_r) / ry_r) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    # Curved cream hatband + two trailing ribbon tails emerging from right side of hatband
+    band_m = (
+        (np.abs(yy - (hy_r + 0.04 * ry_r)) <= 0.11 * ry_r)
+        & (xx >= hx_r - 0.54 * rx_r)
+        & (xx <= hx_r + 0.58 * rx_r)
+    )
+    tail1 = (xx > hx_r + 0.55 * rx_r) & (xx < hx_r + 1.25 * rx_r) & (np.abs(yy - (hy_r + 0.02 * ry_r)) <= 0.055 * ry_r)
+    tail2 = (xx > hx_r + 0.55 * rx_r) & (xx < hx_r + 1.15 * rx_r) & (np.abs(yy - (hy_r + 0.18 * ry_r + 0.10 * (xx - hx_r - 0.55 * rx_r))) <= 0.055 * ry_r)
+    ref[band_m | tail1 | tail2] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    # Lower-left scalloped white linen skirt
+    ox_s, oy_s = -0.05 * W, 1.14 * H
+    rad_s = np.sqrt((xx - ox_s) ** 2 + (yy - oy_s) ** 2)
+    ang_s = np.arctan2(yy - oy_s, xx - ox_s)
+    skirt_r_bdy = 0.42 * H * (1.0 + 0.06 * np.sin(ang_s * 10.0))
+    skirt_m = (rad_s <= skirt_r_bdy) & (xx < 0.38 * W) & (yy > 0.55 * H)
+    ref[skirt_m] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    out, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.full((H, W), 0.3, dtype=np.float32), ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.94, seed=20250501, frame_idx=80,
+    )
+    out2, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.full((H, W), 0.3, dtype=np.float32), ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.94, seed=20250501, frame_idx=81,
+    )
+    assert np.array_equal(out, out2), "05-03b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+
+    # 1) Straw hat cylindrical crown 3D volume contrast: sunlit upper-left crown rim vs. shaded right crown/brim-base
+    ul_crown = (
+        hat_m
+        & (~band_m)
+        & (xx >= hx_r - 0.52 * rx_r) & (xx <= hx_r - 0.08 * rx_r)
+        & (yy >= hy_r - 0.65 * ry_r) & (yy <= hy_r - 0.15 * ry_r)
+    )
+    rt_crown = (
+        hat_m
+        & (~band_m)
+        & (xx >= hx_r + 0.18 * rx_r) & (xx <= hx_r + 0.56 * rx_r)
+        & (yy >= hy_r - 0.45 * ry_r) & (yy <= hy_r - 0.06 * ry_r)
+    )
+    ul_luma = float(np.mean(luma[ul_crown]))
+    rt_luma = float(np.mean(luma[rt_crown]))
+    assert (ul_luma - rt_luma) >= 0.12, (
+        f"Expected crisp straw hat crown 3D volume contrast (>= 0.12), got ul={ul_luma:.4f}, rt={rt_luma:.4f}"
+    )
+
+    # 2) Crisp painterly cream-white ribbon bow/knot present at right side of hatband
+    knot_roi = (
+        (np.abs(xx - (hx_r + 0.58 * rx_r)) <= 12.0)
+        & (np.abs(yy - (hy_r + 0.04 * ry_r)) <= 12.0)
+    )
+    bow_cream_px = int(((luma > 0.80) & (out[..., 0] > 0.80) & knot_roi).sum())
+    assert bow_cream_px >= 90, f"Expected crisp cream-white ribbon bow/knot at right hatband junction (>= 90 px), got {bow_cream_px}"
+
+    # 3) Crisp sunlit ivory radial pleat ridges alongside soft periwinkle-lavender shadow troughs on linen skirt
+    skirt_inner = skirt_m & (xx > 4) & (yy < H - 4)
+    bright_ridges = skirt_inner & (luma > 0.91) & (out[..., 0] > 0.92)
+    peri_troughs = skirt_inner & (luma >= 0.56) & (luma <= 0.82) & ((out[..., 2] - out[..., 0]) >= 0.07)
+    assert int(bright_ridges.sum()) >= 400, f"Expected crisp sunlit ivory skirt pleat ridges (>= 400 px), got {int(bright_ridges.sum())}"
+    assert int(peri_troughs.sum()) >= 350, f"Expected soft periwinkle-lavender skirt troughs (>= 350 px), got {int(peri_troughs.sum())}"
+
+    # 4) 3D mirror parity
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["crown_volume_contrast_sculpted"] is True
+    assert hat_3d["ribbon_bow_knot_present"] is True
+    assert sk_3d["crisp_sunlit_ivory_pleat_ridges"] is True
+
+
+
 
 
 

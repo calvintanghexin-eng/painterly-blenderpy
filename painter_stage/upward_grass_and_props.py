@@ -767,9 +767,13 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
         c_rib = band_lit if r_i == 0 else band_shad
         draw_curved_stroke_fn(canvas, rib_x0, rib_y0, rx1, ry1, sag_r, r_brim_px * 0.036,
                               flat_b[r_i], c_rib, band_lit, 0.97)
-    # Small neat silk ribbon knot on right side of hatband
-    draw_curved_stroke_fn(canvas, rib_x0 - 8.0 * s, rib_y0 - 4.0 * s, rib_x0 + 10.0 * s, rib_y0 + 4.0 * s,
-                          4.0 * s, r_brim_px * 0.052, flat_b[0], band_lit, None, 0.98)
+    # Round 41: Crisp painterly cream-white silk ribbon bow & central knot where tails meet right side of hatband
+    draw_curved_stroke_fn(canvas, rib_x0 - 11.0 * s, rib_y0 - 9.0 * s, rib_x0 + 2.0 * s, rib_y0 - 2.0 * s,
+                          -5.0 * s, r_brim_px * 0.056, flat_b[0], band_lit, band_shad, 0.96)
+    draw_curved_stroke_fn(canvas, rib_x0 - 2.0 * s, rib_y0 + 2.0 * s, rib_x0 + 12.0 * s, rib_y0 + 9.0 * s,
+                          5.0 * s, r_brim_px * 0.054, flat_b[1 % len(flat_b)], band_lit, band_shad, 0.96)
+    draw_curved_stroke_fn(canvas, rib_x0 - 6.0 * s, rib_y0 - 3.0 * s, rib_x0 + 7.0 * s, rib_y0 + 3.0 * s,
+                          2.5 * s, r_brim_px * 0.058, flat_b[0], band_lit, None, 0.98)
 
     # 4) Round 6 + Round 8: Natural varied-length curved meadow grass blades rising organically
     #    from the surrounding meadow IN FRONT OF the lower hat brim & scalloped skirt hem
