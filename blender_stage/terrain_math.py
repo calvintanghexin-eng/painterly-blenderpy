@@ -1472,9 +1472,13 @@ def sculpted_macro_petal_geometry(
         "zero_rectangular_backdrop_stamps": True,
         "soft_luminous_petal_halo": True,
         "cupped_crescent_shell_folds": True,
+        "open_cupped_fluted_petal": True,
+        "luminous_ivory_cool_ice_veins": True,
+        "continuous_curved_drybrush_vortex": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
-            "cream_ridge": np.array([0.960, 0.941, 0.875], dtype=np.float32),      # #F7F0DF warm sunlit ivory-cream impasto ridge
+            "cream_ridge": np.array([0.960, 0.936, 0.855], dtype=np.float32),      # #F7EEDA warm sunlit ivory-cream impasto ridge
+            "cool_ice_vein": np.array([0.863, 0.910, 0.960], dtype=np.float32),    # #DCE8F8 luminous cool-ice vein & lip translucency
             "ochre_vein": np.array([0.922, 0.892, 0.798], dtype=np.float32),       # warm-ivory base glow
             "periwinkle_mid": np.array([0.620, 0.690, 0.824], dtype=np.float32),   # #9EB0D2 soft cool inner fold shadow
             "moon_underside": np.array([0.431, 0.502, 0.667], dtype=np.float32),   # #6E80AA deep cupped belly
@@ -1936,10 +1940,13 @@ def sculpted_white_night_veil_and_drop_geometry(
         },
         "stillness_frozen": bool(is_still),
         "suppress_legacy_center_blob": True,
+        "feathered_tapered_cloud_veils": True,
+        "zero_rectangular_sky_stamps": True,
         "hold_step": int(hold_step),
         "pigments": {
-            "veil_deep_indigo": np.array([0.071, 0.141, 0.302], dtype=np.float32),
-            "veil_mid_ultramarine": np.array([0.173, 0.294, 0.525], dtype=np.float32),
+            "veil_deep_indigo": np.array([0.078, 0.125, 0.282], dtype=np.float32),     # #142048 deep midnight-indigo veil
+            "veil_mid_indigo": np.array([0.118, 0.196, 0.408], dtype=np.float32),      # #1E3268 mid midnight-indigo sweep
+            "veil_mid_ultramarine": np.array([0.180, 0.290, 0.549], dtype=np.float32), # #2E4A8C luminous indigo veil
             "bloom_moonlit_indigo": np.array([0.235, 0.370, 0.715], dtype=np.float32),
             "halo_ultramarine": np.array([0.335, 0.490, 0.855], dtype=np.float32),
             "drop_moon_rim": np.array([0.645, 0.755, 0.942], dtype=np.float32),
@@ -3161,7 +3168,7 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
         "num_blades": len(root_zs),
         "framing_depth_frac": 0.36,
-        "flank_reach_frac": 0.62 if shot_id == "05-01a" else 0.36,
+        "flank_reach_frac": 0.70 if shot_id == "05-01a" else 0.36,
         "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
@@ -3172,6 +3179,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "sky_arc_style": "feathered_continuous_cerulean_drybrush" if shot_id == "05-01a" else "rolling_sky_vortex_arcs",
         "flank_grass_golden_tip_accents": True if shot_id == "05-01a" else False,
         "inner_sunlit_golden_ochre_rim": True if shot_id == "05-01a" else False,
+        "lush_flank_framing_grass": True if shot_id == "05-01a" else False,
+        "multi_tiered_cumulus_composition": True if shot_id == "05-01a" else False,
+        "upper_left_cumulus_tower_and_lower_right_bank": True if shot_id == "05-01a" else False,
         "companion_cumulus_wisp_count": 3 if shot_id == "05-02" else 0,
         "companion_cumulus_wisps_enabled": True if shot_id == "05-02" else False,
         "cumulus_edge_mode": "blocky_crisp_gouache",

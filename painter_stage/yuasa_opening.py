@@ -317,15 +317,21 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     # All clouds lock to ONE unified sky vault velocity -> ZERO 3D cloud-overtaking-cloud parallax!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c)
     if shot_id == "05-01a":
-        # Round 32: Sculptural multi-tiered diagonally-banked gouache cumulus towers with generous open cerulean sky!
+        # Round 40: Multi-tiered sculptural cumulus composition (billowing sunlit cream/periwinkle cumulus tower
+        # curving along the upper-left + companion lower-right cloud bank above the grass line, keeping generous
+        # open feathered cerulean dry-brush sky sweeps (>55% cerulean in upper sky); 05-01b 100% untouched!)
         cloud_specs = [
-            (-0.66, 0.25, 0.31, 0.178, math.radians(-15.5), -0.18, +0.26, 101, 0.88),
-            (+0.48, 0.22, 0.35, 0.198, math.radians(-17.5), -0.12, +0.28, 202, 1.00),
-            (+1.58, 0.28, 0.32, 0.182, math.radians(-14.5), +0.18, -0.22, 303, 0.94),
-            (-0.14, 0.58, 0.32, 0.178, math.radians(-16.0), -0.22, +0.22, 404, 1.08),
-            (+1.12, 0.56, 0.36, 0.190, math.radians(-18.0), -0.14, +0.28, 505, 1.04),
-            (+2.24, 0.60, 0.32, 0.176, math.radians(-15.5), -0.20, +0.24, 606, 0.96),
-            (+2.88, 0.32, 0.31, 0.172, math.radians(-16.0), -0.16, +0.24, 607, 0.92),
+            # Upper-left curving multi-tiered cumulus tower (crown + curving mid-left shoulder)
+            (-0.74, 0.20, 0.27, 0.152, math.radians(-14.5), -0.16, +0.24, 101, 0.86),
+            (-0.38, 0.44, 0.28, 0.160, math.radians(-16.5), -0.18, +0.26, 108, 0.94),
+            (-0.08, 0.62, 0.26, 0.150, math.radians(-15.5), -0.22, +0.22, 404, 1.04),
+            # Companion upper-right accent & lower-right cloud bank above the right grass line
+            (+0.66, 0.20, 0.25, 0.144, math.radians(-17.0), -0.12, +0.26, 202, 1.00),
+            (+0.68, 0.60, 0.32, 0.168, math.radians(-15.5), -0.16, +0.26, 412, 1.06),
+            (+1.18, 0.56, 0.32, 0.168, math.radians(-17.5), -0.14, +0.28, 505, 1.02),
+            (+1.62, 0.26, 0.28, 0.158, math.radians(-14.5), +0.18, -0.22, 303, 0.94),
+            (+2.26, 0.58, 0.29, 0.160, math.radians(-15.5), -0.20, +0.24, 606, 0.96),
+            (+2.90, 0.30, 0.28, 0.156, math.radians(-16.0), -0.16, +0.24, 607, 0.92),
         ]
     else:
         cloud_specs = [
@@ -435,10 +441,17 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         for (pu_c, pv_c, ru_c, rv_c, is_hero) in puffs_local:
             ux_p = (lu - pu_c) / ru_c
             uy_p = (lv - pv_c) / rv_c
-            # Superellipse p=2.7: chunky rounded-blocky gouache puffs, zero sharp corners or comb-tooth spikes!
-            d_se = (np.abs(ux_p) ** 2.7 + np.abs(uy_p) ** 2.7) ** (1.0 / 2.7) - 1.0
-            d_se = d_se + (wob_c * 0.032 + tooth_c * 0.011)
-            sdf_union = np.minimum(sdf_union, d_se)
+            # Round 40: Smooth-min rounded gouache puff lobes (p=2.35) on 05-01a; keep 05-01b 100% untouched!
+            if shot_id == "05-01a":
+                d_se = (np.abs(ux_p) ** 2.35 + np.abs(uy_p) ** 2.35) ** (1.0 / 2.35) - 1.0
+                d_se = d_se + (wob_c * 0.030 + tooth_c * 0.011)
+                k_sm = 0.14
+                h_sm = np.clip(0.5 + 0.5 * (d_se - sdf_union) / k_sm, 0.0, 1.0)
+                sdf_union = d_se * (1.0 - h_sm) + sdf_union * h_sm - k_sm * h_sm * (1.0 - h_sm)
+            else:
+                d_se = (np.abs(ux_p) ** 2.7 + np.abs(uy_p) ** 2.7) ** (1.0 / 2.7) - 1.0
+                d_se = d_se + (wob_c * 0.032 + tooth_c * 0.011)
+                sdf_union = np.minimum(sdf_union, d_se)
             in_dome = np.clip((0.04 - d_se) / 0.16, 0.0, 1.0)
             # Upper-left sunlit crown catchlight on each dome
             sun_face = np.clip(0.58 - 0.52 * ux_p - 0.62 * uy_p, 0.0, 1.0)
@@ -691,14 +704,14 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 rim_side=(1.0 if nx_b <= 0.0 else -1.0),
             )
 
-    # 4) Round 32 + Round 38: TALL SWEEPING BILATERAL FLANK FRAMING BLADES (55-68% UP LEFT & RIGHT EDGES!)
+    # 4) Round 40: LUSH TALL SWEEPING BILATERAL FLANK FRAMING BLADES (58-74% UP LEFT & RIGHT EDGES!)
     #    Deep warm-olive / umber-moss corner grounding (#2D3819 / #4A5422) + warm golden-ochre sunlit inner-curve
-    #    highlights (#D8C65A / #E6D76E / #EFE286) facing the open cerulean sky on BOTH left & right flanks!
+    #    highlights (#D8C65A / #E6D76E / #EFE286) framing the multi-tiered cumulus sky lushly on BOTH flanks!
     flank_tiers = [
         # (n_per_side, hw_lo, hw_hi, reach_lo, reach_hi, col_b, col_u, col_r, rim_s)
-        (16, 13.5, 22.0, 0.56, 0.68, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.76),  # Tall lush mid-back flank sweep
-        (15, 10.5, 17.5, 0.52, 0.65, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.86),  # Tall sunlit golden-ochre flank sweep
-        (14, 15.0, 25.0, 0.44, 0.62, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.74),  # Deep umber-moss foreground corner grounding
+        (19, 14.0, 22.5, 0.56, 0.69, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.78),  # Tall lush mid-back flank sweep
+        (18, 10.8, 18.0, 0.52, 0.66, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.88),  # Tall sunlit golden-ochre flank sweep
+        (16, 15.0, 25.0, 0.45, 0.63, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.76),  # Deep umber-moss foreground corner grounding
     ]
     for fti, (n_side, hw_lo, hw_hi, r_lo, r_hi, cb, cu, cr, r_s) in enumerate(flank_tiers):
         rng_fl = np.random.default_rng(84500 + fti * 521)
@@ -707,32 +720,32 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 u_f = (fi + float(rng_fl.uniform(0.08, 0.92))) / float(n_side)
                 # Distribute roots smoothly along outer bottom corner & lower side edge so blades sweep high up the flanks!
                 if u_f < 0.55:
-                    # Rooted along outer bottom-corner edge (x near 0..24% or 76..100%)
+                    # Rooted along outer bottom-corner edge (x near 0..28% or 72..100%)
                     t_c = u_f / 0.55
-                    xr = (W * (0.01 + 0.25 * t_c)) if side < 0 else (W * (0.99 - 0.25 * t_c))
+                    xr = (W * (0.01 + 0.28 * t_c)) if side < 0 else (W * (0.99 - 0.28 * t_c))
                     yr = H + float(rng_fl.uniform(16.0, 42.0)) * s
-                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (1.04 - 0.34 * t_c)
+                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (1.06 - 0.34 * t_c)
                 else:
-                    # Rooted just outside left/right frame border sweeping upward-inward into upper flank (reaches 55-68% up!)
+                    # Rooted just outside left/right frame border sweeping upward-inward into upper flank (reaches 58-74% up!)
                     t_e = (u_f - 0.55) / 0.45
                     xr = (-float(rng_fl.uniform(14.0, 38.0)) * s) if side < 0 else (W + float(rng_fl.uniform(14.0, 38.0)) * s)
-                    yr = H * (0.98 - 0.34 * t_e)
-                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (0.96 + 0.08 * t_e)
+                    yr = H * (0.98 - 0.38 * t_e)
+                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (0.98 + 0.08 * t_e)
 
                 # Smooth on-2s breeze sway
                 sway_f = (0.045 * math.sin(s_g * 0.78 + fi * 0.85 + fti * 0.9)
                           + 0.022 * math.cos(s_g * 1.25 - fi * 0.55))
                 in_sgn = -side  # left flank arches inward-right (+1), right flank arches inward-left (-1)
-                # Target tip reaches ~55-68% up the frame on outer flanks (y_tip ~ 0.32..0.45 * H!)
-                yt = max(H * (0.28 - 0.06 * dive_acc), H * (1.0 - reach_f - 0.08 * dive_acc))
+                # Target tip reaches ~58-74% up the frame on outer flanks (y_tip ~ 0.24..0.42 * H!)
+                yt = max(H * (0.24 - 0.06 * dive_acc), H * (1.0 - reach_f - 0.08 * dive_acc))
                 dy_span = max(40.0 * s, yr - yt)
-                inward_dx = dy_span * float(rng_fl.uniform(0.28, 0.54)) * (0.92 + 0.14 * u_f)
+                inward_dx = dy_span * float(rng_fl.uniform(0.30, 0.58)) * (0.92 + 0.14 * u_f)
                 xt = xr + in_sgn * inward_dx + sway_f * dy_span - 0.08 * dive_acc * dy_span
-                # Keep central-upper cerulean sky wide open (clamp tips softly away from dead-center upper sky)
+                # Keep central-upper cerulean sky channel wide open while framing lushly from both flanks
                 if side < 0:
-                    xt = min(xt, W * (0.31 + 0.06 * u_f))
+                    xt = min(xt, W * (0.35 + 0.06 * u_f))
                 else:
-                    xt = max(xt, W * (0.69 - 0.06 * u_f))
+                    xt = max(xt, W * (0.65 - 0.06 * u_f))
 
                 sag_px = -in_sgn * dy_span * float(rng_fl.uniform(0.14, 0.25))
                 droop_px = in_sgn * dy_span * float(rng_fl.uniform(0.05, 0.12))

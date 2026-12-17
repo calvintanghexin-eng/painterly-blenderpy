@@ -1658,38 +1658,43 @@ def sculpt_macro_white_petal(
     #    cradling the tilted cupped crescent-teardrop botanical petal (zero concentric rings, zero star-dots!).
     yy_all, xx_all = np.mgrid[0:H, 0:W].astype(np.float32)
 
-    # Round 39: Graceful curved cupped crescent/shell petal silhouette (matching 1797447251436.jpg):
-    # - Slimmer, curved cupped crescent shell (replaces thick pear shape!)
-    # - Pinched/curled left tip (u -> 0) arching gracefully into a scalloped upper-right shell rim
+    # Round 40: Graceful open-cupped, delicately fluted/ruffled flower petal silhouette (matching 1797447251436.jpg):
+    # - Pinched, slender tapered base on the left (u -> 0) curving gently into an open-cupped concave inner rim
+    # - Softly flared, gently wavy/fluted upper-right lip (u in [0.50, 0.96]) with delicate botanical undulations
     # - Soft botanical anti-aliased edge, zero harsh dark outlines!
     u_raw_b = (s_along_b - float(s_min)) / float(L_span)
     u_cl = np.clip(u_raw_b, 0.0, 1.0)
     spine_arch = (
-        -0.46 * W_mid * ((1.0 - u_cl) ** 2.10)
-        - 0.06 * W_mid * (np.maximum(np.sin(math.pi * u_cl), 0.0) ** 1.15)
-        + 0.10 * W_mid * np.maximum(np.sin(math.pi * u_cl), 0.0) * (u_cl - 0.34)
-        - 0.18 * W_mid * (u_cl ** 2.15)
+        -0.50 * W_mid * ((1.0 - u_cl) ** 2.18)
+        - 0.08 * W_mid * (np.maximum(np.sin(math.pi * u_cl), 0.0) ** 1.15)
+        + 0.13 * W_mid * np.maximum(np.sin(math.pi * u_cl), 0.0) * (u_cl - 0.32)
+        - 0.22 * W_mid * (u_cl ** 2.08)
     )
-    # Delicate pinched left tip (u < 0.24), graceful concave upper inner rim, and scalloped upper-right shell curve
-    left_pinch = 1.0 - 0.16 * np.exp(-(((u_cl - 0.13) / 0.12) ** 2))
-    concave_dip = 1.0 - 0.18 * np.exp(-(((u_cl - 0.36) / 0.22) ** 2))
-    upper_right_scallop = (
+    # Pinched slender tapered left base (u < 0.26), open-cupped concave upper-left rim, and softly flared fluted upper-right lip
+    left_pinch = 1.0 - 0.19 * np.exp(-(((u_cl - 0.11) / 0.11) ** 2))
+    concave_dip = 1.0 - 0.19 * np.exp(-(((u_cl - 0.34) / 0.20) ** 2))
+    upper_right_flute = (
         1.0
-        + 0.18 * np.exp(-(((u_cl - 0.65) / 0.14) ** 2))
-        + 0.14 * np.exp(-(((u_cl - 0.85) / 0.10) ** 2))
-        - 0.06 * np.exp(-(((u_cl - 0.76) / 0.07) ** 2))
+        + 0.26 * np.exp(-(((u_cl - 0.62) / 0.12) ** 2))
+        - 0.09 * np.exp(-(((u_cl - 0.74) / 0.065) ** 2))
+        + 0.24 * np.exp(-(((u_cl - 0.85) / 0.095) ** 2))
+        - 0.05 * np.exp(-(((u_cl - 0.94) / 0.055) ** 2))
     )
-    right_slim = 1.0 - 0.10 * (np.clip((u_cl - 0.68) / 0.32, 0.0, 1.0) ** 1.25)
-    rim_undul = 1.0 + 0.055 * np.sin(u_cl * 8.8 - 0.50) - 0.045 * np.exp(-(((u_cl - 0.94) / 0.07) ** 2))
+    right_slim = 1.0 - 0.06 * (np.clip((u_cl - 0.74) / 0.26, 0.0, 1.0) ** 1.25)
+    rim_undul = (
+        1.0
+        + 0.075 * np.sin(u_cl * 10.6 - 0.62) * np.clip((u_cl - 0.22) / 0.45, 0.0, 1.0)
+        - 0.040 * np.exp(-(((u_cl - 0.95) / 0.065) ** 2))
+    )
     td_top_w = W_mid * (
-        1.10 * (u_cl ** 0.72) * ((1.0 - u_cl) ** 0.43) * 2.10 * left_pinch * concave_dip * upper_right_scallop * rim_undul * right_slim
-        + 0.046 * np.sin(math.pi * u_cl)
+        1.20 * (u_cl ** 0.74) * ((1.0 - u_cl) ** 0.38) * 2.16 * left_pinch * concave_dip * upper_right_flute * rim_undul * right_slim
+        + 0.048 * np.sin(math.pi * u_cl)
     )
     td_bot_w = W_mid * (
-        1.34 * (u_cl ** 0.74) * ((1.0 - u_cl) ** 0.41) * 2.08 * left_pinch * right_slim * (1.0 + 0.045 * np.sin(u_cl * 6.4 + 0.35))
-        + 0.050 * np.sin(math.pi * u_cl)
+        1.38 * (u_cl ** 0.75) * ((1.0 - u_cl) ** 0.39) * 2.10 * left_pinch * right_slim * (1.0 + 0.052 * np.sin(u_cl * 7.2 + 0.40))
+        + 0.052 * np.sin(math.pi * u_cl)
     )
-    rim_wob = 0.032 * W_mid * np.sin(u_cl * 7.6 + 0.45) + 0.016 * W_mid * np.cos(u_cl * 12.4 - 0.30)
+    rim_wob = 0.040 * W_mid * np.sin(u_cl * 9.2 + 0.45) + 0.020 * W_mid * np.cos(u_cl * 14.2 - 0.30)
     y_rel_td = (s_across_b - c_loc * 0.20) - spine_arch
     v_td = np.where(
         y_rel_td < 0.0,
@@ -1846,9 +1851,9 @@ def sculpt_macro_white_petal(
             # Soft continuous hog-bristle dry-brush grain along the long swirling indigo-teal sweep
             br_phase = float(ai * 1.73 + r_i * 2.41)
             bristle_stri = (
-                0.84
-                + 0.18 * np.sin(d_perp * 4.2 + br_phase + 0.55 * np.sin(t_arc * 3.2 + br_phase))
-                + 0.10 * np.cos(d_perp * 7.8 - br_phase * 0.7 + 0.40 * t_arc * 4.2)
+                0.76
+                + 0.24 * np.sin(d_perp * 5.2 + br_phase + 0.65 * np.sin(t_arc * 3.4 + br_phase))
+                + 0.14 * np.cos(d_perp * 9.4 - br_phase * 0.7 + 0.45 * t_arc * 4.6)
             )
             tooth_sub = tooth_buf[by0:by1, bx0:bx1]
             tooth_v = np.clip(0.80 + 0.40 * (tooth_sub - 0.5), 0.62, 1.14)
@@ -1870,8 +1875,85 @@ def sculpt_macro_white_petal(
             patch_bg[:] = patch_bg * (1.0 - rib_a[..., None]) + rib_col * rib_a[..., None]
             bg_arc_h[by0:by1, bx0:bx1] = bg_arc_h[by0:by1, bx0:bx1] + rib_a * (0.24 * strength)
 
+    # Layer A2 (Round 40): Continuous feathered curved dry-brush vortex strokes (slender-to-medium tapered
+    # bristle arcs framing the luminous halo — tactile velvety Prussian-navy/dark-teal brushwork with ZERO
+    # discrete rectangular stamps and ZERO hard-edged concentric rings!)
+    rng_vbr = np.random.default_rng((int(seed) + 40552) & 0xFFFFFFFF)
+    c_vbr_deep = np.array([0.056, 0.138, 0.274], dtype=np.float32)  # rich Prussian-navy dry-brush arc
+    c_vbr_mid  = np.array([0.116, 0.240, 0.420], dtype=np.float32)  # velvety indigo-teal dry-brush current
+    c_vbr_lit  = np.array([0.214, 0.368, 0.584], dtype=np.float32)  # luminous indigo-teal bristle highlight
+    for bi_v in range(38):
+        rf_b = float(rng_vbr.uniform(0.24, 1.12))
+        r_base_b = max(0.15 * H, rf_b * max_rad_px * macro_push_scale)
+        th_start_b = vortex_drift_rad * (1.16 - 0.08 * rf_b) + float(rng_vbr.uniform(0.0, 2.0 * math.pi))
+        arc_span_b = math.radians(float(rng_vbr.uniform(86.0, 174.0)))
+        spiral_dr_b = float(rng_vbr.uniform(-0.48, 0.48)) * max(r_base_b, 52.0 * s)
+        half_w_b = float(rng_vbr.uniform(11.0, 24.0)) * s
+
+        r_min_vb = max(0.0, r_base_b - 0.56 * abs(spiral_dr_b) - half_w_b * 2.8)
+        r_max_vb = r_base_b + 0.56 * abs(spiral_dr_b) + half_w_b * 2.8
+        bx0_v = max(0, int(math.floor(float(cx_p) - r_max_vb * 1.08)) - 2)
+        bx1_v = min(W, int(math.ceil(float(cx_p) + r_max_vb * 1.08)) + 2)
+        by0_v = max(0, int(math.floor(float(cy_p) - r_max_vb * 0.92)) - 2)
+        by1_v = min(H, int(math.ceil(float(cy_p) + r_max_vb * 0.92)) + 2)
+        if bx1_v <= bx0_v or by1_v <= by0_v:
+            continue
+
+        r_sub_v = rad_v[by0_v:by1_v, bx0_v:bx1_v]
+        a_sub_v = ang_v[by0_v:by1_v, bx0_v:bx1_v]
+        d_ang_v = np.mod(a_sub_v - float(th_start_b), 2.0 * math.pi)
+        in_arc_v = (d_ang_v <= float(arc_span_b)) & (r_sub_v >= r_min_vb) & (r_sub_v <= r_max_vb)
+        if not np.any(in_arc_v):
+            continue
+
+        t_arc_v = np.clip(d_ang_v / max(float(arc_span_b), 1e-4), 0.0, 1.0)
+        r_cur_v = float(r_base_b) + float(spiral_dr_b) * (t_arc_v - 0.5)
+        tap_v = np.maximum(np.sin(math.pi * t_arc_v), 0.0) ** 1.35
+        w_loc_v = np.maximum(6.0 * s, float(half_w_b) * (0.45 + 0.55 * tap_v))
+        d_perp_v = (r_sub_v - r_cur_v) / w_loc_v
+        w_cross_v = np.exp(-1.22 * (d_perp_v * d_perp_v))
+
+        # Distinct dry-brush hog-bristle striations along the curved vortex stroke
+        ph_vb = float(bi_v * 2.13)
+        br_grain = np.clip(
+            0.64
+            + 0.28 * np.sin(d_perp_v * 6.8 + ph_vb + 0.50 * np.sin(t_arc_v * 4.5 + ph_vb))
+            + 0.16 * np.cos(d_perp_v * 12.2 - ph_vb * 0.8 + 0.65 * t_arc_v * 5.2),
+            0.18, 1.15,
+        )
+        tooth_vb = np.clip(0.76 + 0.48 * (tooth_buf[by0_v:by1_v, bx0_v:bx1_v] - 0.5), 0.52, 1.18)
+
+        is_inner_vb = (rf_b <= 0.54)
+        if is_inner_vb:
+            c0_vb = c_vbr_lit if (bi_v % 2 == 0) else c_slate_halo
+            c1_vb = c_vbr_mid if (bi_v % 3 == 0) else c_slate_soft
+            alp_vb = float(rng_vbr.uniform(0.18, 0.30)) * strength
+        else:
+            if bi_v % 3 == 0:
+                c0_vb, c1_vb = c_vbr_lit, c_vbr_mid
+            elif bi_v % 3 == 1:
+                c0_vb, c1_vb = c_vbr_mid, c_vbr_deep
+            else:
+                c0_vb, c1_vb = c_vbr_deep, c_vbr_mid
+            alp_vb = float(rng_vbr.uniform(0.24, 0.40)) * strength
+
+        rib_av = np.where(
+            in_arc_v,
+            np.clip(alp_vb * tap_v * w_cross_v * br_grain * tooth_vb, 0.0, 0.46),
+            0.0,
+        ).astype(np.float32)
+        rib_av = np.where(td_mask_full[by0_v:by1_v, bx0_v:bx1_v], 0.0, rib_av)
+        if float(rib_av.max()) < 0.01:
+            continue
+
+        cm_vb = np.clip(t_arc_v * 0.68 + 0.32 * np.clip(0.5 + 0.5 * d_perp_v, 0.0, 1.0), 0.0, 1.0)[..., None]
+        col_vb = (c0_vb[None, None, :] * (1.0 - cm_vb) + c1_vb[None, None, :] * cm_vb).astype(np.float32)
+        p_vb = bg_arc_canvas[by0_v:by1_v, bx0_v:bx1_v]
+        p_vb[:] = p_vb * (1.0 - rib_av[..., None]) + col_vb * rib_av[..., None]
+        bg_arc_h[by0_v:by1_v, bx0_v:bx1_v] = bg_arc_h[by0_v:by1_v, bx0_v:bx1_v] + rib_av * (0.28 * strength)
+
     # Soft atmospheric glow re-kiss right behind the crescent petal so the halo stays silky & uninterrupted
-    glow_kiss = (inner_aura_w * (1.0 - td_alpha_full) * (0.22 + 0.06 * ls) * strength)[..., None]
+    glow_kiss = (inner_aura_w * (1.0 - td_alpha_full) * (0.20 + 0.06 * ls) * strength)[..., None]
     bg_arc_canvas = bg_arc_canvas * (1.0 - glow_kiss) + c_inner_aura[None, None, :] * glow_kiss
 
     out = out * (1.0 - bg_weight[..., None]) + bg_arc_canvas * bg_weight[..., None]
@@ -1911,39 +1993,47 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - (0.54 * deep_cup_under)[..., None]) + p_moon_under[None, None, :] * (0.54 * deep_cup_under[..., None])
     pet_col = pet_col * (1.0 - tip_trans[..., None]) + p_periwinkle[None, None, :] * (0.34 * tip_trans[..., None]) + p_mid_ivory[None, None, :] * (0.66 * tip_trans[..., None])
 
-    # 2) Round 39: Unmistakable luminous curved impasto brushstroke folds/ridges sweeping longitudinally
-    #    from the pinched/curled left tip across the bright cream-white body (#FFFDF6-#F7F0DF lit ridges
-    #    vs. soft #9EB0D2 inner fold shadows, ZERO hard outlines, ZERO cellular sponge mottling!)
-    vein_env = np.clip((u_p - 0.04) / 0.14, 0.0, 1.0) * np.clip((0.99 - u_p) / 0.12, 0.0, 1.0)
+    # 2) Round 40: 2-3 unmistakable luminous longitudinal ivory / cool-ice impasto vein ridges & soft
+    #    translucent edge depth sweeping from the pinched left base across the open-cupped fluted upper-right lip
+    #    (#FFF9E6-#F7EEDA warm ivory crests + #DCE8F8 cool-ice highlight edges vs. #9EB0D2 inner fold shadows!)
+    vein_env = np.clip((u_p - 0.03) / 0.12, 0.0, 1.0) * np.clip((0.99 - u_p) / 0.10, 0.0, 1.0)
     p_cream_warm = np.array([0.960, 0.936, 0.855], dtype=np.float32)  # #F7EEDA warm sunlit ivory-cream impasto ridge
+    p_cool_ice   = np.array([0.863, 0.910, 0.960], dtype=np.float32)  # #DCE8F8 luminous cool-ice vein & translucent lip edge
     p_cup_grey   = np.array([0.620, 0.690, 0.824], dtype=np.float32)  # #9EB0D2 soft cool inner fold shadow
-    sweep_upper = np.exp(-(((v_curve + 0.44 - 0.10 * np.cos(math.pi * u_p)) / 0.22) ** 2)) * vein_env
-    sweep_fold1 = np.exp(-(((v_curve + 0.18 + 0.08 * np.sin(math.pi * u_p * 1.10)) / 0.16) ** 2)) * vein_env
-    sweep_mid   = np.exp(-(((v_curve - 0.02 + 0.09 * np.sin(math.pi * u_p * 1.15)) / 0.20) ** 2)) * vein_env
-    sweep_fold2 = np.exp(-(((v_curve - 0.24 - 0.07 * np.sin(math.pi * u_p * 1.25)) / 0.17) ** 2)) * vein_env
-    sweep_lower = np.exp(-(((v_curve - 0.50 - 0.06 * np.sin(math.pi * u_p)) / 0.26) ** 2)) * vein_env
-    pet_col = pet_col * (1.0 - (0.56 * sweep_upper)[..., None]) + p_cream_hi[None, None, :] * (0.56 * sweep_upper[..., None])
-    pet_col = pet_col * (1.0 - (0.30 * sweep_fold1)[..., None]) + p_cup_grey[None, None, :] * (0.30 * sweep_fold1[..., None])
-    pet_col = pet_col * (1.0 - (0.52 * sweep_mid)[..., None]) + p_cream_warm[None, None, :] * (0.52 * sweep_mid[..., None])
-    pet_col = pet_col * (1.0 - (0.34 * sweep_fold2)[..., None]) + p_cup_grey[None, None, :] * (0.34 * sweep_fold2[..., None])
-    pet_col = pet_col * (1.0 - (0.32 * sweep_lower)[..., None]) + p_moon_under[None, None, :] * (0.32 * sweep_lower[..., None])
+    sweep_upper = np.exp(-(((v_curve + 0.44 - 0.11 * np.cos(math.pi * u_p)) / 0.21) ** 2)) * vein_env
+    sweep_fold1 = np.exp(-(((v_curve + 0.18 + 0.08 * np.sin(math.pi * u_p * 1.12)) / 0.15) ** 2)) * vein_env
+    sweep_mid   = np.exp(-(((v_curve - 0.02 + 0.09 * np.sin(math.pi * u_p * 1.15)) / 0.19) ** 2)) * vein_env
+    sweep_fold2 = np.exp(-(((v_curve - 0.25 - 0.07 * np.sin(math.pi * u_p * 1.25)) / 0.16) ** 2)) * vein_env
+    sweep_lower = np.exp(-(((v_curve - 0.50 - 0.06 * np.sin(math.pi * u_p)) / 0.25) ** 2)) * vein_env
+    pet_col = pet_col * (1.0 - (0.58 * sweep_upper)[..., None]) + p_cream_hi[None, None, :] * (0.58 * sweep_upper[..., None])
+    pet_col = pet_col * (1.0 - (0.34 * sweep_fold1)[..., None]) + p_cup_grey[None, None, :] * (0.34 * sweep_fold1[..., None])
+    pet_col = pet_col * (1.0 - (0.56 * sweep_mid)[..., None]) + p_cream_warm[None, None, :] * (0.56 * sweep_mid[..., None])
+    pet_col = pet_col * (1.0 - (0.38 * sweep_fold2)[..., None]) + p_cup_grey[None, None, :] * (0.38 * sweep_fold2[..., None])
+    pet_col = pet_col * (1.0 - (0.34 * sweep_lower)[..., None]) + p_moon_under[None, None, :] * (0.34 * sweep_lower[..., None])
 
-    # Curved longitudinal impasto brushstroke ridges & inner fold striations fanning smoothly from left tip across shell
-    fan_coord = (v_curve + 0.06 * np.sin(u_p * 5.2)) / (0.56 + 0.44 * (u_p ** 0.72))
-    vein_arc_1 = np.exp(-(((v_curve + 0.30 - 0.12 * (u_p ** 1.15)) / 0.12) ** 2)) * vein_env
-    vein_arc_2 = np.exp(-(((v_curve - 0.02 + 0.10 * (u_p ** 1.12)) / 0.12) ** 2)) * vein_env
-    vein_arc_3 = np.exp(-(((v_curve - 0.28 + 0.08 * (u_p ** 1.20)) / 0.13) ** 2)) * vein_env
+    # 3 crisp luminous longitudinal ivory & cool-ice impasto vein ridges fanning from pinched left base to fluted lip
+    fan_coord = (v_curve + 0.06 * np.sin(u_p * 5.2)) / (0.54 + 0.46 * (u_p ** 0.72))
+    vein_arc_1 = np.exp(-(((v_curve + 0.34 - 0.14 * (u_p ** 1.12)) / 0.105) ** 2)) * vein_env
+    vein_arc_2 = np.exp(-(((v_curve - 0.01 + 0.10 * (u_p ** 1.10)) / 0.105) ** 2)) * vein_env
+    vein_arc_3 = np.exp(-(((v_curve - 0.28 + 0.09 * (u_p ** 1.18)) / 0.115) ** 2)) * vein_env
+    # Delicate translucent cool-ice outer-lip depth along the softly flared upper-right fluted rim
+    translucent_lip = (
+        np.exp(-(((v_p + 0.86) / 0.16) ** 2))
+        * np.clip((u_p - 0.42) / 0.35, 0.0, 1.0)
+        * (0.72 + 0.28 * np.sin(u_p * 11.0))
+    ).astype(np.float32)
     brushed_vein_wave = (
-        0.65 * np.sin(fan_coord * 6.5 + 1.20 * u_p + 0.28)
-        + 0.35 * np.cos(fan_coord * 10.2 - 0.95 * u_p - 0.40)
+        0.65 * np.sin(fan_coord * 6.8 + 1.25 * u_p + 0.28)
+        + 0.35 * np.cos(fan_coord * 10.6 - 0.95 * u_p - 0.40)
     ) * (u_sin ** 0.42) * vein_env
     warm_stri = np.clip(brushed_vein_wave, 0.0, 1.0)
     cool_stri = np.clip(-brushed_vein_wave, 0.0, 1.0)
-    pet_col = pet_col * (1.0 - (0.32 * vein_arc_1)[..., None]) + p_cream_hi[None, None, :] * (0.32 * vein_arc_1[..., None])
-    pet_col = pet_col * (1.0 - (0.28 * vein_arc_2)[..., None]) + p_cream_warm[None, None, :] * (0.28 * vein_arc_2[..., None])
-    pet_col = pet_col * (1.0 - (0.22 * vein_arc_3)[..., None]) + p_cup_grey[None, None, :] * (0.22 * vein_arc_3[..., None])
-    pet_col = pet_col * (1.0 - (0.12 * warm_stri)[..., None]) + p_cream_warm[None, None, :] * (0.12 * warm_stri[..., None])
-    pet_col = pet_col * (1.0 - (0.10 * cool_stri)[..., None]) + p_cup_grey[None, None, :] * (0.10 * cool_stri[..., None])
+    pet_col = pet_col * (1.0 - (0.42 * vein_arc_1)[..., None]) + p_cream_hi[None, None, :] * (0.42 * vein_arc_1[..., None])
+    pet_col = pet_col * (1.0 - (0.36 * vein_arc_2)[..., None]) + p_cream_warm[None, None, :] * (0.36 * vein_arc_2[..., None])
+    pet_col = pet_col * (1.0 - (0.30 * vein_arc_3)[..., None]) + p_cool_ice[None, None, :] * (0.30 * vein_arc_3[..., None])
+    pet_col = pet_col * (1.0 - (0.32 * translucent_lip)[..., None]) + p_cool_ice[None, None, :] * (0.32 * translucent_lip[..., None])
+    pet_col = pet_col * (1.0 - (0.14 * warm_stri)[..., None]) + p_cream_warm[None, None, :] * (0.14 * warm_stri[..., None])
+    pet_col = pet_col * (1.0 - (0.12 * cool_stri)[..., None]) + p_cup_grey[None, None, :] * (0.12 * cool_stri[..., None])
 
     # Blend sculpted ruffled petal cleanly using full-opacity anti-aliased td_alpha_sub!
     breath_lum = 1.0 + 0.025 * breath_phase + 0.045 * ls
@@ -4076,8 +4166,8 @@ def sculpt_white_night_particles_and_veils(
     ).astype(np.float32)
     mist_undul = (
         0.74
-        + 0.16 * np.sin((u_x + 0.24 * ad) * 6.2 + 0.45)
-        + 0.10 * np.cos((u_x - 0.18 * ad) * 11.4 - 0.70)
+        + 0.16 * np.sin((u_x + 0.58 * ad) * 6.2 + 0.45)
+        + 0.10 * np.cos((u_x - 0.46 * ad) * 11.4 - 0.70)
     ).astype(np.float32)
     mist_core = np.exp(-(((dy_above - 0.16) / 0.30) ** 2)) * np.clip((dy_above + 0.08) / 0.16, 0.0, 1.0)
     sky_base = sky_base * (1.0 - (0.72 * mist_band_env * mist_undul)[..., None]) + c_mist_lo[None, None, :] * (0.72 * mist_band_env * mist_undul)[..., None]
@@ -4093,40 +4183,84 @@ def sculpt_white_night_particles_and_veils(
     if override_mask_out is not None:
         override_mask_out[:] = np.maximum(override_mask_out, np.float32(w_sky_full))
 
-    # 3. Sweeping Horizontal/Arching Atmospheric Hog-Bristle Gouache Sky & Cloud-Veil Bands
-    rng_sky = np.random.default_rng((int(seed) + 22061) & 0xFFFFFFFF)
+    # 3. Round 40: Softly Feathered, Organically Tapered Gouache Cloud-Veils & Diagonal Dry-Brush Sweeps
+    #    Replaces all 54 hard-edged rectangular flat-brush box stamps (`flat_ids_wn`) with smooth, rounded/tapered
+    #    atmospheric cloud-veils in deep midnight-indigo (#142048 / #1E3268 / #2E4A8C) + horizon mist (#4465A2 / #5C7EC0),
+    #    strictly ZERO 90-degree rectangular corners even at 200% macro, and strictly bit-exact when ad == 0 (05-06e)!
+    c_veil_dk  = np.array([0.078, 0.125, 0.282], dtype=np.float32)  # #142048 deep midnight-indigo cloud-veil
+    c_veil_mid = np.array([0.118, 0.196, 0.408], dtype=np.float32)  # #1E3268 mid midnight-indigo gouache sweep
+    c_veil_lit = np.array([0.180, 0.290, 0.549], dtype=np.float32)  # #2E4A8C luminous indigo dry-brush cloud-veil
+
+    rng_sky = np.random.default_rng((int(seed) + 40061) & 0xFFFFFFFF)
     veil_canvas = out.copy()
     veil_h = h_out.copy()
     flat_ids_wn = (0, 3, 4, 7)
-    for vi in range(54):
+    for vi in range(46):
         u_v = float(rng_sky.uniform(0.02, 0.98))
         v_v = float(rng_sky.uniform(0.04, 0.80))
-        vx = (u_v * float(W) - 96.0 * ad * 0.44 * s) % float(W)
-        vy = v_v * float(H) + 52.0 * ad * 0.44 * s
-        # Arching sky stroke angle following the nocturnal dome
-        arch_ang = -0.10 + 0.22 * (u_v - 0.5) + float(rng_sky.uniform(-0.08, 0.08))
+        vx = (u_v * float(W) - 210.0 * ad * s) % float(W)
+        vy = v_v * float(H) + 112.0 * ad * s
+        # Gentle arching diagonal dry-brush sweep angle following the nocturnal dome
+        arch_ang = -0.13 + 0.22 * (u_v - 0.5) + float(rng_sky.uniform(-0.07, 0.07))
+        half_len = float(rng_sky.uniform(92.0, 198.0)) * s
+        half_wid = float(rng_sky.uniform(16.0, 38.0)) * s
+        curve_amp = float(rng_sky.uniform(-16.0, 16.0)) * s
+
+        ca_v, sa_v = math.cos(arch_ang), math.sin(arch_ang)
+        # Tight bounding ROI around the feathered tapered cloud-veil (3.0x width / 1.15x length so alpha decays to 0 cleanly!)
+        reach_x = abs(ca_v) * half_len * 1.15 + abs(sa_v) * (half_wid * 2.8 + abs(curve_amp))
+        reach_y = abs(sa_v) * half_len * 1.15 + abs(ca_v) * (half_wid * 2.8 + abs(curve_amp))
+        bx0_v = max(0, int(math.floor(vx - reach_x)) - 2)
+        bx1_v = min(W, int(math.ceil(vx + reach_x)) + 2)
+        by0_v = max(0, int(math.floor(vy - reach_y)) - 2)
+        by1_v = min(H, int(math.ceil(vy + reach_y)) + 2)
+        if bx1_v <= bx0_v or by1_v <= by0_v:
+            continue
+
+        yy_v = yy[by0_v:by1_v, bx0_v:bx1_v] - float(vy)
+        xx_v = xx[by0_v:by1_v, bx0_v:bx1_v] - float(vx)
+        s_along = (xx_v * ca_v + yy_v * sa_v) / max(half_len, 1.0)
+        # Gently arched centerline with smooth longitudinal sine-power taper (ZERO flat rectangular end-caps!)
+        in_len = np.abs(s_along) < 1.0
+        if not np.any(in_len):
+            continue
+        t_along = np.clip(0.5 * (s_along + 1.0), 0.0, 1.0)
+        taper_l = np.where(in_len, np.maximum(np.sin(math.pi * t_along), 0.0) ** 1.38, 0.0).astype(np.float32)
+        y_arch = curve_amp * np.sin(math.pi * t_along)
+        w_loc_v = np.maximum(6.0 * s, half_wid * (0.42 + 0.58 * taper_l))
+        d_perp = ((-xx_v * sa_v + yy_v * ca_v) - y_arch) / w_loc_v
+        w_cross = np.exp(-1.18 * (d_perp * d_perp)).astype(np.float32)
+
+        # Soft dry-brush bristle grain & cold-press paper tooth (organic gouache feel, zero hard edges!)
+        ph_v = float(vi * 1.91)
+        bristle_v = np.clip(
+            0.78
+            + 0.20 * np.sin(d_perp * 5.2 + ph_v + 0.45 * np.sin(t_along * 3.8 + ph_v))
+            + 0.12 * np.cos(d_perp * 9.6 - ph_v * 0.6 + 0.35 * t_along * 5.0),
+            0.30, 1.12,
+        ).astype(np.float32)
+        tooth_v = np.clip(0.76 + 0.44 * (tooth_buf[by0_v:by1_v, bx0_v:bx1_v] - 0.5), 0.56, 1.14).astype(np.float32)
+
         if v_v < 0.30:
-            c_v0 = c_zenith_dk if (vi % 2 == 0) else c_zenith_mid
-            c_v1 = c_mid_slate if (vi % 3 == 0) else c_zenith_mid
+            c_v0 = c_veil_dk if (vi % 2 == 0) else c_zenith_mid
+            c_v1 = c_veil_mid if (vi % 3 == 0) else c_veil_dk
         elif v_v < 0.58:
-            c_v0 = c_mid_slate if (vi % 2 == 0) else c_mid_lit
-            c_v1 = c_zenith_mid if (vi % 3 == 1) else c_wisp_lit
+            c_v0 = c_veil_mid if (vi % 2 == 0) else c_veil_lit
+            c_v1 = c_veil_dk if (vi % 3 == 1) else c_wisp_lit
         else:
             c_v0 = c_mist_lo if (vi % 2 == 0) else c_mist_hi
-            c_v1 = c_mid_lit if (vi % 3 == 0) else c_mist_lo
-        b_a, b_h, b_v = brushes[flat_ids_wn[vi % len(flat_ids_wn)]]
-        # Pass `sky_base` as edge_ref so `ref_img`'s legacy blue blob boundary NEVER clips cloud-veil strokes!
-        _stamp_impasto_dab(
-            veil_canvas, veil_h, sky_base, tooth_buf,
-            vx, vy,
-            float(rng_sky.uniform(108.0, 212.0)) * s,
-            float(rng_sky.uniform(22.0, 50.0)) * s,
-            arch_ang,
-            c_v0, c_v1,
-            float(rng_sky.uniform(0.32, 0.54)) * strength,
-            0.22 * strength,
-            b_a, b_h, b_v, edge_tol=0.95, tooth_strength=0.46,
-        )
+            c_v1 = c_veil_lit if (vi % 3 == 0) else c_mist_lo
+
+        alp_v = float(rng_sky.uniform(0.30, 0.48)) * strength
+        veil_a = np.clip(alp_v * taper_l * w_cross * bristle_v * tooth_v, 0.0, 0.54).astype(np.float32)
+        if float(veil_a.max()) < 0.008:
+            continue
+
+        cm_v = np.clip(t_along * 0.70 + 0.30 * np.clip(0.5 + 0.5 * d_perp, 0.0, 1.0), 0.0, 1.0)[..., None]
+        col_v = (c_v0[None, None, :] * (1.0 - cm_v) + c_v1[None, None, :] * cm_v).astype(np.float32)
+        p_vc = veil_canvas[by0_v:by1_v, bx0_v:bx1_v]
+        p_vc[:] = p_vc * (1.0 - veil_a[..., None]) + col_v * veil_a[..., None]
+        veil_h[by0_v:by1_v, bx0_v:bx1_v] = veil_h[by0_v:by1_v, bx0_v:bx1_v] + veil_a * (0.14 * strength)
 
     # Delicate curved twilight cloud wisps arching softly across the mid-upper nocturnal sky
     wisp_specs = [
@@ -4137,8 +4271,8 @@ def sculpt_white_night_particles_and_veils(
         (0.18, 0.66, 0.28, 0.038, -0.09, 0.30),
     ]
     for wi_idx, (wu, wv, wlen, wthick, wang, walp) in enumerate(wisp_specs):
-        wx_c = (wu * float(W) - 102.0 * ad * 0.44 * s)
-        wy_c = wv * float(H) + 54.0 * ad * 0.44 * s
+        wx_c = (wu * float(W) - 185.0 * ad * s)
+        wy_c = wv * float(H) + 96.0 * ad * s
         dx_w = (xx - wx_c) / max(wlen * float(W), 1.0)
         dy_w = (yy - wy_c - 18.0 * s * np.sin(dx_w * math.pi + wi_idx) - wang * (xx - wx_c)) / max(wthick * float(H), 1.0)
         wisp_a = (

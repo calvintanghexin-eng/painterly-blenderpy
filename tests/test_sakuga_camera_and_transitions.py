@@ -6760,6 +6760,200 @@ def test_round39_05_03b_meadow_rooted_skirt_edge_grass_and_broad_linen_pleats():
     assert sk_3d["zero_floating_dark_skirt_hooks"] is True
 
 
+def test_round40_05_06_feathered_cloud_veils_zero_rect_corners_and_stillness():
+    """Round 40: Verify 05-06a..e replaces hard rectangular sky cloud box stamps with softly
+    feathered, organically tapered gouache cloud-veils in deep midnight-indigo (#142048/#1E3268/#2E4A8C),
+    preserves monotonic nocturnal luma (~0.225), bit-exact 05-06e stillness (max_abs_diff == 0.0),
+    zero forbidden colors, and 3D mirror parity.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rng_t = np.random.default_rng(40060)
+    tooth = np.clip(0.50 + 0.25 * np.sin(xx * 0.35) * np.cos(yy * 0.35) + rng_t.normal(0.0, 0.08, (H, W)), 0.0, 1.0).astype(np.float32)
+    h_buf = np.full((H, W), 0.15, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.08, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o_6a, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, seed=20250501, frame_idx=600, arrival_drift=0.65,
+    )
+    o_6e_a, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, seed=20250501, frame_idx=700, arrival_drift=0.0,
+    )
+    o_6e_b, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, seed=20250501, frame_idx=715, arrival_drift=0.0,
+    )
+
+    # 1) Bit-exact 05-06e stillness (max_abs_diff == 0.0) & zero forbidden colors
+    assert float(np.max(np.abs(o_6e_a - o_6e_b))) == 0.0, "05-06e must remain bit-exact still (max_abs_diff == 0.0)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_6a))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_6e_a))["ok"]
+
+    # 2) Monotonic nocturnal luma preserved around ~0.225 (strictly in [0.16, 0.28])
+    luma_6a = (0.2126 * o_6a[..., 0] + 0.7152 * o_6a[..., 1] + 0.0722 * o_6a[..., 2]).astype(np.float32)
+    mean_luma = float(luma_6a.mean())
+    assert 0.16 <= mean_luma <= 0.28, f"Expected 05-06a nocturnal mean luma in [0.16, 0.28], got {mean_luma:.4f}"
+
+    # 3) Softly feathered sky cloud-veils with ZERO sharp 90-degree rectangular box corners!
+    #    Inspect sky region above meadow ridge (y in [12, 0.72*H]) excluding bright petals/bokeh motes (luma < 0.38).
+    sky_roi = (yy >= 12) & (yy <= 0.72 * H) & (xx >= 12) & (xx <= W - 12)
+    bright_part = imp_eng._gauss_f32((luma_6a > 0.38).astype(np.float32), sigma=4.5) > 0.04
+    pure_sky = sky_roi & (~bright_part)
+    assert int(pure_sky.sum()) >= 30000
+    gx, gy = imp_eng._sobel_xy(luma_6a)
+    # Sharp 90-degree rectangular stamp corners produce high simultaneous |gx| and |gy| spikes
+    corner_strength = np.minimum(np.abs(gx), np.abs(gy))
+    p99_corner = float(np.percentile(corner_strength[pure_sky], 99))
+    assert p99_corner < 0.025, (
+        f"Expected softly feathered sky cloud-veils with zero sharp rectangular corners (p99 < 0.025), got {p99_corner:.4f}"
+    )
+
+    # 4) 3D mirror parity
+    wn_3d = tm.sculpted_white_night_veil_and_drop_geometry(shot_id="05-06e")
+    assert wn_3d["feathered_tapered_cloud_veils"] is True
+    assert wn_3d["zero_rectangular_sky_stamps"] is True
+    assert wn_3d["stillness_frozen"] is True
+    assert np.allclose(wn_3d["pigments"]["veil_deep_indigo"], (0.078, 0.125, 0.282), atol=1e-3)
+
+
+def test_round40_05_05b_fluted_cupped_petal_and_feathered_drybrush_vortex():
+    """Round 40: Verify 05-05b refines the macro petal into an open-cupped fluted/ruffled flower petal
+    with luminous longitudinal ivory & cool-ice impasto vein ridges and enriches the Prussian-navy/dark-teal
+    backdrop with continuous feathered curved dry-brush vortex strokes (zero discrete rectangular stamps,
+    Cut 4 lead_energy >= 0.018, 0 forbidden colors, and 3D mirror parity).
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rng_t = np.random.default_rng(40055)
+    tooth = np.clip(0.50 + 0.28 * np.sin(xx * 0.40) * np.cos(yy * 0.40) + rng_t.normal(0.0, 0.09, (H, W)), 0.0, 1.0).astype(np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o_calm, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0, lead_swirl=0.0)
+    o_calm2, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1, lead_swirl=0.0)
+    o_lead, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=6, lead_swirl=1.0)
+    assert np.array_equal(o_calm, o_calm2), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_calm))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_lead))["ok"]
+
+    # 1) Open-cupped fluted petal silhouette: flared right lip is taller than pinched tapered left base
+    luma_c = (0.2126 * o_calm[..., 0] + 0.7152 * o_calm[..., 1] + 0.0722 * o_calm[..., 2]).astype(np.float32)
+    rx_n = (xx - 0.50 * W) / (0.44 * W)
+    ry_n = (yy - 0.50 * H) / (0.52 * H)
+    rad_n = np.sqrt(rx_n * rx_n + ry_n * ry_n)
+    pet_c = (luma_c > 0.48) & (rad_n < 0.55)
+    ys_p, xs_p = np.where(pet_c)
+    assert len(xs_p) >= 2500
+    x_min_p, x_max_p = int(xs_p.min()), int(xs_p.max())
+    x_span = max(1, x_max_p - x_min_p)
+    left_slice = pet_c[:, x_min_p + int(0.12 * x_span) : x_min_p + int(0.26 * x_span)]
+    right_slice = pet_c[:, x_min_p + int(0.62 * x_span) : x_min_p + int(0.84 * x_span)]
+    left_h = float(left_slice.sum()) / max(left_slice.shape[1], 1)
+    right_h = float(right_slice.sum()) / max(right_slice.shape[1], 1)
+    assert right_h > left_h * 1.45, (
+        f"Expected flared fluted right lip > 1.45x pinched left base height, got left={left_h:.1f}, right={right_h:.1f}"
+    )
+
+    # 2) Luminous longitudinal ivory & cool-ice impasto vein ridges + soft cool fold shadows inside petal
+    ivory_ridges = pet_c & (luma_c > 0.84) & ((o_calm[..., 0] - o_calm[..., 2]) > 0.03)
+    cool_ice_veins = pet_c & (luma_c > 0.74) & ((o_calm[..., 2] - o_calm[..., 0]) > 0.04)
+    assert int(ivory_ridges.sum()) >= 200, f"Expected luminous ivory vein ridges (>= 200 px), got {int(ivory_ridges.sum())}"
+    assert int(cool_ice_veins.sum()) >= 150, f"Expected luminous cool-ice vein/lip depth (>= 150 px), got {int(cool_ice_veins.sum())}"
+
+    # 3) Feathered curved dry-brush vortex backdrop contrast without discrete rectangular stamps
+    luma_l = (0.2126 * o_lead[..., 0] + 0.7152 * o_lead[..., 1] + 0.0722 * o_lead[..., 2]).astype(np.float32)
+    pet_dil = imp_eng._gauss_f32(((luma_l > 0.46) & (rad_n < 0.55)).astype(np.float32), sigma=4.0) > 0.05
+    inner_halo = (rad_n >= 0.24) & (rad_n <= 0.58) & (~pet_dil)
+    mid_vortex = (rad_n >= 0.45) & (rad_n <= 0.92) & (~pet_dil)
+    halo_p50 = float(np.percentile(luma_l[inner_halo], 50))
+    halo_p05 = float(np.percentile(luma_l[inner_halo], 5))
+    assert (halo_p50 - halo_p05) < 0.13, f"Inner halo must stay free of dark rectangular stamps, got {halo_p50 - halo_p05:.4f}"
+    # Curved dry-brush vortex strokes create tangible painterly luminance texture (not flat airbrush)
+    vortex_std = float(np.std(luma_c[mid_vortex]))
+    assert vortex_std >= 0.025, f"Expected tactile curved dry-brush vortex contrast (std >= 0.025), got {vortex_std:.4f}"
+    # Cut 4 lead energy preserved
+    lead_energy = float(np.mean(np.abs(o_lead - o_calm)))
+    assert lead_energy >= 0.018, f"Expected Cut 4 lead_energy >= 0.018, got {lead_energy:.4f}"
+
+    # 4) 3D mirror parity
+    g3d = tm.sculpted_macro_petal_geometry()
+    assert g3d["open_cupped_fluted_petal"] is True
+    assert g3d["luminous_ivory_cool_ice_veins"] is True
+    assert g3d["continuous_curved_drybrush_vortex"] is True
+
+
+def test_round40_05_01a_multi_tiered_cumulus_lush_flank_grass_and_05_01b_distinct():
+    """Round 40: Verify 05-01a expands into a multi-tiered sculptural cumulus composition
+    (upper-left curving cumulus tower + companion lower-right cloud bank) framed by lush
+    left/right curved golden-ochre & deep-olive meadow grass, while keeping 05-01b 100%
+    distinct and untouched, with 0 forbidden colors and 3D mirror parity.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    with se.paint_physics_context(params=params, paper_state=0):
+        c_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+        c_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    for tag, img in (("05-01a", c_1a), ("05-01b", c_1b)):
+        aud = pal.check_forbidden_colors(ppost.enforce_palette_safety(img))
+        assert aud["ok"], f"{tag} failed forbidden color check: {aud}"
+        assert aud.get("cyan_teal_pct", 0.0) == 0.0, f"{tag} triggered cyan_teal_pct={aud.get('cyan_teal_pct')}"
+
+    # 1) Multi-tiered sculptural cumulus coverage: BOTH upper-left tower AND lower-right companion bank
+    luma_1a = (0.2126 * c_1a[..., 0] + 0.7152 * c_1a[..., 1] + 0.0722 * c_1a[..., 2]).astype(np.float32)
+    cream_cloud = (luma_1a > 0.80) & (c_1a[..., 0] > 0.76) & (c_1a[..., 1] > 0.76) & (c_1a[..., 2] > 0.72)
+    ul_tower = cream_cloud[: int(0.55 * H), : int(0.45 * W)]
+    lr_bank = cream_cloud[int(0.32 * H) : int(0.76 * H), int(0.58 * W) :]
+    assert int(ul_tower.sum()) >= 1800, f"Expected upper-left curving cumulus tower (>= 1800 px), got {int(ul_tower.sum())}"
+    assert int(lr_bank.sum()) >= 800, f"Expected companion lower-right cloud bank (>= 800 px), got {int(lr_bank.sum())}"
+
+    # 2) Lush left & right flanking curved golden-ochre & deep-olive meadow grass
+    grass_px = (c_1a[..., 1] > c_1a[..., 2] + 0.08) & (c_1a[..., 0] > c_1a[..., 2] + 0.05)
+    left_flank = grass_px[int(0.30 * H) :, : int(0.32 * W)]
+    right_flank = grass_px[int(0.30 * H) :, int(0.68 * W) :]
+    assert float(left_flank.mean()) >= 0.42, f"Expected lush left flank grass (>= 42%), got {float(left_flank.mean()):.3f}"
+    assert float(right_flank.mean()) >= 0.38, f"Expected lush right flank grass (>= 38%), got {float(right_flank.mean()):.3f}"
+
+    # 3) Hard guardrail: 05-01a vs 05-01b remain 100% visually distinct
+    mae_1a_1b = float(np.abs(c_1a - c_1b).mean())
+    assert mae_1a_1b >= 0.14, f"05-01a and 05-01b must remain distinct, got MAE={mae_1a_1b:.4f}"
+
+    # 4) 3D mirror parity
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky("05-01a")
+    assert spec_1a["multi_tiered_cumulus_composition"] is True
+    assert spec_1a["upper_left_cumulus_tower_and_lower_right_bank"] is True
+    assert spec_1a["lush_flank_framing_grass"] is True
+    assert spec_1a["flank_reach_frac"] >= 0.68
+
+
+
 
 
 
