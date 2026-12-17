@@ -2686,20 +2686,85 @@ def compute_05_03a_foreground_overlap_grass(
     }
 
 
+def eval_meadow_wind_wave_field(wx, wy, frame_24):
+    """Round 18: Shared travelling multi-band meadow wind-wave field across `05-03b` and `05-04a`.
+
+    Evaluates a coherent ENE diagonal wind wave (aligned with `05-03b`'s straw-hat ribbon stream
+    direction and `05-04a`'s overhead meadow sweep) strictly on-2s locked (`frame_24 // 2`, 12fps)
+    so there is ZERO boiling on held frames while producing unmistakable sweeping sunlit crests,
+    deep olive-moss troughs, directional stroke advection, and blade lean propagation.
+
+    Supports both scalar floats and NumPy arrays for `(wx, wy)`.
+    Returns `(wave_crest, lean_angle_rad, shift_dx, shift_dy)`:
+      - `wave_crest`: in `[0, 1]` (peaks ~1.0 = warm sunlit golden-ochre crest; troughs ~0.0 = deep moss)
+      - `lean_angle_rad`: wind-induced blade/stroke lean angle modulation in radians
+      - `shift_dx, shift_dy`: directional wind-vector advection displacement in world units
+    """
+    hold_step = int(frame_24) // 2
+    t = float(hold_step) / 12.0
+
+    # Unified ENE wind unit vector (~22 deg north of east -> screen right-and-up along hat ribbon)
+    ux = 0.92718385
+    uy = 0.37460659
+    vx = -uy
+    vy = ux
+
+    is_scalar = np.ndim(wx) == 0 and np.ndim(wy) == 0
+    if is_scalar:
+        fx = float(wx)
+        fy = float(wy)
+        s_along = fx * ux + fy * uy
+        s_cross = fx * vx + fy * vy
+        # Organic low-frequency gust-front curvature warp (prevents ruler-straight parallel stripes!)
+        warp = (
+            0.38 * math.sin(0.85 * s_cross + 0.40 * s_along - 1.35 * t)
+            + 0.22 * math.cos(1.35 * s_cross - 0.50 * s_along - 0.90 * t)
+        )
+        # Primary broad travelling gust wave + secondary angled harmonic gust wave
+        phi1 = 2.45 * (s_along + warp) + 0.45 * s_cross - 5.20 * t
+        phi2 = 4.10 * (s_along + 0.65 * warp) - 0.95 * s_cross - 7.80 * t + 1.15
+        wave_val = 0.68 * math.sin(phi1) + 0.32 * math.sin(phi2)
+        wave_crest = float(max(0.0, min(1.0, 0.5 + 0.5 * wave_val)))
+        lean_angle_rad = float(0.28 * wave_val + 0.08 * math.cos(phi1 * 0.70 - 0.40))
+        shift_mag = 0.16 * wave_val + 0.05 * math.sin(phi2)
+        return (wave_crest, lean_angle_rad, float(shift_mag * ux), float(shift_mag * uy))
+
+    ax = np.asarray(wx, dtype=np.float32)
+    ay = np.asarray(wy, dtype=np.float32)
+    s_along = ax * np.float32(ux) + ay * np.float32(uy)
+    s_cross = ax * np.float32(vx) + ay * np.float32(vy)
+    warp = (
+        np.float32(0.38) * np.sin(np.float32(0.85) * s_cross + np.float32(0.40) * s_along - np.float32(1.35 * t))
+        + np.float32(0.22) * np.cos(np.float32(1.35) * s_cross - np.float32(0.50) * s_along - np.float32(0.90 * t))
+    )
+    phi1 = np.float32(2.45) * (s_along + warp) + np.float32(0.45) * s_cross - np.float32(5.20 * t)
+    phi2 = np.float32(4.10) * (s_along + np.float32(0.65) * warp) - np.float32(0.95) * s_cross - np.float32(7.80 * t - 1.15)
+    wave_val = np.float32(0.68) * np.sin(phi1) + np.float32(0.32) * np.sin(phi2)
+    wave_crest = np.clip(np.float32(0.5) + np.float32(0.5) * wave_val, np.float32(0.0), np.float32(1.0)).astype(np.float32)
+    lean_angle_rad = (np.float32(0.28) * wave_val + np.float32(0.08) * np.cos(phi1 * np.float32(0.70) - np.float32(0.40))).astype(np.float32)
+    shift_mag = (np.float32(0.16) * wave_val + np.float32(0.05) * np.sin(phi2)).astype(np.float32)
+    return (
+        wave_crest,
+        lean_angle_rad,
+        (shift_mag * np.float32(ux)).astype(np.float32),
+        (shift_mag * np.float32(uy)).astype(np.float32),
+    )
+
+
 def compute_05_04a_tufted_hollow_grass(
     center_xy=(-0.90, 0.0),
     n_tufts=44,
     frame_idx=180,
     seed=21040,
 ):
-    """Round 2 (Sakuga R2): Shared-terrain per-shot 3D grass tufts shaping the `05-04a` empty shadow hollow.
+    """Round 2 + Round 18: Shared-terrain per-shot 3D grass tufts shaping the `05-04a` empty shadow hollow.
 
     Anchors organic dark-olive and sunlit-tip grass tufts strictly on `terrain_height(x, y)`
-    around the pressed-grass hollow silhouette so the overhead hollow perimeter reads as
-    tufted meadow blades rather than a smooth geometric oval. Locked on-2s (`frame_idx // 2`).
+    around the pressed-grass hollow silhouette, coupled to `eval_meadow_wind_wave_field` so
+    the hollow's grass rim breathes coherently with the passing travelling wind wave.
+    Locked strictly on-2s (`frame_idx // 2`).
     """
     hold_step = int(frame_idx) // 2
-    t_breeze = float(hold_step) / 12.0
     rng = np.random.default_rng((int(seed) + 23) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     rx_h, ry_h = 0.88, 0.36
@@ -2709,6 +2774,7 @@ def compute_05_04a_tufted_hollow_grass(
     root_zs = []
     terrain_zs = []
     inward_flags = []
+    wave_crests = []
     v_off = 0
     for ti in range(max(12, int(n_tufts))):
         ang = 2.0 * math.pi * (float(ti) / float(max(n_tufts, 1))) + float(rng.uniform(-0.08, 0.08))
@@ -2726,17 +2792,18 @@ def compute_05_04a_tufted_hollow_grass(
         dir_sign = -1.0 if is_inward else 1.0
         tuft_len = float(rng.uniform(0.16, 0.34))
         tuft_w = float(rng.uniform(0.030, 0.062))
-        sway = 0.03 * math.sin(2.0 * math.pi * (0.25 * t_breeze + 0.09 * ti))
-        dx_dir = math.cos(ang) * dir_sign + sway
-        dy_dir = math.sin(ang) * dir_sign
+        wc_t, lean_t, sdx_t, sdy_t = eval_meadow_wind_wave_field(bx, by, frame_idx)
+        wave_crests.append(wc_t)
+        dx_dir = math.cos(ang + lean_t * 0.65) * dir_sign + sdx_t * 0.85
+        dy_dir = math.sin(ang + lean_t * 0.65) * dir_sign + sdy_t * 0.85
         nrm = max(math.hypot(dx_dir, dy_dir), 1e-6)
         ux, uy = dx_dir / nrm, dy_dir / nrm
 
         for seg in range(3):
             t = seg / 2.0
             w_t = tuft_w * (1.0 - 0.80 * t)
-            lx = bx + ux * tuft_len * t
-            ly = by + uy * tuft_len * t
+            lx = bx + ux * tuft_len * t + sdx_t * 0.22 * (t * t)
+            ly = by + uy * tuft_len * t + sdy_t * 0.22 * (t * t)
             lz = bz + (0.08 + 0.06 * (1.0 - t)) * t
             px_o = -uy * w_t * 0.5
             py_o = ux * w_t * 0.5
@@ -2756,6 +2823,7 @@ def compute_05_04a_tufted_hollow_grass(
         "root_z": np.asarray(root_zs, dtype=np.float32),
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
         "inward_tuft_mask": np.asarray(inward_flags, dtype=bool),
+        "wave_crests": np.asarray(wave_crests, dtype=np.float32),
         "num_tufts": len(root_zs),
         "pigments": {
             "hollow_dark_olive": np.array([0.232, 0.328, 0.148], dtype=np.float32),

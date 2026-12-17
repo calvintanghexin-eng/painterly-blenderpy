@@ -1722,15 +1722,15 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
         bw_mod.build_05_01a_05_02_curved_framing_grass(sky1, shot_id="05-02", n_blades=16, frame_idx=88),
     ]
     assert len(builder_results) == 19
-    # Verify Round 8 + Round 9 05-03b hat-rim grass & ribbon-tail breeze 3D mirror (on-3s locked, varied lengths)
+    # Verify Round 8 + Round 9 + Round 18 05-03b hat-rim grass & ribbon-tail breeze 3D mirror (on-2s locked, varied lengths)
     r_3b_156 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=156)
-    r_3b_158 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=158)
+    r_3b_157 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=157)
     r_3b_162 = bw_mod.build_05_03b_hat_rim_grass_tufts(sky1, n_tufts=18, frame_idx=162)
-    assert r_3b_156["hold_step"] == r_3b_158["hold_step"] == 52
-    assert r_3b_162["hold_step"] == 54
+    assert r_3b_156["hold_step"] == r_3b_157["hold_step"] == 78
+    assert r_3b_162["hold_step"] == 81
     assert float(r_3b_156["blade_lengths"].max() - r_3b_156["blade_lengths"].min()) > 0.10
     assert r_3b_156["ribbon_tail_curve"].shape == (6, 3)
-    assert np.allclose(r_3b_156["ribbon_tail_curve"], r_3b_158["ribbon_tail_curve"])
+    assert np.allclose(r_3b_156["ribbon_tail_curve"], r_3b_157["ribbon_tail_curve"])
     assert not np.allclose(r_3b_156["ribbon_tail_curve"], r_3b_162["ribbon_tail_curve"])
 
     # Verify Round 9 3D mirrors for 05-01b sunlight sweep, 05-02 cumulus parallax, and 05-05a twilight motes
@@ -1854,9 +1854,10 @@ def test_round9_05_03b_living_meadow_breeze_and_cadence_lock():
     out_156, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=156)
     out_157, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=157)
     out_158, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=158)
+    out_159, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=159)
     out_164, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=164)
     out_165, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=165)
-    assert np.array_equal(out_156, out_157) and np.array_equal(out_156, out_158), "05-03b must be on-3s locked"
+    assert np.array_equal(out_156, out_157) and np.array_equal(out_158, out_159), "05-03b must be bit-exact on-2s locked"
     assert np.array_equal(out_164, out_165), "05-03b must be on-2s locked"
 
     out_f0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.92, frame_idx=0)
@@ -2986,19 +2987,20 @@ def test_round17_05_03b_living_breeze_cloud_dapple_and_ribbon_flutter():
     o156, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=156)
     o157, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=157)
     o158, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=158)
+    o159, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=159)
     o162, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=162)
     o168, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=168)
 
-    # Zero-boiling cadence lock (frame_idx // 6)
-    assert np.array_equal(o156, o157), "05-03b must be bit-exact within frame_idx // 6 hold (156==157)"
-    assert np.array_equal(o156, o158), "05-03b must be bit-exact within frame_idx // 6 hold (156==158)"
+    # Zero-boiling on-2s cadence lock (Round 18 upgraded 05-03b to smooth on-2s `frame_idx // 2`)
+    assert np.array_equal(o156, o157), "05-03b must be bit-exact within on-2s hold (156==157)"
+    assert np.array_equal(o158, o159), "05-03b must be bit-exact within on-2s hold (158==159)"
     for o in (o156, o162, o168):
         assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o))["ok"]
 
-    # Warm sunlit cloud-dapple drift visibly shifts open meadow patches across steps
+    # Warm sunlit wind-wave crests visibly sweep across open meadow patches between steps
     open_meadow = (yy > 0.56 * H) & (xx > 0.50 * W)
     meadow_drift = float(np.abs(o162[open_meadow] - o156[open_meadow]).mean())
-    assert 0.008 < meadow_drift < 0.14, f"Expected gentle cloud-dapple meadow drift, got MAE={meadow_drift:.5f}"
+    assert 0.012 < meadow_drift < 0.25, f"Expected sweeping meadow wind-wave drift, got MAE={meadow_drift:.5f}"
 
     # Ribbon-tail region shows expressive sinuous flutter across breeze steps
     tail_roi = (yy > 0.28 * H) & (yy < 0.48 * H) & (xx > 0.56 * W) & (xx < 0.82 * W)
@@ -3033,6 +3035,136 @@ def test_round17_all_9_sequences_audit_gate_in_cross_shot_continuity_audit():
     bad_csca = vub.compute_cross_shot_continuity_audit(bad)
     assert bad_csca["all_9_sequences_audit_ok"] is False
     assert bad_csca["all_continuity_checks_ok"] is False
+
+
+# ===========================================================================
+# Round 18 Tests: Unmistakable 24fps Grass Wind-Wave Flow & Fluidity
+# on `05-03b` and `05-04a` + Shared `eval_meadow_wind_wave_field`
+# ===========================================================================
+
+
+def test_round18_eval_meadow_wind_wave_field_coherence_and_on2s_lock():
+    """Verify Round 18 shared `terrain_math.eval_meadow_wind_wave_field`:
+      1. Scalar & vectorized NumPy array parity.
+      2. Strict on-2s cadence lock (`f=0 == f=1`, `f=156 == f=157`), advancing smoothly on `f=0 -> 2 -> 6`.
+      3. Coherent spatial-temporal ENE wave propagation (peak crest translates positively along +wx).
+      4. Wired cleanly into `compute_05_04a_tufted_hollow_grass` (`wave_crests` present & on-2s locked).
+    """
+    sc0 = tm.eval_meadow_wind_wave_field(0.45, -0.30, 0)
+    sc1 = tm.eval_meadow_wind_wave_field(0.45, -0.30, 1)
+    assert sc0 == sc1, "eval_meadow_wind_wave_field must be bit-exact on-2s locked (f=0==1)"
+    assert 0.0 <= sc0[0] <= 1.0
+
+    xs = np.linspace(-2.5, 2.5, 101, dtype=np.float32)
+    ys = np.zeros_like(xs)
+    wc0, ln0, dx0, dy0 = tm.eval_meadow_wind_wave_field(xs, ys, 0)
+    wc1, ln1, dx1, dy1 = tm.eval_meadow_wind_wave_field(xs, ys, 1)
+    wc4, ln4, dx4, dy4 = tm.eval_meadow_wind_wave_field(xs, ys, 4)
+    assert np.array_equal(wc0, wc1) and np.array_equal(ln0, ln1)
+    assert np.allclose(
+        tm.eval_meadow_wind_wave_field(float(xs[50]), float(ys[50]), 0),
+        (wc0[50], ln0[50], dx0[50], dy0[50]),
+        atol=1e-5,
+    )
+
+    # Positive ENE spatial-temporal wave propagation between f=0 and f=4 (delta_t = 2/12s)
+    a = wc0 - wc0.mean()
+    b = wc4 - wc4.mean()
+    lags = np.arange(-15, 16)
+    corrs = [float(np.corrcoef(a[15:-15], np.roll(b, -lag)[15:-15])[0, 1]) for lag in lags]
+    best_lag = int(lags[int(np.argmax(corrs))])
+    best_corr = float(max(corrs))
+    assert best_lag > 0 and best_corr > 0.85, (
+        f"Expected coherent positive ENE wave translation, got best_lag={best_lag}, corr={best_corr:.4f}"
+    )
+
+    # 3D hollow grass mirror exposes `wave_crests` and stays on-2s locked
+    h180 = tm.compute_05_04a_tufted_hollow_grass(n_tufts=24, frame_idx=180)
+    h181 = tm.compute_05_04a_tufted_hollow_grass(n_tufts=24, frame_idx=181)
+    h184 = tm.compute_05_04a_tufted_hollow_grass(n_tufts=24, frame_idx=184)
+    assert "wave_crests" in h180 and len(h180["wave_crests"]) == 24
+    assert np.array_equal(h180["verts"], h181["verts"])
+    assert not np.allclose(h180["verts"], h184["verts"])
+
+
+def test_round18_05_03b_and_05_04a_spatial_temporal_grass_wind_wave_propagation():
+    """Verify Round 18 unmistakable 24fps grass wind-wave propagation on BOTH `05-03b` and `05-04a`:
+      1. Both shots remain strictly on-2s bit-exact locked (`f0==f1` -> zero boiling).
+      2. Consecutive on-2s drawings (`f=0 -> 4` on `05-03b`; `f=24 -> 28` on `05-04a`) exhibit
+         measurable, coherent spatial-temporal wave propagation (positive horizontal lag correlation
+         along the ENE wind direction — NOT static frames and NOT random pixel boiling!).
+      3. Zero forbidden colors across all rendered frames, and `05-04a` keeps `fig_mask` clean.
+    """
+    H, W = 216, 384
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    def _luma(img):
+        return (0.2126 * img[..., 0] + 0.7152 * img[..., 1] + 0.0722 * img[..., 2]).astype(np.float32)
+
+    def _measure_wave_lag_corr(f_a, f_b, roi_y0, roi_y1, roi_x0, roi_x1):
+        pa = _luma(f_a)[roi_y0:roi_y1, roi_x0:roi_x1].mean(axis=0)
+        pb = _luma(f_b)[roi_y0:roi_y1, roi_x0:roi_x1].mean(axis=0)
+        pa = pa - pa.mean()
+        pb = pb - pb.mean()
+        pad = 36
+        lags = np.arange(-pad, pad + 1)
+        corrs = []
+        for lag in lags:
+            sa = pa[pad:-pad]
+            sb = np.roll(pb, -int(lag))[pad:-pad]
+            denom = float(np.linalg.norm(sa) * np.linalg.norm(sb)) + 1e-8
+            corrs.append(float(np.dot(sa, sb) / denom))
+        bi = int(np.argmax(corrs))
+        return int(lags[bi]), float(corrs[bi])
+
+    # --- A) `05-03b` Straw Hat & Linen Skirt ---
+    ref_3b = np.full((H, W, 3), np.array([0.48, 0.58, 0.25], dtype=np.float32), dtype=np.float32)
+    hat = (((xx - 0.50 * W) / (0.18 * W)) ** 2 + ((yy - 0.34 * H) / (0.13 * H)) ** 2) <= 1.0
+    ref_3b[hat] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    ribbon = (yy > 0.32 * H) & (yy < 0.39 * H) & (xx > 0.42 * W) & (xx < 0.80 * W)
+    ref_3b[ribbon] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    skirt = (xx < 0.34 * W) & (yy > 0.62 * H)
+    ref_3b[skirt] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+    ref_3b = ppost.enforce_palette_safety(ref_3b)
+
+    o3b_0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.94, frame_idx=0)
+    o3b_1, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.94, frame_idx=1)
+    o3b_4, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref_3b, h_buf, ref_3b, tooth, brushes, strength=0.94, frame_idx=4)
+    assert np.array_equal(o3b_0, o3b_1), "05-03b must remain bit-exact on-2s locked (f=0==1)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o3b_0))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o3b_4))["ok"]
+    lag_3b, corr_3b = _measure_wave_lag_corr(o3b_0, o3b_4, int(0.62 * H), int(0.95 * H), int(0.36 * W), int(0.96 * W))
+    mae_3b = float(np.abs(o3b_4[int(0.62 * H):, int(0.36 * W):] - o3b_0[int(0.62 * H):, int(0.36 * W):]).mean())
+    assert mae_3b > 0.015, f"05-03b meadow wind wave too static: mae={mae_3b:.5f}"
+    assert lag_3b > 2 and corr_3b > 0.65, (
+        f"05-03b expected coherent ENE travelling wave (positive lag), got lag={lag_3b}, corr={corr_3b:.4f}"
+    )
+
+    # --- B) `05-04a` Overhead Ascent ---
+    ref_4a = np.full((H, W, 3), np.array([0.48, 0.58, 0.25], dtype=np.float32), dtype=np.float32)
+    shirt_4a = (xx >= int(0.56 * W)) & (xx <= int(0.62 * W)) & (yy >= int(0.32 * H)) & (yy <= int(0.52 * H))
+    jeans_4a = (xx >= int(0.56 * W)) & (xx <= int(0.62 * W)) & (yy > int(0.52 * H)) & (yy <= int(0.74 * H))
+    ref_4a[shirt_4a] = np.array([0.88, 0.88, 0.88], dtype=np.float32)
+    ref_4a[jeans_4a] = np.array([0.28, 0.33, 0.45], dtype=np.float32)
+    ref_4a = ppost.enforce_palette_safety(ref_4a)
+
+    o4a_24, _ = imp_eng.integrate_overhead_figure_and_meadow(ref_4a, h_buf, ref_4a, tooth, brushes, strength=0.92, frame_idx=24)
+    o4a_25, _ = imp_eng.integrate_overhead_figure_and_meadow(ref_4a, h_buf, ref_4a, tooth, brushes, strength=0.92, frame_idx=25)
+    o4a_28, _ = imp_eng.integrate_overhead_figure_and_meadow(ref_4a, h_buf, ref_4a, tooth, brushes, strength=0.92, frame_idx=28)
+    assert np.array_equal(o4a_24, o4a_25), "05-04a must remain bit-exact on-2s locked (f=24==25)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o4a_24))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o4a_28))["ok"]
+    lag_4a, corr_4a = _measure_wave_lag_corr(o4a_24, o4a_28, int(0.04 * H), int(0.28 * H), int(0.04 * W), int(0.96 * W))
+    mae_4a = float(np.abs(o4a_28[int(0.04 * H):int(0.28 * H), :] - o4a_24[int(0.04 * H):int(0.28 * H), :]).mean())
+    assert mae_4a > 0.015, f"05-04a overhead meadow wind wave too static: mae={mae_4a:.5f}"
+    assert lag_4a > 2 and corr_4a > 0.65, (
+        f"05-04a expected coherent ENE travelling wave (positive lag), got lag={lag_4a}, corr={corr_4a:.4f}"
+    )
+    jeans_diff = float(np.abs(o4a_28[jeans_4a] - o4a_24[jeans_4a]).mean())
+    assert jeans_diff < 0.012, f"05-04a lying figure trousers leaked meadow wave: diff={jeans_diff:.5f}"
 
 
 

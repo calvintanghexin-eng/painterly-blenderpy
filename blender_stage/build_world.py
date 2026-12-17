@@ -2467,12 +2467,13 @@ def build_05_03a_foreground_overlap_grass(sky, center=(0.0, 0.0), n_blades=36, f
 
 
 def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, frame_idx=156, seed=21035):
-    """Round 2 + Round 8: Build per-shot `05-03b` natural, varied-length curved meadow grass blades
+    """Round 2 + Round 8 + Round 18: Build per-shot `05-03b` natural, varied-length curved meadow grass blades
     rising organically from the surrounding meadow IN FRONT OF the lower straw hat brim edge,
-    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`) and on-3s / 8fps locked.
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`), coupled to
+    `terrain_math.eval_meadow_wind_wave_field`, and strictly on-2s (12fps) locked.
     """
-    hold_step = int(frame_idx) // 3
-    rng = np.random.default_rng((int(seed) + hold_step * 53) & 0xFFFFFFFF)
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 53) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     r_brim = 0.24
     pigs = {
@@ -2485,9 +2486,10 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
     root_zs = []
     terrain_zs = []
     blade_lengths = []
+    wave_crests = []
     v_off = 0
     n_blades = max(8, int(n_tufts))
-    t_wind = float(hold_step) * 0.45
+    t_wind = float(hold_step) / 12.0
     for ti in range(n_blades):
         # Root organically in the surrounding meadow OUTSIDE the lower/side brim edge (rad 1.04..1.32)
         ang = math.radians(-165.0 + (330.0 * float(ti) / float(max(n_blades - 1, 1)))) + float(rng.uniform(-0.10, 0.10))
@@ -2504,17 +2506,18 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         t_len = float(rng.uniform(0.20, 0.34)) if tier == 0 else (float(rng.uniform(0.13, 0.22)) if tier == 1 else float(rng.uniform(0.08, 0.14)))
         blade_lengths.append(t_len)
         t_wid = float(rng.uniform(0.014, 0.028))
-        sway = 0.14 * math.sin(t_wind * 1.15 + ti * 0.55)
-        # Arch organically inward/windward in front of the brim
-        ux, uy = math.cos(ang + math.pi * 0.82 + sway), math.sin(ang + math.pi * 0.82 + sway)
+        wc_b, lean_b, sdx_b, sdy_b = tm.eval_meadow_wind_wave_field(bx, by, frame_idx)
+        wave_crests.append(wc_b)
+        # Arch organically inward/windward in front of the brim coupled to the passing travelling wave
+        ux, uy = math.cos(ang + math.pi * 0.82 + lean_b), math.sin(ang + math.pi * 0.82 + lean_b)
         arch_z = float(rng.uniform(0.12, 0.24)) * (t_len / 0.22)
         n_segs = 4
         for seg in range(n_segs + 1):
             t = seg / float(n_segs)
             w_t = t_wid * ((1.0 - t) ** 0.85 + 0.06)
             curve_t = t * t * 0.28
-            lx = bx + ux * t_len * (t + curve_t)
-            ly = by + uy * t_len * (t + curve_t)
+            lx = bx + ux * t_len * (t + curve_t) + sdx_b * 0.28 * (t * t)
+            ly = by + uy * t_len * (t + curve_t) + sdy_b * 0.28 * (t * t)
             lz = bz + arch_z * math.sin(t * math.pi * 0.62) + 0.03 * t
             px_o = -uy * w_t * 0.5
             py_o = ux * w_t * 0.5
@@ -2526,14 +2529,15 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
             faces.append((r0, r0 + 1, r1 + 1, r1))
         v_off += (n_segs + 1) * 2
 
-    # Round 9: Mirror sinuous on-3s ribbon-tail breeze curve & linen-skirt hem ripple on shared macro terrain
+    # Round 9 + Round 18: Mirror sinuous on-2s ribbon-tail breeze curve coupled to the shared travelling wind wave
     ribbon_tail_curve = []
     for ri in range(6):
         u_r = float(ri) / 5.0
         rx_p = cx + 0.18 + u_r * 0.42
-        ry_p = cy + 0.035 * (u_r ** 1.15) * math.sin(t_wind * 1.15 - u_r * 2.8 + 0.35)
-        rz_p = float(tm.terrain_height(rx_p, ry_p)) + 0.08 + 0.02 * u_r * math.cos(t_wind * 1.15 - u_r * 2.2)
-        ribbon_tail_curve.append((rx_p, ry_p, rz_p))
+        wc_r, lean_r, sdx_r, sdy_r = tm.eval_meadow_wind_wave_field(rx_p, cy, frame_idx)
+        ry_p = cy + 0.048 * (u_r ** 1.15) * math.sin(lean_r * 2.6 - u_r * 2.4 + 0.35) + sdy_r * 0.18 * u_r
+        rz_p = float(tm.terrain_height(rx_p, ry_p)) + 0.08 + 0.025 * u_r * (wc_r - 0.5)
+        ribbon_tail_curve.append((rx_p + sdx_r * 0.10 * u_r, ry_p, rz_p))
 
     mesh = bpy.data.meshes.new("Grass_05_03b_HatRimTufts_Mesh")
     mesh.from_pydata(verts, [], faces)
@@ -2554,6 +2558,7 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         "num_tufts": len(root_zs),
         "hold_step": hold_step,
         "breeze_phase": round(t_wind, 4),
+        "wave_crests": np.asarray(wave_crests, dtype=np.float32),
         "ribbon_tail_curve": np.asarray(ribbon_tail_curve, dtype=np.float32),
         "blade_lengths": np.asarray(blade_lengths, dtype=np.float32),
         "root_z": np.asarray(root_zs, dtype=np.float32),
@@ -2563,8 +2568,9 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
 
 
 def build_05_04a_tufted_hollow_grass(sky, center_xy=(-0.90, 0.0), n_tufts=44, frame_idx=180, seed=21040):
-    """Round 2 (Sakuga R2): Build per-shot `05-04a` tufted dark-olive shadow hollow grass perimeter
-    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`).
+    """Round 2 + Round 18: Build per-shot `05-04a` tufted dark-olive shadow hollow grass perimeter
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`) and coupled to
+    `terrain_math.eval_meadow_wind_wave_field`.
     """
     spec = tm.compute_05_04a_tufted_hollow_grass(
         center_xy=center_xy, n_tufts=n_tufts, frame_idx=frame_idx, seed=seed,
@@ -2587,6 +2593,7 @@ def build_05_04a_tufted_hollow_grass(sky, center_xy=(-0.90, 0.0), n_tufts=44, fr
         "material": mat,
         "num_tufts": spec["num_tufts"],
         "hold_step": spec["hold_step"],
+        "wave_crests": spec["wave_crests"],
         "pigments": spec["pigments"],
     }
 
