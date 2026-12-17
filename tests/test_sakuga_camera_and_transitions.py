@@ -4193,6 +4193,164 @@ def test_round24_3d_mock_bpy_amy_reclining_and_broad_hero_reeds():
                 sys.modules[k] = v
 
 
+def test_round25_05_03a_serene_upturned_oval_face_smooth_contour():
+    """Verify Round 25 `05-03a` Amy head mask has a smooth, continuous upturned oval contour
+    (no spiky nose/chin protrusion), seamless neck join, unobstructed sunlit cheek, and
+    3D mirror upturned tilt in [22, 28] deg.
+    """
+    import brushes as br
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    from verify_unified_bold import _make_synthetic_05_03a_buffers
+
+    W, H = 640, 360
+    am = s03a.build_amy_reclining_anime_masks(W, H)
+    head_skin = am["head_skin_mask"]
+    # Measure upper silhouette smoothness across the exposed face contour u in [0.615, 0.675]
+    c0, c1 = int(0.615 * W), int(0.675 * W)
+    top_ys = []
+    for col in range(c0, c1 + 1):
+        ys = np.where(head_skin[:, col])[0]
+        assert len(ys) > 10, f"Expected continuous head skin at col={col}"
+        top_ys.append(float(ys.min()))
+    top_ys = np.asarray(top_ys, dtype=np.float32)
+    # No spiky triangular nose bump or sharp step: max 2nd-difference curvature must stay <= 2.0px!
+    d2 = np.abs(np.diff(top_ys, n=2))
+    assert float(d2.max()) <= 2.0, f"Face top contour has spiky protrusion (max |d2y|={d2.max():.2f}px)"
+
+    # Full 2D render check: unobstructed sunlit warm cream-peach cheek & 0 forbidden colors
+    base_rgb, obj_id, depth = _make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c138 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 138, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c138))["ok"]
+    cheek = c138[int(0.72 * H):int(0.81 * H), int(0.61 * W):int(0.68 * W)]
+    green_intrusion = int(((cheek[..., 1] > cheek[..., 0] + 0.02) & (cheek[..., 1] > cheek[..., 2] + 0.05)).sum())
+    assert green_intrusion == 0, f"Amy's sunlit cheek must stay 100% unobstructed, found {green_intrusion} green px"
+    assert float(cheek[..., 0].mean()) > float(cheek[..., 1].mean()) > float(cheek[..., 2].mean())
+
+
+def test_round25_05_03a_asymmetric_crossing_reeds_and_cantilever_invariants():
+    """Verify Round 25 `05-03a` hero reeds break up parallel ribs with asymmetric crossing angle
+    diversity (both positive and negative lean/arch angles, only 2 tall sky-reaching far-left reeds),
+    while preserving exact root anchoring (dx(0)==0, dy(0)==0) and < 2% arc-length invariance.
+    """
+    import math
+    import scene_05_03a_meadow as s03a
+
+    W, H = 960, 540
+    amy_top = np.full(W, 0.72 * H, dtype=np.float32)
+    _, _, _, fg_items = s03a._build_painterly_meadow_data(W, H, amy_top)
+
+    # Tall sky-reaching far-left hero reeds (len > 0.85*H -> reaching cerulean sky y ~ 0.18-0.30): ONLY 2!
+    left_sky_reeds = [it for it in fg_items if it[1] < 0.22 * W and it[5] > 0.85 * H]
+    assert len(left_sky_reeds) == 2, f"Expected exactly 2 tall sky-reaching far-left reeds, got {len(left_sky_reeds)}"
+    # Distinct heights and diverging lean/droop angles (no parallel ribs!)
+    assert abs(float(left_sky_reeds[0][5]) - float(left_sky_reeds[1][5])) > 0.12 * H
+    leans_sky = [math.degrees(float(it[3]) + 0.5 * math.pi) for it in left_sky_reeds]
+    assert min(leans_sky) < 0.0 < max(leans_sky), f"Expected diverging crossing sky-reed leans, got {leans_sky}"
+
+    # Far-left and far-right hero reeds must include both positive and negative lean/droop angles
+    left_hero = [it for it in fg_items if it[1] < 0.22 * W and it[5] > 0.65 * H]
+    right_hero = [it for it in fg_items if it[1] > 0.78 * W and it[5] > 0.65 * H]
+    left_droops = [math.degrees(float(it[4])) for it in left_hero]
+    right_droops = [math.degrees(float(it[4])) for it in right_hero]
+    assert min(left_droops) < 0.0 < max(left_droops), f"Expected crossing +/- left hero droops, got {left_droops}"
+    assert min(right_droops) < 0.0 < max(right_droops), f"Expected crossing +/- right hero droops, got {right_droops}"
+
+    # Verify exact root anchor & <2% arc-length invariance across all hero reeds at multiple wind times
+    for it in left_hero + right_hero:
+        depth_fg, x0, y0, ang, droop, L_f, w_f, stiff_f, _, f_seed, flat_full = it
+        for t_s in (0.0, 0.25, 0.5833):
+            pose = tm.eval_05_03a_cantilever_blade_pose(
+                x_root=x0, y_root=y0, depth=depth_fg, length=L_f,
+                base_angle_rad=ang, rest_droop_rad=droop,
+                t_sec=t_s, n_segments=10, stiffness=stiff_f,
+                width_base=w_f, blade_seed=f_seed, x_span=float(W),
+                wind_amp=0.38, flat_brush_fullness=flat_full,
+            )
+            assert float(pose["points"][0, 0] - x0) == 0.0
+            assert float(pose["points"][0, 1] - y0) == 0.0
+            rel_err = abs(pose["bent_length"] - pose["rest_length"]) / pose["rest_length"]
+            assert rel_err < 0.02, f"Arc-length error {rel_err:.5f} >= 2%"
+
+    # 3D mirror crossing angle diversity
+    spec3d = tm.compute_05_03a_botanical_grass_mesh(center=(0.0, 0.0), n_blades=42, frame_idx=138, seed=23030)
+    assert min(spec3d["hero_lean_angles_deg"]) < 0.0 < max(spec3d["hero_lean_angles_deg"])
+    assert min(spec3d["hero_droop_angles_deg"]) < 0.0 < max(spec3d["hero_droop_angles_deg"])
+
+
+def test_round25_05_04a_relaxed_grass_tucked_boy_and_shadow_hollow():
+    """Verify Round 25 `05-04a` grass-tucked relaxed lying boy preserves halo-free `emboss_suppress_out`,
+    cohesive dark-olive shadow hollow, zero forbidden colors, and relaxed 3D splayed-arm pose (4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as ie
+
+    H, W = 270, 480
+    # Build synthetic 05-04a overhead meadow + lying boy + dark-olive empty shadow hollow to the left
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.62, 0.70, 0.30
+    # Dark-olive empty shadow hollow to the left of the boy (x in [150..210], y in [70..205])
+    ref[70:205, 150:210] = np.array([0.28, 0.36, 0.16], dtype=np.float32)
+    # Lying boy silhouette (x in [245..295], y in [70..205]): hair, skin head, white tee, arms, blue jeans
+    ref[70:84, 260:280] = np.array([0.16, 0.15, 0.22], dtype=np.float32)     # hair
+    ref[84:96, 262:278] = np.array([0.88, 0.72, 0.60], dtype=np.float32)     # head skin
+    ref[96:142, 252:288] = np.array([0.92, 0.91, 0.88], dtype=np.float32)    # cream-white tee
+    ref[102:144, 245:252] = np.array([0.88, 0.72, 0.60], dtype=np.float32)   # left arm
+    ref[102:144, 288:295] = np.array([0.88, 0.72, 0.60], dtype=np.float32)   # right arm
+    ref[142:205, 255:285] = np.array([0.24, 0.33, 0.48], dtype=np.float32)   # slate-indigo jeans
+
+    canvas = ref.copy()
+    height_buf = np.ones((H, W), dtype=np.float32) * 0.5
+    tooth_buf = np.zeros((H, W), dtype=np.float32)
+    emboss_suppress = np.zeros((H, W), dtype=np.float32)
+    brushes = ie._get_impasto_brushes()
+
+    out, h_out = ie.integrate_overhead_figure_and_meadow(
+        canvas, height_buf, ref, tooth_buf, brushes,
+        strength=1.0, seed=20250501, frame_idx=180,
+        emboss_suppress_out=emboss_suppress,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+    # Halo-free emboss suppression must be strongly active across the figure & its collar
+    assert float(emboss_suppress[96:200, 252:288].mean()) >= 0.85
+    # Heightfield must remain damped across the figure so no wavy halo forms after grass-tuck tufts
+    assert float(h_out[96:200, 252:288].mean()) <= 0.08
+    # Cohesive dark-olive shadow hollow to the left must stay distinctly darker than surrounding meadow
+    hol_luma = float((0.2126 * out[85:190, 160:200, 0] + 0.7152 * out[85:190, 160:200, 1] + 0.0722 * out[85:190, 160:200, 2]).mean())
+    bg_luma = float((0.2126 * out[20:60, 20:100, 0] + 0.7152 * out[20:60, 20:100, 1] + 0.0722 * out[20:60, 20:100, 2]).mean())
+    assert hol_luma < bg_luma - 0.18, f"Shadow hollow must stay cohesive & dark: hol={hol_luma:.3f} vs bg={bg_luma:.3f}"
+
+    # Verify 3D relaxed splayed-arm pose spec with strict 4-tuple RGBA
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc_r25
+
+        pose_boy = bc_r25.compute_05_04a_lying_boy_pose()
+        assert pose_boy["shot_id"] == "05-04a"
+        assert abs(pose_boy["left_arm_splay_deg"]) < 75.0 and abs(pose_boy["right_arm_splay_deg"]) < 75.0
+        for col_rgba in pose_boy["pigments_rgba"].values():
+            assert len(col_rgba) == 4, f"Expected 4-tuple RGBA, got {col_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

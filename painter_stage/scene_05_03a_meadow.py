@@ -437,12 +437,14 @@ def _build_painterly_meadow_data(W: int, H: int, amy_top: np.ndarray):
 
     bg_items.sort(key=lambda it: it[0])
 
-    # 3) Round 24: Broad, lush flat-brush painterly foreground reed blades + iconic far-left drooping hero reeds
+    # 3) Round 25: Asymmetric, crossing broad flat-brush foreground botanical reeds (breaks up parallel ribs!)
     #    - 54 broad lower-foreground ribbon blades (7-16px at working res, fuller flat-brush mid-belly tapering
     #      smoothly to crisp pointed tips, clear two-tone golden-olive/olive-moss mid-rib fold)
-    #    - 5 iconic graceful arching/drooping foreground hero reeds on the far left rising into cerulean sky
-    #      (y ~ 0.18-0.32) and drooping naturally rightward under gravity like fountain arcs (NEVER stiff brooms!)
-    #    - 3 softer framing reeds on the far right + supporting mid-side reeds
+    #    - ONLY 2 tall sky-reaching hero reeds on the far left (y ~ 0.18-0.30) at distinct heights & diverging
+    #      arch curvatures, PLUS 2 mid-height diagonal crossing left foreground blades (leaning both left & right
+    #      in the lower-left corner / over the lower dress hem, staying below the sky ridge!)
+    #    - 2 asymmetric mid-tall crossing reeds on the far right (one rising gently behind Amy's dark hair,
+    #      one shorter arching inward from the bottom-right corner at a crossing angle)
     #    - Strict clearance around Amy's sculpted sunlit face, cheek & slender neck!
     fg_items = []
 
@@ -464,19 +466,19 @@ def _build_painterly_meadow_data(W: int, H: int, amy_top: np.ndarray):
             # Lower-left and lower-center broad flat-brush blades sweeping organically over lower edge of Amy's dress
             len_b = float(rng.uniform(135.0, 265.0)) * s
             wid_b = float(rng.uniform(13.5, 24.5)) * s
-            counter = (float(rng.random()) < 0.34)
+            counter = (float(rng.random()) < 0.42)
             if counter:
-                lean_deg = float(rng.uniform(-34.0, -8.0))
-                droop_deg = float(rng.uniform(-72.0, -36.0))
+                lean_deg = float(rng.uniform(-38.0, -10.0))
+                droop_deg = float(rng.uniform(-72.0, -34.0))
             else:
-                lean_deg = float(rng.uniform(12.0, 42.0))
+                lean_deg = float(rng.uniform(14.0, 44.0))
                 droop_deg = float(rng.uniform(38.0, 78.0))
             flat_full = 0.85
         else:
             # Lower-right broad flat-brush blades framing Amy's flowing dark hair
             len_b = float(rng.uniform(130.0, 270.0)) * s
             wid_b = float(rng.uniform(13.0, 23.5)) * s
-            counter = (float(rng.random()) < 0.56)
+            counter = (float(rng.random()) < 0.54)
             if counter:
                 lean_deg = float(rng.uniform(-36.0, -10.0))
                 droop_deg = float(rng.uniform(-68.0, -34.0))
@@ -492,16 +494,17 @@ def _build_painterly_meadow_data(W: int, H: int, amy_top: np.ndarray):
             len_b, wid_b, stiff_b, tone_v, float(rng.uniform(0.0, 40.0)), flat_full,
         ))
 
-    # 3b-hero) 5 iconic, graceful arching/drooping foreground hero reeds on the far left (1797447521893.jpg!)
-    #          Rising from lower-left foreground high up into the cerulean sky (y ~ 0.18-0.32) and drooping
-    #          naturally rightward under gravity like tall fountain arcs — NEVER stiff parallel vertical sticks!
+    # 3b-hero) Round 25: ONLY 2 tall sky-reaching arching hero reeds on the far left (y ~ 0.18-0.30)
+    #          at distinct heights and diverging arch curvatures, PLUS 2 shorter diagonal crossing
+    #          lower-left foreground blades (steep negative & positive leans staying below the sky ridge!)
     left_hero_specs = [
         # (u_root, y_root_off, len_px, wid_px, lean_deg, droop_deg, stiff, tone, depth, seed)
-        (0.014, 14.0, 745.0, 25.5,  -2.0,  72.0, 0.74, 0.86, 0.97,  3.1),
-        (0.048, 18.0, 825.0, 27.5,   2.0,  68.0, 0.78, 0.94, 0.99,  7.4),
-        (0.084, 14.0, 695.0, 23.0,   5.5,  64.0, 0.72, 0.78, 0.96, 11.8),
-        (0.118, 20.0, 620.0, 21.0,   9.0,  62.0, 0.78, 0.88, 0.98, 16.2),
-        (0.152, 18.0, 525.0, 19.0,  12.5,  60.0, 0.82, 0.70, 0.95, 21.5),
+        # 2 tall sky-reaching hero reeds with distinct heights & diverging/crossing curvatures:
+        (0.036, 16.0, 815.0, 27.0,   4.0,  78.0, 0.76, 0.94, 0.99,  7.4),   # tall primary broad reed arching gracefully right
+        (0.102, 18.0, 675.0, 22.5, -10.0,  46.0, 0.72, 0.80, 0.97, 11.8),   # slightly shorter crossing/forking sky reed!
+        # 2 lower-left diagonal crossing broad blades (staying in meadow/dress foreground, NOT parallel sky ribs!):
+        (0.014, 22.0, 488.0, 20.5,  34.0,  66.0, 0.80, 0.86, 0.96,  3.1),   # low-left sweeping diagonally right over dress hem
+        (0.168, 22.0, 476.0, 19.5, -34.0, -54.0, 0.82, 0.74, 0.95, 21.5),   # crossing diagonally leftward at lower-left corner!
     ]
     for (u_hl, y_off, len_hl, wid_hl, lean_hl, droop_hl, st_hl, tn_hl, d_hl, sd_hl) in left_hero_specs:
         fg_items.append((
@@ -510,32 +513,32 @@ def _build_painterly_meadow_data(W: int, H: int, amy_top: np.ndarray):
             len_hl * s, wid_hl * s, st_hl, tn_hl, sd_hl, 0.92,
         ))
 
-    # 3b-support) 9 supporting organic left-foreground reeds (broad flat-brush, varied droop)
-    for lri in range(9):
-        u_lr = -0.01 + float(rng.beta(1.10, 1.85)) * 0.26
+    # 3b-support) 10 natural shorter varied-angle broad left-foreground blades (crossing diagonally left & right!)
+    for lri in range(10):
+        u_lr = -0.01 + float(rng.beta(1.15, 1.75)) * 0.30
         x_root = u_lr * float(W)
         y_root = float(H) + float(rng.uniform(8.0, 28.0)) * s
-        len_b = float(rng.uniform(225.0, 385.0)) * s
-        wid_b = float(rng.uniform(14.5, 22.5)) * s
-        if lri % 4 == 0:
-            lean_deg = float(rng.uniform(-16.0, -4.0))
-            droop_deg = float(rng.uniform(-64.0, -38.0))
+        len_b = float(rng.uniform(175.0, 325.0)) * s
+        wid_b = float(rng.uniform(14.0, 22.0)) * s
+        if lri % 2 == 0:
+            lean_deg = float(rng.uniform(-34.0, -10.0))
+            droop_deg = float(rng.uniform(-62.0, -32.0))
         else:
-            lean_deg = float(rng.uniform(12.0, 34.0))
-            droop_deg = float(rng.uniform(48.0, 84.0))
+            lean_deg = float(rng.uniform(16.0, 42.0))
+            droop_deg = float(rng.uniform(44.0, 78.0))
         fg_items.append((
             float(rng.uniform(0.78, 0.94)), x_root, y_root,
             -0.5 * math.pi + math.radians(lean_deg), math.radians(droop_deg),
-            len_b, wid_b, float(rng.uniform(0.72, 1.04)), float(rng.uniform(0.40, 0.94)),
+            len_b, wid_b, float(rng.uniform(0.74, 1.06)), float(rng.uniform(0.40, 0.94)),
             float(rng.uniform(0.0, 40.0)), 0.86,
         ))
 
-    # 3c-hero) 3 softer graceful framing reeds on the far right (arching gently into lower-right sky, clear of cloud!)
+    # 3c-hero) Round 25: 2 asymmetric mid-tall crossing reeds on the far right (NO parallel triple arcs!)
+    #          One rising gently behind Amy's dark hair, one shorter arching inward from bottom-right at a crossing angle!
     right_hero_specs = [
         # (u_root, y_root_off, len_px, wid_px, lean_deg, droop_deg, stiff, tone, depth, seed)
-        (0.892, 18.0, 565.0, 20.0,  -8.0, -64.0, 0.78, 0.80, 0.96, 26.3),
-        (0.938, 16.0, 640.0, 22.0,  -4.0, -60.0, 0.76, 0.90, 0.98, 31.7),
-        (0.980, 20.0, 520.0, 18.5,  -1.0, -54.0, 0.82, 0.74, 0.95, 36.1),
+        (0.882, 18.0, 535.0, 20.5,  14.0,  52.0, 0.78, 0.82, 0.96, 26.3),   # rises gently rightward behind Amy's dark hair
+        (0.966, 20.0, 482.0, 19.0, -24.0, -64.0, 0.76, 0.90, 0.98, 31.7),   # shorter crossing reed arching inward from bottom-right
     ]
     for (u_hr, y_off, len_hr, wid_hr, lean_hr, droop_hr, st_hr, tn_hr, d_hr, sd_hr) in right_hero_specs:
         fg_items.append((
@@ -830,52 +833,45 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     sleeve_mask = ((au / 0.078) ** 2 + (av / 0.048) ** 2) <= 1.0
     dress_mask = dress_mask | sleeve_mask
 
-    # 2+3) Continuous sculpted reclining anime neck + tilted-back profile/3/4 head (ZERO bumpy lobes,
-    #      crisp rounded chin stepping cleanly down into a slender horizontal sunlit neck!):
-    in_hn_u = (u >= 0.544) & (u <= 0.728)
-    # Smooth step from slender throat (u < 0.592, v ~ 0.764) UP to rounded anime chin (u >= 0.592, v ~ 0.692)
-    chin_step = 0.5 * (1.0 + np.tanh((u - 0.592) / 0.009))
-    v_face_top = (
-        0.686
-        + 0.010 * np.exp(-((u - 0.606) / 0.014) ** 2)   # soft rounded chin curve
-        - 0.004 * np.exp(-((u - 0.624) / 0.008) ** 2)   # subtle soft lips
-        - 0.015 * np.exp(-((u - 0.642) / 0.008) ** 2)   # delicate refined anime nose tip!
-        + 0.008 * np.exp(-((u - 0.658) / 0.010) ** 2)   # soft nose-bridge / brow dip
-        - 0.008 * np.exp(-((u - 0.682) / 0.022) ** 2)   # smooth rounded forehead
-        + 0.044 * np.clip((u - 0.702) / 0.028, 0.0, 1.0) ** 1.6  # curve smoothly into crown
-    )
-    v_neck_top = 0.762 + 0.008 * np.exp(-((u - 0.572) / 0.022) ** 2)
-    v_prof_top = v_neck_top * (1.0 - chin_step) + v_face_top * chin_step
+    # 2+3) Round 25: Serene, minimalist upturned three-quarter oval/egg head (~24 deg upturned tilt)
+    #      with smooth continuous rounded cheek & jawline (ZERO jagged nose spike, ZERO protruding chin/neck lump!)
+    #      and a clean curved warm-peach neck meeting the cream-white dress scoop neckline seamlessly.
+    aspect_wh = float(W) / max(float(H), 1.0)
+    u_hc, v_hc = 0.654, 0.758
+    ang_head = math.radians(24.0)  # ~24 deg upturned tilt looking gently toward the summer sky
+    ca_h, sa_h = math.cos(ang_head), math.sin(ang_head)
+    du_p = (u - u_hc) * aspect_wh
+    dv_p = v - v_hc
+    lu_h = du_p * ca_h + dv_p * sa_h       # chin (-ra) -> crown (+ra)
+    lv_h = -du_p * sa_h + dv_p * ca_h      # sky-facing cheek/brow (-rb) -> soft rounded jaw (+rb)
+    ra_h = 0.114
+    rb_h = 0.080
+    # Smooth C-infinity egg taper gently narrowing toward chin (lu_h < 0) with zero spikes or steps
+    chin_t = np.clip(-lu_h / ra_h, 0.0, 1.0)
+    rb_eff = rb_h * (1.0 - 0.13 * (chin_t ** 1.6))
+    head_all = ((lu_h / ra_h) ** 2 + (lv_h / np.maximum(rb_eff, 1e-4)) ** 2) <= 1.0
 
-    v_prof_bot = (
-        0.844
-        - 0.020 * (1.0 - chin_step)                     # slender lower neck contour
-        - 0.008 * np.exp(-((u - 0.618) / 0.024) ** 2)   # soft jawline curve
-        - 0.036 * np.clip((u - 0.702) / 0.028, 0.0, 1.0) ** 1.6
-    )
-    cap_hn_l = np.clip((u - 0.544) / 0.014, 0.0, 1.0)
-    cap_hn_r = np.clip((0.728 - u) / 0.022, 0.0, 1.0)
-    v_hn_mid = 0.5 * (v_prof_top + v_prof_bot)
-    v_hn_half = 0.5 * np.maximum(0.01, v_prof_bot - v_prof_top) * np.sqrt(np.minimum(cap_hn_l, cap_hn_r))
-    head_neck_all = in_hn_u & (np.abs(v - v_hn_mid) <= v_hn_half)
+    # Clean curved warm-peach neck flowing seamlessly from dress scoop neckline (u ~ 0.544) into lower jaw (u ~ 0.630)
+    in_neck_u = (u >= 0.544) & (u <= 0.630)
+    t_nk = np.clip((u - 0.544) / (0.630 - 0.544), 0.0, 1.0)
+    # Gentle upward curve from scoop neckline into smooth underside of chin/jaw (zero notch!)
+    v_nk_top = 0.782 - 0.026 * t_nk + 0.004 * np.sin(math.pi * t_nk)
+    v_nk_bot = 0.848 - 0.018 * t_nk - 0.005 * np.sin(math.pi * t_nk)
+    neck_mask = in_neck_u & (v >= v_nk_top) & (v <= v_nk_bot)
 
-    # Split smoothly into slender neck (u < 0.592) vs. sculpted anime head/face (u >= 0.592)
-    neck_mask = head_neck_all & (u < 0.592)
-    head_all = head_neck_all & (u >= 0.592)
-
-    # 4) Flowing dark-indigo hair: organic crown + side-swept bangs + hair spilling softly into grass behind head
+    # 4) Flowing dark-indigo hair: clean crown wrap + soft side-swept bangs + hair spilling softly into grass behind head
     hv_hair = np.clip((v - 0.675) / 0.195, 0.0, 1.0)
     u_hairline = (
         0.702
-        - 0.028 * np.exp(-((hv_hair - 0.14) / 0.18) ** 2)   # soft sweeping forehead bang
-        + 0.014 * np.exp(-((hv_hair - 0.46) / 0.16) ** 2)   # open temple/cheek reveal (100% clear cheek!)
-        - 0.024 * np.exp(-((hv_hair - 0.84) / 0.22) ** 2)   # soft cheek-side hair lock
-        + 0.004 * np.sin(hv_hair * 14.0 + 0.5)
+        - 0.024 * np.exp(-((hv_hair - 0.15) / 0.19) ** 2)   # soft sweeping forehead bang
+        + 0.012 * np.exp(-((hv_hair - 0.48) / 0.17) ** 2)   # open temple/cheek reveal (100% clear cheek!)
+        - 0.022 * np.exp(-((hv_hair - 0.86) / 0.22) ** 2)   # soft cheek-side hair lock
+        + 0.003 * np.sin(hv_hair * 12.0 + 0.4)
     )
     signed_hair_dist = ((u - u_hairline) * float(W)).astype(np.float32)
 
     # Flowing crown & spilling back hair mass extending softly into the meadow grass (u up to ~0.85)
-    hair_crown = (((u - 0.724) / 0.068) ** 2 + ((v - 0.768) / 0.102) ** 2) <= 1.0
+    hair_crown = (((u - 0.722) / 0.068) ** 2 + ((v - 0.768) / 0.098) ** 2) <= 1.0
     hair_spill_upper = (((u - 0.772) / 0.072) ** 2 + ((v - 0.790) / 0.062) ** 2) <= 1.0
     hair_spill_lower = (((u - 0.795) / 0.078) ** 2 + ((v - 0.852) / 0.056) ** 2) <= 1.0
     hair_mask = (head_all & (signed_hair_dist >= 0.0)) | (hair_crown & (signed_hair_dist >= 0.0)) | hair_spill_upper | hair_spill_lower
@@ -1087,56 +1083,56 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         su_sk = np.clip((u_glob - 0.555) / 0.145, 0.0, 1.0)
         sv_sk = np.clip((v_glob - 0.675) / 0.165, 0.0, 1.0)
         sk_lit = np.clip(0.84 - 0.26 * su_sk - 0.44 * sv_sk, 0.0, 1.0)
-        # Subtle warm rose-peach shadow along slender neck/collarbone & under jawline
+        # Subtle warm rose-peach shadow (#E8C0A6-#DFB296) along slender neck underside & soft jawline curve
         neck_shd_w = np.clip(
-            0.52 * is_neck.astype(np.float32) * np.clip((v_glob - 0.772) / 0.048, 0.0, 1.0)
-            + 0.42 * np.exp(-(((u_glob - 0.592) / 0.024) ** 2 + ((v_glob - 0.792) / 0.024) ** 2)),
-            0.0, 0.85,
+            0.58 * is_neck.astype(np.float32) * np.clip((v_glob - 0.792) / 0.048, 0.0, 1.0)
+            + 0.36 * np.exp(-(((u_glob - 0.614) / 0.028) ** 2 + ((v_glob - 0.808) / 0.024) ** 2)),
+            0.0, 0.84,
         )
-        t_hi_s = np.clip((sk_lit - 0.52) / 0.32, 0.0, 1.0)[..., None]
-        t_sh_s = np.clip((0.46 - sk_lit) / 0.34, 0.0, 1.0)[..., None]
+        t_hi_s = np.clip((sk_lit - 0.50) / 0.34, 0.0, 1.0)[..., None]
+        t_sh_s = np.clip((0.44 - sk_lit) / 0.34, 0.0, 1.0)[..., None]
         skin_buf = skin_cheek[None, None, :] * (1.0 - t_hi_s) + skin_sun[None, None, :] * t_hi_s
-        skin_buf = skin_buf * (1.0 - 0.58 * t_sh_s) + skin_rose_shd[None, None, :] * (0.58 * t_sh_s)
+        skin_buf = skin_buf * (1.0 - 0.56 * t_sh_s) + skin_rose_shd[None, None, :] * (0.56 * t_sh_s)
         skin_buf = skin_buf * (1.0 - neck_shd_w[..., None]) + skin_rose_shd[None, None, :] * neck_shd_w[..., None]
 
         # Delicate warm peach-rose cheek blush right on the sunlit apple of the cheek
-        blush_w = (0.24 * np.exp(-(((u_glob - 0.642) / 0.022) ** 2 + ((v_glob - 0.752) / 0.022) ** 2)))[..., None].astype(np.float32)
+        blush_w = (0.22 * np.exp(-(((u_glob - 0.646) / 0.024) ** 2 + ((v_glob - 0.760) / 0.022) ** 2)))[..., None].astype(np.float32)
         skin_buf = skin_buf * (1.0 - blush_w) + skin_blush[None, None, :] * blush_w
 
-        # Broad flat-brush gouache skin planes on brow, cheek & slender neck
+        # Broad flat-brush gouache skin planes on smooth upturned oval brow, cheek & curved neck
         for si, (u0_k, v0_k, u1_k, v1_k, sag_k, hw_k, col_k, alp_k) in enumerate([
-            (0.618, 0.708, 0.680, 0.696, -3.0, 10.5, skin_sun,      0.72),
-            (0.606, 0.742, 0.676, 0.736, -2.5, 12.0, skin_cheek,    0.78),
-            (0.616, 0.778, 0.682, 0.772,  2.5,  9.5, skin_cheek,    0.66),
-            (0.562, 0.776, 0.612, 0.782,  2.0,  7.5, skin_cheek,    0.74),
-            (0.568, 0.798, 0.618, 0.806,  2.5,  6.5, skin_rose_shd, 0.76),
-            (0.625, 0.812, 0.682, 0.796,  3.0,  7.5, skin_jaw_cool, 0.52),
+            (0.616, 0.722, 0.684, 0.708, -2.5, 11.0, skin_sun,      0.72),
+            (0.612, 0.752, 0.680, 0.744, -2.0, 12.5, skin_cheek,    0.78),
+            (0.620, 0.786, 0.684, 0.778,  2.0, 10.0, skin_cheek,    0.66),
+            (0.556, 0.796, 0.616, 0.788,  1.8,  8.0, skin_cheek,    0.76),
+            (0.560, 0.822, 0.622, 0.812,  2.2,  7.0, skin_rose_shd, 0.78),
+            (0.630, 0.818, 0.684, 0.802,  2.5,  7.0, skin_jaw_cool, 0.44),
         ]):
             bi = (si + 2) % len(flat_b)
             draw_curved_stroke(
                 skin_buf,
                 u0_k * W - bx0, v0_k * H - by0, u1_k * W - bx0, v1_k * H - by0,
                 sag_k * s, hw_k * s, flat_b[bi], col_k, None, alp_k,
-                val_mod_tex=(flat_v[bi] if flat_v is not None else None), val_strength=0.040,
+                val_mod_tex=(flat_v[bi] if flat_v is not None else None), val_strength=0.038,
             )
 
         # Soft hairline cast shadow on forehead/temple right along the curved bangs
         bang_shd_m = is_head_skin & (signed_hair_dist > -11.0 * s)
         if np.any(bang_shd_m):
-            bk = np.clip((signed_hair_dist[bang_shd_m] + 11.0 * s) / (11.0 * s), 0.0, 1.0) ** 1.5 * 0.36
+            bk = np.clip((signed_hair_dist[bang_shd_m] + 11.0 * s) / (11.0 * s), 0.0, 1.0) ** 1.5 * 0.34
             skin_buf[bang_shd_m] = skin_buf[bang_shd_m] * (1.0 - bk[:, None]) + skin_jaw_cool[None, :] * bk[:, None]
 
-        # Serene closed anime eye/eyelash arc & delicate brow (warm sepia-taupe gouache, zero detached dark blobs!)
+        # Serene closed minimalist anime eyelash arc & delicate brow following the ~24 deg upturned oval face
         lash_col = np.array([0.485, 0.388, 0.365], dtype=np.float32)
         draw_curved_stroke(
             skin_buf,
-            0.650 * W - bx0, 0.728 * H - by0, 0.672 * W - bx0, 0.720 * H - by0,
-            2.4 * s, 1.55 * s, sw_b[0], lash_col, None, 0.72, capillary_rim=0.0,
+            0.650 * W - bx0, 0.738 * H - by0, 0.672 * W - bx0, 0.730 * H - by0,
+            2.0 * s, 1.45 * s, sw_b[0], lash_col, None, 0.68, capillary_rim=0.0,
         )
         draw_curved_stroke(
             skin_buf,
-            0.664 * W - bx0, 0.708 * H - by0, 0.684 * W - bx0, 0.702 * H - by0,
-            -1.4 * s, 1.15 * s, sw_b[1], lash_col, None, 0.48, capillary_rim=0.0,
+            0.664 * W - bx0, 0.718 * H - by0, 0.684 * W - bx0, 0.712 * H - by0,
+            -1.2 * s, 1.10 * s, sw_b[1], lash_col, None, 0.44, capillary_rim=0.0,
         )
 
         # Warm sunlit rim highlight along upper-left profile (brow/nose/chin)

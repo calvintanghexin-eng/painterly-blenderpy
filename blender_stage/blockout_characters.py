@@ -545,11 +545,11 @@ def _build_amy_lying(mats):
         b.rotation_mode = 'QUATERNION'
         b.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
 
-    # Pose arms cleanly STRAIGHT DOWN AT HIS SIDES (Item 1: 双手放在身侧，不张开!)
-    _set_world_bone_rot(arm, pb["mixamorig:LeftArm"],      (0, 1, 0), +80.0)
-    _set_world_bone_rot(arm, pb["mixamorig:LeftForeArm"],  (0, 1, 0), +3.0)
-    _set_world_bone_rot(arm, pb["mixamorig:RightArm"],     (0, 1, 0), -80.0)
-    _set_world_bone_rot(arm, pb["mixamorig:RightForeArm"], (0, 1, 0), -3.0)
+    # Round 25: Relaxed supine arm splay (organic painterly resting pose, NOT stiff straight-down mannequin lock!)
+    _set_world_bone_rot(arm, pb["mixamorig:LeftArm"],      (0, 1, 0), +68.0)
+    _set_world_bone_rot(arm, pb["mixamorig:LeftForeArm"],  (0, 1, 0), +8.0)
+    _set_world_bone_rot(arm, pb["mixamorig:RightArm"],     (0, 1, 0), -68.0)
+    _set_world_bone_rot(arm, pb["mixamorig:RightForeArm"], (0, 1, 0), -8.0)
     # Straight legs relaxed close together, feet naturally flopped slightly outward (unmistakably LYING, NOT standing!)
     _set_world_bone_rot(arm, pb["mixamorig:LeftUpLeg"],    (0, 1, 0), -2.5)
     _set_world_bone_rot(arm, pb["mixamorig:RightUpLeg"],   (0, 1, 0), +2.5)
@@ -1219,8 +1219,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
     hold_step = max(0, int(frame_idx) - 132) // 2
     t_sec = float(hold_step * 2) / 24.0
 
-    # Longitudinal profile along body axis y_local in [-0.72, +0.72] (skirt hem -> waist -> chest -> neck -> head)
-    # Non-capsule contoured cross-section: skirt (wide) -> waist (tapered!) -> chest/shoulder -> neck (slender!) -> head
+    # Longitudinal profile along body axis y_local in [-0.72, +0.72] (skirt hem -> waist -> chest -> neck -> smooth oval head)
+    # Round 25: Smooth continuous upturned three-quarter oval/egg head (~24 deg tilt) & seamless curved neck join!
     profile_specs = [
         # (y_off, half_w_x, height_z, z_base_off, zone)
         (-0.72, 0.165, 0.110, 0.010, "dress"),   # relaxed skirt hem nestled in grass
@@ -1229,12 +1229,12 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         (-0.22, 0.142, 0.145, 0.010, "dress"),   # soft waist taper (distinctly narrower than hip & chest!)
         (-0.06, 0.178, 0.188, 0.010, "dress"),   # gentle chest/ribcage rise
         (+0.10, 0.192, 0.172, 0.012, "dress"),   # relaxed shoulder & sleeve contour
-        (+0.20, 0.125, 0.120, 0.018, "dress"),   # open scoop neckline / collarbone
-        (+0.27, 0.056, 0.088, 0.032, "neck"),    # slender sunlit neck (narrower than shoulder & head!)
-        (+0.34, 0.058, 0.096, 0.036, "neck"),    # upper neck / throat under jaw
-        (+0.42, 0.086, 0.155, 0.030, "head"),    # chin & soft jawline tilted slightly back
-        (+0.52, 0.098, 0.185, 0.022, "head"),    # sunlit cream-peach cheek & brow
-        (+0.62, 0.094, 0.172, 0.018, "hair"),    # crown of flowing dark-indigo hair
+        (+0.20, 0.122, 0.124, 0.018, "dress"),   # open scoop neckline / collarbone
+        (+0.27, 0.058, 0.094, 0.026, "neck"),    # smooth curved sunlit neck meeting neckline seamlessly
+        (+0.34, 0.060, 0.104, 0.028, "neck"),    # upper neck curving smoothly into rounded jawline
+        (+0.43, 0.088, 0.158, 0.026, "head"),    # smooth upturned oval chin & cheek (no sharp bumps!)
+        (+0.53, 0.098, 0.182, 0.022, "head"),    # serene sunlit cream-peach oval cheek & brow (~24 deg upturned)
+        (+0.63, 0.094, 0.168, 0.018, "hair"),    # smooth crown of flowing dark-indigo hair
         (+0.72, 0.068, 0.115, 0.010, "hair"),    # back of head nestling into grass
     ]
 
@@ -1291,8 +1291,9 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "waist_half_width": 0.142,
         "shoulder_half_width": 0.192,
         "hip_half_width": 0.215,
-        "neck_half_width": 0.056,
+        "neck_half_width": 0.058,
         "head_half_width": 0.098,
+        "head_upturned_tilt_deg": 24.0,
         "hair_lock_count": hair_lock_count,
         "pigments": {
             "dress_cream_lit": np.array([0.956, 0.942, 0.892], dtype=np.float32),      # #FAF6EC (clamped <0.96)
@@ -1338,6 +1339,27 @@ def build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx: int = 13
         "hip_half_width": spec["hip_half_width"],
         "neck_half_width": spec["neck_half_width"],
         "head_half_width": spec["head_half_width"],
+        "head_upturned_tilt_deg": spec["head_upturned_tilt_deg"],
         "hair_lock_count": spec["hair_lock_count"],
         "pigments": spec["pigments"],
+    }
+
+
+def compute_05_04a_lying_boy_pose():
+    """Round 25: Relaxed supine splayed-arm pose & painterly palette spec for Shot `05-04a` lying boy (4-tuple RGBA)."""
+    return {
+        "shot_id": "05-04a",
+        "left_arm_splay_deg": 68.0,
+        "right_arm_splay_deg": -68.0,
+        "left_forearm_relax_deg": 8.0,
+        "right_forearm_relax_deg": -8.0,
+        "head_tilt_deg": -12.0,
+        "pigments_rgba": {
+            "tee_cream_lit": _srgb_to_lin((0.956, 0.942, 0.902)),        # #FAF6EC (clamped <0.96)
+            "tee_periwinkle_fold": _srgb_to_lin((0.706, 0.761, 0.863)),  # #B4C2DC
+            "skin_peach_sun": _srgb_to_lin((0.910, 0.698, 0.557)),       # #E8B28E
+            "skin_rose_ochre_shd": _srgb_to_lin((0.765, 0.525, 0.415)),
+            "denim_slate_lit": _srgb_to_lin((0.239, 0.329, 0.471)),      # #3D5478
+            "denim_slate_shd": _srgb_to_lin((0.149, 0.220, 0.345)),      # #263858
+        },
     }

@@ -3218,21 +3218,27 @@ def compute_05_03a_botanical_grass_mesh(
     tier_counts = {"horizon": 0, "mid": 0, "foreground": 0}
     fg_widths = []
     hero_reed_count = 0
+    hero_lean_angles_deg = []
+    hero_droop_angles_deg = []
     v_off = 0
 
-    # Round 24: Reserve 4 far-left iconic drooping hero reeds + 2 far-right framing reeds inside foreground tier
+    # Round 25: Asymmetric crossing hero reeds inside foreground tier:
+    #   - 2 tall diverging far-left sky-reaching hero reeds + 2 diagonal crossing lower-left blades
+    #   - 2 asymmetric mid-tall crossing far-right reeds (one leaning outward +, one arching inward -)
     fg_indices = [i for i in range(total_blades) if (i % 6) in (4, 5)]
     n_hero_left = min(4, max(2, len(fg_indices) // 3))
     n_hero_right = min(2, max(1, (len(fg_indices) - n_hero_left) // 4))
-    hero_left_set = set(fg_indices[:n_hero_left])
-    hero_right_set = set(fg_indices[n_hero_left:n_hero_left + n_hero_right])
+    hero_left_list = fg_indices[:n_hero_left]
+    hero_right_list = fg_indices[n_hero_left:n_hero_left + n_hero_right]
+    hero_left_idx = {bi_h: rank for rank, bi_h in enumerate(hero_left_list)}
+    hero_right_idx = {bi_h: rank for rank, bi_h in enumerate(hero_right_list)}
 
     for bi in range(total_blades):
         u = (float(bi) + float(rng.uniform(0.10, 0.90))) / float(total_blades)
         # Distribute continuously across 3 depth tiers spanning the full frame width
         tier_roll = bi % 6
-        is_hero_left = bi in hero_left_set
-        is_hero_right = bi in hero_right_set
+        is_hero_left = bi in hero_left_idx
+        is_hero_right = bi in hero_right_idx
         flat_full = 0.0
         if tier_roll == 0:
             tier = "horizon"
@@ -3252,29 +3258,31 @@ def compute_05_03a_botanical_grass_mesh(
             stiff = float(rng.uniform(0.82, 1.22))
             flat_full = 0.35
         elif is_hero_left:
-            # Iconic graceful far-left arching/drooping foreground hero reed (fountain arc!)
+            # Round 25: 2 tall diverging sky reeds + 2 shorter diagonal crossing lower-left blades
             tier = "foreground"
             hero_reed_count += 1
+            rank_l = hero_left_idx[bi]
             depth = float(rng.uniform(0.86, 1.00))
-            u_hl = float(rng.uniform(0.02, 0.16))
+            u_hl = [0.036, 0.102, 0.014, 0.168][rank_l % 4]
             bx = cx + (u_hl - 0.5) * 2.9
             by = cy - 1.35 + float(rng.uniform(-0.32, 0.18))
-            blade_h = float(rng.uniform(1.05, 1.48))
-            blade_w = float(rng.uniform(0.092, 0.145))
-            stiff = float(rng.uniform(0.68, 0.96))
+            blade_h = [1.46, 1.22, 0.88, 0.84][rank_l % 4]
+            blade_w = [0.138, 0.116, 0.102, 0.096][rank_l % 4]
+            stiff = float(rng.uniform(0.68, 0.94))
             flat_full = 0.90
             fg_widths.append(blade_w)
         elif is_hero_right:
-            # Softer far-right framing reed arching organically
+            # Round 25: 2 asymmetric mid-tall crossing far-right reeds
             tier = "foreground"
             hero_reed_count += 1
+            rank_r = hero_right_idx[bi]
             depth = float(rng.uniform(0.82, 0.98))
-            u_hr = float(rng.uniform(0.85, 0.98))
+            u_hr = [0.882, 0.966][rank_r % 2]
             bx = cx + (u_hr - 0.5) * 2.9
             by = cy - 1.25 + float(rng.uniform(-0.30, 0.22))
-            blade_h = float(rng.uniform(0.88, 1.24))
-            blade_w = float(rng.uniform(0.078, 0.122))
-            stiff = float(rng.uniform(0.72, 1.02))
+            blade_h = [0.98, 0.86][rank_r % 2]
+            blade_w = [0.106, 0.094][rank_r % 2]
+            stiff = float(rng.uniform(0.72, 1.00))
             flat_full = 0.85
             fg_widths.append(blade_w)
         else:
@@ -3294,19 +3302,29 @@ def compute_05_03a_botanical_grass_mesh(
         root_zs.append(bz)
         terrain_zs.append(gz)
 
-        # Organic lean & gravity droop (hero left reeds arch up and droop naturally rightward under gravity!)
+        # Round 25: Asymmetric crossing lean & gravity droop (NO parallel rib repetition!)
         if is_hero_left:
-            base_lean = math.radians(float(rng.uniform(6.0, 18.0)))
-            rest_droop = math.radians(float(rng.uniform(68.0, 102.0)))
-            yaw = float(rng.uniform(-0.22, 0.26)) + 0.16
+            rank_l = hero_left_idx[bi]
+            lean_deg_h = [4.0, -10.0, 34.0, -34.0][rank_l % 4]
+            droop_deg_h = [78.0, 46.0, 66.0, -54.0][rank_l % 4]
+            base_lean = math.radians(lean_deg_h)
+            rest_droop = math.radians(droop_deg_h)
+            hero_lean_angles_deg.append(lean_deg_h)
+            hero_droop_angles_deg.append(droop_deg_h)
+            yaw = float(rng.uniform(-0.22, 0.26)) + (0.18 if lean_deg_h >= 0.0 else -0.20)
         elif is_hero_right:
-            base_lean = math.radians(float(rng.uniform(-18.0, -6.0)))
-            rest_droop = math.radians(float(rng.uniform(-86.0, -54.0)))
-            yaw = float(rng.uniform(-0.24, 0.22)) - 0.16
+            rank_r = hero_right_idx[bi]
+            lean_deg_h = [14.0, -24.0][rank_r % 2]
+            droop_deg_h = [52.0, -64.0][rank_r % 2]
+            base_lean = math.radians(lean_deg_h)
+            rest_droop = math.radians(droop_deg_h)
+            hero_lean_angles_deg.append(lean_deg_h)
+            hero_droop_angles_deg.append(droop_deg_h)
+            yaw = float(rng.uniform(-0.24, 0.22)) + (0.16 if lean_deg_h >= 0.0 else -0.18)
         else:
-            counter = (float(rng.random()) < 0.28)
-            base_lean = math.radians(float(rng.uniform(-24.0, -6.0)) if counter else float(rng.uniform(8.0, 32.0)))
-            rest_droop = math.radians(float(rng.uniform(-42.0, -18.0)) if counter else float(rng.uniform(24.0, 56.0)))
+            counter = (float(rng.random()) < 0.36)
+            base_lean = math.radians(float(rng.uniform(-28.0, -8.0)) if counter else float(rng.uniform(10.0, 34.0)))
+            rest_droop = math.radians(float(rng.uniform(-48.0, -20.0)) if counter else float(rng.uniform(26.0, 60.0)))
             yaw = float(rng.uniform(-0.42, 0.42)) + (0.18 if not counter else -0.22)
         cyaw, syaw = math.cos(yaw), math.sin(yaw)
 
@@ -3374,6 +3392,8 @@ def compute_05_03a_botanical_grass_mesh(
         "num_blades": len(root_zs),
         "tier_counts": tier_counts,
         "hero_reed_count": int(hero_reed_count),
+        "hero_lean_angles_deg": hero_lean_angles_deg,
+        "hero_droop_angles_deg": hero_droop_angles_deg,
         "fg_mean_width": float(np.mean(fg_widths)) if fg_widths else 0.0,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.839, 0.800, 0.392], dtype=np.float32),   # #D6CC64

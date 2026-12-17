@@ -959,16 +959,18 @@ def integrate_overhead_figure_and_meadow(
     fig_ref = ref_img[y0_f:y1_f, x0_f:x1_f]
     fig_tooth = tooth_buf[y0_f:y1_f, x0_f:x1_f]
 
-    # 2a) Round 20: Full-opacity sunlit cream-white t-shirt (#F8F4EA) with soft periwinkle fold shadows!
-    #     Also detect head/neck & outer forearms inside `sub_shirt` if pale baseline skin got merged into `shirt_m`!
-    sh_lit = np.array([0.955, 0.940, 0.892], dtype=np.float32)  # #F8F4EA sunlit cream-white tee
-    sh_mid = np.array([0.858, 0.868, 0.902], dtype=np.float32)  # sky-lit cream midtone
-    sh_shd = np.array([0.585, 0.648, 0.785], dtype=np.float32)  # soft periwinkle fold shadow
+    # 2a) Round 25: Relaxed painterly sunlit cream-white tee (#FAF6EC) with soft cool periwinkle-slate
+    #     crease folds (#B4C2DC), organic shoulder/shirt-hem contour softening, warm peach skin (#E8B28E)
+    #     with soft rose-ochre neck/forearm shadow, and natural slate-indigo denim (#3D5478 / #263858)!
+    sh_lit = np.array([0.956, 0.942, 0.902], dtype=np.float32)  # #FAF6EC sunlit cream-white tee (clamped <0.96)
+    sh_mid = np.array([0.858, 0.872, 0.910], dtype=np.float32)  # sky-lit cream midtone
+    sh_shd = np.array([0.706, 0.761, 0.863], dtype=np.float32)  # #B4C2DC cool periwinkle-slate crease fold
+    sh_dp  = np.array([0.568, 0.635, 0.772], dtype=np.float32)  # deeper under-arm / shirt-hem fold valley
     sk_lit = np.array([0.910, 0.698, 0.557], dtype=np.float32)  # #E8B28E warm sunlit peach skin!
-    sk_shd = np.array([0.745, 0.515, 0.402], dtype=np.float32)  # warm-shaded peach skin
+    sk_shd = np.array([0.765, 0.525, 0.415], dtype=np.float32)  # soft rose-ochre neck/forearm shadow
     sub_shirt = shirt_m[y0_f:y1_f, x0_f:x1_f]
     sub_skin = skin_m[y0_f:y1_f, x0_f:x1_f]
-    # Reclassify pale mannequin face/neck (top v_f < 0.16) and lower forearms/hands (v_f in 0.34..0.56, |u_f-0.5| > 0.28)
+    # Reclassify pale mannequin face/neck (top v_f < 0.165) and lower forearms/hands (v_f in 0.34..0.58, |u_f-0.5| > 0.27)
     # as warm natural peach skin so the boy never looks like a pale white mannequin!
     inferred_head_skin = sub_shirt & (v_f < 0.165)
     inferred_arm_skin = sub_shirt & (v_f > 0.34) & (v_f < 0.58) & (np.abs(u_f - 0.50) > 0.27)
@@ -976,32 +978,42 @@ def integrate_overhead_figure_and_meadow(
     sub_shirt_clean = sub_shirt & (~sub_skin_full)
 
     if np.any(sub_shirt_clean):
+        # Relaxed diagonal linen folds across chest, relaxed shoulders, and loose shirt hem
+        hem_fold = 0.22 * np.exp(-(((v_f - 0.48) / 0.055) ** 2)) * (0.55 + 0.45 * np.sin(u_f * 14.0))
+        shdr_soft = 0.14 * np.exp(-(((v_f - 0.21) / 0.060) ** 2)) * np.clip((np.abs(u_f - 0.50) - 0.16) / 0.22, 0.0, 1.0)
         sun_plane = np.clip(
-            0.56 - 0.94 * (u_f - 0.46) - 0.28 * (v_f - 0.32) + 0.16 * np.sin(u_f * 9.0 + v_f * 6.0),
+            0.58 - 0.86 * (u_f - 0.45) - 0.22 * (v_f - 0.32)
+            + 0.17 * np.sin(u_f * 10.5 + v_f * 7.2 - 0.4)
+            - hem_fold - shdr_soft,
             0.0, 1.0,
         )
-        t_hi = np.clip((sun_plane - 0.55) / 0.14, 0.0, 1.0)[..., None]
-        t_lo = np.clip((sun_plane - 0.32) / 0.16, 0.0, 1.0)[..., None]
-        shirt_plane = sh_shd * (1.0 - t_lo) + sh_mid * (t_lo * (1.0 - t_hi)) + sh_lit * (t_lo * t_hi)
+        t_hi = np.clip((sun_plane - 0.58) / 0.16, 0.0, 1.0)[..., None]
+        t_mid = np.clip((sun_plane - 0.36) / 0.18, 0.0, 1.0)[..., None]
+        t_dp = np.clip((0.28 - sun_plane) / 0.22, 0.0, 1.0)[..., None]
+        shirt_plane = sh_shd * (1.0 - t_mid) + sh_mid * (t_mid * (1.0 - t_hi)) + sh_lit * (t_mid * t_hi)
+        shirt_plane = shirt_plane * (1.0 - 0.55 * t_dp) + sh_dp * (0.55 * t_dp)
         blend_s = 0.96 * strength
         fig_canvas[sub_shirt_clean] = fig_canvas[sub_shirt_clean] * (1.0 - blend_s) + shirt_plane[sub_shirt_clean] * blend_s
 
-    # 2b) Deep slate-blue jeans (#3D5478 lit / #263854 shaded) at full opacity (zero blotchy pixels!)
-    dn_lit = np.array([0.285, 0.382, 0.538], dtype=np.float32)  # sunlit slate-blue denim
-    dn_mid = np.array([0.239, 0.329, 0.471], dtype=np.float32)  # #3D5478 deep slate-blue jeans
-    dn_shd = np.array([0.149, 0.220, 0.342], dtype=np.float32)  # shaded indigo-slate fold
+    # 2b) Natural slate-indigo denim trousers (#3D5478 lit / #263858 shadow) at full opacity (zero blotchy pixels!)
+    dn_lit = np.array([0.275, 0.368, 0.518], dtype=np.float32)  # sunlit slate-indigo denim highlight
+    dn_mid = np.array([0.239, 0.329, 0.471], dtype=np.float32)  # #3D5478 natural slate-indigo denim
+    dn_shd = np.array([0.149, 0.220, 0.345], dtype=np.float32)  # #263858 deep denim fold shadow
     sub_jeans = jeans_m[y0_f:y1_f, x0_f:x1_f]
     if np.any(sub_jeans):
-        dn_plane = np.clip(0.64 - 0.62 * (u_f - 0.45) - 0.14 * (v_f - 0.65) + 0.10 * np.sin(v_f * 14.0), 0.0, 1.0)
-        tj_hi = np.clip((dn_plane - 0.54) / 0.18, 0.0, 1.0)[..., None]
+        knee_crease = 0.14 * np.sin(v_f * 16.0 - u_f * 4.5)
+        dn_plane = np.clip(0.62 - 0.60 * (u_f - 0.45) - 0.14 * (v_f - 0.65) + knee_crease, 0.0, 1.0)
+        tj_hi = np.clip((dn_plane - 0.56) / 0.18, 0.0, 1.0)[..., None]
         tj_lo = np.clip((dn_plane - 0.28) / 0.18, 0.0, 1.0)[..., None]
         jeans_plane = dn_shd * (1.0 - tj_lo) + dn_mid * (tj_lo * (1.0 - tj_hi)) + dn_lit * (tj_lo * tj_hi)
         blend_j = 0.96 * strength
         fig_canvas[sub_jeans] = fig_canvas[sub_jeans] * (1.0 - blend_j) + jeans_plane[sub_jeans] * blend_j
 
-    # 2c) Natural warm-skinned peach head, neck & relaxed arms (#E8B28E) at full opacity!
+    # 2c) Warm sunlit peach skin (#E8B28E) with soft rose-ochre shadow on neck & forearms!
     if np.any(sub_skin_full):
-        sk_t = np.clip(0.66 - 0.58 * (u_f - 0.48) - 0.24 * (v_f - 0.35), 0.0, 1.0)[..., None]
+        neck_shd_b = 0.32 * np.exp(-(((v_f - 0.145) / 0.032) ** 2))
+        forearm_shd_b = 0.22 * np.clip((v_f - 0.38) / 0.16, 0.0, 1.0) * np.clip((np.abs(u_f - 0.50) - 0.24) / 0.20, 0.0, 1.0)
+        sk_t = np.clip(0.68 - 0.56 * (u_f - 0.46) - 0.20 * (v_f - 0.32) - neck_shd_b - forearm_shd_b, 0.0, 1.0)[..., None]
         sk_grad = sk_shd * (1.0 - sk_t) + sk_lit * sk_t
         fig_canvas[sub_skin_full] = fig_canvas[sub_skin_full] * (1.0 - 0.94 * strength) + sk_grad[sub_skin_full] * (0.94 * strength)
 
@@ -1123,20 +1135,34 @@ def integrate_overhead_figure_and_meadow(
 
                 tuft_len = float(rng_t.uniform(5.5, 9.5)) * s * fig_s
                 tuft_wid = float(rng_t.uniform(1.8, 3.0)) * s * fig_s
-                # Anchor center outside the boundary so ONLY the soft feathered tip kisses the silhouette!
-                tcx = bx_p - vx_in * (0.46 * tuft_len)
-                tcy = by_p - vy_in * (0.46 * tuft_len)
+                # Round 25: Delicate sunlit/olive grass blades softly tucking over the outer edges of
+                # shoes/ankles (v_f >= 0.82), cuffs/hem (v_f in 0.46..0.58), and sleeves/shoulders (v_f in 0.19..0.44)
+                # so the lying boy feels genuinely nestled inside the swaying meadow rather than pasted on top!
+                v_p_norm = (by_p - float(y0_f)) / float(bh_f)
+                is_tuck_zone = (v_p_norm >= 0.82) or (0.46 <= v_p_norm <= 0.58) or (0.19 <= v_p_norm <= 0.44)
+                if is_tuck_zone:
+                    # Shift slightly further inward so delicate blade tips tuck naturally over shoes, cuffs & sleeves
+                    tuck_reach = 0.14 if v_p_norm >= 0.82 else 0.24
+                    tcx = bx_p - vx_in * (tuck_reach * tuft_len)
+                    tcy = by_p - vy_in * (tuck_reach * tuft_len)
+                    tuft_len_eff = tuft_len * (1.28 if v_p_norm >= 0.82 else 1.15)
+                    tuft_alp_eff = float(rng_t.uniform(0.46, 0.68)) * strength * max(0.45, tuft_alp_mul)
+                else:
+                    tcx = bx_p - vx_in * (0.46 * tuft_len)
+                    tcy = by_p - vy_in * (0.46 * tuft_len)
+                    tuft_len_eff = tuft_len
+                    tuft_alp_eff = float(rng_t.uniform(0.30, 0.48)) * strength * tuft_alp_mul
 
                 b_a, b_h, b_v = brushes[ti % len(brushes)]
                 _stamp_impasto_dab(
                     out, h_out, ref_img, tooth_buf,
-                    tcx, tcy, tuft_len, tuft_wid, tuft_ang,
+                    tcx, tcy, tuft_len_eff, tuft_wid, tuft_ang,
                     col0, col1,
-                    alpha_scale=float(rng_t.uniform(0.30, 0.48)) * strength * tuft_alp_mul,
-                    height_scale=tuft_h_mul,
+                    alpha_scale=tuft_alp_eff,
+                    height_scale=tuft_h_mul * 0.45,  # zero halo/emboss ridge chatter!
                     b_alpha=b_a, b_height=b_h, b_val=b_v,
                     edge_tol=1.8,  # Intentionally feather across the grass-to-figure silhouette!
-                    tooth_strength=0.28,
+                    tooth_strength=0.26,
                 )
 
     # Round 10 + Round 17: Re-dampen heightfield smoothly across the figure silhouette collar after Step 4 tufts
