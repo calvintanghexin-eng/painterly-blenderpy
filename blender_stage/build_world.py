@@ -2538,6 +2538,7 @@ def build_05_03a_botanical_cantilever_grass(
         "hero_reed_count": spec.get("hero_reed_count", 0),
         "branching_reed_stalk_count": spec.get("branching_reed_stalk_count", 0),
         "branching_side_leaf_count": spec.get("branching_side_leaf_count", 0),
+        "right_bank_sunlit_count": spec.get("right_bank_sunlit_count", 0),
         "hero_lean_angles_deg": spec.get("hero_lean_angles_deg", []),
         "hero_droop_angles_deg": spec.get("hero_droop_angles_deg", []),
         "fg_mean_width": spec.get("fg_mean_width", 0.0),

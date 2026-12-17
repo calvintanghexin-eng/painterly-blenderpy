@@ -3258,7 +3258,7 @@ def compute_05_03a_botanical_grass_mesh(
             stiff = float(rng.uniform(0.82, 1.22))
             flat_full = 0.35
         elif is_hero_left:
-            # Round 25: 2 tall diverging sky reeds + 2 shorter diagonal crossing lower-left blades
+            # Round 27: Bolder (~1.4-1.6x wider) far-left branching reed stalks with 4 alternating side leaves
             tier = "foreground"
             hero_reed_count += 1
             rank_l = hero_left_idx[bi]
@@ -3266,13 +3266,13 @@ def compute_05_03a_botanical_grass_mesh(
             u_hl = [0.036, 0.102, 0.014, 0.168][rank_l % 4]
             bx = cx + (u_hl - 0.5) * 2.9
             by = cy - 1.35 + float(rng.uniform(-0.32, 0.18))
-            blade_h = [1.46, 1.22, 0.88, 0.84][rank_l % 4]
-            blade_w = [0.138, 0.116, 0.102, 0.096][rank_l % 4]
+            blade_h = [1.50, 1.26, 0.92, 0.88][rank_l % 4]
+            blade_w = [0.195, 0.172, 0.156, 0.148][rank_l % 4]
             stiff = float(rng.uniform(0.68, 0.94))
-            flat_full = 0.90
+            flat_full = 0.92
             fg_widths.append(blade_w)
         elif is_hero_right:
-            # Round 25: 2 asymmetric mid-tall crossing far-right reeds
+            # Round 27: Raised sunlit golden-ochre right meadow bank reeds framing Amy's dark hair
             tier = "foreground"
             hero_reed_count += 1
             rank_r = hero_right_idx[bi]
@@ -3280,10 +3280,10 @@ def compute_05_03a_botanical_grass_mesh(
             u_hr = [0.882, 0.966][rank_r % 2]
             bx = cx + (u_hr - 0.5) * 2.9
             by = cy - 1.25 + float(rng.uniform(-0.30, 0.22))
-            blade_h = [0.98, 0.86][rank_r % 2]
-            blade_w = [0.106, 0.094][rank_r % 2]
+            blade_h = [1.14, 1.02][rank_r % 2]
+            blade_w = [0.128, 0.114][rank_r % 2]
             stiff = float(rng.uniform(0.72, 1.00))
-            flat_full = 0.85
+            flat_full = 0.88
             fg_widths.append(blade_w)
         else:
             tier = "foreground"
@@ -3381,12 +3381,13 @@ def compute_05_03a_botanical_grass_mesh(
         faces.append((r_last + 1, r_last + 2, v_tip))
         v_off += n_seg * 3 + 1
 
-        # Round 26: Left-foreground branching reed stalks sprout 3 alternating V-angle (25-55 deg) side leaves!
+        # Round 27: Bolder left-foreground branching reed stalks sprout 4 wider alternating V-angle (26-44 deg) side leaves!
         if is_hero_left:
             for li_s, (s_att, side_s, v_deg, l_frac) in enumerate([
-                (0.36, +1.0, 36.0, 0.34),
-                (0.56, -1.0, 40.0, 0.30),
-                (0.76, +1.0, 32.0, 0.24),
+                (0.32, +1.0, 36.0, 0.36),
+                (0.50, -1.0, 40.0, 0.32),
+                (0.68, +1.0, 32.0, 0.28),
+                (0.84, -1.0, 28.0, 0.22),
             ]):
                 idx_a = min(n_seg - 1, max(1, int(round(s_att * n_seg))))
                 ax_l = float(pts2d[idx_a, 0] - u)
@@ -3395,7 +3396,7 @@ def compute_05_03a_botanical_grass_mesh(
                 ly0 = by + ax_l * syaw
                 lz0 = bz + az_u
                 l_len = blade_h * l_frac
-                l_wid = blade_w * 0.82
+                l_wid = blade_w * 0.96
                 l_ang = math.radians(side_s * v_deg)
                 l_segs = 4
                 for seg_l in range(l_segs):
@@ -3422,7 +3423,10 @@ def compute_05_03a_botanical_grass_mesh(
                 v_off += l_segs * 2 + 1
 
     branching_stalk_count = len(hero_left_list)
-    branching_leaf_count = branching_stalk_count * 3
+    branching_leaf_count = branching_stalk_count * 4
+    right_bank_sunlit_count = len(hero_right_list) + sum(
+        1 for bi in range(total_blades) if ((float(bi) + 0.5) / float(total_blades)) >= 0.65
+    )
 
     return {
         "shot_id": "05-03a",
@@ -3437,15 +3441,18 @@ def compute_05_03a_botanical_grass_mesh(
         "hero_reed_count": int(hero_reed_count),
         "branching_reed_stalk_count": int(branching_stalk_count),
         "branching_side_leaf_count": int(branching_leaf_count),
+        "right_bank_sunlit_count": int(right_bank_sunlit_count),
         "hero_lean_angles_deg": hero_lean_angles_deg,
         "hero_droop_angles_deg": hero_droop_angles_deg,
         "fg_mean_width": float(np.mean(fg_widths)) if fg_widths else 0.0,
         "pigments": {
-            "sunlit_yellow_olive": np.array([0.847, 0.784, 0.431], dtype=np.float32),   # #D8C86E warm golden-straw
-            "sunlit_gold_hi": np.array([0.769, 0.698, 0.322], dtype=np.float32),        # #C4B252 sunlit golden-ochre
-            "sage_midtone": np.array([0.510, 0.549, 0.212], dtype=np.float32),          # #828C36 warm sage-olive
-            "deep_moss_underside": np.array([0.275, 0.345, 0.149], dtype=np.float32),   # #465826 deep olive-moss
-            "pale_sunlit_edge": np.array([0.902, 0.851, 0.525], dtype=np.float32),      # #E6D986 warm pale straw
+            "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
+            "sunlit_gold_hi": np.array([0.816, 0.745, 0.361], dtype=np.float32),        # #D0BE5C sunlit golden-ochre
+            "crest_golden_straw": np.array([0.875, 0.816, 0.455], dtype=np.float32),    # #DFD074 sunlit meadow crest dab
+            "crest_warm_ochre": np.array([0.796, 0.714, 0.329], dtype=np.float32),      # #CBB654 warm ochre bank dab
+            "sage_midtone": np.array([0.518, 0.557, 0.216], dtype=np.float32),          # #848E37 warm sage-olive
+            "deep_moss_underside": np.array([0.227, 0.298, 0.125], dtype=np.float32),   # #3A4C20 deep olive-moss fold
+            "pale_sunlit_edge": np.array([0.914, 0.863, 0.533], dtype=np.float32),      # #E9DC88 warm pale straw rim
             "wildflower_white": np.array([0.948, 0.940, 0.892], dtype=np.float32),
         },
     }

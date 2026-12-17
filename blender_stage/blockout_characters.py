@@ -1219,23 +1219,23 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
     hold_step = max(0, int(frame_idx) - 132) // 2
     t_sec = float(hold_step * 2) / 24.0
 
-    # Longitudinal profile along body axis y_local in [-0.72, +0.72] (skirt hem -> waist -> chest -> neck -> smooth oval head)
-    # Round 26: ~35% shorter, softer natural neck joining gently angled upper chest/shoulder into a fuller serene oval head
+    # Longitudinal profile along body axis y_local in [-0.72, +0.74] (skirt hem -> waist -> 14-deg reclining chest -> tucked neck -> +20% fuller oval head)
+    # Round 27: Natural 14 deg reclining upper-torso rise, tucked neck under chin/jawline, and ~20% larger serene oval head!
     profile_specs = [
         # (y_off, half_w_x, height_z, z_base_off, zone)
         (-0.72, 0.165, 0.110, 0.010, "dress"),   # relaxed skirt hem nestled in grass
         (-0.56, 0.215, 0.150, 0.008, "dress"),   # lower draped skirt fold
         (-0.38, 0.205, 0.168, 0.008, "dress"),   # hip drape crest
-        (-0.22, 0.142, 0.145, 0.010, "dress"),   # soft waist taper (distinctly narrower than hip & chest!)
-        (-0.06, 0.180, 0.194, 0.010, "dress"),   # gentle upward chest/ribcage rise
-        (+0.11, 0.194, 0.178, 0.012, "dress"),   # relaxed shoulder & sleeve contour
-        (+0.22, 0.124, 0.128, 0.018, "dress"),   # open scoop neckline / collarbone
-        (+0.27, 0.062, 0.102, 0.026, "neck"),    # shorter, natural curved sunlit neck
-        (+0.31, 0.064, 0.112, 0.028, "neck"),    # upper neck curving smoothly into rounded jawline
-        (+0.39, 0.094, 0.166, 0.026, "head"),    # fuller smooth upturned oval chin & cheek
-        (+0.50, 0.104, 0.190, 0.022, "head"),    # serene sunlit peach oval cheek & brow (~24 deg upturned)
-        (+0.61, 0.098, 0.174, 0.018, "hair"),    # smooth crown of flowing dark-indigo hair
-        (+0.70, 0.070, 0.118, 0.010, "hair"),    # back of head nestling into grass
+        (-0.22, 0.142, 0.145, 0.012, "dress"),   # soft waist taper (distinctly narrower than hip & chest!)
+        (-0.06, 0.184, 0.204, 0.032, "dress"),   # ~14 deg reclining upper-torso & chest rise
+        (+0.11, 0.202, 0.194, 0.058, "dress"),   # fuller draped shoulder & sleeve resting softly into grass
+        (+0.21, 0.126, 0.142, 0.066, "dress"),   # open scoop neckline / collarbone
+        (+0.25, 0.060, 0.112, 0.068, "neck"),    # short tucked rose-peach shadowed collar/neck transition
+        (+0.29, 0.064, 0.124, 0.070, "neck"),    # tucked upper neck nestled naturally beneath chin/jawline
+        (+0.39, 0.114, 0.200, 0.062, "head"),    # ~20% larger serene upturned oval chin & cheek
+        (+0.51, 0.124, 0.228, 0.052, "head"),    # fuller sunlit cream-peach oval cheek & brow (~24 deg upturned)
+        (+0.63, 0.116, 0.204, 0.036, "hair"),    # fuller crown of flowing dark-indigo hair
+        (+0.73, 0.084, 0.138, 0.014, "hair"),    # fuller back/underside hair nestling into tall right grass
     ]
 
     n_ring = 12
@@ -1262,19 +1262,19 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             kn = (k + 1) % n_ring
             faces.append((r0 + k, r0 + kn, r1 + kn, r1 + k))
 
-    # Flowing dark-indigo hair locks spilling organically into the meadow behind her head (on-2s breeze!)
-    hair_lock_count = 6
+    # Fuller flowing dark-indigo hair locks wrapping BOTH upper crown & lower underside into tall grass (on-2s breeze!)
+    hair_lock_count = 8
     v_off = len(verts)
     for li in range(hair_lock_count):
-        lat = -0.10 + 0.04 * float(li)
-        lock_len = 0.24 + 0.04 * ((li * 3) % 4)
+        lat = -0.12 + 0.034 * float(li)
+        lock_len = 0.26 + 0.045 * ((li * 3) % 4)
         breeze = 0.022 * math.sin(t_sec * 4.6 + 0.85 * li)
         for seg in range(5):
             u_s = float(seg) / 4.0
-            ly = cy + 0.66 + u_s * lock_len
+            ly = cy + 0.68 + u_s * lock_len
             lx = cx + lat * (1.0 + 0.45 * u_s) + breeze * (u_s ** 1.6)
-            lw = 0.026 * (1.0 - 0.78 * u_s)
-            lz = float(tm.terrain_height(lx, ly)) + 0.055 * (1.0 - 0.72 * u_s)
+            lw = 0.028 * (1.0 - 0.78 * u_s)
+            lz = float(tm.terrain_height(lx, ly)) + 0.062 * (1.0 - 0.72 * u_s)
             verts.append((lx - lw, ly, lz))
             verts.append((lx + lw, ly, lz))
         for seg in range(4):
@@ -1289,10 +1289,11 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "faces": faces,
         "terrain_z": gz,
         "waist_half_width": 0.142,
-        "shoulder_half_width": 0.192,
+        "shoulder_half_width": 0.202,
         "hip_half_width": 0.215,
-        "neck_half_width": 0.058,
-        "head_half_width": 0.098,
+        "neck_half_width": 0.060,
+        "head_half_width": 0.124,
+        "recline_slope_deg": 14.0,
         "head_upturned_tilt_deg": 24.0,
         "hair_lock_count": hair_lock_count,
         "pigments": {
@@ -1308,7 +1309,7 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
 
 
 def build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx: int = 132):
-    """Round 24: Build dedicated 3D reclining anime silhouette for Amy in Shot `05-03a` with strict 4-tuple RGBA."""
+    """Round 24+27: Build dedicated 3D reclining anime silhouette for Amy in Shot `05-03a` with strict 4-tuple RGBA."""
     spec = compute_05_03a_amy_reclining_mesh(center=center, frame_idx=frame_idx)
     mesh = bpy.data.meshes.new("Amy_05_03a_RecliningAnime_Mesh")
     mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
@@ -1339,6 +1340,7 @@ def build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx: int = 13
         "hip_half_width": spec["hip_half_width"],
         "neck_half_width": spec["neck_half_width"],
         "head_half_width": spec["head_half_width"],
+        "recline_slope_deg": spec["recline_slope_deg"],
         "head_upturned_tilt_deg": spec["head_upturned_tilt_deg"],
         "hair_lock_count": spec["hair_lock_count"],
         "pigments": spec["pigments"],
@@ -1346,13 +1348,13 @@ def build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx: int = 13
 
 
 def compute_05_04a_lying_boy_pose():
-    """Round 25: Relaxed supine splayed-arm pose & painterly palette spec for Shot `05-04a` lying boy (4-tuple RGBA)."""
+    """Round 25+27: Relaxed supine splayed-arm pose & painterly palette spec for Shot `05-04a` lying boy (4-tuple RGBA)."""
     return {
         "shot_id": "05-04a",
-        "left_arm_splay_deg": 68.0,
-        "right_arm_splay_deg": -68.0,
-        "left_forearm_relax_deg": 8.0,
-        "right_forearm_relax_deg": -8.0,
+        "left_arm_splay_deg": 64.0,
+        "right_arm_splay_deg": -64.0,
+        "left_forearm_relax_deg": 12.0,
+        "right_forearm_relax_deg": -12.0,
         "head_tilt_deg": -12.0,
         "pigments_rgba": {
             "tee_cream_lit": _srgb_to_lin((0.956, 0.942, 0.902)),        # #FAF6EC (clamped <0.96)

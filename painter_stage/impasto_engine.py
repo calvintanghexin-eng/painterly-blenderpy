@@ -1029,6 +1029,37 @@ def integrate_overhead_figure_and_meadow(
     out_box = out[y0_f:y1_f, x0_f:x1_f]
     out_box[sub_fig_box] = fig_canvas[sub_fig_box]
 
+    # 2d) Round 27: Slightly more relaxed supine outer forearm/hand silhouette (05-04a)!
+    #     Softens the rigid straight-down forearm/hand contour subtly outward (2-4.5px scaled by fig_s)
+    #     with a natural grass-tucked relaxation while keeping emboss_suppress_out 100% halo-free!
+    if bw_f >= 14 and bh_f >= 32:
+        arm_shift_px = max(1, int(round(3.0 * s * max(fig_s, 0.65))))
+        arm_zone_sub = np.zeros_like(sub_fig, dtype=np.float32)
+        yy_sub_n = (np.arange(sy0, sy1, dtype=np.float32)[:, None] - float(y0_f)) / max(float(bh_f), 1.0)
+        xx_sub_n = (np.arange(sx0, sx1, dtype=np.float32)[None, :] - float(x0_f)) / max(float(bw_f), 1.0)
+        # Tapered relaxation profile peaking around lower forearms/hands (v in 0.36..0.56)
+        v_arm_w = np.exp(-(((yy_sub_n - 0.47) / 0.095) ** 2)).astype(np.float32)
+        left_outer_src = sub_fig * (xx_sub_n < 0.34).astype(np.float32) * v_arm_w
+        right_outer_src = sub_fig * (xx_sub_n > 0.66).astype(np.float32) * v_arm_w
+        if arm_shift_px < sub_fig.shape[1] - 2:
+            arm_zone_sub[:, :-arm_shift_px] = np.maximum(arm_zone_sub[:, :-arm_shift_px], left_outer_src[:, arm_shift_px:])
+            arm_zone_sub[:, arm_shift_px:] = np.maximum(arm_zone_sub[:, arm_shift_px:], right_outer_src[:, :-arm_shift_px])
+        relax_soft = np.clip(_gauss_f32(arm_zone_sub, sigma=max(0.85, 1.3 * s)) * 1.45, 0.0, 1.0)
+        relax_ext = np.clip(relax_soft * (1.0 - sub_fig), 0.0, 1.0)
+        if np.any(relax_ext > 0.04):
+            # Warm sunlit peach forearm/hand outer contour with soft rose-ochre underside grounding
+            sk_relax = (sk_lit * 0.62 + sk_shd * 0.38).astype(np.float32)[None, None, :]
+            a_rel = (relax_ext * (0.76 * strength))[..., None]
+            out[sy0:sy1, sx0:sx1] = out[sy0:sy1, sx0:sx1] * (1.0 - a_rel) + sk_relax * a_rel
+            # Keep emboss_suppress_out & heightfield dampening 100% halo-free over the relaxed outer forearm/hand!
+            rel_collar = np.clip(_gauss_f32(relax_ext, sigma=max(2.6, 4.0 * s)) * 2.1, 0.0, 1.0)
+            h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.92 * strength * rel_collar)
+            if emboss_suppress_out is not None:
+                emboss_suppress_out[sy0:sy1, sx0:sx1] = np.maximum(
+                    emboss_suppress_out[sy0:sy1, sx0:sx1],
+                    np.clip(rel_collar * strength, 0.0, 1.0),
+                )
+
     # 3) Subtle dry-brush contour softening along the figure silhouette (crisp edge, zero blurry halo ring!)
     fig_f = fig_mask[sy0:sy1, sx0:sx1].astype(np.float32)
     soft_m = _gauss_f32(fig_f, sigma=max(0.65, 0.90 * s))
@@ -2776,11 +2807,33 @@ def sculpt_05_03a_sunlit_face_planes(
                     face_excl_mask=face_guard,
                     plane_bias=0.18 if tone_g > 0.56 else -0.16,
                 )
-            # Branching left-foreground botanical reed stalks with alternating V-angle side leaves
+            # Branching left-foreground botanical reed stalks with alternating V-angle side leaves (~1.6x bolder Round 27!)
             for stalk_spec in _s03a_m._build_branching_reed_stalks(W, H)[:3]:
                 _s03a_m._draw_branching_reed_stalk(
                     out, stalk_spec, W, H, t_wind=t_w3a,
                     gust_settle=0.0, face_excl_mask=face_guard, alpha_scale=0.88 * float(strength),
+                )
+            # Round 27: Luminous sunlit golden-ochre tall right meadow bank grass crests behind Amy's dark hair
+            rng_rb4 = np.random.default_rng(2705034)
+            for rbi4 in range(14):
+                u_rb4 = 0.68 + (float(rbi4) + float(rng_rb4.uniform(0.10, 0.90))) * (0.32 / 14.0)
+                len_rb4 = float(rng_rb4.uniform(90.0, 190.0)) * s
+                wid_rb4 = float(rng_rb4.uniform(11.0, 18.5)) * s
+                pose_rb4 = _tm_3a.eval_05_03a_cantilever_blade_pose(
+                    x_root=u_rb4 * float(W), y_root=float(H) + float(rng_rb4.uniform(2.0, 18.0)) * s,
+                    depth=float(rng_rb4.uniform(0.74, 0.96)), length=len_rb4,
+                    base_angle_rad=-0.5 * math.pi + math.radians(float(rng_rb4.uniform(-20.0, 16.0))),
+                    rest_droop_rad=math.radians(float(rng_rb4.uniform(-34.0, 32.0))),
+                    t_sec=t_w3a, n_segments=7, stiffness=float(rng_rb4.uniform(0.86, 1.14)),
+                    gust_settle=0.0, width_base=wid_rb4, blade_seed=float(rbi4) * 2.13,
+                    x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.85,
+                )
+                _s03a_m._draw_cantilever_ribbon_blade(
+                    out, pose_rb4,
+                    c_root=_s03a_m._C_MOSS_MID, c_under=_s03a_m._C_SAGE_LO,
+                    c_mid=_s03a_m._C_CREST_OCHRE, c_sun=_s03a_m._C_CREST_STRAW, c_edge=_s03a_m._C_SUN_EDGE,
+                    alpha=0.82 * float(strength), blade_seed=float(rbi4) * 2.13,
+                    sun_boost=0.80, edge_strength=0.34, face_excl_mask=face_guard, plane_bias=0.20,
                 )
 
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out

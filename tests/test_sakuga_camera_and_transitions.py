@@ -4459,6 +4459,161 @@ def test_round26_refined_amy_neck_proportion_and_fuller_cumulus_clouds():
     assert ur_cloud_frac >= 0.25, f"Expected fuller upper-right cumulus cloud (>=25%), got {ur_cloud_frac:.3f}"
 
 
+# ===========================================================================
+# Round 27 Tests: Bolder Flat-Brush Branching Reed Leaves, Golden-Ochre Right
+# Bank, Natural 14-deg Reclining Amy Posture / Tucked Neck / +20% Enlarged
+# Oval Head (2D + 3D) & 05-04a Relaxed Outer Forearm Silhouette
+# ===========================================================================
+
+
+def test_round27_bolder_branching_reed_leaves_and_golden_ochre_right_bank():
+    """Verify Round 27 ~1.6x wider left-foreground branching reed stalks & alternating V-angle side leaves,
+    warm golden-straw vs. deep olive-moss contrast, and 3D mirror right-bank sunlit grass parity.
+    """
+    import scene_05_03a_meadow as s03a
+
+    W, H = 960, 540
+    s_scale = float(H) / 720.0
+    stalks = s03a._build_branching_reed_stalks(W, H)
+    assert len(stalks) == 5
+    # Bolder ~1.6x widened stems & alternating side leaves (12-18px at 540p working res)
+    stalk_wids = [float(st[3]) for st in stalks]
+    leaf_wids = [float(lf[4]) for st in stalks for lf in st[10]]
+    assert min(stalk_wids) >= 17.0 * s_scale, f"Expected bolder stalk widths >= 17*s, got {min(stalk_wids):.2f}"
+    assert min(leaf_wids) >= 15.5 * s_scale, f"Expected bolder side-leaf widths >= 15.5*s, got {min(leaf_wids):.2f}"
+    assert max(leaf_wids) <= 25.0 * s_scale
+
+    # Stronger warm golden-straw sunlit upper faces vs. rich deep olive-moss underside folds
+    assert float(s03a._C_SUN_HI[0]) > float(s03a._C_SUN_HI[1]) > float(s03a._C_SUN_HI[2])
+    assert float(s03a._C_CREST_STRAW[0]) > float(s03a._C_CREST_STRAW[1]) > float(s03a._C_CREST_STRAW[2])
+    assert float(s03a._C_CREST_OCHRE[0]) > float(s03a._C_CREST_OCHRE[1]) > float(s03a._C_CREST_OCHRE[2])
+    # Deep olive-moss underside stays genuinely darker than warm golden-straw sunlit face
+    luma_sun = float(0.2126 * s03a._C_SUN_HI[0] + 0.7152 * s03a._C_SUN_HI[1] + 0.0722 * s03a._C_SUN_HI[2])
+    luma_moss = float(0.2126 * s03a._C_MOSS_MID[0] + 0.7152 * s03a._C_MOSS_MID[1] + 0.0722 * s03a._C_MOSS_MID[2])
+    assert luma_sun - luma_moss >= 0.45, f"Expected strong sunlit-vs-moss contrast >=0.45, got {luma_sun - luma_moss:.3f}"
+
+    # 3D mirror: 4 alternating side leaves per stalk & raised right meadow bank
+    spec3d = tm.compute_05_03a_botanical_grass_mesh(center=(0.0, 0.0), n_blades=42, frame_idx=138, seed=23030)
+    assert spec3d["branching_side_leaf_count"] >= 16
+    assert spec3d["right_bank_sunlit_count"] >= 10
+    assert spec3d["fg_mean_width"] >= 0.095
+
+
+def test_round27_05_03a_reclining_posture_tucked_neck_and_enlarged_oval_head():
+    """Verify Round 27 natural ~14 deg reclining upper-torso rise, tucked short neck, +20% enlarged
+    smooth oval head, and fuller dark-indigo hair wrap (both 2D masks & 3D mesh mirror).
+    """
+    import types
+    import scene_05_03a_meadow as s03a
+
+    W, H = 640, 360
+    am = s03a.build_amy_reclining_anime_masks(W, H)
+
+    # 1) Upper chest/shoulder (u=0.52) rises naturally higher (smaller y) than waist (u=0.39)
+    y_waist_top = float(np.where(am["dress_mask"][:, int(0.39 * W)])[0].min())
+    y_chest_top = float(np.where(am["dress_mask"][:, int(0.52 * W)])[0].min())
+    assert y_waist_top - y_chest_top >= 0.035 * H, (
+        f"Expected ~14 deg reclining upward chest rise >= 3.5% H, got {(y_waist_top - y_chest_top) / H:.4f}"
+    )
+
+    # 2) Enlarged smooth oval head (~20% larger than Round 26) & fuller hair wrapping lower-right underside
+    head_all = am["head_skin_mask"] | am["hair_mask"]
+    ys_h = np.where(head_all[:, int(0.66 * W)])[0]
+    head_h_frac = float(ys_h.max() - ys_h.min()) / float(H)
+    assert head_h_frac >= 0.195, f"Expected enlarged oval head height >= 19.5% H, got {head_h_frac:.4f}"
+    under_hair_px = int(am["hair_mask"][int(0.84 * H):, int(0.72 * W):int(0.86 * W)].sum())
+    assert under_hair_px >= 120, f"Expected fuller lower-right underside hair wrap, got {under_hair_px} px"
+
+    # 3) Tucked short neck proportion
+    _, neck_xs = np.where(am["neck_mask"])
+    neck_u_span = float(neck_xs.max() - neck_xs.min()) / float(W)
+    assert 0.030 <= neck_u_span <= 0.056, f"Expected tucked neck span in [0.030, 0.056], got {neck_u_span:.4f}"
+
+    # 4) 3D mirror verification (14 deg reclining slope, enlarged head, 8 hair locks)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc_r27
+
+        spec_amy = bc_r27.compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx=138)
+        assert abs(spec_amy["recline_slope_deg"] - 14.0) < 1e-3
+        assert spec_amy["head_half_width"] >= 0.118
+        assert spec_amy["hair_lock_count"] >= 8
+        assert spec_amy["neck_half_width"] < spec_amy["head_half_width"]
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round27_05_04a_relaxed_outer_forearm_silhouette_halo_free():
+    """Verify Round 27 `05-04a` outer forearm/hand relaxation subtly softens the outer arm contour
+    while keeping `emboss_suppress_out` 100% halo-free, dark-olive hollow cohesive, and 0 forbidden colors.
+    """
+    import types
+    import impasto_engine as ie
+
+    H, W = 270, 480
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.62, 0.70, 0.30
+    ref[70:205, 150:210] = np.array([0.28, 0.36, 0.16], dtype=np.float32)  # shadow hollow
+    ref[70:84, 260:280] = np.array([0.16, 0.15, 0.22], dtype=np.float32)
+    ref[84:96, 262:278] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[96:142, 252:288] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[102:144, 245:252] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[102:144, 288:295] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[142:205, 255:285] = np.array([0.24, 0.33, 0.48], dtype=np.float32)
+
+    canvas = ref.copy()
+    height_buf = np.ones((H, W), dtype=np.float32) * 0.5
+    tooth_buf = np.zeros((H, W), dtype=np.float32)
+    emboss_suppress = np.zeros((H, W), dtype=np.float32)
+    brushes = ie._get_impasto_brushes()
+
+    out, h_out = ie.integrate_overhead_figure_and_meadow(
+        canvas, height_buf, ref, tooth_buf, brushes,
+        strength=1.0, seed=20250501, frame_idx=180,
+        emboss_suppress_out=emboss_suppress,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+    # Outer forearm relaxation band just outside right arm (x=295..298, y=126..142) stays halo-free!
+    assert float(emboss_suppress[126:142, 295:298].mean()) >= 0.75
+    assert float(h_out[126:142, 295:298].mean()) <= 0.14
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc_r27_b
+
+        pose_boy = bc_r27_b.compute_05_04a_lying_boy_pose()
+        assert abs(pose_boy["left_forearm_relax_deg"]) >= 10.0
+        assert abs(pose_boy["right_forearm_relax_deg"]) >= 10.0
+        for col_rgba in pose_boy["pigments_rgba"].values():
+            assert len(col_rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
 
 
 
