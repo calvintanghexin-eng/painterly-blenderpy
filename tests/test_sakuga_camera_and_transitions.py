@@ -2653,6 +2653,134 @@ def test_round14_05_04b_curved_organic_framing_grass_and_hero_guard():
     assert float(ov_292[hand_core].max()) < 0.05, "override_mask_out must stay strictly 0 inside hand hero mask"
 
 
+def test_round15_05_03a_real_footage_cumulus_and_clean_sunlit_face():
+    """Verify Round 15 05-03a real-footage post-compositor parity:
+      1. Upper-sky cumulus clouds are resculpted with clean superellipse rounded-blocky warm-cream
+         gouache puffs + cool periwinkle undersides (bit-exact on-2s locked, 0 forbidden colors).
+      2. Amy's lower-right backlit face/cheek is 100% cleared of pale yellow-green grass-overlay wash
+         and retains clean warm sunlit peach skin planes (R > G + 0.04, zero green grass pixels).
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    # Upper daylight cerulean sky + lower sunlit olive meadow
+    sky = yy < 0.42 * H
+    ref[sky] = np.array([0.45, 0.65, 0.87], dtype=np.float32)
+    ref[~sky] = np.array([0.48, 0.58, 0.24], dtype=np.float32)
+    # Two real-footage cumulus clouds with jagged horizontal strips
+    cld_l = (yy > 0.04 * H) & (yy < 0.18 * H) & (xx < 0.24 * W)
+    cld_r = (yy > 0.04 * H) & (yy < 0.22 * H) & (xx > 0.64 * W) & (xx < 0.96 * W)
+    ref[cld_l | cld_r] = np.array([0.90, 0.90, 0.88], dtype=np.float32)
+    # Amy's warm sunlit peach face/cheek in lower-right + dark navy hair beside it
+    face = (((xx - 0.68 * W) / (0.095 * W)) ** 2 + ((yy - 0.82 * H) / (0.105 * H)) ** 2) < 1.0
+    hair = ((((xx - 0.77 * W) / (0.045 * W)) ** 2 + ((yy - 0.84 * H) / (0.10 * H)) ** 2) < 1.0) & (~face)
+    ref[face] = np.array([0.88, 0.80, 0.75], dtype=np.float32)
+    ref[hair] = np.array([0.16, 0.19, 0.30], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    # Simulate pre-existing pale yellow-green grass-overlay wash bleeding across canvas over face
+    dirty_canvas = ref.copy()
+    dirty_canvas[face] = np.array([0.78, 0.83, 0.56], dtype=np.float32)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ov_140 = np.zeros((H, W), dtype=np.float32)
+    out_140, h_140 = imp_eng.sculpt_daylight_horizon_cumulus(
+        dirty_canvas, h_buf, ref, tooth, brushes, strength=0.90, frame_idx=140, override_mask_out=ov_140,
+    )
+    out_140, _ = imp_eng.sculpt_05_03a_sunlit_face_planes(
+        out_140, h_140, ref, tooth, strength=0.90, override_mask_out=ov_140,
+    )
+    out_141, h_141 = imp_eng.sculpt_daylight_horizon_cumulus(
+        dirty_canvas, h_buf, ref, tooth, brushes, strength=0.90, frame_idx=141,
+    )
+    out_141, _ = imp_eng.sculpt_05_03a_sunlit_face_planes(
+        out_141, h_141, ref, tooth, strength=0.90,
+    )
+
+    assert np.array_equal(out_140, out_141), "05-03a horizon cumulus & face planes must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_140))["ok"]
+
+    # Face/cheek must be 100% cleared of green grass-overlay wash (R clearly > G across face core)
+    face_core = (((xx - 0.68 * W) / (0.065 * W)) ** 2 + ((yy - 0.82 * H) / (0.070 * H)) ** 2) < 1.0
+    green_wash_px = int((out_140[face_core, 1] >= out_140[face_core, 0]).sum())
+    assert green_wash_px == 0, f"Expected 0 green grass-wash pixels on Amy's face/cheek, got {green_wash_px}"
+    assert float((out_140[face_core, 0] - out_140[face_core, 1]).mean()) > 0.055, "Face must retain warm sunlit peach planes"
+    assert float(ov_140[face_core].mean()) > 0.85, "Face mask must be promoted in override_mask_out"
+
+    # Upper-sky rounded-blocky warm-cream cloud puffs present AND center sky gap stays clean cerulean blue
+    cld_roi = out_140[int(0.03 * H):int(0.24 * H), int(0.60 * W):int(0.98 * W)]
+    warm_cream_px = int(((cld_roi[..., 0] > 0.84) & (cld_roi[..., 1] > 0.82) & (cld_roi[..., 0] > cld_roi[..., 2] + 0.04)).sum())
+    assert warm_cream_px >= 120, f"Expected warm-cream rounded-blocky cumulus puffs on 05-03a, got {warm_cream_px}"
+    sky_gap = out_140[int(0.06 * H):int(0.20 * H), int(0.34 * W):int(0.56 * W)]
+    assert float((sky_gap[..., 2] - sky_gap[..., 0]).mean()) > 0.22, (
+        "Center sky gap between left & right 05-03a clouds must stay clean cerulean sky (not merged!)"
+    )
+
+
+def test_round15_05_04b_clean_lower_sky_inpaint_and_upper_right_corner_cloud():
+    """Verify Round 15 05-04b lower-center sky inpaint & upper-right corner cloud resculpting:
+      1. Lower-center open sky directly below the diagonal cloud plume (between left/right grass banks)
+         is cleanly inpainted to open cerulean sky (B > G + 0.08, zero blue-green ghost haze), while
+         keeping the backlit hand, white cuff, and diagonal cloud plume 100% unobstructed.
+      2. Upper-right corner cloud is resculpted into a clean rounded-blocky warm-cream gouache puff.
+      3. Strictly on-2s locked (f=292 == f=293) and 0 forbidden colors.
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.44, 0.63, 0.87
+    # Diagonal cloud plume
+    plume_x = 0.28 * W + 0.14 * W * (yy / H)
+    plume = (np.abs(xx - plume_x) < 0.045 * W) & (yy > 0.06 * H) & (yy < 0.72 * H)
+    ref[plume] = np.array([0.89, 0.88, 0.85], dtype=np.float32)
+    # Upper-right corner cloud with jagged edge
+    ur_cld = (xx > 0.78 * W) & (xx < 0.94 * W) & (yy < 0.36 * H)
+    ref[ur_cld] = np.array([0.90, 0.90, 0.89], dtype=np.float32)
+    # Framing grass flanks + legacy greenish grass tips in bottom-center below plume
+    grass = (yy > 0.56 * H) & ((xx < 0.34 * W) | (xx > 0.72 * W))
+    legacy_bot = (yy > 0.74 * H) & (yy < 0.86 * H) & (xx > 0.40 * W) & (xx < 0.56 * W)
+    ref[grass | legacy_bot] = np.array([0.36, 0.48, 0.20], dtype=np.float32)
+    # Raised backlit hand + white cuff
+    hand = (yy > 0.28 * H) & (yy < 0.76 * H) & (xx > 0.54 * W) & (xx < 0.68 * W)
+    cuff = (yy >= 0.76 * H) & (xx > 0.58 * W) & (xx < 0.68 * W)
+    ref[hand] = np.array([0.82, 0.67, 0.56], dtype=np.float32)
+    ref[cuff] = np.array([0.90, 0.91, 0.93], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ov_292 = np.zeros((H, W), dtype=np.float32)
+    out_292, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=292, override_mask_out=ov_292,
+    )
+    out_293, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=293,
+    )
+
+    assert np.array_equal(out_292, out_293), "05-04b Round 15 polish must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_292))["ok"]
+
+    # Bottom-center sky below plume (between y=0.75..0.85, x=0.41..0.53) must be clean open cerulean sky
+    bot_sky = out_292[int(0.75 * H):int(0.85 * H), int(0.41 * W):int(0.53 * W)]
+    assert float((bot_sky[..., 2] - bot_sky[..., 1]).mean()) > 0.08, (
+        f"Expected clean cerulean sky below 05-04b cloud plume (zero green ghost), got B-G={float((bot_sky[..., 2] - bot_sky[..., 1]).mean()):.4f}"
+    )
+
+    # Upper-right corner cloud must have crisp warm-cream rounded-blocky gouache pixels & override promotion
+    ur_roi = out_292[:int(0.36 * H), int(0.74 * W):int(0.96 * W)]
+    ur_warm_px = int(((ur_roi[..., 0] > 0.84) & (ur_roi[..., 1] > 0.82) & (ur_roi[..., 0] > ur_roi[..., 2] + 0.04)).sum())
+    assert ur_warm_px >= 120, f"Expected warm-cream rounded-blocky upper-right corner cloud on 05-04b, got {ur_warm_px}"
+    assert float(ov_292[:int(0.34 * H), int(0.78 * W):int(0.94 * W)].mean()) > 0.70, (
+        "Upper-right corner cloud must be promoted in override_mask_out"
+    )
+
+
+
 
 
 

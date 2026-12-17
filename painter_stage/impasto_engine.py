@@ -1929,6 +1929,7 @@ def sculpt_daylight_horizon_cumulus(
     strength: float = 0.90,
     seed: int = 20250501,
     frame_idx: int = 0,
+    override_mask_out: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Round 13: Reusable volumetric daylight horizon/upper-sky cumulus impasto sculpting for `05-01` & `05-03a`.
 
@@ -2123,6 +2124,250 @@ def sculpt_daylight_horizon_cumulus(
                 1.26 * strength * (0.45 + 0.55 * gate_r),
                 b_a, b_h, b_v, edge_tol=0.11, tooth_strength=0.34,
             )
+
+    # 4) Round 15: Clean superellipse (p=2.7) rounded-blocky gouache puff edge refinement on cohesive
+    #    upper-sky cumulus cloud components (eliminates jagged horizontal real-footage cloud edges on 05-03a
+    #    so Seq 4 matches Seq 1/2/5/8's sculptural gouache cumulus language, strictly above horizon_y!).
+    #    Gate on hor_band_fade > 0.40 & lit_density > 0.42 and require cohesive per-column thickness so
+    #    pale horizon haze NEVER bridges separate left/right cumulus clouds!
+    cloud_lit_upper = cloud_lit & (hor_band_fade > 0.40) & (lit_density > 0.42)
+    col_cld_cnt = cloud_lit_upper.sum(axis=0)
+    col_has_cld = col_cld_cnt >= max(4, int(round(6.0 * s)))
+    cld_spans = []
+    in_sp = False
+    sp_start = 0
+    gap_cnt = 0
+    gap_tol = max(6, int(round(10.0 * s)))
+    for xi in range(W):
+        if col_has_cld[xi]:
+            if not in_sp:
+                sp_start = xi
+                in_sp = True
+            gap_cnt = 0
+        elif in_sp:
+            gap_cnt += 1
+            if gap_cnt >= gap_tol:
+                cld_spans.append((sp_start, xi - gap_cnt))
+                in_sp = False
+                gap_cnt = 0
+    if in_sp:
+        cld_spans.append((sp_start, W - 1 - gap_cnt))
+
+    if cld_spans:
+        # Clean local cerulean sky fill for inpainting jagged horizontal baseline cloud edges
+        cld_any_dil = _gauss_f32((cloud_lit_upper | cloud_shd).astype(np.float32), sigma=max(2.4, 4.0 * s))
+        sky_clean_hc = (
+            above_horizon.astype(np.float32)
+            * np.clip(1.0 - np.clip(cld_any_dil * 3.8, 0.0, 1.0), 0.0, 1.0)
+            * ((b_ch > r_ch + 0.065) & (b_ch > g_ch * 0.94)).astype(np.float32)
+        )
+        sig_hc = max(14.0, 24.0 * s)
+        den_hc = _gauss_f32(sky_clean_hc, sigma=sig_hc)
+        num_hc = _gauss_f32(out * sky_clean_hc[..., None], sigma=sig_hc)
+        sky_fill_hc = num_hc / np.maximum(den_hc[..., None], 1e-4)
+        open_hc = sky_clean_hc > 0.5
+        if np.any(open_hc):
+            sky_med_hc = np.median(out[open_hc], axis=0).astype(np.float32)
+        else:
+            sky_med_hc = np.array([0.46, 0.65, 0.87], dtype=np.float32)
+        w_hc = np.clip(den_hc / 0.14, 0.0, 1.0)[..., None]
+        sky_fill_hc = sky_fill_hc * w_hc + sky_med_hc[None, None, :] * (1.0 - w_hc)
+        sky_fill_hc = np.clip(sky_fill_hc * (1.0 + 0.014 * tooth_buf[..., None]), 0.038, 0.955).astype(np.float32)
+
+        for sp_idx, (sx0, sx1) in enumerate(cld_spans):
+            if (sx1 - sx0) < max(16, int(round(28.0 * s))):
+                continue
+            comp_m = np.zeros((H, W), dtype=bool)
+            comp_m[:, sx0:sx1 + 1] = cloud_lit_upper[:, sx0:sx1 + 1]
+            if int(comp_m.sum()) < max(90, int(0.0022 * H * W)):
+                continue
+            cy_c, cx_c = np.where(comp_m)
+            x0_c, x1_c = float(np.percentile(cx_c, 2)), float(np.percentile(cx_c, 98))
+            y0_c, y1_c = float(np.percentile(cy_c, 2)), float(np.percentile(cy_c, 98))
+            touches_left = (sx0 <= max(2, int(round(4.0 * s))))
+            touches_right = (sx1 >= W - max(3, int(round(5.0 * s))))
+            cx_c0 = 0.5 * (x0_c + x1_c)
+            cy_c0 = 0.5 * (y0_c + y1_c) + 0.08 * (y1_c - y0_c)
+            rx_c = max(24.0 * s, 0.52 * (x1_c - x0_c))
+            ry_c = max(11.0 * s, 0.62 * (y1_c - y0_c))
+            if touches_left:
+                cx_c0 -= 0.14 * rx_c
+                rx_c *= 1.18
+            if touches_right:
+                cx_c0 += 0.14 * rx_c
+                rx_c *= 1.18
+
+            # Inpaint jagged baseline edge halo cleanly back into local cerulean sky
+            comp_dil = _gauss_f32(comp_m.astype(np.float32), sigma=max(2.2, 3.6 * s))
+            comp_inp = np.clip((comp_dil - 0.025) / 0.14, 0.0, 1.0) * above_horizon.astype(np.float32)
+            out = out * (1.0 - (comp_inp * strength)[..., None]) + sky_fill_hc * (comp_inp * strength)[..., None]
+            h_out = h_out * (1.0 - comp_inp * 0.65 * strength)
+
+            bx0 = max(0, int(math.floor(cx_c0 - rx_c * 1.22)) - 4)
+            bx1 = min(W, int(math.ceil(cx_c0 + rx_c * 1.22)) + 4)
+            by0 = max(0, int(math.floor(cy_c0 - ry_c * 1.50)) - 4)
+            by1 = min(H, int(math.ceil(cy_c0 + ry_c * 0.90)) + 4)
+            if bx1 <= bx0 + 2 or by1 <= by0 + 2:
+                continue
+            yy_c, xx_c = np.mgrid[by0:by1, bx0:bx1].astype(np.float32)
+            lu_c = (xx_c - float(cx_c0)) / float(rx_c)
+            lv_c = (yy_c - float(cy_c0)) / float(ry_c)
+            phase_c = float(sp_idx) * 1.37
+            tooth_c = (
+                0.50 * np.sin(lu_c * 52.0 + lv_c * 28.0 + 1.4 + phase_c)
+                + 0.32 * np.cos(lu_c * 102.0 - lv_c * 58.0 + 0.7)
+                + 0.18 * np.sin(lu_c * 172.0 + lv_c * 92.0 - 0.5)
+            ).astype(np.float32)
+            wob_c = (
+                0.60 * np.sin(lu_c * 9.0 + lv_c * 5.8 + 1.9 + phase_c)
+                + 0.40 * np.cos(lu_c * 15.0 - lv_c * 8.8 - 1.0)
+            ).astype(np.float32)
+            hc_puffs = [
+                (+0.18, -0.42, 0.38, 0.54, True),
+                (-0.20, -0.24, 0.40, 0.44, True),
+                (-0.56, -0.05, 0.36, 0.34, False),
+                (+0.56, -0.08, 0.36, 0.36, False),
+                ( 0.00,  0.04, 0.74, 0.32, False),
+            ]
+            sdf_c = np.full(lu_c.shape, 1e3, dtype=np.float32)
+            crn_c = np.zeros(lu_c.shape, dtype=np.float32)
+            for (pu_t, pv_t, ru_t, rv_t, is_h) in hc_puffs:
+                ux_t = (lu_c - pu_t) / ru_t
+                uy_t = (lv_c - pv_t) / rv_t
+                d_t = (np.abs(ux_t) ** 2.7 + np.abs(uy_t) ** 2.7) ** (1.0 / 2.7) - 1.0
+                d_t = d_t + (wob_c * 0.024 + tooth_c * 0.009)
+                sdf_c = np.minimum(sdf_c, d_t)
+                in_d = np.clip((0.05 - d_t) / 0.16, 0.0, 1.0)
+                if is_h:
+                    sun_f = np.clip(0.58 - 0.44 * ux_t - 0.62 * uy_t, 0.0, 1.0)
+                    crn_c = np.maximum(crn_c, in_d * (sun_f ** 1.25))
+
+            lv_base_c = 0.24 + wob_c * 0.020
+            d_bot_c = (lv_c - (lv_base_c + 0.06)) / 0.26
+            sdf_c = np.maximum(sdf_c, d_bot_c)
+            edge_w_c = max(0.032, 2.2 / max(float(ry_c), 14.0))
+            a_c = np.clip((0.0 - sdf_c) / edge_w_c + 0.5, 0.0, 1.0)
+            a_c = (a_c * a_c * (3.0 - 2.0 * a_c)).astype(np.float32)
+            a_c = a_c * above_horizon[by0:by1, bx0:bx1].astype(np.float32)
+
+            dist_b_c = (lv_base_c + 0.06) - lv_c
+            sh_t_c = np.clip(1.0 - dist_b_c / 0.36, 0.0, 1.0)
+            sh_st_c = np.clip((sh_t_c - 0.34) / 0.28, 0.0, 1.0)
+            sh_st_c = sh_st_c * sh_st_c * (3.0 - 2.0 * sh_st_c)
+            cw_c = np.clip((crn_c - 0.32) / 0.34, 0.0, 1.0)[..., None]
+            c_hc_b = c_crown[None, None, :] * (1.0 - cw_c) + c_rim[None, None, :] * cw_c
+            c_hc_f = c_hc_b * (1.0 - sh_st_c[..., None]) + c_half[None, None, :] * sh_st_c[..., None]
+            # Crisp subtle slate-periwinkle under-edge anchor
+            under_deep = np.clip((sh_t_c - 0.66) / 0.30, 0.0, 1.0)[..., None]
+            c_hc_f = c_hc_f * (1.0 - 0.42 * under_deep) + c_peri[None, None, :] * (0.42 * under_deep)
+            c_hc_f = np.clip(c_hc_f * (1.0 + 0.015 * tooth_c[..., None]), 0.04, 0.955).astype(np.float32)
+
+            a_c_eff = (a_c * 0.96 * strength)[..., None]
+            roi_c = out[by0:by1, bx0:bx1]
+            out[by0:by1, bx0:bx1] = roi_c * (1.0 - a_c_eff) + c_hc_f * a_c_eff
+            h_out[by0:by1, bx0:bx1] = h_out[by0:by1, bx0:bx1] * (1.0 - 0.55 * a_c * strength) + (0.34 * a_c * strength)
+            if override_mask_out is not None:
+                override_mask_out[:] = np.maximum(override_mask_out, comp_inp * strength)
+                override_mask_out[by0:by1, bx0:bx1] = np.maximum(
+                    override_mask_out[by0:by1, bx0:bx1],
+                    a_c * np.clip(strength * 1.05, 0.0, 1.0),
+                )
+
+    return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
+
+
+def sculpt_05_03a_sunlit_face_planes(
+    canvas: np.ndarray,
+    height_buf: np.ndarray,
+    ref_img: np.ndarray,
+    tooth_buf: np.ndarray,
+    strength: float = 0.90,
+    override_mask_out: Optional[np.ndarray] = None,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Round 15: Clean backlit sunlit gouache skin planes on Amy's face/cheek (`05-03a` real footage).
+
+    Eliminates any pale yellow-green grass-overlay wash bleeding onto Amy's face/cheek from generic
+    meadow impasto strokes, keeping her face/cheek 100% clear with clean warm sunlit skin planes.
+    Strictly gated on a cohesive lower-half peach skin blob (>= 0.8% of frame) so `05-01a/b` never triggers!
+    """
+    strength = float(np.clip(strength, 0.0, 1.0))
+    if strength <= 1e-4:
+        return canvas, height_buf
+
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    out = canvas.copy()
+    h_out = height_buf.copy()
+
+    r_ch = ref_img[..., 0]
+    g_ch = ref_img[..., 1]
+    b_ch = ref_img[..., 2]
+    luma = (0.2126 * r_ch + 0.7152 * g_ch + 0.0722 * b_ch).astype(np.float32)
+    cmax = np.maximum(np.maximum(r_ch, g_ch), b_ch)
+    cmin = np.minimum(np.minimum(r_ch, g_ch), b_ch)
+    sat = (cmax - cmin) / np.maximum(cmax, 1e-4)
+    yy_idx = np.arange(H, dtype=np.int32)[:, None]
+
+    skin_cand_3a = (
+        (yy_idx > int(round(0.62 * H)))
+        & (r_ch > g_ch + 0.025)
+        & (r_ch > b_ch + 0.045)
+        & (luma > 0.52)
+        & (luma < 0.94)
+        & (sat < 0.34)
+    )
+    if int(skin_cand_3a.sum()) >= max(240, int(0.008 * H * W)):
+        skin_bridge = (_gauss_f32(skin_cand_3a.astype(np.float32), sigma=max(1.2, 2.0 * s)) > 0.34) | skin_cand_3a
+        face_mask = _largest_component_mask(skin_bridge, ds=2 if H >= 360 else 1) & skin_cand_3a
+        if int(face_mask.sum()) >= max(240, int(0.008 * H * W)):
+            fy_f, fx_f = np.where(face_mask)
+            fcx = float(np.mean(fx_f))
+            fcy = float(np.mean(fy_f))
+            frx = max(18.0 * s, 0.50 * float(np.percentile(fx_f, 96) - np.percentile(fx_f, 4)))
+            fry = max(14.0 * s, 0.50 * float(np.percentile(fy_f, 96) - np.percentile(fy_f, 4)))
+            yy_f, xx_f = np.mgrid[0:H, 0:W].astype(np.float32)
+            dx_f = (xx_f - fcx) / frx
+            dy_f = (yy_f - fcy) / fry
+            # Sun from upper-left: crisp warm sunlit peach-ivory cheek plane vs. gentle rose-taupe shadow plane
+            sun_f = np.clip(0.56 - 0.54 * dx_f - 0.54 * dy_f, 0.0, 1.0).astype(np.float32)
+            lit_plane = np.clip((sun_f - 0.42) / 0.36, 0.0, 1.0)[..., None]
+            shd_plane = np.clip((0.46 - sun_f) / 0.38, 0.0, 1.0)[..., None]
+
+            c_skin_lit = np.array([0.946, 0.864, 0.774], dtype=np.float32)
+            c_skin_mid = np.array([0.896, 0.798, 0.722], dtype=np.float32)
+            c_skin_shd = np.array([0.808, 0.696, 0.654], dtype=np.float32)
+            skin_col = c_skin_mid[None, None, :] * (1.0 - lit_plane) + c_skin_lit[None, None, :] * lit_plane
+            skin_col = skin_col * (1.0 - 0.52 * shd_plane) + c_skin_shd[None, None, :] * (0.52 * shd_plane)
+            # Blend 32% of clean original ref_img luminance/shading so natural cheek/neck contour stays authentic
+            ref_skin_smooth = _gauss_f32(ref_img, sigma=max(0.8, 1.2 * s))
+            skin_clean = (skin_col * 0.68 + ref_skin_smooth * 0.32).astype(np.float32)
+            skin_clean = np.clip(skin_clean * (1.0 + 0.014 * tooth_buf[..., None]), 0.04, 0.955).astype(np.float32)
+
+            face_soft = np.clip(_gauss_f32(face_mask.astype(np.float32), sigma=max(0.8, 1.2 * s)) * 1.15, 0.0, 1.0)
+            face_soft = np.where(face_mask, np.maximum(face_soft, 0.94), face_soft * 0.50).astype(np.float32)
+            fa_eff = (face_soft * np.clip(strength * 1.06, 0.0, 1.0))[..., None]
+            out = out * (1.0 - fa_eff) + skin_clean * fa_eff
+            h_out = h_out * (1.0 - 0.65 * face_soft * strength)
+            if override_mask_out is not None:
+                override_mask_out[:] = np.maximum(override_mask_out, face_soft * np.clip(strength * 1.05, 0.0, 1.0))
+
+            # Also keep Amy's adjacent dark navy hair clean of pale yellow-green grass-overlay wash
+            hair_near = (
+                (yy_f > 0.64 * float(H))
+                & (np.abs(xx_f - fcx) < frx * 2.0)
+                & (np.abs(yy_f - fcy) < fry * 1.8)
+                & (luma < 0.34)
+                & (b_ch >= r_ch - 0.025)
+                & (~face_mask)
+            )
+            if int(hair_near.sum()) >= 40:
+                c_hair_navy = np.array([0.168, 0.196, 0.312], dtype=np.float32)
+                hair_clean = (ref_img * 0.58 + c_hair_navy[None, None, :] * 0.42).astype(np.float32)
+                hair_soft = np.clip(_gauss_f32(hair_near.astype(np.float32), sigma=max(0.7, 1.0 * s)), 0.0, 1.0)
+                ha_eff = (hair_soft * strength)[..., None]
+                out = out * (1.0 - ha_eff) + hair_clean * ha_eff
+                if override_mask_out is not None:
+                    override_mask_out[:] = np.maximum(override_mask_out, hair_soft * strength)
 
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
 
@@ -2494,7 +2739,104 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     out = out * (1.0 - sky_guard_soft[..., None]) + billow_canvas * sky_guard_soft[..., None]
     h_out = h_out * (1.0 - sky_guard_soft) + billow_h * sky_guard_soft
 
-    # 3c. Round 14: Upgrade `05-04b` framing foreground grass from straight spiky V-triangles to
+    # 3b-ii. Round 15: Soften & resculpt `05-04b`'s upper-right corner cloud edge into the same crisp
+    #        superellipse (`p=2.7`) rounded-blocky warm-cream gouache puff silhouette used across the other 7 shots!
+    ur_cloud = cloud_plume & (xx > 0.70 * float(W)) & (yy < 0.48 * float(H))
+    if int(ur_cloud.sum()) >= max(80, int(0.002 * H * W)):
+        uy_ur, ux_ur = np.where(ur_cloud)
+        x0_ur, x1_ur = float(np.percentile(ux_ur, 2)), float(np.percentile(ux_ur, 98))
+        y0_ur, y1_ur = float(np.percentile(uy_ur, 2)), float(np.percentile(uy_ur, 98))
+        cx_ur = 0.5 * (x0_ur + x1_ur) + 0.08 * (x1_ur - x0_ur)
+        cy_ur = 0.5 * (y0_ur + y1_ur) - 0.06 * (y1_ur - y0_ur)
+        rx_ur = max(22.0 * s, 0.58 * (x1_ur - x0_ur))
+        ry_ur = max(24.0 * s, 0.54 * (y1_ur - y0_ur))
+
+        # Inpaint jagged baseline edge halo of upper-right corner cloud back into clean cerulean sky
+        ur_dil = _gauss_f32(ur_cloud.astype(np.float32), sigma=max(2.4, 3.8 * s))
+        ur_inp = np.clip((ur_dil - 0.025) / 0.14, 0.0, 1.0) * (~fg_grass).astype(np.float32) * (~hand_mask).astype(np.float32) * (~cuff_excl).astype(np.float32)
+        ur_sky_valid = (
+            np.clip(1.0 - np.clip(ur_dil * 3.8, 0.0, 1.0), 0.0, 1.0)
+            * ((b_ch > g_ch + 0.075) & (out[..., 2] > out[..., 1] + 0.060)).astype(np.float32)
+            * (~fg_grass).astype(np.float32)
+            * (~hand_mask).astype(np.float32)
+            * (~cloud_plume).astype(np.float32)
+        )
+        sig_ur = max(14.0, 24.0 * s)
+        den_ur = _gauss_f32(ur_sky_valid, sigma=sig_ur)
+        num_ur = _gauss_f32(out * ur_sky_valid[..., None], sigma=sig_ur)
+        ur_fill = num_ur / np.maximum(den_ur[..., None], 1e-4)
+        open_ur = ur_sky_valid > 0.5
+        sky_med_ur = np.median(out[open_ur], axis=0).astype(np.float32) if np.any(open_ur) else np.array([0.44, 0.63, 0.87], dtype=np.float32)
+        w_ur = np.clip(den_ur / 0.12, 0.0, 1.0)[..., None]
+        ur_fill = ur_fill * w_ur + sky_med_ur[None, None, :] * (1.0 - w_ur)
+        ur_fill = np.clip(ur_fill * (1.0 + 0.014 * tooth_buf[..., None]), 0.038, 0.955).astype(np.float32)
+        ur_inp_a = (ur_inp * np.clip(strength * 1.05, 0.0, 1.0))[..., None]
+        out = out * (1.0 - ur_inp_a) + ur_fill * ur_inp_a
+        h_out = h_out * (1.0 - ur_inp * 0.65 * strength)
+
+        bx0_ur = max(0, int(math.floor(cx_ur - rx_ur * 1.35)) - 4)
+        bx1_ur = min(W, int(math.ceil(cx_ur + rx_ur * 1.35)) + 4)
+        by0_ur = max(0, int(math.floor(cy_ur - ry_ur * 1.35)) - 4)
+        by1_ur = min(H, int(math.ceil(cy_ur + ry_ur * 1.25)) + 4)
+        if bx1_ur > bx0_ur + 2 and by1_ur > by0_ur + 2:
+            yy_ur, xx_ur = np.mgrid[by0_ur:by1_ur, bx0_ur:bx1_ur].astype(np.float32)
+            lu_ur = (xx_ur - float(cx_ur)) / float(rx_ur)
+            lv_ur = (yy_ur - float(cy_ur)) / float(ry_ur)
+            tooth_ur = (
+                0.50 * np.sin(lu_ur * 48.0 + lv_ur * 34.0 + 1.2)
+                + 0.32 * np.cos(lu_ur * 96.0 - lv_ur * 64.0 + 0.5)
+                + 0.18 * np.sin(lu_ur * 164.0 + lv_ur * 102.0 - 0.8)
+            ).astype(np.float32)
+            wob_ur = (
+                0.60 * np.sin(lu_ur * 8.5 + lv_ur * 6.5 + 1.5)
+                + 0.40 * np.cos(lu_ur * 14.5 - lv_ur * 9.5 - 0.7)
+            ).astype(np.float32)
+            # Chunky rounded-blocky warm-cream gouache puffs hugging the upper-right corner cloud silhouette
+            ur_puffs = [
+                (-0.18, -0.52, 0.52, 0.54, True),   # Upper-left sunlit crown dome
+                (-0.08, -0.04, 0.54, 0.46, True),   # Mid chunky dome
+                (+0.18, +0.34, 0.48, 0.44, False),  # Lower rounded billow lobe
+                (+0.36, -0.34, 0.58, 0.56, False),  # Upper-right anchor mass
+                (+0.02, +0.58, 0.42, 0.34, False),  # Rounded bottom puff tip
+            ]
+            sdf_ur = np.full(lu_ur.shape, 1e3, dtype=np.float32)
+            crn_ur = np.zeros(lu_ur.shape, dtype=np.float32)
+            for (pu_t, pv_t, ru_t, rv_t, is_h) in ur_puffs:
+                ux_t = (lu_ur - pu_t) / ru_t
+                uy_t = (lv_ur - pv_t) / rv_t
+                d_t = (np.abs(ux_t) ** 2.7 + np.abs(uy_t) ** 2.7) ** (1.0 / 2.7) - 1.0
+                d_t = d_t + (wob_ur * 0.025 + tooth_ur * 0.009)
+                sdf_ur = np.minimum(sdf_ur, d_t)
+                in_d = np.clip((0.05 - d_t) / 0.16, 0.0, 1.0)
+                if is_h:
+                    sun_f = np.clip(0.58 - 0.55 * ux_t - 0.45 * uy_t, 0.0, 1.0)
+                    crn_ur = np.maximum(crn_ur, in_d * (sun_f ** 1.25))
+
+            edge_w_ur = max(0.032, 2.2 / max(float(rx_ur), 14.0))
+            a_ur = np.clip((0.0 - sdf_ur) / edge_w_ur + 0.5, 0.0, 1.0)
+            a_ur = (a_ur * a_ur * (3.0 - 2.0 * a_ur)).astype(np.float32)
+            a_ur = a_ur * (~fg_grass[by0_ur:by1_ur, bx0_ur:bx1_ur]).astype(np.float32) * (~hand_mask[by0_ur:by1_ur, bx0_ur:bx1_ur]).astype(np.float32)
+
+            sh_ur = np.clip(0.52 + 0.44 * lu_ur + 0.36 * lv_ur, 0.0, 1.0)
+            sh_st_ur = np.clip((sh_ur - 0.56) / 0.30, 0.0, 1.0)
+            sh_st_ur = sh_st_ur * sh_st_ur * (3.0 - 2.0 * sh_st_ur)
+            cw_ur = np.clip((crn_ur - 0.30) / 0.34, 0.0, 1.0)[..., None]
+            c_ur_b = c_warm_cream[None, None, :] * (1.0 - cw_ur) + c_rim_gold[None, None, :] * cw_ur
+            c_ur_f = c_ur_b * (1.0 - 0.48 * sh_st_ur[..., None]) + c_soft_peri[None, None, :] * (0.48 * sh_st_ur[..., None])
+            c_ur_f = np.clip(c_ur_f * (1.0 + 0.015 * tooth_ur[..., None]), 0.04, 0.955).astype(np.float32)
+
+            a_ur_eff = (a_ur * 0.96 * strength)[..., None]
+            roi_ur = out[by0_ur:by1_ur, bx0_ur:bx1_ur]
+            out[by0_ur:by1_ur, bx0_ur:bx1_ur] = roi_ur * (1.0 - a_ur_eff) + c_ur_f * a_ur_eff
+            h_out[by0_ur:by1_ur, bx0_ur:bx1_ur] = h_out[by0_ur:by1_ur, bx0_ur:bx1_ur] * (1.0 - 0.55 * a_ur * strength) + (0.34 * a_ur * strength)
+            if override_mask_out is not None:
+                override_mask_out[:] = np.maximum(override_mask_out, ur_inp * np.clip(strength * 1.05, 0.0, 1.0))
+                override_mask_out[by0_ur:by1_ur, bx0_ur:bx1_ur] = np.maximum(
+                    override_mask_out[by0_ur:by1_ur, bx0_ur:bx1_ur],
+                    a_ur * np.clip(strength * 1.06, 0.0, 1.0),
+                )
+
+    # 3c. Round 14 + Round 15: Upgrade `05-04b` framing foreground grass from straight spiky V-triangles to
     #     3 tiers of graceful multi-segment curved tapering organic gouache grass blades
     #     (warm golden-ochre backlit sunlit rims + deep olive-moss undersides, gently swaying on-2s,
     #      plus Cut 3 arrival outward grass-parting gust), strictly protecting the dynamic per-frame
@@ -2515,41 +2857,66 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         hero_protect_soft = np.where(hero_hard, 1.0, hero_protect_soft).astype(np.float32)
         allow_grass = (1.0 - hero_protect_soft).astype(np.float32)
 
-        # Step 1: Cleanly inpaint old straight V-triangle baseline grass back into local cerulean sky
-        #         (strictly outside hero_hard and cloud_plume!)
+        # Step 1 (Round 15): Cleanly inpaint old straight V-triangle baseline grass AND any greenish
+        #         impasto bleed back into clean open cerulean sky sampled slightly higher up
+        #         (eliminating the faint blue-green ghost haze below the diagonal cloud plume!)
         u_x4 = xx / max(float(W - 1), 1.0)
         v_y4 = yy / max(float(H - 1), 1.0)
         flank_4 = np.abs(u_x4 - 0.50) * 2.0
-        horseshoe_4 = (v_y4 > (0.58 - 0.46 * np.power(flank_4, 1.10)))
-        grass_raw_4 = (fg_grass | ((g_ch > b_ch + 0.028) & (luma < 0.86) & horseshoe_4)) & (~hero_hard) & (~cloud_plume)
-        grass_dil_4 = _gauss_f32(grass_raw_4.astype(np.float32), sigma=max(2.0, 3.2 * s))
-        inpaint_m4 = np.clip((grass_dil_4 - 0.025) / 0.14, 0.0, 1.0) * horseshoe_4.astype(np.float32) * allow_grass
-        sky_valid_4 = (
-            np.clip(1.0 - np.clip(grass_dil_4 * 3.6, 0.0, 1.0), 0.0, 1.0)
-            * (~hero_hard).astype(np.float32)
-            * (~cuff_excl).astype(np.float32)
-            * (~cloud_plume).astype(np.float32)
+        horseshoe_4 = (v_y4 > (0.56 - 0.46 * np.power(flank_4, 1.10)))
+        out_greenish_4 = (
+            (out[..., 1] > out[..., 2] - 0.030)
+            & (out[..., 1] > out[..., 0] * 0.88)
+            & horseshoe_4
         )
-        sig_f4 = max(12.0, 22.0 * s)
-        sig_b4 = max(34.0, 62.0 * s)
+        grass_raw_4 = (
+            fg_grass
+            | ((g_ch > b_ch + 0.022) & (luma < 0.86) & horseshoe_4)
+            | out_greenish_4
+        ) & (~hero_hard) & (~cloud_plume)
+        grass_dil_4 = _gauss_f32(grass_raw_4.astype(np.float32), sigma=max(2.2, 3.6 * s))
+        inpaint_m4 = np.clip((grass_dil_4 - 0.018) / 0.12, 0.0, 1.0) * horseshoe_4.astype(np.float32) * allow_grass
+        # Strictly sample ONLY clean cerulean open sky (blue clearly above green in BOTH ref_img & out,
+        # and excluding the lower grass-bleed belt v_y4 >= 0.66 in the bottom-center corridor!)
+        is_clean_cerulean_4 = (
+            (b_ch > g_ch + 0.075)
+            & (out[..., 2] > out[..., 1] + 0.065)
+            & (~hero_hard)
+            & (~cuff_excl)
+            & (~cloud_plume)
+            & (v_y4 < 0.66)
+        )
+        sky_valid_4 = (
+            np.clip(1.0 - np.clip(grass_dil_4 * 4.2, 0.0, 1.0), 0.0, 1.0)
+            * is_clean_cerulean_4.astype(np.float32)
+        )
+        sig_f4 = max(14.0, 26.0 * s)
+        sig_b4 = max(38.0, 72.0 * s)
         den_f4 = _gauss_f32(sky_valid_4, sigma=sig_f4)
         den_b4 = _gauss_f32(sky_valid_4, sigma=sig_b4)
         num_f4 = _gauss_f32(out * sky_valid_4[..., None], sigma=sig_f4)
         num_b4 = _gauss_f32(out * sky_valid_4[..., None], sigma=sig_b4)
         fill_f4 = num_f4 / np.maximum(den_f4[..., None], 1e-4)
         fill_b4 = num_b4 / np.maximum(den_b4[..., None], 1e-4)
-        open_sky_4 = sky_valid_4 > 0.5
+        open_sky_4 = (sky_valid_4 > 0.5) & (v_y4 > 0.16) & (v_y4 < 0.62)
         if np.any(open_sky_4):
             sky_med_4 = np.median(out[open_sky_4], axis=0).astype(np.float32)
         else:
             sky_med_4 = np.array([0.44, 0.63, 0.87], dtype=np.float32)
-        w_f4 = np.clip(den_f4 / 0.18, 0.0, 1.0)[..., None]
-        w_b4 = np.clip(den_b4 / 0.06, 0.0, 1.0)[..., None]
+        w_f4 = np.clip(den_f4 / 0.16, 0.0, 1.0)[..., None]
+        w_b4 = np.clip(den_b4 / 0.05, 0.0, 1.0)[..., None]
         sky_fill_4 = fill_f4 * w_f4 + (fill_b4 * w_b4 + sky_med_4[None, None, :] * (1.0 - w_b4)) * (1.0 - w_f4)
+        # In the bottom-center zone below the plume, reinforce clean upper cerulean sky sample (zero green ghost!)
+        bot_ctr_w = (
+            np.clip((v_y4 - 0.62) / 0.18, 0.0, 1.0)
+            * np.clip(1.0 - np.abs(u_x4 - 0.50) / 0.34, 0.0, 1.0)
+        ).astype(np.float32)[..., None]
+        sky_fill_4 = sky_fill_4 * (1.0 - 0.58 * bot_ctr_w) + sky_med_4[None, None, :] * (0.58 * bot_ctr_w)
         sky_fill_4 = np.clip(sky_fill_4 * (1.0 + 0.016 * tooth_buf[..., None]), 0.038, 0.955).astype(np.float32)
-        inp_a4 = (inpaint_m4 * strength)[..., None]
+        inpaint_full_4 = np.clip(inpaint_m4 * 1.15, 0.0, 1.0).astype(np.float32)
+        inp_a4 = (inpaint_full_4 * np.clip(strength * 1.08, 0.0, 1.0))[..., None]
         out = out * (1.0 - inp_a4) + sky_fill_4 * inp_a4
-        h_out = h_out * (1.0 - inpaint_m4 * 0.72 * strength)
+        h_out = h_out * (1.0 - inpaint_full_4 * 0.78 * strength)
 
         # Step 2: Paint 3 depth tiers of graceful multi-segment curved tapering organic gouache grass blades!
         c_g_deep  = np.array([0.238, 0.302, 0.126], dtype=np.float32)  # deep warm olive-moss underside
@@ -2680,6 +3047,29 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                             col_rim=rim_c, alpha=0.96,
                         )
 
+        # Round 15: Delicate low bottom-edge curved grass tips rising naturally from the lower border
+        #           between the left and right curved grass banks (keeps cloud plume & hand/cuff 100% clear!)
+        rng_bt4 = np.random.default_rng((int(seed) ^ 0x150504B) & 0xFFFFFFFF)
+        for bi_low in range(12):
+            u_low = 0.28 + 0.44 * ((bi_low + float(rng_bt4.uniform(0.18, 0.82))) / 12.0)
+            x0_low = u_low * float(W)
+            y0_low = float(H) * float(rng_bt4.uniform(1.015, 1.045))
+            h_low = float(H) * float(rng_bt4.uniform(0.075, 0.145))
+            lean_dir = -1.0 if u_low < 0.50 else 1.0
+            sw_low = 0.10 * math.sin(3.10 * t_breeze_4 + bi_low * 0.65) + 0.10 * ag * lean_dir
+            ang_low = math.radians(-90.0 + lean_dir * float(rng_bt4.uniform(12.0, 32.0))) + sw_low
+            x1_low = x0_low + math.cos(ang_low) * h_low
+            y1_low = y0_low + math.sin(ang_low) * h_low
+            sag_low = lean_dir * float(rng_bt4.uniform(0.14, 0.26)) * h_low
+            hw_r_low = float(rng_bt4.uniform(0.0042, 0.0076)) * float(W)
+            hw_t_low = float(rng_bt4.uniform(0.00055, 0.00095)) * float(W)
+            c_low = c_g_mid if (bi_low % 2 == 0) else c_g_deep
+            _ugp._draw_tapered_blade(
+                blade_canvas_4, x0_low, y0_low, x1_low, y1_low, sag_low,
+                hw_r_low, hw_t_low, None, c_low,
+                col_rim=(c_g_ochre if (bi_low % 2 == 0) else c_g_tip), alpha=0.95,
+            )
+
         # Strictly gate compositing by allow_grass (ZERO overlap on palm, fingertips, or white cuff!)
         blade_delta_4 = np.max(np.abs(blade_canvas_4 - out), axis=-1)
         blade_w_4 = np.clip(blade_delta_4 * 6.0, 0.0, 1.0) * allow_grass
@@ -2690,7 +3080,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         out = np.where(comp_4 > 0.01, out_safe_4, out).astype(np.float32)
         h_out = h_out + blade_w_4 * (0.28 * strength)
         if override_mask_out is not None:
-            override_mask_out[:] = np.maximum(override_mask_out, np.maximum(inpaint_m4, blade_w_4) * strength)
+            override_mask_out[:] = np.maximum(
+                override_mask_out,
+                np.maximum(inpaint_full_4, blade_w_4 * strength),
+            )
 
     # 4. Round 2: Clean warm peach/ochre gouache skin planes on the raised hand (NO muddy cross-hatching!)
     #    + crisp bright golden-cream backlit rim-light along EVERY finger and thumb edge!
@@ -4841,15 +5234,23 @@ def apply_impasto_brushwork(
             frame_idx=frame_idx,
         )
 
-    # 3h. Round 13: Optional unified daylight horizon/upper-sky volumetric cumulus impasto (`05-01` & `05-03a`):
+    # 3h. Round 13 + Round 15: Optional unified daylight horizon/upper-sky volumetric cumulus impasto (`05-01` & `05-03a`):
     # unifies warm-cream/golden-ivory sunlit crowns, pale-ochre mid-billows, and cool slate-periwinkle
-    # volumetric underbellies with directional hog-bristle impasto BEFORE 3D relief lighting (on-2s locked)!
+    # volumetric underbellies with rounded-blocky gouache puffs + clean backlit sunlit face/cheek planes on 05-03a!
+    horizon_override_mask = None
     if (not is_night) and float(horizon_cumulus_sculpt) > 1e-4:
+        horizon_override_mask = np.zeros((H, W), dtype=np.float32)
         canvas, height_buf = sculpt_daylight_horizon_cumulus(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(horizon_cumulus_sculpt),
             seed=seed,
             frame_idx=frame_idx,
+            override_mask_out=horizon_override_mask,
+        )
+        canvas, height_buf = sculpt_05_03a_sunlit_face_planes(
+            canvas, height_buf, img_f32, tooth_buf,
+            strength=float(horizon_cumulus_sculpt),
+            override_mask_out=horizon_override_mask,
         )
 
     # 3i. Round 15 + Round 13: Optional twilight curved organic grass blades & floating petal micro-glow (`05-05a`):
@@ -4918,14 +5319,11 @@ def apply_impasto_brushwork(
 
         canvas = canvas + pos_r * r_gain * (hi_tint - canvas * 0.34) - neg_r * (r_gain * 0.74) * (canvas - sh_tint * 0.45)
 
-    # Blend impasto canvas with original by `strength` (preventing baseline V-triangle/comb-tooth ghost bleed on 05-04b & 05-05a!)
+    # Blend impasto canvas with original by `strength` (preventing baseline V-triangle/comb-tooth/jagged ghost bleed!)
     override_mask = None
-    if twi_override_mask is not None and plume_override_mask is not None:
-        override_mask = np.maximum(twi_override_mask, plume_override_mask)
-    elif twi_override_mask is not None:
-        override_mask = twi_override_mask
-    elif plume_override_mask is not None:
-        override_mask = plume_override_mask
+    for _om in (twi_override_mask, plume_override_mask, horizon_override_mask):
+        if _om is not None:
+            override_mask = _om if override_mask is None else np.maximum(override_mask, _om)
 
     if override_mask is not None:
         eff_blend = np.clip(np.maximum(strength, override_mask), 0.0, 1.0)[..., None]
