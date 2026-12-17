@@ -3570,6 +3570,145 @@ def test_round21_05_01_05_02_bold_gouache_3d_mirrors_and_audit_gates():
     assert seq8["mean_before_vs_after_mae"] > 0.06 and seq8["dynamic_range_after_p95_p05"] > seq8["dynamic_range_before_p95_p05"] * 1.40
 
 
+# ===========================================================================
+# Round 22 Tests: Bold Full-Opacity Overhaul of 05-06a..e White-Night Finale
+# + 200% Macro Polish on 05-05b Continuous Vortex Sweeps & 05-04b Backlit Palm
+# ===========================================================================
+
+
+def test_round22_05_06_white_night_overhaul_stillness_and_3d_mirror():
+    """Verify Round 22 `05-06a..e` bold nocturnal gouache overhaul:
+      1) Substantial dynamic range & sky/horizon-mist/meadow-ridge richness lift over flat navy baseline.
+      2) Bit-exact `05-06e` stillness (`max_abs_diff == 0.0` across different frame indices when arrival_drift == 0.0).
+      3) Smooth 3-plane parallax drift when arrival_drift > 0.0, monotonic nocturnal mean luma, and 0 forbidden colors.
+      4) 3D mirror (`terrain_math.sculpted_white_night_veil_and_drop_geometry`) includes nocturnal meadow-ridge grass.
+    """
+    import terrain_math as tm
+
+    H, W = 270, 480
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Flat dark-blue baseline matching main's 05-06 rectangle
+    ref = np.full((H, W, 3), np.array([0.09, 0.16, 0.34], dtype=np.float32), dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    out_still_a, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=668, arrival_drift=0.0,
+    )
+    out_still_b, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=674, arrival_drift=0.0,
+    )
+    out_drift, _ = imp_eng.sculpt_white_night_particles_and_veils(
+        ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=600, arrival_drift=0.85,
+    )
+
+    assert float(np.abs(out_still_b - out_still_a).max()) == 0.0, "05-06e stillness must be bit-exact (max_abs_diff == 0.0)"
+    assert float(np.abs(out_drift - out_still_a).mean()) > 0.006, "05-06a..d must exhibit smooth 3-plane parallax drift"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_still_a))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_drift))["ok"]
+
+    # Rich sky-to-horizon-mist-to-meadow-ridge tonal range & monotonic nocturnal luminance
+    luma_wn = 0.2126 * out_still_a[..., 0] + 0.7152 * out_still_a[..., 1] + 0.0722 * out_still_a[..., 2]
+    dr_wn = float(np.percentile(luma_wn, 95) - np.percentile(luma_wn, 5))
+    assert dr_wn > 0.24, f"Expected substantial 05-06 nocturnal dynamic range lift, got DR={dr_wn:.4f}"
+    assert float(luma_wn.mean()) < 0.31, f"Expected nocturnal mean luma below twilight (<0.31), got {luma_wn.mean():.4f}"
+    # Luminous moonlight horizon mist band above the dark Prussian-indigo bottom meadow ridge
+    zenith_luma = float(luma_wn[:int(0.18 * H), :].mean())
+    mist_luma = float(luma_wn[int(0.62 * H):int(0.78 * H), :].mean())
+    ridge_luma = float(luma_wn[int(0.90 * H):, :].mean())
+    assert mist_luma > zenith_luma + 0.08, f"Expected luminous horizon mist above zenith ({mist_luma:.3f} vs {zenith_luma:.3f})"
+    assert mist_luma > ridge_luma + 0.14, f"Expected dark sculpted meadow ridge below mist ({ridge_luma:.3f} vs {mist_luma:.3f})"
+
+    # 3D mirror check
+    wn_geo = tm.sculpted_white_night_veil_and_drop_geometry(shot_id="05-06e", frame_idx=670)
+    assert wn_geo["stillness_frozen"] is True
+    assert len(wn_geo["ridge_grass_verts"]) >= 120 and len(wn_geo["ridge_grass_faces"]) >= 60
+    assert "ridge_prussian_dark" in wn_geo["pigments"] and "ridge_moonlight_rim" in wn_geo["pigments"]
+
+
+def test_round22_05_05b_continuous_vortex_sweeps_no_beaded_dots():
+    """Verify Round 22 `05-05b` continuous multi-bristle vortex sweeps eliminate beaded/dotted arc
+    artifacts directly beneath the cupped petal while preserving rich swirling variance & 0 warnings.
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o0, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
+
+    # Inspect the region directly beneath the cupped petal's lower-left edge (where beaded dots appeared in R21)
+    under_roi = o0[int(0.59 * H):int(0.75 * H), int(0.32 * W):int(0.62 * W)]
+    under_luma = (0.2126 * under_roi[..., 0] + 0.7152 * under_roi[..., 1] + 0.0722 * under_roi[..., 2]).astype(np.float32)
+    # High-frequency tangential oscillation (second-difference along x) stays smooth (no spaced dark round dots!)
+    d2x = np.abs(under_luma[:, 2:] - 2.0 * under_luma[:, 1:-1] + under_luma[:, :-2])
+    assert float(np.percentile(d2x, 99)) < 0.045, (
+        f"Detected high-frequency beaded-dot artifact beneath 05-05b petal: p99_d2x={np.percentile(d2x, 99):.4f}"
+    )
+
+
+def test_round22_05_04b_translucent_palm_glow_and_audit_gates():
+    """Verify Round 22 `05-04b` warmer translucent backlit palm glow (zero sky bleed) and
+    full Round 22 `unified_audit.json` gates (including substantial 05-06 finale lift & exact 05-06e stillness).
+    """
+    import json
+    import os
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.36, 0.58, 0.86], dtype=np.float32), dtype=np.float32)
+    plume = (np.abs((xx - 0.44 * W) + 0.34 * (yy - 0.42 * H)) < 0.065 * W) & (yy < 0.76 * H)
+    ref[plume] = np.array([0.89, 0.89, 0.87], dtype=np.float32)
+    palm = (((xx - 0.58 * W) / (0.075 * W)) ** 2 + ((yy - 0.60 * H) / (0.14 * H)) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_u, fy_top in ((0.51, 0.26), (0.56, 0.22), (0.61, 0.24), (0.66, 0.30)):
+        fingers |= (np.abs(xx - fx_u * W) <= 0.015 * W) & (yy >= fy_top * H) & (yy <= 0.56 * H)
+    thumb = (np.abs((xx - 0.48 * W) + 0.55 * (yy - 0.62 * H)) <= 0.018 * W) & (yy >= 0.54 * H) & (yy <= 0.68 * H)
+    hand = palm | fingers | thumb
+    ref[hand] = np.array([0.74, 0.66, 0.60], dtype=np.float32)
+    cuff = (np.abs(xx - (0.61 * W + 0.18 * (yy - 0.72 * H))) <= 0.048 * W) & (yy >= 0.72 * H) & (~hand)
+    ref[cuff] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o292, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=292)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o292))["ok"]
+    palm_core = o292[(((xx - 0.59 * W) / (0.032 * W)) ** 2 + ((yy - 0.63 * H) / (0.05 * H)) ** 2) <= 1.0]
+    palm_luma = 0.2126 * palm_core[:, 0] + 0.7152 * palm_core[:, 1] + 0.0722 * palm_core[:, 2]
+    # Warmer translucent subsurface glow: palm center lifted above dark opaque terracotta (> 0.52) while still sculpted
+    assert float(palm_luma.mean()) > 0.52, f"Expected warmer translucent backlit palm glow (>0.52), got {palm_luma.mean():.4f}"
+    assert int((o292[hand][:, 2] > o292[hand][:, 0] + 0.02).sum()) == 0, "Zero sky-blue bleed inside hand_mask"
+
+    # Audit gates in unified_audit.json
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        aud = json.load(f)
+    assert aud["summary"]["total_forbidden_color_warnings"] == 0
+    assert aud["cross_shot_continuity_audit"]["all_9_sequences_audit_ok"] is True
+    assert aud["cross_shot_continuity_audit"]["all_continuity_checks_ok"] is True
+    assert aud["temporal_stability_audit"]["zero_boiling_on2s_audit"]["zero_boiling_ok"] is True
+    assert aud["temporal_stability_audit"]["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+    mr = aud["master_reel_05_01_to_05_06"]
+    assert mr["inserted_transition_frames"] == 0
+    assert mr["emotional_arc_luma_monotonic_day_to_night"] is True
+    seg_06 = [s for s in mr["segments"] if s["shot_code"] == "05-06"][0]
+    assert seg_06["dynamic_range_after"] > 0.30 and seg_06["mean_mae"] > 0.08, (
+        f"Expected bold Round 22 05-06 finale lift in Master Reel, got {seg_06}"
+    )
+
+
 
 
 

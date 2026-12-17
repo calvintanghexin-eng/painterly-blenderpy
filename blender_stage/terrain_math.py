@@ -1808,6 +1808,32 @@ def sculpted_white_night_veil_and_drop_geometry(
         for wi in range(n_v_m - 1):
             mist_faces.append((grid_m[ui][wi], grid_m[ui + 1][wi], grid_m[ui + 1][wi + 1], grid_m[ui][wi + 1]))
 
+    # 6. Round 22: Sculpted nocturnal meadow-ridge curved grass-tip silhouettes anchored to shared terrain_height(x, y)
+    rng_rg = np.random.default_rng((int(seed) + 22063) & 0xFFFFFFFF)
+    ridge_grass_verts = []
+    ridge_grass_faces = []
+    n_rblades = 36
+    for gi in range(n_rblades):
+        u_g = (float(gi) + float(rng_rg.uniform(0.15, 0.85))) / float(n_rblades)
+        gx0 = -24.0 + 48.0 * u_g
+        gy0 = mist_y + 0.65
+        gz0 = float(terrain_height(gx0, gy0))
+        bh = float(rng_rg.uniform(0.55, 1.45))
+        bw = float(rng_rg.uniform(0.06, 0.13))
+        lean = float(rng_rg.uniform(-0.42, 0.52)) + 0.22 * drift_t * math.sin(u_g * 5.0 + 0.6)
+        v_base = len(ridge_grass_verts)
+        for ti in range(4):
+            t_b = float(ti) / 3.0
+            w_t = bw * (1.0 - 0.82 * t_b)
+            bx = gx0 + lean * (t_b ** 1.35)
+            bz = gz0 + bh * t_b
+            ridge_grass_verts.append((bx - w_t, gy0, bz))
+            ridge_grass_verts.append((bx + w_t, gy0, bz))
+        for ti in range(3):
+            r0 = v_base + ti * 2
+            r1 = v_base + (ti + 1) * 2
+            ridge_grass_faces.append((r0, r0 + 1, r1 + 1, r1))
+
     return {
         "drop_verts": np.asarray(drop_verts, dtype=np.float64),
         "drop_faces": drop_faces,
@@ -1821,6 +1847,8 @@ def sculpted_white_night_veil_and_drop_geometry(
         "background_speck_faces": bg_speck_faces,
         "horizon_mist_verts": np.asarray(mist_verts, dtype=np.float64),
         "horizon_mist_faces": mist_faces,
+        "ridge_grass_verts": np.asarray(ridge_grass_verts, dtype=np.float64),
+        "ridge_grass_faces": ridge_grass_faces,
         "parallax_planes": {
             "foreground_speed": 1.85,
             "midground_speed": 1.00,
@@ -1829,13 +1857,15 @@ def sculpted_white_night_veil_and_drop_geometry(
         "stillness_frozen": bool(is_still),
         "hold_step": int(hold_step),
         "pigments": {
-            "veil_deep_indigo": np.array([0.115, 0.195, 0.425], dtype=np.float32),
-            "veil_mid_ultramarine": np.array([0.185, 0.290, 0.560], dtype=np.float32),
+            "veil_deep_indigo": np.array([0.071, 0.141, 0.302], dtype=np.float32),
+            "veil_mid_ultramarine": np.array([0.173, 0.294, 0.525], dtype=np.float32),
             "bloom_moonlit_indigo": np.array([0.235, 0.370, 0.715], dtype=np.float32),
             "halo_ultramarine": np.array([0.335, 0.490, 0.855], dtype=np.float32),
             "drop_moon_rim": np.array([0.645, 0.755, 0.942], dtype=np.float32),
             "bokeh_periwinkle": np.array([0.520, 0.645, 0.915], dtype=np.float32),
-            "horizon_mist_indigo": np.array([0.245, 0.345, 0.625], dtype=np.float32),
+            "horizon_mist_indigo": np.array([0.361, 0.494, 0.753], dtype=np.float32),
+            "ridge_prussian_dark": np.array([0.036, 0.072, 0.162], dtype=np.float32),
+            "ridge_moonlight_rim": np.array([0.420, 0.565, 0.825], dtype=np.float32),
         },
     }
 

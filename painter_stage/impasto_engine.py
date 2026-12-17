@@ -1668,7 +1668,7 @@ def sculpt_macro_white_petal(
     rx_n = (xx_all - float(cx_p)) / max(0.45 * float(W), 1.0)
     ry_n = (yy_all - float(cy_p)) / max(0.54 * float(H), 1.0)
     rad_n = np.sqrt(rx_n * rx_n + ry_n * ry_n + 1e-6).astype(np.float32)
-    halo_rad = 0.78 * (1.0 + 0.055 * breath_phase + 0.24 * ls)
+    halo_rad = 0.78 * (1.0 + 0.075 * breath_phase + 0.24 * ls)
     halo_w = np.exp(-((rad_n / halo_rad) ** 2)).astype(np.float32)
     corner_w = np.clip((rad_n - 0.56) / 0.82, 0.0, 1.0).astype(np.float32)
 
@@ -1689,124 +1689,116 @@ def sculpt_macro_white_petal(
     w_bg_grad = (0.90 * strength * bg_weight)[..., None]
     out = out * (1.0 - w_bg_grad) + bg_grad * w_bg_grad
 
-    # Round 21: Full-opacity, thick, multi-layered sweeping curved hog-bristle gouache vortex arcs covering
-    # the ENTIRE nocturnal backdrop (8 dense overlapping spiral rings, wider 22..48px*s flat hog-bristle sweeps,
-    # bold 0.48..0.76 opacity, deep Prussian-navy #0E1C3D-#162A56 layered with muted slate-indigo #264072-#36568E
-    # dry-brush bristle streaks + luminous #42629C center halo wisps — strictly on-2s locked, zero neon/cyan!).
+    # Round 22: Continuous, velvety multi-bristle analytical spiral ribbon sweeps covering the ENTIRE
+    # nocturnal backdrop (zero discrete stamped-circle dots under the petal, softened interlocking
+    # Prussian-navy #0E1C3D-#162A56 & muted slate-indigo #203766-#2E4C82 dry-brush gouache contrast,
+    # feathered tapered ends, soft luminous #42629C center halo — strictly on-2s locked, zero neon/cyan!).
     rng_bg = np.random.default_rng((int(seed) + 30552) & 0xFFFFFFFF)
     bg_arc_canvas = out.copy()
     bg_arc_h = h_out.copy()
 
     # Gentle, hypnotic on-2s rotational drift + subtle macro breathing push + Cut 4 poetic vortex swirl acceleration
     local_drift_step = float(hold_step_bg % 12)
-    vortex_drift_rad = 0.056 * local_drift_step + 0.92 * ls
-    macro_push_scale = 1.0 + 0.015 * min(5.0, local_drift_step) + 0.008 * breath_phase + 0.105 * ls
+    vortex_drift_rad = 0.115 * local_drift_step + 0.92 * ls
+    macro_push_scale = 1.0 + 0.020 * min(5.0, local_drift_step) + 0.012 * breath_phase + 0.105 * ls
 
-    # 8 dense overlapping organic vortex layers covering center halo all the way to outer frame corners!
+    # Softened interlocking velvety palette (avoids stark bullseye banding while preserving rich DR)
+    c_slate_velv   = np.array([0.125, 0.216, 0.400], dtype=np.float32)  # #203766 velvety slate-indigo
+    c_slate_soft   = np.array([0.180, 0.298, 0.510], dtype=np.float32)  # #2E4C82 soft slate-indigo sweep
+    c_pruss_inter  = np.array([0.072, 0.142, 0.302], dtype=np.float32)  # rich Prussian mid-dark
+
+    # Precompute elliptical polar coordinates centered on the floating petal for continuous ribbon rasterization
+    dx_v = (xx_all - float(cx_p)) / 1.07
+    dy_v = (yy_all - float(cy_p)) / 0.94
+    rad_v = np.sqrt(dx_v * dx_v + dy_v * dy_v + 1e-6).astype(np.float32)
+    ang_v = np.arctan2(dy_v, dx_v).astype(np.float32)
+
+    # 9 organically jittered interlocking spiral layers covering center halo all the way to outer frame corners!
     max_rad_px = math.hypot(max(cx_p, W - cx_p), max(cy_p, H - cy_p))
-    ring_fracs = (0.18, 0.29, 0.41, 0.54, 0.68, 0.83, 0.99, 1.15)
+    ring_fracs = (0.16, 0.25, 0.35, 0.46, 0.58, 0.71, 0.85, 1.00, 1.15)
     flat_ids_bg = (0, 3, 4, 7)
     for r_i, rf in enumerate(ring_fracs):
-        r_ring = max(0.14 * H, rf * max_rad_px * macro_push_scale)
-        # Dense overlapping long curved hog-bristle gouache sweeps covering the whole nocturnal canvas
-        n_sweeps = 8 + r_i * 2
-        layer_rot = vortex_drift_rad * (1.10 - 0.06 * r_i) + r_i * 0.49
+        r_ring = max(0.12 * H, rf * max_rad_px * macro_push_scale)
+        n_sweeps = 6 + r_i
+        layer_rot = vortex_drift_rad * (1.08 - 0.05 * r_i) + r_i * 0.61
         for ai in range(n_sweeps):
-            th_start = layer_rot + (2.0 * math.pi * (ai + float(rng_bg.uniform(-0.34, 0.34)))) / float(n_sweeps)
-            arc_span = math.radians(float(rng_bg.uniform(34.0, 74.0)))
-            r_base = r_ring * float(rng_bg.uniform(0.86, 1.14))
-            spiral_dr = float(rng_bg.uniform(-0.08, 0.07)) * r_base
-            sweep_wid = float(rng_bg.uniform(22.0, 48.0)) * s
+            th_start = layer_rot + (2.0 * math.pi * (ai + float(rng_bg.uniform(-0.42, 0.42)))) / float(n_sweeps)
+            arc_span = math.radians(float(rng_bg.uniform(46.0, 96.0)))
+            r_base = r_ring * float(rng_bg.uniform(0.80, 1.20))
+            spiral_dr = float(rng_bg.uniform(-0.18, 0.18)) * r_base
+            half_w = float(rng_bg.uniform(14.0, 32.0)) * s
             is_inner_halo = (rf <= 0.48)
             tone_pick = (ai + r_i * 2) % 5
             if is_inner_halo and tone_pick in (0, 1):
-                c0_a = c_slate_halo
-                c1_a = c_slate_lit if (tone_pick == 0) else c_slate_indigo
+                c0_a = c_slate_halo if (tone_pick == 0) else c_slate_soft
+                c1_a = c_slate_velv
             elif tone_pick == 2:
                 c0_a = c_pruss_velvet
-                c1_a = c_slate_indigo
+                c1_a = c_slate_velv
             elif tone_pick == 3:
-                c0_a = c_slate_lit if (rf < 0.82) else c_slate_indigo
+                c0_a = c_slate_soft if (rf < 0.80) else c_slate_velv
                 c1_a = c_pruss_mid
             elif tone_pick == 4:
-                c0_a = c_pruss_deep
+                c0_a = c_pruss_inter
                 c1_a = c_pruss_velvet
             else:
                 c0_a = c_pruss_mid
-                c1_a = c_slate_lit if (rf < 0.78) else c_slate_indigo
+                c1_a = c_slate_soft if (rf < 0.76) else c_slate_velv
 
-            # Overlapping sub-dabs tracing a bold continuous curved hog-bristle gouache sweep
-            n_segs = max(7, min(14, int(round(math.degrees(arc_span) / 5.2))))
-            seg_arc_px = max(18.0 * s, (r_base * arc_span) / float(n_segs) * 2.05)
-            base_alpha = float(rng_bg.uniform(0.46, 0.74)) * strength
-            b_a, b_h, b_v = brushes[flat_ids_bg[(r_i * 3 + ai) % len(flat_ids_bg)]]
+            # Tight bounding box for this continuous curved ribbon
+            r_min_b = max(0.0, r_base - 0.55 * abs(spiral_dr) - half_w * 2.2)
+            r_max_b = r_base + 0.55 * abs(spiral_dr) + half_w * 2.2
+            bx0 = max(0, int(math.floor(float(cx_p) - r_max_b * 1.07)) - 2)
+            bx1 = min(W, int(math.ceil(float(cx_p) + r_max_b * 1.07)) + 2)
+            by0 = max(0, int(math.floor(float(cy_p) - r_max_b * 0.94)) - 2)
+            by1 = min(H, int(math.ceil(float(cy_p) + r_max_b * 0.94)) + 2)
+            if bx1 <= bx0 or by1 <= by0:
+                continue
 
-            for si in range(n_segs):
-                t_seg = (float(si) + 0.5) / float(n_segs)
-                taper = math.sin(math.pi * t_seg) ** 0.72
-                th_s = th_start + arc_span * t_seg
-                r_s = r_base + spiral_dr * (t_seg - 0.5)
-                ax = float(cx_p) + r_s * math.cos(th_s) * 1.07
-                ay = float(cy_p) + r_s * math.sin(th_s) * 0.94
-                if ax < -56.0 * s or ax > W + 56.0 * s or ay < -56.0 * s or ay > H + 56.0 * s:
-                    continue
-                iax = int(np.clip(round(ax), 0, W - 1))
-                iay = int(np.clip(round(ay), 0, H - 1))
-                if td_mask_full[iay, iax]:
-                    continue
-                tang_ang = th_s + 0.5 * math.pi + 0.07
-                c_seg0 = (c0_a * (1.0 - t_seg) + c1_a * t_seg).astype(np.float32)
-                c_seg1 = (c0_a * (1.0 - min(1.0, t_seg + 0.24)) + c1_a * min(1.0, t_seg + 0.24)).astype(np.float32)
-                is_broken_end = (si == 0 or si == n_segs - 1) and ((ai + r_i + si) % 2 == 0)
-                end_alp_mult = 0.65 if is_broken_end else 1.0
-                _stamp_impasto_dab(
-                    bg_arc_canvas, bg_arc_h, ref_img, tooth_buf,
-                    ax, ay,
-                    seg_arc_px * (0.86 + 0.28 * taper),
-                    max(6.5 * s, sweep_wid * (0.48 + 0.52 * taper)),
-                    tang_ang, c_seg0, c_seg1,
-                    alpha_scale=base_alpha * (0.52 + 0.48 * taper) * end_alp_mult,
-                    height_scale=0.52 * strength * taper,
-                    b_alpha=b_a, b_height=b_h, b_val=b_v,
-                    edge_tol=0.92,
-                    tooth_strength=0.78,
-                )
-                # Bold multi-width dry-brush hog-bristle striations (contrasting slate-indigo vs deep Prussian-navy!)
-                if taper > 0.24:
-                    off_sign = 1.0 if ((ai + si) % 2 == 0) else -1.0
-                    r_str1 = r_s + off_sign * sweep_wid * 0.28
-                    sx1 = float(cx_p) + r_str1 * math.cos(th_s) * 1.07
-                    sy1 = float(cy_p) + r_str1 * math.sin(th_s) * 0.94
-                    c_str1 = (c_slate_halo if is_inner_halo else c_slate_lit) if (off_sign > 0 and (ai % 2 == 0)) else c_pruss_velvet
-                    _stamp_impasto_dab(
-                        bg_arc_canvas, bg_arc_h, ref_img, tooth_buf,
-                        sx1, sy1,
-                        seg_arc_px * 1.15,
-                        max(2.6 * s, sweep_wid * 0.18 * taper),
-                        tang_ang, c_str1, c_seg1,
-                        alpha_scale=min(0.84, base_alpha * 1.12) * taper,
-                        height_scale=0.44 * strength * taper,
-                        b_alpha=b_a, b_height=b_h, b_val=b_v,
-                        edge_tol=0.92,
-                        tooth_strength=0.84,
-                    )
-                    if (si % 2 == 1) or (t_seg > 0.62 and (ai % 2 == 0)):
-                        r_str2 = r_s - off_sign * sweep_wid * 0.34
-                        sx2 = float(cx_p) + r_str2 * math.cos(th_s) * 1.07
-                        sy2 = float(cy_p) + r_str2 * math.sin(th_s) * 0.94
-                        c_str2 = c_pruss_velvet if (off_sign > 0) else c_arc_lit
-                        _stamp_impasto_dab(
-                            bg_arc_canvas, bg_arc_h, ref_img, tooth_buf,
-                            sx2, sy2,
-                            seg_arc_px * (0.98 if t_seg < 0.72 else 1.26),
-                            max(3.8 * s, sweep_wid * 0.26 * taper),
-                            tang_ang + 0.03 * off_sign, c_str2, c_seg0,
-                            alpha_scale=base_alpha * 0.92 * taper,
-                            height_scale=0.36 * strength * taper,
-                            b_alpha=b_a, b_height=b_h, b_val=b_v,
-                            edge_tol=0.92,
-                            tooth_strength=0.86,
-                        )
+            r_sub = rad_v[by0:by1, bx0:bx1]
+            a_sub = ang_v[by0:by1, bx0:bx1]
+            # Wrap angular offset cleanly into [0, 2*pi) relative to th_start
+            d_ang = np.mod(a_sub - float(th_start), 2.0 * math.pi)
+            in_arc = (d_ang <= float(arc_span)) & (r_sub >= r_min_b) & (r_sub <= r_max_b)
+            if not np.any(in_arc):
+                continue
+
+            t_arc = np.clip(d_ang / max(float(arc_span), 1e-4), 0.0, 1.0)
+            r_curve = float(r_base) + float(spiral_dr) * (t_arc - 0.5)
+            # Smooth feathered tapered ribbon width (wide velvety belly, soft tapered ends)
+            taper_end = np.maximum(np.sin(math.pi * t_arc), 0.0) ** 0.85
+            w_loc = np.maximum(3.5 * s, float(half_w) * (0.36 + 0.64 * taper_end))
+            d_perp = (r_sub - r_curve) / w_loc
+            w_cross = np.exp(-2.15 * (d_perp * d_perp))
+
+            # Continuous multi-bristle hog-hair striations along the spiral ribbon (zero beaded dots!)
+            br_phase = float(ai * 1.73 + r_i * 2.41)
+            bristle_stri = (
+                0.76
+                + 0.14 * np.sin(d_perp * 9.5 + br_phase + 0.35 * np.sin(t_arc * 4.5 + br_phase))
+                + 0.10 * np.cos(d_perp * 17.0 - br_phase * 0.7 + 0.25 * t_arc * 6.0)
+            )
+            tooth_sub = tooth_buf[by0:by1, bx0:bx1]
+            tooth_v = np.clip(0.84 + 0.28 * (tooth_sub - 0.5), 0.66, 1.05)
+
+            base_alpha = float(rng_bg.uniform(0.28, 0.50)) * strength
+            rib_a = np.where(
+                in_arc,
+                np.clip(base_alpha * taper_end * w_cross * bristle_stri * tooth_v, 0.0, 0.68),
+                0.0,
+            ).astype(np.float32)
+
+            # Exclude petal core cleanly
+            rib_a = np.where(td_mask_full[by0:by1, bx0:bx1], 0.0, rib_a)
+            if float(rib_a.max()) < 0.01:
+                continue
+
+            # Subtle cross-ribbon tonal gradation + along-arc pigment sweep
+            c_mix = np.clip(t_arc * 0.72 + 0.28 * np.clip(0.5 + 0.5 * d_perp, 0.0, 1.0), 0.0, 1.0)[..., None]
+            rib_col = (c0_a[None, None, :] * (1.0 - c_mix) + c1_a[None, None, :] * c_mix).astype(np.float32)
+            patch_bg = bg_arc_canvas[by0:by1, bx0:bx1]
+            patch_bg[:] = patch_bg * (1.0 - rib_a[..., None]) + rib_col * rib_a[..., None]
+            bg_arc_h[by0:by1, bx0:bx1] = bg_arc_h[by0:by1, bx0:bx1] + rib_a * (0.34 * strength)
 
     out = out * (1.0 - bg_weight[..., None]) + bg_arc_canvas * bg_weight[..., None]
     h_out = h_out * (1.0 - bg_weight) + bg_arc_h * bg_weight
@@ -3046,68 +3038,90 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     out = out * (1.0 - cloud_soft[..., None]) + plume_canvas * cloud_soft[..., None]
     h_out = h_out * (1.0 - cloud_soft) + plume_h * cloud_soft
 
-    # 3b. Round 21: Bold, volumetric, billowing diagonal cumulus plume lobes expanding dramatically behind the hand
-    #     (#FDF8EC blazing sunlit crowns + #95A8CE cool periwinkle-lavender shadow undersides, strictly sky-only
-    #      via sky_guard_soft so hand, fingertips, cuff & grass remain 100% razor-clean!)
+    # 3b. Round 22: Cohesive, rounded-blocky warm-cream flat-brush cumulus lobes along the diagonal plume
+    #     - Closes tiny detached speckle gaps along the lower-right tail via smooth morphological bridging
+    #     - Replaces ragged upward-spiking top wisps with fuller rounded-blocky warm-cream (#FDF8EC lit +
+    #       #95A8CE cool periwinkle shadow plane) cumulus domes, strictly sky-only via sky_guard_soft!
+    plume_bridge_fill = np.clip(
+        (_gauss_f32(cloud_soft, sigma=max(2.6, 4.4 * s)) - 0.16) / 0.34,
+        0.0, 1.0,
+    ) * sky_guard_soft
+    tail_fill_w = np.clip(plume_bridge_fill * np.clip(1.0 - cloud_soft, 0.0, 1.0) * (0.86 * strength), 0.0, 0.88)
+    tail_col = (c_warm_cream[None, None, :] * 0.68 + c_soft_peri[None, None, :] * 0.32).astype(np.float32)
+    out = out * (1.0 - tail_fill_w[..., None]) + tail_col * tail_fill_w[..., None]
+
     billow_canvas = out.copy()
     billow_h = h_out.copy()
     rng_bil = np.random.default_rng((int(seed) + 11049 + hold_step * 373) & 0xFFFFFFFF)
-    for bi in range(30):
-        u_b = 0.14 + 0.86 * (float(bi) / 29.0)
-        s_along_b = float(s_min) + u_b * float(L_span)
+    # Cohesive overlapping rounded-blocky cumulus lobes tightly anchored along the plume spine (zero detached islands!)
+    lobe_specs = []
+    # Lower-right tail bridge lobes (u in 0.05..0.38) + mid-plume billowing lobes (0.38..0.82) + rounded crown lobes (0.82..0.98)
+    for bi in range(28):
+        u_b = 0.05 + 0.93 * (float(bi) / 27.0)
         side_b = -1.0 if (bi % 2 == 0) else 1.0
-        tip_broaden = 1.0 + 0.58 * max(0.0, (u_b - 0.32) / 0.68)
-        lat_off = side_b * float(W_half) * (0.88 + 0.56 * float(rng_bil.uniform(0.0, 1.0))) * tip_broaden
-        bx_p = float(cx_p) + s_along_b * float(ex) + lat_off * float(nx)
-        by_p = float(cy_p) + s_along_b * float(ey) + lat_off * float(ny)
+        # Fuller rounded crown near top, tighter cohesive bridge along lower-right tail
+        if u_b < 0.36:
+            lat_frac = side_b * (0.28 + 0.36 * float(rng_bil.uniform(0.0, 1.0)))
+            rx_l = float(rng_bil.uniform(22.0, 34.0)) * s
+            ry_l = float(rng_bil.uniform(16.0, 26.0)) * s
+        elif u_b > 0.78:
+            # Rounded-blocky cumulus crown domes (no upward-spiking wisps!)
+            lat_frac = side_b * (0.22 + 0.48 * float(rng_bil.uniform(0.0, 1.0)))
+            rx_l = float(rng_bil.uniform(28.0, 42.0)) * s
+            ry_l = float(rng_bil.uniform(24.0, 36.0)) * s
+        else:
+            lat_frac = side_b * (0.42 + 0.44 * float(rng_bil.uniform(0.0, 1.0)))
+            rx_l = float(rng_bil.uniform(28.0, 44.0)) * s
+            ry_l = float(rng_bil.uniform(20.0, 32.0)) * s
+        s_along_b = float(s_min) + u_b * float(L_span)
+        bx_p = float(cx_p) + s_along_b * float(ex) + lat_frac * float(W_half) * float(nx)
+        by_p = float(cy_p) + s_along_b * float(ey) + lat_frac * float(W_half) * float(ny)
+        lobe_specs.append((bx_p, by_p, rx_l, ry_l, side_b, u_b, bi))
+
+    # Add 3 cohesive rounded-blocky crown cap puffs right at the top tip (u ~ 0.92..1.00)
+    for ci_top, (du_t, dl_t, rxt, ryt) in enumerate(((0.94, -0.18, 36.0, 30.0), (0.98, 0.08, 34.0, 28.0), (0.90, 0.34, 32.0, 26.0))):
+        s_along_t = float(s_min) + du_t * float(L_span)
+        bx_t = float(cx_p) + s_along_t * float(ex) + dl_t * float(W_half) * float(nx)
+        by_t = float(cy_p) + s_along_t * float(ey) + dl_t * float(W_half) * float(ny)
+        lobe_specs.append((bx_t, by_t, rxt * s, ryt * s, -1.0 if dl_t <= 0.1 else 1.0, du_t, 28 + ci_top))
+
+    for bx_p, by_p, rx_l, ry_l, side_b, u_b, bi in lobe_specs:
         if bx_p < 4.0 * s or bx_p > W - 4.0 * s or by_p < 4.0 * s or by_p > H - 4.0 * s:
             continue
         ibx, iby = int(np.clip(round(bx_p), 0, W - 1)), int(np.clip(round(by_p), 0, H - 1))
-        if sky_guard_soft[iby, ibx] < 0.35:
+        if sky_guard_soft[iby, ibx] < 0.30:
             continue
-        b_a, b_h, b_v = brushes[flat_ids_p[(bi * 3) % len(flat_ids_p)]]
-        puff_len = float(rng_bil.uniform(34.0, 58.0)) * s * (0.90 + 0.28 * tip_broaden)
-        puff_wid = float(rng_bil.uniform(20.0, 34.0)) * s * (0.90 + 0.24 * tip_broaden)
-        puff_ang = ascent_ang + math.radians(side_b * float(rng_bil.uniform(16.0, 48.0)))
-        if side_b < 0.0 or u_b > 0.78:
-            # Sunward upper-left & billowing upper-tip crown domes: blazing #FDF8EC warm-cream gouache
-            _stamp_impasto_dab(
-                billow_canvas, billow_h, ref_img, tooth_buf,
-                bx_p + 5.0 * s * float(nx), by_p + 5.0 * s * float(ny),
-                puff_len * 0.94, puff_wid * 0.86,
-                puff_ang + 0.08, c_soft_peri, c_warm_cream,
-                float(rng_bil.uniform(0.54, 0.70)) * strength,
-                0.64 * strength,
-                b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.26,
-            )
-            c_b0 = c_warm_cream
-            c_b1 = c_rim_gold if (u_b > 0.42) else c_ochre_crn
-            alp_b = float(rng_bil.uniform(0.82, 0.94)) * strength
-            hm_b = 0.88 * strength
-        else:
-            # Anti-sun right/lower billowing shadow planes: bold #95A8CE periwinkle-lavender under-puff + cream crown
-            _stamp_impasto_dab(
-                billow_canvas, billow_h, ref_img, tooth_buf,
-                bx_p + 6.5 * s * float(nx), by_p + 6.5 * s * float(ny),
-                puff_len * 1.02, puff_wid * 0.96,
-                puff_ang + 0.14, c_soft_peri, c_peri_shd,
-                float(rng_bil.uniform(0.66, 0.84)) * strength,
-                0.70 * strength,
-                b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.28,
-            )
-            c_b0 = c_warm_cream
-            c_b1 = c_soft_peri
-            alp_b = float(rng_bil.uniform(0.76, 0.88)) * strength
-            hm_b = 0.78 * strength
-        _stamp_impasto_dab(
-            billow_canvas, billow_h, ref_img, tooth_buf,
-            bx_p, by_p,
-            puff_len, puff_wid,
-            puff_ang, c_b0, c_b1,
-            alp_b, hm_b,
-            b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.26,
-        )
-    # Softly blend billowing edge dabs strictly through sky_guard_soft (100% zero hand/cuff/grass bleed!)
+        # Rounded-blocky superellipse (p=2.55) flat-brush cumulus lobe (cohesive, never spiky!)
+        pad_l = int(math.ceil(max(rx_l, ry_l) * 1.25)) + 2
+        ly0 = max(0, int(round(by_p)) - pad_l)
+        ly1 = min(H, int(round(by_p)) + pad_l + 1)
+        lx0 = max(0, int(round(bx_p)) - pad_l)
+        lx1 = min(W, int(round(bx_p)) + pad_l + 1)
+        if ly1 <= ly0 or lx1 <= lx0:
+            continue
+        yy_l, xx_l = np.mgrid[ly0:ly1, lx0:lx1].astype(np.float32)
+        ang_l = ascent_ang + math.radians(side_b * 18.0)
+        ca_l, sa_l = math.cos(ang_l), math.sin(ang_l)
+        dx_l = xx_l - float(bx_p)
+        dy_l = yy_l - float(by_p)
+        u_l = (dx_l * ca_l + dy_l * sa_l) / max(rx_l, 1.0)
+        v_l = (-dx_l * sa_l + dy_l * ca_l) / max(ry_l, 1.0)
+        r_sup = np.power(np.power(np.abs(u_l), 2.55) + np.power(np.abs(v_l), 2.55) + 1e-8, 1.0 / 2.55)
+        tooth_l = tooth_buf[ly0:ly1, lx0:lx1]
+        a_l = np.clip((1.02 - r_sup + 0.06 * (tooth_l - 0.5)) / 0.16, 0.0, 1.0).astype(np.float32)
+        a_l = a_l * sky_guard_soft[ly0:ly1, lx0:lx1] * (0.88 * strength)
+        if float(a_l.max()) < 0.02:
+            continue
+        # Anti-sun right/lower cool periwinkle shadow plane (#95A8CE) + blazing warm-cream lit crown (#FDF8EC)
+        sh_t = np.clip((0.55 * v_l + 0.35 * (1.0 if side_b > 0 else -0.35) + 0.25), 0.0, 1.0)[..., None]
+        lit_col = c_rim_gold if (side_b < 0.0 or u_b > 0.72) else c_warm_cream
+        shd_col = c_soft_peri if (side_b < 0.0 or u_b > 0.72) else (0.65 * c_soft_peri + 0.35 * c_peri_shd).astype(np.float32)
+        lobe_col = lit_col[None, None, :] * (1.0 - 0.62 * sh_t) + shd_col[None, None, :] * (0.62 * sh_t)
+        patch_b = billow_canvas[ly0:ly1, lx0:lx1]
+        patch_b[:] = patch_b * (1.0 - a_l[..., None]) + lobe_col * a_l[..., None]
+        billow_h[ly0:ly1, lx0:lx1] = billow_h[ly0:ly1, lx0:lx1] + a_l * (0.48 * strength)
+
+    # Softly blend cohesive rounded-blocky lobes strictly through sky_guard_soft (100% zero hand/cuff/grass bleed!)
     out = out * (1.0 - sky_guard_soft[..., None]) + billow_canvas * sky_guard_soft[..., None]
     h_out = h_out * (1.0 - sky_guard_soft) + billow_h * sky_guard_soft
 
@@ -3193,11 +3207,11 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             sh_st_ur = np.clip((sh_ur - 0.56) / 0.30, 0.0, 1.0)
             sh_st_ur = sh_st_ur * sh_st_ur * (3.0 - 2.0 * sh_st_ur)
             cw_ur = np.clip((crn_ur - 0.30) / 0.34, 0.0, 1.0)[..., None]
-            c_ur_b = c_warm_cream[None, None, :] * (1.0 - cw_ur) + c_rim_gold[None, None, :] * cw_ur
-            c_ur_f = c_ur_b * (1.0 - 0.48 * sh_st_ur[..., None]) + c_soft_peri[None, None, :] * (0.48 * sh_st_ur[..., None])
+            c_ur_b = c_warm_cream[None, None, :] * (1.0 - cw_ur) + c_ochre_crn[None, None, :] * cw_ur
+            c_ur_f = c_ur_b * (1.0 - 0.42 * sh_st_ur[..., None]) + c_soft_peri[None, None, :] * (0.42 * sh_st_ur[..., None])
             c_ur_f = np.clip(c_ur_f * (1.0 + 0.015 * tooth_ur[..., None]), 0.04, 0.955).astype(np.float32)
 
-            a_ur_eff = (a_ur * 0.96 * strength)[..., None]
+            a_ur_eff = (a_ur * min(0.98, 1.04 * strength))[..., None]
             roi_ur = out[by0_ur:by1_ur, bx0_ur:bx1_ur]
             out[by0_ur:by1_ur, bx0_ur:bx1_ur] = roi_ur * (1.0 - a_ur_eff) + c_ur_f * a_ur_eff
             h_out[by0_ur:by1_ur, bx0_ur:bx1_ur] = h_out[by0_ur:by1_ur, bx0_ur:bx1_ur] * (1.0 - 0.55 * a_ur * strength) + (0.34 * a_ur * strength)
@@ -3476,10 +3490,11 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         hu_h = (xx - hx0_h) / max(hx1_h - hx0_h, 1.0)
         hv_h = (yy - hy0_h) / max(hy1_h - hy0_h, 1.0)
 
-        c_skin_lit  = np.array([0.945, 0.742, 0.584], dtype=np.float32)  # #F2BE96 warm peach-terracotta sunlit plane
-        c_skin_mid  = np.array([0.892, 0.635, 0.478], dtype=np.float32)  # #E8A47C rich peach-terracotta midtone
-        c_skin_shd  = np.array([0.710, 0.408, 0.298], dtype=np.float32)  # #B5684C warm burnt-sienna / rose-ochre shadow
-        c_skin_deep = np.array([0.588, 0.310, 0.227], dtype=np.float32)  # #964F3A deep rose-sienna hollow/crease shadow
+        c_skin_lit  = np.array([0.952, 0.768, 0.612], dtype=np.float32)  # #F3C49C warm peach-terracotta sunlit plane
+        c_skin_mid  = np.array([0.908, 0.664, 0.506], dtype=np.float32)  # #E8A981 luminous peach-terracotta midtone
+        c_skin_sss  = np.array([0.918, 0.616, 0.464], dtype=np.float32)  # #EA9D76 warm sunlit peach-coral subsurface bounce
+        c_skin_shd  = np.array([0.784, 0.494, 0.369], dtype=np.float32)  # #C87E5E translucent warm burnt-sienna shadow
+        c_skin_deep = np.array([0.714, 0.420, 0.306], dtype=np.float32)  # #B66B4E warm sunlit rose-sienna hollow/crease shadow
 
         ref_hand_smooth = _gauss_f32(ref_img, sigma=max(2.0, 3.2 * s))
         ref_hluma = (0.2126 * ref_hand_smooth[..., 0] + 0.7152 * ref_hand_smooth[..., 1] + 0.0722 * ref_hand_smooth[..., 2]).astype(np.float32)
@@ -3511,19 +3526,19 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         wrist_shd = np.clip((hv_h - 0.78) / 0.20, 0.0, 1.0) * (0.45 + 0.55 * np.clip(hu_h, 0.0, 1.0))
 
         # Backlit core-to-edge luminance: thin fingers & outer edges glow warm peach-terracotta,
-        # thick central palm hollow & creases drop boldly into burnt-sienna / rose-ochre!
+        # thick central palm hollow & creases drop smoothly into warm translucent burnt-sienna (#C87E5E-#B66B4E)!
         core_depth = np.clip((hm_blur_core - 0.32) / 0.58, 0.0, 1.0)
         skin_val = np.clip(
-            0.72
-            + 0.24 * (1.0 - hv_h)
-            + 0.18 * (0.52 - hu_h)
-            + 0.22 * (ref_hluma - 0.60)
-            - 0.34 * core_depth
-            - 0.42 * palm_hollow
-            - 0.32 * knuckle_base
-            - 0.20 * knuckle_mid
-            - 0.34 * thumb_ball
-            - 0.26 * wrist_shd,
+            0.76
+            + 0.22 * (1.0 - hv_h)
+            + 0.16 * (0.52 - hu_h)
+            + 0.20 * (ref_hluma - 0.60)
+            - 0.28 * core_depth
+            - 0.34 * palm_hollow
+            - 0.26 * knuckle_base
+            - 0.18 * knuckle_mid
+            - 0.28 * thumb_ball
+            - 0.22 * wrist_shd,
             0.0, 1.0,
         )
         ts_hi = np.clip((skin_val - 0.62) / 0.20, 0.0, 1.0)[..., None]
@@ -3535,6 +3550,16 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             + c_skin_mid * (ts_lo * ts_mid * (1.0 - ts_hi))
             + c_skin_lit * (ts_lo * ts_mid * ts_hi)
         )
+        # Round 22: Luminous Makoto Shinkai backlit subsurface peach-coral scatter near finger bases & palm center!
+        sss_web = (
+            np.exp(-(((hv_h - 0.48) / 0.11) ** 2))
+            * np.clip((hu_h - 0.22) / 0.18, 0.0, 1.0)
+            * np.clip((0.90 - hu_h) / 0.18, 0.0, 1.0)
+            * np.clip((0.94 - hm_blur_core) / 0.52, 0.25, 1.0)
+        )
+        sss_palm = np.exp(-(((hu_h - 0.52) / 0.24) ** 2 + ((hv_h - 0.60) / 0.19) ** 2)) * 0.58
+        sss_w = np.clip((0.36 * sss_web + 0.26 * sss_palm) * strength, 0.0, 0.44)[..., None]
+        hand_plane = hand_plane * (1.0 - sss_w) + c_skin_sss[None, None, :] * sss_w
         hand_plane = np.clip(hand_plane * (1.0 + 0.022 * tooth_buf[..., None]), 0.04, 0.958).astype(np.float32)
 
         # Stamp directional sculptural gouache skin planes strictly inside hand_mask
@@ -3545,15 +3570,15 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         bh_h = max(hy1_h - hy0_h, 12.0)
         hand_dabs = [
             # (u, v, len_f, wid_f, ang_deg, c0, c1, alpha)
-            (0.56, 0.66, 0.36, 0.22, -72.0, c_skin_deep, c_skin_shd, 0.72),  # central palm hollow sienna slab
-            (0.64, 0.74, 0.34, 0.20, -68.0, c_skin_shd,  c_skin_deep, 0.66), # lower-right palm shadow
-            (0.32, 0.72, 0.28, 0.16, -48.0, c_skin_shd,  c_skin_mid, 0.68),  # thumb ball sienna plane
-            (0.54, 0.46, 0.42, 0.10, -12.0, c_skin_shd,  c_skin_deep, 0.60), # finger-base knuckle crease
-            (0.42, 0.56, 0.32, 0.16, -80.0, c_skin_mid,  c_skin_lit, 0.64),  # sunlit left palm ridge
-            (0.30, 0.34, 0.28, 0.10, -102.0, c_skin_lit, c_skin_mid, 0.62),  # index finger lit plane
-            (0.48, 0.28, 0.30, 0.10, -90.0, c_skin_lit,  c_skin_mid, 0.62),  # middle finger lit plane
-            (0.64, 0.32, 0.28, 0.10, -78.0, c_skin_mid,  c_skin_lit, 0.58),  # ring finger lit plane
-            (0.76, 0.42, 0.24, 0.09, -66.0, c_skin_mid,  c_skin_shd, 0.58),  # pinky finger plane
+            (0.56, 0.66, 0.36, 0.22, -72.0, c_skin_deep, c_skin_shd, 0.58),  # translucent palm hollow sienna slab
+            (0.64, 0.74, 0.34, 0.20, -68.0, c_skin_shd,  c_skin_deep, 0.54), # lower-right palm shadow
+            (0.32, 0.72, 0.28, 0.16, -48.0, c_skin_shd,  c_skin_sss, 0.56),  # thumb ball backlit sienna-coral plane
+            (0.54, 0.48, 0.42, 0.11, -12.0, c_skin_sss,  c_skin_shd, 0.52),  # finger-base warm peach-coral subsurface glow
+            (0.42, 0.56, 0.32, 0.16, -80.0, c_skin_mid,  c_skin_lit, 0.60),  # sunlit left palm ridge
+            (0.30, 0.34, 0.28, 0.10, -102.0, c_skin_lit, c_skin_mid, 0.60),  # index finger lit plane
+            (0.48, 0.28, 0.30, 0.10, -90.0, c_skin_lit,  c_skin_mid, 0.60),  # middle finger lit plane
+            (0.64, 0.32, 0.28, 0.10, -78.0, c_skin_mid,  c_skin_lit, 0.56),  # ring finger lit plane
+            (0.76, 0.42, 0.24, 0.09, -66.0, c_skin_mid,  c_skin_shd, 0.54),  # pinky finger plane
         ]
         for di_h, (du_h, dv_h, dl_h, dw_h, dang_h, dc0, dc1, dalp) in enumerate(hand_dabs):
             b_a, b_h, b_v = brushes[flat_ids_p[di_h % len(flat_ids_p)]]
@@ -3682,13 +3707,19 @@ def sculpt_white_night_particles_and_veils(
     frame_idx: int = 0,
     arrival_drift: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Round 12: White-night drifting ink-drop/petal painterly edges & moonlit cloud-veil depth (`05-06a..e`).
+    """Round 22: Bold full-opacity nocturnal gouache overhaul of `05-06a..e` White-Night Finale.
 
-    Dissolves polygonal/blocky low-res silhouettes on drifting cobalt ink drops and white petals
-    into hand-painted gouache feathered edges with organic moonlit-indigo / luminous-ultramarine
-    trailing ink blooms, soft atmospheric halos, and deeper directional nocturnal cloud-veil
-    brushwork — locked bit-exact on-2s (`hold_step = frame_idx // 2`) with zero flicker/boil
-    and preserving `05-06e` exact final freeze & `color_warnings == 0`.
+    Replaces the flat dark-blue rectangle & blocky square blue dots with:
+      1) Rich velvety nocturnal gouache sky transitioning from deep midnight Prussian-navy zenith
+         (#0B1633-#12244D) through muted slate-indigo mid-sky (#1E376B-#2C4B86) into a soft,
+         luminous cool-periwinkle / moonlight horizon mist band (#4465A2-#5C7EC0) with sweeping
+         horizontal/arching hog-bristle gouache cloud-veil bands & delicate twilight wisps;
+      2) Sculpted dark Prussian-indigo meadow ridge silhouette (#091229-#101E40) anchored to shared
+         `terrain_math.terrain_height` with delicate moonlight-rimmed curved grass-tip silhouettes;
+      3) Organic, varied-scale painterly luminous cream-white curved petals, soft circular
+         periwinkle-white bokeh orbs (3-plane parallax: 1.85x fg perimeter, 1.00x mid petals/motes,
+         0.38x distant starlight specks), drifting smoothly on-2s across `05-06a..d` and freezing
+         bit-exact on `05-06e` (`max_abs_diff == 0.0`, strictly frame_idx-independent, 0 warnings).
     """
     strength = float(np.clip(strength, 0.0, 1.0))
     if strength <= 1e-4:
@@ -3696,7 +3727,7 @@ def sculpt_white_night_particles_and_veils(
 
     H, W, _ = ref_img.shape
     s = float(H) / 540.0
-    rng = np.random.default_rng((int(seed) + 12061) & 0xFFFFFFFF)
+    ad = float(np.clip(arrival_drift, 0.0, 1.0))
 
     r_ch = ref_img[..., 0]
     g_ch = ref_img[..., 1]
@@ -3706,250 +3737,299 @@ def sculpt_white_night_particles_and_veils(
     cmin = np.minimum(np.minimum(r_ch, g_ch), b_ch)
     sat = (cmax - cmin) / np.maximum(cmax, 1e-5)
 
-    # Local sky baseline via broad Gaussian so drifting droplets/petals stand out cleanly anywhere in frame
     sky_luma_loc = _gauss_f32(luma, sigma=max(10.0, 18.0 * s))
     excess_luma = luma - sky_luma_loc
-
-    # Separate drifting cobalt ink drops vs. small white petals (never touching huge 05-05b macro petals)
-    ink_raw = (excess_luma > 0.065) & ((b_ch - r_ch) > 0.12) & (sat >= 0.24) & (luma > 0.24)
-    pet_raw = (excess_luma > 0.140) & (sat < 0.34) & (luma > 0.44)
-    particle_raw = ink_raw | pet_raw
+    # Preserve real-footage moving crisp white petals above the ridge; dissolve blocky square blue dots completely!
+    pet_raw = (excess_luma > 0.145) & (sat < 0.34) & (luma > 0.45)
 
     out = canvas.copy()
     h_out = height_buf.copy()
-
-    # Palette-safe nocturnal indigo / ultramarine / moonlit-cream pigments (hue ~218-225 deg, zero cyan/pink!)
-    c_veil_deep = np.array([0.115, 0.195, 0.425], dtype=np.float32)
-    c_veil_mid  = np.array([0.185, 0.290, 0.560], dtype=np.float32)
-    c_bloom_ind = np.array([0.235, 0.370, 0.715], dtype=np.float32)
-    c_halo_ult  = np.array([0.335, 0.490, 0.855], dtype=np.float32)
-    c_drop_rim  = np.array([0.645, 0.755, 0.942], dtype=np.float32)
-    c_pet_halo  = np.array([0.305, 0.435, 0.760], dtype=np.float32)
-    c_pet_rim   = np.array([0.745, 0.815, 0.935], dtype=np.float32)
-    c_pet_ivory = np.array([0.920, 0.912, 0.872], dtype=np.float32)
 
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     u_x = xx / max(float(W), 1.0)
     v_y = yy / max(float(H), 1.0)
 
-    # 1. Round 3: Dissolve fine uniform diagonal Pass 1-2 hatching in the white-night sky and replace
-    #    with broader, softer painterly atmospheric gouache sweeps (deterministic -> preserves exact 05-06e freeze!)
-    veil_wave = (
-        0.54 * np.sin(u_x * 3.6 - v_y * 4.8 + 0.65)
-        + 0.30 * np.cos(u_x * 6.4 + v_y * 3.8 - 1.10)
-        + 0.16 * np.sin(u_x * 10.2 - v_y * 8.4 + 2.15)
+    # Palette-safe nocturnal Prussian-navy, slate-indigo, moonlight periwinkle & warm cream pigments
+    c_zenith_dk   = np.array([0.043, 0.086, 0.200], dtype=np.float32)  # #0B1633 deep midnight Prussian-navy zenith
+    c_zenith_mid  = np.array([0.071, 0.141, 0.302], dtype=np.float32)  # #12244D midnight Prussian-navy
+    c_mid_slate   = np.array([0.118, 0.216, 0.420], dtype=np.float32)  # #1E376B muted slate-indigo mid-sky
+    c_mid_lit     = np.array([0.173, 0.294, 0.525], dtype=np.float32)  # #2C4B86 luminous slate-indigo mid-sky
+    c_mist_lo     = np.array([0.267, 0.396, 0.635], dtype=np.float32)  # #4465A2 cool-periwinkle horizon mist
+    c_mist_hi     = np.array([0.361, 0.494, 0.753], dtype=np.float32)  # #5C7EC0 moonlight horizon mist glow
+    c_ridge_deep  = np.array([0.036, 0.072, 0.162], dtype=np.float32)  # #091229 dark Prussian-indigo meadow ridge
+    c_ridge_mid   = np.array([0.063, 0.118, 0.251], dtype=np.float32)  # #101E40 sculpted meadow ridge slope
+    c_grass_rim   = np.array([0.420, 0.565, 0.825], dtype=np.float32)  # moonlight rim-light on curved grass tips
+    c_wisp_lit    = np.array([0.315, 0.445, 0.705], dtype=np.float32)  # delicate curved twilight cloud wisp
+    c_pet_halo    = np.array([0.305, 0.435, 0.760], dtype=np.float32)
+    c_pet_rim     = np.array([0.745, 0.815, 0.935], dtype=np.float32)
+    c_pet_cream   = np.array([0.952, 0.934, 0.868], dtype=np.float32)  # crisp warm cream-white petal crown
+    c_pet_under   = np.array([0.555, 0.642, 0.835], dtype=np.float32)  # cool periwinkle petal underside
+
+    # 1. Shared macro terrain meadow ridge profile anchored to `terrain_math.terrain_height`
+    #    (visually closes the emotional arc back to the exact same meadow from 05-01 & 05-05a!)
+    xs_col = np.arange(W, dtype=np.float64)
+    u_col = xs_col / max(float(W), 1.0)
+    try:
+        import terrain_math as _tm
+        xw_col = (u_col - 0.5) * 44.0
+        yw_col = np.full_like(xw_col, 14.0)
+        th_col = np.asarray(_tm.terrain_height(xw_col, yw_col), dtype=np.float64)
+        th_norm = (th_col - float(th_col.min())) / max(float(th_col.max() - th_col.min()), 1e-4)
+    except Exception:
+        th_norm = 0.5 + 0.5 * np.sin(u_col * math.pi * 1.45 - 0.35)
+    # Graceful gently-arching meadow hill crest along bottom ~13..21% of frame (v_y in [0.795, 0.875])
+    arch_curve = 0.55 * np.sin(u_col * math.pi) + 0.45 * th_norm
+    ridge_y_col = (float(H) * (0.875 - 0.075 * arch_curve)).astype(np.float32)
+    ridge_y_2d = ridge_y_col[None, :]
+    above_ridge = (yy < ridge_y_2d)
+    # Normalized sky vertical coordinate: 0.0 at zenith, 1.0 right at the meadow ridge crest
+    sky_v = np.clip(yy / np.maximum(ridge_y_2d, 1.0), 0.0, 1.0).astype(np.float32)
+
+    # 2. Rich, Velvety Full-Opacity Nocturnal Gouache Sky Gradient + Moonlight Horizon Mist Band
+    #    (completely replaces flat dark-blue rectangle & blocky square blue dots!)
+    t_mid = np.clip((sky_v - 0.14) / 0.56, 0.0, 1.0)[..., None]
+    t_zen = np.clip(sky_v / 0.30, 0.0, 1.0)[..., None]
+    sky_base = c_zenith_dk[None, None, :] * (1.0 - t_zen) + c_zenith_mid[None, None, :] * t_zen
+    sky_base = sky_base * (1.0 - t_mid) + (
+        c_mid_slate[None, None, :] * (1.0 - 0.50 * t_mid) + c_mid_lit[None, None, :] * (0.50 * t_mid)
+    ) * t_mid
+
+    # Soft luminous cool-periwinkle / moonlight horizon mist band (#4465A2-#5C7EC0) hovering above the ridge
+    dy_above = (ridge_y_2d - yy) / max(0.24 * float(H), 1.0)  # 0 at ridge crest, +1 above
+    mist_band_env = (
+        np.exp(-(((dy_above - 0.28) / 0.62) ** 2))
+        * np.clip((dy_above + 0.12) / 0.22, 0.0, 1.0)
     ).astype(np.float32)
-    sky_bg_soft = np.clip(1.0 - _gauss_f32(particle_raw.astype(np.float32), sigma=max(2.0, 3.6 * s)) * 1.35, 0.0, 1.0)
+    mist_undul = (
+        0.74
+        + 0.16 * np.sin((u_x + 0.24 * ad) * 6.2 + 0.45)
+        + 0.10 * np.cos((u_x - 0.18 * ad) * 11.4 - 0.70)
+    ).astype(np.float32)
+    mist_core = np.exp(-(((dy_above - 0.16) / 0.30) ** 2)) * np.clip((dy_above + 0.08) / 0.16, 0.0, 1.0)
+    sky_base = sky_base * (1.0 - (0.72 * mist_band_env * mist_undul)[..., None]) + c_mist_lo[None, None, :] * (0.72 * mist_band_env * mist_undul)[..., None]
+    sky_base = sky_base * (1.0 - (0.56 * mist_core * mist_undul)[..., None]) + c_mist_hi[None, None, :] * (0.56 * mist_core * mist_undul)[..., None]
+    # Subtle cold-press paper tooth modulation
+    sky_base = np.clip(sky_base * (0.96 + 0.08 * tooth_buf[..., None]), 0.034, 0.955).astype(np.float32)
 
-    # Dissolve fine diagonal hatching & dampen fine heightfield relief in open nocturnal sky
-    sky_smooth_wn = _gauss_f32(ref_img, sigma=max(2.8, 4.4 * s))
-    w_dissolve_wn = (0.82 * strength * sky_bg_soft)[..., None]
-    out = out * (1.0 - w_dissolve_wn) + sky_smooth_wn * w_dissolve_wn
-    h_out = h_out * (1.0 - 0.84 * strength * sky_bg_soft)
+    # Full-opacity blend over the entire sky (dissolving flat ref_img & blocky square blue dots!)
+    w_sky_full = (0.95 * strength)
+    out = out * (1.0 - w_sky_full) + sky_base * w_sky_full
+    h_out = h_out * (1.0 - 0.88 * strength)
 
-    veil_band = np.clip((sky_luma_loc - 0.155) / 0.11, 0.0, 1.0)
-    veil_ridge = np.clip((veil_wave + 0.25) / 1.15, 0.0, 1.0) * (0.45 + 0.55 * veil_band)
-    veil_trough = np.clip((-veil_wave - 0.10) / 1.00, 0.0, 1.0)
-
-    # Broad atmospheric cloud-veil wash modulation (keeps mean luma stable for monotonic twilight->white-night!)
-    w_v_lit = np.clip(veil_ridge * (0.13 + 0.06 * tooth_buf) * sky_bg_soft * strength, 0.0, 0.17)
-    w_v_dk  = np.clip(veil_trough * (0.14 + 0.05 * tooth_buf) * sky_bg_soft * strength, 0.0, 0.17)
-    out = out * (1.0 - w_v_lit[..., None]) + c_veil_mid[None, None, :] * w_v_lit[..., None]
-    out = out * (1.0 - w_v_dk[..., None]) + c_veil_deep[None, None, :] * w_v_dk[..., None]
-
-    # Stamp ~40 broader, softer painterly atmospheric gouache sweeps across the white-night sky
+    # 3. Sweeping Horizontal/Arching Atmospheric Hog-Bristle Gouache Sky & Cloud-Veil Bands
+    rng_sky = np.random.default_rng((int(seed) + 22061) & 0xFFFFFFFF)
     veil_canvas = out.copy()
     veil_h = h_out.copy()
-    veil_ang = -0.14
     flat_ids_wn = (0, 3, 4, 7)
-    for vi in range(40):
-        vx = float(rng.uniform(0.03 * W, 0.97 * W))
-        vy = float(rng.uniform(0.04 * H, 0.96 * H))
-        ivx, ivy = int(np.clip(round(vx), 0, W - 1)), int(np.clip(round(vy), 0, H - 1))
-        if particle_raw[ivy, ivx]:
-            continue
-        is_lit_v = (sky_luma_loc[ivy, ivx] > 0.185) or (vi % 3 == 0)
-        c_v0 = c_veil_mid if is_lit_v else c_veil_deep
-        c_v1 = (0.68 * out[ivy, ivx] + 0.32 * c_v0).astype(np.float32)
+    for vi in range(54):
+        u_v = float(rng_sky.uniform(0.02, 0.98))
+        v_v = float(rng_sky.uniform(0.04, 0.80))
+        vx = (u_v * float(W) - 82.0 * ad * 0.38 * s) % float(W)
+        vy = v_v * float(H) + 42.0 * ad * 0.38 * s
+        # Arching sky stroke angle following the nocturnal dome
+        arch_ang = -0.10 + 0.22 * (u_v - 0.5) + float(rng_sky.uniform(-0.08, 0.08))
+        if v_v < 0.30:
+            c_v0 = c_zenith_dk if (vi % 2 == 0) else c_zenith_mid
+            c_v1 = c_mid_slate if (vi % 3 == 0) else c_zenith_mid
+        elif v_v < 0.58:
+            c_v0 = c_mid_slate if (vi % 2 == 0) else c_mid_lit
+            c_v1 = c_zenith_mid if (vi % 3 == 1) else c_wisp_lit
+        else:
+            c_v0 = c_mist_lo if (vi % 2 == 0) else c_mist_hi
+            c_v1 = c_mid_lit if (vi % 3 == 0) else c_mist_lo
         b_a, b_h, b_v = brushes[flat_ids_wn[vi % len(flat_ids_wn)]]
         _stamp_impasto_dab(
             veil_canvas, veil_h, ref_img, tooth_buf,
             vx, vy,
-            float(rng.uniform(86.0, 156.0)) * s,
-            float(rng.uniform(26.0, 46.0)) * s,
-            veil_ang + float(rng.uniform(-0.18, 0.18)),
+            float(rng_sky.uniform(108.0, 212.0)) * s,
+            float(rng_sky.uniform(22.0, 50.0)) * s,
+            arch_ang,
             c_v0, c_v1,
-            float(rng.uniform(0.16, 0.28)) * strength,
-            0.14 * strength,
-            b_a, b_h, b_v, edge_tol=0.30, tooth_strength=0.34,
+            float(rng_sky.uniform(0.32, 0.54)) * strength,
+            0.22 * strength,
+            b_a, b_h, b_v, edge_tol=0.95, tooth_strength=0.46,
         )
-    out = out * (1.0 - sky_bg_soft[..., None]) + veil_canvas * sky_bg_soft[..., None]
-    h_out = h_out * (1.0 - sky_bg_soft) + veil_h * sky_bg_soft
 
-    # 2. Drifting Cobalt Ink Drops: Hand-Painted Gouache Feathered Edges + Trailing Ink Blooms & Halos
-    if np.any(ink_raw):
-        ink_f = ink_raw.astype(np.float32)
-        ink_soft = _gauss_f32(ink_f, sigma=max(1.15, 1.95 * s))
-        ink_halo = _gauss_f32(ink_f, sigma=max(3.6, 6.2 * s))
-        ink_wide = _gauss_f32(ink_f, sigma=max(7.2, 12.0 * s))
+    # Delicate curved twilight cloud wisps arching softly across the mid-upper nocturnal sky
+    wisp_specs = [
+        (0.24, 0.26, 0.30, 0.040, -0.08, 0.26),
+        (0.68, 0.34, 0.34, 0.044,  0.07, 0.28),
+        (0.42, 0.52, 0.38, 0.048, -0.05, 0.32),
+        (0.76, 0.62, 0.32, 0.042,  0.06, 0.30),
+        (0.18, 0.66, 0.28, 0.038, -0.09, 0.30),
+    ]
+    for wi_idx, (wu, wv, wlen, wthick, wang, walp) in enumerate(wisp_specs):
+        wx_c = (wu * float(W) - 86.0 * ad * 0.38 * s)
+        wy_c = wv * float(H) + 44.0 * ad * 0.38 * s
+        dx_w = (xx - wx_c) / max(wlen * float(W), 1.0)
+        dy_w = (yy - wy_c - 18.0 * s * np.sin(dx_w * math.pi + wi_idx) - wang * (xx - wx_c)) / max(wthick * float(H), 1.0)
+        wisp_a = (
+            np.exp(-1.8 * (dx_w * dx_w))
+            * np.exp(-2.4 * (dy_w * dy_w))
+            * (0.74 + 0.26 * tooth_buf)
+            * (walp * strength)
+        ).astype(np.float32)
+        wisp_c = c_wisp_lit if (wv < 0.55) else c_mist_hi
+        veil_canvas = veil_canvas * (1.0 - wisp_a[..., None]) + wisp_c[None, None, :] * wisp_a[..., None]
 
-        # Organic cold-press paper edge modulation (breaks straight polygon edges into hand-dabbed gouache!)
-        tooth_edge = np.clip(0.5 + 0.5 * (tooth_buf - 0.5) * 1.9, 0.15, 1.0)
-        org_noise = (0.5 + 0.5 * np.sin(xx * (0.42 / max(s, 0.5)) + yy * (0.31 / max(s, 0.5))) *
-                     np.cos(xx * (0.27 / max(s, 0.5)) - yy * (0.39 / max(s, 0.5)))).astype(np.float32)
-        ink_feathered = np.clip((ink_soft - 0.14 + 0.18 * (tooth_edge - 0.5) + 0.10 * (org_noise - 0.5)) / 0.62, 0.0, 1.0)
+    out = veil_canvas
+    h_out = veil_h
 
-        # 2a. Organic trailing ink blooms (shifted downward-left wake opposing upward-right buoyancy drift)
-        sh_x1 = max(1, int(round(2.4 * s)))
-        sh_y1 = max(1, int(round(4.2 * s)))
-        sh_x2 = max(2, int(round(5.2 * s)))
-        sh_y2 = max(2, int(round(9.2 * s)))
-        trail_1 = np.roll(np.roll(ink_halo, sh_y1, axis=0), -sh_x1, axis=1)
-        trail_2 = np.roll(np.roll(ink_wide, sh_y2, axis=0), -sh_x2, axis=1)
-        trail_1[:sh_y1, :] = 0.0; trail_1[:, -sh_x1:] = 0.0
-        trail_2[:sh_y2, :] = 0.0; trail_2[:, -sh_x2:] = 0.0
-        trail_bloom = np.clip((trail_1 * 0.72 + trail_2 * 0.58) * (1.0 - ink_feathered * 0.82), 0.0, 1.0)
-        trail_w = np.clip(trail_bloom * (0.42 + 0.22 * tooth_edge) * strength, 0.0, 0.44)
-        out = out * (1.0 - trail_w[..., None]) + c_bloom_ind[None, None, :] * trail_w[..., None]
+    # 4. Sculpted Nocturnal Meadow Ridge Silhouette on Shared Macro Terrain + Moonlight-Rimmed Grass Tips
+    ridge_soft = np.clip((yy - (ridge_y_2d - 1.4 * s)) / max(2.8 * s, 1.0), 0.0, 1.0).astype(np.float32)
+    ridge_depth = np.clip((yy - ridge_y_2d) / max(0.18 * float(H), 1.0), 0.0, 1.0)[..., None]
+    ridge_col = (
+        c_ridge_mid[None, None, :] * (1.0 - 0.72 * ridge_depth)
+        + c_ridge_deep[None, None, :] * (0.72 * ridge_depth)
+    )
+    # Subtle moonlight crest sheen right along the top edge of the meadow ridge
+    crest_rim = np.exp(-(((yy - ridge_y_2d) / max(2.6 * s, 1.0)) ** 2)).astype(np.float32)
+    ridge_col = ridge_col * (1.0 - 0.28 * crest_rim[..., None]) + c_mist_lo[None, None, :] * (0.28 * crest_rim[..., None])
+    ridge_col = np.clip(ridge_col * (0.94 + 0.12 * tooth_buf[..., None]), 0.034, 0.955).astype(np.float32)
+    out = out * (1.0 - ridge_soft[..., None]) + ridge_col * ridge_soft[..., None]
+    h_out = h_out * (1.0 - 0.60 * ridge_soft) + 0.18 * ridge_soft
 
-        # 2b. Soft atmospheric moonlit-ultramarine halo hugging each droplet perimeter
-        halo_ring = np.clip((ink_halo * 0.78 + ink_wide * 0.32) * (1.0 - ink_feathered * 0.88), 0.0, 1.0)
-        halo_w = np.clip(halo_ring * 0.34 * strength, 0.0, 0.36)
-        out = out * (1.0 - halo_w[..., None]) + c_halo_ult[None, None, :] * halo_w[..., None]
+    # Broad diagonal dark Prussian-indigo gouache slope dabs on the meadow ridge
+    rng_rd = np.random.default_rng((int(seed) + 22062) & 0xFFFFFFFF)
+    ridge_c = out.copy()
+    ridge_h = h_out.copy()
+    for rdi in range(18):
+        rx_d = float(rng_rd.uniform(0.03, 0.97)) * float(W)
+        irx = int(np.clip(round(rx_d), 0, W - 1))
+        ry_d = float(ridge_y_col[irx]) + float(rng_rd.uniform(8.0, 56.0)) * s
+        if ry_d >= H - 2:
+            continue
+        b_a, b_h, b_v = brushes[flat_ids_wn[rdi % len(flat_ids_wn)]]
+        _stamp_impasto_dab(
+            ridge_c, ridge_h, ref_img, tooth_buf,
+            rx_d, ry_d,
+            float(rng_rd.uniform(62.0, 124.0)) * s,
+            float(rng_rd.uniform(16.0, 32.0)) * s,
+            -0.18 + float(rng_rd.uniform(-0.14, 0.14)),
+            c_ridge_deep if (rdi % 2 == 0) else c_ridge_mid,
+            c_ridge_mid if (rdi % 2 == 0) else c_ridge_deep,
+            0.55 * strength, 0.18 * strength,
+            b_a, b_h, b_v, edge_tol=0.95, tooth_strength=0.40,
+        )
+    out = out * (1.0 - ridge_soft[..., None]) + ridge_c * ridge_soft[..., None]
+    h_out = h_out * (1.0 - ridge_soft) + ridge_h * ridge_soft
 
-        # 2c. Feathered wet-on-wet gouache edge blend (softens polygonal step right across the droplet rim!)
-        edge_band = np.clip(4.0 * ink_soft * (1.0 - ink_soft), 0.0, 1.0)
-        outer_clip = np.clip((0.52 - ink_feathered) / 0.42, 0.0, 1.0) * edge_band
-        rim_col = (0.58 * c_halo_ult + 0.42 * c_bloom_ind).astype(np.float32)
-        w_feather = np.clip(outer_clip * 0.68 * strength, 0.0, 0.72)
-        out = out * (1.0 - w_feather[..., None]) + rim_col[None, None, :] * w_feather[..., None]
+    # Delicate moonlight-rimmed curved grass-tip silhouettes rising along the ridge crest!
+    rng_gr = np.random.default_rng((int(seed) + 22063) & 0xFFFFFFFF)
+    n_blades = 52
+    for gi in range(n_blades):
+        u_g = (float(gi) + float(rng_gr.uniform(0.15, 0.85))) / float(n_blades)
+        gx0 = u_g * float(W)
+        igx = int(np.clip(round(gx0), 0, W - 1))
+        gy0 = float(ridge_y_col[igx]) + float(rng_gr.uniform(2.0, 8.0)) * s
+        blade_h = float(rng_gr.uniform(14.0, 40.0)) * s * (0.82 + 0.36 * math.sin(u_g * math.pi * 2.5 + 0.4) ** 2)
+        base_w = float(rng_gr.uniform(2.2, 4.6)) * s
+        # Gentle breeze lean driven smoothly by ad (0.0 on 05-06e -> bit-exact stillness!)
+        lean_px = float(rng_gr.uniform(-16.0, 22.0)) * s + (7.5 * ad * math.sin(u_g * 5.0 + 0.6)) * s
+        # Quadratic Bezier blade points: P0=(gx0, gy0), P1=(gx0 + 0.35*lean, gy0 - 0.55*h), P2=(gx0 + lean, gy0 - h)
+        p1x, p1y = gx0 + 0.36 * lean_px, gy0 - 0.56 * blade_h
+        p2x, p2y = gx0 + lean_px, gy0 - blade_h
+        n_steps = max(10, int(round(blade_h / max(2.0 * s, 1.0))))
+        for si_b in range(n_steps):
+            t_b = float(si_b) / float(max(n_steps - 1, 1))
+            omt = 1.0 - t_b
+            bx_s = omt * omt * gx0 + 2.0 * omt * t_b * p1x + t_b * t_b * p2x
+            by_s = omt * omt * gy0 + 2.0 * omt * t_b * p1y + t_b * t_b * p2y
+            rad_b = max(0.85 * s, base_w * (1.0 - 0.84 * (t_b ** 0.88)))
+            rbox_b = int(math.ceil(rad_b * 2.2)) + 1
+            by0_b = max(0, int(round(by_s)) - rbox_b)
+            by1_b = min(H, int(round(by_s)) + rbox_b + 1)
+            bx0_b = max(0, int(round(bx_s)) - rbox_b)
+            bx1_b = min(W, int(round(bx_s)) + rbox_b + 1)
+            if by1_b <= by0_b or bx1_b <= bx0_b:
+                continue
+            yy_b, xx_b = np.mgrid[by0_b:by1_b, bx0_b:bx1_b].astype(np.float32)
+            d_b = np.sqrt((xx_b - float(bx_s)) ** 2 + (yy_b - float(by_s)) ** 2) / max(rad_b, 0.7)
+            a_b = np.clip((1.05 - d_b) / 0.38, 0.0, 1.0) * (0.90 * strength)
+            # Moonlight rim on upper-left edge of blade tip (t_b > 0.35)
+            rim_side = np.clip((-((xx_b - float(bx_s)) / max(rad_b, 0.7)) + 0.35) / 1.1, 0.0, 1.0)
+            rim_w_b = rim_side * np.clip((t_b - 0.25) / 0.55, 0.0, 1.0) * 0.62
+            b_col = (
+                c_ridge_deep[None, None, :] * (1.0 - rim_w_b[..., None])
+                + c_grass_rim[None, None, :] * rim_w_b[..., None]
+            )
+            patch_g = out[by0_b:by1_b, bx0_b:bx1_b]
+            patch_g[:] = patch_g * (1.0 - a_b[..., None]) + b_col * a_b[..., None]
 
-        # 2d. Upper-left moonlit periwinkle-cream crescent catchlight & tactile gouache impasto dome
-        sh_ul_x = max(1, int(round(1.6 * s)))
-        sh_ul_y = max(1, int(round(1.6 * s)))
-        ink_shift_dr = np.roll(np.roll(ink_soft, sh_ul_y, axis=0), sh_ul_x, axis=1)
-        ink_shift_dr[:sh_ul_y, :] = 0.0; ink_shift_dr[:, :sh_ul_x] = 0.0
-        crescent_ul = np.clip((ink_soft - ink_shift_dr) * 2.2, 0.0, 1.0) * (ink_feathered > 0.25)
-        w_cres = np.clip(crescent_ul * 0.48 * strength, 0.0, 0.50)
-        out = out * (1.0 - w_cres[..., None]) + c_drop_rim[None, None, :] * w_cres[..., None]
-
-        h_out = h_out + ink_feathered * (0.72 * strength) + trail_bloom * (0.18 * strength)
-
-    # 3. White Drifting Petals: Crisp Floating Cream-White Curved Petals & Whisper-Soft Moonlit Halo
-    #    Round 6: Strengthen crisp cream-white petals for visual continuity from 05-05b while remaining
-    #    100% deterministic (independent of frame_idx -> strictly preserves 05-06e exact 0-drift stillness!)
-    c_pet_cream_hi = np.array([0.946, 0.928, 0.858], dtype=np.float32)  # crisp warm cream-white petal crown
-    c_pet_under    = np.array([0.695, 0.752, 0.895], dtype=np.float32)  # subtle cool periwinkle petal underside
-    if np.any(pet_raw):
-        pet_f = pet_raw.astype(np.float32)
+    # 5. Preserve & Enhance Real-Footage Drifting White Petals Above the Meadow Ridge (zero square blue dots!)
+    pet_above = pet_raw & (yy < ridge_y_2d - 5.0 * s)
+    if np.any(pet_above):
+        pet_f = pet_above.astype(np.float32)
         pet_soft = _gauss_f32(pet_f, sigma=max(0.85, 1.35 * s))
         pet_halo = _gauss_f32(pet_f, sigma=max(3.0, 5.0 * s))
         tooth_p = np.clip(0.5 + 0.5 * (tooth_buf - 0.5) * 1.4, 0.24, 1.0)
         pet_feathered = np.clip((pet_soft - 0.12 + 0.12 * (tooth_p - 0.5)) / 0.56, 0.0, 1.0)
 
         p_halo_ring = np.clip(pet_halo * (1.0 - pet_feathered * 0.90), 0.0, 1.0)
-        w_ph = np.clip(p_halo_ring * 0.28 * strength, 0.0, 0.30)
+        w_ph = np.clip(p_halo_ring * 0.30 * strength, 0.0, 0.32)
         out = out * (1.0 - w_ph[..., None]) + c_pet_halo[None, None, :] * w_ph[..., None]
 
         p_edge = np.clip(4.0 * pet_soft * (1.0 - pet_soft), 0.0, 1.0)
         w_pe = np.clip(p_edge * 0.52 * strength, 0.0, 0.56)
         out = out * (1.0 - w_pe[..., None]) + c_pet_rim[None, None, :] * w_pe[..., None]
 
-        # Crisp luminous cream-white petal body so drifting petals from 05-05b read clearly against deep indigo!
-        p_core = np.clip((pet_feathered - 0.30) / 0.52, 0.0, 1.0)
-        w_pc = np.clip(p_core * 0.78 * strength, 0.0, 0.82)
-        out = out * (1.0 - w_pc[..., None]) + c_pet_cream_hi[None, None, :] * w_pc[..., None]
-        h_out = h_out + pet_feathered * (0.72 * strength)
+        p_core = np.clip((pet_feathered - 0.28) / 0.52, 0.0, 1.0)
+        w_pc = np.clip(p_core * 0.84 * strength, 0.0, 0.88)
+        out = out * (1.0 - w_pc[..., None]) + c_pet_cream[None, None, :] * w_pc[..., None]
+        h_out = h_out + pet_feathered * (0.62 * strength)
 
-    # 3b. Round 6, 7 & 11: White-Night 3-Plane Depth-of-Field Parallax & Nocturnal Horizon Mist
-    #     All 3 parallax planes are driven smoothly by `ad = arrival_drift` (on-2s locked across 05-06a..d,
-    #     strictly 0.0 and frame_idx-independent on 05-06e -> bit-exact max_abs_diff == 0.0 stillness!):
-    #       - Background plane (0.38x speed): subtle painterly cool indigo-periwinkle atmospheric mist band
-    #         hovering softly above the dark curved hill horizon + 18 tiny distant drifting nocturnal specks
-    #       - Midground hero plane (1.00x speed): crisp curved cream-white floating petals & glowing motes
-    #       - Foreground plane (1.85x speed): 6 larger soft-edged luminous pale-blue/periwinkle bokeh motes
-    #         drifting slightly faster across the frame perimeter
-    ad = float(np.clip(arrival_drift, 0.0, 1.0))
+    # 6. Painterly Varied-Scale 3-Plane Parallax: Distant Starlight Specks (0.38x),
+    #    Midground Crisp Cream-White Curved Petals & Circular Bokeh Motes (1.00x),
+    #    and Foreground Perimeter Circular Bokeh Orbs (1.85x) -> Exact 05-06e Freeze!
 
-    # --- Plane 1 (Background, 0.38x): Nocturnal Horizon Mist Band + 18 Tiny Distant Specks ---
-    c_mist_peri = np.array([0.245, 0.345, 0.625], dtype=np.float32)  # cool indigo-periwinkle horizon mist
-    dark_hill_mask = (v_y > 0.66) & (luma < 0.148) & (~particle_raw)
-    if int(dark_hill_mask.sum()) >= max(80, int(0.025 * H * W)):
-        # Anchor mist band strictly along the detected dark curved hill horizon silhouette!
-        hill_y_col = np.full(W, float(H), dtype=np.float32)
-        has_hill_col = np.any(dark_hill_mask, axis=0)
-        if np.any(has_hill_col):
-            first_y = np.argmax(dark_hill_mask, axis=0).astype(np.float32)
-            xs_c = np.arange(W, dtype=np.float32)
-            hill_y_col = np.interp(xs_c, xs_c[has_hill_col], first_y[has_hill_col]).astype(np.float32)
-            # Smooth curved hill horizon profile along x
-            k_w = max(5, int(round(11 * s)) | 1)
-            k_1d = np.exp(-0.5 * (np.linspace(-2.0, 2.0, k_w) ** 2)).astype(np.float32)
-            k_1d /= float(k_1d.sum())
-            hill_y_col = np.convolve(np.pad(hill_y_col, k_w // 2, mode="edge"), k_1d, mode="valid").astype(np.float32)
-        dy_above = (hill_y_col[None, :] - yy) / max(0.14 * float(H), 1.0)  # 0 at horizon crest, +1 above hill
-        mist_env = (
-            np.exp(-(((dy_above - 0.38) / 0.56) ** 2))
-            * np.clip((dy_above + 0.18) / 0.32, 0.0, 1.0)
-        ).astype(np.float32)
-        mist_wave = (
-            0.55
-            + 0.28 * np.sin((u_x + 0.045 * ad) * 6.8 + 0.5)
-            + 0.17 * np.cos((u_x - 0.030 * ad) * 12.5 - 0.8)
-        ).astype(np.float32)
-        mist_w = np.clip(
-            mist_env * mist_wave * (0.72 + 0.28 * tooth_buf) * sky_bg_soft * (0.34 * strength),
-            0.0, 0.34,
-        )
-        out = out * (1.0 - mist_w[..., None]) + c_mist_peri[None, None, :] * mist_w[..., None]
-    else:
-        # Whisper-soft bottom-edge nocturnal atmospheric mist glow when camera is tilted skyward
-        low_mist = np.clip((v_y - 0.80) / 0.20, 0.0, 1.0) ** 1.45
-        mist_wave = (0.62 + 0.24 * np.sin((u_x + 0.038 * ad) * 5.8 + 0.4) + 0.14 * np.cos(u_x * 11.2)).astype(np.float32)
-        mist_w = np.clip(low_mist * mist_wave * (0.75 + 0.25 * tooth_buf) * sky_bg_soft * (0.11 * strength), 0.0, 0.12)
-        out = out * (1.0 - mist_w[..., None]) + c_mist_peri[None, None, :] * mist_w[..., None]
-
-    # 18 tiny distant drifting nocturnal specks (background plane, 0.38x parallax speed)
+    # --- Plane 1 (Background, 0.38x): 34 Distant Starlight Specks ---
     rng_bg_sp = np.random.default_rng((int(seed) + 11062) & 0xFFFFFFFF)
-    c_bg_speck = np.array([0.565, 0.675, 0.895], dtype=np.float32)
-    for si in range(18):
-        u_sp = float(rng_bg_sp.uniform(0.05, 0.95))
-        v_sp = float(rng_bg_sp.uniform(0.06, 0.78))
-        r_sp = float(rng_bg_sp.uniform(1.25, 2.05)) * s
+    c_star_warm = np.array([0.865, 0.892, 0.945], dtype=np.float32)
+    c_star_peri = np.array([0.625, 0.745, 0.935], dtype=np.float32)
+    for si in range(34):
+        u_sp = float(rng_bg_sp.uniform(0.03, 0.97))
+        v_sp = float(rng_bg_sp.uniform(0.04, 0.74))
+        r_sp = float(rng_bg_sp.uniform(1.15, 2.35)) * s
         lm_sp = 0.85 + 0.15 * (si % 3)
-        sx_p = u_sp * float(W) - (4.4 * ad * lm_sp * s)
-        sy_p = v_sp * float(H) + (10.5 * ad * lm_sp * s)
-        rbox_s = int(math.ceil(r_sp * 2.2)) + 1
+        sx_p = u_sp * float(W) - (11.0 * ad * lm_sp * s)
+        sy_p = v_sp * float(H) + (26.0 * ad * lm_sp * s)
+        rbox_s = int(math.ceil(r_sp * 2.5)) + 1
         sy0, sy1 = max(0, int(round(sy_p)) - rbox_s), min(H, int(round(sy_p)) + rbox_s + 1)
         sx0, sx1 = max(0, int(round(sx_p)) - rbox_s), min(W, int(round(sx_p)) + rbox_s + 1)
         if sy1 <= sy0 or sx1 <= sx0:
             continue
         yy_s, xx_s = np.mgrid[sy0:sy1, sx0:sx1].astype(np.float32)
-        d_s = np.sqrt(((xx_s - sx_p) / max(r_sp, 0.8)) ** 2 + ((yy_s - sy_p) / max(r_sp, 0.8)) ** 2)
-        sp_a = np.exp(-((d_s / 1.15) ** 2)) * (0.42 * strength)
+        d_s = np.sqrt(((xx_s - sx_p) / max(r_sp, 0.7)) ** 2 + ((yy_s - sy_p) / max(r_sp, 0.7)) ** 2)
+        sp_a = np.exp(-((d_s / 1.15) ** 2)) * (0.62 * strength if (si % 3 == 0) else 0.44 * strength)
+        c_st = c_star_warm if (si % 3 == 0) else c_star_peri
         patch_s = out[sy0:sy1, sx0:sx1]
-        patch_s[:] = patch_s * (1.0 - sp_a[..., None]) + c_bg_speck[None, None, :] * sp_a[..., None]
+        patch_s[:] = patch_s * (1.0 - sp_a[..., None]) + c_st[None, None, :] * sp_a[..., None]
 
-    # --- Plane 2 (Midground Hero, 1.00x): 7 Crisp Floating Cream-White Curved Petals & Glowing Motes ---
+    # --- Plane 2a (Midground Hero, 1.00x): 14 Varied-Scale Organic Cream-White Curved Petals ---
     rng_pet6 = np.random.default_rng((int(seed) + 60619) & 0xFFFFFFFF)
     petal_anchors = [
-        (0.18, 0.32, -24.0, 15.5, 5.2),
-        (0.31, 0.64,  18.0, 13.0, 4.4),
-        (0.46, 0.24, -12.0, 17.0, 5.6),
-        (0.58, 0.72, -32.0, 14.5, 4.8),
-        (0.73, 0.40,  26.0, 16.0, 5.2),
-        (0.84, 0.68, -18.0, 12.5, 4.2),
-        (0.40, 0.52,  14.0, 11.5, 3.8),
+        (0.14, 0.28, -26.0, 19.0, 6.2),
+        (0.26, 0.58,  20.0, 14.5, 4.8),
+        (0.39, 0.22, -14.0, 21.5, 6.8),
+        (0.51, 0.46,  16.0, 16.5, 5.4),
+        (0.62, 0.68, -32.0, 15.0, 5.0),
+        (0.74, 0.34,  28.0, 18.5, 6.0),
+        (0.86, 0.56, -20.0, 13.5, 4.5),
+        (0.20, 0.70,  12.0, 12.0, 4.0),
+        (0.34, 0.42, -38.0, 11.5, 3.8),
+        (0.47, 0.72,  24.0, 13.0, 4.3),
+        (0.59, 0.26, -18.0, 14.0, 4.6),
+        (0.70, 0.54,  34.0, 11.0, 3.7),
+        (0.82, 0.24, -28.0, 16.0, 5.2),
+        (0.91, 0.42,  18.0, 10.5, 3.6),
     ]
     for p_idx, (u_pa, v_pa, ang_deg_pa, len_pa, wid_pa) in enumerate(petal_anchors):
-        # Gentle upward breeze drift burst on 05-06a..d (ad: 1.0 -> 0.0 lifts petals upward & eases to rest!)
-        lift_mul = 0.80 + 0.14 * (p_idx % 3)
-        px_pa = (u_pa + float(rng_pet6.uniform(-0.025, 0.025))) * float(W) - (11.5 * ad * lift_mul * s)
-        py_pa = (v_pa + float(rng_pet6.uniform(-0.025, 0.025))) * float(H) + (28.0 * ad * lift_mul * s)
+        lift_mul = 0.82 + 0.14 * (p_idx % 3)
+        px_pa = (u_pa + float(rng_pet6.uniform(-0.022, 0.022))) * float(W) - (26.0 * ad * lift_mul * s)
+        py_pa = (v_pa + float(rng_pet6.uniform(-0.022, 0.022))) * float(H) + (62.0 * ad * lift_mul * s)
         ang_pa = math.radians(ang_deg_pa + float(rng_pet6.uniform(-6.0, 6.0)) - 10.5 * ad)
         L_pa = len_pa * s
         W_pa = wid_pa * s
-        # Local bounding box for crisp curved crescent-oval cream-white botanical petal
         rad_box = int(math.ceil(L_pa * 1.15)) + 3
         py0_p = max(0, int(round(py_pa)) - rad_box)
         py1_p = min(H, int(round(py_pa)) + rad_box + 1)
@@ -3962,69 +4042,68 @@ def sculpt_white_night_particles_and_veils(
         dy_lp = yy_lp - float(py_pa)
         ca_p, sa_p = math.cos(ang_pa), math.sin(ang_pa)
         u_loc = (dx_lp * ca_p + dy_lp * sa_p) / max(0.5 * L_pa, 1.0)
-        # Gentle organic botanical petal arch along u_loc in [-1, 1]
-        arch_y = 0.26 * (1.0 - np.clip(u_loc * u_loc, 0.0, 1.5)) * W_pa
+        arch_y = 0.28 * (1.0 - np.clip(u_loc * u_loc, 0.0, 1.5)) * W_pa
         v_loc = (-dx_lp * sa_p + dy_lp * ca_p - arch_y) / max(0.5 * W_pa, 1.0)
-        # Tapered almond/petal silhouette (pointed base & rounded tip)
         width_env = np.maximum(0.18, 1.0 - 0.58 * (u_loc ** 2) - 0.22 * u_loc)
         dist_pet = np.sqrt((u_loc * 0.96) ** 2 + (v_loc / width_env) ** 2)
-        pet_a = np.clip((1.04 - dist_pet) / 0.24, 0.0, 1.0) * (0.86 * strength)
-        halo_a = np.exp(-((dist_pet / 1.55) ** 2)) * (1.0 - pet_a) * (0.20 * strength)
+        pet_a = np.clip((1.04 - dist_pet) / 0.24, 0.0, 1.0) * (0.90 * strength)
+        halo_a = np.exp(-((dist_pet / 1.65) ** 2)) * (1.0 - pet_a) * (0.24 * strength)
         if not np.any(pet_a > 0.01):
             continue
-        # Warm cream-white crown fading to subtle cool periwinkle underside along lower edge (v_loc > 0)
         under_t = np.clip((v_loc + 0.15) / 1.15, 0.0, 1.0)[..., None]
-        pet_col_p = c_pet_cream_hi[None, None, :] * (1.0 - 0.38 * under_t) + c_pet_under[None, None, :] * (0.38 * under_t)
+        pet_col_p = c_pet_cream[None, None, :] * (1.0 - 0.42 * under_t) + c_pet_under[None, None, :] * (0.42 * under_t)
         patch_p = out[py0_p:py1_p, px0_p:px1_p]
         patch_p[:] = patch_p * (1.0 - halo_a[..., None]) + c_pet_halo[None, None, :] * halo_a[..., None]
         patch_p[:] = patch_p * (1.0 - pet_a[..., None]) + pet_col_p * pet_a[..., None]
         h_out[py0_p:py1_p, px0_p:px1_p] = h_out[py0_p:py1_p, px0_p:px1_p] + pet_a * (0.58 * strength)
 
-    # 3c. Round 7 (Cut 4): Midground glowing pale-blue motes rising gently on 05-06a..d (1.00x parallax, 0.0 on 05-06e!)
-    if ad > 1e-4:
-        c_mote_blue = np.array([0.625, 0.742, 0.935], dtype=np.float32)
-        c_mote_core = np.array([0.875, 0.902, 0.948], dtype=np.float32)
-        mote_anchors = [
-            (0.14, 0.48, 3.8), (0.24, 0.72, 4.4), (0.36, 0.38, 3.5), (0.49, 0.62, 4.6),
-            (0.62, 0.30, 3.9), (0.71, 0.58, 4.2), (0.82, 0.44, 3.6), (0.28, 0.26, 3.4),
-            (0.55, 0.78, 4.0), (0.88, 0.72, 3.8),
-        ]
-        for mi, (u_m, v_m, rad_m) in enumerate(mote_anchors):
-            lm = 0.85 + 0.15 * (mi % 3)
-            mx = u_m * float(W) - (8.5 * ad * lm * s)
-            my = v_m * float(H) + (24.0 * ad * lm * s)
-            rm = rad_m * s
-            rbox = int(math.ceil(rm * 2.4)) + 2
-            my0 = max(0, int(round(my)) - rbox)
-            my1 = min(H, int(round(my)) + rbox + 1)
-            mx0 = max(0, int(round(mx)) - rbox)
-            mx1 = min(W, int(round(mx)) + rbox + 1)
-            if my1 <= my0 or mx1 <= mx0:
-                continue
-            yy_m, xx_m = np.mgrid[my0:my1, mx0:mx1].astype(np.float32)
-            # Subtle vertical upward-drift elongation as motes rise out of 05-05b
-            d_m = np.sqrt(((xx_m - mx) / max(rm, 1.0)) ** 2 + ((yy_m - my) / max(rm * (1.0 + 0.45 * ad), 1.0)) ** 2)
-            core_a = np.clip((1.0 - d_m) / 0.45, 0.0, 1.0) * (0.72 * ad * strength)
-            glow_a = np.exp(-((d_m / 1.45) ** 2)) * (1.0 - core_a) * (0.32 * ad * strength)
-            patch_m = out[my0:my1, mx0:mx1]
-            patch_m[:] = patch_m * (1.0 - glow_a[..., None]) + c_mote_blue[None, None, :] * glow_a[..., None]
-            patch_m[:] = patch_m * (1.0 - core_a[..., None]) + c_mote_core[None, None, :] * core_a[..., None]
+    # --- Plane 2b (Midground Hero, 1.00x): 14 Varied-Scale Soft Circular Periwinkle-White Bokeh Motes ---
+    c_mote_glow = np.array([0.465, 0.605, 0.895], dtype=np.float32)
+    c_mote_core = np.array([0.855, 0.892, 0.952], dtype=np.float32)
+    mote_anchors = [
+        (0.11, 0.46, 5.2), (0.22, 0.66, 6.4), (0.31, 0.30, 4.4), (0.43, 0.62, 7.2),
+        (0.54, 0.34, 5.6), (0.66, 0.56, 6.2), (0.78, 0.42, 4.8), (0.27, 0.18, 4.0),
+        (0.49, 0.74, 5.4), (0.88, 0.68, 5.8), (0.16, 0.36, 3.8), (0.61, 0.18, 4.6),
+        (0.73, 0.72, 4.2), (0.92, 0.28, 5.0),
+    ]
+    for mi, (u_m, v_m, rad_m) in enumerate(mote_anchors):
+        lm = 0.85 + 0.15 * (mi % 3)
+        mx = u_m * float(W) - (24.0 * ad * lm * s)
+        my = v_m * float(H) + (58.0 * ad * lm * s)
+        rm = rad_m * s
+        rbox = int(math.ceil(rm * 2.5)) + 2
+        my0 = max(0, int(round(my)) - rbox)
+        my1 = min(H, int(round(my)) + rbox + 1)
+        mx0 = max(0, int(round(mx)) - rbox)
+        mx1 = min(W, int(round(mx)) + rbox + 1)
+        if my1 <= my0 or mx1 <= mx0:
+            continue
+        yy_m, xx_m = np.mgrid[my0:my1, mx0:mx1].astype(np.float32)
+        d_m = np.sqrt(((xx_m - mx) / max(rm, 1.0)) ** 2 + ((yy_m - my) / max(rm, 1.0)) ** 2)
+        # Soft circular bokeh orb (never blocky/square!)
+        core_a = np.exp(-((d_m / 0.85) ** 2.4)) * (0.46 + 0.24 * ad) * strength
+        glow_a = np.exp(-((d_m / 1.65) ** 2.0)) * (1.0 - core_a) * (0.28 + 0.10 * ad) * strength
+        patch_m = out[my0:my1, mx0:mx1]
+        patch_m[:] = patch_m * (1.0 - glow_a[..., None]) + c_mote_glow[None, None, :] * glow_a[..., None]
+        patch_m[:] = patch_m * (1.0 - core_a[..., None]) + c_mote_core[None, None, :] * core_a[..., None]
 
-    # --- Plane 3 (Foreground Perimeter DoF, 1.85x): 6 Larger Soft-Edged Pale-Blue/Periwinkle Bokeh Motes ---
-    c_bokeh_glow = np.array([0.435, 0.575, 0.892], dtype=np.float32)
-    c_bokeh_core = np.array([0.675, 0.775, 0.942], dtype=np.float32)
+    # --- Plane 3 (Foreground Perimeter DoF, 1.85x): 8 Larger Soft Circular Periwinkle-White Bokeh Orbs ---
+    c_bokeh_glow = np.array([0.445, 0.585, 0.895], dtype=np.float32)
+    c_bokeh_core = np.array([0.745, 0.825, 0.948], dtype=np.float32)
     fg_bokeh_anchors = [
-        (0.07, 0.22, 12.5),
-        (0.92, 0.19, 13.5),
-        (0.09, 0.76, 11.0),
-        (0.91, 0.73, 12.0),
-        (0.21, 0.11, 10.2),
-        (0.80, 0.84, 11.4),
+        (0.06, 0.20, 15.5),
+        (0.93, 0.18, 17.0),
+        (0.08, 0.68, 13.5),
+        (0.92, 0.66, 15.0),
+        (0.19, 0.10, 12.5),
+        (0.81, 0.76, 14.0),
+        (0.04, 0.44, 18.5),
+        (0.95, 0.42, 16.5),
     ]
     for bi, (u_bk, v_bk, rad_bk) in enumerate(fg_bokeh_anchors):
         lm_fg = 0.90 + 0.12 * (bi % 3)
-        bx_f = u_bk * float(W) - (21.5 * ad * lm_fg * s)
-        by_f = v_bk * float(H) + (52.0 * ad * lm_fg * s)
+        bx_f = u_bk * float(W) - (44.0 * ad * lm_fg * s)
+        by_f = v_bk * float(H) + (104.0 * ad * lm_fg * s)
         rf = rad_bk * s
         rbox_f = int(math.ceil(rf * 2.4)) + 2
         by0, by1 = max(0, int(round(by_f)) - rbox_f), min(H, int(round(by_f)) + rbox_f + 1)
@@ -4033,9 +4112,8 @@ def sculpt_white_night_particles_and_veils(
             continue
         yy_f, xx_f = np.mgrid[by0:by1, bx0:bx1].astype(np.float32)
         d_f = np.sqrt(((xx_f - bx_f) / max(rf, 1.0)) ** 2 + ((yy_f - by_f) / max(rf, 1.0)) ** 2)
-        # Soft out-of-focus bokeh disc + delicate outer halo (atmospheric, never harsh!)
-        bokeh_disc = np.exp(-((d_f / 1.05) ** 2.2)) * (0.22 * strength)
-        bokeh_halo = np.exp(-((d_f / 1.75) ** 2.0)) * (1.0 - bokeh_disc) * (0.14 * strength)
+        bokeh_disc = np.exp(-((d_f / 1.02) ** 2.4)) * (0.28 * strength)
+        bokeh_halo = np.exp(-((d_f / 1.78) ** 2.0)) * (1.0 - bokeh_disc) * (0.18 * strength)
         patch_f = out[by0:by1, bx0:bx1]
         patch_f[:] = patch_f * (1.0 - bokeh_halo[..., None]) + c_bokeh_glow[None, None, :] * bokeh_halo[..., None]
         patch_f[:] = patch_f * (1.0 - bokeh_disc[..., None]) + c_bokeh_core[None, None, :] * bokeh_disc[..., None]

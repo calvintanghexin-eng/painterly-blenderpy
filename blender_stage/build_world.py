@@ -2001,16 +2001,33 @@ def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060
     bpy.context.collection.objects.link(obj_mist)
     obj_mist.pass_index = 6
 
+    # Round 22: Sculpted nocturnal meadow-ridge grass silhouettes with Fresnel moonlight rim (4-tuple RGBA)
+    mat_ridge_grass = _make_feathered_nocturnal_mat(
+        "Mat_WhiteNight_RidgeGrass",
+        pig["ridge_prussian_dark"],
+        pig["ridge_moonlight_rim"],
+        blend_val=0.42,
+    )
+    m_rgrass = bpy.data.meshes.new("WhiteNight_RidgeGrass_05_06_Mesh")
+    m_rgrass.from_pydata([tuple(v) for v in wn["ridge_grass_verts"]], [], wn["ridge_grass_faces"])
+    m_rgrass.update()
+    m_rgrass.materials.append(mat_ridge_grass)
+    obj_rgrass = bpy.data.objects.new("WhiteNight_RidgeGrass_05_06", m_rgrass)
+    bpy.context.collection.objects.link(obj_rgrass)
+    obj_rgrass.pass_index = 2
+
     return {
         "drops": obj_drop,
         "veils": obj_veil,
         "foreground_bokeh": obj_bokeh,
         "background_specks": obj_specks,
         "horizon_mist": obj_mist,
+        "ridge_grass": obj_rgrass,
         "mat_drop": mat_drop,
         "mat_veil": mat_veil,
         "mat_bokeh": mat_bokeh,
         "mat_mist": mat_mist,
+        "mat_ridge_grass": mat_ridge_grass,
         "parallax_planes": wn["parallax_planes"],
         "stillness_frozen": wn["stillness_frozen"],
         "hold_step": wn["hold_step"],

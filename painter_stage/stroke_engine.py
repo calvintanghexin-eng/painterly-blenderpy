@@ -2894,66 +2894,65 @@ def _paint_backlit_cloud_plume_procedural(
     if nx_sp < 0.0:
         nx_sp, ny_sp = -nx_sp, -ny_sp
 
-    n_lobes = 9
+    n_lobes = 11
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Bold blocky cumulus width envelope
-        env_w = (0.62 + 0.58 * math.sin(math.pi * (0.10 + 0.80 * u))) * (0.054 * float(W))
-        wob = float(rng.uniform(-0.14, 0.14)) * env_w
+        # Round 22: Cohesive, fuller rounded-blocky cumulus width envelope (bridged lower tail, rounded top crown!)
+        env_w = (0.72 + 0.52 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.058 * float(W))
+        wob = float(rng.uniform(-0.10, 0.10)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
-        seg_l = (0.145 + 0.055 * math.sin(u * math.pi)) * L_sp
-        sag = float(rng.uniform(-0.07, 0.07)) * seg_l
+        seg_l = (0.155 + 0.045 * math.sin(u * math.pi)) * L_sp
+        sag = float(rng.uniform(-0.05, 0.05)) * seg_l
         bi = li % len(flat_b)
         b_tex = flat_b[bi]
         v_tex = flat_v[bi] if flat_v is not None else None
 
-        # 1) Subtle flat periwinkle-slate underside shadow plane shifted toward anti-sun right/lower belly
-        sh_x = cx + nx_sp * (0.40 * env_w)
-        sh_y = cy + ny_sp * (0.40 * env_w) + 3.5 * s
+        # 1) Cool periwinkle-slate underside shadow plane (#95A8CE) shifted toward anti-sun right/lower belly
+        sh_x = cx + nx_sp * (0.36 * env_w)
+        sh_y = cy + ny_sp * (0.36 * env_w) + 3.0 * s
         c_sh = c_slate if (li % 3 == 0) else c_peri
         draw_curved_stroke(
             sky_canvas,
             sh_x - 0.50 * seg_l * ux_sp, sh_y - 0.50 * seg_l * uy_sp,
             sh_x + 0.50 * seg_l * ux_sp, sh_y + 0.50 * seg_l * uy_sp,
-            sag, env_w * 0.88, b_tex, c_sh, None, 0.82,
-            val_mod_tex=v_tex, val_strength=0.030, capillary_rim=0.0,
-        )
-
-        # 2) Bold blocky warm-cream gouache mid-body plane
-        draw_curved_stroke(
-            sky_canvas,
-            cx - 0.48 * seg_l * ux_sp, cy - 0.48 * seg_l * uy_sp,
-            cx + 0.48 * seg_l * ux_sp, cy + 0.48 * seg_l * uy_sp,
-            sag * 0.5, env_w * 0.90, b_tex, c_cream if (li % 3 != 2) else c_half, None, 0.88,
+            sag, env_w * 0.92, b_tex, c_sh, None, 0.84,
             val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0,
         )
 
-        # 3) Crisp warm-cream / pale-ochre sunlit cumulus crown block along sunward upper-left edge
-        cr_x = cx - nx_sp * (0.26 * env_w)
-        cr_y = cy - ny_sp * (0.26 * env_w) - 2.5 * s
+        # 2) Bold cohesive warm-cream gouache mid-body plane
+        draw_curved_stroke(
+            sky_canvas,
+            cx - 0.50 * seg_l * ux_sp, cy - 0.50 * seg_l * uy_sp,
+            cx + 0.50 * seg_l * ux_sp, cy + 0.50 * seg_l * uy_sp,
+            sag * 0.4, env_w * 0.96, b_tex, c_cream if (li % 3 != 2) else c_half, None, 0.90,
+            val_mod_tex=v_tex, val_strength=0.026, capillary_rim=0.0,
+        )
+
+        # 3) Rounded-blocky warm-cream sunlit cumulus crown block along sunward upper-left edge
+        cr_x = cx - nx_sp * (0.24 * env_w)
+        cr_y = cy - ny_sp * (0.24 * env_w) - 2.0 * s
         c_cr = c_ochre if (li % 2 == 1) else c_cream
         draw_curved_stroke(
             sky_canvas,
             cr_x - 0.46 * seg_l * ux_sp, cr_y - 0.46 * seg_l * uy_sp,
             cr_x + 0.46 * seg_l * ux_sp, cr_y + 0.46 * seg_l * uy_sp,
-            -sag * 0.4, env_w * 0.72, b_tex, c_cr, None, 0.90,
-            val_mod_tex=v_tex, val_strength=0.032, capillary_rim=0.0,
+            -sag * 0.35, env_w * 0.78, b_tex, c_cr, None, 0.92,
+            val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0,
         )
 
-        # 4) Crisp sunlit golden-cream rim catchlight plane
+        # 4) Rounded sunlit cream-gold rim catchlight plane (no upward-spiking wisps at top tip!)
         if li % 2 == 0 or u > 0.42:
-            si = (li * 2 + 1) % len(sweep_b)
-            rm_x = cx - nx_sp * (0.44 * env_w)
-            rm_y = cy - ny_sp * (0.44 * env_w) - 3.0 * s
+            rm_x = cx - nx_sp * (0.38 * env_w)
+            rm_y = cy - ny_sp * (0.38 * env_w) - 2.5 * s
             draw_curved_stroke(
                 sky_canvas,
-                rm_x - 0.40 * seg_l * ux_sp, rm_y - 0.40 * seg_l * uy_sp,
-                rm_x + 0.48 * seg_l * ux_sp, rm_y + 0.48 * seg_l * uy_sp,
-                sag * 0.3, max(5.5 * s, env_w * 0.36),
-                sweep_b[si], c_rim, None, 0.84,
-                val_mod_tex=(sweep_v[si] if sweep_v is not None else None),
-                val_strength=0.032, capillary_rim=0.0,
+                rm_x - 0.38 * seg_l * ux_sp, rm_y - 0.38 * seg_l * uy_sp,
+                rm_x + 0.40 * seg_l * ux_sp, rm_y + 0.40 * seg_l * uy_sp,
+                sag * 0.25, max(6.5 * s, env_w * 0.46),
+                b_tex, c_rim, None, 0.86,
+                val_mod_tex=v_tex,
+                val_strength=0.028, capillary_rim=0.0,
             )
 
 
