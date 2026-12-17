@@ -625,11 +625,11 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     #    Crisp Moebius WIDE-BRIMMED SUMMER STRAW HAT (wide graceful slightly-wavy elliptical brim +
     #    refined shorter flat-top straw crown + crisp sunlit/shadow cel planes + warm-cream silk band!)
     # =========================================================================
-    # Round 20: Richer golden-ochre / warm-amber / burnt-sienna woven summer straw hat palette
-    straw_lit  = np.array([0.938, 0.824, 0.442], dtype=np.float32)  # sunlit golden-ochre wheat plane
-    straw_mid  = np.array([0.812, 0.622, 0.282], dtype=np.float32)  # warm amber-honey straw gouache
-    straw_shd  = np.array([0.558, 0.342, 0.162], dtype=np.float32)  # burnt-sienna shaded straw plane
-    straw_deep = np.array([0.382, 0.222, 0.105], dtype=np.float32)  # deep crown-base tuck shadow
+    # Round 20 + 44: Richer warm honey-ochre / golden-straw / burnt-sienna woven summer straw hat palette
+    straw_lit  = np.array([0.928, 0.782, 0.368], dtype=np.float32)  # sunlit golden-straw wheat plane
+    straw_mid  = np.array([0.838, 0.616, 0.246], dtype=np.float32)  # warm honey-ochre straw gouache
+    straw_shd  = np.array([0.585, 0.352, 0.142], dtype=np.float32)  # burnt-sienna shaded straw weave
+    straw_deep = np.array([0.412, 0.236, 0.102], dtype=np.float32)  # deep burnt-sienna crown-base tuck shadow
     straw_line = np.array([0.352, 0.205, 0.098], dtype=np.float32)  # crisp Moebius contour line
     band_lit   = np.array([0.955, 0.938, 0.882], dtype=np.float32)  # warm paper-white silk ribbon
     band_shad  = np.array([0.742, 0.768, 0.838], dtype=np.float32)  # cool periwinkle ribbon shadow

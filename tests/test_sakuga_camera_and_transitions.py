@@ -7623,6 +7623,217 @@ def test_round43_05_04b_windswept_tapered_cloud_stream_and_05_02_zero_stray_spec
     assert g02_3d["zero_stray_cloud_underside_specks"] is True
 
 
+# =============================================================================
+# Round 44 Tests: 05-04a Zero Boy Leg/Arm Rim Halo & Warm Olive-Ochre Tapestry,
+# 05-05b Sculpted Gouache Petal Surface Ridges & Richer Swirl Dry-Brush Vortex,
+# 05-03b Concentric Woven Straw Hat Dabs & Seamless Olive-Ochre Meadow Continuity
+# =============================================================================
+
+
+def test_round44_05_04a_zero_boy_rim_halo_and_warm_olive_ochre_tapestry():
+    """Verify Round 44 `05-04a` close overhead frame eliminates the bright yellow-greenish
+    boy leg/arm rim halo (no hard old-fig_mask cutout collar), warms darkest moss shadow bands
+    toward earthy sunlit olive-ochre/moss, keeps DR >= 0.44, bit-exact on-2s lock, and 3D mirror parity.
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    # Close overhead 05-04a frame (large boy bh_f ~ 0.62*H, like Seq 7 f=13)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    # Recessed shadow hollow to the left of the boy
+    ref[int(0.20 * H):int(0.84 * H), int(0.30 * W):int(0.45 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    # Close supine boy figure (old narrow straight silhouette in ref_img)
+    ref[int(0.18 * H):int(0.27 * H), int(0.54 * W):int(0.61 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.27 * H):int(0.53 * H), int(0.53 * W):int(0.62 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.53 * H):int(0.84 * H), int(0.53 * W):int(0.62 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    emb_sup = np.zeros((H, W), dtype=np.float32)
+    out0, h0 = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=44041, frame_idx=160, emboss_suppress_out=emb_sup,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=44041, frame_idx=161,
+    )
+
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) No bright yellow-greenish ghost cutout halo between splayed legs (where old straight fig_mask sat)
+    between_legs = out0[int(0.62 * H):int(0.80 * H), int(0.56 * W):int(0.59 * W)]
+    # Check smooth local gradient (no sharp cutout edge jump > 0.18 inside grass between legs)
+    bl_luma = (0.2126 * between_legs[..., 0] + 0.7152 * between_legs[..., 1] + 0.0722 * between_legs[..., 2]).astype(np.float32)
+    assert float(np.percentile(np.abs(np.diff(bl_luma, axis=1)), 98)) < 0.12, (
+        "Expected smooth grass between legs with zero old-fig_mask cutout rim"
+    )
+    # Emboss suppression must cover the boy envelope cleanly
+    assert float(emb_sup[int(0.40 * H), int(0.57 * W)]) > 0.90
+
+    # 2) Dynamic range >= 0.44 and warmed earthy olive-ochre shadow pockets (R/G warmed vs cool forest green)
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.44, f"05-04a dynamic range must stay >= 0.44, got {dr:.3f}"
+    # Check meadow shadow pockets outside hollow & boy have warm olive-ochre R/G balance (>= 0.80)
+    m_out = np.ones((H, W), dtype=bool)
+    m_out[int(0.14 * H):int(0.88 * H), int(0.25 * W):int(0.70 * W)] = False
+    dark_meadow = m_out & (luma < float(np.percentile(luma[m_out], 20)))
+    assert int(dark_meadow.sum()) >= 100
+    rg_ratio = float(out0[dark_meadow, 0].mean() / max(float(out0[dark_meadow, 1].mean()), 1e-4))
+    assert rg_ratio >= 0.80, f"Expected warmed earthy olive-ochre shadow bands (R/G >= 0.80), got {rg_ratio:.3f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA, shared terrain_height)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=180)
+    assert hol_3d["boy_close_rim_halo_eliminated"] is True
+    assert hol_3d["warm_olive_ochre_shadow_bands"] is True
+    assert np.allclose(hol_3d["root_z"], hol_3d["terrain_z"] - 0.012, atol=1e-4)
+    for k_rgba, rgba in hol_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}, got {len(rgba)}"
+
+
+def test_round44_05_05b_sculpted_gouache_petal_ridges_and_expressive_vortex():
+    """Verify Round 44 `05-05b` cupped petal has bold sculpted longitudinal gouache ridge/fold
+    light-shadow separation (warm ivory ridges vs cool silver-periwinkle fold hollows, zero dark outlines)
+    and richer swirling dry-brush vortex texture in the mid-ring Prussian-navy & slate-teal field (2D + 3D).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # Synthetic 05-05b midnight navy sky + central white macro petal
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.06, 0.14, 0.30
+    pet_ell = (((xx - 0.50 * W) / (0.16 * W)) ** 2 + ((yy - 0.50 * H) / (0.11 * H)) ** 2) <= 1.0
+    ref[pet_ell] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(44055)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, h0 = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=44055, frame_idx=244, lead_swirl=0.35,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=44055, frame_idx=245, lead_swirl=0.35,
+    )
+
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Sculpted petal interior has both warm ivory-white sunlit ridges & cool silver-periwinkle fold hollows
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_roi = luma > 0.56
+    assert int(pet_roi.sum()) >= 1200
+    warm_ridges = pet_roi & (luma > 0.88) & (out0[..., 0] >= out0[..., 2] - 0.02)
+    cool_folds = pet_roi & (luma >= 0.58) & (luma <= 0.80) & ((out0[..., 2] - out0[..., 0]) >= 0.08)
+    assert int(warm_ridges.sum()) >= 250, f"Expected sunlit warm ivory petal ridges (>=250 px), got {int(warm_ridges.sum())}"
+    assert int(cool_folds.sum()) >= 200, f"Expected cool silver-periwinkle fold hollows (>=200 px), got {int(cool_folds.sum())}"
+    # Tactile impasto heightfield relief inside petal (not flat airbrushed)
+    assert float(np.percentile(h0[pet_roi], 95) - np.percentile(h0[pet_roi], 5)) >= 0.08, (
+        "Expected sculpted impasto ridge height relief inside 05-05b petal"
+    )
+
+    # 2) Mid-ring Prussian-navy & slate-teal vortex has visible swirling dry-brush texture
+    rad_n = np.sqrt(((xx - 0.50 * W) / (0.44 * W)) ** 2 + ((yy - 0.50 * H) / (0.52 * H)) ** 2)
+    mid_ring = (rad_n >= 0.40) & (rad_n <= 0.85) & (~pet_roi)
+    assert int(mid_ring.sum()) >= 4000
+    vortex_std = float(np.std(out0[mid_ring, 2]))
+    assert vortex_std >= 0.035, f"Expected expressive mid-ring vortex brushwork variation (std >= 0.035), got {vortex_std:.4f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["sculpted_gouache_petal_ridges"] is True
+    assert pet_3d["num_longitudinal_ridges"] == 5
+    assert pet_3d["ruffled_sunlit_upper_right_lip"] is True
+    assert pet_3d["expressive_swirl_drybrush_vortex"] is True
+    assert pet_3d["zero_dark_petal_outlines"] is True
+    assert sky_3d["sculpted_gouache_petal_ridges"] is True
+    assert sky_3d["expressive_swirl_drybrush_vortex"] is True
+    for d_3d in (pet_3d, sky_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}, got {len(rgba)}"
+
+
+def test_round44_05_03b_concentric_woven_straw_hat_and_olive_ochre_meadow_continuity():
+    """Verify Round 44 `05-03b` refines straw hat crown & brim with distinct concentric woven-straw
+    gouache dabs (honey-ochre, golden-straw, burnt-sienna weave shadows) and warms the upper-right
+    meadow highlight toward golden-olive for seamless 05-03b/05-04a continuity (2D + 3D).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    # Meadow background
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.50, 0.58, 0.22
+    # Straw hat ellipse in upper-center-right
+    hat_m = (((xx - 0.56 * W) / (0.18 * W)) ** 2 + ((yy - 0.38 * H) / (0.15 * H)) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    # Cream hatband & ribbon tails
+    rib_m = (
+        (yy >= 0.36 * H) & (yy <= 0.43 * H)
+        & (xx >= 0.47 * W) & (xx <= 0.78 * W)
+    )
+    ref[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    # Lower-left white linen skirt
+    sk_m = (xx < 0.28 * W) & (yy > 0.62 * H)
+    ref[sk_m] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(44038)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, h0 = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=44038, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=44038, frame_idx=157,
+    )
+
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Straw hat has rich concentric woven honey-ochre / golden-straw / burnt-sienna tonal & height relief
+    straw_only = hat_m & (~rib_m)
+    assert int(straw_only.sum()) >= 1200
+    straw_luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    straw_dr = float(np.percentile(straw_luma[straw_only], 95) - np.percentile(straw_luma[straw_only], 5))
+    assert straw_dr >= 0.24, f"Expected rich woven straw contrast (DR >= 0.24), got {straw_dr:.3f}"
+    # Warm honey-ochre hue (R > G > B) across straw hat
+    assert float(out0[straw_only, 0].mean()) > float(out0[straw_only, 1].mean()) > float(out0[straw_only, 2].mean())
+
+    # 2) Upper-right meadow highlight warmed toward golden-olive (no harsh bright lemon-yellow glare > 0.84)
+    ur_meadow = (xx >= 0.78 * W) & (yy <= 0.28 * H) & (~hat_m) & (~rib_m)
+    assert int(ur_meadow.sum()) >= 400
+    ur_luma_p95 = float(np.percentile(straw_luma[ur_meadow], 95))
+    assert ur_luma_p95 <= 0.82, f"Expected grounded golden-olive upper-right meadow (p95 <= 0.82), got {ur_luma_p95:.3f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA, shared terrain_height)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["concentric_woven_straw_dabs"] is True
+    assert hat_3d["seamless_olive_ochre_meadow_continuity"] is True
+    assert hat_3d["smooth_hatband_gradient"] is True
+    assert hat_3d["ribbon_bow_knot_present"] is True
+    for k_rgba, rgba in hat_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}, got {len(rgba)}"
+
+
+
 
 
 
