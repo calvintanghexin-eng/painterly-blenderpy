@@ -1348,20 +1348,25 @@ def build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx: int = 13
 
 
 def compute_05_04a_lying_boy_pose():
-    """Round 25+27: Relaxed supine splayed-arm pose & painterly palette spec for Shot `05-04a` lying boy (4-tuple RGBA)."""
+    """Round 25+27+28: Relaxed supine A-stance (splayed arms & slightly-parted legs) & painterly palette spec
+    for Shot `05-04a` lying boy (strict 4-tuple RGBA via `_srgb_to_lin`)."""
     return {
         "shot_id": "05-04a",
+        "stance_mode": "relaxed_supine_a_stance",
         "left_arm_splay_deg": 64.0,
         "right_arm_splay_deg": -64.0,
-        "left_forearm_relax_deg": 12.0,
-        "right_forearm_relax_deg": -12.0,
-        "head_tilt_deg": -12.0,
+        "left_forearm_relax_deg": 17.0,
+        "right_forearm_relax_deg": -17.0,
+        "left_leg_splay_deg": 7.5,
+        "right_leg_splay_deg": -7.5,
+        "head_tilt_deg": -8.0,
         "pigments_rgba": {
-            "tee_cream_lit": _srgb_to_lin((0.956, 0.942, 0.902)),        # #FAF6EC (clamped <0.96)
-            "tee_periwinkle_fold": _srgb_to_lin((0.706, 0.761, 0.863)),  # #B4C2DC
-            "skin_peach_sun": _srgb_to_lin((0.910, 0.698, 0.557)),       # #E8B28E
-            "skin_rose_ochre_shd": _srgb_to_lin((0.765, 0.525, 0.415)),
-            "denim_slate_lit": _srgb_to_lin((0.239, 0.329, 0.471)),      # #3D5478
-            "denim_slate_shd": _srgb_to_lin((0.149, 0.220, 0.345)),      # #263858
+            "tee_cream_lit": _srgb_to_lin((0.955, 0.941, 0.900)),        # #F5F1E6 sunlit cream-white tee
+            "tee_periwinkle_fold": _srgb_to_lin((0.706, 0.761, 0.863)),  # #B4C2DC soft cool shadow fold
+            "skin_peach_sun": _srgb_to_lin((0.910, 0.698, 0.557)),       # #E8B28E warm sunlit peach skin
+            "skin_rose_ochre_shd": _srgb_to_lin((0.780, 0.542, 0.425)),  # #C78A6C soft rose-ochre shadow
+            "denim_slate_lit": _srgb_to_lin((0.239, 0.329, 0.471)),      # #3D5478 natural slate-indigo trousers
+            "denim_slate_shd": _srgb_to_lin((0.149, 0.220, 0.345)),      # #263858 deep denim fold shadow
+            "contact_shadow_moss": _srgb_to_lin((0.215, 0.272, 0.112)),  # subtle grounded olive-moss contact shadow
         },
     }

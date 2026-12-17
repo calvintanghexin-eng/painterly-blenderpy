@@ -4614,6 +4614,159 @@ def test_round27_05_04a_relaxed_outer_forearm_silhouette_halo_free():
                 sys.modules[k] = v
 
 
+def test_round28_05_04a_human_shadow_hollow_earthy_meadow_and_halo_free_a_stance_boy():
+    """Verify Round 28 05-04a overhaul (2D + 3D mirror):
+      1) Warm earthy olive-ochre / deep-moss meadow (no washed-out acid-lime glare).
+      2) Recognizable human-shaped shadow hollow SDF (distinct oval head, outward arms, parted legs).
+      3) Smooth anti-aliased relaxed supine A-stance boy with halo-free heightfield suppression.
+      4) 3D mirror functions (`compute_05_04a_lying_boy_pose` & `compute_05_04a_tufted_hollow_grass`).
+    """
+    import types
+    import impasto_engine as ie
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    # 1) Human-shaped hollow SDF anatomy readability: head, shoulders/arms, and parted legs gap
+    sdf_h, ux_h, vy_h = ie.build_05_04a_human_hollow_sdf(H, W, cx_h=W * 0.42, cy_h=H * 0.50, body_h=120.0)
+    # Head center inside hollow (ux ~ 0, vy ~ 0.08)
+    head_in = (np.abs(ux_h) < 0.03) & (np.abs(vy_h - 0.08) < 0.03)
+    assert float(sdf_h[head_in].mean()) < -0.015, "Hollow SDF must have a recessed oval head imprint"
+    # Left & right parted legs (ux ~ ±0.10, vy ~ 0.80) inside hollow, while center gap (ux ~ 0, vy ~ 0.80) is outside!
+    leg_l = (np.abs(ux_h + 0.10) < 0.025) & (np.abs(vy_h - 0.80) < 0.04)
+    leg_r = (np.abs(ux_h - 0.10) < 0.025) & (np.abs(vy_h - 0.80) < 0.04)
+    leg_gap = (np.abs(ux_h) < 0.022) & (np.abs(vy_h - 0.82) < 0.04)
+    assert float(sdf_h[leg_l].mean()) < -0.008 and float(sdf_h[leg_r].mean()) < -0.008
+    assert float(sdf_h[leg_gap].mean()) > 0.008, "Hollow SDF must keep a legible gap between the parted legs"
+
+    # 2) Full 05-04a integration: warm earthy olive-ochre meadow, zero forbidden colors, halo-free A-stance boy
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.52, 0.58, 0.24], dtype=np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    hol_m = (((xx - W * 0.44) / 20.0) ** 2 + ((yy - H * 0.52) / 56.0) ** 2) <= 1.0
+    ref[hol_m] = np.array([0.28, 0.34, 0.16], dtype=np.float32)
+    ref[84:96, 262:278] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[96:142, 252:288] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[102:144, 245:252] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[102:144, 288:295] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[142:205, 255:285] = np.array([0.24, 0.33, 0.48], dtype=np.float32)
+
+    emboss_suppress = np.zeros((H, W), dtype=np.float32)
+    out, h_out = ie.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.ones((H, W), dtype=np.float32) * 0.5, ref,
+        np.zeros((H, W), dtype=np.float32), ie._get_impasto_brushes(),
+        strength=1.0, seed=20250501, frame_idx=180,
+        emboss_suppress_out=emboss_suppress,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+    # Earthy olive-ochre meadow check (far right meadow patch: warm R/G > B, never bright lemon-lime G > 0.82)
+    meadow_patch = out[40:220, 350:450]
+    assert float(meadow_patch[..., 1].mean()) <= 0.72, "05-04a meadow must be warm earthy olive-ochre, not neon lime"
+    assert float(meadow_patch[..., 0].mean()) > float(meadow_patch[..., 2].mean()) + 0.18
+    # Boy's relaxed A-stance collar & outer arms are halo-free
+    assert float(emboss_suppress[110:155, 240:300].mean()) >= 0.80
+
+    # 3) 3D mirror checks (terrain_math + blockout_characters)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass()
+    assert hol_3d["silhouette_mode"] == "human_shaped_supine_hollow"
+    assert np.allclose(hol_3d["pigments"]["meadow_earthy_sage"], (0.490, 0.541, 0.220), atol=1e-3)
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc_r28
+
+        pose_boy = bc_r28.compute_05_04a_lying_boy_pose()
+        assert pose_boy["stance_mode"] == "relaxed_supine_a_stance"
+        assert pose_boy["left_leg_splay_deg"] >= 5.0 and pose_boy["right_leg_splay_deg"] <= -5.0
+        for col_rgba in pose_boy["pigments_rgba"].values():
+            assert len(col_rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round28_05_01a_and_05_02_broad_brush_framing_grass_cumulus_and_distinctness():
+    """Verify Round 28 05-01a & 05-02 lush outline-free broad-brush framing grass, sculptural cumulus towers,
+    0 forbidden colors (especially cyan_teal_pct == 0), 05-01a vs 05-01b visual distinctness, and 3D mirror.
+    """
+    import brushes as br
+    import compositor as comp_mod
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    with se.paint_physics_context(params=params, paper_state=0):
+        c_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+        c_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brushes, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+        c_02 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, 88, se.draw_curved_stroke, se._sample_bilinear)
+
+    # Zero forbidden colors (including cyan_teal_pct == 0 on richer cerulean sky!)
+    for tag, img in (("05-01a", c_1a), ("05-01b", c_1b), ("05-02", c_02)):
+        aud = pal.check_forbidden_colors(ppost.enforce_palette_safety(img))
+        assert aud["ok"], f"{tag} failed forbidden color check: {aud}"
+        assert aud.get("cyan_teal_pct", 0.0) == 0.0, f"{tag} triggered cyan_teal_pct={aud.get('cyan_teal_pct')}"
+
+    # 05-01a vs 05-01b must remain 100% visually distinct (05-01a looks up into sky; 05-01b skims meadow!)
+    mae_1a_1b = float(np.abs(c_1a - c_1b).mean())
+    assert mae_1a_1b >= 0.14, f"05-01a and 05-01b must remain visually distinct, got MAE={mae_1a_1b:.4f}"
+
+    # 3D mirror reflects broad flat-brush framing grass & sculptural multi-lobe cumulus
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky("05-01a")
+    assert spec_1a["grass_style"] == "outline_free_broad_flat_brush"
+    assert spec_1a["cumulus_lobe_style"] == "sculptural_multi_lobe_gouache"
+    assert 0.28 <= spec_1a["framing_depth_frac"] <= 0.40
+
+
+def test_round28_05_03a_tucked_curved_neck_and_unified_audit_gates():
+    """Verify Round 28 05-03a curved jaw-to-collarbone neck polish and all unified_audit.json quality gates."""
+    import json
+    import os
+    import scene_05_03a_meadow as s03a
+
+    W, H = 640, 360
+    am = s03a.build_amy_reclining_anime_masks(W, H)
+    _, neck_xs = np.where(am["neck_mask"])
+    neck_u_min = float(neck_xs.min()) / float(W)
+    neck_u_span = float(neck_xs.max() - neck_xs.min()) / float(W)
+    assert neck_u_min >= 0.570, f"Amy neck should tuck cleanly without protruding far left, got u_min={neck_u_min:.4f}"
+    assert 0.030 <= neck_u_span <= 0.056, f"Expected tucked neck span in [0.030, 0.056], got {neck_u_span:.4f}"
+
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    cs = audit["cross_shot_continuity_audit"]
+    assert cs["total_forbidden_color_warnings"] == 0
+    assert cs["all_continuity_checks_ok"] is True
+    assert cs["all_9_sequences_audit_ok"] is True
+    assert cs["zero_boiling_ok"] is True
+    assert cs["shot_05_06e_exact_stillness_ok"] is True
+    assert cs["inserted_transition_frames"] == 0
+    mr = audit["master_reel_05_01_to_05_06"]
+    assert mr["num_24fps_frames"] == 112
+    assert mr["forbidden_color_warnings"] == 0
+
+
+
 
 
 

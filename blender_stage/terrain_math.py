@@ -2900,6 +2900,7 @@ def compute_05_04a_tufted_hollow_grass(
 
     return {
         "shot_id": "05-04a",
+        "silhouette_mode": "human_shaped_supine_hollow",
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -2909,9 +2910,12 @@ def compute_05_04a_tufted_hollow_grass(
         "wave_crests": np.asarray(wave_crests, dtype=np.float32),
         "num_tufts": len(root_zs),
         "pigments": {
-            "hollow_dark_olive": np.array([0.232, 0.328, 0.148], dtype=np.float32),
-            "tuft_sunlit_tip": np.array([0.742, 0.778, 0.352], dtype=np.float32),
-            "meadow_broad_gold": np.array([0.818, 0.812, 0.396], dtype=np.float32),
+            "hollow_dark_olive": np.array([0.263, 0.318, 0.125], dtype=np.float32),   # #435120 deep olive-moss hollow
+            "hollow_rim_moss": np.array([0.333, 0.392, 0.165], dtype=np.float32),     # #55642A pressed-grass rim
+            "tuft_sunlit_tip": np.array([0.624, 0.639, 0.259], dtype=np.float32),     # #9FA342 warm olive-gold
+            "meadow_broad_gold": np.array([0.725, 0.706, 0.306], dtype=np.float32),   # #B9B44E warm ochre-gold crest
+            "meadow_earthy_sage": np.array([0.490, 0.541, 0.220], dtype=np.float32),  # #7D8A38 earthy olive-sage
+            "meadow_deep_moss": np.array([0.357, 0.420, 0.176], dtype=np.float32),    # #5B6B2D deep-moss trough
         },
     }
 
@@ -3017,8 +3021,8 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         root_zs.append(bz)
         terrain_zs.append(gz)
 
-        blade_h = float(rng.uniform(0.46, 0.96))
-        blade_w = float(rng.uniform(0.036, 0.072))
+        blade_h = float(rng.uniform(0.56, 1.12))
+        blade_w = float(rng.uniform(0.068, 0.128))
         sway = (0.18 + 0.08 * math.sin(2.0 * math.pi * (0.42 * t_breeze + 0.11 * bi))) * blade_h
         ca, sa = math.cos(yaw), math.sin(yaw)
 
@@ -3047,13 +3051,17 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "root_z": np.asarray(root_zs, dtype=np.float32),
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
         "num_blades": len(root_zs),
-        "sky_circular_arc_count": 36 if shot_id == "05-02" else 28,
+        "framing_depth_frac": 0.34 if shot_id == "05-01a" else 0.36,
+        "grass_style": "outline_free_broad_flat_brush",
+        "sky_circular_arc_count": 44 if shot_id == "05-02" else 36,
         "cumulus_edge_mode": "blocky_crisp_gouache",
+        "cumulus_lobe_style": "sculptural_multi_lobe_gouache",
         "pigments": {
-            "sunlit_golden_ochre": np.array([0.928, 0.855, 0.418], dtype=np.float32),
-            "olive_moss_underside": np.array([0.215, 0.308, 0.138], dtype=np.float32),
-            "cumulus_warm_cream": np.array([0.945, 0.920, 0.826], dtype=np.float32),
-            "cumulus_periwinkle_slate": np.array([0.525, 0.594, 0.768], dtype=np.float32),
+            "sunlit_golden_ochre": np.array([0.865, 0.815, 0.412], dtype=np.float32),
+            "olive_moss_underside": np.array([0.228, 0.312, 0.132], dtype=np.float32),
+            "cumulus_warm_cream": np.array([0.955, 0.935, 0.848], dtype=np.float32),
+            "cumulus_periwinkle_slate": np.array([0.455, 0.548, 0.752], dtype=np.float32),
+            "sky_cerulean_rich": np.array([0.295, 0.525, 0.765], dtype=np.float32),
         },
     }
 

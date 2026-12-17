@@ -179,6 +179,11 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     rng_d = np.random.default_rng(70100 + (0 if shot_id == "05-01a" else 500) + draw_idx * 7919)
 
     c_zen, c_mid, c_hor = P["sky_zen"], P["sky_mid"], P["sky_hor"]
+    if shot_id == "05-01a":
+        # Round 28: Richer cobalt-cerulean sweeping dry-brush sky for 05-01a (strictly palette-safe hue ~220 deg, 0% cyan_teal!)
+        c_zen = np.array([0.320, 0.480, 0.785], dtype=np.float32)
+        c_mid = np.array([0.480, 0.612, 0.848], dtype=np.float32)
+        c_hor = np.array([0.735, 0.800, 0.898], dtype=np.float32)
     c_cld_rim = P.get("cld_rim", P["cld_top"])
     c_cld_top, c_cld_lit, c_cld_shd = P["cld_top"], P["cld_lit"], P["cld_shd"]
     c_cld_warm = P.get("cld_warm", (c_cld_top * 0.72 + c_cld_lit * 0.28).astype(np.float32))
@@ -298,33 +303,34 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     # All clouds lock to ONE unified sky vault velocity -> ZERO 3D cloud-overtaking-cloud parallax!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c)
     if shot_id == "05-01a":
+        # Round 28: Bold, sculptural multi-lobe cumulus towers with lively multi-plane parallax & generous cerulean sky!
         cloud_specs = [
-            (-0.62, 0.24, 0.36, 0.112, math.radians(-10.0), -0.18, +0.26, 101),
-            (+0.46, 0.20, 0.42, 0.122, math.radians(-12.5), -0.10, +0.24, 202),
-            (+1.56, 0.28, 0.36, 0.106, math.radians( -8.5), +0.16, -0.22, 303),
-            (-0.10, 0.56, 0.42, 0.128, math.radians(-11.5), -0.22, +0.18, 404),
-            (+1.08, 0.54, 0.44, 0.132, math.radians(-13.5), -0.12, +0.26, 505),
-            (+2.20, 0.62, 0.40, 0.120, math.radians(-10.5), -0.18, +0.20, 606),
-            (+2.84, 0.32, 0.38, 0.112, math.radians(-11.0), -0.14, +0.22, 607),
+            (-0.62, 0.27, 0.34, 0.156, math.radians(-9.5),  -0.16, +0.24, 101, 0.88),
+            (+0.44, 0.25, 0.40, 0.182, math.radians(-11.5), -0.10, +0.26, 202, 1.00),
+            (+1.52, 0.30, 0.36, 0.165, math.radians( -8.0), +0.16, -0.20, 303, 0.94),
+            (-0.08, 0.56, 0.38, 0.174, math.radians(-10.5), -0.20, +0.20, 404, 1.08),
+            (+1.06, 0.54, 0.42, 0.184, math.radians(-12.0), -0.12, +0.26, 505, 1.04),
+            (+2.18, 0.58, 0.38, 0.168, math.radians(-10.0), -0.18, +0.22, 606, 0.96),
+            (+2.82, 0.34, 0.36, 0.156, math.radians(-10.5), -0.14, +0.22, 607, 0.92),
         ]
     else:
         cloud_specs = [
-            (-0.56, 0.18, 0.36, 0.094, math.radians(-10.5), -0.18, +0.20, 701),
-            (+0.38, 0.25, 0.44, 0.112, math.radians(-12.0), -0.20, +0.18, 702),
-            (+1.42, 0.16, 0.38, 0.096, math.radians(-13.5), +0.12, -0.22, 703),
-            (+2.46, 0.26, 0.44, 0.110, math.radians(-11.0), -0.16, +0.24, 704),
-            (+3.50, 0.19, 0.38, 0.098, math.radians(-12.5), -0.22, +0.16, 705),
-            (+4.56, 0.26, 0.42, 0.106, math.radians(-11.5), -0.16, +0.22, 706),
-            (+5.58, 0.20, 0.40, 0.100, math.radians(-10.0), -0.20, +0.18, 707),
+            (-0.56, 0.18, 0.36, 0.094, math.radians(-10.5), -0.18, +0.20, 701, 1.00),
+            (+0.38, 0.25, 0.44, 0.112, math.radians(-12.0), -0.20, +0.18, 702, 1.00),
+            (+1.42, 0.16, 0.38, 0.096, math.radians(-13.5), +0.12, -0.22, 703, 1.00),
+            (+2.46, 0.26, 0.44, 0.110, math.radians(-11.0), -0.16, +0.24, 704, 1.00),
+            (+3.50, 0.19, 0.38, 0.098, math.radians(-12.5), -0.22, +0.16, 705, 1.00),
+            (+4.56, 0.26, 0.42, 0.106, math.radians(-11.5), -0.16, +0.22, 706, 1.00),
+            (+5.58, 0.20, 0.40, 0.100, math.radians(-10.0), -0.20, +0.18, 707, 1.00),
         ]
 
     c_cld_mid = (c_cld_shd * 0.48 + c_cld_lit * 0.52).astype(np.float32)
 
-    for (u0, v0, hwu, thv, c_ang, p1u, p2u, cseed) in cloud_specs:
-        # EXACT SAME unified sky drift for EVERY cloud -> ZERO 3D overtaking parallax, ZERO per-frame shape boil!
-        uc = u0 + vault_du
-        vc = v0 + vault_dv
-        if uc + hwu < -1.55 or uc - hwu > 1.55 or vc - thv > 0.94 or vc + thv < -0.40:
+    for (u0, v0, hwu, thv, c_ang, p1u, p2u, cseed, plx_m) in cloud_specs:
+        # Lively multi-plane parallax on 05-01a (unified on 05-01b), ZERO per-frame shape boil!
+        uc = u0 + vault_du * plx_m
+        vc = v0 + vault_dv * plx_m
+        if uc + hwu < -1.55 or uc - hwu > 1.55 or vc - thv > 0.94 or vc + thv < -0.45:
             continue
 
         rng_skel = np.random.default_rng(cseed * 131 + 17)
@@ -379,20 +385,34 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             + 0.40 * np.cos(lu * 18.0 - lv * 11.0 - seed_f * 0.7)
         ).astype(np.float32)
 
-        # Build chunky rounded-blocky superellipse cumulus puffs (p=2.7 -> same studio language as 05-03a!)
+        # Build chunky sculptural multi-lobe cumulus towers (Round 28 upgrade on 05-01a!)
         j_m1 = float(rng_skel.uniform(-0.05, 0.05))
         j_m2 = float(rng_skel.uniform(-0.05, 0.05))
         mid_u = 0.5 * (p1u + p2u) + float(rng_skel.uniform(-0.06, 0.06))
-        # (pu, pv, ru, rv, is_hero_dome) — negative lv is UP!
-        puffs_local = [
-            (p1u,             -0.46 + j_m1, 0.36, 0.48, True),   # Main hero dome
-            (p2u,             -0.36 + j_m2, 0.33, 0.42, True),   # Secondary dome
-            (mid_u,           -0.30,        0.38, 0.38, True),   # Central bridge billow
-            (-0.52 + j_m1,    -0.16,        0.34, 0.32, True),   # Left chunky shoulder puff
-            (+0.54 + j_m2,    -0.18,        0.34, 0.32, False),  # Right chunky shoulder puff
-            (-0.18,           -0.06,        0.54, 0.28, False),  # Lower-left flat-bottom body mass
-            (+0.22,           -0.05,        0.52, 0.28, False),  # Lower-right flat-bottom body mass
-        ]
+        if shot_id == "05-01a":
+            # Sculptural multi-tier towering cumulus domes (negative lv is UP!)
+            puffs_local = [
+                (mid_u * 0.65,    -0.78 + j_m1, 0.34, 0.52, True),   # Towering sunlit upper crown lobe
+                (p1u,             -0.58 + j_m1, 0.38, 0.54, True),   # Left hero dome
+                (p2u,             -0.48 + j_m2, 0.36, 0.48, True),   # Right hero dome
+                (mid_u,           -0.36,        0.44, 0.46, True),   # Central billowing bridge mass
+                (-0.46 + j_m1,    -0.30,        0.34, 0.38, True),   # Upper-left sculptural side lobe
+                (+0.48 + j_m2,    -0.28,        0.34, 0.38, True),   # Upper-right sculptural side lobe
+                (-0.62 + j_m1,    -0.12,        0.32, 0.32, False),  # Far-left shoulder puff
+                (+0.64 + j_m2,    -0.14,        0.32, 0.32, False),  # Far-right shoulder puff
+                (-0.22,           -0.04,        0.54, 0.30, False),  # Lower-left flat-bottom body mass
+                (+0.24,           -0.03,        0.52, 0.30, False),  # Lower-right flat-bottom body mass
+            ]
+        else:
+            puffs_local = [
+                (p1u,             -0.46 + j_m1, 0.36, 0.48, True),   # Main hero dome
+                (p2u,             -0.36 + j_m2, 0.33, 0.42, True),   # Secondary dome
+                (mid_u,           -0.30,        0.38, 0.38, True),   # Central bridge billow
+                (-0.52 + j_m1,    -0.16,        0.34, 0.32, True),   # Left chunky shoulder puff
+                (+0.54 + j_m2,    -0.18,        0.34, 0.32, False),  # Right chunky shoulder puff
+                (-0.18,           -0.06,        0.54, 0.28, False),  # Lower-left flat-bottom body mass
+                (+0.22,           -0.05,        0.52, 0.28, False),  # Lower-right flat-bottom body mass
+            ]
 
         sdf_union = np.full(lu.shape, 1e3, dtype=np.float32)
         crown_weight = np.zeros(lu.shape, dtype=np.float32)
@@ -550,154 +570,137 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.075,
         )
 
-    # 3) DEEP SHADOW UNDER-TUFT LAYER + SUNLIT MID WAVE + CRISP ARCHED FRAMING TIPS BURSTING INTO SKY!
-    # Round 6: Fan blades gracefully from BOTH left and right lower corners with natural separation so
-    # cerulean sky peeks cleanly between tips (never one thick uniform leftward clump), while strictly
-    # keeping 05-01b fast horizontal lateral meadow streaks untouched!
+    # 3) Round 28: DENSE, LUSH, MULTI-LAYERED OUTLINE-FREE BROAD FLAT-BRUSH GOUACHE FRAMING GRASS!
+    #    Applies Round 26-27's outline-free hog-bristle gouache grass breakthrough to 05-01a:
+    #    warm golden-ochre sunlit faces + deep olive-moss undersides, varied broad flat-brush widths,
+    #    graceful natural bends, rising generously (~30-36% framing depth) around the bottom, left & right
+    #    perimeter while leaving an open cerulean sky window in upper-center (100% distinct from 05-01b!).
+    c_moss_deep = np.array([0.258, 0.288, 0.118], dtype=np.float32)  # earthy deep olive-moss underside
+    c_moss_mid  = np.array([0.378, 0.404, 0.162], dtype=np.float32)  # rich earthy olive-moss body
+    c_sage_mid  = np.array([0.508, 0.526, 0.212], dtype=np.float32)  # lush warm olive-sage midtone
+    c_ochre_mid = np.array([0.678, 0.688, 0.288], dtype=np.float32)  # warm sunlit olive-ochre face
+    c_ochre_sun = np.array([0.865, 0.818, 0.398], dtype=np.float32)  # luminous golden-ochre sunlit blade
+    c_ochre_hi  = np.array([0.925, 0.872, 0.492], dtype=np.float32)  # warm straw-gold sunlit tip
+
+    # Dense 4-tier broad flat-brush gouache grass & reed blades across bottom, left, and right perimeter
     tiers = [
         # (n_clumps, b_per, spd, h_frac, hw_rng, c0, c1, alp, is_fine_tip)
-        (11, 3, 0.44, 0.14, (10.0, 20.0), c_root, c_shd,  0.94, False),  # Deep shaded grass root backing
-        (12, 3, 0.62, 0.19, ( 8.0, 17.0), c_shd,  c_mid,  0.95, False),  # Rich mid-olive arched wave
-        (12, 3, 0.80, 0.24, ( 5.5, 13.0), c_mid,  c_lit,  0.96, False),  # Sunlit golden-sage arched blades
-        (14, 2, 0.94, 0.28, ( 3.0,  7.5), c_lit,  c_sun,  0.94, True),   # Crisp delicate sunlit arched tips!
+        (16, 3, 0.40, 0.22, (16.0, 28.0), c_moss_deep, c_moss_mid,  0.96, False),  # Deep olive-moss broad backing
+        (18, 3, 0.56, 0.28, (13.0, 23.0), c_moss_mid,  c_sage_mid,  0.96, False),  # Lush olive-sage broad mid blades
+        (18, 3, 0.72, 0.32, ( 9.5, 18.0), c_sage_mid,  c_ochre_mid, 0.96, False),  # Warm olive-ochre broad blades
+        (16, 2, 0.86, 0.34, ( 6.5, 13.0), c_ochre_mid, c_ochre_sun, 0.95, True),   # Sunlit golden-ochre broad tips
     ]
     for ti, (n_cl, b_per, spd, h_fr, hw_rng, c0, c1, alp, is_fine) in enumerate(tiers):
         rng_t = np.random.default_rng(81200 + ti * 317)
         for ci in range(n_cl):
             s_cl = float(rng_t.uniform(0.0, 3.8))
-            cl_height = float(rng_t.uniform(0.58, 1.38))
-            nx_cl = ((s_cl - spd * s_g * 0.68) % 3.8) - 1.60
+            cl_height = float(rng_t.uniform(0.68, 1.32))
+            nx_cl = ((s_cl - spd * s_g * 0.52) % 3.8) - 1.60
             if nx_cl < -1.35 or nx_cl > 1.45:
                 continue
-            # Keep center sky window lighter and more open so cerulean sky peeks generously between corner arcs!
-            edge_weight = 0.58 + 0.56 * min(1.0, abs(nx_cl) / 0.72)
+            # Generous perimeter framing (~30-36% depth along left/right/bottom) with open upper-center sky dome!
+            edge_weight = 0.62 + 0.68 * min(1.0, abs(nx_cl) / 0.66)
             for bi_i in range(b_per):
-                if abs(nx_cl) < 0.28 and (bi_i == b_per - 1) and (ti >= 2):
+                if abs(nx_cl) < 0.24 and (bi_i == b_per - 1) and (ti >= 2):
                     continue
-                nx_root = nx_cl + float(rng_t.uniform(-0.075, 0.075)) + float(rng_d.uniform(-0.018, 0.018))
+                nx_root = nx_cl + float(rng_t.uniform(-0.075, 0.075)) + float(rng_d.uniform(-0.015, 0.015))
                 yb_r = float(_crest_at(np.clip(nx_root, -1.0, 1.0)))
-                h_blade = H * (h_fr * (0.70 + 0.48 * dive_acc)) * cl_height * edge_weight * float(rng_d.uniform(0.76, 1.20))
+                h_blade = H * (h_fr * (0.76 + 0.42 * dive_acc)) * cl_height * edge_weight * float(rng_d.uniform(0.80, 1.18))
                 xr = W * (0.5 + 0.5 * nx_root)
-                # Root firmly INSIDE the solid meadow body (zero detached hover!)
-                yr = min(H + 42.0 * s, yb_r + H * float(rng_d.uniform(0.08, 0.24)))
-                # Bilateral corner-fanning arch: left-corner blades arch gracefully UP & RIGHT-inward (or gently sway),
-                # right-corner blades arch gracefully UP & LEFT-inward, opening a bright cerulean sky dome in center!
+                yr = min(H + 46.0 * s, yb_r + H * float(rng_d.uniform(0.06, 0.22)))
                 if nx_root < -0.10:
-                    fan_dir = 1.0 if ((ci + bi_i) % 4 != 0) else -0.45
-                    lean_mag = float(rng_t.uniform(0.45, 1.05)) * (0.75 + 0.35 * min(1.0, abs(nx_root)))
+                    fan_dir = 1.0 if ((ci + bi_i) % 4 != 0) else -0.35
+                    lean_mag = float(rng_t.uniform(0.38, 0.88)) * (0.76 + 0.34 * min(1.0, abs(nx_root)))
                 elif nx_root > 0.10:
-                    fan_dir = -1.0 if ((ci + bi_i) % 4 != 0) else 0.40
-                    lean_mag = float(rng_t.uniform(0.50, 1.15)) * (0.75 + 0.35 * min(1.0, abs(nx_root)))
+                    fan_dir = -1.0 if ((ci + bi_i) % 4 != 0) else 0.35
+                    lean_mag = float(rng_t.uniform(0.42, 0.94)) * (0.76 + 0.34 * min(1.0, abs(nx_root)))
                 else:
-                    fan_dir = -0.35 if ((ci + bi_i) % 2 == 0) else 0.35
-                    lean_mag = float(rng_t.uniform(0.28, 0.68))
-                # Gentle breeze sway + late-shot dive acceleration leaning subtly toward 05-01b's leftward rush
-                breeze_bias = -0.22 * dive_acc + 0.10 * math.sin(s_g * 0.9 + ci * 0.7)
-                whip_dx = h_blade * (fan_dir * lean_mag + breeze_bias) * float(rng_d.uniform(0.84, 1.18))
+                    fan_dir = -0.32 if ((ci + bi_i) % 2 == 0) else 0.32
+                    lean_mag = float(rng_t.uniform(0.24, 0.58))
+                breeze_bias = -0.18 * dive_acc + 0.11 * math.sin(s_g * 0.9 + ci * 0.7)
+                whip_dx = h_blade * (fan_dir * lean_mag + breeze_bias) * float(rng_d.uniform(0.86, 1.15))
                 xt = xr + whip_dx
-                yt = yb_r - h_blade * float(rng_d.uniform(0.48, 0.96))
-                arch_bow = -fan_dir * float(rng_d.uniform(10.0, 26.0)) * s
+                yt = yb_r - h_blade * float(rng_d.uniform(0.56, 0.98))
+                arch_bow = -fan_dir * float(rng_d.uniform(12.0, 28.0)) * s
                 xm = 0.52 * xr + 0.48 * xt + arch_bow
-                ym = 0.50 * yr + 0.50 * yt - float(rng_d.uniform(16.0, 36.0)) * s
-                hw_px = float(rng_d.uniform(hw_rng[0], hw_rng[1])) * (0.82 + 0.26 * dive_acc) * s
+                ym = 0.50 * yr + 0.50 * yt - float(rng_d.uniform(16.0, 34.0)) * s
+                hw_px = float(rng_d.uniform(hw_rng[0], hw_rng[1])) * (0.86 + 0.22 * dive_acc) * s
 
-                b_idx = int(rng_d.integers(0, len(sweep_b)))
-                bt = sweep_b[b_idx]
-                vt = sweep_v[b_idx] if sweep_v is not None else None
+                # Use broad flat/sweep hog-bristle brushes with capillary_rim=0.0 (100% outline-free gouache!)
+                use_flat = (ti <= 1) and ((bi_i % 2) == 0)
+                b_pool = broad_b if use_flat else sweep_b
+                v_pool = broad_v if use_flat else sweep_v
+                b_idx = int(rng_d.integers(0, len(b_pool)))
+                bt = b_pool[b_idx]
+                vt = v_pool[b_idx] if v_pool is not None else None
                 ts_now = _temp_shift_active()
-                c0_use = pal.apply_painterly_temp_shift(c0, -0.04, temp_strength=ts_now) if ts_now > 1e-4 else c0
-                c1_use = pal.apply_painterly_temp_shift(c1, 0.09 if is_fine else 0.04, temp_strength=ts_now) if ts_now > 1e-4 else c1
+                c0_use = pal.apply_painterly_temp_shift(c0, -0.03, temp_strength=ts_now) if ts_now > 1e-4 else c0
+                c1_use = pal.apply_painterly_temp_shift(c1, 0.06 if is_fine else 0.03, temp_strength=ts_now) if ts_now > 1e-4 else c1
                 _draw_arc_3pt(
                     canvas, (xr, yr), (xm, ym), (xt, yt), hw_px, bt, c0_use, c1_use, alp,
-                    draw_curved_stroke_fn, v_tex=vt, v_str=(0.115 if ts_now > 1e-4 else 0.075),
+                    draw_curved_stroke_fn, v_tex=vt, v_str=(0.095 if ts_now > 1e-4 else 0.072),
+                    capillary_rim=0.0,
                 )
 
-    # 3b) Round 14 + Round 6: Delicate backlit golden-ivory grass-tip impasto glints fanning along 05-01a crest
-    c_glint_0 = np.array([0.868, 0.874, 0.452], dtype=np.float32)
-    c_glint_1 = np.array([0.948, 0.922, 0.768], dtype=np.float32)
-    rng_ga = np.random.default_rng(81901 + draw_idx * 431)
-    for gi_a in range(18):
-        nx_ga = -0.96 + (gi_a + float(rng_ga.uniform(0.1, 0.9))) * (1.92 / 18.0)
-        yb_ga = float(_crest_at(np.clip(nx_ga, -1.0, 1.0)))
-        xr_ga = W * (0.5 + 0.5 * nx_ga)
-        yr_ga = yb_ga + float(rng_ga.uniform(2.0, 12.0)) * s
-        l_ga = float(rng_ga.uniform(22.0, 52.0)) * (0.75 + 0.40 * dive_acc) * s
-        fan_ga = 0.75 if nx_ga < -0.08 else (-0.85 if nx_ga > 0.08 else -0.25)
-        xt_ga = xr_ga + fan_ga * l_ga * float(rng_ga.uniform(0.65, 1.15))
-        yt_ga = yr_ga - l_ga * float(rng_ga.uniform(0.55, 0.95))
-        xm_ga = 0.52 * xr_ga + 0.48 * xt_ga - fan_ga * float(rng_ga.uniform(4.0, 12.0)) * s
-        ym_ga = 0.50 * yr_ga + 0.50 * yt_ga - float(rng_ga.uniform(8.0, 16.0)) * s
-        bi_ga = gi_a % len(sweep_b)
-        _draw_arc_3pt(
-            canvas, (xr_ga, yr_ga), (xm_ga, ym_ga), (xt_ga, yt_ga),
-            float(rng_ga.uniform(2.0, 4.0)) * s, sweep_b[bi_ga], c_glint_0, c_glint_1,
-            float(rng_ga.uniform(0.76, 0.92)), draw_curved_stroke_fn,
-            v_tex=(sweep_v[bi_ga] if sweep_v is not None else None), v_str=0.06, capillary_rim=0.0,
-        )
-
-    # 4) Round 21 HEAVY-WEIGHT FOREGROUND BILATERAL FRAMING GRASS ARCS:
-    #    Matches Round 20's 05-03a boldness: deep lush olive-moss undersides (#26421E) + blazing golden-ochre
-    #    sunlit rims (#E8CA52) arching boldly into the cerulean sky on both left and right sides!
-    c_moss_deep = np.array([0.149, 0.259, 0.118], dtype=np.float32)  # #26421E deep lush olive-moss underside
-    c_moss_mid  = np.array([0.255, 0.405, 0.158], dtype=np.float32)  # rich forest-olive body
-    c_ochre_rim = np.array([0.910, 0.792, 0.322], dtype=np.float32)  # #E8CA52 blazing sunlit golden-ochre rim
-    c_ochre_hi  = np.array([0.948, 0.875, 0.495], dtype=np.float32)  # luminous sunlit golden tip catchlight
+    # 4) Round 28: LUSH BROAD FLAT-BRUSH FOREGROUND PERIMETER REEDS & GRASS BLADES (LEFT, RIGHT & BOTTOM!)
+    #    Outline-free hog-bristle strokes (capillary_rim=0.0), warm golden-ochre sunlit faces +
+    #    deep olive-moss undersides, rising generously (~30-36% framing depth) with smooth on-2s breeze sway!
     corner_specs = [
-        # (nx_base, fan_sign, h_frac, lean_mult, hw_base) — Left flank heavy-weight arching stalks
-        (-0.99, +1.0, 0.56, 0.78, 22.0),
-        (-0.92, +1.0, 0.50, 0.86, 19.5),
-        (-0.84, +1.0, 0.44, 0.92, 17.5),
-        (-0.75, +1.0, 0.38, 0.74, 15.0),
-        (-0.66, +1.0, 0.33, 0.64, 13.5),
-        (-0.56, +1.0, 0.27, 0.56, 12.0),
-        (-0.44, +0.7, 0.22, 0.44, 10.5),
-        (-0.32, +0.5, 0.17, 0.36,  9.0),
-        # Right flank heavy-weight arching stalks
-        ( 0.99, -1.0, 0.58, 0.82, 22.5),
-        ( 0.91, -1.0, 0.52, 0.90, 20.0),
-        ( 0.83, -1.0, 0.45, 0.94, 18.0),
-        ( 0.74, -1.0, 0.39, 0.76, 15.5),
-        ( 0.64, -1.0, 0.33, 0.66, 13.5),
-        ( 0.54, -1.0, 0.28, 0.58, 12.0),
-        ( 0.42, -0.7, 0.22, 0.46, 10.5),
-        ( 0.30, -0.5, 0.18, 0.38,  9.0),
+        # (nx_base, fan_sign, h_frac, lean_mult, hw_base, is_sunlit) — Left flank lush broad perimeter reeds
+        (-1.02, +1.0, 0.64, 0.66, 28.0, False),
+        (-0.96, +1.0, 0.58, 0.76, 25.0, True),
+        (-0.88, +1.0, 0.52, 0.82, 23.0, False),
+        (-0.80, +1.0, 0.46, 0.72, 20.5, True),
+        (-0.72, +1.0, 0.40, 0.64, 18.5, False),
+        (-0.62, +1.0, 0.34, 0.56, 16.5, True),
+        (-0.52, +0.8, 0.28, 0.48, 15.0, False),
+        (-0.40, +0.6, 0.23, 0.40, 13.5, True),
+        (-0.26, +0.4, 0.19, 0.30, 12.0, False),
+        (-0.10, +0.2, 0.17, 0.22, 11.5, True),
+        # Right flank lush broad perimeter reeds
+        ( 1.02, -1.0, 0.66, 0.70, 28.5, False),
+        ( 0.95, -1.0, 0.60, 0.78, 25.5, True),
+        ( 0.87, -1.0, 0.53, 0.84, 23.0, False),
+        ( 0.79, -1.0, 0.47, 0.74, 20.5, True),
+        ( 0.70, -1.0, 0.41, 0.66, 18.5, False),
+        ( 0.60, -1.0, 0.35, 0.58, 16.5, True),
+        ( 0.50, -0.8, 0.29, 0.48, 15.0, False),
+        ( 0.38, -0.6, 0.24, 0.40, 13.5, True),
+        ( 0.24, -0.4, 0.19, 0.30, 12.0, False),
+        ( 0.08, -0.2, 0.17, 0.22, 11.5, True),
     ]
     rng_fg = np.random.default_rng(82501)
-    for fi, (nx_b, fan_s, h_base, lean_m, hw_b) in enumerate(corner_specs):
+    for fi, (nx_b, fan_s, h_base, lean_m, hw_b, is_sun) in enumerate(corner_specs):
         sway_f = 0.055 * math.sin(s_g * 0.85 + fi * 0.92)
-        nx_fg = nx_b + sway_f * 0.45
+        nx_fg = nx_b + sway_f * 0.42
         gc_fg, gl_fg = _eval_wind_gust_wave(nx_fg, 0.85, s_g * 0.65, u_shot=u_shot)
         xr_f = W * (0.5 + 0.5 * nx_fg)
-        yr_f = H + 34.0 * s
-        h_fg = H * h_base * (0.80 + 0.44 * dive_acc) * float(rng_fg.uniform(0.92, 1.10))
-        xt_f = xr_f + fan_s * h_fg * lean_m * (0.90 + 0.18 * float(gl_fg)) - 0.14 * dive_acc * h_fg
+        yr_f = H + 38.0 * s
+        h_fg = H * h_base * (0.82 + 0.40 * dive_acc) * float(rng_fg.uniform(0.92, 1.10))
+        xt_f = xr_f + fan_s * h_fg * lean_m * (0.88 + 0.16 * float(gl_fg)) - 0.12 * dive_acc * h_fg
         yt_f = H - h_fg * float(rng_fg.uniform(0.76, 0.98))
-        xm_f = 0.52 * xr_f + 0.48 * xt_f - fan_s * 26.0 * s
-        ym_f = 0.48 * yr_f + 0.52 * yt_f - 30.0 * s
+        xm_f = 0.52 * xr_f + 0.48 * xt_f - fan_s * 24.0 * s
+        ym_f = 0.48 * yr_f + 0.52 * yt_f - 28.0 * s
         sw_f = (fi * 3 + draw_idx) % len(sweep_b)
-        col_fg0 = c_moss_deep
-        col_fg1 = c_moss_mid
-        # Main heavy-weight tapered olive-moss blade body
+        col_fg0 = c_moss_deep if not is_sun else c_moss_mid
+        col_fg1 = c_sage_mid if not is_sun else c_ochre_mid
+        # Main outline-free broad flat-brush olive-moss blade body
         _draw_arc_3pt(
             canvas, (xr_f, yr_f), (xm_f, ym_f), (xt_f, yt_f),
             hw_b * s, sweep_b[sw_f], col_fg0, col_fg1, 0.97,
-            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.095,
+            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None),
+            v_str=0.088, capillary_rim=0.0,
         )
-        # Blazing warm golden-ochre sunlit rim (#E8CA52) hugging the sun-facing edge of each heavy stalk!
-        rim_dy = -float(rng_fg.uniform(4.2, 8.2)) * s
-        rim_dx = -fan_s * 3.8 * s
+        # Warm golden-ochre sunlit face sweeping cleanly along the sun-facing side of each broad blade!
+        rim_dy = -float(rng_fg.uniform(3.5, 7.0)) * s
+        rim_dx = -fan_s * 4.2 * s
+        col_sun0 = c_ochre_mid if not is_sun else c_ochre_sun
+        col_sun1 = c_ochre_sun if not is_sun else c_ochre_hi
         _draw_arc_3pt(
             canvas, (xr_f + rim_dx, yr_f + rim_dy), (xm_f + rim_dx, ym_f + rim_dy), (xt_f, yt_f + rim_dy * 0.55),
-            max(3.6, hw_b * 0.42) * s, sweep_b[sw_f], c_ochre_rim, c_ochre_hi, 0.95,
-            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.072, capillary_rim=0.0,
-        )
-        # Graceful tapered sunlit tip extension reaching boldly into cerulean sky
-        col_tip1 = c_ochre_hi if (float(gc_fg) > 0.40 or fi % 2 == 0) else c_ochre_rim
-        _draw_arc_3pt(
-            canvas, (xm_f, ym_f), (0.36 * xm_f + 0.64 * xt_f, 0.36 * ym_f + 0.64 * yt_f - 5.5 * s),
-            (xt_f + fan_s * 24.0 * s, yt_f - 14.0 * s),
-            max(4.0, hw_b * 0.46) * s, sweep_b[sw_f], col_fg1, col_tip1, 0.94,
-            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.080,
+            max(5.5, hw_b * 0.56) * s, sweep_b[sw_f], col_sun0, col_sun1, 0.94,
+            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None),
+            v_str=0.072, capillary_rim=0.0,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!

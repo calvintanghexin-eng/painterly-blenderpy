@@ -69,9 +69,9 @@ def _static02_palette():
     (strictly palette-safe: zero pure #FFFFFF/#000000, zero pink/magenta or cyan/teal).
     """
     return {
-        "sky_center":  np.array([0.338, 0.518, 0.792], dtype=np.float32),  # rich Swedish summer azure zenith
-        "sky_rim":     np.array([0.618, 0.748, 0.884], dtype=np.float32),  # luminous airy horizon rim
-        "sky_streak":  np.array([0.755, 0.824, 0.916], dtype=np.float32),  # subtle wind-swept sky speed-streak
+        "sky_center":  np.array([0.285, 0.468, 0.768], dtype=np.float32),  # Round 28: richer cobalt-cerulean zenith (hue ~216 deg, 0% cyan_teal!)
+        "sky_rim":     np.array([0.508, 0.648, 0.858], dtype=np.float32),  # luminous cobalt-cerulean rim (hue ~216 deg, 0% cyan_teal!)
+        "sky_streak":  np.array([0.725, 0.812, 0.908], dtype=np.float32),  # subtle wind-swept sky speed-streak
         "sun_glow":    np.array([0.948, 0.918, 0.798], dtype=np.float32),  # warm summer sun atmospheric glow
         "cld_rim":     np.array([0.955, 0.922, 0.772], dtype=np.float32),  # crisp golden-cream sunlit cumulus rim-glow
         "cld_top":     np.array([0.946, 0.924, 0.842], dtype=np.float32),  # sunlit warm golden-cream crown
@@ -305,12 +305,12 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
     rim_dx_unit = -shd_dx_unit
     rim_dy_unit = -shd_dy_unit
 
-    # Asymmetric non-equilateral 3-cloud layout (exact same positions & arcs as prior rounds for Cut 1/2 continuity!)
+    # Asymmetric non-equilateral 3-cloud layout (Round 28: bolder, sculptural multi-lobe cumulus towers!)
     # Spec: (r_frac_H, th0_deg, arc_deg, thick_H, n_wisp_trail, p1_u, p2_u, p3_u, seed_c)
     cloud_specs = [
-        (0.185, +104.0, 134.0, 0.256, 9, -0.26, +0.18, +0.48, 301),  # Hero lower-center billowing cumulus
-        (0.445,   -6.0,  98.0, 0.264, 11, -0.16, +0.24, -0.44, 302), # Grand sweeping outer-right cumulus arc
-        (0.575, +192.0,  66.0, 0.190, 7, +0.14, -0.22, +0.40, 303),  # Asymmetric companion cloud
+        (0.185, +104.0, 140.0, 0.315, 9, -0.26, +0.18, +0.48, 301),  # Hero lower-center towering cumulus
+        (0.445,   -6.0, 104.0, 0.328, 11, -0.16, +0.24, -0.44, 302), # Grand sweeping outer-right cumulus tower
+        (0.575, +192.0,  72.0, 0.245, 7, +0.14, -0.22, +0.40, 303),  # Sculptural companion cumulus tower
     ]
 
     def _eval_polar_cloud_sdf(
@@ -460,16 +460,19 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         th_c_fg = th_c + 0.072 * roll_rad
         r_mid_fg = r_mid * 1.036
 
-        # Chunky rounded-blocky puff configuration in polar-local (lu, lv) coordinates
+        # Round 28: Sculptural multi-lobe cumulus tower configuration in polar-local (lu, lv) coordinates
         puffs_main = [
-            (p1u,          -0.28 + j1, 0.38, 0.56, True),   # Main hero cumulus dome
-            (p2u,          -0.18 + j2, 0.35, 0.50, True),   # Secondary dome
-            (p3u * 0.88,   -0.08,      0.32, 0.44, True),   # Third asymmetric dome
-            (0.0,          -0.04,      0.48, 0.44, True),   # Central billowing bridge mass
-            (-0.56 + j1,    0.04,      0.34, 0.38, False),  # Left chunky shoulder puff
-            (+0.58 + j2,    0.02,      0.34, 0.38, False),  # Right chunky shoulder puff
-            (-0.20,         0.20,      0.48, 0.34, False),  # Lower-left flat-bottom body
-            (+0.22,         0.18,      0.46, 0.34, False),  # Lower-right flat-bottom body
+            (p1u * 0.60,   -0.46 + j1, 0.36, 0.56, True),   # Towering sunlit upper crown lobe
+            (p1u,          -0.28 + j1, 0.40, 0.58, True),   # Main hero cumulus dome
+            (p2u,          -0.20 + j2, 0.38, 0.54, True),   # Secondary towering dome
+            (p3u * 0.88,   -0.10,      0.34, 0.46, True),   # Third asymmetric dome
+            (0.0,          -0.06,      0.50, 0.48, True),   # Central billowing bridge mass
+            (-0.46 + j1,   -0.08,      0.34, 0.42, True),   # Upper-left sculptural side lobe
+            (+0.48 + j2,   -0.06,      0.34, 0.42, True),   # Upper-right sculptural side lobe
+            (-0.60 + j1,    0.08,      0.34, 0.38, False),  # Left chunky shoulder puff
+            (+0.62 + j2,    0.06,      0.34, 0.38, False),  # Right chunky shoulder puff
+            (-0.20,         0.22,      0.50, 0.34, False),  # Lower-left flat-bottom body
+            (+0.22,         0.20,      0.48, 0.34, False),  # Lower-right flat-bottom body
         ]
         puffs_under = [
             (p1u,          -0.12 + j1, 0.40, 0.50, False),
@@ -605,42 +608,49 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                 sag_px = sag_sign * L_bl * float(rng_c.uniform(0.11, 0.24)) * (1.0 + 0.35 * whip_bend + 0.18 * gale)
 
                 if layer_idx == 0:
-                    # Round 21: Heavy-weight deep olive-moss underside (#26421E) matching 05-01a & 05-03a!
-                    c_moss_02 = np.array([0.149, 0.259, 0.118], dtype=np.float32)
-                    c0, c1 = (c_moss_02 * 0.78 + c_deep * 0.22).astype(np.float32), c_mid
-                    b_arr, v_arr = sweep_b, sweep_v
-                    hw_px = float(rng_c.uniform(13.0, 21.5)) * s
-                    alp = 0.98
-                elif layer_idx == 1:
-                    c0, c1 = c_mid, c_lit
-                    use_br = ((bi % 5) == 0)
+                    # Round 28: Dense outline-free broad flat-brush deep olive-moss backing blades!
+                    c_moss_02 = np.array([0.204, 0.282, 0.112], dtype=np.float32)
+                    c0 = (c_moss_02 * 0.80 + c_deep * 0.20).astype(np.float32)
+                    c1 = np.array([0.335, 0.422, 0.172], dtype=np.float32)
+                    use_br = ((bi % 2) == 0)
                     b_arr = broad_b if use_br else sweep_b
                     v_arr = broad_v if use_br else sweep_v
-                    hw_px = float(rng_c.uniform(8.2, 13.8)) * s
-                    alp = 0.84 if use_br else 0.98
+                    hw_px = float(rng_c.uniform(19.0, 31.0)) * s
+                    alp = 0.97
+                elif layer_idx == 1:
+                    # Round 28: Lush broad olive-sage mid-layer gouache blades
+                    c0 = np.array([0.365, 0.448, 0.182], dtype=np.float32)
+                    c1 = np.array([0.585, 0.635, 0.258], dtype=np.float32)
+                    use_br = ((bi % 3) == 0)
+                    b_arr = broad_b if use_br else sweep_b
+                    v_arr = broad_v if use_br else sweep_v
+                    hw_px = float(rng_c.uniform(12.5, 22.0)) * s
+                    alp = 0.96
                 else:
-                    # Round 21: Blazing warm golden-ochre sunlit rim (#E8CA52) along thicker curved framing blades!
-                    c_ochre_02 = np.array([0.910, 0.792, 0.322], dtype=np.float32)
-                    c_ochre_hi = np.array([0.925, 0.808, 0.352], dtype=np.float32)
-                    c0, c1 = c_ochre_02, (c_ochre_hi * 0.82 + c_sun * 0.18).astype(np.float32)
+                    # Round 28: Broad warm golden-ochre sunlit gouache blades (outline-free!)
+                    c_ochre_02 = np.array([0.748, 0.708, 0.295], dtype=np.float32)
+                    c_ochre_hi = np.array([0.895, 0.825, 0.405], dtype=np.float32)
+                    c0, c1 = c_ochre_02, c_ochre_hi
                     use_br = ((bi % 4) == 0)
                     b_arr = broad_b if use_br else sweep_b
                     v_arr = broad_v if use_br else sweep_v
-                    hw_px = float(rng_c.uniform(5.0, 9.2)) * s
-                    alp = 0.84 if use_br else 0.98
+                    hw_px = float(rng_c.uniform(8.0, 15.0)) * s
+                    alp = 0.96
 
                 b_id = (layer_idx * 17 + ci * 7 + bi * 3) % len(b_arr)
                 ts_now = _temp_shift_active()
                 if ts_now > 1e-4:
-                    c0 = pal.apply_painterly_temp_shift(c0, float(rng_c.uniform(-0.08, 0.04)), temp_strength=ts_now, min_val=0.06, max_val=0.90)
-                    tip_lift = 0.09 if layer_idx == 2 else 0.03
-                    c1 = pal.apply_painterly_temp_shift(c1, float(rng_c.uniform(-0.04, 0.07)) + tip_lift, temp_strength=ts_now, min_val=0.06, max_val=0.93)
+                    c0 = pal.apply_painterly_temp_shift(c0, float(rng_c.uniform(-0.06, 0.04)), temp_strength=ts_now, min_val=0.06, max_val=0.90)
+                    tip_lift = 0.07 if layer_idx == 2 else 0.03
+                    c1 = pal.apply_painterly_temp_shift(c1, float(rng_c.uniform(-0.04, 0.06)) + tip_lift, temp_strength=ts_now, min_val=0.06, max_val=0.93)
                 else:
                     c0 = np.clip(c0 * float(rng_c.uniform(0.92, 1.06)), 0.06, 0.90).astype(np.float32)
                     c1 = np.clip(c1 * float(rng_c.uniform(0.94, 1.07)), 0.06, 0.93).astype(np.float32)
                 draw_curved_stroke_fn(
                     canvas, xr, yr, xt, yt, sag_px, hw_px, b_arr[b_id], c0, c1,
-                    alp, val_mod_tex=(v_arr[b_id] if v_arr is not None else None), val_strength=(0.085 if ts_now > 1e-4 else 0.062),
+                    alp, val_mod_tex=(v_arr[b_id] if v_arr is not None else None),
+                    val_strength=(0.085 if ts_now > 1e-4 else 0.062),
+                    capillary_rim=0.0,
                 )
 
     # Round 17: Velocity-gated tangential dry-brush kinetic smear wakes along outer backlit grass tips

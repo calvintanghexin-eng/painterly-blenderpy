@@ -1092,13 +1092,16 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     rb_eff = rb_h * (1.0 - 0.10 * (chin_t ** 1.6))
     head_all = ((lu_h / ra_h) ** 2 + (lv_h / np.maximum(rb_eff, 1e-4)) ** 2) <= 1.0
 
-    # Tucked neck naturally nestled under chin/jawline with curved scoop-neckline join (no straight vertical cut!)
-    u_collar_seam = 0.560 + 0.011 * np.clip(((v - 0.784) / 0.042) ** 2, 0.0, 1.0)
-    in_neck_u = (u >= u_collar_seam) & (u <= 0.606)
-    t_nk = np.clip((u - 0.560) / (0.606 - 0.560), 0.0, 1.0)
-    v_nk_top = 0.754 - 0.014 * t_nk + 0.004 * np.sin(math.pi * t_nk)
-    v_nk_bot = 0.822 - 0.012 * t_nk - 0.004 * np.sin(math.pi * t_nk)
-    neck_mask = in_neck_u & (v >= v_nk_top) & (v <= v_nk_bot)
+    # Round 28: Softly tapered, curved jaw-to-collarbone neck contour nestled naturally under chin/jawline
+    # (natural ~0.036 span curving smoothly into collarbone & jaw with zero horizontal protruding tab!)
+    u_collar_seam = 0.570 + 0.010 * np.clip(((v - 0.796) / 0.036) ** 2, 0.0, 1.0)
+    in_neck_u = (u >= u_collar_seam) & (u <= 0.614)
+    t_nk = np.clip((u - 0.570) / (0.614 - 0.570), 0.0, 1.0)
+    # Gentle concave throat curve on top & smooth collarbone slope below (eliminates rectangular bar look!)
+    v_nk_top = 0.768 - 0.012 * t_nk + 0.014 * np.sin(math.pi * t_nk)
+    v_nk_bot = 0.832 - 0.016 * t_nk - 0.008 * ((1.0 - t_nk) ** 2)
+    nk_ell = (((u - 0.598) / 0.032) ** 2 + ((v - 0.796) / 0.042) ** 2) <= 1.0
+    neck_mask = in_neck_u & (v >= v_nk_top) & (v <= v_nk_bot) & nk_ell
 
     # 4) Flowing dark-indigo hair: fuller wrap around BOTH upper-right crown & lower-right underside resting in tall grass
     hv_hair = np.clip((v - 0.632) / 0.245, 0.0, 1.0)
