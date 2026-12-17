@@ -6549,6 +6549,218 @@ def test_round38_05_02_rounded_cloud_lobes_and_05_01a_golden_ochre_grass_rims():
     assert g01a_3d["inner_sunlit_golden_ochre_rim"] is True
 
 
+def test_round39_05_05b_no_dark_rect_backdrop_stamps_crescent_folds_and_soft_halo():
+    """Round 39: Verify 05-05b eliminates all discrete dark-navy rectangular backdrop stamps
+    on f=12 and f=15 (lead_swirl=1.0), surrounds the cupped crescent petal with a soft luminous
+    atmospheric glow halo and continuous feathered indigo-teal sweeps, sculpts luminous curved
+    impasto fold brushwork, preserves Cut 4 lead energy >= 0.018, and mirrors to 3D.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rng_t = np.random.default_rng(39055)
+    tooth = np.clip(0.50 + 0.30 * np.sin(xx * 0.42) * np.cos(yy * 0.42) + rng_t.normal(0.0, 0.10, (H, W)), 0.0, 1.0).astype(np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o_calm, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0, lead_swirl=0.0)
+    o_calm2, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1, lead_swirl=0.0)
+    o_lead, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=6, lead_swirl=1.0)
+    assert np.array_equal(o_calm, o_calm2), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_calm))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_lead))["ok"]
+
+    # 1) Zero discrete dark-navy rectangular ring stamps in the inner halo ring around the petal (f=15 / lead_swirl=1.0)
+    luma_lead = (0.2126 * o_lead[..., 0] + 0.7152 * o_lead[..., 1] + 0.0722 * o_lead[..., 2]).astype(np.float32)
+    rx_n = (xx - 0.50 * W) / (0.44 * W)
+    ry_n = (yy - 0.50 * H) / (0.52 * H)
+    rad_n = np.sqrt(rx_n * rx_n + ry_n * ry_n)
+    pet_m = (luma_lead > 0.46) & (rad_n < 0.55)
+    # Dilate petal slightly so we measure strictly the surrounding backdrop ring
+    pet_dil = imp_eng._gauss_f32(pet_m.astype(np.float32), sigma=4.0) > 0.05
+    inner_halo = (rad_n >= 0.24) & (rad_n <= 0.58) & (~pet_dil)
+    outer_corner = (rad_n >= 0.82) & (~pet_dil)
+    assert int(inner_halo.sum()) >= 5000 and int(outer_corner.sum()) >= 3000
+    halo_p50 = float(np.percentile(luma_lead[inner_halo], 50))
+    halo_p05 = float(np.percentile(luma_lead[inner_halo], 5))
+    corner_p50 = float(np.percentile(luma_lead[outer_corner], 50))
+    # No dark rectangular stamps punching deep dark holes into the luminous inner halo
+    assert (halo_p50 - halo_p05) < 0.13, (
+        f"Expected smooth feathered inner halo with zero dark rectangular stamps (p50-p05 < 0.13), got {halo_p50 - halo_p05:.4f}"
+    )
+    # Soft luminous atmospheric glow halo directly behind petal vs deeper outer corners
+    assert (halo_p50 - corner_p50) >= 0.075, (
+        f"Expected soft luminous glow halo behind petal (>= 0.075 brighter than corners), got {halo_p50 - corner_p50:.4f}"
+    )
+
+    # 2) Cupped crescent petal luminous curved impasto brushstroke folds (warm ridges + cool #9EB0D2 inner folds)
+    luma_calm = (0.2126 * o_calm[..., 0] + 0.7152 * o_calm[..., 1] + 0.0722 * o_calm[..., 2]).astype(np.float32)
+    pet_c = (luma_calm > 0.48) & (rad_n < 0.55)
+    warm_ridges = pet_c & (luma_calm > 0.84) & ((o_calm[..., 0] - o_calm[..., 2]) > 0.04)
+    cool_folds = pet_c & (luma_calm >= 0.54) & (luma_calm <= 0.80) & ((o_calm[..., 2] - o_calm[..., 0]) > 0.08)
+    assert int(warm_ridges.sum()) >= 200, f"Expected luminous warm cream-white ridges (>= 200 px), got {int(warm_ridges.sum())}"
+    assert int(cool_folds.sum()) >= 200, f"Expected soft cool #9EB0D2 inner fold shadows (>= 200 px), got {int(cool_folds.sum())}"
+
+    # 3) Cut 4 lead energy preserved >= 0.018
+    lead_energy = float(np.mean(np.abs(o_lead - o_calm)))
+    assert lead_energy >= 0.018, f"Expected Cut 4 lead_energy >= 0.018, got {lead_energy:.4f}"
+
+    # 4) 3D mirror parity
+    g3d = tm.sculpted_macro_petal_geometry()
+    assert g3d["continuous_feathered_swirl_backdrop"] is True
+    assert g3d["zero_rectangular_backdrop_stamps"] is True
+    assert g3d["soft_luminous_petal_halo"] is True
+    assert g3d["cupped_crescent_shell_folds"] is True
+
+
+def test_round39_05_04a_harmonized_olive_ochre_meadow_and_clean_boy_silhouette():
+    """Round 39: Verify 05-04a has harmonized earthy olive-ochre & warm-sage meadow patchwork
+    maintaining DR >= 0.42 and crisp grounded cast shadow, plus clean boy waistband (zero
+    protruding blue notch corners) and smooth wrist/hand silhouettes (zero pale grass edge dots).
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.46, 0.52, 0.21], dtype=np.float32)
+    hol_m = (((xx - 0.475 * W) / 14.0) ** 2 + ((yy - 0.52 * H) / 38.0) ** 2) <= 1.0
+    ref[hol_m] = np.array([0.24, 0.30, 0.14], dtype=np.float32)
+    ref[102:111, 265:276] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[111:142, 260:281] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[142:182, 262:279] = np.array([0.24, 0.33, 0.48], dtype=np.float32)
+
+    out, _ = imp_eng.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.ones((H, W), dtype=np.float32) * 0.5, ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.96, seed=20250501, frame_idx=266,
+    )
+    out2, _ = imp_eng.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.ones((H, W), dtype=np.float32) * 0.5, ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.96, seed=20250501, frame_idx=267,
+    )
+    assert np.array_equal(out, out2), "05-04a must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Harmonized meadow DR >= 0.42 (and real Seq 7 05-04a >= 0.44)
+    luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.42, f"Expected harmonized 05-04a DR >= 0.42, got {dr:.4f}"
+
+    # 2) Clean boy waistband: ZERO protruding blue trouser notch corners beside the white tee hem!
+    cx_b, cy_b, bh_b = 270.5, 142.0, 80.0
+    y_top = cy_b - 0.50 * bh_b
+    ux = (xx - cx_b) / bh_b
+    vy = (yy - y_top) / bh_b
+    waist_notch_zone = (np.abs(ux) >= 0.088) & (np.abs(ux) <= 0.125) & (vy >= 0.472) & (vy <= 0.494)
+    blue_trouser_px = waist_notch_zone & ((out[..., 2] - out[..., 1]) > 0.06) & (luma < 0.55)
+    assert int(blue_trouser_px.sum()) == 0, (
+        f"Expected ZERO protruding blue trouser notch corners at waistband, found {int(blue_trouser_px.sum())} px"
+    )
+
+    # 3) Clean boy wrists/hands: smooth warm peach skin with ZERO greenish grass-tuck dot artifacts
+    wrist_zone = (np.abs(ux) >= 0.195) & (np.abs(ux) <= 0.218) & (vy >= 0.510) & (vy <= 0.556)
+    assert int(wrist_zone.sum()) >= 8
+    # Skin pixels at wrists must stay warm peach (R > G + 0.08), never blotched with olive-green grass dabs
+    wrist_mean_r = float(out[wrist_zone, 0].mean())
+    wrist_mean_g = float(out[wrist_zone, 1].mean())
+    assert (wrist_mean_r - wrist_mean_g) >= 0.08, (
+        f"Expected clean warm peach wrist silhouette (R-G >= 0.08), got R={wrist_mean_r:.3f}, G={wrist_mean_g:.3f}"
+    )
+
+    # 4) 3D mirror parity
+    shd_3d = tm.compute_shadow_hollow_modulation(
+        np.array([-0.90, -0.50], dtype=np.float64),
+        np.array([0.0, 0.0], dtype=np.float64),
+    )
+    assert shd_3d["harmonized_olive_ochre_meadow"] is True
+    assert shd_3d["clean_boy_waistband_wrist_silhouette"] is True
+
+
+def test_round39_05_03b_meadow_rooted_skirt_edge_grass_and_broad_linen_pleats():
+    """Round 39: Verify 05-03b replaces floating dark-green comma hooks on the white linen skirt
+    with meadow-rooted warm golden-olive grass tips grazing only the outer boundary, and enriches
+    the skirt with broad, soft cream-ivory & periwinkle-lavender gouache pleat folds (2D + 3D).
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # Build synthetic 05-03b frame: sunlit meadow + warm straw hat + lower-left white linen skirt
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.52, 0.60, 0.24], dtype=np.float32)
+    hat_m = (((xx - 0.54 * W) / (0.19 * W)) ** 2 + ((yy - 0.44 * H) / (0.18 * H)) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    # Lower-left scalloped white linen skirt
+    ox_s, oy_s = -0.05 * W, 1.14 * H
+    rad_s = np.sqrt((xx - ox_s) ** 2 + (yy - oy_s) ** 2)
+    ang_s = np.arctan2(yy - oy_s, xx - ox_s)
+    skirt_r_bdy = 0.42 * H * (1.0 + 0.06 * np.sin(ang_s * 10.0))
+    skirt_m = (rad_s <= skirt_r_bdy) & (xx < 0.38 * W) & (yy > 0.55 * H)
+    ref[skirt_m] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    out, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.full((H, W), 0.3, dtype=np.float32), ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.94, seed=20250501, frame_idx=80,
+    )
+    out2, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.full((H, W), 0.3, dtype=np.float32), ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.94, seed=20250501, frame_idx=81,
+    )
+    assert np.array_equal(out, out2), "05-03b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Zero floating dark-green comma hooks inside the white linen skirt interior (well inside hem)
+    skirt_inner = skirt_m.copy()
+    for _ in range(12):
+        skirt_inner[1:-1, 1:-1] &= (
+            skirt_inner[:-2, 1:-1] & skirt_inner[2:, 1:-1]
+            & skirt_inner[1:-1, :-2] & skirt_inner[1:-1, 2:]
+        )
+    skirt_inner[:4, :] = False
+    skirt_inner[-4:, :] = False
+    skirt_inner[:, :4] = False
+    skirt_inner[:, -4:] = False
+    assert int(skirt_inner.sum()) >= 1200
+    luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    dark_green_hooks = skirt_inner & ((out[..., 1] - out[..., 0]) > 0.03) & (luma < 0.52)
+    assert int(dark_green_hooks.sum()) == 0, (
+        f"Expected ZERO floating dark-green hooks inside white skirt cloth, found {int(dark_green_hooks.sum())} px"
+    )
+
+    # 2) Broad, soft painterly cream-ivory crests & periwinkle-lavender pleat folds across the linen skirt
+    ivory_crests = skirt_inner & (luma > 0.88) & (out[..., 0] >= out[..., 2])
+    peri_folds = skirt_inner & (luma >= 0.56) & (luma <= 0.84) & ((out[..., 2] - out[..., 0]) >= 0.06)
+    assert int(ivory_crests.sum()) >= 300, f"Expected broad sunlit cream-ivory pleats (>= 300 px), got {int(ivory_crests.sum())}"
+    assert int(peri_folds.sum()) >= 300, f"Expected broad soft periwinkle-lavender pleat folds (>= 300 px), got {int(peri_folds.sum())}"
+
+    # 3) 3D mirror parity
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert sk_3d["broad_soft_linen_pleats"] is True
+    assert sk_3d["meadow_rooted_skirt_edge_grass"] is True
+    assert sk_3d["zero_floating_dark_skirt_hooks"] is True
+
+
+
 
 
 

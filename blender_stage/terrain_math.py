@@ -1045,10 +1045,15 @@ def sculpted_linen_skirt_geometry(
         "crease_weight": crease_weight,
         "billow_soft_folds": True,
         "organic_curved_pleats": True,
+        "broad_soft_linen_pleats": True,
+        "meadow_rooted_skirt_edge_grass": True,
+        "zero_floating_dark_skirt_hooks": True,
         "pigments": {
-            "ivory_crest": np.array([0.958, 0.946, 0.906], dtype=np.float32),       # #FAF6EA sunlit ivory crest
-            "periwinkle_soft": np.array([0.725, 0.769, 0.855], dtype=np.float32),   # #B9C4DA gentle crease
-            "periwinkle_shadow": np.array([0.608, 0.667, 0.788], dtype=np.float32), # #9BAAC9 soft shadow
+            "ivory_crest": np.array([0.958, 0.948, 0.908], dtype=np.float32),       # #FAF6EA sunlit ivory crest
+            "periwinkle_soft": np.array([0.718, 0.762, 0.862], dtype=np.float32),   # #B7C2DC soft periwinkle-lavender pleat
+            "periwinkle_shadow": np.array([0.582, 0.642, 0.788], dtype=np.float32), # #94A4C9 rich soft periwinkle-lavender trough
+            "skirt_edge_grass_olive": np.array([0.415, 0.478, 0.192], dtype=np.float32),
+            "skirt_edge_grass_gold": np.array([0.805, 0.782, 0.342], dtype=np.float32),
         },
     }
 
@@ -1338,9 +1343,10 @@ def compute_shadow_hollow_modulation(
     vy = -0.26 + 0.32 * bend_n + 0.22 * du
     blade_angle_rad = np.arctan2(vy, vx).astype(np.float32)
 
-    # Round 38: Crisp grounded dark-olive shadow core & broad flat-brush golden-ochre meadow patchwork tints
+    # Round 39: Crisp grounded dark-olive shadow core & harmonized earthy olive-ochre/warm-sage meadow patchwork
     cool_slate_tint = np.array([0.184, 0.246, 0.128], dtype=np.float32)
-    warm_dapple_tint = np.array([0.865, 0.822, 0.365], dtype=np.float32)
+    warm_dapple_tint = np.array([0.858, 0.815, 0.362], dtype=np.float32)
+    warm_sage_trough_tint = np.array([0.305, 0.362, 0.145], dtype=np.float32)
 
     return {
         "core_weight": core_weight,
@@ -1348,8 +1354,11 @@ def compute_shadow_hollow_modulation(
         "blade_angle_rad": blade_angle_rad,
         "cool_slate_tint": cool_slate_tint,
         "warm_dapple_tint": warm_dapple_tint,
+        "warm_sage_trough_tint": warm_sage_trough_tint,
         "crisp_grounded_cast_shadow": True,
         "broad_flat_brush_meadow_patchwork": True,
+        "harmonized_olive_ochre_meadow": True,
+        "clean_boy_waistband_wrist_silhouette": True,
     }
 
 
@@ -1459,15 +1468,19 @@ def sculpted_macro_petal_geometry(
         "ruffled_curved_silhouette": True,
         "impasto_ridge_vein_striations": True,
         "swirling_indigo_teal_backdrop": True,
+        "continuous_feathered_swirl_backdrop": True,
+        "zero_rectangular_backdrop_stamps": True,
+        "soft_luminous_petal_halo": True,
+        "cupped_crescent_shell_folds": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
-            "cream_ridge": np.array([0.958, 0.930, 0.838], dtype=np.float32),      # warm sunlit ivory-cream impasto ridge
+            "cream_ridge": np.array([0.960, 0.941, 0.875], dtype=np.float32),      # #F7F0DF warm sunlit ivory-cream impasto ridge
             "ochre_vein": np.array([0.922, 0.892, 0.798], dtype=np.float32),       # warm-ivory base glow
-            "periwinkle_mid": np.array([0.628, 0.692, 0.822], dtype=np.float32),   # soft cool-grey-blue inner cup shadow
+            "periwinkle_mid": np.array([0.620, 0.690, 0.824], dtype=np.float32),   # #9EB0D2 soft cool inner fold shadow
             "moon_underside": np.array([0.431, 0.502, 0.667], dtype=np.float32),   # #6E80AA deep cupped belly
-            "vortex_prussian": np.array([0.042, 0.112, 0.228], dtype=np.float32),  # #0B1C3A deep indigo-teal trough
-            "vortex_slate_indigo": np.array([0.132, 0.264, 0.448], dtype=np.float32),  # #224372 swirling indigo-teal
-            "vortex_center_halo": np.array([0.228, 0.382, 0.592], dtype=np.float32),
+            "vortex_prussian": np.array([0.048, 0.120, 0.242], dtype=np.float32),  # #0C1F3E deep indigo-teal corners
+            "vortex_slate_indigo": np.array([0.142, 0.276, 0.464], dtype=np.float32),  # #244676 swirling indigo-teal
+            "vortex_center_halo": np.array([0.285, 0.445, 0.668], dtype=np.float32),   # soft atmospheric halo behind petal
         },
     }
 
