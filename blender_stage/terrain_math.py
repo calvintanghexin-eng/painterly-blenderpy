@@ -2687,12 +2687,16 @@ def compute_05_03a_foreground_overlap_grass(
 
 
 def eval_meadow_wind_wave_field(wx, wy, frame_24):
-    """Round 18: Shared travelling multi-band meadow wind-wave field across `05-03b` and `05-04a`.
+    """Round 18 + Round 19: Shared travelling organic meadow wind-wave field across `05-03b` and `05-04a`.
 
-    Evaluates a coherent ENE diagonal wind wave (aligned with `05-03b`'s straw-hat ribbon stream
-    direction and `05-04a`'s overhead meadow sweep) strictly on-2s locked (`frame_24 // 2`, 12fps)
-    so there is ZERO boiling on held frames while producing unmistakable sweeping sunlit crests,
-    deep olive-moss troughs, directional stroke advection, and blade lean propagation.
+    Evaluates coherent ENE diagonal travelling gust patches (aligned with `05-03b`'s straw-hat ribbon
+    stream direction and `05-04a`'s overhead meadow sweep) strictly on-2s locked (`frame_24 // 2`, 12fps)
+    so there is ZERO boiling on held frames.
+
+    Round 19 upgrades the wave field from uniform periodic stripes to **3 non-collinear advected
+    lens-shaped gust packets** modulated by broad cross-wind (`v_perp`) envelope lobes and organic
+    S-curve wavefront warp, so crests form natural curved, tapered, sweeping Ghibli gust patches &
+    ribbons across the meadow while propagating coherently along the unified ENE wind vector.
 
     Supports both scalar floats and NumPy arrays for `(wx, wy)`.
     Returns `(wave_crest, lean_angle_rad, shift_dx, shift_dy)`:
@@ -2715,34 +2719,72 @@ def eval_meadow_wind_wave_field(wx, wy, frame_24):
         fy = float(wy)
         s_along = fx * ux + fy * uy
         s_cross = fx * vx + fy * vy
-        # Organic low-frequency gust-front curvature warp (prevents ruler-straight parallel stripes!)
+
+        # Coherent ENE advection coordinates (primary + slight differential gust speeds for organic morphing)
+        u1 = s_along - 2.15 * t
+        u2 = s_along - 2.48 * t
+        u3 = s_along - 1.78 * t
+
+        # Organic S-curve wavefront warp along cross-wind axis
         warp = (
-            0.38 * math.sin(0.85 * s_cross + 0.40 * s_along - 1.35 * t)
-            + 0.22 * math.cos(1.35 * s_cross - 0.50 * s_along - 0.90 * t)
+            0.52 * math.sin(0.78 * s_cross + 0.32 * u1)
+            + 0.34 * math.cos(1.28 * s_cross - 0.42 * u1 + 0.65)
         )
-        # Primary broad travelling gust wave + secondary angled harmonic gust wave
-        phi1 = 2.45 * (s_along + warp) + 0.45 * s_cross - 5.20 * t
-        phi2 = 4.10 * (s_along + 0.65 * warp) - 0.95 * s_cross - 7.80 * t + 1.15
-        wave_val = 0.68 * math.sin(phi1) + 0.32 * math.sin(phi2)
+
+        # Broad advected cross-wind envelope lobes (taper crests along v_perp into lens-shaped patches!)
+        env1 = 0.22 + 0.78 * (0.5 + 0.5 * math.sin(1.05 * s_cross + 0.44 * u1 + 0.35 * math.sin(0.62 * u1)))
+        env2 = 0.18 + 0.82 * (0.5 + 0.5 * math.cos(1.42 * s_cross - 0.56 * u2 + 1.15))
+
+        # 3 non-collinear travelling gust packets
+        phi1 = 1.85 * (u1 + warp) + 0.48 * s_cross
+        phi2 = 2.55 * (u2 + 0.55 * warp) - 1.05 * s_cross + 1.20
+        g1 = env1 * math.sin(phi1)
+        g2 = env2 * math.sin(phi2)
+        g3 = math.sin(1.12 * u3 + 0.96 * s_cross + 0.42 * warp - 0.45) * math.cos(0.88 * s_cross - 0.50 * u3 + 0.78)
+
+        wave_val = max(-1.0, min(1.0, 0.58 * g1 + 0.36 * g2 + 0.44 * g3))
         wave_crest = float(max(0.0, min(1.0, 0.5 + 0.5 * wave_val)))
-        lean_angle_rad = float(0.28 * wave_val + 0.08 * math.cos(phi1 * 0.70 - 0.40))
-        shift_mag = 0.16 * wave_val + 0.05 * math.sin(phi2)
+        lean_angle_rad = float(0.30 * wave_val + 0.08 * env1 * math.cos(phi1 * 0.72 - 0.35))
+        shift_mag = 0.17 * wave_val + 0.05 * g2
         return (wave_crest, lean_angle_rad, float(shift_mag * ux), float(shift_mag * uy))
 
     ax = np.asarray(wx, dtype=np.float32)
     ay = np.asarray(wy, dtype=np.float32)
     s_along = ax * np.float32(ux) + ay * np.float32(uy)
     s_cross = ax * np.float32(vx) + ay * np.float32(vy)
+
+    u1 = s_along - np.float32(2.15 * t)
+    u2 = s_along - np.float32(2.48 * t)
+    u3 = s_along - np.float32(1.78 * t)
+
     warp = (
-        np.float32(0.38) * np.sin(np.float32(0.85) * s_cross + np.float32(0.40) * s_along - np.float32(1.35 * t))
-        + np.float32(0.22) * np.cos(np.float32(1.35) * s_cross - np.float32(0.50) * s_along - np.float32(0.90 * t))
+        np.float32(0.52) * np.sin(np.float32(0.78) * s_cross + np.float32(0.32) * u1)
+        + np.float32(0.34) * np.cos(np.float32(1.28) * s_cross - np.float32(0.42) * u1 + np.float32(0.65))
     )
-    phi1 = np.float32(2.45) * (s_along + warp) + np.float32(0.45) * s_cross - np.float32(5.20 * t)
-    phi2 = np.float32(4.10) * (s_along + np.float32(0.65) * warp) - np.float32(0.95) * s_cross - np.float32(7.80 * t - 1.15)
-    wave_val = np.float32(0.68) * np.sin(phi1) + np.float32(0.32) * np.sin(phi2)
+
+    env1 = np.float32(0.22) + np.float32(0.78) * (
+        np.float32(0.5)
+        + np.float32(0.5) * np.sin(np.float32(1.05) * s_cross + np.float32(0.44) * u1 + np.float32(0.35) * np.sin(np.float32(0.62) * u1))
+    )
+    env2 = np.float32(0.18) + np.float32(0.82) * (
+        np.float32(0.5) + np.float32(0.5) * np.cos(np.float32(1.42) * s_cross - np.float32(0.56) * u2 + np.float32(1.15))
+    )
+
+    phi1 = np.float32(1.85) * (u1 + warp) + np.float32(0.48) * s_cross
+    phi2 = np.float32(2.55) * (u2 + np.float32(0.55) * warp) - np.float32(1.05) * s_cross + np.float32(1.20)
+    g1 = env1 * np.sin(phi1)
+    g2 = env2 * np.sin(phi2)
+    g3 = (
+        np.sin(np.float32(1.12) * u3 + np.float32(0.96) * s_cross + np.float32(0.42) * warp - np.float32(0.45))
+        * np.cos(np.float32(0.88) * s_cross - np.float32(0.50) * u3 + np.float32(0.78))
+    )
+
+    wave_val = np.clip(np.float32(0.58) * g1 + np.float32(0.36) * g2 + np.float32(0.44) * g3, np.float32(-1.0), np.float32(1.0))
     wave_crest = np.clip(np.float32(0.5) + np.float32(0.5) * wave_val, np.float32(0.0), np.float32(1.0)).astype(np.float32)
-    lean_angle_rad = (np.float32(0.28) * wave_val + np.float32(0.08) * np.cos(phi1 * np.float32(0.70) - np.float32(0.40))).astype(np.float32)
-    shift_mag = (np.float32(0.16) * wave_val + np.float32(0.05) * np.sin(phi2)).astype(np.float32)
+    lean_angle_rad = (
+        np.float32(0.30) * wave_val + np.float32(0.08) * env1 * np.cos(phi1 * np.float32(0.72) - np.float32(0.35))
+    ).astype(np.float32)
+    shift_mag = (np.float32(0.17) * wave_val + np.float32(0.05) * g2).astype(np.float32)
     return (
         wave_crest,
         lean_angle_rad,

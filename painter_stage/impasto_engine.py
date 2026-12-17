@@ -654,15 +654,29 @@ def integrate_overhead_figure_and_meadow(
     out = canvas.copy()
     h_out = height_buf.copy()
 
-    # 0) Round 2 + Round 10 + Round 18: Replace fine noisy hatching on the overhead meadow with BROAD
-    #    flat-brush gouache patches driven by WORLD-ANCHORED travelling multi-band wind-wave fronts
-    #    (`eval_meadow_wind_wave_field`), producing unmistakable Ghibli/Shinkai sweeping sunlit golden-ochre
-    #    wave crests & deep olive-moss trough bands plus phase-lagged directional stroke advection & bending.
+    # 0) Round 2 + Round 10 + Round 18 + Round 19: Replace fine noisy hatching on the overhead meadow with
+    #    BROAD flat-brush gouache patches + directional grass-streamline flow strokes driven by WORLD-ANCHORED
+    #    organic travelling gust envelopes (`eval_meadow_wind_wave_field`).
+    #    Round 19: Detect the recessed empty shadow hollow BEFORE Step 0 so bright positive sunlit wave crests
+    #    NEVER wash out the hollow core, and soften dark trough contrast slightly at pullback scale (`KF #19..#23`)!
     #    Strictly on-2s locked (`frame_idx // 2`) with ZERO RNG desync and strict `fig_mask` protection!
     fig_aa_fringe = (_gauss_f32(fig_mask.astype(np.float32), sigma=max(1.4, 2.2 * s)) > 0.06) & (~fig_mask)
     meadow_bg = (is_meadow | fig_aa_fringe) & (~fig_mask)
+
+    hol_mask_pre, hol_bbox_pre = _detect_overhead_shadow_hollow_mask(
+        ref_img, fig_mask, (y0_f, y1_f, x0_f, x1_f), is_meadow, luma
+    )
+    if hol_mask_pre is not None:
+        hol_soft_0 = _gauss_f32(hol_mask_pre.astype(np.float32), sigma=max(2.0, 3.6 * s * fig_s))
+        hol_core_protect = np.clip((hol_soft_0 - 0.16) / 0.50, 0.0, 1.0).astype(np.float32)
+    else:
+        hol_core_protect = np.zeros((H, W), dtype=np.float32)
+
+    # Smooth pullback factor (0.0 close at KF #15 -> 1.0 at max pullback KF #23)
+    pullback_t = float(np.clip((0.92 - fig_s) / 0.42, 0.0, 1.0))
+
     # World-anchored overhead meadow coordinates anchored to the lying figure's physical scale (~1.70m)
-    # with gentle altitude-zoom damping so 2-3 broad sweeping wave fronts stay legible across KF #15 -> KF #23!
+    # with gentle altitude-zoom damping so broad organic gust patches stay legible across KF #15 -> KF #23!
     cx_f_w = float(x0_f) + 0.5 * float(bw_f)
     cy_f_w = float(y0_f) + 0.5 * float(bh_f)
     px_per_m_raw = max(float(bh_f) / 1.70, 14.0 * s)
@@ -685,7 +699,11 @@ def integrate_overhead_figure_and_meadow(
         rng_m = np.random.default_rng((int(seed) + 40421) & 0xFFFFFFFF)
         c_m_gold = np.array([0.848, 0.855, 0.358], dtype=np.float32)  # sunlit golden-ochre wave crest
         c_m_sage = np.array([0.525, 0.625, 0.285], dtype=np.float32)  # mid meadow sage
-        c_m_moss = np.array([0.232, 0.332, 0.145], dtype=np.float32)  # deep olive-moss wave trough
+        # Round 19: Slightly softer, lush olive-moss trough at pullback scale so meadow feels sunlit & fluid
+        c_m_moss_near = np.array([0.238, 0.340, 0.150], dtype=np.float32)
+        c_m_moss_far  = np.array([0.302, 0.412, 0.184], dtype=np.float32)
+        c_m_moss = (c_m_moss_near * (1.0 - pullback_t) + c_m_moss_far * pullback_t).astype(np.float32)
+        c_m_hol_dark = np.array([0.242, 0.334, 0.198], dtype=np.float32)
 
         stride_m = max(14, int(round(24.0 * s)))
         ys_m = np.arange(stride_m // 2, H, stride_m)
@@ -729,24 +747,32 @@ def integrate_overhead_figure_and_meadow(
             if not meadow_bg[iy_m, ix_m]:
                 jx, jy, ix_m, iy_m = jx0, jy0, ix0, iy0
 
+            # Round 19: Dampen positive wave-crest lift inside the recessed empty shadow hollow core
+            hp_i = float(hol_core_protect[iy_m, ix_m])
+            wc_eff = wc_i * (1.0 - 0.88 * hp_i) + 0.30 * (0.88 * hp_i)
+
             # Wave-crest vs. moss-trough tonal shift + coherent ENE wind-bend angle
-            lm_v = float(luma[iy_m, ix_m]) + 0.195 * (wc_i - 0.50)
+            lm_v = float(luma[iy_m, ix_m]) + 0.185 * (wc_eff - 0.50)
             ref_c = smooth_m[iy_m, ix_m]
             ang_m = math.radians(ang_base_deg + ang_jit_deg) + lean_i * 0.96
-            len_mul = 1.0 + 0.22 * (wc_i - 0.50)
-            if wc_i > 0.62 or lm_v > 0.58:
-                crest_k = float(np.clip((wc_i - 0.50) / 0.42, 0.0, 1.0))
-                w_gold = 0.48 + 0.30 * crest_k
+            len_mul = 1.0 + 0.24 * (wc_eff - 0.50)
+            if hp_i > 0.35:
+                # Inside recessed shadow hollow: preserve cohesive dark-olive presence (zero bright blotches!)
+                c0 = (0.48 * ref_c + 0.52 * c_m_hol_dark).astype(np.float32)
+                c1 = (0.55 * ref_c + 0.45 * c_m_hol_dark).astype(np.float32)
+            elif wc_eff > 0.60 or lm_v > 0.58:
+                crest_k = float(np.clip((wc_eff - 0.50) / 0.42, 0.0, 1.0))
+                w_gold = 0.44 + 0.30 * crest_k
                 c0 = ((1.0 - w_gold) * ref_c + w_gold * c_m_gold).astype(np.float32)
                 c1 = (0.50 * ref_c + 0.50 * c_m_sage).astype(np.float32)
-            elif wc_i < 0.36 or lm_v < 0.35:
-                trough_k = float(np.clip((0.50 - wc_i) / 0.42, 0.0, 1.0))
-                w_moss = 0.48 + 0.28 * trough_k
+            elif wc_eff < 0.38 or lm_v < 0.35:
+                trough_k = float(np.clip((0.50 - wc_eff) / 0.42, 0.0, 1.0))
+                w_moss = (0.38 - 0.10 * pullback_t) + (0.24 - 0.06 * pullback_t) * trough_k
                 c0 = ((1.0 - w_moss) * ref_c + w_moss * c_m_moss).astype(np.float32)
                 c1 = (0.52 * ref_c + 0.48 * c_m_sage).astype(np.float32)
             else:
                 c0 = (0.50 * ref_c + 0.50 * c_m_sage).astype(np.float32)
-                c1 = (0.52 * ref_c + 0.48 * (c_m_gold if wc_i >= 0.50 else c_m_moss)).astype(np.float32)
+                c1 = (0.52 * ref_c + 0.48 * (c_m_gold if wc_eff >= 0.50 else c_m_moss)).astype(np.float32)
             b_a, b_h, b_v = brushes[flat_ids[mi % len(flat_ids)]]
             _stamp_impasto_dab(
                 m_canvas, m_h, smooth_m, tooth_buf,
@@ -755,27 +781,108 @@ def integrate_overhead_figure_and_meadow(
                 dab_wid_base,
                 ang_m, c0, c1,
                 alpha_scale=dab_alp_base,
-                height_scale=0.38,
+                height_scale=0.30,
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
                 edge_tol=0.45, tooth_strength=0.16,
             )
 
-        # Round 18: Broad sweeping sunlit golden-ochre wave crests & deep olive-moss trough bands
+        # Round 18 + Round 19: Broad sweeping sunlit golden-ochre gust crests & softer lush olive-moss troughs
         # visibly rolling across the overhead meadow (strictly protecting fig_mask & its smooth collar,
-        # and preserving rich dark recessed shadow-hollow contrast when a sunlit crest passes over it!)
+        # and strongly dampening bright wave-crest lift inside the recessed `hol_core_protect` silhouette!)
         fig_protect_4a = np.clip(
             1.0 - _gauss_f32(fig_mask.astype(np.float32), sigma=max(3.6, 5.8 * s)) * 1.95,
             0.0, 1.0,
         ) * meadow_bg.astype(np.float32)
-        hollow_sun_damp = np.clip((luma - 0.28) / 0.16, 0.26, 1.0).astype(np.float32)
-        sun_crest_4a = (np.clip((wc_4a - 0.50) / 0.42, 0.0, 1.0) ** 1.12) * hollow_sun_damp
-        moss_trough_4a = np.clip((0.48 - wc_4a) / 0.42, 0.0, 1.0) ** 1.12
+        hollow_sun_damp = np.clip((luma - 0.28) / 0.16, 0.24, 1.0).astype(np.float32) * (1.0 - 0.92 * hol_core_protect)
+        sun_crest_4a = (np.clip((wc_4a - 0.48) / 0.44, 0.0, 1.0) ** 1.10) * hollow_sun_damp
+        moss_trough_4a = np.clip((0.46 - wc_4a) / 0.42, 0.0, 1.0) ** 1.15
         c_wave_gold_4a = np.array([0.862, 0.860, 0.362], dtype=np.float32)[None, None, :]
-        c_wave_moss_4a = np.array([0.218, 0.318, 0.138], dtype=np.float32)[None, None, :]
-        w_sun_4a = (sun_crest_4a * fig_protect_4a * (0.34 * strength))[..., None]
-        w_shd_4a = (moss_trough_4a * fig_protect_4a * (0.28 * strength))[..., None]
+        c_wave_moss_4a = c_m_moss[None, None, :]
+        w_sun_4a = (sun_crest_4a * fig_protect_4a * ((0.32 - 0.04 * pullback_t) * strength))[..., None]
+        w_shd_4a = (moss_trough_4a * fig_protect_4a * ((0.20 - 0.07 * pullback_t) * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_sun_4a) + c_wave_gold_4a * w_sun_4a
         m_canvas = m_canvas * (1.0 - w_shd_4a) + c_wave_moss_4a * w_shd_4a
+
+        # Round 19: Directional grass-streamline flow layer along active gust crests (`wave_crest > 0.25`).
+        # Longer, sweeping, wind-bent curved golden-ochre / warm-olive strokes surge and lean dramatically
+        # in the ENE wind direction as a gust sweeps past, while relaxing upright in the wake of the gust!
+        # All RNG draws are strictly unconditional before any mask/threshold continue (zero boiling!).
+        rng_fl4 = np.random.default_rng((int(seed) + 41904) & 0xFFFFFFFF)
+        c_fl4_gold = np.array([0.878, 0.868, 0.372], dtype=np.float32)
+        c_fl4_oliv = np.array([0.635, 0.722, 0.302], dtype=np.float32)
+        stride_fl4 = max(18, int(round(30.0 * s)))
+        ys_fl4 = np.arange(stride_fl4 // 2, H, stride_fl4)
+        xs_fl4 = np.arange(stride_fl4 // 2, W, stride_fl4)
+        gy_fl4, gx_fl4 = np.meshgrid(ys_fl4, xs_fl4, indexing="ij")
+        py_fl4 = gy_fl4.ravel().astype(np.float32)
+        px_fl4 = gx_fl4.ravel().astype(np.float32)
+        ord_fl4 = rng_fl4.permutation(len(px_fl4))
+        py_fl4, px_fl4 = py_fl4[ord_fl4], px_fl4[ord_fl4]
+        bristle_ids_fl4 = (0, 4, 1, 5)
+        m_h_fl4 = m_h.copy()
+        for fi4 in range(len(px_fl4)):
+            # Unconditional RNG draws BEFORE any mask/threshold continue!
+            frx = float(rng_fl4.uniform(-0.45 * stride_fl4, 0.45 * stride_fl4))
+            fry = float(rng_fl4.uniform(-0.45 * stride_fl4, 0.45 * stride_fl4))
+            f_ang_jit = float(rng_fl4.uniform(-0.14, 0.14))
+            f_len_base = float(rng_fl4.uniform(34.0, 58.0)) * s * float(np.clip(0.75 + 0.25 * fig_s, 0.72, 1.08))
+            f_wid_base = float(rng_fl4.uniform(4.2, 7.6)) * s
+            f_alp_jit = float(rng_fl4.uniform(0.82, 1.12))
+            f_curve_sgn = 1.0 if float(rng_fl4.uniform(0.0, 1.0)) >= 0.35 else -1.0
+
+            fx0 = float(np.clip(px_fl4[fi4] + frx, 2.0, W - 3.0))
+            fy0 = float(np.clip(py_fl4[fi4] + fry, 2.0, H - 3.0))
+            ifx0, ify0 = int(round(fx0)), int(round(fy0))
+            if not meadow_bg[ify0, ifx0] or float(fig_protect_4a[ify0, ifx0]) < 0.55:
+                continue
+            if float(hol_core_protect[ify0, ifx0]) > 0.28:
+                continue
+
+            wc_f = float(wc_4a[ify0, ifx0])
+            if wc_f <= 0.25:
+                continue
+
+            gust_surge = float(np.clip((wc_f - 0.25) / 0.65, 0.0, 1.0))
+            lean_f = float(lean_4a[ify0, ifx0])
+            sdx_f = float(sdx_4a[ify0, ifx0])
+            sdy_f = float(sdy_4a[ify0, ifx0])
+
+            # Surge forward along ENE wind vector as gust crests; relax upright (-46 deg -> -21 deg ENE)
+            fx1 = float(np.clip(fx0 + sdx_f * (adv_px_4a * 1.18), 2.0, W - 3.0))
+            fy1 = float(np.clip(fy0 - sdy_f * (adv_px_4a * 1.18), 2.0, H - 3.0))
+            ifx1, ify1 = int(round(fx1)), int(round(fy1))
+            if not meadow_bg[ify1, ifx1] or float(fig_protect_4a[ify1, ifx1]) < 0.55 or float(hol_core_protect[ify1, ifx1]) > 0.28:
+                continue
+
+            ang_upright = math.radians(-46.0)
+            ang_ene = math.radians(-21.0)
+            ang_root = ang_upright * (1.0 - gust_surge) + ang_ene * gust_surge + lean_f * 0.85 + f_ang_jit
+            ang_tip = ang_root + f_curve_sgn * (0.14 + 0.12 * gust_surge)
+            seg_len = f_len_base * (0.72 + 0.58 * gust_surge)
+            alp_fl = float(np.clip((0.24 + 0.34 * gust_surge) * f_alp_jit * strength, 0.0, 0.62))
+
+            ref_fl = smooth_m[ify1, ifx1]
+            c_root = (0.42 * ref_fl + 0.58 * c_fl4_oliv).astype(np.float32)
+            c_tip = ((0.35 - 0.15 * gust_surge) * ref_fl + (0.65 + 0.15 * gust_surge) * c_fl4_gold).astype(np.float32)
+            b_a, b_h, b_v = brushes[bristle_ids_fl4[fi4 % len(bristle_ids_fl4)] % len(brushes)]
+
+            # 2-segment curved sweeping bristle streamline (root -> wind-bent golden-ochre tip)
+            _stamp_impasto_dab(
+                m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                fx1, fy1, seg_len * 0.72, f_wid_base, ang_root,
+                c_root, c_tip, alpha_scale=alp_fl * 0.88, height_scale=0.05,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.45, tooth_strength=0.14,
+            )
+            tip_x = float(np.clip(fx1 + math.cos(ang_root) * seg_len * 0.42, 2.0, W - 3.0))
+            tip_y = float(np.clip(fy1 + math.sin(ang_root) * seg_len * 0.42, 2.0, H - 3.0))
+            itx, ity = int(round(tip_x)), int(round(tip_y))
+            if meadow_bg[ity, itx] and float(fig_protect_4a[ity, itx]) >= 0.55 and float(hol_core_protect[ity, itx]) <= 0.28:
+                _stamp_impasto_dab(
+                    m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                    tip_x, tip_y, seg_len * 0.62, f_wid_base * 0.72, ang_tip,
+                    c_tip, c_fl4_gold, alpha_scale=alp_fl, height_scale=0.06,
+                    b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.45, tooth_strength=0.14,
+                )
 
         out[meadow_bg] = m_canvas[meadow_bg]
         h_out[meadow_bg] = m_h[meadow_bg]
@@ -1029,7 +1136,7 @@ def integrate_overhead_figure_and_meadow(
     # so the downstream 3D impasto relief pass NEVER produces a wavy vertical halo/ripple around legs/torso!
     h_out[sy0:sy1, sx0:sx1] = h_out[sy0:sy1, sx0:sx1] * (1.0 - 0.96 * strength * fig_h_soft)
 
-    # 5) Round 8 + Round 17: Enrich the dark human-shaped meadow shadow hollow next to the lying figure
+    # 5) Round 8 + Round 17 + Round 19: Enrich the dark human-shaped meadow shadow hollow next to the lying figure
     #    with broad, cohesive flat-brush dark-olive/moss gouache planes inside the hollow and subtle
     #    low-contrast curved grass tufts restricted primarily to the outer rim!
     out, h_out = _enrich_overhead_shadow_hollow(
@@ -1042,9 +1149,55 @@ def integrate_overhead_figure_and_meadow(
         seed=seed,
         frame_idx=frame_idx,
         emboss_suppress_out=emboss_suppress_out,
+        precomputed_hol=(hol_mask_pre, hol_bbox_pre),
     )
 
     return out.astype(np.float32), h_out.astype(np.float32)
+
+
+def _detect_overhead_shadow_hollow_mask(
+    ref_img: np.ndarray,
+    fig_mask: np.ndarray,
+    fig_bbox: Tuple[int, int, int, int],
+    is_meadow: np.ndarray,
+    luma: np.ndarray,
+) -> Tuple[Optional[np.ndarray], Optional[Tuple[int, int, int, int]]]:
+    """Round 19 helper: Isolate the recessed empty human-shaped meadow shadow hollow to the left of `fig_mask`."""
+    H, W, _ = ref_img.shape
+    s = float(H) / 540.0
+    y0_f, y1_f, x0_f, x1_f = fig_bbox
+    bw_f = max(1, x1_f - x0_f)
+    bh_f = max(1, y1_f - y0_f)
+
+    rx0 = max(0, x0_f - int(round(2.55 * bw_f)))
+    rx1 = min(W, x0_f + int(round(0.06 * bw_f)))
+    ry0 = max(0, y0_f - int(round(0.18 * bh_f)))
+    ry1 = min(H, y1_f + int(round(0.18 * bh_f)))
+    if rx1 - rx0 < 12 or ry1 - ry0 < 16:
+        return None, None
+
+    roi_meadow = is_meadow[ry0:ry1, rx0:rx1] & (~fig_mask[ry0:ry1, rx0:rx1])
+    if int(roi_meadow.sum()) < 64:
+        return None, None
+
+    roi_luma = luma[ry0:ry1, rx0:rx1]
+    med_luma = float(np.median(roi_luma[roi_meadow]))
+    dark_cand = roi_meadow & (roi_luma < (med_luma - 0.058))
+    if int(dark_cand.sum()) < max(36, int(0.0007 * H * W)):
+        return None, None
+
+    cand_bridge = (_gauss_f32(dark_cand.astype(np.float32), sigma=max(1.4, 2.2 * s)) > 0.24) | dark_cand
+    hol_roi = _largest_component_mask(cand_bridge, ds=2 if H >= 360 else 1) & (~fig_mask[ry0:ry1, rx0:rx1])
+    hol_area = int(hol_roi.sum())
+    if hol_area < max(40, int(0.0008 * H * W)):
+        return None, None
+
+    hy_r, hx_r = np.where(hol_roi)
+    hy0, hy1 = ry0 + int(hy_r.min()), ry0 + int(hy_r.max()) + 1
+    hx0, hx1 = rx0 + int(hx_r.min()), rx0 + int(hx_r.max()) + 1
+    hol_mask = np.zeros((H, W), dtype=bool)
+    hol_mask[ry0:ry1, rx0:rx1] = hol_roi
+    return hol_mask, (hy0, hy1, hx0, hx1)
 
 
 def _enrich_overhead_shadow_hollow(
@@ -1061,14 +1214,16 @@ def _enrich_overhead_shadow_hollow(
     seed: int = 20250501,
     frame_idx: int = 0,
     emboss_suppress_out: Optional[np.ndarray] = None,
+    precomputed_hol: Optional[Tuple[Optional[np.ndarray], Optional[Tuple[int, int, int, int]]]] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Round 8: Enrich the empty human-shaped meadow shadow hollow next to the lying figure in `05-04a`.
+    """Round 8 + Round 19: Enrich the empty human-shaped meadow shadow hollow next to the lying figure in `05-04a`.
 
       1. Isolates the recessed shadow hollow to the left of the lying figure (strictly excluding `fig_mask`).
       2. Paints directional wind-swept grass-blade gouache brushwork inside the hollow with subtle
-         cool-olive / muted slate-indigo shadow-core tonal variation (zero cyan/teal, zero pure black).
+         cool-olive / muted slate-indigo shadow-core tonal variation (zero cyan/teal, zero pure black),
+         preserving cohesive dark-olive silhouette readability even when a bright sunlit wind wave passes over it.
       3. Adds warm dappled sunlit-edge modulation and feathered dry-brush grass wisps along the
-         shadow hollow's perimeter so it integrates organically with the surrounding sunlit meadow.
+         shadow hollow's outer perimeter so it integrates organically with the surrounding sunlit meadow.
     Strictly deterministic and locked on-2s (`frame_idx // 2`) for zero temporal flicker.
     """
     H, W, _ = ref_img.shape
@@ -1078,42 +1233,16 @@ def _enrich_overhead_shadow_hollow(
     bh_f = max(1, y1_f - y0_f)
     fig_s = float(np.clip(min(bw_f, bh_f) / 72.0, 0.42, 1.65))
 
-    # Search ROI to the left of the lying figure where the empty West resting hollow sits
-    # Round 6: Let rx1 reach right up to x0_f and rely on smooth feathered ~fig_mask exclusion
-    # (never a hard vertical rectangular ROI cut between the shadow hollow and the lying figure!)
-    rx0 = max(0, x0_f - int(round(2.55 * bw_f)))
-    rx1 = min(W, x0_f + int(round(0.06 * bw_f)))
-    ry0 = max(0, y0_f - int(round(0.18 * bh_f)))
-    ry1 = min(H, y1_f + int(round(0.18 * bh_f)))
-    if rx1 - rx0 < 12 or ry1 - ry0 < 16:
+    if precomputed_hol is not None:
+        hol_mask, hol_bbox = precomputed_hol
+    else:
+        hol_mask, hol_bbox = _detect_overhead_shadow_hollow_mask(ref_img, fig_mask, fig_bbox, is_meadow, luma)
+    if hol_mask is None or hol_bbox is None:
         return canvas, height_buf
 
-    roi_meadow = is_meadow[ry0:ry1, rx0:rx1] & (~fig_mask[ry0:ry1, rx0:rx1])
-    if int(roi_meadow.sum()) < 64:
-        return canvas, height_buf
-
-    roi_luma = luma[ry0:ry1, rx0:rx1]
-    med_luma = float(np.median(roi_luma[roi_meadow]))
-    # Dark recessed shadow-hollow candidate pixels (significantly darker than surrounding sunlit meadow)
-    dark_cand = roi_meadow & (roi_luma < (med_luma - 0.058))
-    if int(dark_cand.sum()) < max(36, int(0.0007 * H * W)):
-        return canvas, height_buf
-
-    # Smoothly bridge and pick the largest connected component = the human-shaped empty shadow hollow
-    cand_bridge = (_gauss_f32(dark_cand.astype(np.float32), sigma=max(1.4, 2.2 * s)) > 0.24) | dark_cand
-    hol_roi = _largest_component_mask(cand_bridge, ds=2 if H >= 360 else 1) & (~fig_mask[ry0:ry1, rx0:rx1])
-    hol_area = int(hol_roi.sum())
-    if hol_area < max(40, int(0.0008 * H * W)):
-        return canvas, height_buf
-
-    hy_r, hx_r = np.where(hol_roi)
-    hy0, hy1 = ry0 + int(hy_r.min()), ry0 + int(hy_r.max()) + 1
-    hx0, hx1 = rx0 + int(hx_r.min()), rx0 + int(hx_r.max()) + 1
+    hy0, hy1, hx0, hx1 = hol_bbox
     hw_h = max(1, hx1 - hx0)
     hh_h = max(1, hy1 - hy0)
-
-    hol_mask = np.zeros((H, W), dtype=bool)
-    hol_mask[ry0:ry1, rx0:rx1] = hol_roi
 
     out = canvas.copy()
     h_out = height_buf.copy()
@@ -1150,19 +1279,20 @@ def _enrich_overhead_shadow_hollow(
     core_wave = 0.5 + 0.5 * np.sin(u_h * 7.5 + v_h * 11.0 + 0.4 * math.sin(t_wind * 0.8))
     slate_bias = np.clip(0.75 - 0.85 * u_h + 0.25 * (core_wave - 0.5), 0.0, 1.0)[..., None]
     core_tint = c_cool_olive[None, None, :] * (1.0 - slate_bias) + c_slate_core[None, None, :] * slate_bias
-    core_blend = (core_w * (0.39 * strength))[..., None]
+    # Round 19: Strengthen recessed shadow-hollow core cohesion so bright passing wave crests never wash it out
+    core_blend = (core_w * (0.54 * strength))[..., None]
     out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - core_blend) + core_tint * core_blend
 
-    # 2) Subtle warm dappled sunlit-edge modulation around the hollow perimeter (broad & organic, zero glowing contour ring!)
+    # 2) Subtle warm dappled sunlit-edge modulation around the hollow outer rim (never lifting interior core!)
     soft_hol_rim = _gauss_f32(sub_hol, sigma=max(3.8, 6.8 * s * fig_s))
-    rim_band = np.clip(4.0 * soft_hol_rim * (1.0 - soft_hol_rim), 0.0, 1.0) * sub_fig_excl
+    rim_band = np.clip(4.0 * soft_hol_rim * (1.0 - soft_hol_rim), 0.0, 1.0) * (1.0 - 0.85 * core_w) * sub_fig_excl
     dapple_pat = (
         0.52
         + 0.30 * np.sin(u_h * 9.5 - v_h * 13.5 + 0.35 * t_wind)
         + 0.18 * np.cos(u_h * 15.0 + v_h * 8.5 - 0.25 * t_wind)
     )
     sun_side = np.clip(0.35 + 0.65 * u_h, 0.15, 1.0)
-    dapple_w = np.clip(rim_band * np.clip((dapple_pat - 0.42) / 0.50, 0.0, 1.0) * sun_side * (0.14 * strength), 0.0, 0.15)
+    dapple_w = np.clip(rim_band * np.clip((dapple_pat - 0.42) / 0.50, 0.0, 1.0) * sun_side * (0.12 * strength), 0.0, 0.13)
     dapple_tooth = np.clip(0.78 + 0.32 * tooth_buf[py0:py1, px0:px1], 0.42, 1.15)
     dapple_eff = (dapple_w * dapple_tooth)[..., None]
     out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - dapple_eff) + c_dapple_warm[None, None, :] * dapple_eff
@@ -3852,18 +3982,96 @@ def sculpt_straw_hat_and_linen_skirt(
         out[meadow_3b] = m3_canvas[meadow_3b]
         h_out[meadow_3b] = m3_h[meadow_3b]
 
-        # Round 18: Unmistakable sweeping sunlit golden-ochre wave crests & deep moss shadow troughs
+        # Round 18 + Round 19: Sweeping organic sunlit golden-ochre gust crests & moss shadow troughs
         # propagating continuously across the entire 05-03b meadow on-2s (locked to `eval_meadow_wind_wave_field`)!
-        sun_patch_3b = np.clip((wc_3b - 0.50) / 0.42, 0.0, 1.0) ** 1.12
-        shd_patch_3b = np.clip((0.48 - wc_3b) / 0.42, 0.0, 1.0) ** 1.12
+        sun_patch_3b = np.clip((wc_3b - 0.48) / 0.44, 0.0, 1.0) ** 1.10
+        shd_patch_3b = np.clip((0.46 - wc_3b) / 0.42, 0.0, 1.0) ** 1.14
         c_dapple_sun = np.array([0.875, 0.872, 0.365], dtype=np.float32)[None, None, :]
-        c_dapple_moss = np.array([0.205, 0.308, 0.128], dtype=np.float32)[None, None, :]
+        c_dapple_moss = np.array([0.222, 0.325, 0.138], dtype=np.float32)[None, None, :]
         m3_pad_f = meadow_3b_pad.astype(np.float32)
-        w_sun_3b = (sun_patch_3b * m3_pad_f * (0.34 * strength))[..., None]
-        w_shd_3b = (shd_patch_3b * m3_pad_f * (0.28 * strength))[..., None]
+        w_sun_3b = (sun_patch_3b * m3_pad_f * (0.32 * strength))[..., None]
+        w_shd_3b = (shd_patch_3b * m3_pad_f * (0.24 * strength))[..., None]
         m3_canvas = m3_canvas * (1.0 - w_sun_3b) + c_dapple_sun * w_sun_3b
         m3_canvas = m3_canvas * (1.0 - w_shd_3b) + c_dapple_moss * w_shd_3b
+
+        # Round 19: Directional grass-streamline flow layer along active gust crests (`wave_crest > 0.25`)!
+        # Longer, sweeping, wind-bent curved golden-ochre / warm-olive grass strokes surge and lean
+        # dramatically in the ENE wind direction as the gust sweeps past, while relaxing back upright
+        # in the wake of the gust. All RNG draws are strictly unconditional (zero boiling!).
+        rng_fl3 = np.random.default_rng((int(seed) + 31903) & 0xFFFFFFFF)
+        c_fl3_gold = np.array([0.885, 0.875, 0.375], dtype=np.float32)
+        c_fl3_oliv = np.array([0.628, 0.718, 0.295], dtype=np.float32)
+        stride_fl3 = max(18, int(round(28.0 * s)))
+        ys_fl3 = np.arange(stride_fl3 // 2, H, stride_fl3)
+        xs_fl3 = np.arange(stride_fl3 // 2, W, stride_fl3)
+        gy_fl3, gx_fl3 = np.meshgrid(ys_fl3, xs_fl3, indexing="ij")
+        py_fl3, px_fl3 = gy_fl3.ravel().astype(np.float32), gx_fl3.ravel().astype(np.float32)
+        ord_fl3 = rng_fl3.permutation(len(px_fl3))
+        py_fl3, px_fl3 = py_fl3[ord_fl3], px_fl3[ord_fl3]
+        bristle_ids_fl3 = (0, 4, 1, 5)
+        m3_h_fl3 = m3_h.copy()
+        for fi3 in range(len(px_fl3)):
+            # Unconditional RNG draws BEFORE any mask/threshold continue!
+            frx = float(rng_fl3.uniform(-0.45 * stride_fl3, 0.45 * stride_fl3))
+            fry = float(rng_fl3.uniform(-0.45 * stride_fl3, 0.45 * stride_fl3))
+            f_ang_jit = float(rng_fl3.uniform(-0.14, 0.14))
+            f_len_base = float(rng_fl3.uniform(40.0, 68.0)) * s
+            f_wid_base = float(rng_fl3.uniform(4.8, 8.4)) * s
+            f_alp_jit = float(rng_fl3.uniform(0.84, 1.14))
+            f_curve_sgn = 1.0 if float(rng_fl3.uniform(0.0, 1.0)) >= 0.35 else -1.0
+
+            fx0 = float(np.clip(px_fl3[fi3] + frx, 2.0, W - 3.0))
+            fy0 = float(np.clip(py_fl3[fi3] + fry, 2.0, H - 3.0))
+            ifx0, ify0 = int(round(fx0)), int(round(fy0))
+            if not meadow_3b_pad[ify0, ifx0]:
+                continue
+
+            wc_f = float(wc_3b[ify0, ifx0])
+            if wc_f <= 0.25:
+                continue
+
+            gust_surge = float(np.clip((wc_f - 0.25) / 0.65, 0.0, 1.0))
+            lean_f = float(lean_3b[ify0, ifx0])
+            sdx_f = float(sdx_3b[ify0, ifx0])
+            sdy_f = float(sdy_3b[ify0, ifx0])
+
+            fx1 = float(np.clip(fx0 + sdx_f * (adv_px_3b * 1.20), 2.0, W - 3.0))
+            fy1 = float(np.clip(fy0 - sdy_f * (adv_px_3b * 1.20), 2.0, H - 3.0))
+            ifx1, ify1 = int(round(fx1)), int(round(fy1))
+            if not meadow_3b_pad[ify1, ifx1]:
+                continue
+
+            ang_upright = math.radians(-50.0)
+            ang_ene = math.radians(-20.0)
+            ang_root = ang_upright * (1.0 - gust_surge) + ang_ene * gust_surge + lean_f * 0.88 + f_ang_jit
+            ang_tip = ang_root + f_curve_sgn * (0.15 + 0.12 * gust_surge)
+            seg_len = f_len_base * (0.74 + 0.58 * gust_surge)
+            alp_fl = float(np.clip((0.26 + 0.34 * gust_surge) * f_alp_jit * strength, 0.0, 0.64))
+
+            ref_fl = smooth_3b[ify1, ifx1] if meadow_3b[ify1, ifx1] else c_3b_mid
+            c_root = (0.40 * ref_fl + 0.60 * c_fl3_oliv).astype(np.float32)
+            c_tip = ((0.32 - 0.14 * gust_surge) * ref_fl + (0.68 + 0.14 * gust_surge) * c_fl3_gold).astype(np.float32)
+            b_a, b_h, b_v = brushes[bristle_ids_fl3[fi3 % len(bristle_ids_fl3)] % len(brushes)]
+
+            _stamp_impasto_dab(
+                m3_canvas, m3_h_fl3, smooth_3b, tooth_buf,
+                fx1, fy1, seg_len * 0.72, f_wid_base, ang_root,
+                c_root, c_tip, alpha_scale=alp_fl * 0.88, height_scale=0.06,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.32, tooth_strength=0.14,
+            )
+            tip_x = float(np.clip(fx1 + math.cos(ang_root) * seg_len * 0.42, 2.0, W - 3.0))
+            tip_y = float(np.clip(fy1 + math.sin(ang_root) * seg_len * 0.42, 2.0, H - 3.0))
+            itx, ity = int(round(tip_x)), int(round(tip_y))
+            if meadow_3b_pad[ity, itx]:
+                _stamp_impasto_dab(
+                    m3_canvas, m3_h_fl3, smooth_3b, tooth_buf,
+                    tip_x, tip_y, seg_len * 0.62, f_wid_base * 0.72, ang_tip,
+                    c_tip, c_fl3_gold, alpha_scale=alp_fl, height_scale=0.07,
+                    b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.32, tooth_strength=0.14,
+                )
+
         out[meadow_3b] = m3_canvas[meadow_3b]
+        h_out[meadow_3b] = m3_h[meadow_3b]
 
     # 1. Woven Straw Hat: Chunky Concentric Golden-Ochre Impasto Dabs + Crisp Cream Ribbon
     if int(hat_mask.sum()) >= max(120, int(0.008 * H * W)):

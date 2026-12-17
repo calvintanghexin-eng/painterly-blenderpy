@@ -3167,6 +3167,160 @@ def test_round18_05_03b_and_05_04a_spatial_temporal_grass_wind_wave_propagation(
     assert jeans_diff < 0.012, f"05-04a lying figure trousers leaked meadow wave: diff={jeans_diff:.5f}"
 
 
+# ===========================================================================
+# Round 19 Tests: Organic Non-Periodic Wind Gust Envelopes, Flowing Grass
+# Streamlines & `05-04a` Shadow-Hollow Protection
+# ===========================================================================
+
+
+def test_round19_organic_cross_wind_gust_variation_and_ene_propagation():
+    """Verify Round 19 `eval_meadow_wind_wave_field`:
+      1. Strong non-uniform organic gust variation along the cross-wind axis `v_perp`
+         (breaks up infinite parallel zebra-stripe bands into tapered lens-shaped gust patches).
+      2. Coherent positive ENE propagation across consecutive on-2s drawings (`f=0 -> 4`).
+      3. Strict scalar/vector parity & bit-exact on-2s lock (`f=12 == f=13`).
+    """
+    ux, uy = 0.92718385, 0.37460659
+    vx, vy = -uy, ux
+
+    # 1. Cross-wind non-uniformity: sample along v_perp across 7 s_along stations
+    s_cross_vals = np.linspace(-2.4, 2.4, 97, dtype=np.float32)
+    cross_stds = []
+    cross_ranges = []
+    for s_along_0 in (-1.6, -1.2, -0.8, 0.0, 0.4, 0.8, 1.6):
+        wx_c = (s_along_0 * ux + s_cross_vals * vx).astype(np.float32)
+        wy_c = (s_along_0 * uy + s_cross_vals * vy).astype(np.float32)
+        wc_c, _, _, _ = tm.eval_meadow_wind_wave_field(wx_c, wy_c, 0)
+        cross_stds.append(float(np.std(wc_c)))
+        cross_ranges.append(float(wc_c.max() - wc_c.min()))
+    assert float(np.mean(cross_stds)) > 0.13 and max(cross_stds) > 0.18, (
+        f"Expected strong cross-wind gust modulation along v_perp, got stds={cross_stds}"
+    )
+    assert float(np.mean(cross_ranges)) > 0.45 and max(cross_ranges) > 0.55, (
+        f"Expected tapered gust patches along v_perp, got ranges={cross_ranges}"
+    )
+
+    # Two parallel along-wind slices separated along v_perp must differ substantially (not uniform zebra bars!)
+    s_along_vals = np.linspace(-2.8, 2.8, 113, dtype=np.float32)
+    wx_a = (s_along_vals * ux + (-1.3) * vx).astype(np.float32)
+    wy_a = (s_along_vals * uy + (-1.3) * vy).astype(np.float32)
+    wx_b = (s_along_vals * ux + (+1.3) * vx).astype(np.float32)
+    wy_b = (s_along_vals * uy + (+1.3) * vy).astype(np.float32)
+    wc_a, _, _, _ = tm.eval_meadow_wind_wave_field(wx_a, wy_a, 0)
+    wc_b, _, _, _ = tm.eval_meadow_wind_wave_field(wx_b, wy_b, 0)
+    cross_mae = float(np.abs(wc_a - wc_b).mean())
+    assert cross_mae > 0.15, f"Parallel ENE slices too identical (zebra-stripe risk): cross_mae={cross_mae:.4f}"
+
+    # 2. Coherent ENE propagation along s_along between consecutive on-2s drawings (f=0 -> 4)
+    wc_a4, _, _, _ = tm.eval_meadow_wind_wave_field(wx_a, wy_a, 4)
+    a0 = wc_a - wc_a.mean()
+    a4 = wc_a4 - wc_a4.mean()
+    lags = np.arange(-16, 17)
+    corrs = [float(np.corrcoef(a0[16:-16], np.roll(a4, -int(lag))[16:-16])[0, 1]) for lag in lags]
+    best_lag = int(lags[int(np.argmax(corrs))])
+    best_corr = float(max(corrs))
+    assert best_lag > 0 and best_corr > 0.85, (
+        f"Expected coherent ENE propagation along s_along, got best_lag={best_lag}, corr={best_corr:.4f}"
+    )
+
+    # 3. Bit-exact on-2s lock & scalar/vector parity
+    wc12, ln12, dx12, dy12 = tm.eval_meadow_wind_wave_field(wx_a, wy_a, 12)
+    wc13, ln13, dx13, dy13 = tm.eval_meadow_wind_wave_field(wx_a, wy_a, 13)
+    assert np.array_equal(wc12, wc13) and np.array_equal(ln12, ln13)
+    sc12 = tm.eval_meadow_wind_wave_field(float(wx_a[40]), float(wy_a[40]), 12)
+    assert np.allclose(sc12, (wc12[40], ln12[40], dx12[40], dy12[40]), atol=1e-5)
+
+
+def test_round19_05_04a_shadow_hollow_cohesion_under_bright_wave_crest():
+    """Verify Round 19 `05-04a` empty shadow-hollow protection:
+      1. Even when a bright sunlit wind-wave crest passes directly over the recessed empty shadow hollow
+         at pullback scale, the hollow core remains a cohesive, readable dark-olive silhouette
+         (significantly darker than surrounding meadow, low interior blotchiness, zero pale washout).
+      2. Lying figure (`fig_mask` + `emboss_suppress_out`) stays clean, bit-exact on-2s locked,
+         and produces zero forbidden colors.
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Pullback-scale 05-04a synthetic frame: sunlit meadow + lying figure + empty recessed shadow hollow to its left
+    ref_4a = np.full((H, W, 3), np.array([0.52, 0.62, 0.26], dtype=np.float32), dtype=np.float32)
+    # Recessed empty shadow hollow silhouette to the left of the figure (matches KF #23 pullback scale)
+    hol_ell = (
+        (((xx - 0.44 * W) / (0.032 * W)) ** 2 + ((yy - 0.50 * H) / (0.145 * H)) ** 2) <= 1.0
+    )
+    ref_4a[hol_ell] = np.array([0.28, 0.37, 0.19], dtype=np.float32)
+    # Lying figure to the right of the hollow
+    shirt_4a = (xx >= int(0.515 * W)) & (xx <= int(0.555 * W)) & (yy >= int(0.37 * H)) & (yy <= int(0.51 * H))
+    jeans_4a = (xx >= int(0.515 * W)) & (xx <= int(0.555 * W)) & (yy > int(0.51 * H)) & (yy <= int(0.64 * H))
+    ref_4a[shirt_4a] = np.array([0.89, 0.89, 0.88], dtype=np.float32)
+    ref_4a[jeans_4a] = np.array([0.28, 0.33, 0.46], dtype=np.float32)
+    ref_4a = ppost.enforce_palette_safety(ref_4a)
+
+    # Eroded interior core of the shadow hollow for strict washout checks
+    hol_core = (
+        (((xx - 0.44 * W) / (0.022 * W)) ** 2 + ((yy - 0.50 * H) / (0.110 * H)) ** 2) <= 1.0
+    )
+    surr_meadow = (
+        (xx >= int(0.10 * W)) & (xx <= int(0.32 * W))
+        & (yy >= int(0.25 * H)) & (yy <= int(0.75 * H))
+    )
+
+    def _luma(img):
+        return (0.2126 * img[..., 0] + 0.7152 * img[..., 1] + 0.0722 * img[..., 2]).astype(np.float32)
+
+    # Find the exact on-2s frame where a bright sunlit wave crest peaks directly over the shadow hollow
+    bh_f = int(0.64 * H) - int(0.37 * H) + 1
+    s = float(H) / 540.0
+    px_per_m_eff = float((max(float(bh_f) / 1.70, 14.0 * s) ** 0.72) * ((76.0 * s) ** 0.28))
+    wx_h = ((0.44 * W - 0.535 * W) / px_per_m_eff) * 0.68
+    best_f = max(range(0, 40, 2), key=lambda f: tm.eval_meadow_wind_wave_field(wx_h, 0.0, f)[0])
+    test_frames = sorted({0, best_f, (best_f + 8) % 40, (best_f + 16) % 40})
+
+    peak_wc_seen = 0.0
+    for f_idx in test_frames:
+        emb_sup = np.zeros((H, W), dtype=np.float32)
+        out_f, _ = imp_eng.integrate_overhead_figure_and_meadow(
+            ref_4a, h_buf, ref_4a, tooth, brushes,
+            strength=0.92, frame_idx=f_idx, emboss_suppress_out=emb_sup,
+        )
+        assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_f))["ok"]
+        assert float(emb_sup[shirt_4a].mean()) > 0.85, "Lying figure emboss suppression must stay active"
+
+        # Verify bit-exact on-2s lock on first frame
+        if f_idx == 0:
+            out_f1, _ = imp_eng.integrate_overhead_figure_and_meadow(
+                ref_4a, h_buf, ref_4a, tooth, brushes, strength=0.92, frame_idx=1,
+            )
+            assert np.array_equal(out_f, out_f1), "05-04a must stay bit-exact on-2s locked"
+
+        lm = _luma(out_f)
+        hol_mean = float(lm[hol_core].mean())
+        hol_p90 = float(np.percentile(lm[hol_core], 90))
+        hol_std = float(lm[hol_core].std())
+        med_mean = float(lm[surr_meadow].mean())
+        contrast = med_mean - hol_mean
+
+        wc_h, _, _, _ = tm.eval_meadow_wind_wave_field(wx_h, 0.0, f_idx)
+        peak_wc_seen = max(peak_wc_seen, wc_h)
+
+        assert contrast >= 0.14, (
+            f"05-04a shadow hollow washed out at f={f_idx} (wc={wc_h:.2f}): "
+            f"meadow={med_mean:.3f}, hollow={hol_mean:.3f}, contrast={contrast:.3f}"
+        )
+        assert hol_p90 < 0.45, (
+            f"05-04a shadow hollow p90 too bright (wave-crest washout) at f={f_idx}: p90={hol_p90:.3f}"
+        )
+        assert hol_std < 0.085, (
+            f"05-04a shadow hollow too patchy/blotchy at f={f_idx}: std={hol_std:.3f}"
+        )
+
+    assert peak_wc_seen > 0.65, f"Test must exercise a bright wave crest over the hollow, got peak_wc={peak_wc_seen:.2f}"
+
+
+
 
 
 
