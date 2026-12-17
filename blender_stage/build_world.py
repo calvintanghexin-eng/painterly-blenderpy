@@ -2041,8 +2041,11 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     math_g = nt_g.nodes.new("ShaderNodeMath")
     math_g.operation = "MULTIPLY"
 
-    mix_col_g.inputs["A"].default_value = (*[float(c) for c in pigs["indigo_hollow"]], 1.0)
-    mix_col_g.inputs["B"].default_value = (*[float(c) for c in pigs["amber_rim"]], 1.0)
+    is_deep_twi = float(sky.get("ambient_mix", 0.30)) >= 0.45
+    rim_rgb = pigs.get("moonlight_periwinkle_rim", (0.565, 0.655, 0.885)) if is_deep_twi else pigs["amber_rim"]
+    hollow_rgb = pigs["indigo_hollow"] if is_deep_twi else pigs.get("dusk_olive_underside", (0.195, 0.275, 0.125))
+    mix_col_g.inputs["A"].default_value = (*[float(c) for c in hollow_rgb], 1.0)
+    mix_col_g.inputs["B"].default_value = (*[float(c) for c in rim_rgb], 1.0)
     nt_g.links.new(fres_g.outputs["Facing"], math_g.inputs[0])
     nt_g.links.new(tooth_g.outputs["Fac"], math_g.inputs[1])
     nt_g.links.new(math_g.outputs["Value"], mix_col_g.inputs["Factor"])
@@ -2140,6 +2143,8 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
         "mat_petal": mat_petal,
         "mat_mote": mat_mote,
         "dusk_cloud_drift_phase": round(t_twi_drift, 4),
+        "curved_organic_mode": bool(twi.get("curved_organic_mode", True)),
+        "blade_segments": int(twi.get("blade_segments", 4)),
     }
 
 
@@ -2622,7 +2627,7 @@ def main():
     build_shadow_hollow_wisp_cards(sky1)
     build_macro_petal_prop(sky1)
     build_rolling_sky_cumulus_banks(sky1)
-    build_horizon_cumulus_banks(sky1)
+    build_horizon_cumulus_banks(sky1, blocky_puff_mode=True)
     build_hill_crest_morning_haze(sky1)
     build_backlit_cloud_plume_prop(sky1)
     build_white_night_particles_and_veils(pal.get_sky(5))

@@ -1752,7 +1752,8 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
     assert r_wn_6e_a["foreground_bokeh"].data.verts_data == r_wn_6e_b["foreground_bokeh"].data.verts_data
     assert r_wn_6e_a["horizon_mist"].data.verts_data == r_wn_6e_b["horizon_mist"].data.verts_data
 
-    # Verify Round 12 3D mirror: 05-03a chunky rounded-blocky cumulus puffs & flat underside shelf (4-tuple RGBA)
+    # Verify Round 12 + Round 13 3D mirrors:
+    # 1) 05-01 & 05-03a chunky rounded-blocky cumulus puffs & flat underside shelf (4-tuple RGBA)
     geo_blocky = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True, seed=13010)
     geo_cauli = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=False, seed=13010)
     assert geo_blocky["cumulus_style"] == "rounded_blocky_gouache"
@@ -1763,6 +1764,14 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
     assert float(geo_blocky["verts"][:, 2].min()) > float(geo_cauli["verts"][:, 2].min())
     objs_hc12, mat_hc12 = bw_mod.build_horizon_cumulus_banks(sky1, n_banks=2, blocky_puff_mode=True)
     assert len(objs_hc12) == 2 and mat_hc12 is not None
+    # 2) Round 13 05-05a curved multi-segment backlit twilight grass blades (dusk amber & deep-twilight periwinkle moonlight rim)
+    r_twi_dusk = bw_mod.build_twilight_backlit_grass_and_petals(sky3, n_blades=16, n_petals=6, frame_idx=400)
+    r_twi_night = bw_mod.build_twilight_backlit_grass_and_petals(sky5, n_blades=16, n_petals=6, frame_idx=476)
+    assert r_twi_dusk["curved_organic_mode"] is True and r_twi_dusk["blade_segments"] == 4
+    assert r_twi_night["curved_organic_mode"] is True and r_twi_night["blade_segments"] == 4
+    # 5 rings x 2 verts = 10 verts per blade, 4 quad faces per blade
+    assert len(r_twi_dusk["grass"].data.verts_data) == 16 * 10
+    assert len(r_twi_dusk["grass"].data.faces_data) == 16 * 4
 
     # 3. Exercise blockout_characters.make_05_04b_backlit_hand_gouache_material
     mat_hand, hand_pigs = bc_mod.make_05_04b_backlit_hand_gouache_material()
@@ -2341,6 +2350,112 @@ def test_round12_cross_shot_continuity_audit_and_unified_audit_json():
     bad["summary"]["total_forbidden_color_warnings"] = 1
     bad_csca = vub.compute_cross_shot_continuity_audit(bad)
     assert bad_csca["all_continuity_checks_ok"] is False
+
+
+def test_round13_05_01ab_rounded_blocky_gouache_cumulus_clouds():
+    """Verify Round 13 05-01a & 05-01b rounded-blocky warm-cream gouache cumulus clouds:
+      1. Both 05-01a and 05-01b render chunky warm-cream cumulus puffs with golden-ivory crowns and
+         clean flat periwinkle-slate undersides, with ZERO horizontal comb-tooth spikes on left/right edges.
+      2. Strictly 0 forbidden colors after palette safety.
+      3. Preserves 05-01a (upright bilateral arched framing grass) vs. 05-01b (fast horizontal lateral
+         skimming meadow) distinction.
+    """
+    import brushes as br
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    brush_lib = br.build_or_load_brush_library()
+    sky1 = pal.get_sky(1)
+
+    c_01a = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    c_01b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c_01a))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c_01b))["ok"]
+
+    for label, img in (("05-01a", c_01a), ("05-01b", c_01b)):
+        # Upper sky cloud zone
+        sky_roi = img[:int(0.42 * H), :]
+        luma_s = 0.2126 * sky_roi[..., 0] + 0.7152 * sky_roi[..., 1] + 0.0722 * sky_roi[..., 2]
+        warm_cream_px = int(((luma_s > 0.84) & ((sky_roi[..., 0] - sky_roi[..., 2]) > 0.04)).sum())
+        assert warm_cream_px >= 180, f"{label}: expected chunky warm-cream cumulus puff pixels, got {warm_cream_px}"
+
+        # Horizontal comb-tooth check: count vertical transitions in bright cloud mask across columns
+        cld_mask = luma_s > 0.82
+        col_flips = int(np.abs(np.diff(cld_mask.astype(np.int32), axis=0)).sum())
+        max_flips = W * 4
+        assert col_flips <= max_flips, f"{label}: detected comb-tooth streak artifacts ({col_flips} > {max_flips})"
+
+    # Preserve 05-01a upright bilateral framing grass (sky visible in lower center) vs 05-01b solid lateral meadow
+    lower_mid_01a = c_01a[int(0.68 * H):int(0.84 * H), int(0.35 * W):int(0.65 * W)]
+    lower_mid_01b = c_01b[int(0.68 * H):int(0.84 * H), int(0.35 * W):int(0.65 * W)]
+    # 05-01a has open sky/bluer pixels in lower-mid center, whereas 05-01b is lush green-olive meadow
+    assert float(lower_mid_01a[..., 2].mean()) > float(lower_mid_01b[..., 2].mean()) + 0.08, (
+        "05-01a vs 05-01b framing grass vs lateral meadow distinction must be preserved"
+    )
+
+
+def test_round13_05_05a_curved_organic_twilight_grass_blades():
+    """Verify Round 13 05-05a graceful multi-segment curved tapering organic gouache grass blades:
+      1. Strictly on-2s locked (f=0 == f=1) and animates cleanly across active breeze steps (f=0 vs f=12).
+      2. Early dusk (is_night=False): warm backlit golden-amber/ochre sunlit edges + deep olive-moss undersides.
+      3. Deep twilight (is_night=True): Prussian-indigo curved silhouettes + pale-blue/periwinkle moonlight rims
+         (zero neon/cyan, 0 forbidden colors).
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / float(W - 1)
+    v_y = yy / float(H - 1)
+    flank_d = np.abs(u_x - 0.50) * 2.0
+    horseshoe = v_y > (0.66 - 0.32 * np.power(flank_d, 1.35))
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Synthetic early-dusk 05-05a frame with straight V-triangle baseline grass
+    dusk_img = np.full((H, W, 3), np.array([0.66, 0.72, 0.76], dtype=np.float32), dtype=np.float32)
+    dusk_img[horseshoe] = np.array([0.38, 0.44, 0.16], dtype=np.float32)
+    dusk_img = ppost.enforce_palette_safety(dusk_img)
+
+    out_d0, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        dusk_img, h_buf, dusk_img, tooth, brushes, strength=0.95, is_night=False, frame_idx=0,
+    )
+    out_d1, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        dusk_img, h_buf, dusk_img, tooth, brushes, strength=0.95, is_night=False, frame_idx=1,
+    )
+    out_d12, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        dusk_img, h_buf, dusk_img, tooth, brushes, strength=0.95, is_night=False, frame_idx=12,
+    )
+    assert np.array_equal(out_d0, out_d1), "05-05a dusk curved grass must be bit-exact on-2s locked"
+    assert float(np.abs(out_d12 - out_d0).mean()) > 0.004, "05-05a dusk curved grass must sway across active steps"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_d0))["ok"]
+    # Warm golden-amber/ochre rim highlights present in right-side grass framing ROI
+    roi_d = out_d0[int(0.50 * H):, int(0.62 * W):]
+    amber_rim_px = int(((roi_d[..., 0] > 0.72) & (roi_d[..., 1] > 0.62) & (roi_d[..., 2] < 0.55)).sum())
+    assert amber_rim_px >= 40, f"Expected warm backlit golden-amber rim pixels in dusk grass, got {amber_rim_px}"
+
+    # Synthetic deep-twilight 05-05a frame
+    night_img = np.full((H, W, 3), np.array([0.20, 0.34, 0.66], dtype=np.float32), dtype=np.float32)
+    night_img[horseshoe] = np.array([0.07, 0.10, 0.21], dtype=np.float32)
+    night_img = ppost.enforce_palette_safety(night_img)
+
+    out_n0, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        night_img, h_buf, night_img, tooth, brushes, strength=0.95, is_night=True, frame_idx=80,
+    )
+    out_n1, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        night_img, h_buf, night_img, tooth, brushes, strength=0.95, is_night=True, frame_idx=81,
+    )
+    out_n12, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        night_img, h_buf, night_img, tooth, brushes, strength=0.95, is_night=True, frame_idx=92,
+    )
+    assert np.array_equal(out_n0, out_n1), "05-05a deep-twilight curved grass must be bit-exact on-2s locked"
+    assert float(np.abs(out_n12 - out_n0).mean()) > 0.004, "05-05a deep-twilight grass must sway across active steps"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_n0))["ok"]
+    # Pale-blue/periwinkle moonlight rim glints present along deep-twilight grass edges
+    roi_n = out_n0[int(0.50 * H):, int(0.62 * W):]
+    moon_rim_px = int(((roi_n[..., 2] > 0.72) & (roi_n[..., 0] > 0.42) & (roi_n[..., 2] > roi_n[..., 1])).sum())
+    assert moon_rim_px >= 30, f"Expected pale-blue/periwinkle moonlight rim pixels in twilight grass, got {moon_rim_px}"
 
 
 

@@ -169,8 +169,8 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
         c_mid  = np.clip(z_ref * np.array([0.50, 0.48, 0.72], dtype=np.float32), 0.052, 0.23)
         c_lit  = np.clip(z_ref * np.array([0.58, 0.56, 0.80], dtype=np.float32), 0.060, 0.28)
         if shot == "F5" and not shallow_rim:
-            # Round 15: 05-05a twilight backlit warm-amber rim catchlights carved against indigo/violet hollows!
-            c_rim = np.array([0.875, 0.675, 0.330], dtype=np.float32)
+            # Round 13: Deep twilight Prussian-indigo silhouettes with delicate pale-blue/periwinkle moonlight rim glints (zero neon/cyan!)
+            c_rim = np.array([0.565, 0.655, 0.885], dtype=np.float32)
         else:
             # Crisp cool moonlit ultramarine-silver rim (zero cyan/teal!)
             c_rim  = np.clip(sky["mid_sky"] * np.array([0.90, 0.94, 1.16], dtype=np.float32) + np.array([0.09, 0.11, 0.15], dtype=np.float32), 0.24, 0.72)
@@ -258,11 +258,12 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
     else:
         th_start, th_span = math.radians(-26.0), math.radians(232.0)
 
+    sag_boost = 2.15 if (shot == "F5" and not shallow_rim) else 1.0
     layer_specs = [
         # (name, n_clumps, n_sub, hw_r_f, hw_t_f, reach_m, body_col, rim_col, flex, sag_lo, sag_hi)
-        ("far_tips",  58, 4, 0.0052, 0.00055, 0.90, c_lit,  None,  0.76, 0.03, 0.10),
-        ("mid_tufts", 52, 4, 0.0102, 0.00085, 0.98, c_mid,  c_rim, 0.94, 0.03, 0.11),
-        ("near_stem", 48, 3, 0.0175, 0.00140, 1.06, c_deep, c_rim, 1.08, 0.03, 0.09),
+        ("far_tips",  58, 4, 0.0052, 0.00055, 0.90, c_lit,  None,  0.76, 0.03 * sag_boost, 0.10 * sag_boost),
+        ("mid_tufts", 52, 4, 0.0102, 0.00085, 0.98, c_mid,  c_rim, 0.94, 0.03 * sag_boost, 0.11 * sag_boost),
+        ("near_stem", 48, 3, 0.0175, 0.00140, 1.06, c_deep, c_rim, 1.08, 0.03 * sag_boost, 0.09 * sag_boost),
     ]
 
     for l_idx, (lname, n_clumps, n_sub, hw_r_f, hw_t_f, reach_m, c_body, c_rim, flex, sag_lo, sag_hi) in enumerate(layer_specs):

@@ -2089,7 +2089,7 @@ def sculpt_daylight_horizon_cumulus(
             float(rng.uniform(7.5, 14.0)) * s,
             ang_k, c0, c1,
             alp_k, h_m,
-            b_a, b_h, b_v, edge_tol=0.14, tooth_strength=0.26,
+            b_a, b_h, b_v, edge_tol=0.10, tooth_strength=0.26,
         )
 
     # 3) Crisp warm-cream / golden-ivory palette-knife rim catchlights on upper-left sunlit crowns
@@ -2116,7 +2116,7 @@ def sculpt_daylight_horizon_cumulus(
                 ang_i, c_rim_eff, c_crown_eff,
                 float(rng.uniform(0.60, 0.80)) * strength * (0.40 + 0.60 * gate_r),
                 1.26 * strength * (0.45 + 0.55 * gate_r),
-                b_a, b_h, b_v, edge_tol=0.22, tooth_strength=0.34,
+                b_a, b_h, b_v, edge_tol=0.11, tooth_strength=0.34,
             )
 
     return np.clip(out, 0.032, 0.962).astype(np.float32), h_out
@@ -3474,6 +3474,7 @@ def sculpt_twilight_grass_and_petals(
     is_night: bool = True,
     seed: int = 20250501,
     frame_idx: int = 0,
+    override_mask_out: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Round 15: Elevate `05-05a` twilight meadow atmosphere with:
       1) Rich warm-amber backlit grass-blade rim catchlights carved against cool twilight
@@ -3508,15 +3509,15 @@ def sculpt_twilight_grass_and_petals(
 
     # Horseshoe framing zone for 05-05a upward subjective meadow view (bottom & outer flanks)
     flank_dist = np.abs(u_x - 0.50) * 2.0  # 0 at center, 1 at left/right edges
-    horseshoe_zone = (v_y > (0.64 - 0.34 * np.power(flank_dist, 1.35)))
+    horseshoe_zone = (v_y > (0.62 - 0.42 * np.power(flank_dist, 1.15)))
 
-    # 1. Detect twilight framing grass silhouette
+    # 1. Detect twilight framing grass silhouette (catch 100% of baseline straight V-triangle tips!)
     if is_night:
         # Deep indigo/navy silhouette blades against brighter blue twilight sky
-        grass_raw = horseshoe_zone & (luma < 0.255)
+        grass_raw = horseshoe_zone & (luma < 0.295)
     else:
-        # Early dusk olive/gold grass along bottom & outer flanks
-        grass_raw = horseshoe_zone & (g_ch > b_ch + 0.035) & (luma < 0.66)
+        # Early dusk olive/gold grass along bottom & outer flanks (including bright yellow-green tips!)
+        grass_raw = horseshoe_zone & (g_ch > b_ch + 0.020) & (luma < 0.86)
 
     grass_f = grass_raw.astype(np.float32)
     grass_area = float(np.mean(grass_f))
@@ -3610,71 +3611,191 @@ def sculpt_twilight_grass_and_petals(
     c_petal_inner   = np.array([0.935, 0.885, 0.745], dtype=np.float32)  # twilight-ivory inner micro-glow
 
     if grass_area > 0.015:
-        g_soft = _gauss_f32(grass_f, sigma=max(1.2, 2.2 * s))
-        g_wide = _gauss_f32(grass_f, sigma=max(3.5, 6.0 * s))
-        # Interior hollow mask (deep inside grass away from sky boundary)
-        hollow_w = np.clip((g_wide - 0.58) / 0.36, 0.0, 1.0) * grass_f
-        # Sky-facing rim band along the grass-blade silhouette edge
-        gx_g, gy_g = _sobel_xy(g_soft)
-        g_edge = np.sqrt(gx_g * gx_g + gy_g * gy_g + 1e-8)
-        rim_band = np.clip(g_edge * 2.6, 0.0, 1.0) * np.clip(g_soft * 1.45, 0.0, 1.0) * np.clip(1.25 - g_wide, 0.0, 1.0)
-
-        # Modulate with cold-press paper tooth (tactile dry-brush breakup, zero flat digital glow!)
-        tooth_pos = np.clip(0.58 + 0.52 * tooth_buf, 0.15, 1.15).astype(np.float32)
-
-        # 1a. Keep meadow hollows rich cool twilight indigo/violet (never murky brown!)
-        if is_night:
-            # Subtle cool indigo-violet depth modulation inside deep grass hollows
-            h_mix = (0.34 * st * hollow_w * np.clip(0.75 + 0.35 * tooth_buf, 0.35, 1.15))[..., None]
-            v_wave = np.clip(0.5 + 0.5 * np.sin(u_x * 9.0 + v_y * 6.0), 0.0, 1.0)[..., None]
-            hollow_col = c_indigo_hollow[None, None, :] * (1.0 - v_wave) + c_violet_hollow[None, None, :] * v_wave
-            canvas = canvas * (1.0 - h_mix) + hollow_col * h_mix
+        # Round 13: Replace rigid geometric V-triangle baseline grass spikes on `05-05a` with graceful,
+        # multi-segment curved tapering organic gouache grass blades fanning naturally from lower-left,
+        # bottom, and lower-right edges (strictly on-2s locked via `t_breeze`, zero neon/cyan, 0 forbidden colors!).
+        # Step 1a: Cleanly inpaint the old straight V-triangle grass tips back into the smooth twilight sky
+        #          (using multi-scale normalized Gaussian convolution strictly inside horseshoe_zone!)
+        grass_dil = _gauss_f32(grass_f, sigma=max(2.2, 3.6 * s))
+        inpaint_mask = np.clip((grass_dil - 0.025) / 0.14, 0.0, 1.0) * horseshoe_zone.astype(np.float32)
+        # Keep any bright floating petals/clouds outside the grass mask untouched
+        sky_valid = np.clip(1.0 - np.clip(grass_dil * 3.6, 0.0, 1.0), 0.0, 1.0) * (~cloud_twi).astype(np.float32)
+        # Fine + broad normalized sky fill so deep lower corners get the exact local twilight sky color
+        sig_f = max(12.0, 22.0 * s)
+        sig_b = max(34.0, 62.0 * s)
+        den_f = _gauss_f32(sky_valid, sigma=sig_f)
+        den_b = _gauss_f32(sky_valid, sigma=sig_b)
+        num_f = _gauss_f32(canvas * sky_valid[..., None], sigma=sig_f)
+        num_b = _gauss_f32(canvas * sky_valid[..., None], sigma=sig_b)
+        fill_f = num_f / np.maximum(den_f[..., None], 1e-4)
+        fill_b = num_b / np.maximum(den_b[..., None], 1e-4)
+        # Fallback to median open-sky color where even broad Gaussian has tiny support
+        open_sky_pts = sky_valid > 0.5
+        if np.any(open_sky_pts):
+            sky_med = np.median(canvas[open_sky_pts], axis=0).astype(np.float32)
         else:
-            # Early dusk: gently cool the deepest lower-stem meadow shadows toward twilight indigo-slate
-            deep_dusk = hollow_w * np.clip((0.34 - luma) / 0.24, 0.0, 1.0)
-            h_mix = (0.28 * st * deep_dusk)[..., None]
-            canvas = canvas * (1.0 - h_mix) + c_violet_hollow[None, None, :] * h_mix
+            sky_med = np.array([0.16, 0.26, 0.52] if is_night else [0.64, 0.70, 0.74], dtype=np.float32)
+        w_f = np.clip(den_f / 0.18, 0.0, 1.0)[..., None]
+        w_b = np.clip(den_b / 0.06, 0.0, 1.0)[..., None]
+        sky_fill = fill_f * w_f + (fill_b * w_b + sky_med[None, None, :] * (1.0 - w_b)) * (1.0 - w_f)
+        # Blend subtle cold-press tooth into inpainted sky so it matches surrounding painterly sky seamlessly
+        sky_fill = np.clip(sky_fill * (1.0 + 0.018 * tooth_buf[..., None]), 0.038, 0.955).astype(np.float32)
+        inp_a = (inpaint_mask * np.clip(1.0 * st, 0.0, 1.0))[..., None]
+        canvas = canvas * (1.0 - inp_a) + sky_fill * inp_a
+        height_buf = height_buf * (1.0 - inpaint_mask * 0.75 * st)
 
-        # 1b. Continuous cold-press-tooth-modulated warm-amber backlit rim glaze along blade edges
-        rim_w = np.clip(rim_band * tooth_pos * (0.58 if is_night else 0.42) * st, 0.0, 0.62)
-        rim_mix = rim_w[..., None]
-        rim_base_col = (0.55 * c_amber_rim + 0.45 * c_amber_deep)[None, None, :]
-        canvas = canvas * (1.0 - rim_mix) + rim_base_col * rim_mix
-        height_buf = height_buf + rim_w * (0.35 * st)
+        # Step 1b: Paint 3 tiers of graceful, multi-segment curved tapering organic gouache grass blades!
+        # - Early dusk (not is_night, e.g. KF #00): warm backlit golden-amber/ochre sunlit edges + deep olive-moss undersides
+        # - Deep twilight (is_night, e.g. KF #08): deep nocturnal Prussian-indigo silhouettes + delicate pale-blue/periwinkle
+        #   moonlight rim glints along upper curve edges (hue ~223 deg, zero neon/cyan, 0 forbidden colors!)
+        import upward_grass_and_props as _ugp
 
-        # 1c. Directional wind-swept tapered dry-brush amber rim catchlight strokes!
-        # Sample rim contour pixels deterministically across the horseshoe
-        rim_pts = np.argwhere(rim_band > 0.22)
-        if len(rim_pts) > 8:
-            n_rim_strokes = min(140, max(28, int(len(rim_pts) // max(14, int(18 * s)))))
-            # Deterministic stratified selection so strokes stay 100% locked on-2s
-            step_idx = np.linspace(0, len(rim_pts) - 1, n_rim_strokes, dtype=np.int32)
-            sel_pts = rim_pts[step_idx]
-            for k_i, (py_i, px_i) in enumerate(sel_pts):
-                # Tangent along grass silhouette edge (perpendicular to gradient)
-                gxv = float(gx_g[py_i, px_i])
-                gyv = float(gy_g[py_i, px_i])
-                tang_ang = math.atan2(gxv, -gyv)
-                # Wind-swept harmonic lean (locked on-2s via t_breeze)
-                breeze_lean = 0.08 * math.sin(2.4 * t_breeze + 0.012 * float(px_i) + 0.31 * k_i)
-                ang_s = tang_ang + breeze_lean + float(rng.uniform(-0.14, 0.14))
-                # Tapered slender dry-brush blade rim
-                len_s = float(rng.uniform(11.0, 24.0)) * s
-                wid_s = float(rng.uniform(1.8, 3.8)) * s
-                b_a, b_h, b_v = brushes[k_i % len(brushes)]
-                is_tip = (k_i % 3 == 0)
-                c0 = c_amber_rim if is_tip else c_amber_deep
-                c1 = c_amber_tip if is_tip else c_amber_rim
-                alp_s = float(rng.uniform(0.46, 0.72) if is_night else rng.uniform(0.36, 0.58)) * st
-                _stamp_impasto_dab(
-                    canvas, height_buf, img_f32, tooth_buf,
-                    float(px_i), float(py_i),
-                    len_s, wid_s, ang_s,
-                    c0, c1,
-                    alp_s, 0.55 * st,
-                    b_a, b_h, b_v,
-                    0.65, 0.58,
+        if is_night:
+            c_g_deep = np.array([0.068, 0.092, 0.228], dtype=np.float32)  # deep nocturnal Prussian-indigo
+            c_g_mid  = np.array([0.098, 0.132, 0.295], dtype=np.float32)  # rich Prussian-indigo mid silhouette
+            c_g_lit  = np.array([0.142, 0.184, 0.368], dtype=np.float32)  # soft twilight-indigo upper blade
+            c_g_rim  = np.array([0.565, 0.655, 0.885], dtype=np.float32)  # delicate pale-blue/periwinkle moonlight rim
+            c_g_tip  = np.array([0.685, 0.755, 0.925], dtype=np.float32)  # moonlit silver-periwinkle upper-curve glint
+        else:
+            c_g_deep = np.array([0.195, 0.275, 0.125], dtype=np.float32)  # deep olive-moss underside
+            c_g_mid  = np.array([0.395, 0.485, 0.195], dtype=np.float32)  # lush dusk olive-sage midtone
+            c_g_lit  = np.array([0.645, 0.695, 0.285], dtype=np.float32)  # warm sunlit dusk meadow blade
+            c_g_rim  = np.array([0.925, 0.785, 0.365], dtype=np.float32)  # warm backlit golden-amber/ochre sunlit edge
+            c_g_tip  = np.array([0.945, 0.855, 0.475], dtype=np.float32)  # luminous golden-ochre tip catchlight
+
+        # Paint blades in a fresh buffer and composite softly with `st` so strength=0 is exact no-op
+        blade_canvas = canvas.copy()
+        rng_bg = np.random.default_rng((int(seed) ^ 0x130505A) & 0xFFFFFFFF)
+        # Airy central sky opening with curved lower-left & lower-right blades framing naturally through (0.70..0.74, 0.68)!
+        ocx_g, ocy_g = 0.500 * W, 0.445 * H
+        base_rx_g, base_ry_g = 0.355 * W, 0.395 * H
+
+        def _border_root(cos_t: float, sin_t: float, margin_f: float):
+            tx_h = ((W - ocx_g) / cos_t) if cos_t > 1e-4 else ((-ocx_g / cos_t) if cos_t < -1e-4 else 1e9)
+            ty_h = ((H - ocy_g) / sin_t) if sin_t > 1e-4 else ((-ocy_g / sin_t) if sin_t < -1e-4 else 1e9)
+            d_r = min(max(tx_h, 10.0), max(ty_h, 10.0)) + margin_f * W
+            return ocx_g + cos_t * d_r, ocy_g + sin_t * d_r
+
+        # Continuous horseshoe perimeter fanning from lower-right -> bottom -> lower-left (keeping center sky open!)
+        th_start_g = math.radians(-18.0)
+        th_span_g = math.radians(216.0)
+
+        # 3 depth tiers: far delicate curving tips -> mid arching clumps -> bold foreground framing arches
+        twi_tiers = [
+            # (n_clumps, n_sub, hw_r_f, hw_t_f, reach_m, body_col, rim_col, tip_col, sag_lo, sag_hi, multi_seg)
+            (32, 3, 0.0056, 0.00065, 0.84, c_g_lit,  c_g_rim, c_g_tip, 0.16, 0.27, False),
+            (30, 3, 0.0102, 0.00095, 0.94, c_g_mid,  c_g_rim, c_g_tip, 0.18, 0.30, True),
+            (28, 2, 0.0160, 0.00135, 1.06, c_g_deep, c_g_rim, c_g_tip, 0.16, 0.28, True),
+        ]
+
+        for t_idx, (n_cl, n_sub, hw_rf, hw_tf, reach_m, col_b, col_r, col_t, s_lo, s_hi, use_mseg) in enumerate(twi_tiers):
+            for ci in range(n_cl):
+                u_c = (ci + float(rng_bg.uniform(0.14, 0.86))) / float(n_cl)
+                th_b = th_start_g + th_span_g * u_c
+                ct_b, st_b = math.cos(th_b), math.sin(th_b)
+                rx_r, ry_r = _border_root(ct_b, st_b, float(rng_bg.uniform(0.032, 0.075)))
+
+                # Organic wild-meadow tuft modulation (distinct arched clumps + airy valleys!)
+                mod_g = (
+                    1.00
+                    - 0.05 * st_b
+                    + 0.082 * math.cos(4.0 * th_b + 0.55)
+                    + 0.060 * math.sin(7.0 * th_b - 0.85)
                 )
+                if st_b < -0.05:
+                    mod_g *= (1.0 + 0.15 * min(1.0, (-st_b - 0.05) / 0.30))
+                op_rx = base_rx_g * mod_g
+                op_ry = base_ry_g * mod_g
+
+                # Coherent on-2s harmonic twilight breeze wave
+                x_w = ct_b * 1.35 + st_b * 0.35
+                gust = (
+                    0.32 * math.sin(3.10 * t_breeze - 2.15 * x_w + 0.21 * ci)
+                    + 0.18 * math.cos(4.85 * t_breeze - 3.20 * x_w + 0.70)
+                )
+
+                # Natural bilateral arch direction: right-side blades arch gracefully up & left-inward;
+                # left-side blades arch gracefully up & right-inward; bottom blades sway organically!
+                if ct_b > 0.18:
+                    curve_sgn = -1.0 if ((ci % 5) != 0) else 0.75
+                elif ct_b < -0.18:
+                    curve_sgn = +1.0 if ((ci % 5) != 0) else -0.75
+                else:
+                    curve_sgn = +1.0 if ((ci % 2) == 0) else -1.0
+
+                for bi in range(n_sub):
+                    fan_off = (bi - 0.5 * (n_sub - 1)) * float(rng_bg.uniform(0.028, 0.058))
+                    th_i = th_b + fan_off
+                    len_j = float(rng_bg.uniform(0.84, 1.16))
+                    # Tip target inside the framing horseshoe
+                    tx_0 = ocx_g + math.cos(th_i) * (op_rx * reach_m * len_j)
+                    ty_0 = ocy_g + math.sin(th_i) * (op_ry * reach_m * len_j)
+                    r_lat = (bi - 0.5 * (n_sub - 1)) * hw_rf * W * 0.90
+                    x0_b = rx_r - st_b * r_lat
+                    y0_b = ry_r + ct_b * r_lat
+
+                    # Apply breeze sway rotation around root
+                    sw_a = (gust + 0.12 * math.sin(4.1 * t_breeze + 0.4 * bi + 0.18 * ci)) * 0.11
+                    cs_w, sn_w = math.cos(sw_a), math.sin(sw_a)
+                    vx_b, vy_b = tx_0 - x0_b, ty_0 - y0_b
+                    x1_b = x0_b + vx_b * cs_w - vy_b * sn_w
+                    y1_b = y0_b + vx_b * sn_w + vy_b * cs_w
+                    L_b = math.hypot(x1_b - x0_b, y1_b - y0_b)
+                    if L_b < 8.0:
+                        continue
+
+                    sag_mag = float(rng_bg.uniform(s_lo, s_hi))
+                    sag_b = (curve_sgn * sag_mag + 0.045 * gust) * L_b
+                    w_j = float(rng_bg.uniform(0.74, 1.18))
+                    hw_r = hw_rf * W * w_j
+                    hw_t = hw_tf * W * float(rng_bg.uniform(0.80, 1.15))
+
+                    # Subtle organic hue/value variation per blade (zero muddy noise!)
+                    c_b_j = np.clip(col_b * float(rng_bg.uniform(0.92, 1.08)), 0.042, 0.93).astype(np.float32)
+                    has_rim = (bi == 0) or ((ci + bi) % 2 == 0)
+                    rim_c = col_r if has_rim else None
+
+                    if use_mseg and L_b > 28.0 * s:
+                        # Multi-segment graceful curved tapering organic gouache blade:
+                        # Segment 1 (lower-to-mid arching stalk) -> Segment 2 (tangent-continuous recurved tapering tip!)
+                        tx_u, ty_u = (x1_b - x0_b) / L_b, (y1_b - y0_b) / L_b
+                        nx_u, ny_u = -ty_u, tx_u
+                        # Joint at u=0.58 along the primary curve
+                        u_j = 0.58
+                        sag_at_j = 4.0 * sag_b * u_j * (1.0 - u_j)
+                        xj = x0_b + (x1_b - x0_b) * u_j + nx_u * sag_at_j
+                        yj = y0_b + (y1_b - y0_b) * u_j + ny_u * sag_at_j
+                        hw_mid = hw_r * 0.46 + hw_t * 0.54
+                        # Draw lower curved stalk
+                        _ugp._draw_tapered_blade(
+                            blade_canvas, x0_b, y0_b, xj, yj, sag_b * 0.34,
+                            hw_r, hw_mid, None, c_b_j,
+                            col_rim=rim_c, alpha=0.98,
+                        )
+                        # Draw upper recurved tapering tip with gentle botanical droop + luminous rim/tip glint
+                        tip_droop_x = x1_b + nx_u * (curve_sgn * 0.06 * L_b)
+                        tip_droop_y = y1_b + ny_u * (curve_sgn * 0.06 * L_b) + (5.5 * s)
+                        c_upper = (0.70 * c_b_j + 0.30 * c_g_lit).astype(np.float32)
+                        _ugp._draw_tapered_blade(
+                            blade_canvas, xj, yj, tip_droop_x, tip_droop_y, sag_b * 0.28,
+                            hw_mid * 1.04, hw_t, None, c_upper,
+                            col_rim=(col_t if has_rim else col_r), alpha=0.96,
+                        )
+                    else:
+                        _ugp._draw_tapered_blade(
+                            blade_canvas, x0_b, y0_b, x1_b, y1_b, sag_b,
+                            hw_r, hw_t, None, c_b_j,
+                            col_rim=rim_c, alpha=0.96,
+                        )
+
+        # Blend sculpted curved grass cleanly onto canvas & add subtle impasto ridge relief
+        blade_delta = np.max(np.abs(blade_canvas - canvas), axis=-1)
+        blade_w = np.clip(blade_delta * 6.0, 0.0, 1.0)
+        canvas = canvas * (1.0 - st) + blade_canvas * st
+        height_buf = height_buf + blade_w * (0.28 * st)
+        if override_mask_out is not None:
+            # Ensure final impasto blend does NOT leak baseline straight V-triangle ghosts back into 05-05a!
+            override_mask_out[:] = np.maximum(override_mask_out, np.maximum(inpaint_mask, blade_w) * st)
 
     # 2. Delicate feathered twilight-ivory / pale-amber micro-glow around floating petals in 05-05a
     # Isolate bright neutral/warm floating petals in the open sky (strictly excluding blue cobalt ink drops & large clouds!)
@@ -4514,16 +4635,19 @@ def apply_impasto_brushwork(
             frame_idx=frame_idx,
         )
 
-    # 3i. Round 15: Optional twilight backlit amber grass rims & floating petal micro-glow (`05-05a`):
-    # carves warm-amber wind-swept dry-brush rim catchlights against cool indigo/violet hollows and adds
-    # feathered twilight-ivory / pale-amber micro-glow around floating petals BEFORE 3D relief lighting!
+    # 3i. Round 15 + Round 13: Optional twilight curved organic grass blades & floating petal micro-glow (`05-05a`):
+    # replaces baseline straight V-triangles with graceful multi-segment curved tapering gouache grass blades
+    # and adds feathered twilight-ivory / pale-amber micro-glow around floating petals BEFORE 3D relief lighting!
+    twi_override_mask = None
     if float(twilight_grass_petal_sculpt) > 1e-4:
+        twi_override_mask = np.zeros((H, W), dtype=np.float32)
         canvas, height_buf = sculpt_twilight_grass_and_petals(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(twilight_grass_petal_sculpt),
             is_night=is_night,
             seed=seed,
             frame_idx=frame_idx,
+            override_mask_out=twi_override_mask,
         )
 
     # 3j. Round 17: Optional velocity-gated dry-brush kinetic smear / wake brushwork (`05-02`, `05-03b -> 05-04a`):
@@ -4577,6 +4701,10 @@ def apply_impasto_brushwork(
 
         canvas = canvas + pos_r * r_gain * (hi_tint - canvas * 0.34) - neg_r * (r_gain * 0.74) * (canvas - sh_tint * 0.45)
 
-    # Blend impasto canvas with original by `strength`
-    out = img_f32 * (1.0 - strength) + np.clip(canvas, 0.032, 0.962) * strength
+    # Blend impasto canvas with original by `strength` (preventing baseline V-triangle ghost bleed on 05-05a!)
+    if twi_override_mask is not None:
+        eff_blend = np.clip(np.maximum(strength, twi_override_mask), 0.0, 1.0)[..., None]
+        out = img_f32 * (1.0 - eff_blend) + np.clip(canvas, 0.032, 0.962) * eff_blend
+    else:
+        out = img_f32 * (1.0 - strength) + np.clip(canvas, 0.032, 0.962) * strength
     return out.astype(np.float32)

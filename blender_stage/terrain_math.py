@@ -2181,15 +2181,25 @@ def compute_twilight_backlit_grass_and_petal_glow(
         ty = math.cos(ang)
 
         v0 = len(blade_verts)
-        # 3-ring tapered blade: base -> mid -> dry-brush tip
-        for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate((
-            (0.00, 1.00, 0.12, 0.92, 0.05),
-            (0.55, 0.62, 0.58, 0.42, 0.45),
-            (1.00, 0.14, 0.96, 0.08, 0.95),
-        )):
-            cx_r = bx + in_x * b_len * frac
-            cy_r = by + in_y * b_len * frac
-            cz_r = bz + b_len * frac
+        # Round 13: 5-ring / 4-segment graceful curved tapering organic gouache blade
+        # (quadratic + cubic parabolic arch inward/upward + natural tip droop, anchored on terrain_height!)
+        arch_amp = float(rng.uniform(0.16, 0.28)) * b_len
+        curve_sgn = 1.0 if ((i % 3) != 0) else -1.0
+        ring_specs = (
+            (0.00, 1.00, 0.08, 0.95, 0.04),
+            (0.26, 0.80, 0.30, 0.70, 0.22),
+            (0.54, 0.56, 0.58, 0.42, 0.48),
+            (0.80, 0.30, 0.84, 0.18, 0.76),
+            (1.00, 0.09, 0.97, 0.06, 0.96),
+        )
+        for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate(ring_specs):
+            # Parabolic arch bend + graceful botanical tip recurve
+            bend_arch = arch_amp * (frac ** 1.65)
+            lat_bow = curve_sgn * arch_amp * 0.42 * math.sin(math.pi * frac)
+            tip_droop_z = -0.14 * arch_amp * (frac ** 2.4)
+            cx_r = bx + (in_x * b_len * frac) + (-math.cos(ang) * bend_arch) + tx * lat_bow
+            cy_r = by + (in_y * b_len * frac) + (-math.sin(ang) * bend_arch) + ty * lat_bow
+            cz_r = bz + b_len * frac + tip_droop_z
             hw = 0.5 * b_wid * w_scale
             blade_verts.append((cx_r - tx * hw, cy_r - ty * hw, cz_r))
             blade_verts.append((cx_r + tx * hw, cy_r + ty * hw, cz_r))
@@ -2198,8 +2208,9 @@ def compute_twilight_backlit_grass_and_petal_glow(
                 indigo_hollow_weight.append(float(hol_w))
                 dry_tip_taper.append(float(tap_w))
 
-        blade_faces.append((v0, v0 + 1, v0 + 3, v0 + 2))
-        blade_faces.append((v0 + 2, v0 + 3, v0 + 5, v0 + 4))
+        for seg_k in range(len(ring_specs) - 1):
+            r0 = v0 + seg_k * 2
+            blade_faces.append((r0, r0 + 1, r0 + 3, r0 + 2))
 
     # 2. Floating 05-05a twilight petals with feathered twilight-ivory / pale-amber micro-glow
     petal_verts = []
@@ -2242,6 +2253,8 @@ def compute_twilight_backlit_grass_and_petal_glow(
     return {
         "blade_verts": np.asarray(blade_verts, dtype=np.float64),
         "blade_faces": blade_faces,
+        "blade_segments": 4,
+        "curved_organic_mode": True,
         "amber_rim_weight": np.asarray(amber_rim_weight, dtype=np.float32),
         "indigo_hollow_weight": np.asarray(indigo_hollow_weight, dtype=np.float32),
         "dry_tip_taper": np.asarray(dry_tip_taper, dtype=np.float32),
@@ -2249,10 +2262,12 @@ def compute_twilight_backlit_grass_and_petal_glow(
         "petal_faces": petal_faces,
         "micro_glow_weight": np.asarray(micro_glow_weight, dtype=np.float32),
         "pigments": {
-            "indigo_hollow": np.array([0.088, 0.106, 0.275], dtype=np.float32),
+            "indigo_hollow": np.array([0.068, 0.092, 0.228], dtype=np.float32),
             "violet_shadow": np.array([0.132, 0.138, 0.335], dtype=np.float32),
-            "amber_rim": np.array([0.895, 0.695, 0.345], dtype=np.float32),
-            "amber_tip": np.array([0.935, 0.805, 0.485], dtype=np.float32),
+            "dusk_olive_underside": np.array([0.195, 0.275, 0.125], dtype=np.float32),
+            "amber_rim": np.array([0.925, 0.785, 0.365], dtype=np.float32),
+            "amber_tip": np.array([0.945, 0.855, 0.475], dtype=np.float32),
+            "moonlight_periwinkle_rim": np.array([0.565, 0.655, 0.885], dtype=np.float32),
             "petal_ivory_glow": np.array([0.935, 0.885, 0.745], dtype=np.float32),
             "petal_amber_halo": np.array([0.855, 0.745, 0.515], dtype=np.float32),
         },
