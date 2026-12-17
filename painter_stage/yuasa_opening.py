@@ -272,36 +272,42 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             v_tex=(flat_v[bi] if flat_v is not None else None), v_str=0.075,
         )
 
-    # 2b) Round 36: Deepened sweeping curved cerulean-to-sky-blue flat-brush arcs converging across the
-    #     open upper sky on `05-01a` ONLY (0% cyan-teal, strictly palette-safe hue ~218 deg, 05-01b untouched!)
+    # 2b) Round 37: Feathered continuous dry-brush cerulean-to-sky-blue sweeping arcs converging across the
+    #     open upper sky on `05-01a` ONLY (0% cyan-teal, strictly palette-safe hue ~218 deg, ZERO isolated
+    #     short boxy rectangular dark-blue stamp blocks, 05-01b untouched!)
     if shot_id == "05-01a":
         rng_arc = np.random.default_rng(70355)
         cx_arc = 0.50 * W + 0.04 * W * vault_du
         cy_arc = 0.44 * H + 0.04 * H * vault_dv
-        c_cer_deep = np.array([0.235, 0.415, 0.755], dtype=np.float32)  # rich deep cerulean flat-brush stroke
-        c_cer_mid  = np.array([0.355, 0.535, 0.825], dtype=np.float32)  # mid cerulean-sky flat-brush stroke
-        c_cer_sky  = np.array([0.555, 0.690, 0.898], dtype=np.float32)  # bright sunlit sky-blue flat-brush arc
+        c_cer_deep = np.array([0.312, 0.482, 0.790], dtype=np.float32)  # cohesive cerulean dry-brush sweep (no dark blocky jump)
+        c_cer_mid  = np.array([0.428, 0.582, 0.844], dtype=np.float32)  # mid cerulean-sky dry-brush sweep
+        c_cer_sky  = np.array([0.568, 0.696, 0.896], dtype=np.float32)  # bright sunlit sky-blue dry-brush arc
         for ai_s in range(56):
-            r_a = float(rng_arc.uniform(0.14, 0.84)) * W
+            # Longer continuous sweeping arc radii & spans so every stroke glides seamlessly across the sky vault
+            r_a = float(rng_arc.uniform(0.32, 0.96)) * W
             th_a0 = float(rng_arc.uniform(0.0, 2.0 * math.pi)) + 0.16 * dive_acc
-            arc_sp = float(rng_arc.uniform(0.38, 0.82))
+            arc_sp = float(rng_arc.uniform(0.68, 1.18))
             p0_a = (cx_arc + r_a * math.cos(th_a0 - 0.5 * arc_sp), cy_arc + r_a * 0.74 * math.sin(th_a0 - 0.5 * arc_sp))
             pm_a = (cx_arc + r_a * math.cos(th_a0),                cy_arc + r_a * 0.74 * math.sin(th_a0))
             p1_a = (cx_arc + r_a * math.cos(th_a0 + 0.5 * arc_sp), cy_arc + r_a * 0.74 * math.sin(th_a0 + 0.5 * arc_sp))
             tone_a = float(rng_arc.uniform(-1.0, 1.0))
             if ai_s % 3 == 0:
-                base_a = c_cer_deep * 0.62 + c_cer_mid * 0.38
+                base_a = c_cer_deep * 0.54 + c_cer_mid * 0.46
             elif ai_s % 3 == 1:
                 base_a = c_cer_mid * 0.55 + c_cer_sky * 0.45
             else:
-                base_a = c_cer_deep * 0.30 + c_cer_sky * 0.70
-            col_a = np.clip(base_a * (1.0 + 0.135 * tone_a), 0.12, 0.94).astype(np.float32)
-            bi_a = (ai_s + draw_idx // 2) % len(flat_b)
+                base_a = c_cer_deep * 0.28 + c_cer_sky * 0.72
+            col_a = np.clip(base_a * (1.0 + 0.068 * tone_a), 0.16, 0.935).astype(np.float32)
+            # Softly feathered dry-brush tips (broad_drag + cloud brushes) eliminate blocky rectangular stamp ends
+            use_cloud_b = (ai_s % 3 == 2)
+            b_arr_a = cloud_b if use_cloud_b else broad_b
+            v_arr_a = cloud_v if use_cloud_b else broad_v
+            bi_a = (ai_s + draw_idx // 2) % len(b_arr_a)
             _draw_arc_3pt(
-                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.030, 0.068)) * H,
-                flat_b[bi_a], col_a, None, float(rng_arc.uniform(0.42, 0.64)),
-                draw_curved_stroke_fn, v_tex=(flat_v[bi_a] if flat_v is not None else None),
-                v_str=0.095, capillary_rim=0.0,
+                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.024, 0.048)) * H,
+                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.20, 0.34)),
+                draw_curved_stroke_fn, v_tex=(v_arr_a[bi_a] if v_arr_a is not None else None),
+                v_str=0.048, capillary_rim=0.0,
             )
 
     # 3) Round 13: SCULPTURAL ROUNDED-BLOCKY GOUACHE CUMULUS CLOUDS (UNIFIED WITH 05-03a ROUND 12!)
@@ -448,20 +454,33 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             lv_base_line = 0.24 + 0.10 * np.sin(lu * 3.1 + seed_f) - 0.06 * np.cos(lu * 5.6 - seed_f) + wob_c * 0.025
             d_bottom = (lv - (lv_base_line + 0.16)) / 0.28
         else:
-            # Clean flat underside clip plane in cloud-local lv (follows diagonal tilt c_ang cleanly!)
-            lv_base_line = 0.16 + wob_c * 0.022
-            d_bottom = (lv - (lv_base_line + 0.08)) / 0.26
+            # Round 37: Gently tapered, organically undulating gouache horizon cloud base (eliminates ruler-straight
+            # dark-periwinkle bar protruding underneath lower-left edges while keeping 05-01b distinct!)
+            end_taper = 0.095 * np.power(np.clip(np.abs(lu) / 0.88, 0.0, 1.0), 2.1)
+            lv_base_line = (
+                0.15
+                - end_taper
+                + 0.028 * np.sin(lu * 3.4 + seed_f)
+                - 0.018 * np.cos(lu * 5.8 - seed_f)
+                + wob_c * 0.026
+            )
+            d_bottom = (lv - (lv_base_line + 0.06)) / 0.28
         # Softly round left/right underside corners (zero horizontal spikes!)
-        d_left = (-0.96 - lu) / 0.22 if shot_id == "05-01a" else (-0.92 - lu) / 0.22
-        d_right = (lu - 0.98) / 0.22 if shot_id == "05-01a" else (lu - 0.94) / 0.22
+        d_left = (-0.96 - lu) / 0.22 if shot_id == "05-01a" else (-0.90 - lu) / 0.24
+        d_right = (lu - 0.98) / 0.22 if shot_id == "05-01a" else (lu - 0.92) / 0.24
         sdf_cloud = np.maximum(sdf_union, d_bottom)
         sdf_cloud = np.maximum(sdf_cloud, d_left - 0.18)
         sdf_cloud = np.maximum(sdf_cloud, d_right - 0.18)
 
-        # Crisp opaque gouache alpha edge (~1.5px clean AA edge, zero horizontal comb-tooth streaks!)
+        # Crisp opaque gouache alpha edge on crowns, softly feathered along 05-01b horizon cloud undersides
         cloud_pix_scale = max(math.hypot(e_vx, e_vy), 18.0)
         edge_w = max(0.026, 2.2 / cloud_pix_scale)
-        cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w + 0.5, 0.0, 1.0)
+        if shot_id != "05-01a":
+            bot_feath = np.clip((lv - (lv_base_line - 0.10)) / 0.18, 0.0, 1.0)
+            edge_w_arr = edge_w * (1.0 + 1.45 * bot_feath)
+            cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w_arr + 0.5, 0.0, 1.0)
+        else:
+            cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w + 0.5, 0.0, 1.0)
         cloud_alpha = (cloud_alpha * cloud_alpha * (3.0 - 2.0 * cloud_alpha)).astype(np.float32)
         if not np.any(cloud_alpha > 0.01):
             continue
@@ -494,16 +513,19 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             cw_step = np.clip((crown_weight - 0.22) / 0.26, 0.0, 1.0)[..., None]
             c_body = c_body * (1.0 - cw_step) + (0.65 * c_cream_slab + 0.35 * c_gold_catch)[None, None, :] * cw_step
         else:
-            # 1) Clean flat periwinkle-slate underside shelf band along bottom (05-01b preserved unchanged!)
-            dist_from_base = (lv_base_line + 0.06) - lv
-            shelf_t = np.clip(1.0 - dist_from_base / 0.38, 0.0, 1.0)
-            shelf_step = np.clip((shelf_t - 0.26) / 0.24, 0.0, 1.0)
-            shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
-            under_deep_w = np.clip((shelf_t - 0.52) / 0.34, 0.0, 1.0) * (0.48 + 0.52 * u_shelf)
-            c_peri_slab = np.array([0.541, 0.620, 0.784], dtype=np.float32)  # #8A9EC8 rich cool periwinkle underside
+            # Round 37: Gently tapered, cohesive flat-brush periwinkle-lavender gouache cloud base on 05-01b
+            # (softly feathered edges & tapered end fade eliminate any protruding dark straight shadow bar!)
+            dist_from_base = (lv_base_line + 0.05) - lv
+            shelf_t = np.clip(1.0 - dist_from_base / 0.36, 0.0, 1.0)
+            end_fade = np.clip(1.0 - np.power(np.abs(lu) / 0.92, 2.8), 0.18, 1.0)
+            shelf_step = np.clip((shelf_t - 0.30) / 0.30, 0.0, 1.0)
+            shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step) * (0.28 + 0.72 * end_fade)
+            under_deep_w = np.clip((shelf_t - 0.58) / 0.34, 0.0, 1.0) * (0.45 + 0.55 * u_shelf) * end_fade
+            c_peri_soft = np.array([0.620, 0.694, 0.836], dtype=np.float32)  # #9EB1D5 cohesive soft periwinkle-lavender
+            c_peri_mid  = np.array([0.545, 0.628, 0.792], dtype=np.float32)  # #8BA0CA soft periwinkle-lavender underside anchor
             c_shelf_col = (
-                (c_cld_shd * 0.48 + c_peri_slab * 0.52)[None, None, :] * (1.0 - 0.48 * under_deep_w[..., None])
-                + c_cld_under[None, None, :] * (0.48 * under_deep_w[..., None])
+                c_peri_soft[None, None, :] * (1.0 - 0.52 * under_deep_w[..., None])
+                + c_peri_mid[None, None, :] * (0.52 * under_deep_w[..., None])
             )
 
             # 2) Bold warm-cream (#FAF5E8) blocky cumulus body + sunlit golden-ivory upper-left crowns
@@ -511,7 +533,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             planar_var = 0.026 * wob_c + 0.020 * tooth_c
             body_warm_w = np.clip(0.36 + 0.46 * puff_mid_weight + planar_var, 0.0, 0.78)[..., None]
             c_body = c_cld_lit[None, None, :] * (1.0 - body_warm_w) + c_cld_warm[None, None, :] * body_warm_w
-            half_w = np.clip((shelf_t - 0.12) / 0.28, 0.0, 1.0) * (1.0 - shelf_step) * 0.48
+            half_w = np.clip((shelf_t - 0.14) / 0.30, 0.0, 1.0) * (1.0 - shelf_step) * 0.44
             c_body = c_body * (1.0 - half_w[..., None]) + c_cld_mid[None, None, :] * half_w[..., None]
             cw_step = np.clip((crown_weight - 0.30) / 0.32, 0.0, 1.0)[..., None]
             c_body = c_body * (1.0 - cw_step) + (0.55 * c_cream_slab + 0.45 * c_cld_rim)[None, None, :] * cw_step

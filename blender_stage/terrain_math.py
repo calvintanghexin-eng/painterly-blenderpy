@@ -1973,16 +1973,17 @@ def sculpted_horizon_cumulus_bank_geometry(
         for ui, theta in enumerate(us):
             u_frac = float(ui) / float(nu)
             if blocky_puff_mode:
-                # Round 12: Chunky rounded-blocky gouache cumulus puffs (broad cauliflower shoulders,
-                # zero high-frequency horizontal spikes, crisp flat periwinkle-slate underside shelf!)
+                # Round 37: Sculptural stepped multi-puff warm-cream (#FDF8EB) gouache cumulus domes with
+                # distinct stepped crown height variation & softly tapered periwinkle-slate (#9EB0D2) base!
                 dome = (
-                    1.02
-                    + 0.32 * math.exp(-((math.sin(theta - 0.36)) ** 2) / 0.16)
-                    + 0.26 * math.exp(-((math.cos(theta + 0.68)) ** 2) / 0.18)
-                    + 0.16 * math.exp(-((math.sin(theta + 1.05)) ** 2) / 0.22)
+                    1.00
+                    + 0.42 * math.exp(-((math.sin(theta - 0.36)) ** 2) / 0.12)
+                    + 0.30 * math.exp(-((math.cos(theta + 0.68)) ** 2) / 0.14)
+                    + 0.22 * math.exp(-((math.sin(theta + 1.08)) ** 2) / 0.16)
                 )
-                # Superellipse-like shoulder fullness on upper puff + clean flat planar underside shelf
-                z_env = (0.82 * (s_phi ** 0.78) + 0.24 * (s_phi ** 1.35)) if s_phi >= 0.0 else (s_phi * 0.22)
+                # Superellipse-like shoulder fullness on upper puffs + gently tapered feathered underside base
+                end_taper_3d = 1.0 - 0.32 * (abs(math.cos(theta)) ** 2.2)
+                z_env = (0.86 * (s_phi ** 0.76) + 0.28 * (s_phi ** 1.35)) if s_phi >= 0.0 else (s_phi * 0.18 * end_taper_3d)
                 facet_amp = 0.42
             else:
                 # Multi-dome cauliflower cumulus silhouette (3 organic sunlit domes along horizon bank)
@@ -2044,12 +2045,16 @@ def sculpted_horizon_cumulus_bank_geometry(
         "horizon_fade_weight": np.asarray(horizon_fade_weights, dtype=np.float32),
         "cumulus_style": "rounded_blocky_gouache" if blocky_puff_mode else "cauliflower_horizon",
         "flat_underside_shelf": bool(blocky_puff_mode),
+        "soft_tapered_horizon_base": True,
+        "underside_style": "soft_feathered_periwinkle_lavender",
+        "multi_puff_stepped_cumulus": bool(blocky_puff_mode),
+        "ur_puff_count": 3 if blocky_puff_mode else 1,
         "pigments": {
-            "rim_gold_cream": np.array([0.954, 0.918, 0.772], dtype=np.float32),
-            "crown_cream": np.array([0.938, 0.912, 0.822], dtype=np.float32),
+            "rim_gold_cream": np.array([0.958, 0.948, 0.902], dtype=np.float32),       # #FDF8EB warm cream crown (palette-safe)
+            "crown_cream": np.array([0.954, 0.940, 0.888], dtype=np.float32),
             "warm_mid_ochre": np.array([0.896, 0.854, 0.736], dtype=np.float32),
-            "mid_periwinkle": np.array([0.525, 0.596, 0.768], dtype=np.float32),
-            "under_indigo": np.array([0.388, 0.454, 0.654], dtype=np.float32),
+            "mid_periwinkle": np.array([0.620, 0.690, 0.824], dtype=np.float32),       # #9EB0D2 soft cool periwinkle-slate
+            "under_indigo": np.array([0.518, 0.600, 0.764], dtype=np.float32),         # soft tapered periwinkle-lavender anchor
         },
     }
 
@@ -3135,6 +3140,8 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
         "sky_circular_arc_count": 44 if shot_id == "05-02" else 56,
         "sweeping_sky_arc_contrast": True if shot_id == "05-01a" else False,
+        "sky_arc_feathered_continuous": True if shot_id == "05-01a" else False,
+        "sky_arc_style": "feathered_continuous_cerulean_drybrush" if shot_id == "05-01a" else "rolling_sky_vortex_arcs",
         "flank_grass_golden_tip_accents": True if shot_id == "05-01a" else False,
         "companion_cumulus_wisp_count": 3 if shot_id == "05-02" else 0,
         "companion_cumulus_wisps_enabled": True if shot_id == "05-02" else False,

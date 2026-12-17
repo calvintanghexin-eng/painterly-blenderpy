@@ -876,15 +876,15 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             capillary_rim=0.0,
         )
 
-    # Round 26: Fuller, sculptural, multi-tiered blocky flat-brush gouache cumulus clouds
-    # (warm cream #FAF5E6 crowns clamped <0.96 + soft periwinkle-slate #9EB4D4 shadow planes!)
-    c_rim = np.array([0.958, 0.946, 0.896], dtype=np.float32)       # warm cream sunlit crown edge (#FAF5E6 clamped <0.96)
-    c_crown = np.array([0.952, 0.936, 0.878], dtype=np.float32)     # warm sunlit cream slab
-    c_lit = np.array([0.938, 0.918, 0.858], dtype=np.float32)       # bright cream body
-    c_warm_mid = np.array([0.896, 0.872, 0.804], dtype=np.float32)  # warm pale-ochre mid-lit billow
-    c_shd = np.array([0.620, 0.706, 0.831], dtype=np.float32)       # soft periwinkle-slate underside (#9EB4D4)
-    c_under = np.array([0.505, 0.592, 0.758], dtype=np.float32)     # deeper sculptural periwinkle underside anchor
-    c_mid_bel = np.array([0.715, 0.780, 0.882], dtype=np.float32)   # cool periwinkle halftone
+    # Round 37: Fuller, sculptural, multi-tiered blocky flat-brush gouache cumulus clouds
+    # (warm cream #FDF8EB crowns clamped <0.96 + soft cool periwinkle-slate #9EB0D2 undersides!)
+    c_rim = np.array([0.958, 0.948, 0.902], dtype=np.float32)       # #FDF8EB warm cream sunlit crown edge (palette-safe <0.96)
+    c_crown = np.array([0.954, 0.940, 0.888], dtype=np.float32)     # warm sunlit cream slab
+    c_lit = np.array([0.940, 0.922, 0.866], dtype=np.float32)       # bright cream body
+    c_warm_mid = np.array([0.898, 0.874, 0.808], dtype=np.float32)  # warm pale-ochre mid-lit billow
+    c_shd = np.array([0.620, 0.690, 0.824], dtype=np.float32)       # #9EB0D2 soft cool periwinkle-slate underside
+    c_under = np.array([0.518, 0.600, 0.764], dtype=np.float32)     # deeper sculptural periwinkle-slate underside anchor
+    c_mid_bel = np.array([0.728, 0.786, 0.886], dtype=np.float32)   # cool periwinkle halftone
 
     def _draw_gouache_cloud(puffs_spec, base_shelf, seed_c, dx_shift):
         # Round 20: Bold, angular, chiseled flat-brush gouache cumulus cloud slabs with crisp stepped
@@ -992,17 +992,41 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         seed_c=1, dx_shift=cloud_dx,
     )
 
-    # Right hero multi-tiered sculptural cumulus bank (inspected at 200% macro in Seq 5 KF #05!)
+    # Round 37: Break the upper-right sky into 3 sculptural, stepped, rounded-blocky warm-cream (#FDF8EB)
+    # gouache cumulus puffs with billowing stepped tops and soft cool periwinkle-slate (#9EB0D2) undersides
+    # (matching REF 1797447521893.jpg; replaces the single long flat horizontal white bar!)
+    # Puff 1 (lower-left lead puff): compact stepped dome with clear cerulean sky notch before the hero tower
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 858.0, 134.0, 108.0, 42.0, -7.0, True),
-            ( 972.0, 102.0, 138.0, 56.0, -7.0, True),
-            (1110.0,  76.0, 156.0, 62.0, -6.0, True),
-            (1224.0,  94.0, 118.0, 52.0, -5.0, True),
-            (1038.0, 136.0, 198.0, 44.0, -6.0, False),
+            ( 806.0, 146.0,  58.0, 34.0, -7.0, True),
+            ( 864.0, 128.0,  64.0, 42.0, -6.0, True),
+            ( 844.0, 158.0,  76.0, 26.0, -5.0, False),
         ],
-        base_shelf=(756.0, 170.0, 1290.0, 124.0, 34.0),
-        seed_c=5, dx_shift=cloud_dx * 0.85,
+        base_shelf=(746.0, 174.0, 926.0, 162.0, 26.0),
+        seed_c=4, dx_shift=cloud_dx * 0.82,
+    )
+
+    # Puff 2 (hero central-right billowing multi-tiered cumulus tower — inspected at 200% macro in Seq 5!)
+    _draw_gouache_cloud(
+        puffs_spec=[
+            (1038.0,  60.0,  68.0, 56.0, -6.0, True),   # Tier 3: Tall billowing sunlit pinnacle turret
+            ( 976.0,  94.0,  76.0, 52.0, -7.0, True),   # Tier 2: Left stepped shoulder billow
+            (1098.0,  86.0,  72.0, 50.0, -5.0, True),   # Tier 2: Right stepped shoulder billow
+            (1032.0, 126.0, 114.0, 38.0, -6.0, False),  # Tier 1: Cohesive warm-cream & periwinkle base
+        ],
+        base_shelf=(914.0, 152.0, 1168.0, 134.0, 34.0),
+        seed_c=5, dx_shift=cloud_dx * 0.88,
+    )
+
+    # Puff 3 (upper-right trailing stepped cumulus puff near right frame edge)
+    _draw_gouache_cloud(
+        puffs_spec=[
+            (1218.0,  78.0,  70.0, 46.0, -5.0, True),   # Stepped upper crown
+            (1276.0,  96.0,  62.0, 40.0, -4.0, True),   # Trailing right shoulder
+            (1236.0, 116.0,  84.0, 30.0, -5.0, False),  # Soft periwinkle-slate base
+        ],
+        base_shelf=(1148.0, 134.0, 1326.0, 122.0, 28.0),
+        seed_c=7, dx_shift=cloud_dx * 0.92,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes

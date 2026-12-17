@@ -2571,13 +2571,23 @@ def sculpt_daylight_horizon_cumulus(
                 0.60 * np.sin(lu_c * 9.0 + lv_c * 5.8 + 1.9 + phase_c)
                 + 0.40 * np.cos(lu_c * 15.0 - lv_c * 8.8 - 1.0)
             ).astype(np.float32)
-            hc_puffs = [
-                (+0.18, -0.42, 0.38, 0.54, True),
-                (-0.20, -0.24, 0.40, 0.44, True),
-                (-0.56, -0.05, 0.36, 0.34, False),
-                (+0.56, -0.08, 0.36, 0.36, False),
-                ( 0.00,  0.04, 0.74, 0.32, False),
-            ]
+            if touches_right or (cx_c0 > 0.52 * W):
+                # Round 37: Sculptural 3-puff stepped upper-right cumulus silhouette (matching Seq 5 05-03a!)
+                hc_puffs = [
+                    (-0.66, -0.02, 0.28, 0.36, True),   # Lead left stepped puff
+                    (-0.08, -0.64, 0.32, 0.56, True),   # Hero central billowing pinnacle turret
+                    (+0.22, -0.34, 0.30, 0.44, True),   # Central-right stepped shoulder
+                    (+0.62, -0.46, 0.30, 0.46, True),   # Trailing upper-right stepped puff
+                    (-0.04,  0.02, 0.56, 0.28, False),  # Cohesive periwinkle-slate base
+                ]
+            else:
+                hc_puffs = [
+                    (+0.18, -0.42, 0.38, 0.54, True),
+                    (-0.20, -0.24, 0.40, 0.44, True),
+                    (-0.56, -0.05, 0.36, 0.34, False),
+                    (+0.56, -0.08, 0.36, 0.36, False),
+                    ( 0.00,  0.04, 0.74, 0.32, False),
+                ]
             sdf_c = np.full(lu_c.shape, 1e3, dtype=np.float32)
             crn_c = np.zeros(lu_c.shape, dtype=np.float32)
             for (pu_t, pv_t, ru_t, rv_t, is_h) in hc_puffs:

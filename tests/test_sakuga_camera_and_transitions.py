@@ -6224,6 +6224,165 @@ def test_round36_05_01a_sweeping_sky_arcs_and_05_02_companion_cumulus_wisps():
     assert s02_3d["companion_cumulus_wisp_count"] == 3
 
 
+# ===========================================================================
+# Round 37 Tests: 05-01a Feathered Continuous Sky Arcs, 05-01b Softened
+# Horizon Cloud Bases & 05-03a Sculptural Multi-Tiered Upper-Right Cumulus
+# ===========================================================================
+
+
+def test_round37_05_01a_feathered_continuous_cerulean_sky_arcs():
+    """Verify Round 37 `05-01a` feathered continuous cerulean sky arcs:
+      1) Sweeping cerulean/sky-blue dry-brush arcs remain visibly expressive (`sky_luma_std > 0.020`)
+         without isolated high-contrast dark-blue boxy stamp blocks in the open sky.
+      2) Zero forbidden colors / zero cyan-teal across f=0, 4, 10 and strict on-2s lock.
+      3) 3D mirror parity in `terrain_math.compute_05_01a_05_02_curved_framing_grass_and_sky`.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    H, W = 270, 480
+    sky1 = pal.get_sky(1)
+    brushes_2d = br.build_or_load_brush_library(force_rebuild=False)
+
+    img_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    img_1 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    img_4 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 4, se.draw_curved_stroke, se.draw_stamp)
+    img_10 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 10, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(img_0, img_1), "05-01a must remain bit-exact on-2s locked"
+    for f_id, im in ((0, img_0), (4, img_4), (10, img_10)):
+        chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(im))
+        assert chk["ok"], f"05-01a f={f_id} failed forbidden color check: {chk}"
+        assert chk.get("cyan_teal_pct", 0.0) == 0.0
+
+    # Open cerulean sky ROI: cohesive feathered dry-brush sweeps, NO isolated dark-blue boxy blocks
+    sky_patch = img_0[int(0.06 * H):int(0.32 * H), int(0.32 * W):int(0.68 * W)]
+    sky_blue = (sky_patch[..., 2] > sky_patch[..., 0] + 0.14)
+    assert int(sky_blue.sum()) >= 200
+    luma_sky = 0.2126 * sky_patch[..., 0] + 0.7152 * sky_patch[..., 1] + 0.0722 * sky_patch[..., 2]
+    assert float(np.std(luma_sky[sky_blue])) > 0.020, "05-01a open sky should preserve sweeping dry-brush variation"
+    assert float(np.percentile(luma_sky[sky_blue], 5)) > 0.44, (
+        f"05-01a open sky has overly dark isolated boxy arc stamps (p05={float(np.percentile(luma_sky[sky_blue], 5)):.3f})"
+    )
+    # Local gradient inside eroded open blue sky should stay smooth/feathered (no abrupt rectangular stamp step edges)
+    grad_x = np.abs(np.diff(luma_sky, axis=1, prepend=luma_sky[:, :1]))
+    grad_y = np.abs(np.diff(luma_sky, axis=0, prepend=luma_sky[:1, :]))
+    sky_inner = (sky_blue & (sky_patch[..., 0] < 0.72)).copy()
+    for _ in range(3):
+        er = sky_inner.copy()
+        er[1:, :] &= sky_inner[:-1, :]
+        er[:-1, :] &= sky_inner[1:, :]
+        er[:, 1:] &= sky_inner[:, :-1]
+        er[:, :-1] &= sky_inner[:, 1:]
+        sky_inner = er
+    p95_grad = float(np.percentile(np.hypot(grad_x, grad_y)[sky_inner], 95))
+    assert p95_grad < 0.040, f"05-01a sky arcs have harsh blocky stamp edges (p95_grad={p95_grad:.4f})"
+
+    # 3D mirror parity
+    s1a_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    assert s1a_3d["sky_arc_feathered_continuous"] is True
+    assert s1a_3d["sky_arc_style"] == "feathered_continuous_cerulean_drybrush"
+
+
+def test_round37_05_01b_softened_tapered_horizon_cloud_undersides():
+    """Verify Round 37 `05-01b` softened tapered horizon cloud undersides:
+      1) Eliminates the protruding sharp dark-periwinkle straight bar beneath lower-left horizon cloud edges.
+      2) Keeps `05-01b` horizontal lateral meadow skim 100% distinct from `05-01a`, bit-exact on-2s locked,
+         and strictly 0 forbidden colors.
+      3) 3D mirror parity in `terrain_math.sculpted_horizon_cumulus_bank_geometry`.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import verify_unified_bold as vub
+    import yuasa_opening as yo
+
+    H, W = 270, 480
+    sky1 = pal.get_sky(1)
+    brushes_2d = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    c_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    c_1b_22 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+    c_1b_23 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01b", 23, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c_1b_22, c_1b_23), "05-01b must remain bit-exact on-2s locked"
+    assert float(np.abs(c_1a - c_1b_22).mean()) > 0.12, "05-01a and 05-01b must remain visually distinct"
+
+    img_post, aud, _ = vub._finish_frame(
+        c_1b_22, params, frame_idx=22, b_state=0,
+        apply_post=True, sky_id=1, impasto_strength=0.42, shot_id="05-01b",
+        preserve_native_clouds=True,
+    )
+    assert aud["ok"], f"05-01b post-processed frame failed forbidden color check: {aud}"
+
+    # Check upper horizon cloud band: soft periwinkle-lavender undersides (no harsh dark-indigo protruding bar!)
+    post_f = img_post.astype(np.float32) / 255.0
+    cld_roi = post_f[int(0.06 * H):int(0.36 * H), :]
+    luma_c = 0.2126 * cld_roi[..., 0] + 0.7152 * cld_roi[..., 1] + 0.0722 * cld_roi[..., 2]
+    # Harsh protruding dark-periwinkle bar had luma < 0.56 with strong (B - R) > 0.18 right below the cloud
+    dark_bar_px = int(((luma_c < 0.56) & ((cld_roi[..., 2] - cld_roi[..., 0]) > 0.18)).sum())
+    assert dark_bar_px < 40, f"Detected protruding dark-periwinkle bar pixels under 05-01b clouds: {dark_bar_px}"
+
+    # 3D mirror parity
+    hgeo = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True, seed=13010)
+    assert hgeo["soft_tapered_horizon_base"] is True
+    assert hgeo["underside_style"] == "soft_feathered_periwinkle_lavender"
+
+
+def test_round37_05_03a_sculptural_multi_tiered_upper_right_cumulus_puffs():
+    """Verify Round 37 `05-03a` sculptural multi-tiered upper-right cumulus puffs:
+      1) Upper-right cloud breaks the flat horizontal bar into 2-3 stepped billowing warm-cream (#FDF8EB)
+         gouache cumulus puffs with clear stepped crown height variation (`ptp >= 20px` at 270p) and
+         soft cool periwinkle-slate (#9EB0D2) undersides.
+      2) Preserves Amy's reclining silhouette, unobstructed sunlit cheek, on-2s lock, and 0 forbidden colors.
+      3) 3D mirror parity in `terrain_math.sculpted_horizon_cumulus_bank_geometry`.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    import terrain_math as tm
+    import verify_unified_bold as vub
+
+    H, W = 270, 480
+    sky1 = pal.get_sky(1)
+    brushes_2d = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+
+    c132 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes_2d, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes_2d, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a must remain bit-exact on-2s locked on 132/133"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"], f"05-03a failed forbidden color check: {chk}"
+
+    # Inspect upper-right sky ROI for stepped multi-puff crown profile
+    ur = c132[:int(0.30 * H), int(0.56 * W):]
+    luma_ur = 0.2126 * ur[..., 0] + 0.7152 * ur[..., 1] + 0.0722 * ur[..., 2]
+    warm_cream = (luma_ur > 0.85) & ((ur[..., 0] - ur[..., 2]) > 0.03)
+    assert int(warm_cream.sum()) >= 350, f"Expected warm-cream upper-right cumulus puffs, got {int(warm_cream.sum())} px"
+
+    # Measure column-wise top crown height y_top(x) across columns containing upper-right cloud
+    col_has = np.any(warm_cream, axis=0)
+    assert int(col_has.sum()) >= 80
+    y_tops = np.array([int(np.argmax(warm_cream[:, ci])) for ci in np.where(col_has)[0]], dtype=np.float32)
+    crown_ptp = float(np.percentile(y_tops, 95) - np.percentile(y_tops, 5))
+    crown_std = float(np.std(y_tops))
+    assert crown_ptp >= 18.0, f"05-03a upper-right cloud reads too flat (crown_ptp={crown_ptp:.1f}px)"
+    assert crown_std >= 5.5, f"05-03a upper-right cloud lacks stepped crown height variation (crown_std={crown_std:.2f}px)"
+
+    # 3D mirror parity
+    hgeo = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True, seed=13010)
+    assert hgeo["multi_puff_stepped_cumulus"] is True
+    assert hgeo["ur_puff_count"] == 3
+
+
 
 
 

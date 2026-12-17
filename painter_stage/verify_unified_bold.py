@@ -314,7 +314,7 @@ def _render_after_job(job):
         img_a, aud_a, pinfo = _finish_frame(
             ca, params, frame_idx=f24_idx, b_state=b_state,
             apply_post=True, sky_id=1, impasto_strength=0.42, shot_id=shot_id,
-            preserve_native_clouds=(shot_id == "05-01a"),
+            preserve_native_clouds=(shot_id in ("05-01a", "05-01b")),
         )
     elif shot_id == "05-02":
         with se.paint_physics_context(params=params, paper_state=b_state):

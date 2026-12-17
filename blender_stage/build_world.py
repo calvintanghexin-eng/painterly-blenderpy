@@ -1750,12 +1750,13 @@ def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010, blocky_puff_mode=Tru
     nt.links.new(mix_hor.outputs["Result"], emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
-    # 4 horizon cumulus banks framing 05-01 opening sky-to-meadow skim & 05-03a portrait horizon
+    # Round 37: 4 sculptural horizon cumulus banks (upper-right bank broken into stepped multi-puff tiers
+    # matching 05-03a, with softly tapered periwinkle-lavender undersides matching 05-01b!)
     horizon_specs = [
-        ((-115.0, 240.0, 56.0), 52.0, 18.0, 20.0, 10.5),
-        (( -18.0, 280.0, 66.0), 60.0, 20.0, 22.0, 12.0),
-        ((  96.0, 255.0, 58.0), 54.0, 18.0, 19.0, 11.0),
-        (( 195.0, 270.0, 62.0), 48.0, 16.0, 18.0, 10.0),
+        ((-115.0, 240.0, 56.0), 46.0, 18.0, 21.0, 10.5),
+        (( -18.0, 280.0, 68.0), 48.0, 20.0, 25.0, 12.0),
+        ((  92.0, 255.0, 62.0), 42.0, 18.0, 24.0, 11.0),
+        (( 178.0, 270.0, 66.0), 40.0, 16.0, 21.0, 10.0),
     ]
     objs = []
     for bi in range(max(1, int(n_banks))):
