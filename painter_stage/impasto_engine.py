@@ -2972,21 +2972,31 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     is_cuff_zone = np.zeros((H, W), dtype=bool)
     if np.any(hand_mask):
         hy_hm, hx_hm = np.where(hand_mask)
-        wy_band = float(np.percentile(hy_hm, 80))
+        # Round 42: Anchor cuff detection to the true wrist seam while excluding the upper-left
+        # thumb-underside cloud-plume sliver (xx < wx_wrist_min & yy < wy_wrist_bot), yet preserving
+        # 100% of the rising white shirt cuff (including wide flaring sleeves below the wrist)!
+        wy_band = float(np.percentile(hy_hm, 88))
         wrist_xs = hx_hm[hy_hm >= wy_band]
-        if len(wrist_xs) >= 4:
-            wx_min = float(np.percentile(wrist_xs, 4)) - 12.0 * s
+        wy_bot95 = float(np.percentile(hy_hm, 95))
+        wrist_xs_bot = hx_hm[hy_hm >= wy_bot95]
+        if len(wrist_xs) >= 4 and len(wrist_xs_bot) >= 2:
+            wx_min = float(np.percentile(wrist_xs, 4)) - 10.0 * s
             wx_max = float(np.percentile(wrist_xs, 96)) + 12.0 * s
-            wy_top = float(np.percentile(hy_hm, 74))
+            wx_bot_min = float(np.percentile(wrist_xs_bot, 4)) - 6.0 * s
+            wy_top = float(np.percentile(hy_hm, 86))
+            # Above the bottom wrist seam, stay strictly right of the wrist's left edge (blocks thumb-underside
+            # cloud sliver); below the wrist seam, allow the full flaring shirt sleeve/cuff width!
+            cuff_x_ok = np.where(yy >= wy_bot95, xx >= wx_min - 42.0 * s, xx >= wx_bot_min - 4.0 * s)
             cuff_cand = (
                 (luma > 0.60)
                 & (sat < 0.26)
                 & (b_ch > g_ch * 0.85)
                 & (~hand_mask)
-                & (yy >= wy_top - 10.0 * s)
+                & (yy >= wy_top - 4.0 * s)
+                & cuff_x_ok
             )
             wrist_dil = _gauss_f32((hand_mask & (yy >= wy_top)).astype(np.float32), sigma=max(2.2, 4.0 * s)) > 0.08
-            cuff_seed = cuff_cand & wrist_dil & (xx >= wx_min) & (xx <= wx_max)
+            cuff_seed = cuff_cand & wrist_dil & (xx >= wx_bot_min) & (xx <= wx_max)
             if np.any(cuff_seed):
                 cuff_conn = _connected_from_seed(cuff_cand, cuff_seed, ds=1 if H < 360 else 2)
                 if int(cuff_conn.sum()) >= max(40, int(0.0015 * H * W)):
@@ -3072,20 +3082,41 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     u_asc = np.clip((dx_all * float(ex) + dy_all * float(ey) - float(s_min)) / float(L_span), 0.0, 1.0)
     v_acr = np.clip((dx_all * float(nx) + dy_all * float(ny)) / float(W_half), -1.4, 1.4)
 
-    # Round 41: Smoothly taper the lower-left cloud-plume tail near the thumb (u_asc < 0.28) so ragged/spiky
-    # baseline tail fringes are cleanly excluded from cloud_soft and inpainted into cerulean sky!
-    tail_taper_w = np.clip(0.16 + 2.60 * np.clip(u_asc, 0.0, 0.28), 0.16, 1.0)
-    tail_ragged_fringe = (
+    # Round 41 + 42: Dissolve and feather the lower cloud-plume tail sliver poking below the thumb/wrist gap
+    # (x ~ 0.36..0.46, y ~ 0.65..0.75) into soft receding atmospheric wisps terminating cleanly near the thumb edge
+    # so the cerulean sky below the hand reads cleanly without any sharp white triangular spike!
+    thumb_y_cut = 0.635 * float(H)
+    if np.any(hand_mask):
+        hy_hm2, hx_hm2 = np.where(hand_mask)
+        # Leftmost 25% of hand_mask corresponds to the thumb; terminate plume tail cleanly at/above thumb underside
+        x_th_lim = float(np.percentile(hx_hm2, 26))
+        thumb_ys = hy_hm2[hx_hm2 <= x_th_lim]
+        if len(thumb_ys) >= 12:
+            thumb_y_cut = min(thumb_y_cut, float(np.percentile(thumb_ys, 88)))
+    lower_tail_sliver = (
         cloud_plume
         & (~ur_cloud_zone)
-        & (u_asc < 0.28)
-        & ((np.abs(v_acr) > tail_taper_w) | (u_asc < 0.08))
+        & (xx < 0.56 * float(W))
+        & ((yy >= thumb_y_cut - 0.008 * float(H)) | (u_asc < 0.16))
+    )
+    tail_taper_w = np.clip(0.18 + 2.40 * np.clip(u_asc - 0.12, 0.0, 0.28), 0.18, 1.0)
+    tail_ragged_fringe = (
+        lower_tail_sliver
+        | (
+            cloud_plume
+            & (~ur_cloud_zone)
+            & (u_asc < 0.30)
+            & (np.abs(v_acr) > tail_taper_w)
+        )
     )
     if np.any(tail_ragged_fringe):
         cloud_soft = np.where(tail_ragged_fringe, 0.0, cloud_soft).astype(np.float32)
-    # Soft feather taper on lower tail of cloud_soft so it melts smoothly into gouache wisp lobes
-    tail_soft_env = np.clip((u_asc - 0.08) / 0.22, 0.0, 1.0)
-    tail_soft_env = np.where(ur_cloud_zone, 1.0, tail_soft_env * tail_soft_env * (3.0 - 2.0 * tail_soft_env)).astype(np.float32)
+    # Soft receding atmospheric wisp envelope: melts cleanly into sky near thumb_y_cut & u_asc ~ 0.16..0.34
+    tail_u_env = np.clip((u_asc - 0.16) / 0.18, 0.0, 1.0)
+    tail_u_env = tail_u_env * tail_u_env * (3.0 - 2.0 * tail_u_env)
+    tail_y_env = np.clip((thumb_y_cut + 0.008 * float(H) - yy) / max(0.085 * float(H), 12.0), 0.0, 1.0)
+    tail_y_env = tail_y_env * tail_y_env * (3.0 - 2.0 * tail_y_env)
+    tail_soft_env = np.where(ur_cloud_zone, 1.0, tail_u_env * tail_y_env).astype(np.float32)
     cloud_soft = (cloud_soft * tail_soft_env).astype(np.float32)
 
     # Multi-scale billowing cumulus puffs (carves sculptural cloud domes & cool slate-periwinkle crevices!)
@@ -3269,22 +3300,22 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     billow_alpha_map = np.clip(tail_fill_w, 0.0, 1.0).astype(np.float32)
     rng_bil = np.random.default_rng((int(seed) + 31048 + hold_step * 373) & 0xFFFFFFFF)
 
-    # Sculptural flat-brush gouache cloud puffs (softly feathered gouache wisp taper on lower tail u_b < 0.28,
-    # keeping bridged lower-right tail & organic bottom-left contour!)
+    # Sculptural flat-brush gouache cloud puffs (Round 42: lower tail terminates cleanly near thumb edge
+    # as soft receding atmospheric wisps with zero white triangular spike below thumb/wrist gap!)
     lobe_specs = []
     for bi in range(34):
-        u_b = 0.06 + 0.98 * (float(bi) / 33.0)
+        u_b = 0.18 + 0.86 * (float(bi) / 33.0)
         side_b = -1.0 if (bi % 2 == 0) else 1.0
         fan_expand = 0.64 + 1.48 * (u_b ** 0.88)
-        if u_b < 0.26:
-            # Round 41: Delicate, softly feathered gouache wisp taper on the lower cloud-plume tail near thumb
-            t_tail = float(np.clip((u_b - 0.04) / 0.22, 0.0, 1.0))
-            lat_frac = side_b * (0.04 + 0.14 * t_tail * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
-            rx_l = float(rng_bil.uniform(18.0, 32.0)) * (0.52 + 0.48 * t_tail) * s
-            ry_l = float(rng_bil.uniform(13.0, 22.0)) * (0.52 + 0.48 * t_tail) * s
-            soft_e = 0.46 - 0.14 * t_tail
-            alp_b = float(rng_bil.uniform(0.46, 0.68)) * (0.55 + 0.45 * t_tail)
-        elif u_b < 0.36:
+        if u_b < 0.30:
+            # Round 42: Soft receding atmospheric wisp lobes terminating cleanly near thumb edge
+            t_tail = float(np.clip((u_b - 0.17) / 0.13, 0.0, 1.0))
+            lat_frac = side_b * (0.04 + 0.16 * t_tail * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
+            rx_l = float(rng_bil.uniform(16.0, 28.0)) * (0.55 + 0.45 * t_tail) * s
+            ry_l = float(rng_bil.uniform(11.0, 19.0)) * (0.55 + 0.45 * t_tail) * s
+            soft_e = 0.56 - 0.18 * t_tail
+            alp_b = float(rng_bil.uniform(0.30, 0.54)) * (0.45 + 0.55 * t_tail)
+        elif u_b < 0.38:
             lat_frac = side_b * (0.12 + 0.26 * float(rng_bil.uniform(0.0, 1.0))) * fan_expand
             rx_l = float(rng_bil.uniform(34.0, 50.0)) * s
             ry_l = float(rng_bil.uniform(24.0, 34.0)) * s
@@ -3305,18 +3336,19 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         s_along_b = float(s_min) + u_b * float(L_span)
         bx_p = float(cx_p) + s_along_b * float(ex) + lat_frac * float(W_half) * float(nx)
         by_p = float(cy_p) + s_along_b * float(ey) + lat_frac * float(W_half) * float(ny)
+        if by_p > thumb_y_cut - 0.01 * float(H):
+            continue
         lobe_specs.append((bx_p, by_p, rx_l, ry_l, side_b, u_b, soft_e, alp_b))
 
     # Center-spine core puffs bridging the lower-to-mid tail seam (zero dark-blue eye/hole!)
-    # plus softly feathered wisp taper at the lower tip & sculptural puffs along the upper plume
+    # terminating cleanly near thumb edge as soft receding wisps (zero spike below thumb/wrist gap!)
     for du_t, dl_t, rxt, ryt, soft_t, alp_t in (
-        (0.11,  0.02, 18.0, 13.0, 0.52, 0.38),
-        (0.16,  0.02, 26.0, 18.0, 0.44, 0.62),
-        (0.21,  0.04, 38.0, 26.0, 0.32, 0.84),
-        (0.27,  0.02, 46.0, 32.0, 0.24, 0.92),
-        (0.35, -0.06, 50.0, 34.0, 0.24, 0.90),
-        (0.28, -0.44, 42.0, 28.0, 0.30, 0.80),
-        (0.38, -0.66, 52.0, 34.0, 0.26, 0.82),
+        (0.21,  0.02, 22.0, 15.0, 0.54, 0.42),
+        (0.26,  0.02, 36.0, 24.0, 0.36, 0.78),
+        (0.32,  0.00, 46.0, 32.0, 0.26, 0.90),
+        (0.38, -0.06, 50.0, 34.0, 0.24, 0.90),
+        (0.32, -0.44, 42.0, 28.0, 0.30, 0.80),
+        (0.40, -0.66, 52.0, 34.0, 0.26, 0.82),
         (0.52, -0.76, 54.0, 36.0, 0.26, 0.78),
         (0.96, -0.84, 72.0, 46.0, 0.26, 0.84),
         (0.84, -1.20, 64.0, 40.0, 0.28, 0.74),
@@ -3327,6 +3359,8 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         s_along_t = float(s_min) + du_t * float(L_span)
         bx_t = float(cx_p) + s_along_t * float(ex) + dl_t * float(W_half) * float(nx)
         by_t = float(cy_p) + s_along_t * float(ey) + dl_t * float(W_half) * float(ny)
+        if by_t > thumb_y_cut - 0.01 * float(H):
+            continue
         lobe_specs.append((bx_t, by_t, rxt * s, ryt * s, -1.0 if dl_t <= 0.1 else 1.0, du_t, soft_t, alp_t))
 
     for bx_p, by_p, rx_l, ry_l, side_b, u_b, soft_e, alp_b in lobe_specs:
@@ -3354,7 +3388,7 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         r_org = np.power(np.abs(u_l) ** 2.3 + np.abs(v_l) ** 2.3 + 1e-8, 1.0 / 2.3) + wob_l
         tooth_l = tooth_buf[ly0:ly1, lx0:lx1]
         a_l = np.clip((1.03 - r_org + 0.06 * (tooth_l - 0.5)) / soft_e, 0.0, 1.0).astype(np.float32)
-        a_l = (a_l * a_l * (3.0 - 2.0 * a_l)) * sky_guard_soft[ly0:ly1, lx0:lx1] * (alp_b * strength)
+        a_l = (a_l * a_l * (3.0 - 2.0 * a_l)) * sky_guard_soft[ly0:ly1, lx0:lx1] * tail_soft_env[ly0:ly1, lx0:lx1] * (alp_b * strength)
         if float(a_l.max()) < 0.02:
             continue
         billow_alpha_map[ly0:ly1, lx0:lx1] = np.maximum(billow_alpha_map[ly0:ly1, lx0:lx1], a_l)
@@ -3733,6 +3767,39 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                         alpha=0.98, droop_px=droop_b, rim_strength=rim_st, tooth_buf=tooth_buf,
                         col_tip_accent=tip_acc_c, tip_accent_strength=tip_acc_st,
                     )
+
+        # Round 42: Extend 3 graceful, tall curving golden-ochre & olive-moss framing grass blades slightly higher
+        # along both the left and right flanks to match reference 1797447375823.jpg and heighten upward sky-reach
+        # depth (100% protected from dynamic hand_mask & is_cuff_zone via allow_grass!)
+        tall_flank_specs = [
+            # (u_root, v_root, u_tip, v_tip, hw_f, sag_sgn, sag_f, c_base, c_up, c_rim)
+            (-0.025, 0.88, 0.165, 0.18, 0.0115, +1.0, 0.17, c_g_moss, c_g_lit,   c_g_ochre),
+            (-0.015, 0.96, 0.125, 0.11, 0.0096, +1.0, 0.15, c_g_deep, c_g_mid,   c_g_tip),
+            ( 0.045, 1.03, 0.218, 0.24, 0.0102, +1.0, 0.19, c_g_moss, c_g_mid,   c_g_ochre),
+            ( 1.025, 0.86, 0.835, 0.16, 0.0115, -1.0, 0.17, c_g_moss, c_g_lit,   c_g_ochre),
+            ( 1.015, 0.95, 0.882, 0.10, 0.0094, -1.0, 0.15, c_g_deep, c_g_mid,   c_g_tip),
+            ( 0.955, 1.03, 0.785, 0.23, 0.0102, -1.0, 0.19, c_g_moss, c_g_mid,   c_g_ochre),
+        ]
+        for tfi, (ur_f, vr_f, ut_f, vt_f, hwf_t, ssgn_t, sf_t, cb_t, cu_t, cr_t) in enumerate(tall_flank_specs):
+            x0_t = ur_f * float(W)
+            y0_t = vr_f * float(H)
+            sw_t = 0.08 * math.sin(3.10 * t_breeze_4 + tfi * 0.85) + 0.12 * ag * (-ssgn_t)
+            vx_t = ut_f * float(W) - x0_t
+            vy_t = vt_f * float(H) - y0_t
+            cs_t, sn_t = math.cos(sw_t), math.sin(sw_t)
+            x1_t = x0_t + vx_t * cs_t - vy_t * sn_t
+            y1_t = y0_t + vx_t * sn_t + vy_t * cs_t
+            L_t = math.hypot(x1_t - x0_t, y1_t - y0_t)
+            if L_t < 12.0:
+                continue
+            _ugp._draw_pointed_gouache_blade(
+                blade_canvas_4, x0_t, y0_t, x1_t, y1_t,
+                ssgn_t * sf_t * L_t, hwf_t * float(W),
+                cb_t, col_upper=cu_t, col_rim=cr_t,
+                alpha=0.98, droop_px=ssgn_t * 0.055 * L_t,
+                rim_strength=0.90, tooth_buf=tooth_buf,
+                col_tip_accent=c_g_tip, tip_accent_strength=0.82,
+            )
 
         # Round 31: Graceful slender-to-medium lower-border tapered pointed grass blades rising naturally
         #           between the left and right framing banks (keeps cloud plume & hand/cuff 100% clear!)

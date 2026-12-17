@@ -4988,9 +4988,10 @@ def test_round30_05_04b_tall_arching_grass_seamless_cloud_plume_and_clean_masks(
     ref = np.full((H, W, 3), np.array([0.38, 0.59, 0.86], dtype=np.float32), dtype=np.float32)
     plume = np.abs((xx - 0.34 * W) - 0.32 * (yy - 0.50 * H)) < 0.048 * W
     plume &= (yy > 0.08 * H) & (yy < 0.78 * H)
-    # Introduce a small blue "eye/hole" cutout near x~0.36, y~0.65 inside the lower tail
-    tail_hole = (((xx - 0.36 * W) / (0.016 * W)) ** 2 + ((yy - 0.65 * H) / (0.022 * H)) ** 2) <= 1.0
-    ref[plume & (~tail_hole)] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    # Introduce a small blue "eye/hole" cutout in the mid-plume near x~0.31, y~0.42 (Round 42 intentionally
+    # dissolves the lower tail below the thumb at y >= 0.635*H into clean cerulean sky!)
+    mid_hole = (((xx - 0.31 * W) / (0.016 * W)) ** 2 + ((yy - 0.42 * H) / (0.022 * H)) ** 2) <= 1.0
+    ref[plume & (~mid_hole)] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
     flank = ((xx < 0.24 * W) | (xx > 0.76 * W)) & (yy > 0.38 * H)
     ref[flank] = np.array([0.36, 0.44, 0.14], dtype=np.float32)
     palm = (((xx - 0.58 * W) / (0.075 * W)) ** 2 + ((yy - 0.60 * H) / (0.14 * H)) ** 2) <= 1.0
@@ -5008,10 +5009,10 @@ def test_round30_05_04b_tall_arching_grass_seamless_cloud_plume_and_clean_masks(
     assert np.array_equal(o0, o1), "05-04b must remain bit-exact on-2s locked"
     assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
 
-    # 1) Lower-tail eye/hole near (0.36, 0.65) is bridged into warm cloud mass (no dark cerulean cutout)
-    hole_rgb = o0[tail_hole]
+    # 1) Mid-plume eye/hole near (0.31, 0.42) is bridged into warm cloud mass (no dark cerulean cutout)
+    hole_rgb = o0[mid_hole]
     hole_luma = float((0.2126 * hole_rgb[:, 0] + 0.7152 * hole_rgb[:, 1] + 0.0722 * hole_rgb[:, 2]).mean())
-    assert hole_luma >= 0.74, f"Expected bridged cloud plume over lower tail hole (luma >= 0.74), got {hole_luma:.4f}"
+    assert hole_luma >= 0.74, f"Expected bridged cloud plume over mid-plume hole (luma >= 0.74), got {hole_luma:.4f}"
 
     # 2) Tall upward-arching framing grass reaches upper flanks (y in 0.24..0.52*H) without touching hand/cuff
     upper_flanks = np.concatenate([
@@ -7226,6 +7227,233 @@ def test_round41_05_03b_crown_volume_ribbon_bow_knot_and_crisp_skirt_ridges():
     assert hat_3d["crown_volume_contrast_sculpted"] is True
     assert hat_3d["ribbon_bow_knot_present"] is True
     assert sk_3d["crisp_sunlit_ivory_pleat_ridges"] is True
+
+
+# ===========================================================================
+# Round 42 Tests: 05-03a Meadow Depth/Wildflowers & Hair/Dress Framing,
+# 05-04b Dissolved Lower Cloud Tail Sliver & Tall Flanking Reeds,
+# 05-02 Sculptural Multi-Lobed Cumulus & Rhythmic Sweeping Cerulean Sky Arcs
+# ===========================================================================
+
+
+def test_round42_05_03a_meadow_depth_wildflowers_hair_dress_and_unobstructed_face():
+    """Round 42: Verify 05-03a delivers deep moss-olive shadow pockets + brighter golden-straw crest blades,
+    crisp asymmetric stem-anchored cream-white wildflowers, subtle warm-umber/sepia-navy hair crown separation,
+    sharpened cream-ivory vs cool-lavender dress planes, 100% unobstructed face/cheek, bit-exact on-2s hold,
+    0 forbidden colors, and 3D mirror parity.
+    """
+    import types
+    import brushes as br
+    import palette as pal
+    import scene_05_03a_meadow as s03a
+    import stroke_engine as se
+    import terrain_math as tm
+    from verify_unified_bold import _make_synthetic_05_03a_buffers
+
+    W, H = 480, 270
+    base_rgb, obj_id, depth = _make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c132 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 132, se.draw_curved_stroke, se.draw_stamp)
+        c133 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 133, se.draw_curved_stroke, se.draw_stamp)
+
+    # 1) Bit-exact on-2s hold (zero boiling) & 0 forbidden colors
+    assert float(np.max(np.abs(c132 - c133))) == 0.0, "05-03a on-2s hold pair (132==133) must be bit-exact"
+    assert pal.check_forbidden_colors(c132)["ok"]
+
+    am = s03a.build_amy_reclining_anime_masks(W, H)
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 2) Meadow tonal depth: deep moss-olive shadow pockets AND bright sunlit golden-straw crest blades
+    meadow_lower = (yy >= 0.50 * H) & (~am["char_mask"])
+    deep_moss_px = int((meadow_lower & (luma < 0.36) & (c132[..., 1] > c132[..., 2] + 0.04)).sum())
+    sun_straw_px = int((meadow_lower & (luma > 0.66) & (c132[..., 0] > 0.68) & (c132[..., 1] > c132[..., 2] + 0.14)).sum())
+    assert deep_moss_px >= 900, f"Expected deep moss-olive meadow shadow pockets (>= 900 px), got {deep_moss_px}"
+    assert sun_straw_px >= 900, f"Expected bright sunlit golden-straw crest blades (>= 900 px), got {sun_straw_px}"
+
+    # 3) Crisp tiny cream-white wildflowers scattered across sunlit lower/mid meadow (outside char_mask)
+    wf_mask = meadow_lower & (luma > 0.84) & (c132[..., 0] > 0.85) & (c132[..., 2] > 0.74)
+    assert int(wf_mask.sum()) >= 55, f"Expected crisp cream-white wildflowers in meadow (>= 55 px), got {int(wf_mask.sum())}"
+
+    # 4) Amy's sunlit face/cheek 100% unobstructed by grass blades (no green-dominant grass pixels on cheek)
+    cheek_roi = am["head_skin_mask"] & (xx >= 0.60 * W) & (xx <= 0.68 * W) & (yy >= 0.70 * H) & (yy <= 0.80 * H)
+    green_on_cheek = int((cheek_roi & (c132[..., 1] > c132[..., 0] + 0.01)).sum())
+    assert green_on_cheek == 0, f"Expected 0 grass pixels obstructing Amy's cheek, got {green_on_cheek}"
+
+    # 5) Sharpened cream-ivory vs cool-lavender dress planes & hair crown contour separation
+    dress_hi = am["dress_mask"] & (luma > 0.88)
+    dress_lav = am["dress_mask"] & (luma >= 0.56) & (luma <= 0.84) & ((c132[..., 2] - c132[..., 0]) >= 0.06)
+    assert int(dress_hi.sum()) >= 400 and int(dress_lav.sum()) >= 120, (
+        f"Expected crisp cream-ivory ({int(dress_hi.sum())}) & cool-lavender ({int(dress_lav.sum())}) dress planes"
+    )
+    # Measure unobstructed dark hair pixels (excluding foreground olive-gold grass blades crossing lower hair)
+    is_hair_px = am["hair_mask"] & (c132[..., 2] >= c132[..., 1] - 0.02)
+    hair_ul = is_hair_px & (yy <= 0.68 * H) & (xx <= 0.80 * W)
+    hair_core = is_hair_px & (yy >= 0.72 * H) & (yy <= 0.82 * H) & (xx >= 0.74 * W)
+    assert int(hair_ul.sum()) >= 30 and int(hair_core.sum()) >= 80
+    assert float(np.mean(luma[hair_ul])) > float(np.mean(luma[hair_core])) + 0.02, (
+        f"Expected lifted hair crown upper-left rim vs core: ul={float(np.mean(luma[hair_ul])):.4f}, core={float(np.mean(luma[hair_core])):.4f}"
+    )
+
+    # 6) 3D mirror parity (terrain_math + blockout_characters with 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh(frame_idx=132)
+    assert g3d["deep_moss_shadow_pockets"] is True
+    assert g3d["sunlit_golden_straw_crest_blades"] is True
+    assert g3d["asymmetric_wildflower_count"] >= 10
+    assert g3d["wildflowers_stem_anchored"] is True
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc_r42
+
+        amy_3d = bc_r42.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["hair_crown_umber_sepia_rim"] is True
+        assert amy_3d["sharpened_dress_gouache_planes"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round42_05_04b_dissolved_lower_tail_sliver_tall_flank_reeds_and_hand_cuff_protection():
+    """Round 42: Verify 05-04b dissolves the residual lower white triangular cloud-plume tail sliver below
+    the thumb/wrist gap (x ~ 0.36..0.46, y ~ 0.65..0.75) into clean cerulean sky, extends tall curving flanking
+    reeds along both flanks, keeps dynamic hand_mask & is_cuff_zone 100% protected, preserves on-2s lock & 3D mirror.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.44, 0.64, 0.88], dtype=np.float32)
+    # Diagonal cloud plume poking down into the thumb/wrist gap (x ~ 0.36..0.46, y ~ 0.65..0.75)
+    t_pl = np.clip((0.76 * H - yy) / (0.72 * H), 0.0, 1.0)
+    cx_pl = (0.44 - 0.14 * t_pl) * W
+    hw_pl = (0.022 + 0.048 * t_pl) * W
+    plume_m = (np.abs(xx - cx_pl) <= hw_pl) & (yy >= 0.03 * H) & (yy <= 0.75 * H)
+    ref[plume_m] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    # Left & right flanking grass
+    flank_g = ((xx < 0.22 * W) & (yy > 0.36 * H)) | ((xx > 0.78 * W) & (yy > 0.36 * H)) | (yy > 0.88 * H)
+    ref[flank_g] = np.array([0.36, 0.48, 0.18], dtype=np.float32)
+    # Backlit raised hand with thumb near (0.45*W, 0.60*H) + white shirt cuff below wrist
+    palm = (((xx - 0.58 * W) / (0.085 * W)) ** 2 + ((yy - 0.62 * H) / (0.11 * H)) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_u, fy_top in ((0.49, 0.30), (0.55, 0.25), (0.61, 0.27), (0.67, 0.35)):
+        fingers |= (np.abs(xx - fx_u * W) <= 0.016 * W) & (yy >= fy_top * H) & (yy <= 0.56 * H)
+    thumb = (np.abs((xx - 0.47 * W) + 0.55 * (yy - 0.61 * H)) <= 0.019 * W) & (yy >= 0.54 * H) & (yy <= 0.65 * H)
+    hand = palm | fingers | thumb
+    ref[hand] = np.array([0.76, 0.64, 0.56], dtype=np.float32)
+    cuff = (np.abs(xx - (0.61 * W + 0.16 * (yy - 0.72 * H))) <= 0.048 * W) & (yy >= 0.72 * H) & (~hand)
+    ref[cuff] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.full((H, W), 0.3, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+    o292, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref.copy(), h_buf, ref, tooth, brushes, strength=0.95, frame_idx=292)
+    o293, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref.copy(), h_buf, ref, tooth, brushes, strength=0.95, frame_idx=293)
+
+    assert np.array_equal(o292, o293), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o292))["ok"]
+
+    # 1) Absence of residual white triangular cloud-plume tail sliver below the thumb/wrist gap
+    luma = (0.2126 * o292[..., 0] + 0.7152 * o292[..., 1] + 0.0722 * o292[..., 2]).astype(np.float32)
+    sliver_roi = (xx >= 0.36 * W) & (xx <= 0.46 * W) & (yy >= 0.66 * H) & (yy <= 0.75 * H) & (~hand) & (~cuff)
+    white_spike_px = int((sliver_roi & (luma > 0.80) & (o292[..., 0] > 0.78)).sum())
+    assert white_spike_px == 0, f"Expected 0 sharp white cloud-sliver pixels below thumb/wrist gap, got {white_spike_px}"
+    assert float(np.mean(o292[sliver_roi, 2] - o292[sliver_roi, 0])) > 0.14, (
+        "Expected clean cerulean sky reading below thumb/wrist gap"
+    )
+
+    # 2) Tall curving flanking reeds present on upper left & right flanks (y < 0.34*H)
+    upper_left_reeds = (xx < 0.22 * W) & (yy >= 0.10 * H) & (yy <= 0.34 * H) & (o292[..., 1] > o292[..., 2] + 0.04)
+    upper_right_reeds = (xx > 0.78 * W) & (yy >= 0.10 * H) & (yy <= 0.34 * H) & (o292[..., 1] > o292[..., 2] + 0.04)
+    assert int(upper_left_reeds.sum()) >= 40 and int(upper_right_reeds.sum()) >= 40, (
+        f"Expected tall flanking reeds on left ({int(upper_left_reeds.sum())}) & right ({int(upper_right_reeds.sum())}) flanks"
+    )
+
+    # 3) Dynamic hand_mask and upper is_cuff_zone 100% protected (zero sky or grass bleed)
+    assert int((o292[hand][:, 2] > o292[hand][:, 0] + 0.02).sum()) == 0, "Zero sky bleed inside hand_mask"
+    assert int((o292[hand][:, 1] > o292[hand][:, 0] + 0.02).sum()) == 0, "Zero grass bleed inside hand_mask"
+    upper_cuff = cuff & (yy <= 0.80 * H)
+    assert int((o292[upper_cuff][:, 1] > o292[upper_cuff][:, 2] + 0.04).sum()) == 0, "Zero grass bleed on upper cuff"
+
+    # 4) 3D mirror parity
+    pl_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    gr_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=292)
+    assert pl_3d["lower_tail_sliver_dissolved"] is True
+    assert pl_3d["tail_terminates_above_thumb_gap"] is True
+    assert gr_3d["tall_flanking_reeds_extended"] is True
+    assert gr_3d["hero_corridor_clear"] is True
+
+
+def test_round42_05_02_sculptural_multi_lobed_cumulus_and_rhythmic_sky_arcs():
+    """Round 42: Verify 05-02 enriches rolling sky with broader rhythmic concentric cerulean-to-cornflower
+    dry-brush arcs (zero neon/cyan spikes) and multi-lobed sculptural gouache cumulus (warm cream-ivory
+    sunlit ridges + layered cool periwinkle-slate undersides, screen-space sunlit-top polarity preserved,
+    bit-exact on-2s lock, and 3D mirror parity).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+    with se.paint_physics_context(params=params, paper_state=0):
+        c88 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, 88, se.draw_curved_stroke)
+        c89 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, 89, se.draw_curved_stroke)
+        c116 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, 116, se.draw_curved_stroke)
+
+    # 1) Bit-exact on-2s lock & 0 forbidden colors (zero cyan/neon spikes!)
+    assert np.array_equal(c88, c89), "05-02 on-2s hold pair (88==89) must be bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c88))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c116))["ok"]
+
+    # 2) Sculptural multi-lobed cumulus: warm cream-ivory sunlit ridges + layered cool periwinkle-slate undersides
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sky_window = (((xx - 0.50 * W) / (0.34 * W)) ** 2 + ((yy - 0.48 * H) / (0.38 * H)) ** 2) <= 1.0
+    luma116 = (0.2126 * c116[..., 0] + 0.7152 * c116[..., 1] + 0.0722 * c116[..., 2]).astype(np.float32)
+    cream_ridges = sky_window & (luma116 > 0.88) & (c116[..., 0] > 0.90)
+    peri_unders = sky_window & (luma116 >= 0.46) & (luma116 <= 0.72) & ((c116[..., 2] - c116[..., 0]) >= 0.16)
+    assert int(cream_ridges.sum()) >= 1200, f"Expected broad warm cream-ivory cumulus ridges (>= 1200 px), got {int(cream_ridges.sum())}"
+    assert int(peri_unders.sum()) >= 800, f"Expected layered cool periwinkle-slate undersides (>= 800 px), got {int(peri_unders.sum())}"
+
+    # 3) Rhythmic sweeping cerulean-to-cornflower dry-brush sky variation without harsh banding
+    open_sky_88 = sky_window & (c88[..., 2] > c88[..., 0] + 0.18) & (c88[..., 0] < 0.58)
+    assert int(open_sky_88.sum()) >= 2000
+    sky_std = float(np.std(c88[open_sky_88, 1]))
+    assert 0.025 <= sky_std <= 0.14, f"Expected rhythmic smooth sky arc tonal modulation (0.025..0.14), got {sky_std:.4f}"
+
+    # 4) 3D mirror parity
+    g02_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02", frame_idx=88)
+    assert g02_3d["rhythmic_sweeping_cerulean_arcs"] is True
+    assert g02_3d["multi_lobed_sculptural_cumulus"] is True
+    assert g02_3d["cumulus_lobe_count_per_cloud"] >= 15
+    assert g02_3d["sky_circular_arc_count"] >= 60
+
 
 
 

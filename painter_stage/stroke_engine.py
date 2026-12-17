@@ -2883,8 +2883,8 @@ def _paint_backlit_cloud_plume_procedural(
     c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
     c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
-    # Natural diagonal-vertical ascending plume spine from lower-mid (0.50*W, 0.74*H) up to upper-left (0.33*W, 0.05*H)
-    x_bot, y_bot = 0.50 * float(W), 0.74 * float(H)
+    # Natural diagonal-vertical ascending plume spine terminating cleanly near thumb edge (0.46*W, 0.62*H) up to (0.33*W, 0.05*H)
+    x_bot, y_bot = 0.46 * float(W), 0.62 * float(H)
     x_top, y_top = 0.33 * float(W), 0.05 * float(H)
     dx_sp, dy_sp = x_top - x_bot, y_top - y_bot
     L_sp = max(math.hypot(dx_sp, dy_sp), 1.0)
@@ -2897,8 +2897,8 @@ def _paint_backlit_cloud_plume_procedural(
     n_lobes = 11
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Round 22 + 41: Cohesive rounded-blocky cumulus width envelope with softly feathered lower wisp taper!
-        tail_taper = float(np.clip((u + 0.04) / 0.26, 0.36, 1.0))
+        # Round 22 + 41 + 42: Cohesive rounded-blocky cumulus width envelope with soft receding lower atmospheric wisp taper!
+        tail_taper = float(np.clip(u / 0.28, 0.24, 1.0))
         env_w = (0.72 + 0.52 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.058 * float(W)) * tail_taper
         wob = float(rng.uniform(-0.10, 0.10)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
@@ -2908,7 +2908,7 @@ def _paint_backlit_cloud_plume_procedural(
         bi = li % len(flat_b)
         b_tex = flat_b[bi]
         v_tex = flat_v[bi] if flat_v is not None else None
-        tail_alp = float(np.clip(0.52 + 0.48 * tail_taper, 0.52, 1.0))
+        tail_alp = float(np.clip(0.32 + 0.68 * tail_taper, 0.32, 1.0))
 
         # 1) Cool periwinkle-slate underside shadow plane (#95A8CE) shifted toward anti-sun right/lower belly
         sh_x = cx + nx_sp * (0.36 * env_w)

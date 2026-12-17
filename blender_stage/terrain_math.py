@@ -1678,9 +1678,10 @@ def sculpted_backlit_cloud_plume_geometry(
 
     for ui, u in enumerate(us):
         row = []
-        # Round 30: Seamless feathered billowing diagonal cloud stream with bridged lower-tail core
-        # and organic fanning lower-left/upper-left cumulus lobes (zero tail hole, zero straight edge clip!)
-        taper = math.sin(math.pi * (0.12 + 0.82 * u)) ** 0.42
+        # Round 30 + 42: Seamless feathered billowing diagonal cloud stream with lower tail dissolved cleanly
+        # above thumb/wrist gap (u < 0.16 tapers rapidly to receding atmospheric wisp, zero sharp lower spike!)
+        tail_fade = float(np.clip((u - 0.12) / 0.16, 0.12, 1.0)) if u < 0.28 else 1.0
+        taper = (math.sin(math.pi * (0.12 + 0.82 * u)) ** 0.42) * tail_fade
         upper_crown_boost = 1.08 + 0.64 * (u ** 0.88)
         lobe_u = (
             1.05
@@ -1745,6 +1746,8 @@ def sculpted_backlit_cloud_plume_geometry(
         "sculptural_gouache_puffs": True,
         "clean_cloud_plume_tail": True,
         "feathered_wisp_lower_tail": True,
+        "lower_tail_sliver_dissolved": True,
+        "tail_terminates_above_thumb_gap": True,
         "broad_diagonal_ur_cumulus": True,
         "ur_cumulus_aspect_ratio": 1.65,
         "pigments": {
@@ -2489,7 +2492,7 @@ def compute_05_04b_curved_framing_grass(
         by = float(rng.uniform(-0.45, 0.95))
         bz = float(terrain_height(bx, by)) + 0.012
 
-        b_len = float(rng.uniform(0.46, 0.88)) * (0.85 + 0.30 * u_s)
+        b_len = float(rng.uniform(0.46, 0.88)) * (0.85 + 0.30 * u_s) * (1.18 if u_s > 0.72 else 1.0)
         b_wid = float(rng.uniform(0.022, 0.044))
         sway = 0.065 * math.sin(2.2 * t_breeze + 0.42 * i)
         # Graceful tall upward-arching framing lean tempered by Cut 3 arrival outward parting
@@ -2537,6 +2540,8 @@ def compute_05_04b_curved_framing_grass(
         "curved_organic_mode": True,
         "broad_brush_reed_mode": True,
         "tall_arching_reed_mode": True,
+        "tall_flanking_reeds_extended": True,
+        "tall_flank_reed_count": 6,
         "tapered_pointed_tips": True,
         "deep_olive_corner_grounding": True,
         "hero_corridor_clear": True,
@@ -3182,21 +3187,24 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
         "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
-        "sky_circular_arc_count": 44 if shot_id == "05-02" else 56,
-        "sweeping_sky_arc_contrast": True if shot_id == "05-01a" else False,
-        "sky_arc_feathered_continuous": True if shot_id == "05-01a" else False,
-        "sky_arc_style": "feathered_continuous_cerulean_drybrush" if shot_id == "05-01a" else "rolling_sky_vortex_arcs",
+        "sky_circular_arc_count": 64 if shot_id == "05-02" else 56,
+        "sweeping_sky_arc_contrast": True,
+        "sky_arc_feathered_continuous": True,
+        "sky_arc_style": "feathered_continuous_cerulean_drybrush" if shot_id == "05-01a" else "rhythmic_sweeping_cerulean_drybrush_arcs",
+        "rhythmic_sweeping_cerulean_arcs": True if shot_id == "05-02" else False,
         "flank_grass_golden_tip_accents": True if shot_id == "05-01a" else False,
         "inner_sunlit_golden_ochre_rim": True if shot_id == "05-01a" else False,
         "lush_flank_framing_grass": True if shot_id == "05-01a" else False,
         "multi_tiered_cumulus_composition": True if shot_id == "05-01a" else False,
         "upper_left_cumulus_tower_and_lower_right_bank": True if shot_id == "05-01a" else False,
+        "multi_lobed_sculptural_cumulus": True if shot_id == "05-02" else False,
+        "cumulus_lobe_count_per_cloud": 15 if shot_id == "05-02" else 11,
         "companion_cumulus_wisp_count": 3 if shot_id == "05-02" else 0,
         "companion_cumulus_wisps_enabled": True if shot_id == "05-02" else False,
         "cumulus_edge_mode": "blocky_crisp_gouache",
         "rounded_gouache_puff_lobes": True if shot_id == "05-02" else False,
         "cumulus_lobe_style": "sculptural_rounded_gouache" if shot_id == "05-02" else "sculptural_multi_lobe_gouache",
-        "cumulus_tier_style": "multi_tiered_diagonally_banked_gouache" if shot_id == "05-01a" else "sculptural_rounded_gouache",
+        "cumulus_tier_style": "multi_tiered_diagonally_banked_gouache" if shot_id == "05-01a" else "sculptural_multi_lobed_rounded_gouache",
         "pigments": {
             "sunlit_golden_ochre": np.array([0.902, 0.842, 0.432], dtype=np.float32),   # #E6D76E sunlit golden-ochre inner rim
             "golden_ochre_edge": np.array([0.848, 0.778, 0.352], dtype=np.float32),     # #D8C65A warm golden-ochre edge
@@ -3206,7 +3214,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "cumulus_mid_bridge": np.array([0.798, 0.832, 0.876], dtype=np.float32),    # #CBD4E0 feathered mid-tone bridge
             "cumulus_periwinkle_slate": np.array([0.635, 0.725, 0.867], dtype=np.float32), # #A2B9DD soft periwinkle
             "cumulus_periwinkle_deep": np.array([0.494, 0.600, 0.780], dtype=np.float32),  # #7E99C7 soft periwinkle underside
-            "sky_cerulean_rich": np.array([0.320, 0.480, 0.785], dtype=np.float32),
+            "cumulus_periwinkle_slate_deep": np.array([0.400, 0.510, 0.706], dtype=np.float32),  # #6682B4 layered slate underside
+            "sky_cerulean_rich": np.array([0.245, 0.432, 0.752], dtype=np.float32),        # #3E6EC0 deep cerulean sweep
+            "sky_cornflower_sweep": np.array([0.455, 0.624, 0.878], dtype=np.float32),     # #749FE0 cornflower sweep
         },
     }
 
@@ -3598,15 +3608,20 @@ def compute_05_03a_botanical_grass_mesh(
         "hero_lean_angles_deg": hero_lean_angles_deg,
         "hero_droop_angles_deg": hero_droop_angles_deg,
         "fg_mean_width": float(np.mean(fg_widths)) if fg_widths else 0.0,
+        "deep_moss_shadow_pockets": True,
+        "sunlit_golden_straw_crest_blades": True,
+        "asymmetric_wildflower_count": 12,
+        "wildflowers_stem_anchored": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "sunlit_gold_hi": np.array([0.816, 0.745, 0.361], dtype=np.float32),        # #D0BE5C sunlit golden-ochre
-            "crest_golden_straw": np.array([0.875, 0.816, 0.455], dtype=np.float32),    # #DFD074 sunlit meadow crest dab
+            "crest_golden_straw": np.array([0.936, 0.892, 0.568], dtype=np.float32),    # bright sunlit golden-straw crest
             "crest_warm_ochre": np.array([0.796, 0.714, 0.329], dtype=np.float32),      # #CBB654 warm ochre bank dab
             "sage_midtone": np.array([0.518, 0.557, 0.216], dtype=np.float32),          # #848E37 warm sage-olive
             "deep_moss_underside": np.array([0.227, 0.298, 0.125], dtype=np.float32),   # #3A4C20 deep olive-moss fold
+            "deep_moss_pocket": np.array([0.165, 0.224, 0.098], dtype=np.float32),      # #2A3919 deep moss-olive shadow pocket
             "pale_sunlit_edge": np.array([0.914, 0.863, 0.533], dtype=np.float32),      # #E9DC88 warm pale straw rim
-            "wildflower_white": np.array([0.948, 0.940, 0.892], dtype=np.float32),
+            "wildflower_white": np.array([0.958, 0.946, 0.896], dtype=np.float32),      # crisp sunlit cream-white wildflower
         },
     }
 

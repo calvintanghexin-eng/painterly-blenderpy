@@ -1316,14 +1316,25 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "recline_slope_deg": 14.0,
         "head_upturned_tilt_deg": 24.0,
         "hair_lock_count": hair_lock_count,
+        "hair_crown_umber_sepia_rim": True,
+        "sharpened_dress_gouache_planes": True,
         "pigments": {
-            "dress_cream_lit": np.array([0.956, 0.942, 0.892], dtype=np.float32),      # #FAF6EC (clamped <0.96)
-            "dress_periwinkle_shd": np.array([0.722, 0.769, 0.863], dtype=np.float32), # #B8C4DC
-            "dress_periwinkle_mid": np.array([0.808, 0.847, 0.918], dtype=np.float32), # #CED8EA
+            "dress_cream_lit": np.array([0.960, 0.948, 0.904], dtype=np.float32),      # #FAF6EC sunlit cream-ivory (clamped <0.962)
+            "dress_periwinkle_shd": np.array([0.678, 0.734, 0.848], dtype=np.float32), # #ADBCD8 crisp cool-lavender fold
+            "dress_periwinkle_mid": np.array([0.796, 0.838, 0.916], dtype=np.float32), # #CBD6EA soft periwinkle-lavender plane
+            "dress_cool_lavender_dp": np.array([0.528, 0.598, 0.748], dtype=np.float32), # #8798BF deeper drape valley
             "skin_cheek_sun": np.array([0.952, 0.835, 0.737], dtype=np.float32),       # #F5D5BC
             "skin_neck_rose": np.array([0.875, 0.698, 0.588], dtype=np.float32),       # #DFB296
             "hair_indigo_deep": np.array([0.102, 0.133, 0.212], dtype=np.float32),     # #1A2236
             "hair_indigo_mid": np.array([0.157, 0.196, 0.298], dtype=np.float32),      # #28324C
+            "hair_rim_sepia_navy": np.array([0.302, 0.312, 0.404], dtype=np.float32),  # #4D5067 sunlit sepia-navy crown lift
+            "hair_rim_warm_umber": np.array([0.525, 0.412, 0.312], dtype=np.float32),  # #866950 subtle warm-umber crown rim
+        },
+        "pigments_rgba": {
+            "dress_cream_lit": _srgb_to_lin((0.960, 0.948, 0.904)),
+            "dress_periwinkle_shd": _srgb_to_lin((0.678, 0.734, 0.848)),
+            "hair_rim_sepia_navy": _srgb_to_lin((0.302, 0.312, 0.404)),
+            "hair_rim_warm_umber": _srgb_to_lin((0.525, 0.412, 0.312)),
         },
     }
 

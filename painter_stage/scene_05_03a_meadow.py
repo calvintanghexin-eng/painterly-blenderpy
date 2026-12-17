@@ -1030,16 +1030,24 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes
+    # Round 42: Richer deep moss-olive shadow pockets cradling Amy's cream-white dress and dark hair
     g_ridge_bg = (_C_SUN_LO * 0.56 + _C_OCHRE_MID * 0.44).astype(np.float32)
-    g_mid_bg   = (_C_SAGE_HI * 0.58 + _C_OCHRE_MID * 0.24 + _C_SAGE_LO * 0.18).astype(np.float32)
-    g_nest_bg  = (_C_MOSS_MID * 0.62 + _C_MOSS_DEEP * 0.38).astype(np.float32)
+    g_mid_bg   = (_C_SAGE_HI * 0.54 + _C_OCHRE_MID * 0.24 + _C_SAGE_LO * 0.22).astype(np.float32)
+    g_nest_bg  = (_C_MOSS_MID * 0.46 + _C_MOSS_DEEP * 0.54).astype(np.float32)
     d_2d = np.clip((yy - ry_2d) / np.maximum(float(H) - ry_2d, 1.0), 0.0, 1.0)
     ay_2d = amy_top[None, :]
     in_x2 = np.clip((1140.0 * s - xx) / (140.0 * s), 0.0, 1.0)
-    nest_2d = np.clip((yy - (ay_2d - 95.0 * s)) / (120.0 * s), 0.0, 1.0) * in_x2
-    w_dark = np.clip(d_2d * 0.68 + nest_2d * 0.44, 0.0, 1.0)[..., None]
+    nest_2d = np.clip((yy - (ay_2d - 95.0 * s)) / (115.0 * s), 0.0, 1.0) * in_x2
+    # Deep moss-olive shadow pockets cradling Amy's lower dress hem, waist hollow, and hair base
+    u_2d = xx / max(float(W), 1.0)
+    v_2d = yy / max(float(H), 1.0)
+    pocket_dress = np.exp(-(((u_2d - 0.34) / 0.22) ** 2 + ((v_2d - 0.88) / 0.12) ** 2))
+    pocket_hair = np.exp(-(((u_2d - 0.80) / 0.14) ** 2 + ((v_2d - 0.78) / 0.15) ** 2))
+    pocket_left = np.exp(-(((u_2d - 0.12) / 0.14) ** 2 + ((v_2d - 0.84) / 0.15) ** 2))
+    pocket_2d = np.clip(0.85 * pocket_dress + 0.78 * pocket_hair + 0.65 * pocket_left, 0.0, 1.0)
+    w_dark = np.clip(d_2d * 0.68 + nest_2d * 0.46 + pocket_2d * 0.34, 0.0, 1.0)[..., None]
     w_top = np.clip(1.0 - d_2d / 0.38, 0.0, 1.0)[..., None]
-    meadow_base = (g_mid_bg * (1.0 - w_dark) + g_nest_bg * w_dark) * (1.0 - 0.52 * w_top) + g_ridge_bg * (0.52 * w_top)
+    meadow_base = (g_mid_bg * (1.0 - w_dark) + g_nest_bg * w_dark) * (1.0 - 0.54 * w_top) + g_ridge_bg * (0.54 * w_top)
     ridge_mask = np.clip((yy - (ry_2d + 3.0 * s)) / (5.0 * s), 0.0, 1.0)[..., None]
     canvas[:] = canvas * (1.0 - ridge_mask) + meadow_base * ridge_mask
 
@@ -1270,12 +1278,12 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24: Feature-film gouache palette matching 1797447521893.jpg!
-    dress_cream_hi = np.array([0.958, 0.946, 0.902], dtype=np.float32)  # #FAF6EC sunlit cream-white (clamped <0.96)
-    dress_cream    = np.array([0.942, 0.928, 0.878], dtype=np.float32)  # warm sunlit linen body
-    dress_peri_hi  = np.array([0.808, 0.847, 0.918], dtype=np.float32)  # #CED8EA soft periwinkle-lavender plane
-    dress_peri_shd = np.array([0.722, 0.769, 0.863], dtype=np.float32)  # #B8C4DC cool periwinkle-lavender shadow plane
-    dress_peri_dp  = np.array([0.568, 0.632, 0.768], dtype=np.float32)  # deeper linen drape valley
+    # Round 24 + 42: Feature-film gouache palette matching 1797447521893.jpg!
+    dress_cream_hi = np.array([0.960, 0.948, 0.904], dtype=np.float32)  # #FAF6EC sunlit cream-ivory (clamped <0.962)
+    dress_cream    = np.array([0.946, 0.930, 0.878], dtype=np.float32)  # warm sunlit linen body
+    dress_peri_hi  = np.array([0.796, 0.838, 0.916], dtype=np.float32)  # #CBD6EA soft periwinkle-lavender plane
+    dress_peri_shd = np.array([0.678, 0.734, 0.848], dtype=np.float32)  # #ADBCD8 crisp cool-lavender shadow fold
+    dress_peri_dp  = np.array([0.528, 0.598, 0.748], dtype=np.float32)  # #8798BF deeper linen drape valley
 
     skin_sun       = np.array([0.954, 0.842, 0.742], dtype=np.float32)  # sunlit brow/cheek highlight
     skin_cheek     = np.array([0.949, 0.808, 0.698], dtype=np.float32)  # #F2CEB2 warm sunlit peach cheek
@@ -1286,28 +1294,32 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     hair_deep      = np.array([0.102, 0.133, 0.212], dtype=np.float32)  # #1A2236 rich dark-indigo hair core
     hair_mid       = np.array([0.157, 0.204, 0.306], dtype=np.float32)  # #28344E dark-indigo mid lock
     hair_sheen     = np.array([0.275, 0.332, 0.468], dtype=np.float32)  # sky-lit indigo crown sheen
+    hair_sepia_nav = np.array([0.302, 0.312, 0.404], dtype=np.float32)  # #4D5067 sunlit sepia-navy crown lift
+    hair_rim_umber = np.array([0.525, 0.412, 0.312], dtype=np.float32)  # #866950 subtle sunlit warm-umber crown rim
     hair_rim_gold  = np.array([0.885, 0.822, 0.648], dtype=np.float32)  # warm sunlit hair rim-strand
 
     char_buf = np.zeros((bh, bw, 3), dtype=np.float32)
 
-    # 2) Naturally Draped Cream-White Linen Dress with broad cool periwinkle-lavender cloth shadow planes
+    # 2) Naturally Draped Cream-White Linen Dress with sharpened broad cream-ivory vs. cool-lavender shadow fold planes
     if np.any(is_shirt):
         # Soft organic fold field aligned to hip drape, waist tuck, chest rise, and relaxed sleeve
         u_dr = np.clip((u_glob - 0.095) / 0.48, 0.0, 1.0)
         v_dr = np.clip((v_glob - 0.69) / 0.30, 0.0, 1.0)
         drape_wave = (
-            0.14 * np.sin(u_dr * 11.5 + v_dr * 4.2 - 0.5)
+            0.15 * np.sin(u_dr * 11.5 + v_dr * 4.2 - 0.5)
             + 0.08 * np.cos(u_dr * 21.0 - v_dr * 5.8 + 0.9)
         )
-        # Waist shadow hollow around u ~ 0.39, under-sleeve valley around u ~ 0.45, v ~ 0.87
-        waist_shd = 0.24 * np.exp(-(((u_glob - 0.39) / 0.048) ** 2 + ((v_glob - 0.83) / 0.08) ** 2))
-        under_arm_shd = 0.28 * np.exp(-(((u_glob - 0.46) / 0.085) ** 2 + ((v_glob - 0.895) / 0.042) ** 2))
-        arm_lit = 0.26 * np.exp(-(((u_glob - 0.475) / 0.072) ** 2 + ((v_glob - 0.818) / 0.036) ** 2))
-        sv = (1.0 - v_dr) * 0.72 + 0.16 * (1.0 - u_dr * 0.3) + drape_wave + arm_lit - waist_shd - under_arm_shd
+        # Round 42: Sharper broad waist hollow, chest-to-sleeve shadow fold, and sunlit chest/sleeve planes
+        waist_shd = 0.30 * np.exp(-(((u_glob - 0.39) / 0.046) ** 2 + ((v_glob - 0.83) / 0.075) ** 2))
+        under_arm_shd = 0.35 * np.exp(-(((u_glob - 0.465) / 0.084) ** 2 + ((v_glob - 0.892) / 0.042) ** 2))
+        chest_lit = 0.24 * np.exp(-(((u_glob - 0.492) / 0.068) ** 2 + ((v_glob - 0.728) / 0.042) ** 2))
+        arm_lit = 0.32 * np.exp(-(((u_glob - 0.476) / 0.070) ** 2 + ((v_glob - 0.812) / 0.034) ** 2))
+        sv = (1.0 - v_dr) * 0.72 + 0.16 * (1.0 - u_dr * 0.3) + drape_wave + chest_lit + arm_lit - waist_shd - under_arm_shd
 
-        t_lo = np.clip((sv - 0.32) / 0.22, 0.0, 1.0)[..., None]
-        t_mid = np.clip((sv - 0.50) / 0.20, 0.0, 1.0)[..., None]
-        t_hi = np.clip((sv - 0.68) / 0.16, 0.0, 1.0)[..., None]
+        # Crisp gouache step transitions between broad sunlit cream-ivory & cool-lavender fold planes
+        t_lo = np.clip((sv - 0.35) / 0.16, 0.0, 1.0)[..., None]
+        t_mid = np.clip((sv - 0.52) / 0.15, 0.0, 1.0)[..., None]
+        t_hi = np.clip((sv - 0.67) / 0.12, 0.0, 1.0)[..., None]
         shirt_buf = (
             dress_peri_shd * (1.0 - t_lo)
             + dress_peri_hi * (t_lo * (1.0 - t_mid))
@@ -1315,21 +1327,21 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             + dress_cream_hi * t_hi
         ).astype(np.float32)
 
-        # Broad flat-brush gouache linen planes (aligned to 14-deg reclining chest/shoulder & fuller draped sleeve!)
+        # Broad flat-brush gouache linen planes (sharpened chest/sleeve cream-ivory crests vs cool-lavender shadow folds)
         cloth_strokes = [
-            # Sunlit cream-white upper skirt, hip crest, reclining chest rise & shoulder planes
-            (0.11, 0.81, 0.33, 0.75,   5.0, 19.0, dress_cream_hi, 0.90, "flat"),
-            (0.28, 0.78, 0.43, 0.78,   4.0, 16.0, dress_cream,    0.86, "flat"),
-            (0.42, 0.74, 0.56, 0.70,  -5.0, 18.5, dress_cream_hi, 0.92, "flat"),
-            # Fuller relaxed sunlit foreground arm / draped sleeve resting softly into the grass
-            (0.40, 0.82, 0.55, 0.78,  -4.0, 15.0, dress_cream_hi, 0.90, "flat"),
-            # Broad cool periwinkle-lavender shadow planes (waist hollow, under-sleeve & lower skirt drape)
-            (0.14, 0.90, 0.36, 0.87,   6.0, 17.5, dress_peri_shd, 0.82, "flat"),
-            (0.32, 0.88, 0.46, 0.82,   5.0, 14.5, dress_peri_hi,  0.78, "flat"),
-            (0.38, 0.90, 0.55, 0.85,   5.0, 14.0, dress_peri_shd, 0.84, "flat"),
-            (0.44, 0.90, 0.56, 0.84,   4.0, 11.0, dress_peri_dp,  0.66, "broad"),
+            # Sunlit cream-ivory upper skirt, hip crest, reclining chest rise & shoulder planes
+            (0.11, 0.81, 0.33, 0.75,   5.0, 19.0, dress_cream_hi, 0.92, "flat"),
+            (0.28, 0.78, 0.43, 0.78,   4.0, 16.0, dress_cream,    0.88, "flat"),
+            (0.42, 0.74, 0.56, 0.70,  -5.0, 19.0, dress_cream_hi, 0.95, "flat"),
+            # Crisp sunlit foreground arm / draped sleeve crest resting softly into the grass
+            (0.40, 0.815, 0.55, 0.775, -4.0, 14.5, dress_cream_hi, 0.94, "flat"),
+            # Broad cool-lavender shadow fold planes (waist hollow, under-chest, under-sleeve & lower skirt drape)
+            (0.14, 0.90, 0.36, 0.87,   6.0, 17.5, dress_peri_shd, 0.86, "flat"),
+            (0.32, 0.88, 0.45, 0.82,   5.0, 14.5, dress_peri_shd, 0.84, "flat"),
+            (0.38, 0.895, 0.55, 0.848, 5.0, 14.0, dress_peri_shd, 0.88, "flat"),
+            (0.43, 0.902, 0.56, 0.846, 4.0, 11.5, dress_peri_dp,  0.76, "broad"),
             # Soft scoop neckline linen rim cradling the tucked collar/neck transition
-            (0.545, 0.705, 0.568, 0.788, -5.0, 7.5, dress_cream_hi, 0.90, "flat"),
+            (0.545, 0.705, 0.568, 0.788, -5.0, 7.5, dress_cream_hi, 0.92, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -1454,18 +1466,32 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
                 val_mod_tex=(v_arr_h[bi] if v_arr_h is not None else None), val_strength=0.058,
             )
 
-        # Warm sunlit rim-strands along upper crown of dark-indigo hair
-        for ri, (ru0, rv0, ru1, rv1, rhw, ralp) in enumerate([
-            (0.04, 0.06, 0.58, 0.16, 4.0, 0.78),
-            (0.12, 0.04, 0.72, 0.24, 3.2, 0.68),
-            (0.06, 0.16, 0.48, 0.36, 2.8, 0.60),
+        # Round 42: Gently lift Amy's dark hair crown silhouette with subtle sunlit warm-umber / sepia-navy
+        # rim highlights along the upper-left edge so her hair separates cleanly from deep meadow shadow pockets!
+        crown_rim_m = is_hair & (dist_in <= 7.2 * s) & (hv < 0.42) & (hu < 0.68)
+        if np.any(crown_rim_m):
+            rk_h = np.clip((7.2 * s - dist_in[crown_rim_m]) / (7.2 * s), 0.0, 1.0) ** 1.15
+            ul_w = np.clip(1.0 - hv[crown_rim_m] / 0.42, 0.0, 1.0) * np.clip(1.0 - hu[crown_rim_m] / 0.72, 0.18, 1.0)
+            rim_blend = np.clip(rk_h * (0.48 + 0.42 * ul_w), 0.0, 0.78)[:, None]
+            rim_tint = (
+                hair_sepia_nav[None, :] * (1.0 - 0.58 * ul_w[:, None])
+                + hair_rim_umber[None, :] * (0.58 * ul_w[:, None])
+            )
+            hair_buf[crown_rim_m] = hair_buf[crown_rim_m] * (1.0 - rim_blend) + rim_tint * rim_blend
+
+        # Warm sunlit warm-umber / sepia-navy / golden rim-strands along upper-left crown of dark-indigo hair
+        for ri, (ru0, rv0, ru1, rv1, rhw, ralp, rc0, rc1) in enumerate([
+            (0.03, 0.04, 0.56, 0.14, 4.6, 0.84, hair_rim_umber, hair_sepia_nav),
+            (0.08, 0.03, 0.70, 0.21, 3.6, 0.76, hair_rim_gold,  hair_rim_umber),
+            (0.04, 0.13, 0.46, 0.32, 3.2, 0.70, hair_sepia_nav, hair_sheen),
+            (0.14, 0.07, 0.64, 0.26, 2.8, 0.64, hair_rim_umber, hair_sheen),
         ]):
             bi = (ri + 3) % len(sw_b)
             draw_curved_stroke(
                 hair_buf,
                 hr_x0 + ru0 * hr_w, hr_y0 + rv0 * hr_h,
                 hr_x0 + ru1 * hr_w, hr_y0 + rv1 * hr_h,
-                4.5 * s, rhw * s, sw_b[bi], hair_rim_gold, hair_sheen, ralp,
+                4.5 * s, rhw * s, sw_b[bi], rc0, rc1, ralp,
                 val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.050,
             )
 
@@ -1966,35 +1992,98 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             gust_settle=gust_settle, face_excl_mask=face_excl_mask, alpha_scale=1.0,
         )
 
-    # Layer 4b: Crisp small painterly white wildflower clusters (4-5 soft dabs) nestled on left-mid & right-mid meadow
-    fg_flowers = [
-        (0.08, 0.70, 5.6), (0.15, 0.79, 6.0), (0.24, 0.85, 5.8), (0.31, 0.64, 5.4),
-        (0.35, 0.90, 5.2), (0.76, 0.62, 5.6), (0.81, 0.86, 5.8), (0.86, 0.72, 6.0),
-        (0.92, 0.82, 6.2), (0.94, 0.56, 5.6),
+    # Layer 4a-crest (Round 42): Brighter sunlit golden-straw crest blades arcing gracefully across the foreground
+    #   contrasting against the deeper moss-olive shadow pockets cradling Amy's dress & hair (100% clear of face!)
+    sunlit_crest_specs = [
+        # (u_root, y_off, len_px, wid_px, lean_deg, droop_deg, stiff, seed)
+        (0.032, 18.0, 295.0, 15.5,  26.0,  58.0, 0.92, 420.1),
+        (0.165, 20.0, 248.0, 14.2,  34.0,  64.0, 0.88, 421.7),
+        (0.295, 18.0, 215.0, 13.6, -24.0, -54.0, 0.90, 423.3),
+        (0.415, 22.0, 192.0, 12.8,  28.0,  56.0, 0.86, 425.9),
+        (0.765, 20.0, 232.0, 14.0, -26.0, -56.0, 0.90, 427.5),
+        (0.868, 18.0, 286.0, 15.2, -18.0, -48.0, 0.94, 429.1),
+        (0.955, 20.0, 260.0, 14.6, -28.0, -58.0, 0.92, 431.4),
     ]
-    for ffi, (fu_x, fu_y, fr_px) in enumerate(fg_flowers):
+    c_straw_bright = np.array([0.936, 0.892, 0.568], dtype=np.float32)  # bright sunlit golden-straw crest highlight
+    for (u_cr, y_cr, len_cr, wid_cr, lean_cr, droop_cr, st_cr, sd_cr) in sunlit_crest_specs:
+        pose_cr = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.95, length=len_cr * s,
+            base_angle_rad=-0.5 * math.pi + math.radians(lean_cr),
+            rest_droop_rad=math.radians(droop_cr * 0.72),
+            t_sec=t_wind, n_segments=9, stiffness=st_cr,
+            gust_settle=gust_settle, width_base=wid_cr * s, blade_seed=sd_cr,
+            x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.84,
+        )
+        _draw_cantilever_ribbon_blade(
+            canvas, pose_cr,
+            c_root=_C_MOSS_MID, c_under=_C_SAGE_LO, c_mid=_C_SUN_LO,
+            c_sun=_C_SUN_HI, c_edge=c_straw_bright,
+            alpha=0.93, blade_seed=sd_cr,
+            sun_boost=0.92, edge_strength=0.64,
+            face_excl_mask=face_excl_mask, plane_bias=0.32,
+        )
+
+    # Layer 4b (Round 42): 12 crisp, asymmetric, varied-size tiny cream-white wildflower dabs anchored visibly
+    #   to cantilever grass stems across the sunlit lower/mid meadow (zero uniform polka-dot grid, 100% clear of face!)
+    fg_flowers = [
+        # (u_x, v_y, radius_px, stem_len_px, lean_rad, droop_rad) — organic asymmetric clusters & lone blossoms
+        (0.068, 0.715, 5.4, 48.0,  0.24,  0.22),
+        (0.112, 0.678, 4.2, 42.0, -0.18, -0.16),
+        (0.174, 0.808, 6.4, 52.0,  0.28,  0.24),
+        (0.226, 0.862, 4.8, 38.0, -0.22, -0.18),
+        (0.284, 0.618, 5.8, 46.0,  0.16,  0.18),
+        (0.328, 0.654, 3.9, 34.0,  0.30,  0.24),
+        (0.382, 0.916, 5.2, 36.0, -0.14, -0.16),
+        (0.464, 0.568, 4.6, 40.0,  0.20,  0.18),
+        (0.774, 0.585, 5.6, 44.0, -0.20, -0.18),
+        (0.822, 0.884, 6.2, 46.0,  0.22,  0.20),
+        (0.878, 0.684, 4.4, 42.0, -0.26, -0.22),
+        (0.934, 0.796, 6.6, 54.0, -0.18, -0.20),
+    ]
+    fl_cream_bright = np.array([0.958, 0.946, 0.896], dtype=np.float32)  # crisp sunlit cream-white wildflower dab (<0.962)
+    fl_shadow_cup = np.array([0.365, 0.412, 0.215], dtype=np.float32)    # subtle calyx shadow for crisp pop
+    for ffi, (fu_x, fu_y, fr_px, fstem_l, flean_r, fdroop_r) in enumerate(fg_flowers):
         ffx = fu_x * float(W)
         ffy = fu_y * float(H)
-        stalk_fg = 38.0 * s
+        stalk_fg = float(fstem_l) * s
         pose_ff = tm.eval_05_03a_cantilever_blade_pose(
             x_root=ffx, y_root=ffy + stalk_fg, depth=0.90, length=stalk_fg,
-            base_angle_rad=-0.5 * math.pi + 0.18, rest_droop_rad=0.14,
-            t_sec=t_wind, n_segments=4, stiffness=0.90,
-            gust_settle=gust_settle, width_base=2.2 * s, blade_seed=float(ffi) * 2.1,
+            base_angle_rad=-0.5 * math.pi + float(flean_r), rest_droop_rad=float(fdroop_r),
+            t_sec=t_wind, n_segments=5, stiffness=0.90,
+            gust_settle=gust_settle, width_base=2.5 * s, blade_seed=float(ffi) * 2.7 + 1.3,
             x_span=float(W), wind_amp=0.25,
+        )
+        # Anchor each wildflower visibly to its own slender cantilever grass stem!
+        _draw_cantilever_ribbon_blade(
+            canvas, pose_ff,
+            c_root=_C_MOSS_DEEP, c_under=_C_MOSS_MID, c_mid=_C_SAGE_LO,
+            c_sun=_C_SAGE_HI, c_edge=_C_SUN_LO,
+            alpha=0.90, blade_seed=float(ffi) * 2.7 + 1.3,
+            sun_boost=0.55, edge_strength=0.22,
+            face_excl_mask=face_excl_mask,
         )
         tfx = float(pose_ff["points"][-1, 0])
         tfy = float(pose_ff["points"][-1, 1])
+        itx = int(np.clip(round(tfx), 0, W - 1))
+        ity = int(np.clip(round(tfy), 0, H - 1))
+        if face_excl_mask[ity, itx]:
+            continue
+        # Subtle calyx shadow behind blossom so tiny cream-white petals read crisply over sunlit grass
+        draw_stamp(
+            canvas, tfx + 1.0 * s, tfy + 1.4 * s,
+            fr_px * 0.92 * s, fr_px * 0.78 * s, 0.5 * ffi,
+            fc_b[ffi % len(fc_b)], fl_shadow_cup, alpha_scale=0.52,
+        )
         n_dabs = 4 + (ffi % 2)
         for di_f in range(n_dabs):
-            da = 0.7 * ffi + (2.0 * math.pi * float(di_f) / float(n_dabs)) + 0.2 * math.sin(ffi + di_f * 1.7)
-            dr = fr_px * s * 0.50
-            dab_r = fr_px * s * (0.52 + 0.10 * math.cos(ffi + di_f * 2.3))
+            da = 0.83 * ffi + (2.0 * math.pi * float(di_f) / float(n_dabs)) + 0.28 * math.sin(ffi * 1.9 + di_f * 2.1)
+            dr = fr_px * s * (0.46 + 0.14 * math.cos(ffi * 1.4 + di_f * 1.8))
+            dab_r = fr_px * s * (0.56 + 0.14 * math.sin(ffi * 2.1 + di_f * 2.5))
             draw_stamp(
-                canvas, tfx + math.cos(da) * dr, tfy + math.sin(da) * dr * 0.85,
-                dab_r, dab_r * 0.82, da, fp_b[(ffi + di_f) % len(fp_b)], fl_w, alpha_scale=0.94,
+                canvas, tfx + math.cos(da) * dr, tfy + math.sin(da) * dr * 0.84,
+                dab_r, dab_r * 0.80, da, fp_b[(ffi + di_f) % len(fp_b)], fl_cream_bright, alpha_scale=0.98,
             )
-        draw_stamp(canvas, tfx, tfy, fr_px * 0.38 * s, fr_px * 0.34 * s, 0.7 * ffi, fc_b[ffi % len(fc_b)], fl_c, alpha_scale=0.95)
+        draw_stamp(canvas, tfx, tfy, fr_px * 0.36 * s, fr_px * 0.32 * s, 0.7 * ffi, fc_b[ffi % len(fc_b)], fl_c, alpha_scale=0.96)
 
     # Layer 4c: Sunlit pollen/petal flecks drifting laterally across upper meadow (100% clear of Amy's face!)
     pollen_specs = [

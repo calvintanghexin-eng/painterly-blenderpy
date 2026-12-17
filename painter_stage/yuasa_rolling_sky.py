@@ -210,25 +210,39 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
-    # 2b2) Round 3 + Round 21: Richer sweeping concentric circular dry-brush cerulean sky brushwork!
-    #      Bold, tactile hog-bristle cerulean arcs orbiting (cx, cy) with visible tonal & bristle relief.
+    # 2b2) Round 3 + 21 + 42: Broader, more rhythmic concentric sweeping cerulean-to-cornflower dry-brush sky arcs!
+    #      Amplifies -188 deg rotational momentum with layered hog-bristle sweeps (zero harsh banding, zero cyan/neon!)
     flat_b_sky = brushes["flat"]
     flat_v_sky = brushes.get("flat_val")
+    c_cerulean_dp = np.array([0.245, 0.432, 0.752], dtype=np.float32)   # #3E6EC0 deep cerulean sweep
+    c_cornflower  = np.array([0.455, 0.624, 0.878], dtype=np.float32)   # #749FE0 luminous cornflower-cerulean sweep
     rng_arc2 = np.random.default_rng(20263052)
-    for ai2 in range(52):
-        u_ra = (ai2 + float(rng_arc2.uniform(0.08, 0.92))) / 52.0
-        r_arc2 = (0.12 * H) + (u_ra ** 0.86) * (0.68 * W)
-        th_a2 = float(rng_arc2.uniform(0.0, 2.0 * math.pi)) + roll_rad * 0.96
-        arc_sp2 = float(np.clip(rng_arc2.uniform(0.40, 0.84) * (0.86 + 0.25 * min(omega_rel, 2.0)), 0.34, 1.12))
+    for ai2 in range(64):
+        band_i = ai2 % 4
+        u_ra = (ai2 + float(rng_arc2.uniform(0.08, 0.92))) / 64.0
+        r_arc2 = (0.10 * H) + (u_ra ** 0.88) * (0.72 * W)
+        th_a2 = float(rng_arc2.uniform(0.0, 2.0 * math.pi)) + roll_rad * (0.94 + 0.03 * band_i)
+        arc_sp2 = float(np.clip(rng_arc2.uniform(0.50, 0.98) * (0.88 + 0.24 * min(omega_rel, 2.0)), 0.42, 1.24))
         tone_a2 = float(rng_arc2.uniform(-1.0, 1.0))
-        base_a2 = c_ctr * 0.62 + c_rim * 0.38 if (ai2 % 2 == 0) else c_ctr * 0.38 + c_rim * 0.62
-        col_a2 = np.clip(base_a2 * (1.0 + 0.115 * tone_a2), 0.14, 0.94).astype(np.float32)
+        if band_i in (0, 2):
+            base_a2 = c_cerulean_dp * 0.56 + c_ctr * 0.44
+            col_end = c_cornflower * 0.45 + c_rim * 0.55
+        else:
+            base_a2 = c_cornflower * 0.62 + c_rim * 0.38
+            col_end = c_cerulean_dp * 0.48 + c_ctr * 0.52
+        col_a2 = np.clip(base_a2 * (1.0 + 0.095 * tone_a2), 0.14, 0.94).astype(np.float32)
+        col_b2 = np.clip(col_end * (1.0 - 0.065 * tone_a2), 0.14, 0.94).astype(np.float32)
         bi_a2 = (ai2 + draw_idx // 2) % len(flat_b_sky)
+        b_use = broad_b[bi_a2 % len(broad_b)] if (band_i % 2 == 1) else flat_b_sky[bi_a2]
+        v_use = (
+            broad_v[bi_a2 % len(broad_v)] if (band_i % 2 == 1 and broad_v is not None)
+            else (flat_v_sky[bi_a2] if flat_v_sky is not None else None)
+        )
         _draw_circular_arc(
             canvas, cx, cy, r_arc2, th_a2 - 0.5 * arc_sp2, th_a2 + 0.5 * arc_sp2,
-            float(rng_arc2.uniform(30.0, 66.0)) * s, flat_b_sky[bi_a2], col_a2, None,
-            float(rng_arc2.uniform(0.32, 0.52)), draw_curved_stroke_fn,
-            v_tex=(flat_v_sky[bi_a2] if flat_v_sky is not None else None), v_str=0.078, capillary_rim=0.0,
+            float(rng_arc2.uniform(36.0, 78.0)) * s, b_use, col_a2, col_b2,
+            float(rng_arc2.uniform(0.30, 0.48)), draw_curved_stroke_fn,
+            v_tex=v_use, v_str=0.068, capillary_rim=0.0,
         )
 
     # 2c) Round 10 & 17 + Sakuga Exploration + Round 7: Velocity-gated whip-roll dry-brush kinetic smear wakes
@@ -388,23 +402,24 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         sdf_union = np.full(lu.shape, 1e3, dtype=np.float32)
         crown_weight = np.zeros(lu.shape, dtype=np.float32)
         crevice_weight = np.zeros(lu.shape, dtype=np.float32)
-        k_smin = 0.22
+        # Round 42: Slightly tighter smooth-min (0.15) keeps multi-lobed p=2.05 gouache puffs distinctly sculptural!
+        k_smin = 0.15
         for (pu_c, pv_c, ru_c, rv_c, is_hero) in puffs_p:
             ux_p = (lu - pu_c) / ru_c
             uy_p = (lv - pv_c) / rv_c
-            # Round 38: Chunky, sculptural rounded gouache puff lobes (p=2.05 + polynomial smooth-min union)
-            # Eliminates sharp angular/beak-like polygon corners at 200% macro while staying cohesive & bold!
+            # Round 38 + 42: Chunky, sculptural rounded gouache puff lobes (p=2.05 + polynomial smooth-min union)
+            # Eliminates sharp angular/beak-like polygon corners at 200% macro while articulating multi-lobed ridges!
             d_se = (np.abs(ux_p) ** 2.05 + np.abs(uy_p) ** 2.05) ** (1.0 / 2.05) - 1.0
             d_se = d_se + (wob_c * 0.018 + tooth_c * 0.007)
             h_sm = np.clip(0.5 + 0.5 * (sdf_union - d_se) / k_smin, 0.0, 1.0)
             sdf_union = sdf_union * (1.0 - h_sm) + d_se * h_sm - k_smin * h_sm * (1.0 - h_sm)
-            in_dome = np.clip((0.05 - d_se) / 0.16, 0.0, 1.0)
-            sun_face = np.clip(0.56 + 0.54 * (ux_p * float(sun_tan) + uy_p * float(sun_rad)), 0.0, 1.0)
+            in_dome = np.clip((0.06 - d_se) / 0.16, 0.0, 1.0)
+            sun_face = np.clip(0.58 + 0.56 * (ux_p * float(sun_tan) + uy_p * float(sun_rad)), 0.0, 1.0)
             if is_hero:
-                crown_weight = np.maximum(crown_weight, in_dome * (sun_face ** 1.25))
+                crown_weight = np.maximum(crown_weight, in_dome * (sun_face ** 1.18))
             crevice_weight = np.maximum(
                 crevice_weight,
-                in_dome * np.clip(0.48 - 0.52 * (ux_p * float(sun_tan) + uy_p * float(sun_rad)), 0.0, 1.0),
+                in_dome * np.clip(0.50 - 0.54 * (ux_p * float(sun_tan) + uy_p * float(sun_rad)), 0.0, 1.0),
             )
 
         # Round 38: Smooth-maximum angular end rounding (eliminates straight radial corner slices!)
@@ -439,30 +454,34 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             c_cloud = np.clip(c_cloud * (1.0 + 0.014 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
             a_3 = (cloud_alpha * 0.82)[..., None]
         else:
-            # Round 38: Sunlit warm cream-ivory crests (#FDF7E6-#F7ECCD) with a softly feathered mid-tone bridge
-            # (#CBD4E0) into soft periwinkle-cerulean undersides (#A2B9DD-#7E99C7) — zero abrupt color seam!
+            # Round 38 + 42: Sculptural multi-lobed warm cream-ivory sunlit ridges (#FDF7E6-#F7ECCD)
+            # with softly feathered mid-tone bridge (#CBD4E0) into layered cool periwinkle-slate undersides
+            # (#A2B9DD -> #7E99C7 -> #6682B4) — strictly preserving screen-space sunlit-top polarity!
             c_cream_hi = np.array([0.960, 0.946, 0.892], dtype=np.float32)  # #FDF7E6 sunlit warm cream-ivory crest
-            c_cream_lo = np.array([0.954, 0.925, 0.808], dtype=np.float32)  # #F7ECCD warm sunlit ivory body
+            c_cream_lo = np.array([0.952, 0.922, 0.802], dtype=np.float32)  # #F7ECCD warm sunlit ivory body
             c_bridge   = np.array([0.798, 0.832, 0.876], dtype=np.float32)  # #CBD4E0 softly feathered mid-tone bridge
             c_peri_hi  = np.array([0.635, 0.725, 0.867], dtype=np.float32)  # #A2B9DD soft periwinkle-cerulean halftone
-            c_peri_lo  = np.array([0.494, 0.600, 0.780], dtype=np.float32)  # #7E99C7 soft periwinkle-cerulean underside
+            c_peri_lo  = np.array([0.494, 0.600, 0.780], dtype=np.float32)  # #7E99C7 cool periwinkle-slate underside
+            c_peri_dp  = np.array([0.400, 0.510, 0.706], dtype=np.float32)  # #6682B4 deeper sculpted underside layer
             # Positive anti_sun_proj = lower screen-space underside of the cloud!
             anti_sun_proj = -sun_dot_px
-            shelf_t = np.clip((anti_sun_proj - 0.04 + 0.11 * wob_c) / 0.82, 0.0, 1.0)
-            shelf_step = np.clip((shelf_t - 0.34) / 0.42, 0.0, 1.0)
+            shelf_t = np.clip((anti_sun_proj - 0.02 + 0.10 * wob_c + 0.14 * crevice_weight) / 0.80, 0.0, 1.0)
+            shelf_step = np.clip((shelf_t - 0.34) / 0.38, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
-            bridge_w = (4.0 * shelf_step * (1.0 - shelf_step) * 0.62)[..., None]
+            bridge_w = (4.0 * shelf_step * (1.0 - shelf_step) * 0.58)[..., None]
 
             planar_var = 0.022 * wob_c + 0.016 * tooth_c
-            warm_w = np.clip(0.38 + 0.42 * crown_weight + planar_var, 0.0, 0.82)[..., None]
+            warm_w = np.clip(0.36 + 0.48 * crown_weight + planar_var, 0.0, 0.88)[..., None]
             c_body = c_cream_lo[None, None, :] * (1.0 - warm_w) + c_cream_hi[None, None, :] * warm_w
-            half_w = np.clip((crevice_weight - 0.36) / 0.42, 0.0, 1.0) * (1.0 - shelf_step) * np.clip(0.35 + 0.65 * shelf_t, 0.0, 1.0) * 0.38
+            half_w = np.clip((crevice_weight - 0.34) / 0.40, 0.0, 1.0) * (1.0 - shelf_step) * np.clip(0.38 + 0.62 * shelf_t, 0.0, 1.0) * 0.44
             c_body = c_body * (1.0 - half_w[..., None]) + c_peri_hi[None, None, :] * half_w[..., None]
-            cw_step = np.clip((crown_weight - 0.30) / 0.32, 0.0, 1.0)[..., None]
+            cw_step = np.clip((crown_weight - 0.26) / 0.28, 0.0, 1.0)[..., None]
             c_body = c_body * (1.0 - cw_step) + c_cream_hi[None, None, :] * cw_step
 
-            under_w = np.clip((shelf_t - 0.56) / 0.36, 0.0, 1.0)[..., None]
-            c_shelf = c_peri_hi[None, None, :] * (1.0 - 0.72 * under_w) + c_peri_lo[None, None, :] * (0.72 * under_w)
+            under_w = np.clip((shelf_t - 0.50) / 0.34, 0.0, 1.0)[..., None]
+            deep_u = np.clip((shelf_t - 0.72) / 0.24, 0.0, 1.0)[..., None]
+            c_shelf = c_peri_hi[None, None, :] * (1.0 - 0.76 * under_w) + c_peri_lo[None, None, :] * (0.76 * under_w)
+            c_shelf = c_shelf * (1.0 - 0.48 * deep_u) + c_peri_dp[None, None, :] * (0.48 * deep_u)
             c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf * shelf_step[..., None]
             c_cloud = c_cloud * (1.0 - bridge_w) + c_bridge[None, None, :] * bridge_w
             c_cloud = np.clip(c_cloud * (1.0 + 0.008 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
@@ -489,19 +508,23 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         th_c_fg = th_c + 0.072 * roll_rad
         r_mid_fg = r_mid * 1.036
 
-        # Round 28: Sculptural multi-lobe cumulus tower configuration in polar-local (lu, lv) coordinates
+        # Round 28 + 42: Richer 15-lobe sculptural multi-tiered gouache cumulus configuration in polar-local (lu, lv)
         puffs_main = [
-            (p1u * 0.60,   -0.46 + j1, 0.36, 0.56, True),   # Towering sunlit upper crown lobe
-            (p1u,          -0.28 + j1, 0.40, 0.58, True),   # Main hero cumulus dome
-            (p2u,          -0.20 + j2, 0.38, 0.54, True),   # Secondary towering dome
-            (p3u * 0.88,   -0.10,      0.34, 0.46, True),   # Third asymmetric dome
-            (0.0,          -0.06,      0.50, 0.48, True),   # Central billowing bridge mass
-            (-0.46 + j1,   -0.08,      0.34, 0.42, True),   # Upper-left sculptural side lobe
-            (+0.48 + j2,   -0.06,      0.34, 0.42, True),   # Upper-right sculptural side lobe
-            (-0.60 + j1,    0.08,      0.34, 0.38, False),  # Left chunky shoulder puff
-            (+0.62 + j2,    0.06,      0.34, 0.38, False),  # Right chunky shoulder puff
-            (-0.20,         0.22,      0.50, 0.34, False),  # Lower-left flat-bottom body
-            (+0.22,         0.20,      0.48, 0.34, False),  # Lower-right flat-bottom body
+            (p1u * 0.55,   -0.54 + j1, 0.30, 0.48, True),   # Stepped sunlit pinnacle turret
+            (p2u * 0.72,   -0.44 + j2, 0.28, 0.44, True),   # Companion upper-right crown dome
+            (p1u,          -0.28 + j1, 0.38, 0.54, True),   # Main hero cumulus dome
+            (p2u,          -0.20 + j2, 0.36, 0.50, True),   # Secondary towering dome
+            (p3u * 0.88,   -0.12,      0.32, 0.44, True),   # Third asymmetric dome
+            (-0.34 + j1,   -0.30,      0.26, 0.38, True),   # Sculpted upper-left shoulder turret
+            (+0.36 + j2,   -0.26,      0.26, 0.36, True),   # Sculpted upper-right shoulder turret
+            (0.0,          -0.06,      0.48, 0.46, True),   # Central billowing bridge mass
+            (-0.48 + j1,   -0.06,      0.32, 0.40, True),   # Upper-left sculptural side lobe
+            (+0.50 + j2,   -0.04,      0.32, 0.40, True),   # Upper-right sculptural side lobe
+            (-0.66 + j1,    0.08,      0.30, 0.34, False),  # Left chunky shoulder puff
+            (+0.68 + j2,    0.06,      0.30, 0.34, False),  # Right chunky shoulder puff
+            (-0.34,         0.24,      0.38, 0.32, False),  # Lower-left scalloped underside lobe
+            ( 0.02,         0.26,      0.40, 0.32, False),  # Lower-center scalloped underside lobe
+            (+0.36,         0.22,      0.38, 0.32, False),  # Lower-right scalloped underside lobe
         ]
         puffs_under = [
             (p1u,          -0.12 + j1, 0.40, 0.50, False),
