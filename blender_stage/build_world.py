@@ -1520,10 +1520,10 @@ def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
     return obj, mat
 
 
-def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88):
-    """Round 10 + Round 9: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`) with
-    golden-cream sunlit rim-glow, cool slate-periwinkle / muted indigo underbelly
-    Cycles shader (`Mat_RollingSky_CumulusBank`), and multi-plane cumulus parallax depth
+def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88, blocky_puff_mode=True):
+    """Round 10 + Round 9 + Round 14: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`)
+    with superellipse (`p=2.7`) rounded-blocky warm-cream gouache puffs, flat periwinkle-slate
+    undersides (`Mat_RollingSky_CumulusBank`), and multi-plane cumulus parallax depth
     (distant underbellies trailing at 0.94x vs. foreground warm-cream wisps at 1.07x).
     """
     sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
@@ -1531,7 +1531,9 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88):
     sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
 
     # Shared volumetric sunlit-rim / cool-underbelly Cycles material for the cumulus cloud sea
-    ref_geo = tm.sculpted_cumulus_billow_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    ref_geo = tm.sculpted_cumulus_billow_geometry(
+        sun_dir=tuple(sun_dir), seed=seed, blocky_puff_mode=blocky_puff_mode,
+    )
     pig = ref_geo["pigments"]
 
     mat = bpy.data.materials.new("Mat_RollingSky_CumulusBank")
@@ -1606,6 +1608,7 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88):
         geo = tm.sculpted_cumulus_billow_geometry(
             center=ctr_p, radius_x=rx, radius_y=ry, height=hh,
             sun_dir=tuple(sun_dir), seed=seed + bi * 31,
+            blocky_puff_mode=blocky_puff_mode,
         )
         mesh = bpy.data.meshes.new(f"RollingSky_CumulusBank_{bi}_Mesh")
         mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])
@@ -2135,16 +2138,103 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     bpy.context.collection.objects.link(obj_mote)
     obj_mote.pass_index = 4
 
+    # 4. Round 14: Rounded-blocky gouache puff lone twilight cloud (`05-05a`)
+    #    (warm dusk-cream -> cool nocturnal periwinkle-blue, strictly 4-tuple RGBA!)
+    mat_cloud = bpy.data.materials.new("Mat_Twilight_LoneCloud")
+    mat_cloud.use_nodes = True
+    nt_c = mat_cloud.node_tree
+    nt_c.nodes.clear()
+    out_c = nt_c.nodes.new("ShaderNodeOutputMaterial")
+    emit_c = nt_c.nodes.new("ShaderNodeEmission")
+    mix_col_c = nt_c.nodes.new("ShaderNodeMix")
+    mix_col_c.data_type = "RGBA"
+    lw_c = nt_c.nodes.new("ShaderNodeLayerWeight")
+    lw_c.inputs["Blend"].default_value = 0.45
+    cloud_top_rgb = pigs["twilight_cloud_periwinkle"] if is_deep_twi else pigs["dusk_cloud_cream"]
+    cloud_bot_rgb = pigs["twilight_cloud_indigo"] if is_deep_twi else pigs["dusk_cloud_under"]
+    mix_col_c.inputs["A"].default_value = (*[float(c) for c in cloud_bot_rgb], 1.0)
+    mix_col_c.inputs["B"].default_value = (*[float(c) for c in cloud_top_rgb], 1.0)
+    nt_c.links.new(lw_c.outputs["Facing"], mix_col_c.inputs["Factor"])
+    nt_c.links.new(mix_col_c.outputs["Result"], emit_c.inputs["Color"])
+    emit_c.inputs["Strength"].default_value = 0.96 if is_deep_twi else 1.04
+    nt_c.links.new(emit_c.outputs["Emission"], out_c.inputs["Surface"])
+
+    m_cloud = bpy.data.meshes.new("Twilight_LoneCloud_05_05a_Mesh")
+    m_cloud.from_pydata([tuple(v) for v in twi["lone_cloud_verts"]], [], twi["lone_cloud_faces"])
+    m_cloud.update()
+    m_cloud.materials.append(mat_cloud)
+    obj_cloud = bpy.data.objects.new("Twilight_LoneCloud_05_05a", m_cloud)
+    bpy.context.collection.objects.link(obj_cloud)
+    obj_cloud.pass_index = 6
+
     return {
         "grass": obj_grass,
         "petals": obj_petal,
         "mote_trails": obj_mote,
+        "lone_cloud": obj_cloud,
         "mat_grass": mat_grass,
         "mat_petal": mat_petal,
         "mat_mote": mat_mote,
+        "mat_lone_cloud": mat_cloud,
+        "lone_cloud_style": twi.get("lone_cloud_style", "rounded_blocky_gouache"),
         "dusk_cloud_drift_phase": round(t_twi_drift, 4),
         "curved_organic_mode": bool(twi.get("curved_organic_mode", True)),
         "blade_segments": int(twi.get("blade_segments", 4)),
+    }
+
+
+def build_05_04b_curved_framing_grass(sky, n_blades=42, frame_idx=292, seed=14048):
+    """Round 14: Build 3D `05-04b` graceful curved organic gouache framing grass blades
+    (5-ring / 4-segment tapering blades along the left & right foreground banks, keeping the
+    central backlit hand & white cuff corridor strictly clear) with warm golden-ochre backlit rim
+    and deep olive-moss underside shader (`Mat_05_04b_CurvedFramingGrass`, strictly 4-tuple RGBA).
+    """
+    fg = tm.compute_05_04b_curved_framing_grass(
+        n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    pigs = fg["pigments"]
+
+    mat_grass = bpy.data.materials.new("Mat_05_04b_CurvedFramingGrass")
+    mat_grass.use_nodes = True
+    nt = mat_grass.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.44
+    tooth = nt.nodes.new("ShaderNodeTexNoise")
+    tooth.inputs["Scale"].default_value = 42.0
+    tooth.inputs["Detail"].default_value = 5.0
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+
+    mix_col.inputs["A"].default_value = (*[float(c) for c in pigs["deep_olive_moss"]], 1.0)
+    mix_col.inputs["B"].default_value = (*[float(c) for c in pigs["golden_ochre_rim"]], 1.0)
+    nt.links.new(lw.outputs["Facing"], mul.inputs[0])
+    nt.links.new(tooth.outputs["Fac"], mul.inputs[1])
+    nt.links.new(mul.outputs["Value"], mix_col.inputs["Factor"])
+    nt.links.new(mix_col.outputs["Result"], emit.inputs["Color"])
+    emit.inputs["Strength"].default_value = 1.06
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    m_grass = bpy.data.meshes.new("FramingGrass_05_04b_Mesh")
+    m_grass.from_pydata([tuple(v) for v in fg["blade_verts"]], [], fg["blade_faces"])
+    m_grass.update()
+    m_grass.materials.append(mat_grass)
+    obj_grass = bpy.data.objects.new("FramingGrass_05_04b", m_grass)
+    bpy.context.collection.objects.link(obj_grass)
+    obj_grass.pass_index = 2
+
+    return {
+        "grass": obj_grass,
+        "mat_grass": mat_grass,
+        "curved_organic_mode": bool(fg["curved_organic_mode"]),
+        "blade_segments": int(fg["blade_segments"]),
+        "hero_corridor_clear": bool(fg["hero_corridor_clear"]),
+        "hold_step": int(fg["hold_step"]),
     }
 
 

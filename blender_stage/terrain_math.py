@@ -1422,11 +1422,13 @@ def sculpted_cumulus_billow_geometry(
     n_v=14,
     sun_dir=(-0.58, -0.58, 0.57),
     seed=1052,
+    blocky_puff_mode=True,
 ):
-    """Round 10 pure-NumPy sculpted 3D volumetric cumulus cloud-bank mesh for `05-02`.
+    """Round 10 + Round 14 pure-NumPy sculpted 3D volumetric cumulus cloud-bank mesh for `05-02`.
 
     Generates a multi-lobe billowing cumulus dome with:
-      - Multi-tier organic cumulus lobes + painterly planar brush-facet displacement
+      - Round 14 `blocky_puff_mode=True`: superellipse (`p=2.7`) rounded-blocky gouache puff
+        shaping + flat periwinkle-slate underside shelf (unifying `05-02` with `05-01`/`05-03a`)
       - `rim_glow_weight`: sun-facing upper crown rim mask for golden-cream sunlit rim-glow
       - `underbelly_weight`: anti-sun lower belly mask for cool slate-periwinkle / muted indigo shading
       - `wind_streak_dir`: tangential wind-swept impasto brush direction per vertex
@@ -1448,6 +1450,7 @@ def sculpted_cumulus_billow_geometry(
     streak_dirs = []
     grid = []
 
+    p_exp = 2.7
     for vi, phi in enumerate(vs):
         row = []
         v_frac = float(vi) / float(max(nv - 1, 1))
@@ -1462,14 +1465,30 @@ def sculpted_cumulus_billow_geometry(
                 + 0.18 * math.exp(-((math.cos(theta + 0.85)) ** 2) / 0.26)
                 + 0.12 * math.sin(3.0 * theta + 0.4 * seed) * max(0.0, c_phi)
             )
-            # Flatten bottom belly slightly while lofting sunlit cumulus crown domes
-            z_env = (s_phi * 0.72 + 0.28 * max(0.0, s_phi) ** 1.4) if s_phi >= 0.0 else (s_phi * 0.42)
-            lx = radius_x * c_phi * math.cos(theta) * lobe
-            ly = radius_y * c_phi * math.sin(theta) * lobe
-            lz = height * z_env * (0.85 + 0.25 * lobe)
+            if blocky_puff_mode:
+                # Superellipse (p=2.7) rounded-blocky gouache puff profile + crisp flat underside shelf
+                ct = math.cos(theta)
+                st = math.sin(theta)
+                sq_norm = (abs(ct) ** p_exp + abs(st) ** p_exp) ** (-1.0 / p_exp)
+                c_phi_b = (abs(c_phi) ** (2.0 / p_exp)) * (1.0 if c_phi >= 0.0 else -1.0)
+                z_env = (
+                    (abs(s_phi) ** (2.0 / p_exp)) * 0.88 + 0.14 * max(0.0, s_phi)
+                    if s_phi >= 0.0
+                    else s_phi * 0.22
+                )
+                lx = radius_x * c_phi_b * ct * sq_norm * (0.94 + 0.16 * (lobe - 1.0))
+                ly = radius_y * c_phi_b * st * sq_norm * (0.94 + 0.16 * (lobe - 1.0))
+                lz = height * z_env * (0.90 + 0.18 * lobe)
+            else:
+                # Legacy smooth dome profile
+                z_env = (s_phi * 0.72 + 0.28 * max(0.0, s_phi) ** 1.4) if s_phi >= 0.0 else (s_phi * 0.42)
+                lx = radius_x * c_phi * math.cos(theta) * lobe
+                ly = radius_y * c_phi * math.sin(theta) * lobe
+                lz = height * z_env * (0.85 + 0.25 * lobe)
 
-            # Painterly planar brush-facet breakup
-            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.22, amplitude=0.45, levels=5, seed=seed))
+            # Painterly planar brush-facet breakup (gentler in blocky_puff_mode for clean gouache silhouettes)
+            facet_amp = 0.24 if blocky_puff_mode else 0.45
+            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.22, amplitude=facet_amp, levels=5, seed=seed))
             nx = c_phi * math.cos(theta)
             ny = c_phi * math.sin(theta)
             nz = s_phi
@@ -1508,6 +1527,8 @@ def sculpted_cumulus_billow_geometry(
         "rim_glow_weight": np.asarray(rim_weights, dtype=np.float32),
         "underbelly_weight": np.asarray(under_weights, dtype=np.float32),
         "wind_streak_dir": np.asarray(streak_dirs, dtype=np.float32),
+        "cumulus_style": "rounded_blocky_gouache" if blocky_puff_mode else "billow_cumulus",
+        "flat_underside_shelf": bool(blocky_puff_mode),
         "pigments": {
             "rim_gold_cream": np.array([0.955, 0.922, 0.772], dtype=np.float32),
             "crown_cream": np.array([0.916, 0.902, 0.856], dtype=np.float32),
@@ -2250,6 +2271,20 @@ def compute_twilight_backlit_grass_and_petal_glow(
             petal_faces.append((c_idx, ring_inner[si], ring_inner[sn]))
             petal_faces.append((ring_inner[si], ring_outer[si], ring_outer[sn], ring_inner[sn]))
 
+    # 3. Round 14: Rounded-blocky gouache puff lone twilight cloud for `05-05a`
+    #    (drifting gently on-2s across the zenith dusk -> nocturnal sky)
+    lone_cloud_geo = sculpted_cumulus_billow_geometry(
+        center=(0.45 + 0.18 * t_breeze, 8.5, 22.0),
+        radius_x=6.8,
+        radius_y=3.1,
+        height=3.6,
+        n_u=20,
+        n_v=12,
+        sun_dir=(-0.48, -0.52, 0.70),
+        seed=(int(seed) + 505) & 0xFFFFFFFF,
+        blocky_puff_mode=True,
+    )
+
     return {
         "blade_verts": np.asarray(blade_verts, dtype=np.float64),
         "blade_faces": blade_faces,
@@ -2261,6 +2296,9 @@ def compute_twilight_backlit_grass_and_petal_glow(
         "petal_verts": np.asarray(petal_verts, dtype=np.float64),
         "petal_faces": petal_faces,
         "micro_glow_weight": np.asarray(micro_glow_weight, dtype=np.float32),
+        "lone_cloud_verts": lone_cloud_geo["verts"],
+        "lone_cloud_faces": lone_cloud_geo["faces"],
+        "lone_cloud_style": "rounded_blocky_gouache",
         "pigments": {
             "indigo_hollow": np.array([0.068, 0.092, 0.228], dtype=np.float32),
             "violet_shadow": np.array([0.132, 0.138, 0.335], dtype=np.float32),
@@ -2270,6 +2308,106 @@ def compute_twilight_backlit_grass_and_petal_glow(
             "moonlight_periwinkle_rim": np.array([0.565, 0.655, 0.885], dtype=np.float32),
             "petal_ivory_glow": np.array([0.935, 0.885, 0.745], dtype=np.float32),
             "petal_amber_halo": np.array([0.855, 0.745, 0.515], dtype=np.float32),
+            "dusk_cloud_cream": np.array([0.882, 0.876, 0.822], dtype=np.float32),
+            "dusk_cloud_under": np.array([0.505, 0.578, 0.756], dtype=np.float32),
+            "twilight_cloud_periwinkle": np.array([0.468, 0.524, 0.718], dtype=np.float32),
+            "twilight_cloud_indigo": np.array([0.238, 0.278, 0.476], dtype=np.float32),
+        },
+    }
+
+
+def compute_05_04b_curved_framing_grass(
+    n_blades: int = 42,
+    frame_idx: int = 292,
+    seed: int = 14048,
+):
+    """Round 14 pure-NumPy 3D mirror for `05-04b` graceful curved organic framing grass
+    (replacing straight V-triangles with 5-ring / 4-segment tapering gouache blades along the
+    left & right foreground edges, strictly keeping the central raised hand & cuff corridor clear).
+
+    Locked strictly on-2s (`frame_idx // 2`) with Cut 3 arrival outward parting impulse.
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    nb = max(12, int(n_blades))
+    hold_step = int(frame_idx) // 2
+    t_breeze = float(hold_step) / 12.0
+    local_f = max(0, int(frame_idx) - 292)
+    arrival_gust = float(math.exp(-float(local_f) / 10.0))
+
+    blade_verts = []
+    blade_faces = []
+    sunlit_rim_weight = []
+    olive_underside_weight = []
+    tip_taper = []
+
+    half_n = nb // 2
+    for i in range(nb):
+        side = -1.0 if i < half_n else 1.0
+        idx_s = i if i < half_n else (i - half_n)
+        u_s = float(idx_s) / float(max(half_n - 1, 1))
+
+        # Anchor along left/right foreground framing banks, strictly outside central hand/cuff corridor (|x| >= 0.72)
+        bx = side * float(rng.uniform(0.76, 1.52))
+        by = float(rng.uniform(-0.45, 0.95))
+        bz = float(terrain_height(bx, by)) + 0.012
+
+        b_len = float(rng.uniform(0.32, 0.68)) * (0.85 + 0.30 * u_s)
+        b_wid = float(rng.uniform(0.020, 0.038))
+        sway = 0.065 * math.sin(2.2 * t_breeze + 0.42 * i)
+        # Gentle inward lean tempered by Cut 3 arrival outward parting
+        inward_x = -side * (0.20 - 0.14 * arrival_gust) + sway
+        inward_y = float(rng.uniform(-0.08, 0.10))
+        arch_amp = float(rng.uniform(0.18, 0.30)) * b_len
+        curve_sgn = -side if ((i % 3) != 0) else side
+
+        ring_specs = (
+            (0.00, 1.00, 0.10, 0.92, 0.04),
+            (0.26, 0.80, 0.32, 0.68, 0.24),
+            (0.54, 0.56, 0.60, 0.40, 0.50),
+            (0.80, 0.30, 0.86, 0.16, 0.78),
+            (1.00, 0.09, 0.96, 0.06, 0.96),
+        )
+        v0 = len(blade_verts)
+        for frac, w_scale, rim_w, under_w, tap_w in ring_specs:
+            bend = arch_amp * (frac ** 1.60)
+            lat_bow = curve_sgn * arch_amp * 0.38 * math.sin(math.pi * frac)
+            droop_z = -0.12 * arch_amp * (frac ** 2.3)
+            cx_r = bx + inward_x * b_len * frac + (-side * 0.55 * bend) + lat_bow
+            # Guarantee central hero corridor stays strictly clear (|x| >= 0.48)
+            if side < 0.0:
+                cx_r = min(cx_r, -0.48)
+            else:
+                cx_r = max(cx_r, 0.48)
+            cy_r = by + inward_y * b_len * frac
+            cz_r = bz + b_len * frac + droop_z
+            hw = 0.5 * b_wid * w_scale
+            blade_verts.append((cx_r - hw, cy_r, cz_r))
+            blade_verts.append((cx_r + hw, cy_r, cz_r))
+            for _ in range(2):
+                sunlit_rim_weight.append(float(rim_w))
+                olive_underside_weight.append(float(under_w))
+                tip_taper.append(float(tap_w))
+
+        for seg_k in range(len(ring_specs) - 1):
+            r0 = v0 + seg_k * 2
+            blade_faces.append((r0, r0 + 1, r0 + 3, r0 + 2))
+
+    return {
+        "blade_verts": np.asarray(blade_verts, dtype=np.float64),
+        "blade_faces": blade_faces,
+        "blade_segments": 4,
+        "curved_organic_mode": True,
+        "hero_corridor_clear": True,
+        "hold_step": int(hold_step),
+        "arrival_gust": round(arrival_gust, 4),
+        "sunlit_rim_weight": np.asarray(sunlit_rim_weight, dtype=np.float32),
+        "olive_underside_weight": np.asarray(olive_underside_weight, dtype=np.float32),
+        "tip_taper": np.asarray(tip_taper, dtype=np.float32),
+        "pigments": {
+            "deep_olive_moss": np.array([0.232, 0.315, 0.128], dtype=np.float32),
+            "mid_meadow_olive": np.array([0.485, 0.578, 0.228], dtype=np.float32),
+            "golden_ochre_rim": np.array([0.858, 0.808, 0.358], dtype=np.float32),
+            "sunlit_cream_tip": np.array([0.928, 0.888, 0.518], dtype=np.float32),
         },
     }
 

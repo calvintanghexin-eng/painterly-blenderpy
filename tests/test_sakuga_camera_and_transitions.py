@@ -1764,14 +1764,36 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
     assert float(geo_blocky["verts"][:, 2].min()) > float(geo_cauli["verts"][:, 2].min())
     objs_hc12, mat_hc12 = bw_mod.build_horizon_cumulus_banks(sky1, n_banks=2, blocky_puff_mode=True)
     assert len(objs_hc12) == 2 and mat_hc12 is not None
-    # 2) Round 13 05-05a curved multi-segment backlit twilight grass blades (dusk amber & deep-twilight periwinkle moonlight rim)
+    # 2) Round 13 + Round 14 05-05a curved multi-segment backlit twilight grass blades + rounded-blocky lone twilight cloud
     r_twi_dusk = bw_mod.build_twilight_backlit_grass_and_petals(sky3, n_blades=16, n_petals=6, frame_idx=400)
     r_twi_night = bw_mod.build_twilight_backlit_grass_and_petals(sky5, n_blades=16, n_petals=6, frame_idx=476)
     assert r_twi_dusk["curved_organic_mode"] is True and r_twi_dusk["blade_segments"] == 4
     assert r_twi_night["curved_organic_mode"] is True and r_twi_night["blade_segments"] == 4
+    assert r_twi_dusk["lone_cloud"] is not None and r_twi_dusk["lone_cloud_style"] == "rounded_blocky_gouache"
+    assert r_twi_night["lone_cloud"] is not None and r_twi_night["lone_cloud_style"] == "rounded_blocky_gouache"
     # 5 rings x 2 verts = 10 verts per blade, 4 quad faces per blade
     assert len(r_twi_dusk["grass"].data.verts_data) == 16 * 10
     assert len(r_twi_dusk["grass"].data.faces_data) == 16 * 4
+
+    # 3) Round 14 05-02 rounded-blocky rolling cumulus banks & 05-04b curved organic framing grass (4-tuple RGBA)
+    geo_r14_02 = tm.sculpted_cumulus_billow_geometry(blocky_puff_mode=True, seed=1052)
+    geo_r14_02_leg = tm.sculpted_cumulus_billow_geometry(blocky_puff_mode=False, seed=1052)
+    assert geo_r14_02["cumulus_style"] == "rounded_blocky_gouache"
+    assert geo_r14_02["flat_underside_shelf"] is True
+    assert geo_r14_02_leg["cumulus_style"] == "billow_cumulus"
+    objs_02_r14, mat_02_r14 = bw_mod.build_rolling_sky_cumulus_banks(sky1, n_banks=2, frame_idx=88, blocky_puff_mode=True)
+    assert len(objs_02_r14) == 2 and mat_02_r14 is not None
+
+    r_4b_a = bw_mod.build_05_04b_curved_framing_grass(sky1, n_blades=20, frame_idx=292)
+    r_4b_b = bw_mod.build_05_04b_curved_framing_grass(sky1, n_blades=20, frame_idx=293)
+    assert r_4b_a["curved_organic_mode"] is True and r_4b_a["blade_segments"] == 4
+    assert r_4b_a["hero_corridor_clear"] is True
+    assert r_4b_a["hold_step"] == r_4b_b["hold_step"]
+    assert len(r_4b_a["grass"].data.verts_data) == 20 * 10
+    assert len(r_4b_a["grass"].data.faces_data) == 20 * 4
+    # Verify central raised hand/cuff corridor (|x| < 0.45) stays strictly clear in 3D
+    xs_4b = np.array([v[0] for v in r_4b_a["grass"].data.verts_data], dtype=np.float64)
+    assert float(np.abs(xs_4b).min()) >= 0.44, f"05-04b 3D framing grass encroached on central hero corridor: min|x|={np.abs(xs_4b).min():.3f}"
 
     # 3. Exercise blockout_characters.make_05_04b_backlit_hand_gouache_material
     mat_hand, hand_pigs = bc_mod.make_05_04b_backlit_hand_gouache_material()
@@ -2456,6 +2478,180 @@ def test_round13_05_05a_curved_organic_twilight_grass_blades():
     roi_n = out_n0[int(0.50 * H):, int(0.62 * W):]
     moon_rim_px = int(((roi_n[..., 2] > 0.72) & (roi_n[..., 0] > 0.42) & (roi_n[..., 2] > roi_n[..., 1])).sum())
     assert moon_rim_px >= 30, f"Expected pale-blue/periwinkle moonlight rim pixels in twilight grass, got {moon_rim_px}"
+
+
+# ===========================================================================
+# Round 14 Tests: 05-02 & 05-05a Rounded-Blocky Gouache Clouds &
+# 05-04b Graceful Curved Organic Framing Grass (Hero-Mask Protected)
+# ===========================================================================
+
+
+def test_round14_05_02_rounded_blocky_rolling_cumulus_clouds():
+    """Verify Round 14 05-02 superellipse (p=2.7) rounded-blocky gouache cumulus clouds:
+      1. Strictly on-2s locked (f24=88 == f24=89) and active -188 deg roll across frames (88 vs 110).
+      2. Warm-cream sunlit puff crowns + flat cool periwinkle-slate undersides in open sky,
+         with clean non-comb-tooth silhouettes.
+      3. Strictly 0 forbidden colors after palette safety.
+    """
+    import brushes as br
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    brush_lib = br.build_or_load_brush_library()
+    sky1 = pal.get_sky(1)
+
+    c88 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 88, se.draw_curved_stroke)
+    c89 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 89, se.draw_curved_stroke)
+    c110 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 110, se.draw_curved_stroke)
+
+    assert np.array_equal(c88, c89), "05-02 must remain strictly on-2s locked"
+    assert float(np.abs(c110 - c88).mean()) > 0.04, "05-02 must preserve -188 deg roll motion"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c88))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c110))["ok"]
+
+    # Central open sky ROI (inside framing grass): warm-cream cumulus puffs + cool periwinkle undersides
+    sky_roi = c88[int(0.18 * H):int(0.82 * H), int(0.26 * W):int(0.74 * W)]
+    luma_s = 0.2126 * sky_roi[..., 0] + 0.7152 * sky_roi[..., 1] + 0.0722 * sky_roi[..., 2]
+    warm_cream_px = int(((luma_s > 0.84) & ((sky_roi[..., 0] - sky_roi[..., 2]) > 0.05)).sum())
+    assert warm_cream_px >= 250, f"Expected chunky warm-cream rounded-blocky puffs in 05-02, got {warm_cream_px}"
+
+    # Check smooth contour (no vertical comb-tooth shredding along cloud borders)
+    cld_mask = luma_s > 0.80
+    flips = int(np.abs(np.diff(cld_mask.astype(np.int32), axis=0)).sum())
+    max_flips = sky_roi.shape[1] * 4
+    assert flips <= max_flips, f"Detected comb-tooth cloud edge artifacts in 05-02: {flips} > {max_flips}"
+
+
+def test_round14_05_05a_rounded_blocky_lone_twilight_cloud():
+    """Verify Round 14 05-05a rounded-blocky gouache puff lone twilight cloud:
+      1. Early dusk (is_night=False): replaces jagged horizontal cloud with clean rounded-blocky
+         warm dusk-cream puff + soft slate underside.
+      2. Deep twilight (is_night=True): replaces jagged twilight cloud with clean rounded-blocky
+         cool nocturnal periwinkle-blue puff.
+      3. Strictly on-2s locked and 0 forbidden colors in both phases.
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / float(W - 1)
+    v_y = yy / float(H - 1)
+    flank_d = np.abs(u_x - 0.50) * 2.0
+    horseshoe = v_y > (0.68 - 0.30 * np.power(flank_d, 1.35))
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Synthetic jagged horizontal lone cloud in upper-right/center sky
+    comb_jag = 0.018 * np.sin(yy * 0.85)
+    raw_cloud = (
+        (v_y > 0.17) & (v_y < 0.28)
+        & (u_x > 0.45 + comb_jag) & (u_x < 0.78 + comb_jag)
+    )
+
+    # 1. Early dusk (is_night=False)
+    dusk_img = np.full((H, W, 3), np.array([0.62, 0.70, 0.75], dtype=np.float32), dtype=np.float32)
+    dusk_img[raw_cloud] = np.array([0.88, 0.87, 0.82], dtype=np.float32)
+    dusk_img[horseshoe] = np.array([0.36, 0.42, 0.16], dtype=np.float32)
+    dusk_img = ppost.enforce_palette_safety(dusk_img)
+
+    out_d0, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        dusk_img, h_buf, dusk_img, tooth, brushes, strength=0.95, is_night=False, frame_idx=0,
+    )
+    out_d1, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        dusk_img, h_buf, dusk_img, tooth, brushes, strength=0.95, is_night=False, frame_idx=1,
+    )
+    assert np.array_equal(out_d0, out_d1), "05-05a dusk lone cloud must remain on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_d0))["ok"]
+    cld_roi_d = out_d0[int(0.12 * H):int(0.34 * H), int(0.40 * W):int(0.84 * W)]
+    luma_cd = 0.2126 * cld_roi_d[..., 0] + 0.7152 * cld_roi_d[..., 1] + 0.0722 * cld_roi_d[..., 2]
+    dusk_puff_px = int(((luma_cd > 0.82) & ((cld_roi_d[..., 0] - cld_roi_d[..., 2]) > 0.04)).sum())
+    assert dusk_puff_px >= 120, f"Expected warm dusk-cream rounded-blocky lone cloud, got {dusk_puff_px} px"
+
+    # 2. Deep twilight (is_night=True)
+    night_img = np.full((H, W, 3), np.array([0.18, 0.30, 0.62], dtype=np.float32), dtype=np.float32)
+    night_img[raw_cloud] = np.array([0.30, 0.41, 0.69], dtype=np.float32)
+    night_img[horseshoe] = np.array([0.07, 0.10, 0.21], dtype=np.float32)
+    night_img = ppost.enforce_palette_safety(night_img)
+
+    out_n0, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        night_img, h_buf, night_img, tooth, brushes, strength=0.95, is_night=True, frame_idx=80,
+    )
+    out_n1, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        night_img, h_buf, night_img, tooth, brushes, strength=0.95, is_night=True, frame_idx=81,
+    )
+    assert np.array_equal(out_n0, out_n1), "05-05a deep-twilight lone cloud must remain on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_n0))["ok"]
+    cld_roi_n = out_n0[int(0.12 * H):int(0.34 * H), int(0.40 * W):int(0.84 * W)]
+    luma_cn = 0.2126 * cld_roi_n[..., 0] + 0.7152 * cld_roi_n[..., 1] + 0.0722 * cld_roi_n[..., 2]
+    night_puff_px = int(((luma_cn > 0.38) & (cld_roi_n[..., 2] > cld_roi_n[..., 0] + 0.12)).sum())
+    assert night_puff_px >= 100, f"Expected cool periwinkle rounded-blocky twilight cloud, got {night_puff_px} px"
+
+
+def test_round14_05_04b_curved_organic_framing_grass_and_hero_guard():
+    """Verify Round 14 05-04b curved organic framing grass & strict dynamic hero-mask guard:
+      1. Replaces straight V-triangle framing grass with curved tapering organic gouache blades
+         (warm golden-ochre sunlit rims + deep olive-moss undersides), strictly on-2s locked
+         (f=292 == f=293) and actively swaying across frames (f=292 vs f=304).
+      2. Dynamic hero-mask guardrail keeps raised hand, fingertips, white shirt cuff, and
+         billowing diagonal cloud plume 100% clean (zero yellow cuff bleed, zero green grass
+         overlap on palm/fingers).
+      3. Strictly 0 forbidden colors.
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.44, 0.63, 0.87
+    # Diagonal cloud plume
+    plume_x = 0.28 * W + 0.14 * W * (yy / H)
+    plume = (np.abs(xx - plume_x) < 0.045 * W) & (yy > 0.06 * H) & (yy < 0.72 * H)
+    ref[plume] = np.array([0.89, 0.88, 0.85], dtype=np.float32)
+    # Framing foreground grass along left, right, and lower flanks
+    grass = (yy > 0.56 * H) & ((xx < 0.34 * W) | (xx > 0.72 * W))
+    ref[grass] = np.array([0.34, 0.46, 0.18], dtype=np.float32)
+    # Raised backlit hand + white cuff
+    hand = (yy > 0.28 * H) & (yy < 0.76 * H) & (xx > 0.50 * W) & (xx < 0.66 * W)
+    cuff = (yy >= 0.76 * H) & (xx > 0.54 * W) & (xx < 0.65 * W)
+    ref[hand] = np.array([0.82, 0.67, 0.56], dtype=np.float32)
+    ref[cuff] = np.array([0.90, 0.91, 0.93], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ov_292 = np.zeros((H, W), dtype=np.float32)
+    out_292, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=292, override_mask_out=ov_292,
+    )
+    out_293, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=293,
+    )
+    out_304, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref, h_buf, ref, tooth, brushes, strength=0.92, frame_idx=304,
+    )
+
+    assert np.array_equal(out_292, out_293), "05-04b curved framing grass must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_292))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_304))["ok"]
+
+    # Active sway & Cut 3 arrival parting across framing grass flanks
+    flank_diff = float(np.abs(out_304[grass] - out_292[grass]).mean())
+    assert flank_diff > 0.010, f"Expected active curved framing grass sway on 05-04b, got {flank_diff:.5f}"
+
+    # Warm golden-ochre backlit rims & deep olive-moss undersides present in framing grass
+    flank_roi = out_292[int(0.54 * H):, :int(0.36 * W)]
+    gold_rim_px = int(((flank_roi[..., 0] > 0.72) & (flank_roi[..., 1] > 0.66) & (flank_roi[..., 2] < 0.50)).sum())
+    deep_moss_px = int(((flank_roi[..., 1] > flank_roi[..., 0] + 0.04) & (flank_roi[..., 1] < 0.42)).sum())
+    assert gold_rim_px >= 40, f"Expected warm golden-ochre sunlit grass rims on 05-04b, got {gold_rim_px}"
+    assert deep_moss_px >= 80, f"Expected deep olive-moss grass undersides on 05-04b, got {deep_moss_px}"
+
+    # Hard hero-mask guardrail: white cuff stays clean neutral white, hand palm stays warm skin (zero green grass overlap)
+    assert float((out_292[cuff, 0] - out_292[cuff, 2]).mean()) < 0.045, "White cuff must have zero yellow bleed"
+    hand_core = (yy > 0.34 * H) & (yy < 0.70 * H) & (xx > 0.53 * W) & (xx < 0.63 * W)
+    green_on_hand = int((out_292[hand_core, 1] > out_292[hand_core, 0] + 0.02).sum())
+    assert green_on_hand == 0, f"Framing grass overlapped backlit hand core: {green_on_hand} px"
+    assert float(ov_292[hand_core].max()) < 0.05, "override_mask_out must stay strictly 0 inside hand hero mask"
+
 
 
 

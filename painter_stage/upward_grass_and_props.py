@@ -258,7 +258,7 @@ def draw_upward_framing_grass(canvas, W, H, sky, brushes, frame_idx, shot,
     else:
         th_start, th_span = math.radians(-26.0), math.radians(232.0)
 
-    sag_boost = 2.15 if (shot == "F5" and not shallow_rim) else 1.0
+    sag_boost = 2.15 if (shot == "F5" and not shallow_rim) else (2.05 if shot == "F4" else 1.0)
     layer_specs = [
         # (name, n_clumps, n_sub, hw_r_f, hw_t_f, reach_m, body_col, rim_col, flex, sag_lo, sag_hi)
         ("far_tips",  58, 4, 0.0052, 0.00055, 0.90, c_lit,  None,  0.76, 0.03 * sag_boost, 0.10 * sag_boost),
