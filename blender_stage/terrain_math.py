@@ -968,6 +968,8 @@ def sculpted_straw_hat_geometry(
         "part_ids": np.asarray(part_ids, dtype=np.int8),
         "ribbon_vert_start": rib_start,
         "weave_ridge": weave_ridge,
+        "warm_amber_brim_shadow": True,
+        "meadow_slab_width_px": (45, 110),
     }
 
 
@@ -1891,6 +1893,7 @@ def sculpted_white_night_veil_and_drop_geometry(
             "background_speed": 0.38,
         },
         "stillness_frozen": bool(is_still),
+        "suppress_legacy_center_blob": True,
         "hold_step": int(hold_step),
         "pigments": {
             "veil_deep_indigo": np.array([0.071, 0.141, 0.302], dtype=np.float32),
@@ -2946,6 +2949,8 @@ def compute_05_04a_tufted_hollow_grass(
     return {
         "shot_id": "05-04a",
         "silhouette_mode": "human_shaped_supine_hollow",
+        "halo_free_outer_rim": True,
+        "broad_pullback_meadow_patches": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,

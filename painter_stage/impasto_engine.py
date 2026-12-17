@@ -1041,8 +1041,8 @@ def integrate_overhead_figure_and_meadow(
         smooth_m = earthy_base
 
         rng_m = np.random.default_rng((int(seed) + 40421) & 0xFFFFFFFF)
-        # Bold, full-opacity overlapping multi-directional chunky flat-brush gouache meadow patches!
-        stride_m = max(14, int(round(21.0 * s)))
+        # Round 34: Broader, flatter olive-ochre & warm-sage gouache brush patches (eliminates thin wormy pullback noise!)
+        stride_m = max(18, int(round(26.5 * s)))
         ys_m = np.arange(stride_m // 2, H, stride_m)
         xs_m = np.arange(stride_m // 2, W, stride_m)
         gy_m, gx_m = np.meshgrid(ys_m, xs_m, indexing="ij")
@@ -1059,12 +1059,12 @@ def integrate_overhead_figure_and_meadow(
             # Draw ALL RNG parameters unconditionally (ZERO RNG desync / boiling!)
             rx_off = float(rng_m.uniform(-0.44 * stride_m, 0.44 * stride_m))
             ry_off = float(rng_m.uniform(-0.44 * stride_m, 0.44 * stride_m))
-            ang_base_deg = float(rng_m.choice([-44.0, -28.0, -14.0, 4.0, 18.0]))
-            ang_jit_deg = float(rng_m.uniform(-14.0, 14.0))
-            dab_len_base = float(rng_m.uniform(46.0, 88.0)) * s
-            dab_wid_base = float(rng_m.uniform(18.0, 32.0)) * s
+            ang_base_deg = float(rng_m.choice([-36.0, -24.0, -14.0, -4.0]))
+            ang_jit_deg = float(rng_m.uniform(-10.0, 10.0))
+            dab_len_base = float(rng_m.uniform(60.0, 114.0)) * s
+            dab_wid_base = float(rng_m.uniform(26.0, 46.0)) * s
             dab_alp_base = float(rng_m.uniform(0.82, 0.95)) * strength
-            patch_tone_jit = float(rng_m.uniform(-0.07, 0.07))
+            patch_tone_jit = float(rng_m.uniform(-0.045, 0.045))
 
             jx0 = float(np.clip(px_m[mi] + rx_off, 1.0, W - 2.0))
             jy0 = float(np.clip(py_m[mi] + ry_off, 1.0, H - 2.0))
@@ -1085,7 +1085,7 @@ def integrate_overhead_figure_and_meadow(
             ref_c = smooth_m[iy_m, ix_m]
             ang_m = math.radians(ang_base_deg + ang_jit_deg) + lean_i * 0.98
             len_mul = 1.0 + 0.24 * (wc_eff - 0.50)
-            if hp_i > 0.36:
+            if hp_i > 0.24:
                 c0 = c_m_hol_dark
                 c1 = (0.35 * c_m_moss + 0.65 * c_m_hol_dark).astype(np.float32)
             elif wc_eff > 0.60 or lm_v > 0.56:
@@ -1108,9 +1108,9 @@ def integrate_overhead_figure_and_meadow(
                 dab_wid_base,
                 ang_m, c0, c1,
                 alpha_scale=dab_alp_base,
-                height_scale=0.30,
+                height_scale=0.22,
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=0.68, tooth_strength=0.18,
+                edge_tol=0.72, tooth_strength=0.14,
             )
 
         # Warm earthy ochre-gold travelling gust ribbons (ZERO acid lemon-lime, ZERO dark zebra bars!)
@@ -1124,11 +1124,12 @@ def integrate_overhead_figure_and_meadow(
         m_canvas = m_canvas * (1.0 - w_sun_4a) + c_wave_gold_4a * w_sun_4a
         m_canvas = m_canvas * (1.0 - w_shd_4a) + c_wave_moss_4a * w_shd_4a
 
-        # Directional grass-streamline flow strokes along active ENE gust crests (warm earthy ochre/olive!)
+        # Round 34: Broad, flat olive-ochre & warm-sage gouache brush patches along active ENE gust crests
+        # (replaces thin/squiggly bright worm-like 2-segment strokes at 200% pullback macro!)
         rng_fl4 = np.random.default_rng((int(seed) + 41904) & 0xFFFFFFFF)
-        c_fl4_gold = np.array([0.735, 0.712, 0.310], dtype=np.float32)  # #BBB64F warm ochre-gold
-        c_fl4_oliv = np.array([0.525, 0.568, 0.232], dtype=np.float32)  # #86913B earthy olive-sage
-        stride_fl4 = max(18, int(round(30.0 * s)))
+        c_fl4_gold = np.array([0.708, 0.690, 0.298], dtype=np.float32)  # warm earthy ochre-gold
+        c_fl4_oliv = np.array([0.505, 0.554, 0.226], dtype=np.float32)  # earthy warm-sage olive
+        stride_fl4 = max(24, int(round(36.0 * s)))
         ys_fl4 = np.arange(stride_fl4 // 2, H, stride_fl4)
         xs_fl4 = np.arange(stride_fl4 // 2, W, stride_fl4)
         gy_fl4, gx_fl4 = np.meshgrid(ys_fl4, xs_fl4, indexing="ij")
@@ -1136,16 +1137,16 @@ def integrate_overhead_figure_and_meadow(
         px_fl4 = gx_fl4.ravel().astype(np.float32)
         ord_fl4 = rng_fl4.permutation(len(px_fl4))
         py_fl4, px_fl4 = py_fl4[ord_fl4], px_fl4[ord_fl4]
-        bristle_ids_fl4 = (0, 4, 1, 5)
+        bristle_ids_fl4 = (3, 7, 0, 4)
         m_h_fl4 = m_h.copy()
         for fi4 in range(len(px_fl4)):
             frx = float(rng_fl4.uniform(-0.45 * stride_fl4, 0.45 * stride_fl4))
             fry = float(rng_fl4.uniform(-0.45 * stride_fl4, 0.45 * stride_fl4))
-            f_ang_jit = float(rng_fl4.uniform(-0.14, 0.14))
-            f_len_base = float(rng_fl4.uniform(34.0, 58.0)) * s * float(np.clip(0.75 + 0.25 * fig_s, 0.72, 1.08))
-            f_wid_base = float(rng_fl4.uniform(4.4, 8.0)) * s
-            f_alp_jit = float(rng_fl4.uniform(0.82, 1.12))
-            f_curve_sgn = 1.0 if float(rng_fl4.uniform(0.0, 1.0)) >= 0.35 else -1.0
+            f_ang_jit = float(rng_fl4.uniform(-0.12, 0.12))
+            f_len_base = float(rng_fl4.uniform(52.0, 96.0)) * s * float(np.clip(0.82 + 0.18 * fig_s, 0.80, 1.06))
+            f_wid_base = float(rng_fl4.uniform(18.0, 34.0)) * s
+            f_alp_jit = float(rng_fl4.uniform(0.85, 1.08))
+            _ = float(rng_fl4.uniform(0.0, 1.0))  # preserve RNG draw count
 
             fx0 = float(np.clip(px_fl4[fi4] + frx, 2.0, W - 3.0))
             fy0 = float(np.clip(py_fl4[fi4] + fry, 2.0, H - 3.0))
@@ -1168,34 +1169,23 @@ def integrate_overhead_figure_and_meadow(
             if float(hol_core_protect[ify1, ifx1]) > 0.28:
                 continue
 
-            ang_upright = math.radians(-46.0)
-            ang_ene = math.radians(-21.0)
+            ang_upright = math.radians(-34.0)
+            ang_ene = math.radians(-18.0)
             ang_root = ang_upright * (1.0 - gust_surge) + ang_ene * gust_surge + lean_f * 0.85 + f_ang_jit
-            ang_tip = ang_root + f_curve_sgn * (0.14 + 0.12 * gust_surge)
-            seg_len = f_len_base * (0.72 + 0.58 * gust_surge)
-            alp_fl = float(np.clip((0.24 + 0.34 * gust_surge) * f_alp_jit * strength, 0.0, 0.60))
+            seg_len = f_len_base * (0.82 + 0.42 * gust_surge)
+            alp_fl = float(np.clip((0.26 + 0.28 * gust_surge) * f_alp_jit * strength, 0.0, 0.56))
 
             ref_fl = smooth_m[ify1, ifx1]
-            c_root = (0.42 * ref_fl + 0.58 * c_fl4_oliv).astype(np.float32)
-            c_tip = ((0.35 - 0.15 * gust_surge) * ref_fl + (0.65 + 0.15 * gust_surge) * c_fl4_gold).astype(np.float32)
+            c_root = (0.45 * ref_fl + 0.55 * c_fl4_oliv).astype(np.float32)
+            c_tip = (0.35 * ref_fl + (0.45 - 0.15 * gust_surge) * c_fl4_oliv + (0.20 + 0.15 * gust_surge) * c_fl4_gold).astype(np.float32)
             b_a, b_h, b_v = brushes[bristle_ids_fl4[fi4 % len(bristle_ids_fl4)] % len(brushes)]
 
             _stamp_impasto_dab(
                 m_canvas, m_h_fl4, smooth_m, tooth_buf,
-                fx1, fy1, seg_len * 0.72, f_wid_base, ang_root,
-                c_root, c_tip, alpha_scale=alp_fl * 0.88, height_scale=0.05,
-                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.50, tooth_strength=0.14,
+                fx1, fy1, seg_len, f_wid_base, ang_root,
+                c_root, c_tip, alpha_scale=alp_fl, height_scale=0.04,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.68, tooth_strength=0.12,
             )
-            tip_x = float(np.clip(fx1 + math.cos(ang_root) * seg_len * 0.42, 2.0, W - 3.0))
-            tip_y = float(np.clip(fy1 + math.sin(ang_root) * seg_len * 0.42, 2.0, H - 3.0))
-            itx, ity = int(round(tip_x)), int(round(tip_y))
-            if float(hol_core_protect[ity, itx]) <= 0.28:
-                _stamp_impasto_dab(
-                    m_canvas, m_h_fl4, smooth_m, tooth_buf,
-                    tip_x, tip_y, seg_len * 0.62, f_wid_base * 0.72, ang_tip,
-                    c_tip, c_fl4_gold, alpha_scale=alp_fl, height_scale=0.06,
-                    b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.50, tooth_strength=0.14,
-                )
 
         out[:] = m_canvas
         h_out[:] = m_h
@@ -1386,8 +1376,8 @@ def _enrich_overhead_shadow_hollow(
 
     # Subtle pressed-grass ambient occlusion cradle right between the parted legs & underarms
     # (keeps parted limbs 100% distinct in deep #435120 while preventing harsh sunlit wave-crest glare inside the hollow!)
-    cradle_w = np.exp(-((ux_h / 0.140) ** 2 + ((vy_h - 0.50) / 0.46) ** 2)).astype(np.float32)
-    cradle_ao = np.clip(cradle_w * (1.0 - hol_alpha) * 0.82 * strength, 0.0, 0.82)
+    cradle_w = np.exp(-((ux_h / 0.145) ** 2 + ((vy_h - 0.50) / 0.46) ** 2)).astype(np.float32)
+    cradle_ao = np.clip(cradle_w * (1.0 - hol_alpha) * 0.86 * strength, 0.0, 0.86)
     c_cradle_shd = np.array([0.282, 0.348, 0.232], dtype=np.float32)[None, None, :]  # cool-olive pressed-grass AO
     fig_excl = (~fig_mask[py0:py1, px0:px1]).astype(np.float32)
     ao_b = (cradle_ao * fig_excl)[..., None]
@@ -1410,16 +1400,20 @@ def _enrich_overhead_shadow_hollow(
     blend_h = (hol_alpha * fig_excl * (0.90 * strength))[..., None]
     out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - blend_h) + col_hollow * blend_h
 
-    # Flatten heightfield & suppress emboss highlights cleanly over the human hollow (ZERO halo!)
+    # Round 34: Flatten heightfield & widen emboss suppression strictly beyond `hol_collar` so the
+    # flattened-heightfield boundary slope NEVER catches a bright 3D relief halo/moat around the shadow hollow!
     hol_collar = np.clip(_gauss_f32(hol_alpha, sigma=max(2.4, 3.8 * s)) * 1.45, 0.0, 1.0) * fig_excl
+    hol_emboss_guard = np.clip(_gauss_f32(hol_alpha, sigma=max(4.8, 7.8 * s)) * 1.85, 0.0, 1.0) * fig_excl
     h_out[py0:py1, px0:px1] = h_out[py0:py1, px0:px1] * (1.0 - 0.90 * strength * hol_collar)
     if emboss_suppress_out is not None:
         emboss_suppress_out[py0:py1, px0:px1] = np.maximum(
             emboss_suppress_out[py0:py1, px0:px1],
-            np.clip(hol_collar * 0.94 * strength, 0.0, 0.94),
+            np.clip(hol_emboss_guard * 0.96 * strength, 0.0, 0.96),
         )
 
-    # Soft feathery directional grass-tip strokes along the human hollow perimeter (blends organically into meadow!)
+    # Round 34: Halo-free perimeter grass-tip feathering — sample local surrounding meadow color and clamp
+    # feather tips <= local meadow luminance so dark moss troughs NEVER receive a pale bright rim ring!
+    meadow_ref_rim = out.copy()
     rim_band = (sdf_h > -0.014) & (sdf_h < 0.016) & (fig_excl > 0.5)
     ry_b, rx_b = np.where(rim_band)
     if len(ry_b) >= 12:
@@ -1428,28 +1422,34 @@ def _enrich_overhead_shadow_hollow(
         ang_r = np.arctan2(by_g.astype(np.float32) - cy_h, bx_g.astype(np.float32) - cx_h)
         ord_r = np.argsort(ang_r)
         by_g, bx_g = by_g[ord_r], bx_g[ord_r]
-        n_feath = min(44, max(20, int(round(34 * fig_s))))
+        n_feath = min(40, max(18, int(round(30 * fig_s))))
         pick_f = np.linspace(0, len(by_g) - 1, n_feath, dtype=np.int32)
-        flat_ids_h = (0, 4, 1, 5)
+        flat_ids_h = (3, 7, 0, 4)
         for wi, bi_h in enumerate(pick_f):
             bx_p = float(bx_g[bi_h])
             by_p = float(by_g[bi_h])
             sway_w = 0.08 * math.sin(t_wind * 1.15 + wi * 0.65)
             # Gentle ENE wind-aligned grass-tip feathers crossing the boundary softly
-            ang_f = math.radians(-22.0 + float(rng_h.uniform(-24.0, 24.0))) + sway_w
-            f_len = float(rng_h.uniform(8.0, 14.5)) * s * fig_s
-            f_wid = float(rng_h.uniform(2.0, 3.6)) * s * fig_s
-            c_f0 = c_press_wall if (wi % 2 == 0) else c_press_core
-            c_f1 = c_tip_olive if (wi % 2 == 0) else c_press_wall
+            ang_f = math.radians(-22.0 + float(rng_h.uniform(-22.0, 22.0))) + sway_w
+            f_len = float(rng_h.uniform(8.5, 15.0)) * s * fig_s
+            f_wid = float(rng_h.uniform(3.2, 5.8)) * s * fig_s
+            # Sample local meadow slightly outward so feather blends directly into local meadow without any bright halo!
+            out_dir_x = math.cos(float(ang_r[ord_r[bi_h]]))
+            out_dir_y = math.sin(float(ang_r[ord_r[bi_h]]))
+            sx_m = int(np.clip(round(bx_p + out_dir_x * 5.0 * s), 0, W - 1))
+            sy_m = int(np.clip(round(by_p + out_dir_y * 5.0 * s), 0, H - 1))
+            local_m = meadow_ref_rim[sy_m, sx_m]
+            c_f0 = (0.55 * c_press_core + 0.45 * c_press_wall).astype(np.float32)
+            c_f1 = np.minimum(local_m, 0.55 * c_press_wall + 0.45 * local_m).astype(np.float32)
             b_a, b_h, b_v = brushes[flat_ids_h[wi % len(flat_ids_h)] % len(brushes)]
             _stamp_impasto_dab(
                 out, h_out, out, tooth_buf,
                 bx_p, by_p, f_len, f_wid, ang_f,
                 c_f0, c_f1,
-                alpha_scale=float(rng_h.uniform(0.32, 0.48)) * strength,
+                alpha_scale=float(rng_h.uniform(0.28, 0.44)) * strength,
                 height_scale=0.0,  # zero height ridge -> zero rim halo!
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=1.8, tooth_strength=0.16,
+                edge_tol=1.8, tooth_strength=0.14,
             )
 
     # Re-dampen heightfield cleanly after perimeter feathers
@@ -3835,6 +3835,7 @@ def sculpt_white_night_particles_and_veils(
     seed: int = 20250501,
     frame_idx: int = 0,
     arrival_drift: float = 0.0,
+    override_mask_out: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Round 22: Bold full-opacity nocturnal gouache overhaul of `05-06a..e` White-Night Finale.
 
@@ -3868,8 +3869,11 @@ def sculpt_white_night_particles_and_veils(
 
     sky_luma_loc = _gauss_f32(luma, sigma=max(10.0, 18.0 * s))
     excess_luma = luma - sky_luma_loc
-    # Preserve real-footage moving crisp white petals above the ridge; dissolve blocky square blue dots completely!
-    pet_raw = (excess_luma > 0.145) & (sat < 0.34) & (luma > 0.45)
+    # Preserve real-footage moving crisp small white petals above the ridge; dissolve blocky square blue dots
+    # AND suppress any large legacy center blue oval blob (`05-06b`) completely!
+    pet_cand_raw = (excess_luma > 0.145) & (sat < 0.34) & (luma > 0.45)
+    pet_density = _gauss_f32(pet_cand_raw.astype(np.float32), sigma=max(6.0, 10.0 * s))
+    pet_raw = pet_cand_raw & (pet_density < 0.35)
 
     out = canvas.copy()
     h_out = height_buf.copy()
@@ -3940,10 +3944,13 @@ def sculpt_white_night_particles_and_veils(
     # Subtle cold-press paper tooth modulation
     sky_base = np.clip(sky_base * (0.96 + 0.08 * tooth_buf[..., None]), 0.034, 0.955).astype(np.float32)
 
-    # Full-opacity blend over the entire sky (dissolving flat ref_img & blocky square blue dots!)
-    w_sky_full = (0.95 * strength)
+    # Round 34: Full-opacity sky replacement (1.0 at standard strength >= 0.5) so `main`'s legacy center
+    # fuzzy blue oval blob on `05-06b` and square blue dots NEVER bleed through!
+    w_sky_full = float(np.clip(strength / 0.50, 0.0, 1.0))
     out = out * (1.0 - w_sky_full) + sky_base * w_sky_full
-    h_out = h_out * (1.0 - 0.88 * strength)
+    h_out = h_out * (1.0 - w_sky_full)
+    if override_mask_out is not None:
+        override_mask_out[:] = np.maximum(override_mask_out, np.float32(w_sky_full))
 
     # 3. Sweeping Horizontal/Arching Atmospheric Hog-Bristle Gouache Sky & Cloud-Veil Bands
     rng_sky = np.random.default_rng((int(seed) + 22061) & 0xFFFFFFFF)
@@ -3953,8 +3960,8 @@ def sculpt_white_night_particles_and_veils(
     for vi in range(54):
         u_v = float(rng_sky.uniform(0.02, 0.98))
         v_v = float(rng_sky.uniform(0.04, 0.80))
-        vx = (u_v * float(W) - 82.0 * ad * 0.38 * s) % float(W)
-        vy = v_v * float(H) + 42.0 * ad * 0.38 * s
+        vx = (u_v * float(W) - 96.0 * ad * 0.44 * s) % float(W)
+        vy = v_v * float(H) + 52.0 * ad * 0.44 * s
         # Arching sky stroke angle following the nocturnal dome
         arch_ang = -0.10 + 0.22 * (u_v - 0.5) + float(rng_sky.uniform(-0.08, 0.08))
         if v_v < 0.30:
@@ -3967,8 +3974,9 @@ def sculpt_white_night_particles_and_veils(
             c_v0 = c_mist_lo if (vi % 2 == 0) else c_mist_hi
             c_v1 = c_mid_lit if (vi % 3 == 0) else c_mist_lo
         b_a, b_h, b_v = brushes[flat_ids_wn[vi % len(flat_ids_wn)]]
+        # Pass `sky_base` as edge_ref so `ref_img`'s legacy blue blob boundary NEVER clips cloud-veil strokes!
         _stamp_impasto_dab(
-            veil_canvas, veil_h, ref_img, tooth_buf,
+            veil_canvas, veil_h, sky_base, tooth_buf,
             vx, vy,
             float(rng_sky.uniform(108.0, 212.0)) * s,
             float(rng_sky.uniform(22.0, 50.0)) * s,
@@ -3988,8 +3996,8 @@ def sculpt_white_night_particles_and_veils(
         (0.18, 0.66, 0.28, 0.038, -0.09, 0.30),
     ]
     for wi_idx, (wu, wv, wlen, wthick, wang, walp) in enumerate(wisp_specs):
-        wx_c = (wu * float(W) - 86.0 * ad * 0.38 * s)
-        wy_c = wv * float(H) + 44.0 * ad * 0.38 * s
+        wx_c = (wu * float(W) - 102.0 * ad * 0.44 * s)
+        wy_c = wv * float(H) + 54.0 * ad * 0.44 * s
         dx_w = (xx - wx_c) / max(wlen * float(W), 1.0)
         dy_w = (yy - wy_c - 18.0 * s * np.sin(dx_w * math.pi + wi_idx) - wang * (xx - wx_c)) / max(wthick * float(H), 1.0)
         wisp_a = (
@@ -4197,8 +4205,8 @@ def sculpt_white_night_particles_and_veils(
     ]
     for mi, (u_m, v_m, rad_m) in enumerate(mote_anchors):
         lm = 0.85 + 0.15 * (mi % 3)
-        mx = u_m * float(W) - (24.0 * ad * lm * s)
-        my = v_m * float(H) + (58.0 * ad * lm * s)
+        mx = u_m * float(W) - (30.0 * ad * lm * s)
+        my = v_m * float(H) + (70.0 * ad * lm * s)
         rm = rad_m * s
         rbox = int(math.ceil(rm * 2.5)) + 2
         my0 = max(0, int(round(my)) - rbox)
@@ -4231,8 +4239,8 @@ def sculpt_white_night_particles_and_veils(
     ]
     for bi, (u_bk, v_bk, rad_bk) in enumerate(fg_bokeh_anchors):
         lm_fg = 0.90 + 0.12 * (bi % 3)
-        bx_f = u_bk * float(W) - (44.0 * ad * lm_fg * s)
-        by_f = v_bk * float(H) + (104.0 * ad * lm_fg * s)
+        bx_f = u_bk * float(W) - (52.0 * ad * lm_fg * s)
+        by_f = v_bk * float(H) + (120.0 * ad * lm_fg * s)
         rf = rad_bk * s
         rbox_f = int(math.ceil(rf * 2.4)) + 2
         by0, by1 = max(0, int(round(by_f)) - rbox_f), min(H, int(round(by_f)) + rbox_f + 1)
@@ -4358,11 +4366,11 @@ def sculpt_straw_hat_and_linen_skirt(
         out[meadow_3b] = out[meadow_3b] * (1.0 - 0.92 * strength) + (0.16 * smooth_3b[meadow_3b] + 0.84 * base_diag[meadow_3b]) * (0.92 * strength)
         h_out[meadow_3b] *= (1.0 - 0.84 * strength)
 
-        # Round 33: Bold, directional chunky flat-brush gouache slabs in earthy olive-ochre, sunlit warm
-        # chartreuse-gold, and deep moss-umber shadow patches (replaces smooth/airbrushed meadow wash while
-        # preserving on-2s ENE wind-wave motion & palette continuity into 05-04a)!
+        # Round 34: Bold, sweeping broad flat-brush gouache slabs (45-110px wide, 2.2x broader/longer than Round 33,
+        # dramatically fewer fine speckles) of warm sunlit olive-ochre vs. deep moss-umber shadow pools with smooth
+        # on-2s ENE wind-wave flow and clean palette continuity into 05-04a!
         flat_ids_3b = (3, 7, 0, 4)
-        stride_3b = max(13, int(round(18.5 * s)))
+        stride_3b = max(22, int(round(31.0 * s)))
         ys_3b = np.arange(stride_3b // 2, H, stride_3b)
         xs_3b = np.arange(stride_3b // 2, W, stride_3b)
         gy_3b, gx_3b = np.meshgrid(ys_3b, xs_3b, indexing="ij")
@@ -4370,21 +4378,21 @@ def sculpt_straw_hat_and_linen_skirt(
         ord_3b = rng.permutation(len(px_3b))
         py_3b, px_3b = py_3b[ord_3b], px_3b[ord_3b]
 
-        c_3b_chart = np.array([0.768, 0.742, 0.302], dtype=np.float32)  # warm sunlit chartreuse-gold gouache slab
-        c_3b_umber = np.array([0.165, 0.218, 0.092], dtype=np.float32)  # #2A3817 deep moss-umber shadow patch
+        c_3b_chart = np.array([0.780, 0.752, 0.302], dtype=np.float32)  # warm sunlit chartreuse-gold gouache slab
+        c_3b_umber = np.array([0.148, 0.198, 0.084], dtype=np.float32)  # #263215 deep moss-umber shadow patch
 
         m3_canvas = out.copy()
         m3_h = h_out.copy()
         adv_px_3b = 112.0 * s
         for mi in range(len(px_3b)):
             # Unconditional RNG draws before mask check -> ZERO RNG desync / boiling!
-            rx_off = float(rng.uniform(-0.44 * stride_3b, 0.44 * stride_3b))
-            ry_off = float(rng.uniform(-0.44 * stride_3b, 0.44 * stride_3b))
-            ang_jit_deg = float(rng.uniform(-24.0, 24.0))
-            dab_len_base = float(rng.uniform(48.0, 96.0)) * s
-            dab_wid_base = float(rng.uniform(22.0, 40.0)) * s
+            rx_off = float(rng.uniform(-0.42 * stride_3b, 0.42 * stride_3b))
+            ry_off = float(rng.uniform(-0.42 * stride_3b, 0.42 * stride_3b))
+            ang_jit_deg = float(rng.uniform(-12.0, 12.0))
+            dab_len_base = float(rng.uniform(96.0, 178.0)) * s
+            dab_wid_base = float(rng.uniform(46.0, 88.0)) * s
             dab_alp_base = float(rng.uniform(0.88, 0.97)) * strength
-            tone_jit = float(rng.uniform(-0.10, 0.10))
+            tone_jit = float(rng.uniform(-0.04, 0.04))
 
             jx0 = float(np.clip(px_3b[mi] + rx_off, 1.0, W - 2.0))
             jy0 = float(np.clip(py_3b[mi] + ry_off, 1.0, H - 2.0))
@@ -4433,12 +4441,12 @@ def sculpt_straw_hat_and_linen_skirt(
                 dab_wid_base,
                 ang_3b, c0, c1,
                 alpha_scale=dab_alp_base,
-                height_scale=0.64,
+                height_scale=0.28,
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=0.60, tooth_strength=0.22,
+                edge_tol=0.78, tooth_strength=0.16,
             )
 
-        # Coherent ENE travelling wind-wave tonal field (keeps travelling wave readable under chunky top slabs!)
+        # Coherent ENE travelling wind-wave tonal field (keeps travelling wave readable under broad top slabs!)
         sun_patch_3b = np.clip((wc_3b - 0.42) / 0.48, 0.0, 1.0) ** 1.04
         shd_patch_3b = np.clip((0.48 - wc_3b) / 0.44, 0.0, 1.0) ** 1.08
         c_dapple_sun = np.array([0.758, 0.735, 0.312], dtype=np.float32)[None, None, :]
@@ -4449,11 +4457,11 @@ def sculpt_straw_hat_and_linen_skirt(
         m3_canvas = m3_canvas * (1.0 - w_sun_3b) + c_dapple_sun * w_sun_3b
         m3_canvas = m3_canvas * (1.0 - w_shd_3b) + c_dapple_moss * w_shd_3b
 
-        # Round 33: Hero chunky directional flat-brush gouache slabs on top (smoothly driven by wc_3b ENE wind wave!)
+        # Round 34: Hero sweeping broad flat-brush gouache slabs (46-104px wide!) smoothly driven by wc_3b ENE wind wave
         rng_fl3 = np.random.default_rng((int(seed) + 31903) & 0xFFFFFFFF)
         c_fl3_gold = np.array([0.768, 0.742, 0.304], dtype=np.float32)  # sunlit warm chartreuse-gold slab
         c_fl3_oliv = np.array([0.525, 0.568, 0.232], dtype=np.float32)  # earthy olive-ochre slab
-        stride_fl3 = max(18, int(round(25.0 * s)))
+        stride_fl3 = max(30, int(round(44.0 * s)))
         ys_fl3 = np.arange(stride_fl3 // 2, H, stride_fl3)
         xs_fl3 = np.arange(stride_fl3 // 2, W, stride_fl3)
         gy_fl3, gx_fl3 = np.meshgrid(ys_fl3, xs_fl3, indexing="ij")
@@ -4464,13 +4472,13 @@ def sculpt_straw_hat_and_linen_skirt(
         m3_h_fl3 = m3_h.copy()
         for fi3 in range(len(px_fl3)):
             # Unconditional RNG draws BEFORE any mask/threshold continue!
-            frx = float(rng_fl3.uniform(-0.45 * stride_fl3, 0.45 * stride_fl3))
-            fry = float(rng_fl3.uniform(-0.45 * stride_fl3, 0.45 * stride_fl3))
-            f_ang_jit = float(rng_fl3.uniform(-0.28, 0.28))
-            f_len_base = float(rng_fl3.uniform(36.0, 68.0)) * s
-            f_wid_base = float(rng_fl3.uniform(16.0, 28.0)) * s
-            f_alp_jit = float(rng_fl3.uniform(0.86, 1.06))
-            f_curve_sgn = 1.0 if float(rng_fl3.uniform(0.0, 1.0)) >= 0.35 else -1.0
+            frx = float(rng_fl3.uniform(-0.42 * stride_fl3, 0.42 * stride_fl3))
+            fry = float(rng_fl3.uniform(-0.42 * stride_fl3, 0.42 * stride_fl3))
+            f_ang_jit = float(rng_fl3.uniform(-0.14, 0.14))
+            f_len_base = float(rng_fl3.uniform(96.0, 184.0)) * s
+            f_wid_base = float(rng_fl3.uniform(46.0, 96.0)) * s
+            f_alp_jit = float(rng_fl3.uniform(0.88, 1.04))
+            _ = float(rng_fl3.uniform(0.0, 1.0))
 
             fx0 = float(np.clip(px_fl3[fi3] + frx, 2.0, W - 3.0))
             fy0 = float(np.clip(py_fl3[fi3] + fry, 2.0, H - 3.0))
@@ -4493,12 +4501,11 @@ def sculpt_straw_hat_and_linen_skirt(
             ds_f = float(diag_sun[ify1, ifx1])
             wc_dst = float(wc_3b[ify1, ifx1])
             wave_tone = float(np.clip(0.22 * ds_f + 0.78 * wc_dst, 0.0, 1.0))
-            ang_upright = math.radians(-38.0)
+            ang_upright = math.radians(-30.0)
             ang_ene = math.radians(-16.0)
             ang_root = ang_upright * (1.0 - gust_surge) + ang_ene * gust_surge + lean_f * 0.92 + f_ang_jit
-            ang_tip = ang_root + f_curve_sgn * (0.16 + 0.12 * gust_surge)
-            seg_len = f_len_base * (0.78 + 0.48 * gust_surge)
-            alp_fl = float(np.clip((0.44 + 0.28 * gust_surge) * f_alp_jit * strength, 0.0, 0.76))
+            seg_len = f_len_base * (0.86 + 0.36 * gust_surge)
+            alp_fl = float(np.clip((0.46 + 0.26 * gust_surge) * f_alp_jit * strength, 0.0, 0.76))
 
             if wave_tone < 0.50:
                 wt_l = wave_tone / 0.50
@@ -4512,21 +4519,17 @@ def sculpt_straw_hat_and_linen_skirt(
 
             _stamp_impasto_dab(
                 m3_canvas, m3_h_fl3, smooth_3b, tooth_buf,
-                fx1, fy1, seg_len * 0.80, f_wid_base, ang_root,
-                c_root, c_tip, alpha_scale=alp_fl, height_scale=0.58,
-                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.55, tooth_strength=0.22,
+                fx1, fy1, seg_len, f_wid_base, ang_root,
+                c_root, c_tip, alpha_scale=alp_fl, height_scale=0.24,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.75, tooth_strength=0.16,
             )
-            tip_x = float(np.clip(fx1 + math.cos(ang_root) * seg_len * 0.34, 2.0, W - 3.0))
-            tip_y = float(np.clip(fy1 + math.sin(ang_root) * seg_len * 0.34, 2.0, H - 3.0))
-            itx, ity = int(round(tip_x)), int(round(tip_y))
-            if meadow_3b_pad[ity, itx]:
-                _stamp_impasto_dab(
-                    m3_canvas, m3_h_fl3, smooth_3b, tooth_buf,
-                    tip_x, tip_y, seg_len * 0.66, f_wid_base * 0.82, ang_tip,
-                    c_tip, (c_fl3_oliv * (1.0 - wave_tone) + c_fl3_gold * wave_tone).astype(np.float32),
-                    alpha_scale=alp_fl * 0.88, height_scale=0.52,
-                    b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.55, tooth_strength=0.20,
-                )
+
+        # Post-slab coherent ENE wind-wave tonal glaze: preserves crisp broad-brush slab texture while
+        # keeping sunlit olive-ochre crests vs. deep moss-umber shadow pools and travelling wave motion unmistakable!
+        w_sun_post = (sun_patch_3b * m3_pad_f * (0.44 * strength))[..., None]
+        w_shd_post = (shd_patch_3b * m3_pad_f * (0.40 * strength))[..., None]
+        m3_canvas = m3_canvas * (1.0 - w_sun_post) + c_dapple_sun * w_sun_post
+        m3_canvas = m3_canvas * (1.0 - w_shd_post) + c_dapple_moss * w_shd_post
 
         out[meadow_3b] = m3_canvas[meadow_3b]
         h_out[meadow_3b] = m3_h_fl3[meadow_3b]
@@ -4570,17 +4573,18 @@ def sculpt_straw_hat_and_linen_skirt(
         stitch_wave = np.cos(ang_ell * 42.0 + np.floor(r_ell * 14.0) * 1.45)
         weave_tex = (0.62 * coil_wave + 0.38 * stitch_wave * (0.45 + 0.55 * coil_wave)).astype(np.float32)
 
-        # Rich golden-ochre / warm-amber / burnt-sienna straw palette (#E6B84C sunlit -> #8E5224 / #5A3014 shaded!)
+        # Round 34: Warm golden-ochre / amber-sienna straw palette (keeps lower brim luminous amber-sienna
+        # without muddy dark-brown smudging!)
         c_straw_cream  = np.array([0.952, 0.878, 0.545], dtype=np.float32)  # blazing sunlit crown/brim rim highlight
         c_straw_gold   = np.array([0.902, 0.722, 0.298], dtype=np.float32)  # #E6B84C golden-ochre sunlit straw
-        c_straw_amber  = np.array([0.768, 0.545, 0.218], dtype=np.float32)  # warm-amber mid straw
-        c_straw_sienna = np.array([0.557, 0.322, 0.141], dtype=np.float32)  # #8E5224 rich burnt-sienna shaded right
-        c_straw_umber  = np.array([0.353, 0.188, 0.078], dtype=np.float32)  # #5A3014 deep umber shadow & underside
+        c_straw_amber  = np.array([0.805, 0.582, 0.232], dtype=np.float32)  # warm-amber mid straw
+        c_straw_sienna = np.array([0.675, 0.435, 0.182], dtype=np.float32)  # #AC6F2E warm amber-sienna shaded brim
+        c_straw_umber  = np.array([0.568, 0.348, 0.146], dtype=np.float32)  # #915925 warm golden-sienna crease (zero muddy brown!)
 
-        # Compute full-opacity sculpted straw tone map (completely replaces flat geometric baseline!)
+        # Compute full-opacity sculpted straw tone map (keep lower brim floor warm amber-sienna >= 0.24!)
         lit_val = np.clip(
-            0.54 + 0.48 * sun_proj + 0.12 * is_crown - 0.34 * crown_crease + 0.09 * weave_tex,
-            0.0, 1.0,
+            0.58 + 0.42 * sun_proj + 0.12 * is_crown - 0.28 * crown_crease + 0.08 * weave_tex,
+            0.22, 1.0,
         )
         t_u = np.clip(lit_val / 0.28, 0.0, 1.0)[..., None]
         t_s = np.clip((lit_val - 0.26) / 0.24, 0.0, 1.0)[..., None]
@@ -4706,17 +4710,19 @@ def sculpt_straw_hat_and_linen_skirt(
                 out = out * (1.0 - tw_a) + tail_col * tw_a
                 h_out = h_out * (1.0 - tail_w * 0.65 * strength) + (0.34 * tail_w * strength)
 
-        # 1d) Round 29: Soft painterly earthy olive-moss & ochre-gold grass tuft clusters nestled organically
-        #     into the deep cast shadow under the hat brim (unified with Round 28 05-04a earthy palette!)
+        # 1d) Round 34: Soft painterly earthy olive-moss & ochre-gold grass tuft clusters nestled strictly
+        #     OUTSIDE the hat brim (`1.0 - hat_soft`) so dark tufts NEVER smudge over the crisp golden-amber lower brim!
         rng_gr = np.random.default_rng((int(seed) + 80305) & 0xFFFFFFFF)
         c_tuft_deep = np.array([0.208, 0.271, 0.114], dtype=np.float32)  # #35451D
         c_tuft_moss = np.array([0.282, 0.353, 0.149], dtype=np.float32)  # #485A26
         c_tuft_gold = np.array([0.725, 0.706, 0.306], dtype=np.float32)  # #B9B44E
+        tuft_canvas = out.copy()
+        tuft_h = h_out.copy()
         tuft_angles_deg = [18.0, 38.0, 58.0, 78.0, 98.0, 118.0, 138.0, 158.0]
         for ci_g, base_deg in enumerate(tuft_angles_deg):
             for bi_g in range(3):
                 th_t = math.radians(base_deg + float(rng_gr.uniform(-9.0, 9.0)))
-                rad_r = float(rng_gr.uniform(0.98, 1.24))
+                rad_r = float(rng_gr.uniform(1.06, 1.28))
                 x0_g = hx + math.cos(th_t) * rx * rad_r
                 y0_g = hy + math.sin(th_t) * ry * rad_r
                 wx_g = -0.62 + (x0_g / max(float(W), 1.0) - 0.50) * 4.8
@@ -4731,7 +4737,7 @@ def sculpt_straw_hat_and_linen_skirt(
                 c1_g = c_tuft_moss if (bi_g == 0) else (c_tuft_moss * (0.45 - 0.25 * wc_g) + c_tuft_gold * (0.55 + 0.25 * wc_g)).astype(np.float32)
                 b_a, b_h, b_v = brushes[(ci_g + bi_g) % 4]
                 _stamp_impasto_dab(
-                    out, h_out, ref_img, tooth_buf,
+                    tuft_canvas, tuft_h, ref_img, tooth_buf,
                     jx_g, jy_g, dab_l, dab_w, ang_g,
                     c0_g, c1_g,
                     alpha_scale=float(rng_gr.uniform(0.68, 0.86)) * strength,
@@ -4739,6 +4745,9 @@ def sculpt_straw_hat_and_linen_skirt(
                     b_alpha=b_a, b_height=b_h, b_val=b_v,
                     edge_tol=0.95, tooth_strength=0.18,
                 )
+        outside_hat = (1.0 - hat_soft)[..., None]
+        out = out * (1.0 - outside_hat) + tuft_canvas * outside_hat
+        h_out = h_out * hat_soft + tuft_h * (1.0 - hat_soft)
 
     # 2. Round 20: FULL-OPACITY Chiseled Angular Pleated White Linen Skirt
     #    (eliminates flat uniform blue-striped fan! Thick angular cream-white sunlit planes `#FBF7EE`
@@ -6155,16 +6164,20 @@ def apply_impasto_brushwork(
             override_mask_out=plume_override_mask,
         )
 
-    # 3f. Round 12: Optional white-night drifting ink-drop/petal gouache edges & moonlit cloud-veil depth (`05-06a..e`):
+    # 3f. Round 12 + Round 34: Optional white-night drifting ink-drop/petal gouache edges & moonlit cloud-veil depth (`05-06a..e`):
     # softens polygonal low-res droplet/petal edges into hand-painted gouache feathers with trailing
-    # moonlit-indigo / luminous-ultramarine ink blooms & directional nocturnal cloud veils (on-2s locked)!
+    # moonlit-indigo / luminous-ultramarine ink blooms & directional nocturnal cloud veils (on-2s locked),
+    # and suppresses `main`'s legacy center blue oval blob (`05-06b`) cleanly via `wn_override_mask`!
+    wn_override_mask = None
     if is_night and float(white_night_particle_sculpt) > 1e-4:
+        wn_override_mask = np.zeros((H, W), dtype=np.float32)
         canvas, height_buf = sculpt_white_night_particles_and_veils(
             canvas, height_buf, img_f32, tooth_buf, brushes,
             strength=float(white_night_particle_sculpt),
             seed=seed,
             frame_idx=frame_idx,
             arrival_drift=float(sakuga_05_06a_arrival_drift),
+            override_mask_out=wn_override_mask,
         )
 
     # 3g. Round 12: Optional woven straw-hat concentric bristle rim & linen-skirt crease impasto (`05-03b`):
@@ -6269,9 +6282,9 @@ def apply_impasto_brushwork(
 
         canvas = canvas + pos_r * r_gain * (hi_tint - canvas * 0.34) - neg_r * (r_gain * 0.74) * (canvas - sh_tint * 0.45)
 
-    # Blend impasto canvas with original by `strength` (preventing baseline V-triangle/comb-tooth/jagged ghost bleed!)
+    # Blend impasto canvas with original by `strength` (preventing baseline V-triangle/comb-tooth/jagged/blue-blob ghost bleed!)
     override_mask = None
-    for _om in (twi_override_mask, plume_override_mask, horizon_override_mask, petal_override_mask):
+    for _om in (twi_override_mask, plume_override_mask, horizon_override_mask, petal_override_mask, wn_override_mask):
         if _om is not None:
             override_mask = _om if override_mask is None else np.maximum(override_mask, _om)
 

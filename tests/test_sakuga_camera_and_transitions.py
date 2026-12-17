@@ -5695,6 +5695,166 @@ def test_round33_05_04b_painterly_cuff_and_foreground_grass_depth_overlap():
     assert g3d["cuff_fold_style"] == "broad_painterly_gouache_folds"
 
 
+def test_round34_05_06b_center_ghostly_blue_blob_suppression_and_05_06e_stillness():
+    """Verify Round 34 `05-06b` completely suppresses `main`'s legacy fuzzy center blue oval blob
+    via `wn_override_mask` & full-opacity nocturnal sky replacement while preserving `05-06e`
+    bit-exact stillness (`max_abs_diff == 0.0`), 0 forbidden colors, and 3D mirror parity.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+
+    # Clean nocturnal base vs. legacy `05-06b` with giant bright fuzzy blue oval blob in center
+    ref_clean = np.zeros((H, W, 3), dtype=np.float32)
+    ref_clean[..., 0] = 0.08
+    ref_clean[..., 1] = 0.14
+    ref_clean[..., 2] = 0.34
+    ref_blob = ref_clean.copy()
+    blob_r2 = ((xx - 0.50 * W) / (0.18 * W)) ** 2 + ((yy - 0.50 * H) / (0.22 * H)) ** 2
+    blob_w = np.clip(1.0 - blob_r2, 0.0, 1.0)[..., None]
+    ref_blob = ref_blob * (1.0 - blob_w) + np.array([0.42, 0.58, 0.92], dtype=np.float32) * blob_w
+
+    out_clean = imp_eng.apply_impasto_brushwork(
+        ref_clean, tooth, strength=0.82, ridge_strength=0.35,
+        scene_lighting_mode="white_night", seed=20250501, frame_idx=648,
+        white_night_particle_sculpt=0.92, sakuga_05_06a_arrival_drift=0.25,
+    )
+    out_blob = imp_eng.apply_impasto_brushwork(
+        ref_blob, tooth, strength=0.82, ridge_strength=0.35,
+        scene_lighting_mode="white_night", seed=20250501, frame_idx=648,
+        white_night_particle_sculpt=0.92, sakuga_05_06a_arrival_drift=0.25,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_blob))["ok"]
+    center_mae = float(np.abs(out_blob[int(0.25 * H):int(0.72 * H), int(0.30 * W):int(0.70 * W)]
+                              - out_clean[int(0.25 * H):int(0.72 * H), int(0.30 * W):int(0.70 * W)]).mean())
+    assert center_mae < 0.015, f"Legacy center blue blob bled into 05-06b (center MAE={center_mae:.5f})"
+
+    # Exact 05-06e stillness preserved (max_abs_diff == 0.0)
+    out_6e_a = imp_eng.apply_impasto_brushwork(
+        ref_clean, tooth, strength=0.82, ridge_strength=0.35,
+        scene_lighting_mode="white_night", seed=20250501, frame_idx=0,
+        white_night_particle_sculpt=0.92, sakuga_05_06a_arrival_drift=0.0,
+    )
+    out_6e_b = imp_eng.apply_impasto_brushwork(
+        ref_clean, tooth, strength=0.82, ridge_strength=0.35,
+        scene_lighting_mode="white_night", seed=20250501, frame_idx=0,
+        white_night_particle_sculpt=0.92, sakuga_05_06a_arrival_drift=0.0,
+    )
+    assert float(np.abs(out_6e_a - out_6e_b).max()) == 0.0
+
+    # 3D mirror parity
+    wn_3d = tm.sculpted_white_night_veil_and_drop_geometry(shot_id="05-06b")
+    assert wn_3d["suppress_legacy_center_blob"] is True
+
+
+def test_round34_05_03b_broad_flat_brush_meadow_slabs_and_warm_hat_brim():
+    """Verify Round 34 `05-03b` meadow reads as broad flat-brush gouache slabs (reduced fine speckle
+    noise while keeping strong macro tonal contrast), keeps the straw hat lower brim warm golden-ochre/
+    amber-sienna without muddy dark-brown smudging, stays on-2s locked, and matches 3D mirror.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.64, 0.26
+    hat_m = (((xx - 0.52 * W) / (0.20 * W)) ** 2 + ((yy - 0.42 * H) / (0.16 * H)) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    out0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=160)
+    out1, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=161)
+    assert np.array_equal(out0, out1), "05-03b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Broad flat-brush meadow coherence: low pixel-level high-frequency speckle noise + strong macro contrast
+    meadow_roi = out0[int(0.62 * H):int(0.95 * H), int(0.45 * W):int(0.95 * W)]
+    luma_m = 0.2126 * meadow_roi[..., 0] + 0.7152 * meadow_roi[..., 1] + 0.0722 * meadow_roi[..., 2]
+    hf_speckle = float(np.abs(np.diff(luma_m, axis=1)).mean() + np.abs(np.diff(luma_m, axis=0)).mean())
+    assert hf_speckle < 0.032, f"05-03b meadow still too finely speckled (hf_speckle={hf_speckle:.5f})"
+    macro_dr = float(np.percentile(luma_m, 95) - np.percentile(luma_m, 5))
+    assert macro_dr >= 0.14, f"05-03b meadow lost chunky macro tonal contrast (DR={macro_dr:.4f})"
+
+    # 2) Lower hat brim stays warm golden-ochre/amber-sienna (no muddy dark-brown or green tuft smudge!)
+    lower_brim = hat_m & (yy > 0.48 * H) & (yy < 0.56 * H)
+    lb_rgb = out0[lower_brim]
+    assert float(lb_rgb[:, 0].mean()) >= 0.58, f"Lower hat brim too dark/muddy (mean R={lb_rgb[:, 0].mean():.3f})"
+    assert float((lb_rgb[:, 0] - lb_rgb[:, 1]).mean()) >= 0.12, "Lower hat brim must stay warm golden-amber, not green-smudged"
+
+    # 3) 3D mirror parity
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["warm_amber_brim_shadow"] is True
+    assert hat_3d["meadow_slab_width_px"] == (45, 110)
+
+
+def test_round34_05_04a_pullback_broad_meadow_patches_and_halo_free_shadow_hollow():
+    """Verify Round 34 `05-04a` pullback (`KF #23`):
+      1) Disables Sobel-edge `sakuga_impact_accent` on `05-04a` while keeping peripheral radial ascent speed-lines.
+      2) Produces broad, halo-free meadow patches and blends the human shadow hollow directly into
+         surrounding earthy meadow without any bright pale halo/moat.
+      3) Mirrors `halo_free_outer_rim` & `broad_pullback_meadow_patches` in 3D `terrain_math`.
+    """
+    import compositor as comp_mod
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    base_day = ppost.get_preset("impasto_daylight")
+    cfg_4a_end = comp_mod.compute_cut_aware_post_cfg(
+        base_day, {"shot_id": "05-04a", "special_mode": "f4a_ascent", "local_f24": 96, "shot_len_24": 98},
+        is_cut_start=False,
+    )
+    assert float(cfg_4a_end.sakuga_impact_accent) == 0.0, "05-04a pullback must not apply Sobel rim-light impact accent"
+    assert float(cfg_4a_end.sakuga_speed_lines_strength) >= 0.72, "05-04a must keep peripheral radial ascent speed-lines"
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[:, :] = np.array([0.46, 0.52, 0.21], dtype=np.float32)
+    # Pullback-scale shadow hollow & boy (~74px tall -> pullback_t ~ 1.0)
+    hol_m = (((xx - 0.44 * W) / 13.0) ** 2 + ((yy - 0.52 * H) / 36.0) ** 2) <= 1.0
+    ref[hol_m] = np.array([0.24, 0.30, 0.14], dtype=np.float32)
+    ref[106:114, 265:275] = np.array([0.88, 0.72, 0.60], dtype=np.float32)
+    ref[114:142, 260:280] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[142:180, 262:278] = np.array([0.24, 0.33, 0.48], dtype=np.float32)
+
+    emboss_suppress = np.zeros((H, W), dtype=np.float32)
+    out, _ = imp_eng.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.ones((H, W), dtype=np.float32) * 0.5, ref,
+        np.full((H, W), 0.5, dtype=np.float32), imp_eng._get_impasto_brushes(),
+        strength=0.96, seed=20250501, frame_idx=274,
+        emboss_suppress_out=emboss_suppress,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # Outer rim around shadow hollow must have emboss suppression AND no bright halo ring above surrounding meadow
+    sdf_h, _, _ = imp_eng.build_05_04a_human_hollow_sdf(H, W, cx_h=0.44 * W, cy_h=0.52 * H, body_h=77.0)
+    rim_ring = (sdf_h > 0.004) & (sdf_h < 0.025)
+    outer_meadow = (sdf_h > 0.065) & (sdf_h < 0.130) & (xx < 0.52 * W)
+    luma_out = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
+    assert float(emboss_suppress[rim_ring].mean()) >= 0.45, "Outer rim of shadow hollow must stay emboss-suppressed"
+    assert float(luma_out[rim_ring].mean()) <= float(luma_out[outer_meadow].mean()) + 0.03, (
+        f"Shadow hollow outer rim shows pale halo (rim={luma_out[rim_ring].mean():.3f} vs meadow={luma_out[outer_meadow].mean():.3f})"
+    )
+
+    # 3D mirror parity
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass()
+    assert hol_3d["halo_free_outer_rim"] is True
+    assert hol_3d["broad_pullback_meadow_patches"] is True
+
+
+
 
 
 

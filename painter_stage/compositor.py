@@ -203,9 +203,9 @@ def compute_cut_aware_post_cfg(
             overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.72 + 0.20 * ascent_boost)
             overrides["sakuga_speed_lines_mode"] = "radial_ascent"
             overrides["sakuga_speed_lines_velocity"] = vel_4a
-            if u_ascent >= 0.90:
-                overrides["sakuga_impact_accent"] = max(float(base_cfg.sakuga_impact_accent), 0.46 * float(tm.smoothstep(0.90, 0.99, u_ascent)))
-                overrides["sakuga_impact_mode"] = "daylight_gold"
+            # Round 34: Do NOT apply Sobel-edge `sakuga_impact_accent` on 05-04a pullback (it painted bright
+            # worm-like edge lines across meadow brush texture and a pale halo/moat around the shadow hollow!).
+            # Peripheral radial ascent speed-lines (r_ell > 0.50) carry Cut 3 lead energy cleanly without halos.
     elif shot_id == "05-04b" or smode == "f4b_hand_pov":
         # Round 11 & Round 7 (Cut 3): Volumetric impasto cloud plume + refined backlit finger-silhouette rim
         # + active arrival grass-parting gust across t+0..t+5 (strictly on-2s locked!)
