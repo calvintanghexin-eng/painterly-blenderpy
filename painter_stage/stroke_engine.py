@@ -1119,16 +1119,17 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                 is_cuff = local_mask & (yy_h >= cuff_y_line) & (yy_h >= y_cuff_min)
         is_hand = local_mask & (~is_cuff)
 
-        # Warm, luminous backlit slim young male hand palette (authentic Yorushika sunlit summer skin!)
-        hand_deep = np.array([0.688, 0.610, 0.582], dtype=np.float32)  # soft cool backlit dorsal shadow hollow
-        hand_shd  = np.array([0.790, 0.708, 0.660], dtype=np.float32)  # warm backlit dorsal plane
-        hand_mid  = np.array([0.896, 0.818, 0.752], dtype=np.float32)  # luminous sunlit pale skin on finger shafts & ridges
-        hand_rim  = np.array([0.968, 0.912, 0.812], dtype=np.float32)  # warm golden-ivory backlit translucent finger rim!
-        hand_line = np.array([0.525, 0.456, 0.432], dtype=np.float32)  # delicate Moebius contour line
-        cuff_lit  = np.array([0.955, 0.942, 0.908], dtype=np.float32)  # sunlit crisp white cotton cuff
-        cuff_mid  = np.array([0.885, 0.890, 0.908], dtype=np.float32)  # mid white cotton linen
-        cuff_shd  = np.array([0.728, 0.762, 0.838], dtype=np.float32)  # soft backlit periwinkle-slate linen drapery shadow
-        cuff_line = np.array([0.520, 0.558, 0.655], dtype=np.float32)  # crisp Moebius cuff edge seam
+        # Round 21: Sculptural backlit gouache hand (#E8A47C-#F2BE96 lit, #B5684C-#964F3A sienna shadow, #FFF4CC rim)
+        # + chiseled cream-white (#FAF6EC) & cool periwinkle-slate (#7E90B8-#9AAAD0) wrinkled shirt cuff!
+        hand_deep = np.array([0.588, 0.310, 0.227], dtype=np.float32)  # #964F3A deep rose-sienna dorsal shadow hollow
+        hand_shd  = np.array([0.710, 0.408, 0.298], dtype=np.float32)  # #B5684C warm burnt-sienna / rose-ochre plane
+        hand_mid  = np.array([0.892, 0.635, 0.478], dtype=np.float32)  # #E8A47C sunlit peach-terracotta skin plane
+        hand_rim  = np.array([0.960, 0.928, 0.775], dtype=np.float32)  # #FFF4CC blazing golden-cream backlit finger rim!
+        hand_line = np.array([0.525, 0.340, 0.275], dtype=np.float32)  # delicate warm sienna contour line
+        cuff_lit  = np.array([0.958, 0.946, 0.910], dtype=np.float32)  # #FAF6EC chiseled sunlit cream-white linen
+        cuff_mid  = np.array([0.848, 0.870, 0.920], dtype=np.float32)  # mid white cotton linen
+        cuff_shd  = np.array([0.545, 0.612, 0.768], dtype=np.float32)  # #7E90B8-#9AAAD0 deep periwinkle-slate linen fold
+        cuff_line = np.array([0.465, 0.522, 0.668], dtype=np.float32)  # crisp Moebius cuff edge seam
 
         if np.any(is_hand):
             # Anatomical backlit hand model (100% locked to 3D silhouette -> ZERO swimming, ZERO stipple noise!):
@@ -3010,12 +3011,12 @@ def _paint_macro_white_petal_procedural(
     a_p = np.where(in_p, np.clip((1.15 * s - sdf_p) / (2.85 * s), 0.0, 1.0), 0.0).astype(np.float32)
     a_p *= np.clip(u01 / 0.032, 0.0, 1.0) * np.clip((1.0 - u01) / 0.036, 0.0, 1.0)
 
-    # Palette-safe botanical gouache pigments (zero pure white/black, zero pink/magenta or cyan/teal!)
-    p_lit   = np.array([0.942, 0.916, 0.818], dtype=np.float32)  # warm luminous cream-ivory sunlit crown
-    p_ochre = np.array([0.868, 0.802, 0.638], dtype=np.float32)  # warm pale-ochre botanical base & primary rib
-    p_mid   = np.array([0.858, 0.868, 0.902], dtype=np.float32)  # cool pearlescent ivory body
-    p_cup   = np.array([0.625, 0.688, 0.848], dtype=np.float32)  # cool periwinkle-lavender secondary rib & cup
-    p_under = np.array([0.428, 0.502, 0.732], dtype=np.float32)  # crisp cool periwinkle-lavender underside shadow
+    # Round 21: Palette-safe cupped teardrop botanical gouache pigments (#FAF5E8 crown, #8F9EC4-#6C7CA8 underside!)
+    p_lit   = np.array([0.958, 0.944, 0.892], dtype=np.float32)  # #FAF5E8 warm luminous cream-ivory sunlit crown
+    p_ochre = np.array([0.876, 0.812, 0.652], dtype=np.float32)  # warm pale-ochre botanical base & primary rib
+    p_mid   = np.array([0.848, 0.862, 0.906], dtype=np.float32)  # cool pearlescent ivory halftone
+    p_cup   = np.array([0.561, 0.620, 0.769], dtype=np.float32)  # #8F9EC4 cool periwinkle-lavender secondary rib & cup
+    p_under = np.array([0.424, 0.486, 0.659], dtype=np.float32)  # #6C7CA8 deep cupped periwinkle-lavender underside shadow
 
     # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper rim, +1 = lower curved underside)
     v_n = np.clip(v_c / np.maximum(hw_p, 0.12), -1.2, 1.2)

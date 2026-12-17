@@ -267,28 +267,28 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             v_tex=(flat_v[bi] if flat_v is not None else None), v_str=0.075,
         )
 
-    # 2b) Round 3 (Sakuga R3): Broad, sweeping circular cerulean sky bristle arcs on `05-01a`
-    #     (echoing 05-02's rotational sky vault & reference broad hog-bristle cerulean arcs!)
+    # 2b) Round 3 + Round 21: Bold sweeping circular cerulean dry-brush sky strokes on `05-01a`
+    #     (echoing 05-02's rotational sky vault & Round 20's bold studio cerulean gouache density!)
     if shot_id == "05-01a":
         rng_arc = np.random.default_rng(70355)
         cx_arc = 0.50 * W + 0.04 * W * vault_du
         cy_arc = 0.44 * H + 0.04 * H * vault_dv
-        for ai_s in range(28):
-            r_a = float(rng_arc.uniform(0.18, 0.78)) * W
+        for ai_s in range(40):
+            r_a = float(rng_arc.uniform(0.16, 0.80)) * W
             th_a0 = float(rng_arc.uniform(0.0, 2.0 * math.pi)) + 0.16 * dive_acc
-            arc_sp = float(rng_arc.uniform(0.32, 0.72))
+            arc_sp = float(rng_arc.uniform(0.36, 0.78))
             p0_a = (cx_arc + r_a * math.cos(th_a0 - 0.5 * arc_sp), cy_arc + r_a * 0.76 * math.sin(th_a0 - 0.5 * arc_sp))
             pm_a = (cx_arc + r_a * math.cos(th_a0),                cy_arc + r_a * 0.76 * math.sin(th_a0))
             p1_a = (cx_arc + r_a * math.cos(th_a0 + 0.5 * arc_sp), cy_arc + r_a * 0.76 * math.sin(th_a0 + 0.5 * arc_sp))
             tone_a = float(rng_arc.uniform(-1.0, 1.0))
-            base_a = c_zen * 0.45 + c_mid * 0.55 if (ai_s % 2 == 0) else c_mid * 0.60 + c_hor * 0.40
-            col_a = np.clip(base_a * (1.0 + 0.075 * tone_a), 0.14, 0.94).astype(np.float32)
+            base_a = c_zen * 0.52 + c_mid * 0.48 if (ai_s % 2 == 0) else c_mid * 0.56 + c_hor * 0.44
+            col_a = np.clip(base_a * (1.0 + 0.105 * tone_a), 0.12, 0.94).astype(np.float32)
             bi_a = (ai_s + draw_idx // 2) % len(flat_b)
             _draw_arc_3pt(
-                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.028, 0.062)) * H,
-                flat_b[bi_a], col_a, None, float(rng_arc.uniform(0.24, 0.42)),
+                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.032, 0.072)) * H,
+                flat_b[bi_a], col_a, None, float(rng_arc.uniform(0.32, 0.52)),
                 draw_curved_stroke_fn, v_tex=(flat_v[bi_a] if flat_v is not None else None),
-                v_str=0.065, capillary_rim=0.0,
+                v_str=0.078, capillary_rim=0.0,
             )
 
     # 3) Round 13: SCULPTURAL ROUNDED-BLOCKY GOUACHE CUMULUS CLOUDS (UNIFIED WITH 05-03a ROUND 12!)
@@ -433,32 +433,32 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             continue
 
         # Planar gouache color shading inside the clean rounded-blocky silhouette:
-        # 1) Clean flat periwinkle-slate underside shelf band along bottom
+        # 1) Clean flat periwinkle-slate underside shelf band along bottom (Round 21 bolder sculptural contrast!)
         u_shelf = np.clip((lu + 0.90) / 1.80, 0.0, 1.0)
         dist_from_base = (lv_base_line + 0.06) - lv
-        shelf_t = np.clip(1.0 - dist_from_base / 0.34, 0.0, 1.0)
-        shelf_step = np.clip((shelf_t - 0.30) / 0.26, 0.0, 1.0)
+        shelf_t = np.clip(1.0 - dist_from_base / 0.38, 0.0, 1.0)
+        shelf_step = np.clip((shelf_t - 0.26) / 0.24, 0.0, 1.0)
         shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
-        under_deep_w = np.clip((shelf_t - 0.58) / 0.32, 0.0, 1.0) * (0.45 + 0.55 * u_shelf)
+        under_deep_w = np.clip((shelf_t - 0.52) / 0.34, 0.0, 1.0) * (0.48 + 0.52 * u_shelf)
+        c_peri_slab = np.array([0.541, 0.620, 0.784], dtype=np.float32)  # #8A9EC8 rich cool periwinkle underside
         c_shelf_col = (
-            c_cld_shd[None, None, :] * (1.0 - 0.42 * under_deep_w[..., None])
-            + c_cld_under[None, None, :] * (0.42 * under_deep_w[..., None])
+            (c_cld_shd * 0.48 + c_peri_slab * 0.52)[None, None, :] * (1.0 - 0.48 * under_deep_w[..., None])
+            + c_cld_under[None, None, :] * (0.48 * under_deep_w[..., None])
         )
 
-        # 2) Warm-cream / pale-ochre blocky cumulus body + sunlit golden-ivory upper-left crowns
-        planar_var = 0.024 * wob_c + 0.018 * tooth_c
-        body_warm_w = np.clip(0.30 + 0.44 * puff_mid_weight + planar_var, 0.0, 0.72)[..., None]
+        # 2) Bold warm-cream (#FAF5E8) blocky cumulus body + sunlit golden-ivory upper-left crowns
+        c_cream_slab = np.array([0.960, 0.946, 0.892], dtype=np.float32)
+        planar_var = 0.026 * wob_c + 0.020 * tooth_c
+        body_warm_w = np.clip(0.36 + 0.46 * puff_mid_weight + planar_var, 0.0, 0.78)[..., None]
         c_body = c_cld_lit[None, None, :] * (1.0 - body_warm_w) + c_cld_warm[None, None, :] * body_warm_w
-        # Subtle cool-periwinkle volumetric halftone right above the flat underside shelf
-        half_w = np.clip((shelf_t - 0.14) / 0.28, 0.0, 1.0) * (1.0 - shelf_step) * 0.42
+        half_w = np.clip((shelf_t - 0.12) / 0.28, 0.0, 1.0) * (1.0 - shelf_step) * 0.48
         c_body = c_body * (1.0 - half_w[..., None]) + c_cld_mid[None, None, :] * half_w[..., None]
-        # Sunlit golden-ivory blocky crown catchlight on upper-left domes
-        cw_step = np.clip((crown_weight - 0.34) / 0.34, 0.0, 1.0)[..., None]
-        c_body = c_body * (1.0 - cw_step) + (0.58 * c_cld_top + 0.42 * c_cld_rim)[None, None, :] * cw_step
+        cw_step = np.clip((crown_weight - 0.30) / 0.32, 0.0, 1.0)[..., None]
+        c_body = c_body * (1.0 - cw_step) + (0.55 * c_cream_slab + 0.45 * c_cld_rim)[None, None, :] * cw_step
 
         # Combine body & crisp flat periwinkle-slate underside shelf
         c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf_col * shelf_step[..., None]
-        c_cloud = np.clip(c_cloud * (1.0 + 0.018 * tooth_c[..., None]), 0.04, 0.955).astype(np.float32)
+        c_cloud = np.clip(c_cloud * (1.0 + 0.020 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
 
         # Composite cleanly onto sky canvas ROI
         a_3 = (cloud_alpha * 0.96)[..., None]
@@ -635,23 +635,32 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             v_tex=(sweep_v[bi_ga] if sweep_v is not None else None), v_str=0.06, capillary_rim=0.0,
         )
 
-    # 4) FOREGROUND PAINTERLY DoF FRAMING GRASS ARCS (Round 6: graceful, separated arched blades rising from
-    #    BOTH left and right lower corners with crisp golden-ochre sunlit rims and cerulean sky peeking between tips!)
-    c_moss_deep = np.array([0.215, 0.305, 0.135], dtype=np.float32)
-    c_ochre_rim = np.array([0.928, 0.858, 0.422], dtype=np.float32)
+    # 4) Round 21 HEAVY-WEIGHT FOREGROUND BILATERAL FRAMING GRASS ARCS:
+    #    Matches Round 20's 05-03a boldness: deep lush olive-moss undersides (#26421E) + blazing golden-ochre
+    #    sunlit rims (#E8CA52) arching boldly into the cerulean sky on both left and right sides!
+    c_moss_deep = np.array([0.149, 0.259, 0.118], dtype=np.float32)  # #26421E deep lush olive-moss underside
+    c_moss_mid  = np.array([0.255, 0.405, 0.158], dtype=np.float32)  # rich forest-olive body
+    c_ochre_rim = np.array([0.910, 0.792, 0.322], dtype=np.float32)  # #E8CA52 blazing sunlit golden-ochre rim
+    c_ochre_hi  = np.array([0.948, 0.875, 0.495], dtype=np.float32)  # luminous sunlit golden tip catchlight
     corner_specs = [
-        # (nx_base, fan_sign, h_frac, lean_mult, hw_base) — Left lower corner fanning gracefully UP & RIGHT-inward
-        (-0.98, +1.0, 0.42, 0.78, 17.0),
-        (-0.86, +1.0, 0.36, 0.92, 14.5),
-        (-0.74, +1.0, 0.31, 0.68, 12.0),
-        (-0.60, +1.0, 0.25, 0.54, 10.5),
-        (-0.44, +0.6, 0.20, 0.42,  9.0),
-        # Right lower corner fanning gracefully UP & LEFT-inward
-        ( 0.98, -1.0, 0.44, 0.82, 17.5),
-        ( 0.86, -1.0, 0.38, 0.96, 15.0),
-        ( 0.73, -1.0, 0.32, 0.72, 12.5),
-        ( 0.58, -1.0, 0.26, 0.58, 10.5),
-        ( 0.42, -0.7, 0.21, 0.46,  9.0),
+        # (nx_base, fan_sign, h_frac, lean_mult, hw_base) — Left flank heavy-weight arching stalks
+        (-0.99, +1.0, 0.56, 0.78, 22.0),
+        (-0.92, +1.0, 0.50, 0.86, 19.5),
+        (-0.84, +1.0, 0.44, 0.92, 17.5),
+        (-0.75, +1.0, 0.38, 0.74, 15.0),
+        (-0.66, +1.0, 0.33, 0.64, 13.5),
+        (-0.56, +1.0, 0.27, 0.56, 12.0),
+        (-0.44, +0.7, 0.22, 0.44, 10.5),
+        (-0.32, +0.5, 0.17, 0.36,  9.0),
+        # Right flank heavy-weight arching stalks
+        ( 0.99, -1.0, 0.58, 0.82, 22.5),
+        ( 0.91, -1.0, 0.52, 0.90, 20.0),
+        ( 0.83, -1.0, 0.45, 0.94, 18.0),
+        ( 0.74, -1.0, 0.39, 0.76, 15.5),
+        ( 0.64, -1.0, 0.33, 0.66, 13.5),
+        ( 0.54, -1.0, 0.28, 0.58, 12.0),
+        ( 0.42, -0.7, 0.22, 0.46, 10.5),
+        ( 0.30, -0.5, 0.18, 0.38,  9.0),
     ]
     rng_fg = np.random.default_rng(82501)
     for fi, (nx_b, fan_s, h_base, lean_m, hw_b) in enumerate(corner_specs):
@@ -659,37 +668,36 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
         nx_fg = nx_b + sway_f * 0.45
         gc_fg, gl_fg = _eval_wind_gust_wave(nx_fg, 0.85, s_g * 0.65, u_shot=u_shot)
         xr_f = W * (0.5 + 0.5 * nx_fg)
-        yr_f = H + 32.0 * s
-        h_fg = H * h_base * (0.76 + 0.48 * dive_acc) * float(rng_fg.uniform(0.92, 1.10))
+        yr_f = H + 34.0 * s
+        h_fg = H * h_base * (0.80 + 0.44 * dive_acc) * float(rng_fg.uniform(0.92, 1.10))
         xt_f = xr_f + fan_s * h_fg * lean_m * (0.90 + 0.18 * float(gl_fg)) - 0.14 * dive_acc * h_fg
         yt_f = H - h_fg * float(rng_fg.uniform(0.76, 0.98))
-        xm_f = 0.52 * xr_f + 0.48 * xt_f - fan_s * 24.0 * s
-        ym_f = 0.48 * yr_f + 0.52 * yt_f - 28.0 * s
-        bi_f = (fi + draw_idx) % len(broad_b)
+        xm_f = 0.52 * xr_f + 0.48 * xt_f - fan_s * 26.0 * s
+        ym_f = 0.48 * yr_f + 0.52 * yt_f - 30.0 * s
         sw_f = (fi * 3 + draw_idx) % len(sweep_b)
-        col_fg0 = (c_moss_deep * 0.72 + c_root * 0.28).astype(np.float32)
-        col_fg1 = (c_trough_cool * 0.48 + c_shd * 0.52).astype(np.float32)
-        # Main tapered olive-moss blade body (separated arches, never one mashed clump!)
+        col_fg0 = c_moss_deep
+        col_fg1 = c_moss_mid
+        # Main heavy-weight tapered olive-moss blade body
         _draw_arc_3pt(
             canvas, (xr_f, yr_f), (xm_f, ym_f), (xt_f, yt_f),
-            hw_b * s, sweep_b[sw_f], col_fg0, col_fg1, 0.94,
-            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.088,
+            hw_b * s, sweep_b[sw_f], col_fg0, col_fg1, 0.97,
+            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.095,
         )
-        # Crisp warm golden-ochre sunlit rim hugging the upper sun-facing edge of each arched blade!
-        rim_dy = -float(rng_fg.uniform(3.5, 7.0)) * s
-        rim_dx = -fan_s * 3.0 * s
+        # Blazing warm golden-ochre sunlit rim (#E8CA52) hugging the sun-facing edge of each heavy stalk!
+        rim_dy = -float(rng_fg.uniform(4.2, 8.2)) * s
+        rim_dx = -fan_s * 3.8 * s
         _draw_arc_3pt(
             canvas, (xr_f + rim_dx, yr_f + rim_dy), (xm_f + rim_dx, ym_f + rim_dy), (xt_f, yt_f + rim_dy * 0.55),
-            max(2.6, hw_b * 0.34) * s, sweep_b[sw_f], c_lit, c_ochre_rim, 0.90,
-            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.065, capillary_rim=0.0,
+            max(3.6, hw_b * 0.42) * s, sweep_b[sw_f], c_ochre_rim, c_ochre_hi, 0.95,
+            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.072, capillary_rim=0.0,
         )
-        # Graceful tapered sunlit tip extension reaching into cerulean sky
-        col_tip1 = (c_ochre_rim * 0.76 + c_crest_gold * 0.24).astype(np.float32) if (float(gc_fg) > 0.42 or fi % 2 == 0) else c_lit
+        # Graceful tapered sunlit tip extension reaching boldly into cerulean sky
+        col_tip1 = c_ochre_hi if (float(gc_fg) > 0.40 or fi % 2 == 0) else c_ochre_rim
         _draw_arc_3pt(
-            canvas, (xm_f, ym_f), (0.36 * xm_f + 0.64 * xt_f, 0.36 * ym_f + 0.64 * yt_f - 5.0 * s),
-            (xt_f + fan_s * 22.0 * s, yt_f - 12.0 * s),
-            max(3.2, hw_b * 0.42) * s, sweep_b[sw_f], col_fg1, col_tip1, 0.88,
-            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.075,
+            canvas, (xm_f, ym_f), (0.36 * xm_f + 0.64 * xt_f, 0.36 * ym_f + 0.64 * yt_f - 5.5 * s),
+            (xt_f + fan_s * 24.0 * s, yt_f - 14.0 * s),
+            max(4.0, hw_b * 0.46) * s, sweep_b[sw_f], col_fg1, col_tip1, 0.94,
+            draw_curved_stroke_fn, v_tex=(sweep_v[sw_f] if sweep_v is not None else None), v_str=0.080,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!

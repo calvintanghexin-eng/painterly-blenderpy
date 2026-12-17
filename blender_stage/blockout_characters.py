@@ -812,24 +812,25 @@ def build_all_blockout_characters():
             c_dark=(0.13, 0.15, 0.20),
             sun_dir=sky1["sun_dir"], sky_horizon=sky1["horizon"], fog_far=1200.0,
         ),
-        # Backlit pale hand (for F4 subjective upward hand blocking bright sky: crisp backlit shadow + warm Fresnel rim scatter!)
+        # Round 21: Backlit peach-terracotta hand (#F2BE96/#E8A47C lit, #B5684C/#964F3A sienna shadow + blazing golden rim!)
         "hand_backlit": make_grey_blockout_material(
             "Mat_Cel_AmyHandBacklit",
-            c_bright=(0.88, 0.84, 0.79),
-            c_mid=(0.68, 0.65, 0.64),
-            c_dark=(0.45, 0.46, 0.52),
+            c_bright=(0.945, 0.742, 0.584),
+            c_mid=(0.892, 0.635, 0.478),
+            c_dark=(0.648, 0.358, 0.262),
             sun_dir=np.array([-0.55, -0.35, -0.75], dtype=np.float32),  # warm backlit rim along finger edges!
             sky_horizon=sky1["horizon"], fog_far=1200.0,
-            backlit_rim_scatter=0.42,
+            backlit_rim_scatter=0.58,
         ),
-        # Light shirt sleeve cuff on F4 raised forearm
+        # Round 21: Sculpted wrinkled white shirt cuff (#FAF6EC lit linen vs #7E90B8-#9AAAD0 periwinkle-slate folds)
         "cuff": make_grey_blockout_material(
             "Mat_Cel_AmyCuff",
-            c_bright=(0.93, 0.91, 0.87),
-            c_mid=(0.82, 0.81, 0.79),
-            c_dark=(0.62, 0.64, 0.71),
+            c_bright=(0.958, 0.946, 0.910),
+            c_mid=(0.848, 0.870, 0.920),
+            c_dark=(0.545, 0.612, 0.768),
             sun_dir=np.array([-0.55, -0.35, -0.75], dtype=np.float32),
             sky_horizon=sky1["horizon"], fog_far=1200.0,
+            fold_contrast=0.55,
         ),
         # Cool moonlit night pale male fingertip for F6c
         "night_skin": make_grey_blockout_material(

@@ -1491,14 +1491,15 @@ def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
     pig = pet["pigments"]
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.interpolation = 'LINEAR'
+    # Round 21: Ensure 4-tuple RGBA ColorRamp stops & mirror cupped petal pigments
     el = ramp.color_ramp.elements
     el[0].position = 0.0
     el[0].color = _srgb_to_lin(pig["moon_underside"])
-    el[1].position = 0.82
+    el[1].position = 0.84
     el[1].color = _srgb_to_lin(pig["cream_lit"])
-    el_m = ramp.color_ramp.elements.new(0.38)
+    el_m = ramp.color_ramp.elements.new(0.36)
     el_m.color = _srgb_to_lin(pig["periwinkle_mid"])
-    el_v = ramp.color_ramp.elements.new(0.64)
+    el_v = ramp.color_ramp.elements.new(0.62)
     el_v.color = _srgb_to_lin(pig["ochre_vein"])
     nt.links.new(vein_wave.outputs["Fac"], ramp.inputs["Fac"])
 

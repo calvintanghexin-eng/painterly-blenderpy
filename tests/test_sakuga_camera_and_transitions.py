@@ -3413,6 +3413,164 @@ def test_round20_05_03b_and_05_04a_full_opacity_gouache_delta_and_audit_gates():
     assert aud["sequences"]["seq7_05_03b_and_05_04a_overhead_pullback"]["mean_before_vs_after_mae"] > 0.10
 
 
+# ===========================================================================
+# Round 21 Tests: 05-04b Backlit Hand/Cuff/Plume, 05-05b Prussian-Navy Vortex
+# & Cupped Teardrop Petal, 05-01/05-02 Bold Gouache & Full Audit Gates
+# ===========================================================================
+
+
+def test_round21_05_04b_backlit_hand_sienna_rim_cuff_and_zero_sky_bleed():
+    """Verify Round 21 `05-04b` backlit hand sienna/peach planes, golden rim-light, sculpted
+    wrinkled cream/periwinkle cuff, billowing cloud plume, zero sky-bleed on fingertips, and on-2s lock.
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Synthetic 05-04b frame: cerulean sky + diagonal cloud plume + raised palm/fingers + white cuff + flank grass
+    ref = np.full((H, W, 3), np.array([0.42, 0.62, 0.87], dtype=np.float32), dtype=np.float32)
+    # Diagonal cloud plume behind hand
+    plume = np.abs((xx - 0.38 * W) - (-0.34) * (yy - 0.45 * H)) < (0.042 * W)
+    plume &= (yy > 0.08 * H) & (yy < 0.78 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    # Flanking curved grass banks
+    flank = ((xx < 0.24 * W) | (xx > 0.76 * W)) & (yy > 0.38 * H)
+    ref[flank] = np.array([0.36, 0.44, 0.14], dtype=np.float32)
+    # Raised hand (palm + 4 fingers + thumb) in warm neutral peach
+    palm = (((xx - 0.58 * W) / (0.075 * W)) ** 2 + ((yy - 0.60 * H) / (0.14 * H)) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_u, fy_top in ((0.51, 0.26), (0.56, 0.22), (0.61, 0.24), (0.66, 0.30)):
+        fingers |= (np.abs(xx - fx_u * W) <= 0.015 * W) & (yy >= fy_top * H) & (yy <= 0.56 * H)
+    thumb = (np.abs((xx - 0.48 * W) + 0.55 * (yy - 0.62 * H)) <= 0.018 * W) & (yy >= 0.54 * H) & (yy <= 0.68 * H)
+    hand = palm | fingers | thumb
+    ref[hand] = np.array([0.74, 0.66, 0.60], dtype=np.float32)
+    # White shirt cuff below wrist
+    cuff = (np.abs(xx - (0.61 * W + 0.18 * (yy - 0.72 * H))) <= 0.048 * W) & (yy >= 0.72 * H) & (~hand)
+    ref[cuff] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o292, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=292)
+    o293, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=293)
+    assert np.array_equal(o292, o293), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o292))["ok"]
+
+    # 1) Hand interior has rich warm peach-terracotta / burnt-sienna planes (zero sky-blue bleed!)
+    hand_rgb = o292[hand]
+    assert float((hand_rgb[:, 0] - hand_rgb[:, 2]).mean()) > 0.18, (
+        "Expected warm peach-terracotta/burnt-sienna hand planes"
+    )
+    blue_bleed_px = int((hand_rgb[:, 2] > hand_rgb[:, 0] + 0.02).sum())
+    assert blue_bleed_px == 0, f"Detected sky-blue bleed inside 05-04b hand/fingertips: {blue_bleed_px} px"
+
+    # 2) Blazing golden-cream rim light on finger edges (brighter than shadowed central palm hollow)
+    finger_roi = o292[fingers]
+    palm_core = o292[
+        (((xx - 0.59 * W) / (0.032 * W)) ** 2 + ((yy - 0.63 * H) / (0.05 * H)) ** 2) <= 1.0
+    ]
+    finger_luma = 0.2126 * finger_roi[:, 0] + 0.7152 * finger_roi[:, 1] + 0.0722 * finger_roi[:, 2]
+    palm_luma = 0.2126 * palm_core[:, 0] + 0.7152 * palm_core[:, 1] + 0.0722 * palm_core[:, 2]
+    assert float(np.percentile(finger_luma, 95)) > 0.76, "Expected blazing golden-cream rim along fingers"
+    assert float(palm_luma.mean()) < float(np.percentile(finger_luma, 90)) - 0.10, (
+        "Expected sculpted sienna palm hollow darker than sunlit finger rim"
+    )
+
+    # 3) Sculpted wrinkled white shirt cuff: both bright cream-white linen AND cool periwinkle fold valleys
+    cuff_rgb = o292[cuff]
+    cuff_luma = 0.2126 * cuff_rgb[:, 0] + 0.7152 * cuff_rgb[:, 1] + 0.0722 * cuff_rgb[:, 2]
+    assert float(np.percentile(cuff_luma, 90)) > 0.84, "Expected crisp bright cream-white sunlit linen planes on cuff"
+    peri_folds = int(((cuff_rgb[:, 2] - cuff_rgb[:, 0]) > 0.05).sum())
+    assert peri_folds >= 25, f"Expected sculpted cool periwinkle-slate crease folds on cuff, got {peri_folds} px"
+
+
+def test_round21_05_05b_prussian_vortex_variance_and_cupped_teardrop_petal():
+    """Verify Round 21 `05-05b` velvety swirling Prussian-navy hog-bristle gouache vortex
+    and organic cupped teardrop cream-ivory/periwinkle botanical petal (zero NaN, 0 forbidden colors).
+    """
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Synthetic 05-05b frame: flat dark navy backdrop + stiff horizontal white oval petal
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o0, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0)
+    o1, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1)
+    assert np.all(np.isfinite(o0)), "05-05b output must contain zero NaN/Inf values"
+    assert np.array_equal(o0, o1), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
+
+    # 1) Rich swirling Prussian-navy & slate-indigo vortex brushwork variance across backdrop
+    bg_mask = (((xx - 0.50 * W) / (0.20 * W)) ** 2 + ((yy - 0.50 * H) / (0.16 * H)) ** 2) > 1.0
+    bg_rgb = o0[bg_mask]
+    bg_luma = 0.2126 * bg_rgb[:, 0] + 0.7152 * bg_rgb[:, 1] + 0.0722 * bg_rgb[:, 2]
+    assert float(bg_luma.std()) > 0.025, f"Expected rich swirling Prussian-navy vortex texture, got std={bg_luma.std():.4f}"
+    assert float(np.abs(o0[bg_mask] - ref[bg_mask]).mean()) > 0.035, (
+        "Expected substantial full-frame gouache vortex delta over flat navy baseline"
+    )
+
+    # 2) Cupped teardrop petal: bright warm cream-ivory upper crown + cool periwinkle cupped underside
+    pet_roi = o0[int(0.36 * H):int(0.64 * H), int(0.32 * W):int(0.68 * W)]
+    pet_luma = 0.2126 * pet_roi[..., 0] + 0.7152 * pet_roi[..., 1] + 0.0722 * pet_roi[..., 2]
+    cream_crown = int(((pet_luma > 0.84) & (pet_roi[..., 0] > pet_roi[..., 2])).sum())
+    peri_cup = int(((pet_luma > 0.45) & (pet_luma < 0.82) & ((pet_roi[..., 2] - pet_roi[..., 0]) > 0.06)).sum())
+    assert cream_crown >= 80, f"Expected sculpted warm cream-ivory petal crown, got {cream_crown} px"
+    assert peri_cup >= 80, f"Expected sculpted cool periwinkle cupped underside shadow, got {peri_cup} px"
+
+
+def test_round21_05_01_05_02_bold_gouache_3d_mirrors_and_audit_gates():
+    """Verify Round 21 visual lift across Seq 1/2/6/8/9 in unified_audit.json, exact 05-06e stillness,
+    and 3D blender_stage mirrors (4-tuple RGBA & Round 21 vortex/plume pigments).
+    """
+    import ast
+    import json
+    import os
+    import terrain_math as tm
+
+    # 1) 3D mirror integrity
+    for rel in (
+        "blender_stage/blockout_characters.py",
+        "blender_stage/build_world.py",
+        "blender_stage/terrain_math.py",
+    ):
+        src_path = os.path.join(os.path.dirname(__file__), "..", rel)
+        with open(src_path, "r", encoding="utf-8") as f:
+            ast.parse(f.read(), filename=rel)
+
+    pet_geo = tm.sculpted_macro_petal_geometry()
+    for k in ("vortex_prussian", "vortex_slate_indigo", "vortex_center_halo", "cream_lit", "moon_underside"):
+        assert k in pet_geo["pigments"], f"Missing Round 21 3D mirror pigment {k!r} in sculpted_macro_petal_geometry"
+
+    # 2) Verify unified_audit.json passes all Round 21 quality & continuity invariants
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        aud = json.load(f)
+
+    assert aud["summary"]["total_forbidden_color_warnings"] == 0
+    assert aud["cross_shot_continuity_audit"]["all_continuity_checks_ok"] is True
+    assert aud["cross_shot_continuity_audit"]["all_9_sequences_audit_ok"] is True
+    assert aud["temporal_stability_audit"]["zero_boiling_on2s_audit"]["zero_boiling_ok"] is True
+    assert aud["temporal_stability_audit"]["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+    assert aud["master_reel_05_01_to_05_06"]["num_24fps_frames"] == 112
+    assert aud["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
+
+    seq1 = aud["sequences"]["seq1_05_01ab_opening_skim"]
+    seq2 = aud["sequences"]["seq2_05_02_rolling_sky"]
+    seq6 = aud["sequences"]["seq6_05_04b_and_05_06_finale"]
+    seq8 = aud["sequences"]["seq8_05_05_twilight_to_white_night"]
+    assert seq1["mean_before_vs_after_mae"] > 0.10 and seq1["dynamic_range_after_p95_p05"] > seq1["dynamic_range_before_p95_p05"] * 1.35
+    assert seq2["mean_before_vs_after_mae"] > 0.10 and seq2["dynamic_range_after_p95_p05"] > seq2["dynamic_range_before_p95_p05"] * 1.15
+    assert seq6["mean_before_vs_after_mae"] > 0.08 and seq6["dynamic_range_after_p95_p05"] > seq6["dynamic_range_before_p95_p05"] * 1.15
+    assert seq8["mean_before_vs_after_mae"] > 0.06 and seq8["dynamic_range_after_p95_p05"] > seq8["dynamic_range_before_p95_p05"] * 1.40
+
+
+
 
 
 

@@ -210,25 +210,25 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
-    # 2b2) Round 3 (Sakuga R3): Broad, sweeping circular hog-bristle cerulean sky arcs (static_02 reference!)
-    #      Enhances rotational energy with crisp-edged broad flat_b cerulean brushwork orbiting (cx, cy)!
+    # 2b2) Round 3 + Round 21: Richer sweeping concentric circular dry-brush cerulean sky brushwork!
+    #      Bold, tactile hog-bristle cerulean arcs orbiting (cx, cy) with visible tonal & bristle relief.
     flat_b_sky = brushes["flat"]
     flat_v_sky = brushes.get("flat_val")
     rng_arc2 = np.random.default_rng(20263052)
-    for ai2 in range(36):
-        u_ra = (ai2 + float(rng_arc2.uniform(0.08, 0.92))) / 36.0
-        r_arc2 = (0.14 * H) + (u_ra ** 0.88) * (0.64 * W)
+    for ai2 in range(52):
+        u_ra = (ai2 + float(rng_arc2.uniform(0.08, 0.92))) / 52.0
+        r_arc2 = (0.12 * H) + (u_ra ** 0.86) * (0.68 * W)
         th_a2 = float(rng_arc2.uniform(0.0, 2.0 * math.pi)) + roll_rad * 0.96
-        arc_sp2 = float(np.clip(rng_arc2.uniform(0.36, 0.78) * (0.85 + 0.25 * min(omega_rel, 2.0)), 0.32, 1.05))
+        arc_sp2 = float(np.clip(rng_arc2.uniform(0.40, 0.84) * (0.86 + 0.25 * min(omega_rel, 2.0)), 0.34, 1.12))
         tone_a2 = float(rng_arc2.uniform(-1.0, 1.0))
-        base_a2 = c_ctr * 0.58 + c_rim * 0.42 if (ai2 % 2 == 0) else c_ctr * 0.40 + c_rim * 0.60
-        col_a2 = np.clip(base_a2 * (1.0 + 0.082 * tone_a2), 0.16, 0.94).astype(np.float32)
+        base_a2 = c_ctr * 0.62 + c_rim * 0.38 if (ai2 % 2 == 0) else c_ctr * 0.38 + c_rim * 0.62
+        col_a2 = np.clip(base_a2 * (1.0 + 0.115 * tone_a2), 0.14, 0.94).astype(np.float32)
         bi_a2 = (ai2 + draw_idx // 2) % len(flat_b_sky)
         _draw_circular_arc(
             canvas, cx, cy, r_arc2, th_a2 - 0.5 * arc_sp2, th_a2 + 0.5 * arc_sp2,
-            float(rng_arc2.uniform(26.0, 56.0)) * s, flat_b_sky[bi_a2], col_a2, None,
-            float(rng_arc2.uniform(0.24, 0.40)), draw_curved_stroke_fn,
-            v_tex=(flat_v_sky[bi_a2] if flat_v_sky is not None else None), v_str=0.062, capillary_rim=0.0,
+            float(rng_arc2.uniform(30.0, 66.0)) * s, flat_b_sky[bi_a2], col_a2, None,
+            float(rng_arc2.uniform(0.32, 0.52)), draw_curved_stroke_fn,
+            v_tex=(flat_v_sky[bi_a2] if flat_v_sky is not None else None), v_str=0.078, capillary_rim=0.0,
         )
 
     # 2c) Round 10 & 17 + Sakuga Exploration + Round 7: Velocity-gated whip-roll dry-brush kinetic smear wakes
@@ -403,40 +403,41 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             return
 
         if is_underbelly:
-            # Clean flat periwinkle-slate underbelly plane (0.94x distant parallax plane!)
-            deep_t = np.clip(0.50 - 0.45 * sun_dot_px + 0.12 * wob_c, 0.0, 1.0)[..., None]
-            c_cloud = c_shd[None, None, :] * (1.0 - 0.58 * deep_t) + c_under[None, None, :] * (0.58 * deep_t)
-            c_cloud = np.clip(c_cloud * (1.0 + 0.016 * tooth_c[..., None]), 0.04, 0.955).astype(np.float32)
-            a_3 = (cloud_alpha * 0.92)[..., None]
+            # Round 21: Bolder flat periwinkle-slate underbelly plane (#8A9EC8 -> deep periwinkle, 0.94x parallax!)
+            c_peri_02 = np.array([0.541, 0.620, 0.784], dtype=np.float32)  # #8A9EC8 cool periwinkle underside
+            deep_t = np.clip(0.50 - 0.48 * sun_dot_px + 0.12 * wob_c, 0.0, 1.0)[..., None]
+            c_cloud = (c_shd * 0.45 + c_peri_02 * 0.55)[None, None, :] * (1.0 - 0.62 * deep_t) + c_under[None, None, :] * (0.62 * deep_t)
+            c_cloud = np.clip(c_cloud * (1.0 + 0.018 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
+            a_3 = (cloud_alpha * 0.95)[..., None]
         elif is_fg_wisp:
-            # Foreground 1.07x warm-cream gouache parallax pufflets (crisp rounded-blocky edges!)
-            cw_fg = np.clip((crown_weight - 0.30) / 0.36, 0.0, 1.0)[..., None]
-            c_cloud = c_top[None, None, :] * (1.0 - cw_fg) + c_rim[None, None, :] * cw_fg
-            c_cloud = np.clip(c_cloud * (1.0 + 0.015 * tooth_c[..., None]), 0.04, 0.955).astype(np.float32)
-            a_3 = (cloud_alpha * 0.72)[..., None]
+            # Foreground 1.07x warm-cream (#FAF5E8) gouache parallax pufflets (crisp rounded-blocky edges!)
+            c_cream_02 = np.array([0.960, 0.946, 0.892], dtype=np.float32)
+            cw_fg = np.clip((crown_weight - 0.28) / 0.34, 0.0, 1.0)[..., None]
+            c_cloud = c_cream_02[None, None, :] * (1.0 - cw_fg) + c_rim[None, None, :] * cw_fg
+            c_cloud = np.clip(c_cloud * (1.0 + 0.016 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
+            a_3 = (cloud_alpha * 0.80)[..., None]
         else:
-            # Main rounded-blocky warm-cream cumulus body with golden-ivory crowns & crisp flat periwinkle-slate underside!
+            # Round 21: Bolder sculptural warm-cream (#FAF5E8) cumulus slab vs cool periwinkle (#8A9EC8) underside!
+            c_cream_02 = np.array([0.960, 0.946, 0.892], dtype=np.float32)
+            c_peri_02  = np.array([0.541, 0.620, 0.784], dtype=np.float32)
             anti_sun_proj = -(lu * float(sun_tan) * 0.55 + lv * float(sun_rad) * 0.85)
-            shelf_t = np.clip((anti_sun_proj + 0.18 + 0.14 * wob_c) / 0.72, 0.0, 1.0)
-            shelf_step = np.clip((shelf_t - 0.52) / 0.24, 0.0, 1.0)
+            shelf_t = np.clip((anti_sun_proj + 0.22 + 0.14 * wob_c) / 0.70, 0.0, 1.0)
+            shelf_step = np.clip((shelf_t - 0.48) / 0.22, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
 
-            planar_var = 0.022 * wob_c + 0.016 * tooth_c
-            warm_w = np.clip(0.28 + 0.42 * crown_weight + planar_var, 0.0, 0.72)[..., None]
+            planar_var = 0.024 * wob_c + 0.018 * tooth_c
+            warm_w = np.clip(0.34 + 0.44 * crown_weight + planar_var, 0.0, 0.76)[..., None]
             c_body = c_lit[None, None, :] * (1.0 - warm_w) + c_warm[None, None, :] * warm_w
-            # Cool-periwinkle volumetric halftone right above underside shelf & between puff crevices
-            half_w = np.clip((crevice_weight - 0.34) / 0.42, 0.0, 1.0) * (1.0 - shelf_step) * 0.44
+            half_w = np.clip((crevice_weight - 0.32) / 0.40, 0.0, 1.0) * (1.0 - shelf_step) * 0.50
             c_body = c_body * (1.0 - half_w[..., None]) + c_mid_shd[None, None, :] * half_w[..., None]
-            # Golden-ivory sunlit crown catchlight on sun-facing domes
-            cw_step = np.clip((crown_weight - 0.36) / 0.32, 0.0, 1.0)[..., None]
-            c_body = c_body * (1.0 - cw_step) + (0.55 * c_top + 0.45 * c_rim)[None, None, :] * cw_step
+            cw_step = np.clip((crown_weight - 0.32) / 0.30, 0.0, 1.0)[..., None]
+            c_body = c_body * (1.0 - cw_step) + (0.58 * c_cream_02 + 0.42 * c_rim)[None, None, :] * cw_step
 
-            # Clean flat periwinkle-slate underside band
-            under_w = np.clip((shelf_t - 0.68) / 0.30, 0.0, 1.0)[..., None]
-            c_shelf = c_shd[None, None, :] * (1.0 - 0.44 * under_w) + c_under[None, None, :] * (0.44 * under_w)
+            under_w = np.clip((shelf_t - 0.64) / 0.30, 0.0, 1.0)[..., None]
+            c_shelf = (c_shd * 0.42 + c_peri_02 * 0.58)[None, None, :] * (1.0 - 0.48 * under_w) + c_under[None, None, :] * (0.48 * under_w)
             c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf * shelf_step[..., None]
-            c_cloud = np.clip(c_cloud * (1.0 + 0.018 * tooth_c[..., None]), 0.04, 0.955).astype(np.float32)
-            a_3 = (cloud_alpha * 0.96)[..., None]
+            c_cloud = np.clip(c_cloud * (1.0 + 0.020 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
+            a_3 = (cloud_alpha * 0.97)[..., None]
 
         roi = canvas[by0:by1, bx0:bx1]
         canvas[by0:by1, bx0:bx1] = roi * (1.0 - a_3) + c_cloud * a_3
@@ -604,28 +605,29 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                 sag_px = sag_sign * L_bl * float(rng_c.uniform(0.11, 0.24)) * (1.0 + 0.35 * whip_bend + 0.18 * gale)
 
                 if layer_idx == 0:
-                    # Round 3: Deep olive-moss underside anchoring the curved framing blades
-                    c_moss_02 = np.array([0.215, 0.308, 0.138], dtype=np.float32)
-                    c0, c1 = (c_moss_02 * 0.68 + c_deep * 0.32).astype(np.float32), c_mid
+                    # Round 21: Heavy-weight deep olive-moss underside (#26421E) matching 05-01a & 05-03a!
+                    c_moss_02 = np.array([0.149, 0.259, 0.118], dtype=np.float32)
+                    c0, c1 = (c_moss_02 * 0.78 + c_deep * 0.22).astype(np.float32), c_mid
                     b_arr, v_arr = sweep_b, sweep_v
-                    hw_px = float(rng_c.uniform(10.5, 17.5)) * s
+                    hw_px = float(rng_c.uniform(13.0, 21.5)) * s
                     alp = 0.98
                 elif layer_idx == 1:
                     c0, c1 = c_mid, c_lit
                     use_br = ((bi % 5) == 0)
                     b_arr = broad_b if use_br else sweep_b
                     v_arr = broad_v if use_br else sweep_v
-                    hw_px = float(rng_c.uniform(6.4, 11.2)) * s
-                    alp = 0.78 if use_br else 0.97
+                    hw_px = float(rng_c.uniform(8.2, 13.8)) * s
+                    alp = 0.84 if use_br else 0.98
                 else:
-                    # Round 3: Crisp warm golden-ochre sunlit rim along curved framing blades!
-                    c_ochre_02 = np.array([0.928, 0.855, 0.418], dtype=np.float32)
-                    c0, c1 = c_lit, (c_ochre_02 * 0.72 + c_sun * 0.28).astype(np.float32)
+                    # Round 21: Blazing warm golden-ochre sunlit rim (#E8CA52) along thicker curved framing blades!
+                    c_ochre_02 = np.array([0.910, 0.792, 0.322], dtype=np.float32)
+                    c_ochre_hi = np.array([0.925, 0.808, 0.352], dtype=np.float32)
+                    c0, c1 = c_ochre_02, (c_ochre_hi * 0.82 + c_sun * 0.18).astype(np.float32)
                     use_br = ((bi % 4) == 0)
                     b_arr = broad_b if use_br else sweep_b
                     v_arr = broad_v if use_br else sweep_v
-                    hw_px = float(rng_c.uniform(3.8, 7.2)) * s
-                    alp = 0.78 if use_br else 0.97
+                    hw_px = float(rng_c.uniform(5.0, 9.2)) * s
+                    alp = 0.84 if use_br else 0.98
 
                 b_id = (layer_idx * 17 + ci * 7 + bi * 3) % len(b_arr)
                 ts_now = _temp_shift_active()

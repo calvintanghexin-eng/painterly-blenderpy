@@ -1405,10 +1405,13 @@ def sculpted_macro_petal_geometry(
         "thickness": np.asarray(thicknesses, dtype=np.float32),
         "underside_weight": np.asarray(undersides, dtype=np.float32),
         "pigments": {
-            "cream_lit": np.array([0.928, 0.902, 0.805], dtype=np.float32),
-            "ochre_vein": np.array([0.858, 0.788, 0.618], dtype=np.float32),
-            "periwinkle_mid": np.array([0.642, 0.708, 0.852], dtype=np.float32),
-            "moon_underside": np.array([0.448, 0.525, 0.742], dtype=np.float32),
+            "cream_lit": np.array([0.958, 0.944, 0.892], dtype=np.float32),
+            "ochre_vein": np.array([0.876, 0.812, 0.652], dtype=np.float32),
+            "periwinkle_mid": np.array([0.561, 0.620, 0.769], dtype=np.float32),
+            "moon_underside": np.array([0.424, 0.486, 0.659], dtype=np.float32),
+            "vortex_prussian": np.array([0.055, 0.110, 0.239], dtype=np.float32),
+            "vortex_slate_indigo": np.array([0.149, 0.251, 0.447], dtype=np.float32),
+            "vortex_center_halo": np.array([0.259, 0.384, 0.612], dtype=np.float32),
         },
     }
 
@@ -1590,9 +1593,9 @@ def sculpted_backlit_cloud_plume_geometry(
 
     for ui, u in enumerate(us):
         row = []
-        # Round 11: Fuller billowing cumulus plume envelope (broader rounded mid/upper domes, less narrow tip)
-        taper = math.sin(math.pi * (0.09 + 0.85 * u)) ** 0.56
-        upper_crown_boost = 1.0 + 0.28 * math.sin(math.pi * max(0.0, (u - 0.28) / 0.72)) ** 1.15
+        # Round 11 + Round 21: Bold, volumetric billowing cumulus plume envelope (broader rounded mid/upper domes)
+        taper = math.sin(math.pi * (0.09 + 0.85 * u)) ** 0.52
+        upper_crown_boost = 1.0 + 0.38 * math.sin(math.pi * max(0.0, (u - 0.24) / 0.76)) ** 1.12
         lobe_u = (
             1.0
             + 0.28 * math.sin(u * math.pi * 5.0 + 0.4)
@@ -1652,10 +1655,10 @@ def sculpted_backlit_cloud_plume_geometry(
         "billow_shadow_weight": np.asarray(shadow_weights, dtype=np.float32),
         "ascent_tangent": np.asarray(ascent_tangents, dtype=np.float32),
         "pigments": {
-            "rim_gold_cream": np.array([0.952, 0.916, 0.768], dtype=np.float32),
-            "ochre_crown": np.array([0.918, 0.872, 0.728], dtype=np.float32),
-            "mid_cream": np.array([0.928, 0.902, 0.824], dtype=np.float32),
-            "slate_periwinkle": np.array([0.548, 0.618, 0.788], dtype=np.float32),
+            "rim_gold_cream": np.array([0.960, 0.946, 0.892], dtype=np.float32),
+            "ochre_crown": np.array([0.948, 0.916, 0.808], dtype=np.float32),
+            "mid_cream": np.array([0.942, 0.922, 0.864], dtype=np.float32),
+            "slate_periwinkle": np.array([0.584, 0.659, 0.808], dtype=np.float32),
         },
     }
 
