@@ -1362,27 +1362,37 @@ def sculpted_macro_petal_geometry(
     undersides = []
     grid = []
 
+    # Round 29: Gracefully tilted (~20 deg) cupped crescent-teardrop botanical petal
+    tilt_deg = 20.0
+    tilt_rad = math.radians(-tilt_deg)
+    ct_t, st_t = math.cos(tilt_rad), math.sin(tilt_rad)
+
     for ui, u in enumerate(us):
         row = []
         u_r = 2.0 * u - 1.0
+        # Crescent spine arch + subtle outer-right botanical scallop
+        spine_y = -0.14 * width * (math.sin(math.pi * u) ** 1.12) + 0.08 * width * ((1.0 - u) ** 2.1)
+        scallop_r = 1.0 + 0.075 * math.exp(-(((u - 0.80) / 0.14) ** 2)) - 0.055 * math.exp(-(((u - 0.93) / 0.07) ** 2))
         for vi, v in enumerate(vs):
-            asym = 1.0 + 0.14 * (1.0 if v >= 0.0 else -1.0) * (u ** 0.75)
-            # Natural tapered base -> broad rounded outer tip
-            half_w = 0.5 * width * (max(u, 1e-4) ** 0.62) * (max(1.0 - u, 1e-4) ** 0.44) * 2.15 * asym
-            lx = (u - 0.5) * length
-            ly = v * half_w
+            asym = 1.0 + 0.16 * (1.0 if v >= 0.0 else -1.0) * (u ** 0.78)
+            # Tapered left tip -> fuller billowing scalloped right lobe
+            half_w = 0.5 * width * (max(u, 1e-4) ** 0.76) * (max(1.0 - u, 1e-4) ** 0.34) * 2.18 * asym * scallop_r
+            lx0 = (u - 0.5) * length
+            ly0 = spine_y + v * half_w
+            lx = lx0 * ct_t - ly0 * st_t
+            ly = lx0 * st_t + ly0 * ct_t
 
-            # Longitudinal petal arch + transverse cupping + radiating botanical vein ridges
-            long_arch = 0.022 * math.sin(math.pi * u) - 0.008 * (u_r * u_r)
-            cup_z = 0.014 * (1.0 - v * v) * math.sin(math.pi * u)
-            fan_c = v / (0.36 + 0.76 * (u ** 0.65))
-            v_wave = math.cos(fan_c * math.pi * 5.2 + 0.42 * math.sin(u * 5.5 + v * 2.2))
-            vein_r = max(0.0, (v_wave - 0.38) / 0.62) ** 1.5 * math.sin(math.pi * u)
-            facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0028, levels=4, seed=seed))
-            lz = long_arch + cup_z + 0.0038 * vein_r + facet
+            # Longitudinal petal arch + transverse cupping + delicate curved organic botanical ribs
+            long_arch = 0.024 * math.sin(math.pi * u) - 0.008 * (u_r * u_r)
+            cup_z = 0.016 * (1.0 - v * v) * math.sin(math.pi * u)
+            fan_c = v / (0.38 + 0.74 * (u ** 0.65))
+            v_wave = math.cos(fan_c * math.pi * 4.2 + 0.45 * math.sin(u * 4.8 + v * 2.0))
+            vein_r = max(0.0, (v_wave - 0.44) / 0.56) ** 1.45 * math.sin(math.pi * u)
+            facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0026, levels=4, seed=seed))
+            lz = long_arch + cup_z + 0.0032 * vein_r + facet
 
             thick = float(np.clip(0.55 * (1.0 - 0.65 * u) + 0.45 * (1.0 - 0.75 * v * v), 0.12, 1.0))
-            under_w = float(np.clip((v - 0.42) / 0.58, 0.0, 1.0) ** 1.35 * (0.62 + 0.38 * u))
+            under_w = float(np.clip((v - 0.38) / 0.62, 0.0, 1.0) ** 1.30 * (0.62 + 0.38 * u))
 
             row.append(len(verts))
             verts.append((cx + lx, cy + ly, cz + lz))
@@ -1404,14 +1414,16 @@ def sculpted_macro_petal_geometry(
         "vein_ridge": np.asarray(vein_ridges, dtype=np.float32),
         "thickness": np.asarray(thicknesses, dtype=np.float32),
         "underside_weight": np.asarray(undersides, dtype=np.float32),
+        "petal_tilt_deg": float(tilt_deg),
+        "cupped_crescent_teardrop": True,
         "pigments": {
-            "cream_lit": np.array([0.958, 0.944, 0.892], dtype=np.float32),
-            "ochre_vein": np.array([0.876, 0.812, 0.652], dtype=np.float32),
-            "periwinkle_mid": np.array([0.561, 0.620, 0.769], dtype=np.float32),
-            "moon_underside": np.array([0.424, 0.486, 0.659], dtype=np.float32),
+            "cream_lit": np.array([0.958, 0.946, 0.900], dtype=np.float32),        # #FAF6EA silky cream-ivory crown
+            "ochre_vein": np.array([0.910, 0.868, 0.742], dtype=np.float32),       # delicate warm-ivory rib
+            "periwinkle_mid": np.array([0.553, 0.620, 0.769], dtype=np.float32),   # #8D9EC4 soft sculpted cupped hollow
+            "moon_underside": np.array([0.447, 0.518, 0.690], dtype=np.float32),   # deeper periwinkle-slate underside
             "vortex_prussian": np.array([0.055, 0.110, 0.239], dtype=np.float32),
-            "vortex_slate_indigo": np.array([0.149, 0.251, 0.447], dtype=np.float32),
-            "vortex_center_halo": np.array([0.259, 0.384, 0.612], dtype=np.float32),
+            "vortex_slate_indigo": np.array([0.133, 0.227, 0.424], dtype=np.float32),
+            "vortex_center_halo": np.array([0.245, 0.368, 0.592], dtype=np.float32),
         },
     }
 
@@ -1593,13 +1605,13 @@ def sculpted_backlit_cloud_plume_geometry(
 
     for ui, u in enumerate(us):
         row = []
-        # Round 11 + Round 21: Bold, volumetric billowing cumulus plume envelope (broader rounded mid/upper domes)
-        taper = math.sin(math.pi * (0.09 + 0.85 * u)) ** 0.52
-        upper_crown_boost = 1.0 + 0.38 * math.sin(math.pi * max(0.0, (u - 0.24) / 0.76)) ** 1.12
+        # Round 29: Feathered, billowing atmospheric diagonal cloud stream fanning wider toward upper-left sky
+        taper = math.sin(math.pi * (0.08 + 0.86 * u)) ** 0.48
+        upper_crown_boost = 1.0 + 0.68 * (u ** 0.90)
         lobe_u = (
             1.0
-            + 0.28 * math.sin(u * math.pi * 5.0 + 0.4)
-            + 0.18 * math.cos(u * math.pi * 8.5 - 0.7)
+            + 0.30 * math.sin(u * math.pi * 5.0 + 0.4)
+            + 0.20 * math.cos(u * math.pi * 8.5 - 0.7)
         ) * upper_crown_boost
         r_w = 0.5 * float(plume_width) * taper * lobe_u
         r_d = 0.5 * float(plume_depth) * taper * (0.92 + 0.20 * math.sin(u * math.pi * 4.0 + 1.1)) * (0.94 + 0.14 * upper_crown_boost)
@@ -1654,11 +1666,12 @@ def sculpted_backlit_cloud_plume_geometry(
         "sunlit_crown_weight": np.asarray(crown_weights, dtype=np.float32),
         "billow_shadow_weight": np.asarray(shadow_weights, dtype=np.float32),
         "ascent_tangent": np.asarray(ascent_tangents, dtype=np.float32),
+        "fanning_billow_plume": True,
         "pigments": {
-            "rim_gold_cream": np.array([0.960, 0.946, 0.892], dtype=np.float32),
-            "ochre_crown": np.array([0.948, 0.916, 0.808], dtype=np.float32),
-            "mid_cream": np.array([0.942, 0.922, 0.864], dtype=np.float32),
-            "slate_periwinkle": np.array([0.584, 0.659, 0.808], dtype=np.float32),
+            "rim_gold_cream": np.array([0.960, 0.945, 0.882], dtype=np.float32),   # #FFF8E6 sunlit golden-ivory
+            "ochre_crown": np.array([0.954, 0.934, 0.862], dtype=np.float32),      # #FAF4E2 warm-cream billow
+            "mid_cream": np.array([0.946, 0.926, 0.868], dtype=np.float32),
+            "slate_periwinkle": np.array([0.561, 0.635, 0.784], dtype=np.float32), # #8FA2C8 soft periwinkle-slate shadow
         },
     }
 
@@ -2384,8 +2397,8 @@ def compute_05_04b_curved_framing_grass(
         by = float(rng.uniform(-0.45, 0.95))
         bz = float(terrain_height(bx, by)) + 0.012
 
-        b_len = float(rng.uniform(0.32, 0.68)) * (0.85 + 0.30 * u_s)
-        b_wid = float(rng.uniform(0.020, 0.038))
+        b_len = float(rng.uniform(0.36, 0.74)) * (0.85 + 0.30 * u_s)
+        b_wid = float(rng.uniform(0.032, 0.062))
         sway = 0.065 * math.sin(2.2 * t_breeze + 0.42 * i)
         # Gentle inward lean tempered by Cut 3 arrival outward parting
         inward_x = -side * (0.20 - 0.14 * arrival_gust) + sway
@@ -2430,6 +2443,7 @@ def compute_05_04b_curved_framing_grass(
         "blade_faces": blade_faces,
         "blade_segments": 4,
         "curved_organic_mode": True,
+        "broad_brush_reed_mode": True,
         "hero_corridor_clear": True,
         "hold_step": int(hold_step),
         "arrival_gust": round(arrival_gust, 4),
@@ -2437,10 +2451,10 @@ def compute_05_04b_curved_framing_grass(
         "olive_underside_weight": np.asarray(olive_underside_weight, dtype=np.float32),
         "tip_taper": np.asarray(tip_taper, dtype=np.float32),
         "pigments": {
-            "deep_olive_moss": np.array([0.232, 0.315, 0.128], dtype=np.float32),
-            "mid_meadow_olive": np.array([0.485, 0.578, 0.228], dtype=np.float32),
-            "golden_ochre_rim": np.array([0.858, 0.808, 0.358], dtype=np.float32),
-            "sunlit_cream_tip": np.array([0.928, 0.888, 0.518], dtype=np.float32),
+            "deep_olive_moss": np.array([0.204, 0.282, 0.125], dtype=np.float32),   # #344820 deep olive-moss underside
+            "mid_meadow_olive": np.array([0.302, 0.384, 0.180], dtype=np.float32),  # #4D622E earthy olive-moss
+            "golden_ochre_rim": np.array([0.784, 0.737, 0.322], dtype=np.float32),  # #C8BC52 warm golden-olive face
+            "sunlit_cream_tip": np.array([0.878, 0.831, 0.447], dtype=np.float32),  # #E0D472 sunlit golden-olive tip
         },
     }
 
@@ -2969,12 +2983,14 @@ def compute_05_05b_circular_sky_and_petal_params(
         "ring_radii": ring_radii,
         "arc_cards": arc_cards,
         "rib_curves": rib_curves,
+        "seamless_vortex_mode": True,
+        "petal_tilt_deg": 20.0,
         "pigments": {
-            "prussian_deep": np.array([0.068, 0.118, 0.278], dtype=np.float32),
-            "prussian_mid": np.array([0.104, 0.176, 0.386], dtype=np.float32),
-            "slate_indigo_halo": np.array([0.172, 0.264, 0.512], dtype=np.float32),
-            "petal_cream_crown": np.array([0.942, 0.916, 0.818], dtype=np.float32),
-            "petal_periwinkle_underside": np.array([0.428, 0.502, 0.732], dtype=np.float32),
+            "prussian_deep": np.array([0.055, 0.110, 0.239], dtype=np.float32),           # #0E1C3D velvety Prussian-navy
+            "prussian_mid": np.array([0.086, 0.165, 0.337], dtype=np.float32),            # #162A56 Prussian-indigo
+            "slate_indigo_halo": np.array([0.245, 0.368, 0.592], dtype=np.float32),       # soft radial periwinkle-indigo halo
+            "petal_cream_crown": np.array([0.958, 0.946, 0.900], dtype=np.float32),       # #FAF6EA silky cream-ivory crown
+            "petal_periwinkle_underside": np.array([0.553, 0.620, 0.769], dtype=np.float32), # #8D9EC4 cupped hollow shadow
         },
     }
 

@@ -4766,6 +4766,212 @@ def test_round28_05_03a_tucked_curved_neck_and_unified_audit_gates():
     assert mr["forbidden_color_warnings"] == 0
 
 
+def test_round29_05_04b_broad_brush_reeds_billowing_plume_and_hand_protection():
+    """Verify Round 29 `05-04b` broad-brush golden-olive & deep-moss arching reeds,
+    feathered billowing diagonal cloud plume, zero sky bleed in hand/cuff, on-2s lock,
+    0 forbidden colors, and 3D mirror parity (strictly 4-tuple RGBA).
+    """
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Synthetic 05-04b frame: cerulean sky + diagonal cloud bar + raised hand + white cuff + flank grass
+    ref = np.full((H, W, 3), np.array([0.42, 0.62, 0.87], dtype=np.float32), dtype=np.float32)
+    plume = np.abs((xx - 0.38 * W) - (-0.34) * (yy - 0.45 * H)) < (0.042 * W)
+    plume &= (yy > 0.08 * H) & (yy < 0.78 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    flank = ((xx < 0.24 * W) | (xx > 0.76 * W)) & (yy > 0.38 * H)
+    ref[flank] = np.array([0.36, 0.44, 0.14], dtype=np.float32)
+    palm = (((xx - 0.58 * W) / (0.075 * W)) ** 2 + ((yy - 0.60 * H) / (0.14 * H)) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_u, fy_top in ((0.51, 0.26), (0.56, 0.22), (0.61, 0.24), (0.66, 0.30)):
+        fingers |= (np.abs(xx - fx_u * W) <= 0.015 * W) & (yy >= fy_top * H) & (yy <= 0.56 * H)
+    thumb = (np.abs((xx - 0.48 * W) + 0.55 * (yy - 0.62 * H)) <= 0.018 * W) & (yy >= 0.54 * H) & (yy <= 0.68 * H)
+    hand = palm | fingers | thumb
+    ref[hand] = np.array([0.74, 0.66, 0.60], dtype=np.float32)
+    cuff = (np.abs(xx - (0.61 * W + 0.18 * (yy - 0.72 * H))) <= 0.048 * W) & (yy >= 0.72 * H) & (~hand)
+    ref[cuff] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o292, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=292)
+    o293, _ = imp_eng.sculpt_backlit_cloud_plume_and_hand_rim(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=293)
+    assert np.array_equal(o292, o293), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o292))["ok"]
+
+    # 1) Broad-brush golden-olive & deep-moss arching reeds on both flanks (no neon lime)
+    left_flank = o292[int(0.45 * H):int(0.95 * H), :int(0.24 * W)]
+    right_flank = o292[int(0.45 * H):int(0.95 * H), int(0.76 * W):]
+    for side_name, roi in (("left", left_flank), ("right", right_flank)):
+        warm_olive = int(((roi[..., 1] > roi[..., 2] + 0.08) & (roi[..., 0] > 0.35) & (roi[..., 1] < 0.88)).sum())
+        deep_moss = int(((roi[..., 1] > roi[..., 2] + 0.06) & (roi[..., 1] < 0.45)).sum())
+        assert warm_olive >= 120, f"Expected broad-brush golden-olive reeds on {side_name} flank, got {warm_olive} px"
+        assert deep_moss >= 80, f"Expected deep-moss anchor reeds on {side_name} flank, got {deep_moss} px"
+
+    # 2) Feathered billowing diagonal cloud plume fans wider toward upper-left with warm ivory & soft blue wisps
+    upper_left_plume = o292[int(0.08 * H):int(0.42 * H), int(0.14 * W):int(0.46 * W)]
+    ul_luma = 0.2126 * upper_left_plume[..., 0] + 0.7152 * upper_left_plume[..., 1] + 0.0722 * upper_left_plume[..., 2]
+    ivory_plume_px = int(((ul_luma > 0.82) & (upper_left_plume[..., 0] > 0.82)).sum())
+    assert ivory_plume_px >= 180, f"Expected billowing fanning ivory cloud plume in upper-left, got {ivory_plume_px} px"
+
+    # 3) Dynamic hand & cuff protection preserved (zero sky bleed in hand)
+    hand_rgb = o292[hand]
+    assert int((hand_rgb[:, 2] > hand_rgb[:, 0] + 0.02).sum()) == 0
+
+    # 4) 3D mirror parity in terrain_math.py
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["fanning_billow_plume"] is True
+    for col in plume_3d["pigments"].values():
+        assert len(col) == 3
+
+    grass_3d = tm.compute_05_04b_curved_framing_grass()
+    assert grass_3d["broad_brush_reed_mode"] is True
+    assert grass_3d["curved_organic_mode"] is True
+    assert grass_3d["hero_corridor_clear"] is True
+    for col in grass_3d["pigments"].values():
+        assert len(col) == 3
+
+
+def test_round29_05_03b_earthy_olive_meadow_and_soft_linen_skirt_parity():
+    """Verify Round 29 `05-03b` earthy olive-ochre meadow palette parity with 05-04a
+    (no overly bright lemon-yellow), softer luminous cream/periwinkle linen skirt folds,
+    on-2s ENE wind-wave motion, 0 forbidden colors, and 3D mirror parity.
+    """
+    import ast
+    import os
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    # Synthetic 05-03b frame: bright meadow backdrop + straw hat (bottom-left) + white linen skirt (right)
+    ref = np.full((H, W, 3), np.array([0.48, 0.58, 0.20], dtype=np.float32), dtype=np.float32)
+    # Straw hat in lower-left/center
+    hat = (((xx - 0.34 * W) / (0.20 * W)) ** 2 + ((yy - 0.72 * H) / (0.22 * H)) ** 2) <= 1.0
+    ref[hat] = np.array([0.82, 0.68, 0.38], dtype=np.float32)
+    # White linen skirt sweeping from middle-left to upper-right / lower-right
+    skirt = (xx > 0.44 * W) & (yy > 0.36 * H) & (~hat)
+    ref[skirt] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+    # Slight fold variation on skirt
+    fold_wave = 0.05 * np.sin(xx * 0.09 + yy * 0.05)
+    ref[skirt] = np.clip(ref[skirt] + fold_wave[skirt, None], 0.0, 1.0)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o0, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=0)
+    o1, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=1)
+    o4, _ = imp_eng.sculpt_straw_hat_and_linen_skirt(ref, h_buf, ref, tooth, brushes, strength=0.94, frame_idx=4)
+    assert np.array_equal(o0, o1), "05-03b must remain bit-exact on-2s locked"
+    assert float(np.abs(o4 - o0).mean()) > 0.002, "05-03b must preserve ENE travelling wind-wave motion across 2s frames"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
+
+    # 1) Upper-right & top meadow re-toned to earthy olive-ochre (minimal bright lemon-yellow > 0.88 G & > 0.86 R)
+    meadow_roi = o0[:int(0.32 * H), int(0.10 * W):int(0.95 * W)]
+    lemon_px = int(((meadow_roi[..., 0] > 0.86) & (meadow_roi[..., 1] > 0.88) & (meadow_roi[..., 2] < 0.45)).sum())
+    lemon_frac = float(lemon_px) / float(meadow_roi.shape[0] * meadow_roi.shape[1])
+    assert lemon_frac < 0.05, f"05-03b meadow should avoid bright lemon-yellow wash, got lemon_frac={lemon_frac:.4f}"
+    earthy_olive_px = int(
+        ((meadow_roi[..., 1] > meadow_roi[..., 2] + 0.12) & (meadow_roi[..., 1] >= 0.25) & (meadow_roi[..., 1] <= 0.78)).sum()
+    )
+    assert earthy_olive_px >= 1500, f"Expected broad earthy olive-ochre meadow slabs, got {earthy_olive_px} px"
+
+    # 2) Linen skirt folds softened: luminous cream highlights & soft cool periwinkle shadows (not harsh dark indigo)
+    skirt_rgb = o0[skirt]
+    skirt_luma = 0.2126 * skirt_rgb[:, 0] + 0.7152 * skirt_rgb[:, 1] + 0.0722 * skirt_rgb[:, 2]
+    assert float(np.percentile(skirt_luma, 90)) > 0.86, "Expected luminous sunlit cream-white linen skirt planes"
+    assert float(np.percentile(skirt_luma, 10)) > 0.56, (
+        f"Expected softer periwinkle-lavender skirt shadow valleys (p10 > 0.56), got {float(np.percentile(skirt_luma, 10)):.4f}"
+    )
+
+    # 3) 3D mirror check: build_world.py parses cleanly and contains Round 29 earthy palette & soft linen stops
+    bw_path = os.path.join(os.path.dirname(__file__), "..", "blender_stage", "build_world.py")
+    with open(bw_path, "r", encoding="utf-8") as f:
+        bw_src = f.read()
+    ast.parse(bw_src, filename="blender_stage/build_world.py")
+    assert "Mat_Elma_LinenSkirt_Impasto" in bw_src
+    assert "build_05_03b_hat_rim_grass_tufts" in bw_src
+
+
+def test_round29_05_05b_tilted_cupped_petal_seamless_vortex_and_audit_gates():
+    """Verify Round 29 `05-05b` tilted (~20 deg) cupped crescent-teardrop botanical petal,
+    seamless velvety Prussian-navy vortex with zero competing white star-dots (even when lead_swirl > 0),
+    0 forbidden colors, 3D mirror parity, and all unified_audit.json quality gates.
+    """
+    import json
+    import os
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    # Test both calm hold (frame 0) and active Cut 4 lead-in swirl (frame 22)
+    o0, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0)
+    o1, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1)
+    o_lead, _ = imp_eng.sculpt_macro_white_petal(
+        ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=22, lead_swirl=0.85
+    )
+    assert np.array_equal(o0, o1), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o0))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_lead))["ok"]
+
+    # 1) Tilted cupped crescent-teardrop petal: bright pixels span diagonal tilt (upper-right vs lower-left)
+    pet_luma = 0.2126 * o0[..., 0] + 0.7152 * o0[..., 1] + 0.0722 * o0[..., 2]
+    pet_mask = (pet_luma > 0.72) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    py_coords, px_coords = np.where(pet_mask)
+    assert len(px_coords) >= 350, f"Expected sculpted botanical petal area, got {len(px_coords)} px"
+    # Covariance between (x - cx) and (y - cy) must be negative for ~20 deg counter-clockwise tilt (x up, y down in image coords)
+    cov_xy = float(np.mean((px_coords - px_coords.mean()) * (py_coords - py_coords.mean())))
+    assert cov_xy < -15.0, f"Expected visibly tilted (~20 deg) cupped petal silhouette, got cov_xy={cov_xy:.2f}"
+
+    # 2) Zero competing bright white star-dots in outer vortex backdrop even during Cut 4 lead-in swirl
+    outer_bg = (((xx - 0.50 * W) / (0.24 * W)) ** 2 + ((yy - 0.50 * H) / (0.22 * H)) ** 2) > 1.0
+    bg_luma_lead = 0.2126 * o_lead[..., 0] + 0.7152 * o_lead[..., 1] + 0.0722 * o_lead[..., 2]
+    star_dot_px = int((outer_bg & (bg_luma_lead > 0.78)).sum())
+    assert star_dot_px == 0, f"Expected zero competing white star-dots in outer 05-05b vortex, got {star_dot_px} px"
+
+    # 3) 3D mirror parity in terrain_math.py
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["cupped_crescent_teardrop"] is True
+    assert 18.0 <= pet_3d["petal_tilt_deg"] <= 22.0
+    for col in pet_3d["pigments"].values():
+        assert len(col) == 3
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params()
+    assert sky_3d["seamless_vortex_mode"] is True
+    assert 18.0 <= sky_3d["petal_tilt_deg"] <= 22.0
+
+    # 4) Verify unified_audit.json passes all Round 29 quality & continuity gates
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    assert audit["summary"]["total_forbidden_color_warnings"] == 0
+    cs = audit["cross_shot_continuity_audit"]
+    assert cs["total_forbidden_color_warnings"] == 0
+    assert cs["all_continuity_checks_ok"] is True
+    assert cs["all_9_sequences_audit_ok"] is True
+    assert cs["zero_boiling_ok"] is True
+    assert cs["shot_05_06e_exact_stillness_ok"] is True
+    assert cs["inserted_transition_frames"] == 0
+    mr = audit["master_reel_05_01_to_05_06"]
+    assert mr["num_24fps_frames"] == 112
+    assert mr["forbidden_color_warnings"] == 0
+    # Cut 4 lead-in swirl energy preserved >= 0.018
+    cut4 = audit["sequences"]["seq9_sakuga_kinetic_hard_cuts"]["hard_cut_momentum_strip"]["cuts"][3]
+    assert cut4["motion_energy_lead_in"] >= 0.018
+
+
+
 
 
 

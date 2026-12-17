@@ -215,14 +215,14 @@ def build_sculpted_meadow_props(sky1):
     obj_sk.pass_index = 8
     mat_sk = make_3tier_material(
         "Mat_Elma_LinenSkirt_Impasto",
-        np.array([0.955, 0.942, 0.900], dtype=np.float32),
-        np.array([0.845, 0.842, 0.822], dtype=np.float32),
-        np.array([0.525, 0.585, 0.748], dtype=np.float32),
+        np.array([0.958, 0.946, 0.908], dtype=np.float32),   # #F8F4EA luminous cream-white linen plane
+        np.array([0.905, 0.898, 0.875], dtype=np.float32),   # warm-ivory mid linen plane
+        np.array([0.585, 0.638, 0.768], dtype=np.float32),   # #A4B0CE-#8A98BC softer periwinkle-lavender shadow valley
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.22, t_bright=0.55,
         normal_perturb_strength=0.18, normal_noise_scale=8.0,
-        warm_sun_tint=0.14, cool_shadow_tint=0.26, shadow_mode="indigo",
+        warm_sun_tint=0.14, cool_shadow_tint=0.20, shadow_mode="indigo",
     )
     # Round 12: Add directional linen-crease ShaderNodeTexWave ('BANDS') modulation to Mat_Elma_LinenSkirt_Impasto
     if mat_sk.use_nodes and mat_sk.node_tree is not None:
@@ -2250,9 +2250,11 @@ def build_05_04b_curved_framing_grass(sky, n_blades=42, frame_idx=292, seed=1404
         "grass": obj_grass,
         "mat_grass": mat_grass,
         "curved_organic_mode": bool(fg["curved_organic_mode"]),
+        "broad_brush_reed_mode": bool(fg.get("broad_brush_reed_mode", True)),
         "blade_segments": int(fg["blade_segments"]),
         "hero_corridor_clear": bool(fg["hero_corridor_clear"]),
         "hold_step": int(fg["hold_step"]),
+        "pigments": pigs,
     }
 
 
@@ -2560,10 +2562,10 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
     rng = np.random.default_rng((int(seed) + 53) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     r_brim = 0.24
-    # Round 20: Rich lush sunlit-gold & deep forest-moss tuft palette (matching opaque gouache clusters!)
+    # Round 29: Earthy olive-ochre & deep moss tuft palette unified with Round 28 05-04a (#B9B44E / #35451D)
     pigs = {
-        "tuft_olive_gold": np.array([0.895, 0.845, 0.368], dtype=np.float32),
-        "tuft_deep_moss": np.array([0.168, 0.285, 0.125], dtype=np.float32),
+        "tuft_olive_gold": np.array([0.725, 0.706, 0.306], dtype=np.float32),  # #B9B44E earthy ochre-gold
+        "tuft_deep_moss": np.array([0.208, 0.271, 0.114], dtype=np.float32),   # #35451D deep olive-moss
     }
 
     verts = []
@@ -2727,6 +2729,8 @@ def build_05_05b_nocturnal_circular_sky_backdrop(sky, center=(0.0, 0.60, 1.45), 
         "num_arc_cards": len(spec["arc_cards"]),
         "hold_step": spec["hold_step"],
         "rib_curves": spec["rib_curves"],
+        "seamless_vortex_mode": bool(spec.get("seamless_vortex_mode", True)),
+        "petal_tilt_deg": float(spec.get("petal_tilt_deg", 20.0)),
         "pigments": spec["pigments"],
     }
 
