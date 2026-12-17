@@ -5340,6 +5340,175 @@ def test_round31_05_05b_boat_crescent_petal_and_tactile_hog_bristle_vortex():
     assert audit["master_reel_05_01_to_05_06"]["inserted_transition_frames"] == 0
 
 
+def test_round32_05_05b_silky_crescent_petal_zero_sponge_mottling():
+    """Round 32: 05-05b petal uses silky longitudinal curved hog-bristle gouache sweeps (zero sponge mottling)
+    with a sleek crescent proportion while preserving Round 31's tactile Prussian-navy vortex & Cut 4 lead energy.
+    """
+    import json
+    import os
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rng_t = np.random.default_rng(32055)
+    tooth = np.clip(0.50 + 0.35 * np.sin(xx * 0.45) * np.cos(yy * 0.45) + rng_t.normal(0.0, 0.12, (H, W)), 0.0, 1.0).astype(np.float32)
+    h_buf = np.full((H, W), 0.25, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.07, 0.14, 0.30], dtype=np.float32), dtype=np.float32)
+    oval = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref[oval] = np.array([0.90, 0.89, 0.86], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    o_calm, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=0, lead_swirl=0.0)
+    o_calm2, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=1, lead_swirl=0.0)
+    o_lead, _ = imp_eng.sculpt_macro_white_petal(ref, h_buf, ref, tooth, brushes, strength=0.95, frame_idx=22, lead_swirl=0.90)
+    assert np.array_equal(o_calm, o_calm2), "05-05b must stay bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_calm))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(o_lead))["ok"]
+
+    # 1) Silky low-mottle petal interior (high-frequency residual inside bright petal core must be tiny!)
+    pet_luma = (0.2126 * o_calm[..., 0] + 0.7152 * o_calm[..., 1] + 0.0722 * o_calm[..., 2]).astype(np.float32)
+    pet_core = (pet_luma > 0.74) & (np.abs(xx - 0.50 * W) < 0.20 * W) & (np.abs(yy - 0.50 * H) < 0.20 * H)
+    pet_inner = pet_core.copy()
+    for _ in range(4):
+        pet_inner[1:-1, 1:-1] &= pet_inner[:-2, 1:-1] & pet_inner[2:, 1:-1] & pet_inner[1:-1, :-2] & pet_inner[1:-1, 2:]
+    assert int(pet_inner.sum()) >= 200, f"Expected substantial silky petal core, got {int(pet_inner.sum())}"
+    luma_blur = imp_eng._gauss_f32(pet_luma, sigma=1.6)
+    mottle_resid = float(np.abs(pet_luma - luma_blur)[pet_inner].mean())
+    assert mottle_resid < 0.012, f"Expected silky zero-mottle petal interior (resid < 0.012), got {mottle_resid:.5f}"
+
+    # 2) Sleek tilted crescent silhouette & tactile Prussian-navy vortex preserved
+    py_c, px_c = np.where(pet_core)
+    cov_xy = float(np.mean((px_c - px_c.mean()) * (py_c - py_c.mean())))
+    assert cov_xy < -10.0, f"Expected gracefully tilted crescent petal, got cov_xy={cov_xy:.2f}"
+    outer_bg = (((xx - 0.50 * W) / (0.24 * W)) ** 2 + ((yy - 0.50 * H) / (0.22 * H)) ** 2) > 1.0
+    assert float(o_calm[..., 2][outer_bg].std()) >= 0.020
+    bg_luma_lead = 0.2126 * o_lead[..., 0] + 0.7152 * o_lead[..., 1] + 0.0722 * o_lead[..., 2]
+    assert int((outer_bg & (bg_luma_lead > 0.72)).sum()) == 0
+
+    # 3) 3D mirror parity & Cut 4 lead energy preserved
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["silky_longitudinal_sweeps"] is True
+    assert pet_3d["zero_sponge_mottling"] is True
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params()
+    assert sky_3d["silky_petal_interior"] is True
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    cut4 = audit["sequences"]["seq9_sakuga_kinetic_hard_cuts"]["hard_cut_momentum_strip"]["cuts"][3]
+    assert cut4["motion_energy_lead_in"] >= 0.018
+
+
+def test_round32_05_05a_mid_twilight_f4_clean_cloud_silhouette():
+    """Round 32: 05-05a mid-twilight (f=4) renders a clean organic rounded-blocky sculptural gouache cloud
+    silhouette (warm cream-gold crown -> soft periwinkle-indigo shadow base) with zero straight diagonal dark cutout
+    and zero yellow-green daylight grass bleed.
+    """
+    import impasto_engine as imp_eng
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / float(W - 1)
+    v_y = yy / float(H - 1)
+    tooth = np.full((H, W), 0.50, dtype=np.float32)
+    h_buf = np.full((H, W), 0.20, dtype=np.float32)
+    brushes = imp_eng._get_impasto_brushes()
+
+    ref = np.full((H, W, 3), np.array([0.22, 0.30, 0.56], dtype=np.float32), dtype=np.float32)
+    flank_dist = np.abs(u_x - 0.50) * 2.0
+    grass_bg = v_y > (0.66 - 0.36 * (flank_dist ** 1.15))
+    ref[grass_bg] = np.array([0.52, 0.58, 0.14], dtype=np.float32)
+    cloud_box = (u_x >= 0.44) & (u_x <= 0.80) & (v_y >= 0.17) & (v_y <= 0.27)
+    ref[cloud_box] = np.array([0.90, 0.82, 0.62], dtype=np.float32)
+    ref = ppost.enforce_palette_safety(ref)
+
+    out4, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        ref, h_buf, ref, tooth, brushes, strength=1.0, is_night=True, frame_idx=4,
+    )
+    out5, _ = imp_eng.sculpt_twilight_grass_and_petals(
+        ref, h_buf, ref, tooth, brushes, strength=1.0, is_night=True, frame_idx=5,
+    )
+    assert np.array_equal(out4, out5), "05-05a must remain bit-exact on-2s locked on f=4/5"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out4))["ok"]
+
+    # 1) Lower-right cloud interior stays bright warm cloud, NOT dark sky diagonal slice!
+    lr_cloud = (u_x >= 0.62) & (u_x <= 0.74) & (v_y >= 0.19) & (v_y <= 0.25)
+    lr_luma = (0.2126 * out4[..., 0] + 0.7152 * out4[..., 1] + 0.0722 * out4[..., 2])[lr_cloud]
+    assert float(lr_luma.mean()) > 0.65, f"Expected clean intact lower-right cloud (mean luma > 0.65), got {float(lr_luma.mean()):.3f}"
+    crown_roi = (u_x >= 0.56) & (u_x <= 0.70) & (v_y >= 0.18) & (v_y <= 0.22)
+    assert float((out4[..., 0] - out4[..., 2])[crown_roi].mean()) > 0.05
+
+    # 2) Zero yellow-green daylight grass bleed on flanks
+    yg_bleed = (v_y > 0.52) & (out4[..., 1] > out4[..., 2] + 0.04)
+    assert float(yg_bleed.mean()) < 0.002, f"Expected zero mid-twilight yellow-green bleed, got {float(yg_bleed.mean()):.4f}"
+
+    # 3) 3D mirror parity
+    twi_3d = tm.compute_twilight_backlit_grass_and_petal_glow(frame_idx=468)
+    assert twi_3d["clean_twilight_cloud_silhouette"] is True
+
+
+def test_round32_05_01a_tall_flank_grass_and_multitier_cumulus_distinct_from_05_01b():
+    """Round 32: 05-01a features tall sweeping pointed flank framing grass (~55-68% up left/right flanks)
+    and sculptural multi-tiered diagonally-banked gouache cumulus clouds while keeping upper-center sky open
+    and strictly preserving 05-01a vs. 05-01b distinction.
+    """
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import verify_unified_bold as vub
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    bdict = vub._get_worker_brushes()
+    P = yo._unified_palette(pal.get_sky(1))
+
+    can_a = np.zeros((H, W, 3), dtype=np.float32)
+    yo._paint_unified_sky_and_clouds(can_a, W, H, P, bdict, se.draw_curved_stroke, "05-01a", 0, 0.0)
+    yo._paint_layered_05_01a_grass_sea(can_a, W, H, P, bdict, se.draw_curved_stroke, 0, 0.0)
+    can_a = ppost.enforce_palette_safety(can_a, 0.032, 0.962)
+    assert pal.check_forbidden_colors(can_a)["ok"], "05-01a must have 0 forbidden colors"
+
+    can_b = np.zeros((H, W, 3), dtype=np.float32)
+    yo._paint_unified_sky_and_clouds(can_b, W, H, P, bdict, se.draw_curved_stroke, "05-01b", 0, 0.0)
+    yo._paint_master_05_01b_meadow(can_b, W, H, P, bdict, se.draw_curved_stroke, 0, 0.0)
+    can_b = ppost.enforce_palette_safety(can_b, 0.032, 0.962)
+    assert pal.check_forbidden_colors(can_b)["ok"], "05-01b must have 0 forbidden colors"
+
+    # 1) Tall sweeping flank framing grass reaches high up BOTH left & right flanks (y in [0.38..0.68]*H)
+    #    (exclude bright warm-cream clouds via blue < 0.58 so only green/olive grass blades are counted!)
+    grass_a = (can_a[..., 1] > can_a[..., 2] + 0.05) & (can_a[..., 1] > 0.14) & (can_a[..., 2] < 0.58)
+    left_flank = grass_a[int(0.38 * H):int(0.68 * H), :int(0.22 * W)]
+    right_flank = grass_a[int(0.38 * H):int(0.68 * H), int(0.78 * W):]
+    assert float(left_flank.mean()) >= 0.18, f"Expected tall left flank grass (>=0.18), got {float(left_flank.mean()):.3f}"
+    assert float(right_flank.mean()) >= 0.18, f"Expected tall right flank grass (>=0.18), got {float(right_flank.mean()):.3f}"
+
+    # 2) Central-upper cerulean sky & sculptural multi-tiered cumulus stay wide open (zero grass intrusion!)
+    center_sky = grass_a[int(0.08 * H):int(0.54 * H), int(0.34 * W):int(0.66 * W)]
+    assert float(center_sky.mean()) < 0.02, f"Expected open central-upper cerulean sky, got grass={float(center_sky.mean()):.3f}"
+
+    # 3) Strict 05-01a vs 05-01b distinction: 05-01b keeps low horizontal horizon with no tall upper-flank grass!
+    grass_b = (can_b[..., 1] > can_b[..., 2] + 0.05) & (can_b[..., 1] > 0.14) & (can_b[..., 2] < 0.58)
+    upper_flank_b = grass_b[int(0.32 * H):int(0.46 * H), :int(0.20 * W)]
+    assert float(upper_flank_b.mean()) < 0.05, f"05-01b must stay distinct (no tall flank grass), got {float(upper_flank_b.mean()):.3f}"
+    assert float(np.abs(can_a - can_b).mean()) > 0.12, "05-01a and 05-01b must remain visually distinct"
+
+    # 4) 3D mirror parity (shared terrain_height, tall flank reach, pointed tips, multi-tiered cumulus)
+    spec_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", n_blades=24, frame_idx=0)
+    assert spec_3d["flank_reach_frac"] >= 0.55
+    assert spec_3d["tapered_pointed_tips"] is True
+    assert spec_3d["cumulus_tier_style"] == "multi_tiered_diagonally_banked_gouache"
+    assert np.allclose(spec_3d["root_z"], spec_3d["terrain_z"] - 0.015, atol=1e-4)
+
+
+
 
 
 
