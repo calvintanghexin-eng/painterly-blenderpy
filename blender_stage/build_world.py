@@ -1653,16 +1653,19 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88):
     return objs, mat
 
 
-def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
-    """Round 13: Build sculpted 3D daylight horizon cumulus cloud banks (`05-01` & `05-03a`)
-    with unified golden-ivory sunlit crowns, pale-ochre mid-billows, and cool slate-periwinkle /
-    muted-indigo volumetric underbellies (`Mat_Horizon_CumulusBank`), matching `05-02` & `05-04b`.
+def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010, blocky_puff_mode=True):
+    """Round 13 + Round 12: Build sculpted 3D daylight horizon cumulus cloud banks (`05-01` & `05-03a`)
+    with chunky rounded-blocky warm-cream gouache cumulus puffs, clean flat periwinkle-slate undersides,
+    and unified golden-ivory sunlit crowns (`Mat_Horizon_CumulusBank`, 4-tuple RGBA), preserving the
+    shared macro terrain and matching `05-02` & `05-04b`.
     """
     sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
     sun_dir = np.asarray(sun_dir, dtype=np.float64)
     sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
 
-    ref_geo = tm.sculpted_horizon_cumulus_bank_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    ref_geo = tm.sculpted_horizon_cumulus_bank_geometry(
+        sun_dir=tuple(sun_dir), seed=seed, blocky_puff_mode=blocky_puff_mode,
+    )
     pig = ref_geo["pigments"]
 
     mat = bpy.data.materials.new("Mat_Horizon_CumulusBank")
@@ -1754,6 +1757,7 @@ def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
         geo = tm.sculpted_horizon_cumulus_bank_geometry(
             center=ctr, span_x=sx, depth_y=dy, height=hh, tilt_deg=tdeg,
             sun_dir=tuple(sun_dir), seed=seed + bi * 37,
+            blocky_puff_mode=blocky_puff_mode,
         )
         mesh = bpy.data.meshes.new(f"Horizon_CumulusBank_{bi}_Mesh")
         mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])

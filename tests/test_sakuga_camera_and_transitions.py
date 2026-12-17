@@ -1752,6 +1752,18 @@ def test_round8_3d_mock_bpy_end_to_end_smoke_all_8_shots(monkeypatch):
     assert r_wn_6e_a["foreground_bokeh"].data.verts_data == r_wn_6e_b["foreground_bokeh"].data.verts_data
     assert r_wn_6e_a["horizon_mist"].data.verts_data == r_wn_6e_b["horizon_mist"].data.verts_data
 
+    # Verify Round 12 3D mirror: 05-03a chunky rounded-blocky cumulus puffs & flat underside shelf (4-tuple RGBA)
+    geo_blocky = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True, seed=13010)
+    geo_cauli = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=False, seed=13010)
+    assert geo_blocky["cumulus_style"] == "rounded_blocky_gouache"
+    assert geo_blocky["flat_underside_shelf"] is True
+    assert geo_cauli["cumulus_style"] == "cauliflower_horizon"
+    assert geo_cauli["flat_underside_shelf"] is False
+    # Flat underside shelf keeps bottom vertices tighter/flatter in Z than cauliflower mode
+    assert float(geo_blocky["verts"][:, 2].min()) > float(geo_cauli["verts"][:, 2].min())
+    objs_hc12, mat_hc12 = bw_mod.build_horizon_cumulus_banks(sky1, n_banks=2, blocky_puff_mode=True)
+    assert len(objs_hc12) == 2 and mat_hc12 is not None
+
     # 3. Exercise blockout_characters.make_05_04b_backlit_hand_gouache_material
     mat_hand, hand_pigs = bc_mod.make_05_04b_backlit_hand_gouache_material()
     assert mat_hand is not None and "rim_golden_cream" in hand_pigs
@@ -2195,6 +2207,141 @@ def test_round11_cut4_poetic_lead_in_momentum_and_audit():
     shots_by_id = {s["shot"]: s for s in tsa.get("per_shot_motion_readability", {}).get("shots", [])}
     assert shots_by_id["05-05b"]["active_transitions"] >= 3
     assert shots_by_id["05-05b"]["readable_ok"] is True
+
+
+def test_round12_05_03a_blocky_cumulus_clouds_hair_wisps_and_ridge_rim():
+    """Verify Round 12 05-03a chunky rounded-blocky gouache cumulus clouds, windswept crown/back
+    dark-indigo hair wisps, and subtle warm golden-sunlit meadow ridge rim:
+      1. Strictly on-2s locked on arrival (f24=132 == f24=133) and 0 forbidden colors.
+      2. Right-edge cumulus cloud has clean rounded-blocky warm-cream domes + flat periwinkle-slate
+         underside shelf with zero high-frequency horizontal comb-tooth spike streaks.
+      3. Sunlit ridge crest behind Amy shows warm golden-olive sunlit rim lift.
+      4. Amy's sunlit face/cheek stays 100% clear while crown/back dark-indigo hair wisps animate cleanly.
+    """
+    import brushes as br
+    import scene_05_03a_meadow as s03a
+    import verify_unified_bold as vub
+
+    W, H = 480, 270
+    brush_lib = br.build_or_load_brush_library()
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+    sky1 = pal.get_sky(1)
+
+    c132 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    c138 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 138, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(c132, c133), "05-03a arrival frames f24=132 and f24=133 must be bit-exact on-2s"
+    assert float(np.abs(c138 - c132).mean()) > 0.005, "05-03a must animate cleanly between arrival and 8fps breeze"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c138))["ok"]
+
+    # Right cumulus cloud ROI (KF #05 macro region): warm-cream puff + cool periwinkle-slate underside, zero comb-tooth spikes
+    roi_cld = c138[int(0.04 * H):int(0.24 * H), int(0.68 * W):int(0.98 * W)]
+    luma_cld = 0.2126 * roi_cld[..., 0] + 0.7152 * roi_cld[..., 1] + 0.0722 * roi_cld[..., 2]
+    warm_cream_px = int(((luma_cld > 0.84) & ((roi_cld[..., 0] - roi_cld[..., 2]) > 0.05)).sum())
+    assert warm_cream_px >= 120, f"Expected chunky warm-cream cumulus puff pixels, got {warm_cream_px}"
+
+    # Check right-edge horizontal comb-tooth metric: row-to-row flips in bright cloud mask on right edge must be low
+    right_edge_strip = luma_cld[:, int(0.72 * roi_cld.shape[1]):] > 0.80
+    row_flips = int(np.abs(np.diff(right_edge_strip.astype(np.int32), axis=0)).sum())
+    max_allowed_flips = right_edge_strip.shape[1] * 3
+    assert row_flips <= max_allowed_flips, (
+        f"Detected comb-tooth horizontal streak artifacts on right cloud edge: {row_flips} > {max_allowed_flips}"
+    )
+
+    # Check Amy's sunlit cheek center stays clean & warm-peach (never occluded by dark-indigo wisps)
+    cheek_roi = c138[int(0.68 * H):int(0.76 * H), int(0.62 * W):int(0.66 * W)]
+    assert float(cheek_roi[..., 0].mean()) > 0.78, "Amy's sunlit face/cheek must stay 100% clear and bright"
+
+
+def test_round12_cut2_eyetrace_petal_continuity_05_02_to_05_03a():
+    """Verify Round 12 Cut 2 (05-02 -> 05-03a) sakuga eye-trace continuity across pure hard cut (0 inserted frames):
+      1. 05-02 final exit frames (f24=128..131, draw_idx 20..21) are strictly on-2s locked (128==129, 130==131).
+      2. Crisp drifting cream-white eye-trace petal is present in 05-02's open upper-mid sky at (0.562, 0.530)
+         and lands directly in 05-03a's arrival eye-trace neighborhood at (0.550, 0.556) with 0 forbidden colors.
+      3. Early 05-02 frames (f24=88) remain unaffected by the exit eye-trace anchor.
+    """
+    import brushes as br
+    import yuasa_rolling_sky as yrs
+    import scene_05_03a_meadow as s03a
+    import verify_unified_bold as vub
+
+    W, H = 480, 270
+    brush_lib = br.build_or_load_brush_library()
+    sky1 = pal.get_sky(1)
+
+    f128 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 128, se.draw_curved_stroke)
+    f129 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 129, se.draw_curved_stroke)
+    f130 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 130, se.draw_curved_stroke)
+    f131 = yrs.render_rolling_sky_canvas(W, H, sky1, brush_lib, 131, se.draw_curved_stroke)
+
+    assert np.array_equal(f128, f129), "05-02 t-4..t-3 (f24=128..129) must remain strictly on-2s locked"
+    assert np.array_equal(f130, f131), "05-02 t-2..t-1 (f24=130..131) must remain strictly on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(f130))["ok"]
+
+    # Bright cream-white eye-trace petal present at 05-02 exit neighborhood (0.562, 0.530)
+    y0_02, y1_02 = int(0.50 * H), int(0.56 * H)
+    x0_02, x1_02 = int(0.53 * W), int(0.60 * W)
+    patch_02 = f130[y0_02:y1_02, x0_02:x1_02]
+    luma_02 = 0.2126 * patch_02[..., 0] + 0.7152 * patch_02[..., 1] + 0.0722 * patch_02[..., 2]
+    assert float(luma_02.max()) > 0.85, f"Expected crisp cream-white eye-trace petal in 05-02 exit patch, got max luma {luma_02.max():.3f}"
+
+    # Matching arrival neighborhood (0.550, 0.556) in 05-03a t+0 (f24=132)
+    base_rgb, obj_id, depth = vub._make_synthetic_05_03a_buffers(W, H)
+    f132 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    f134 = s03a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 134, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(f132))["ok"]
+    assert float(np.abs(f134 - f132).mean()) > 0.004, "05-03a arrival frames must carry active on-2s kinetic settle"
+
+    y0_3a, y1_3a = int(0.52 * H), int(0.59 * H)
+    x0_3a, x1_3a = int(0.52 * W), int(0.59 * W)
+    patch_3a = f132[y0_3a:y1_3a, x0_3a:x1_3a]
+    luma_3a = 0.2126 * patch_3a[..., 0] + 0.7152 * patch_3a[..., 1] + 0.0722 * patch_3a[..., 2]
+    assert float(luma_3a.max()) > 0.85, f"Expected matching hero white petal in 05-03a arrival patch, got max luma {luma_3a.max():.3f}"
+
+
+def test_round12_cross_shot_continuity_audit_and_unified_audit_json():
+    """Verify Round 12 consolidated top-level cross_shot_continuity_audit summary block in
+    unified_audit.json and compute_cross_shot_continuity_audit gating logic.
+    """
+    import json
+    import verify_unified_bold as vub
+
+    audit_path = ROOT / "comparisons" / "unified_bold" / "unified_audit.json"
+    assert audit_path.exists()
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+
+    csca = audit.get("cross_shot_continuity_audit", {})
+    required_keys = [
+        "all_4_cuts_lead_and_arrival_ok",
+        "all_10_active_shots_readable_ok",
+        "zero_boiling_ok",
+        "shot_05_06e_exact_stillness_ok",
+        "emotional_arc_luma_monotonic_day_to_night",
+        "inserted_transition_frames",
+        "total_forbidden_color_warnings",
+        "all_continuity_checks_ok",
+    ]
+    for k in required_keys:
+        assert k in csca, f"Missing required key {k!r} in cross_shot_continuity_audit"
+
+    assert csca["all_4_cuts_lead_and_arrival_ok"] is True
+    assert csca["all_10_active_shots_readable_ok"] is True
+    assert csca["zero_boiling_ok"] is True
+    assert csca["shot_05_06e_exact_stillness_ok"] is True
+    assert csca["emotional_arc_luma_monotonic_day_to_night"] is True
+    assert csca["inserted_transition_frames"] == 0
+    assert csca["total_forbidden_color_warnings"] == 0
+    assert csca["all_continuity_checks_ok"] is True
+
+    # Negative guard: flipping any gate must flip all_continuity_checks_ok to False
+    bad = json.loads(json.dumps(audit))
+    bad["summary"]["total_forbidden_color_warnings"] = 1
+    bad_csca = vub.compute_cross_shot_continuity_audit(bad)
+    assert bad_csca["all_continuity_checks_ok"] is False
+
 
 
 

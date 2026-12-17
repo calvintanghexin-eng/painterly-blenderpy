@@ -703,6 +703,68 @@ def _paint_spiraling_petals(canvas, W, H, P, brushes, draw_curved_stroke_fn, rol
         )
 
 
+def _paint_cut2_eyetrace_petal(canvas, W, H, brushes, draw_idx, draw_curved_stroke_fn):
+    """Round 12 (Cut 2: 05-02 -> 05-03a): Sakuga eye-trace continuity across pure hard cut (0 inserted frames).
+
+    During 05-02's exit coast (draw_idx 18..21, including final 4 frames t-4..t-1 at f24=128..131),
+    carries a crisp drifting cream-white gouache petal + 3 sunlit pollen glints sweeping across the
+    open upper-mid cerulean sky along 05-02's CCW exit trajectory, landing directly in the same visual
+    eye-trace neighborhood as the floating white petal above Amy in 05-03a's arrival frames (f24=132..137).
+    Strictly on-2s locked (zero boiling) and 100% clear of 05-02's 3 rolling cumulus clouds.
+    """
+    if draw_idx < 18 or draw_idx > 21:
+        return
+    s = float(H) / 720.0
+    # 4 on-2s exit positions sweeping smoothly toward 05-03a's (0.550, 0.556, -26 deg) arrival anchor
+    eyetrace_poses = {
+        18: (0.640, 0.418, -42.0, 28.0, 12.2, 0.72),
+        19: (0.614, 0.456, -37.0, 29.2, 12.6, 0.84),
+        20: (0.586, 0.494, -33.0, 30.2, 13.0, 0.94),  # t-4..t-3 (f24=128..129)
+        21: (0.562, 0.530, -29.0, 31.0, 13.2, 0.98),  # t-2..t-1 (f24=130..131) -> HARD CUT into 05-03a!
+    }
+    cx_f, cy_f, rot_d, rx, ry, alp_e = eyetrace_poses[draw_idx]
+    cx, cy = cx_f * float(W), cy_f * float(H)
+    rx_s, ry_s = rx * s, ry * s
+    ang = math.radians(rot_d)
+
+    col_shd = np.array([0.815, 0.830, 0.862], dtype=np.float32)
+    col_lit = np.array([0.956, 0.942, 0.902], dtype=np.float32)
+    c_glint_hi = np.array([0.954, 0.922, 0.778], dtype=np.float32)
+    c_glint_gd = np.array([0.934, 0.876, 0.562], dtype=np.float32)
+
+    try:
+        import stroke_engine as _se
+        draw_stamp_fn = getattr(_se, "draw_stamp", None)
+    except Exception:
+        draw_stamp_fn = None
+
+    if draw_stamp_fn is not None and "petal" in brushes:
+        pet_tex = brushes["petal"][2 % len(brushes["petal"])]
+        pet_var = brushes.get("petal_var")
+        v_tex = pet_var[2 % len(pet_var)] if pet_var is not None else None
+        draw_stamp_fn(canvas, cx + 1.6 * s, cy + 2.2 * s, rx_s * 1.02, ry_s * 0.96, ang, pet_tex, col_shd, alpha_scale=0.62 * alp_e)
+        draw_stamp_fn(canvas, cx, cy, rx_s, ry_s, ang, pet_tex, col_lit, alpha_scale=0.96 * alp_e, val_tex=v_tex, val_strength=0.048)
+        fp_b = brushes.get("flower_petal")
+        if fp_b is not None:
+            glint_specs = [
+                (+0.034, -0.024, 5.2, 3.6, -0.28, c_glint_hi),
+                (-0.020, -0.034, 4.4, 3.2, -0.22, c_glint_gd),
+                (+0.018, +0.024, 3.8, 2.8, -0.16, c_glint_hi),
+            ]
+            for gi, (du, dv, grx, gry, gang, gcol) in enumerate(glint_specs):
+                gx = (cx_f + du) * float(W)
+                gy = (cy_f + dv) * float(H)
+                draw_stamp_fn(canvas, gx, gy, grx * s, gry * s, gang, fp_b[(gi + 2) % len(fp_b)], gcol, alpha_scale=0.86 * alp_e)
+    else:
+        sweep_b = brushes["sweep"]
+        dx_p, dy_p = rx_s * math.cos(ang), rx_s * math.sin(ang)
+        _draw_arc_3pt(
+            canvas, (cx - dx_p, cy - dy_p), (cx + 2.0 * s, cy - 3.0 * s), (cx + dx_p, cy + dy_p),
+            ry_s * 0.55, sweep_b[0], col_lit, col_shd, 0.94 * alp_e, draw_curved_stroke_fn,
+            v_str=0.04, capillary_rim=0.0,
+        )
+
+
 def render_rolling_sky_canvas(W, H, sky, brushes, f24_idx, draw_curved_stroke_fn, sample_bilinear_fn=None):
     """Entry point for Pure-2D Hand-Drawn Rolling Sky on 05-02 (f24 = 88..131, strictly on 12fps twos!)."""
     canvas = np.zeros((H, W, 3), dtype=np.float32)
@@ -714,5 +776,6 @@ def render_rolling_sky_canvas(W, H, sky, brushes, f24_idx, draw_curved_stroke_fn
     _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off, fov_scale)
     _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off, fov_scale)
     _paint_spiraling_petals(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off, fov_scale)
+    _paint_cut2_eyetrace_petal(canvas, W, H, brushes, draw_idx, draw_curved_stroke_fn)
     _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx, omega_rel, cx_off, cy_off)
     return canvas

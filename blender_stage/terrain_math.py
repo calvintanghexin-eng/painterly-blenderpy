@@ -1826,11 +1826,14 @@ def sculpted_horizon_cumulus_bank_geometry(
     n_v=12,
     sun_dir=(-0.58, -0.58, 0.57),
     seed=13010,
+    blocky_puff_mode=False,
 ):
-    """Round 13 pure-NumPy sculpted 3D horizon cumulus cloud-bank mesh for `05-01` & `05-03a`.
+    """Round 13 + Round 12 pure-NumPy sculpted 3D horizon cumulus cloud-bank mesh for `05-01` & `05-03a`.
 
     Mirrors the unified daylight cumulus language of `05-02` and `05-04b`:
       - Diagonal-sweeping multi-dome cumulus silhouette (`tilt_deg`) matching 05-01 / 05-03a composition
+      - Optional `blocky_puff_mode=True` (Round 12 `05-03a` mirror): chunky rounded-blocky warm-cream
+        gouache cumulus puffs with a clean flat periwinkle-slate underside shelf and zero spiky edges
       - Painterly planar brush-facet breakup
       - `rim_glow_weight`: sunward golden-ivory crown rim weight
       - `underbelly_weight`: anti-sun cool slate-periwinkle / muted-indigo underbelly weight
@@ -1862,14 +1865,28 @@ def sculpted_horizon_cumulus_bank_geometry(
         s_phi = math.sin(phi)
         for ui, theta in enumerate(us):
             u_frac = float(ui) / float(nu)
-            # Multi-dome cauliflower cumulus silhouette (3 organic sunlit domes along horizon bank)
-            dome = (
-                1.0
-                + 0.28 * math.exp(-((math.sin(theta - 0.42)) ** 2) / 0.20)
-                + 0.22 * math.exp(-((math.cos(theta + 0.72)) ** 2) / 0.24)
-                + 0.14 * math.sin(4.0 * theta + 0.3 * seed) * max(0.0, c_phi)
-            )
-            z_env = (s_phi * 0.78 + 0.24 * max(0.0, s_phi) ** 1.35) if s_phi >= 0.0 else (s_phi * 0.36)
+            if blocky_puff_mode:
+                # Round 12: Chunky rounded-blocky gouache cumulus puffs (broad cauliflower shoulders,
+                # zero high-frequency horizontal spikes, crisp flat periwinkle-slate underside shelf!)
+                dome = (
+                    1.02
+                    + 0.32 * math.exp(-((math.sin(theta - 0.36)) ** 2) / 0.16)
+                    + 0.26 * math.exp(-((math.cos(theta + 0.68)) ** 2) / 0.18)
+                    + 0.16 * math.exp(-((math.sin(theta + 1.05)) ** 2) / 0.22)
+                )
+                # Superellipse-like shoulder fullness on upper puff + clean flat planar underside shelf
+                z_env = (0.82 * (s_phi ** 0.78) + 0.24 * (s_phi ** 1.35)) if s_phi >= 0.0 else (s_phi * 0.22)
+                facet_amp = 0.42
+            else:
+                # Multi-dome cauliflower cumulus silhouette (3 organic sunlit domes along horizon bank)
+                dome = (
+                    1.0
+                    + 0.28 * math.exp(-((math.sin(theta - 0.42)) ** 2) / 0.20)
+                    + 0.22 * math.exp(-((math.cos(theta + 0.72)) ** 2) / 0.24)
+                    + 0.14 * math.sin(4.0 * theta + 0.3 * seed) * max(0.0, c_phi)
+                )
+                z_env = (s_phi * 0.78 + 0.24 * max(0.0, s_phi) ** 1.35) if s_phi >= 0.0 else (s_phi * 0.36)
+                facet_amp = 0.62
             lx0 = 0.5 * span_x * c_phi * math.cos(theta) * dome
             ly0 = 0.5 * depth_y * c_phi * math.sin(theta) * dome
             lz0 = height * z_env * (0.84 + 0.24 * dome)
@@ -1879,7 +1896,7 @@ def sculpted_horizon_cumulus_bank_geometry(
             ly = ly0
             lz = lx0 * st * 0.28 + lz0 * ct
 
-            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.14, amplitude=0.62, levels=5, seed=seed))
+            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.14, amplitude=facet_amp, levels=5, seed=seed))
             nx = c_phi * math.cos(theta)
             ny = c_phi * math.sin(theta)
             nz = s_phi
@@ -1918,6 +1935,8 @@ def sculpted_horizon_cumulus_bank_geometry(
         "rim_glow_weight": np.asarray(rim_weights, dtype=np.float32),
         "underbelly_weight": np.asarray(under_weights, dtype=np.float32),
         "horizon_fade_weight": np.asarray(horizon_fade_weights, dtype=np.float32),
+        "cumulus_style": "rounded_blocky_gouache" if blocky_puff_mode else "cauliflower_horizon",
+        "flat_underside_shelf": bool(blocky_puff_mode),
         "pigments": {
             "rim_gold_cream": np.array([0.954, 0.918, 0.772], dtype=np.float32),
             "crown_cream": np.array([0.938, 0.912, 0.822], dtype=np.float32),

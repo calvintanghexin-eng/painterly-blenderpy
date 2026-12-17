@@ -360,49 +360,136 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     c_under = np.array([0.392, 0.456, 0.654], dtype=np.float32)     # deep muted-indigo volumetric underbelly anchor
     c_mid_bel = (c_shd * 0.52 + c_lit * 0.48).astype(np.float32)
 
-    def _draw_gouache_cloud(strokes_spec, seed_c, dx_shift):
-        # Crisp blocky warm-cream cumulus clouds with flat periwinkle-slate undersides against soft cerulean sky!
-        # 1) Flat cool periwinkle-slate underside shelf (clean planar gouache base, zero muddy blur)
-        for idx_c, (x0, y0, x1, y1, sag_c, hw_c, use_br) in enumerate(strokes_spec):
-            bi = (idx_c + seed_c) % len(flt_b)
-            draw_curved_stroke(
-                canvas, x0 * s + dx_shift + 8.0 * s, y0 * s + 14.0 * s, x1 * s + dx_shift + 12.0 * s, y1 * s + 13.0 * s,
-                sag_c * 0.45 * s, hw_c * s * 0.78, flt_b[bi], c_shd, c_under * 0.45 + c_shd * 0.55, 0.90,
-                val_mod_tex=(flt_v[bi] if flt_v is not None else None), val_strength=0.045, capillary_rim=0.0,
-            )
-        # 2) Crisp blocky warm-cream cumulus body billows (flat hog-bristle gouache planes!)
-        for idx_c, (x0, y0, x1, y1, sag_c, hw_c, use_br) in enumerate(strokes_spec):
-            bi = (idx_c + seed_c + 2) % len(flt_b)
-            b_m = flt_b[bi] if not use_br else cld_b[bi % len(cld_b)]
-            v_m = (flt_v[bi] if flt_v is not None else None) if not use_br else (cld_v[bi % len(cld_v)] if cld_v is not None else None)
-            c_b0 = c_warm_mid if (idx_c % 2 == 1) else c_lit
-            draw_curved_stroke(
-                canvas, x0 * s + dx_shift, y0 * s, x1 * s + dx_shift, y1 * s, sag_c * 0.72 * s, hw_c * s * 0.96, b_m, c_b0, c_crown, 0.96,
-                val_mod_tex=v_m, val_strength=0.042, capillary_rim=0.0,
-            )
-        # 3) Crisp sunlit impasto warm-cream crown catchlights on upper-left blocky domes
-        for idx_c, (x0, y0, x1, y1, sag_c, hw_c, _) in enumerate(strokes_spec[:3]):
-            bi = (idx_c + seed_c + 5) % len(flt_b)
-            draw_curved_stroke(
-                canvas, x0 * s + dx_shift - 4.0 * s, y0 * s - 7.0 * s, (0.28 * x0 + 0.72 * x1) * s + dx_shift, (0.28 * y0 + 0.72 * y1) * s - 6.0 * s,
-                sag_c * 0.55 * s, hw_c * 0.58 * s, flt_b[bi], c_rim, c_crown, 0.94,
-                val_mod_tex=(flt_v[bi] if flt_v is not None else None), val_strength=0.044, capillary_rim=0.0,
-            )
+    def _draw_gouache_cloud(puffs_spec, base_shelf, seed_c, dx_shift):
+        # Round 12: Crisp, chunky, rounded-blocky warm-cream gouache cumulus puffs with clean flat
+        # periwinkle-slate undersides and ZERO spiky horizontal comb-tooth edges (ref 1797447521893.jpg)!
+        inv_s = 1.0 / max(s, 0.25)
+        # Deterministic cold-press paper tooth (locked in cloud-local space so drifting clouds never boil!)
+        lx_t = (xx - dx_shift) * inv_s
+        ly_t = yy * inv_s
+        tooth_c = (
+            0.50 * np.sin(lx_t * 0.36 + ly_t * 0.29 + seed_c)
+            + 0.32 * np.cos(lx_t * 0.71 - ly_t * 0.61 + 0.8 * seed_c)
+            + 0.18 * np.sin(lx_t * 1.18 + ly_t * 1.04 - 0.5 * seed_c)
+        ).astype(np.float32)
+        # Gentle low-frequency hand-painted contour wobble (organic blocky gouache, zero high-freq spikes!)
+        wob_c = (
+            0.60 * np.sin(lx_t * 0.065 + ly_t * 0.055 + seed_c * 1.3)
+            + 0.40 * np.cos(lx_t * 0.115 - ly_t * 0.095 - seed_c * 0.7)
+        ).astype(np.float32)
+
+        bx0_s, by0_s, bx1_s, by1_s, bh_s = base_shelf
+        x0_p = bx0_s * s + dx_shift
+        x1_p = bx1_s * s + dx_shift
+        y0_p = by0_s * s
+        y1_p = by1_s * s
+        u_shelf = np.clip((xx - x0_p) / max(x1_p - x0_p, 1.0), 0.0, 1.0)
+        y_base_line = y0_p * (1.0 - u_shelf) + y1_p * u_shelf + wob_c * (1.8 * s)
+
+        # Build union SDF of rounded-blocky superellipse cumulus puffs (p=2.7 -> chunky blocky tops with smooth rounded corners!)
+        sdf_union = np.full((H, W), 1e3, dtype=np.float32)
+        crown_weight = np.zeros((H, W), dtype=np.float32)
+        puff_mid_weight = np.zeros((H, W), dtype=np.float32)
+        for pi_c, (px_c, py_c, rx_c, ry_c, tilt_c, is_hero_dome) in enumerate(puffs_spec):
+            cx_p = px_c * s + dx_shift
+            cy_p = py_c * s
+            rx_p = max(rx_c * s, 4.0)
+            ry_p = max(ry_c * s, 4.0)
+            ct_p, st_p = math.cos(math.radians(tilt_c)), math.sin(math.radians(tilt_c))
+            dx_p = xx - cx_p
+            dy_p = yy - cy_p
+            ux_p = (dx_p * ct_p + dy_p * st_p) / rx_p
+            uy_p = (-dx_p * st_p + dy_p * ct_p) / ry_p
+            # Superellipse p=2.7 gives chunky rounded-blocky gouache puffs without boxy sharp corners or spiky edges!
+            d_se = (np.abs(ux_p) ** 2.7 + np.abs(uy_p) ** 2.7) ** (1.0 / 2.7) - 1.0
+            # Softly wobble boundary by ~2.5% for hand-painted organic gouache feel
+            d_se = d_se + (wob_c * 0.032 + tooth_c * 0.012)
+            sdf_union = np.minimum(sdf_union, d_se)
+            # Upper-left sunlit crown catchlight on each dome
+            in_dome = np.clip((0.04 - d_se) / 0.16, 0.0, 1.0)
+            sun_face = np.clip(0.58 - 0.52 * ux_p - 0.62 * uy_p, 0.0, 1.0)
+            if is_hero_dome:
+                crown_weight = np.maximum(crown_weight, in_dome * (sun_face ** 1.25))
+            puff_mid_weight = np.maximum(puff_mid_weight, in_dome * np.clip(0.55 + 0.45 * uy_p + 0.28 * ux_p, 0.0, 1.0))
+
+        # Clean flat underside clip plane: flattens the bottom of the cumulus bank into a crisp planar shelf!
+        d_bottom = (yy - (y_base_line + 0.35 * bh_s * s)) / max(24.0 * s, 1.0)
+        # Softly round the left/right underside shelf corners (zero horizontal spikes!)
+        d_left = (x0_p - xx) / max(28.0 * s, 1.0)
+        d_right = (xx - x1_p) / max(28.0 * s, 1.0)
+        sdf_cloud = np.maximum(sdf_union, d_bottom)
+        sdf_cloud = np.maximum(sdf_cloud, d_left - 0.18)
+        sdf_cloud = np.maximum(sdf_cloud, d_right - 0.18)
+
+        # Crisp opaque gouache alpha edge (1.6px clean edge modulated subtly by cold-press tooth, zero comb-teeth!)
+        edge_w = max(0.032, 0.045 / max(s, 0.5))
+        cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w + 0.5, 0.0, 1.0)
+        cloud_alpha = (cloud_alpha * cloud_alpha * (3.0 - 2.0 * cloud_alpha)).astype(np.float32)
+        if not np.any(cloud_alpha > 0.01):
+            return
+
+        # Planar gouache color shading inside the clean rounded-blocky silhouette:
+        # 1) Clean flat periwinkle-slate underside shelf band along the bottom (y near y_base_line)
+        dist_from_base = (y_base_line + 0.25 * bh_s * s) - yy
+        shelf_t = np.clip(1.0 - dist_from_base / max(bh_s * s * 1.15, 6.0), 0.0, 1.0)
+        # Stepped planar gouache transition (crisp shelf break, not muddy gradient!)
+        shelf_step = np.clip((shelf_t - 0.30) / 0.26, 0.0, 1.0)
+        shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
+        # Subtle deeper periwinkle-indigo anchor at very bottom-right of underside shelf
+        under_deep_w = np.clip((shelf_t - 0.58) / 0.32, 0.0, 1.0) * (0.45 + 0.55 * u_shelf)
+        c_shelf_col = (
+            c_shd[None, None, :] * (1.0 - 0.42 * under_deep_w[..., None])
+            + c_under[None, None, :] * (0.42 * under_deep_w[..., None])
+        )
+
+        # 2) Warm-cream / pale-ochre blocky cumulus body + sunlit golden-ivory upper-left crowns
+        planar_var = 0.024 * wob_c + 0.018 * tooth_c
+        body_warm_w = np.clip(0.30 + 0.44 * puff_mid_weight + planar_var, 0.0, 0.72)[..., None]
+        c_body = c_lit[None, None, :] * (1.0 - body_warm_w) + c_warm_mid[None, None, :] * body_warm_w
+        # Subtle cool-periwinkle volumetric halftone right above the flat underside shelf
+        half_w = np.clip((shelf_t - 0.14) / 0.28, 0.0, 1.0) * (1.0 - shelf_step) * 0.42
+        c_body = c_body * (1.0 - half_w[..., None]) + c_mid_bel[None, None, :] * half_w[..., None]
+        # Sunlit golden-ivory blocky crown catchlight on upper-left domes
+        cw_step = np.clip((crown_weight - 0.34) / 0.34, 0.0, 1.0)[..., None]
+        c_body = c_body * (1.0 - cw_step) + (0.58 * c_crown + 0.42 * c_rim)[None, None, :] * cw_step
+
+        # Combine body & crisp flat periwinkle-slate underside shelf
+        c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf_col * shelf_step[..., None]
+        # Add subtle tactile gouache paper-tooth pigment modulation inside cloud mass
+        c_cloud = np.clip(c_cloud * (1.0 + 0.018 * tooth_c[..., None]), 0.04, 0.955).astype(np.float32)
+
+        # Composite cleanly onto sky canvas (strictly above meadow ridge)
+        sky_only_a = cloud_alpha * np.clip((ry_2d + 14.0 * s - yy) / max(10.0 * s, 1.0), 0.0, 1.0)
+        a_3 = (sky_only_a * 0.96)[..., None]
+        canvas[:] = canvas * (1.0 - a_3) + c_cloud * a_3
 
     # Clouds glide gently rightward (+cloud_dx) on the calm lingering summer high-altitude wind!
-    _draw_gouache_cloud([
-        ( -26.0,  94.0, 258.0,  76.0, -10.0, 28.0, False),
-        (  30.0,  62.0, 238.0,  52.0, -12.0, 26.0, False),
-        (  88.0, 108.0, 338.0,  96.0,  -8.0, 20.0, True),
-        (   4.0, 114.0, 222.0, 104.0,  -6.0, 18.0, True),
-    ], seed_c=1, dx_shift=cloud_dx)
+    # Left chunky rounded-blocky cumulus bank
+    _draw_gouache_cloud(
+        puffs_spec=[
+            ( 42.0,  76.0, 74.0, 34.0, -7.0, True),
+            (126.0,  58.0, 80.0, 38.0, -6.0, True),
+            (204.0,  76.0, 70.0, 32.0, -5.0, True),
+            (268.0,  92.0, 56.0, 24.0, -4.0, False),
+            ( 92.0,  96.0, 96.0, 26.0, -5.0, False),
+        ],
+        base_shelf=(-28.0, 114.0, 322.0, 96.0, 24.0),
+        seed_c=1, dx_shift=cloud_dx,
+    )
 
-    _draw_gouache_cloud([
-        ( 855.0, 134.0, 1285.0,  92.0, -14.0, 32.0, False),
-        ( 925.0,  96.0, 1270.0,  64.0, -16.0, 30.0, False),
-        (1010.0,  66.0, 1245.0,  46.0, -10.0, 24.0, False),
-        ( 810.0, 152.0, 1175.0, 122.0,  -8.0, 20.0, True),
-    ], seed_c=5, dx_shift=cloud_dx * 0.85)
+    # Right hero chunky rounded-blocky cumulus bank (inspected at 200% macro in Seq 5 KF #05!)
+    _draw_gouache_cloud(
+        puffs_spec=[
+            ( 898.0, 128.0, 76.0, 32.0, -9.0, True),
+            ( 984.0, 102.0, 86.0, 42.0, -9.0, True),
+            (1082.0,  76.0, 92.0, 46.0, -8.0, True),
+            (1176.0,  64.0, 84.0, 40.0, -7.0, True),
+            (1236.0,  86.0, 62.0, 30.0, -6.0, False),
+            (1048.0, 122.0, 128.0, 30.0, -8.0, False),
+        ],
+        base_shelf=(818.0, 148.0, 1272.0, 102.0, 26.0),
+        seed_c=5, dx_shift=cloud_dx * 0.85,
+    )
 
     # Seamless meadow base wash under the sweeping bristle strokes
     g_ridge_bg = (pal.GRASS_BRIGHT * 0.50 + pal.GRASS_MID * 0.50).astype(np.float32)
@@ -1011,6 +1098,35 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
                 capillary_rim=0.0, canvas_tooth=0.14,
             )
 
+        # Round 12: Delicate, cadence-locked windswept dark-indigo hair wisps at the crown & back edge
+        # sweeping outward into the sunlit breeze (strictly pointing rightward/up-right away from face/cheek!)
+        crown_back_wisps = [
+            # (u_head, v_head, ang_deg, len_px, hw_px, sag_px)
+            (0.76, 0.07, -38.0, 36.0, 1.9, -4.8),
+            (0.82, 0.10, -28.0, 40.0, 2.1, -5.2),
+            (0.88, 0.16, -18.0, 38.0, 1.8, -4.4),
+            (0.92, 0.26,  -8.0, 36.0, 2.0, -3.6),
+            (0.93, 0.40,   4.0, 34.0, 1.9,  3.8),
+            (0.91, 0.54,  15.0, 33.0, 1.8,  4.2),
+            (0.86, 0.68,  22.0, 30.0, 1.7,  4.0),
+        ]
+        for cwi, (cuw, cvw, cang_deg, clen_px, chw_px, csag_px) in enumerate(crown_back_wisps):
+            cx0_w, cy0_w = _snap_root_to_hair(hd_x0 + cuw * hd_w, hd_y0 + cvw * hd_h)
+            cang_r = math.radians(cang_deg)
+            clen_s = clen_px * s
+            cph = 0.92 * cwi + 1.15
+            cfl = (8.8 * s) * (0.72 * math.sin(t_8fps * 4.6 + cph) + 0.34 * math.sin(t_8fps * 7.8 + cph * 1.4 - 0.5))
+            cx1_w = cx0_w + math.cos(cang_r) * clen_s + max(-2.0 * s, cfl * 0.85)
+            cy1_w = cy0_w + math.sin(cang_r) * clen_s - abs(cfl) * 0.28
+            cbi = (cwi + 3) % len(sw_b)
+            draw_curved_stroke(
+                canvas, cx0_w, cy0_w, cx1_w, cy1_w,
+                csag_px * s + 0.32 * cfl, chw_px * s,
+                sw_b[cbi], hair_deep, hair_mid if (cwi % 2 == 0) else hair_sheen, 0.84,
+                val_mod_tex=(sw_v[cbi] if sw_v is not None else None), val_strength=0.044,
+                capillary_rim=0.0, canvas_tooth=0.12,
+            )
+
     # 7) Subtle mid-tuck meadow grass blades curling over the lower dress/shirt hem for lush integration
     g_tuck_dk = (pal.GRASS_DARK * 0.78 + pal.MOON_BLUE * 0.14).astype(np.float32)
     g_tuck_lt = pal.GRASS_BRIGHT.astype(np.float32)
@@ -1077,12 +1193,21 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         )
 
 
-def _draw_hero_8fps_gouache_petal(canvas: np.ndarray, W: int, H: int, brushes: dict, step_8fps: int, draw_stamp):
+def _draw_hero_8fps_gouache_petal(canvas: np.ndarray, W: int, H: int, brushes: dict, step_8fps: int, draw_stamp,
+                                  local_f: int = 6):
     """Draw the hero floating white petal using REAL hand-painted gouache brush (brushes["petal"])
-    at STRICT 8fps (on 3s!) with non-linear aerodynamic S-curve flutter & rocking tilt!
+    with Round 12 Cut 2 (05-02 -> 05-03a) sakuga eye-trace continuity on arrival frames (local_f = 0..5,
+    on-2s locked arr_hold = 0, 1, 2) transitioning seamlessly into strict 8fps (on-3s) S-curve flutter!
     """
     s = float(H) / 720.0
     p_step = max(0, min(7, int(step_8fps)))
+    # Round 12 Cut 2 eye-trace arrival frames (f24=132..137, on-2s locked: f24=132==133, 134==135, 136==137):
+    # lands directly in the same upper-mid visual eye-trace neighborhood as 05-02's exiting cream-white petal!
+    arrival_keyframes = [
+        (0.550, 0.556, -26.0, 31.4, 13.4, 2),  # arr_hold 0 (f24=132..133, t+0..t+1): Cut 2 eye-trace handoff!
+        (0.543, 0.550, -16.0, 32.0, 14.8, 2),  # arr_hold 1 (f24=134..135, t+2..t+3): ease-in settle above collarbone
+        (0.552, 0.522,  -3.0, 32.6, 16.2, 4),  # arr_hold 2 (f24=136..137, t+4..t+5): catches meadow updraft into S-arc
+    ]
     keyframes = [
         (0.548, 0.568, -28.0, 31.0, 13.0, 2),  # 0: quiet low hover just above Amy's collarbone
         (0.540, 0.547, -14.0, 32.0, 15.0, 2),  # 1: ease-in hesitation, tiny drift left & gentle un-tilt
@@ -1093,7 +1218,12 @@ def _draw_hero_8fps_gouache_petal(canvas: np.ndarray, W: int, H: int, brushes: d
         (0.595, 0.270, -19.0, 31.8, 16.8, 4),  # 6: weightless buoyant slow-down & delicate rock back
         (0.589, 0.256, -12.0, 31.4, 15.0, 4),  # 7: suspended breath right before Beat 14 hard cut
     ]
-    cx_f, cy_f, rot_d, rx, ry, b_id = keyframes[p_step]
+    if 0 <= int(local_f) < 6:
+        arr_hold = int(local_f) // 2
+        cx_f, cy_f, rot_d, rx, ry, b_id = arrival_keyframes[arr_hold]
+    else:
+        arr_hold = -1
+        cx_f, cy_f, rot_d, rx, ry, b_id = keyframes[p_step]
     cx, cy = cx_f * float(W), cy_f * float(H)
     rx_s, ry_s = rx * s, ry * s
     ang = math.radians(rot_d)
@@ -1106,6 +1236,22 @@ def _draw_hero_8fps_gouache_petal(canvas: np.ndarray, W: int, H: int, brushes: d
     col_lit = np.array([0.956, 0.942, 0.902], dtype=np.float32)
     draw_stamp(canvas, cx + 1.6 * s, cy + 2.2 * s, rx_s * 1.02, ry_s * 0.96, ang, pet_tex, col_shd, alpha_scale=0.68)
     draw_stamp(canvas, cx, cy, rx_s, ry_s, ang, pet_tex, col_lit, alpha_scale=0.97, val_tex=v_tex, val_strength=0.048)
+
+    # Companion sunlit pollen glints trailing the hero petal across Cut 2 arrival (strictly above Amy's face!)
+    if arr_hold >= 0:
+        fp_b = brushes["flower_petal"]
+        c_glint_hi = np.array([0.954, 0.922, 0.778], dtype=np.float32)
+        c_glint_gd = np.array([0.934, 0.876, 0.562], dtype=np.float32)
+        fade_a = 0.88 if arr_hold == 0 else (0.72 if arr_hold == 1 else 0.54)
+        glint_offsets = [
+            (+0.030, -0.024, 5.2, 3.6, -0.25, c_glint_hi),
+            (-0.020, -0.032, 4.4, 3.2, -0.18, c_glint_gd),
+            (+0.018, +0.022, 3.8, 2.8, -0.12, c_glint_hi),
+        ]
+        for gi, (du, dv, grx, gry, gang, gcol) in enumerate(glint_offsets):
+            gx = (cx_f + du * (1.0 - 0.14 * arr_hold)) * float(W)
+            gy = (cy_f + dv * (1.0 - 0.10 * arr_hold)) * float(H)
+            draw_stamp(canvas, gx, gy, grx * s, gry * s, gang, fp_b[(gi + 2) % len(fp_b)], gcol, alpha_scale=fade_a)
 
 
 def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarray, depth: np.ndarray,
@@ -1222,6 +1368,39 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             draw_stamp(canvas, fx + sw_f, fy, frad, frad * 0.88, fang, fp_b[fbi], f_col, alpha_scale=0.94)
             draw_stamp(canvas, fx + sw_f, fy, frad * 0.34, frad * 0.32, fang, fc_b[fbi], fl_c, alpha_scale=0.95)
 
+    # Layer 2C: Round 12 subtle warm golden-sunlit meadow ridge rim along the distant grass crest behind Amy
+    #           (gives theatrical backlit sunlit depth so Amy's portrait pops cleanly off the hillside!)
+    yy_rm, xx_rm = np.mgrid[0:H, 0:W].astype(np.float32)
+    ry_rm = _ridge_y(np.arange(W, dtype=np.float32), W, H)[None, :]
+    crest_band = np.exp(-(((yy_rm - (ry_rm + 4.0 * s)) / max(11.5 * s, 1.0)) ** 2)).astype(np.float32)
+    # Slightly warmer backlit glow across the center-right hillside behind Amy's crown & shoulders
+    crest_sun = (0.65 + 0.35 * np.exp(-(((xx_rm / float(W) - 0.62) / 0.36) ** 2))).astype(np.float32)
+    c_ridge_rim = np.array([0.922, 0.888, 0.532], dtype=np.float32)
+    rim_w = (crest_band * crest_sun * 0.22)[..., None]
+    canvas[:] = canvas * (1.0 - rim_w) + c_ridge_rim[None, None, :] * rim_w
+    # Cadence-locked sunlit golden-ochre grass-tip rim dabs kissing the distant ridge crest
+    c_ridge_tip0 = np.array([0.742, 0.792, 0.348], dtype=np.float32)
+    c_ridge_tip1 = np.array([0.938, 0.902, 0.545], dtype=np.float32)
+    rng_rr = np.random.default_rng(1205032)
+    for rri in range(28):
+        u_rr = (rri + float(rng_rr.uniform(0.15, 0.85))) / 28.0
+        rx_rr = u_rr * float(W)
+        ry_rr = float(_ridge_y(rx_rr, W, H)) + float(rng_rr.uniform(1.0, 9.0)) * s
+        ph_rr = u_rr * 5.4 + 0.45 * rri
+        sw_rr = (2.6 * s) * (0.72 * math.sin(t_8fps * 4.6 + ph_rr) + 0.34 * math.sin(t_8fps * 7.8 + ph_rr * 1.4 - 0.5)) - 5.5 * s * gust_settle
+        len_rr = float(rng_rr.uniform(16.0, 30.0)) * s
+        lean_rr = math.radians(38.0 + float(rng_rr.uniform(-12.0, 14.0)))
+        rx1_rr = rx_rr + math.sin(lean_rr) * len_rr + sw_rr
+        ry1_rr = ry_rr - math.cos(lean_rr) * len_rr * 0.65
+        bi_rr = rri % len(sw_b)
+        draw_curved_stroke(
+            canvas, rx_rr, ry_rr, rx1_rr, ry1_rr,
+            len_rr * 0.14, float(rng_rr.uniform(2.0, 3.4)) * s,
+            sw_b[bi_rr], c_ridge_tip0, c_ridge_tip1, 0.58,
+            val_mod_tex=(sw_v[bi_rr] if sw_v is not None else None), val_strength=0.048,
+            capillary_rim=0.0,
+        )
+
     # Layer 3: Sculpted painterly Amy character nestled inside the shadowed painterly hollow
     _paint_amy_placeholder(canvas, base_rgb, char_mask, sky, brushes, draw_curved_stroke, t_8fps=t_8fps)
 
@@ -1323,8 +1502,8 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         alp_m = float(np.clip(0.60 + 0.30 * gust_settle, 0.50, 0.90))
         draw_stamp(canvas, pmx, pmy, rx_m, ry_m, -0.16 * gust_settle, fp_b[pmi % len(fp_b)], c_mote, alpha_scale=alp_m)
 
-    # Layer 5: Hero hand-painted gouache white petal — non-linear aerodynamic flutter!
-    _draw_hero_8fps_gouache_petal(canvas, W, H, brushes, step_8fps, draw_stamp)
+    # Layer 5: Hero hand-painted gouache white petal — Cut 2 eye-trace handoff -> non-linear aerodynamic flutter!
+    _draw_hero_8fps_gouache_petal(canvas, W, H, brushes, step_8fps, draw_stamp, local_f=local_f)
 
     # Layer 6: Subtle edge-safe camera settle-in on first 6 arrival frames (f24=132..137 on-2s)
     # carrying physical momentum out of 05-02's spin into serene 05-03a stillness (zero border seams!)

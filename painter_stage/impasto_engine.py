@@ -2042,7 +2042,7 @@ def sculpt_daylight_horizon_cumulus(
                 ang_u, c0_u, c1_u,
                 float(rng.uniform(0.48, 0.68)) * strength * (0.45 + 0.55 * gate_u),
                 0.78 * strength * (0.50 + 0.50 * gate_u),
-                b_a, b_h, b_v, edge_tol=0.18, tooth_strength=0.42,
+                b_a, b_h, b_v, edge_tol=0.12, tooth_strength=0.38,
             )
 
     # 2) Crisp blocky warm-cream gouache masses inside cumulus interiors
