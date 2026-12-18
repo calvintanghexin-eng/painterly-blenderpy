@@ -2883,10 +2883,11 @@ def _paint_backlit_cloud_plume_procedural(
     c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
     c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
-    # Round 48: Organic billowing diagonal upper-left cumulus bank descending from upper-left (0.14*W, 0.06*H)
-    # toward the reaching fingertips (0.46*W, 0.58*H), harmonizing with Round 47's organic upper-right cumulus!
-    x_bot, y_bot = 0.46 * float(W), 0.58 * float(H)
-    x_top, y_top = 0.14 * float(W), 0.06 * float(H)
+    # Round 48 + 49: Unified cohesive billowing diagonal upper-left cumulus bank descending from upper-left
+    # (0.12*W, 0.06*H) toward the reaching fingertips (0.45*W, 0.56*H) — single multi-lobed warm-cream cumulus mass
+    # with soft cool periwinkle-slate undersides (no forked V-split), harmonizing with Round 47's UR cumulus!
+    x_bot, y_bot = 0.45 * float(W), 0.56 * float(H)
+    x_top, y_top = 0.12 * float(W), 0.06 * float(H)
     dx_sp, dy_sp = x_top - x_bot, y_top - y_bot
     L_sp = max(math.hypot(dx_sp, dy_sp), 1.0)
     ux_sp, uy_sp = dx_sp / L_sp, dy_sp / L_sp
@@ -2895,14 +2896,14 @@ def _paint_backlit_cloud_plume_procedural(
     if nx_sp < 0.0:
         nx_sp, ny_sp = -nx_sp, -ny_sp
 
-    n_lobes = 14
+    n_lobes = 16
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Round 48: Broad billowing diagonal cumulus sweep from upper-left toward fingertips
-        tail_taper = float(np.clip(u / 0.24, 0.28, 1.0))
-        ul_taper = float(np.clip((1.16 - u) / 0.46, 0.42, 1.0)) if u > 0.72 else 1.0
-        env_w = (0.86 + 0.52 * math.sin(math.pi * (0.12 + 0.80 * u))) * (0.068 * float(W)) * tail_taper * ul_taper
-        wob = float(rng.uniform(-0.14, 0.14)) * env_w
+        # Round 49: Cohesive billowing diagonal cumulus bank (full upper-left crown domes, zero forked split!)
+        tail_taper = float(np.clip(u / 0.24, 0.30, 1.0))
+        ul_taper = float(np.clip((1.24 - u) / 0.48, 0.62, 1.0)) if u > 0.76 else 1.0
+        env_w = (0.94 + 0.54 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.078 * float(W)) * tail_taper * ul_taper
+        wob = float(rng.uniform(-0.10, 0.10)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
         seg_l = (0.135 + 0.035 * math.sin(u * math.pi)) * L_sp * (0.65 + 0.35 * ul_taper)

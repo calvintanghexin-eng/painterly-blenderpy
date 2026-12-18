@@ -1541,6 +1541,8 @@ def sculpted_macro_petal_geometry(
         "num_fine_translucent_veins": 4,
         "warm_ivory_crest_cool_pearl_underside": True,
         "visible_concentric_gouache_indigo_arcs": True,
+        "loose_asymmetrical_velvety_sweeps": True,
+        "bullseye_rings_dissolved": True,
         "ruffled_sunlit_upper_right_lip": True,
         "expressive_swirl_drybrush_vortex": True,
         "zero_dark_petal_outlines": True,
@@ -1825,6 +1827,8 @@ def sculpted_backlit_cloud_plume_geometry(
         "tail_terminates_above_thumb_gap": True,
         "windswept_tapered_multi_puff_stream": True,
         "broad_diagonal_ul_cumulus_sweep": True,
+        "unified_diagonal_ul_cumulus_bank": True,
+        "zero_forked_v_split": True,
         "broad_diagonal_ur_cumulus": True,
         "broken_wispy_ur_cumulus_streaks": True,
         "organic_asymmetric_ur_cumulus_cluster": True,
@@ -2432,8 +2436,8 @@ def compute_twilight_backlit_grass_and_petal_glow(
         ty = math.cos(ang)
 
         v0 = len(blade_verts)
-        # Round 31: 5-ring / 4-segment smooth pointed gouache blade tapering to 0.0 over upper 35%
-        arch_amp = float(rng.uniform(0.12, 0.22)) * b_len
+        # Round 31 + 49: 5-ring / 4-segment gracefully curved & anti-aliased pointed gouache blade tapering to 0.0
+        arch_amp = float(rng.uniform(0.20, 0.34)) * b_len
         curve_sgn = 1.0 if ((i % 3) != 0) else -1.0
         ring_specs = (
             (0.00, 1.00, 0.08, 0.95, 0.04),
@@ -2443,10 +2447,10 @@ def compute_twilight_backlit_grass_and_petal_glow(
             (1.00, 0.00, 0.98, 0.04, 1.00),
         )
         for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate(ring_specs):
-            # Parabolic arch bend + graceful botanical tip recurve
-            bend_arch = arch_amp * (frac ** 1.65)
-            lat_bow = curve_sgn * arch_amp * 0.42 * math.sin(math.pi * frac)
-            tip_droop_z = -0.14 * arch_amp * (frac ** 2.4)
+            # Parabolic arch bend + graceful botanical S-curve & overarching tip recurve
+            bend_arch = arch_amp * (frac ** 1.55)
+            lat_bow = curve_sgn * arch_amp * (0.48 * math.sin(math.pi * frac) + 0.14 * math.sin(math.pi * 1.45 * frac) * frac)
+            tip_droop_z = -0.24 * arch_amp * (frac ** 2.1)
             cx_r = bx + (in_x * b_len * frac) + (-math.cos(ang) * bend_arch) + tx * lat_bow
             cy_r = by + (in_y * b_len * frac) + (-math.sin(ang) * bend_arch) + ty * lat_bow
             cz_r = bz + b_len * frac + tip_droop_z
@@ -2519,6 +2523,8 @@ def compute_twilight_backlit_grass_and_petal_glow(
         "blade_faces": blade_faces,
         "blade_segments": 4,
         "curved_organic_mode": True,
+        "graceful_curved_aa_twilight_blades": True,
+        "subpixel_aa_feather_px": 2.25,
         "broad_brush_silhouette_mode": True,
         "tapered_pointed_tips": True,
         "clean_mid_twilight_coverage": True,
@@ -2545,6 +2551,16 @@ def compute_twilight_backlit_grass_and_petal_glow(
             "dusk_cloud_under": np.array([0.505, 0.578, 0.756], dtype=np.float32),
             "twilight_cloud_periwinkle": np.array([0.468, 0.524, 0.718], dtype=np.float32),
             "twilight_cloud_indigo": np.array([0.238, 0.278, 0.476], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "indigo_hollow": (0.068, 0.092, 0.228, 1.0),
+            "violet_shadow": (0.132, 0.138, 0.335, 1.0),
+            "dusk_olive_underside": (0.195, 0.275, 0.125, 1.0),
+            "amber_rim": (0.925, 0.785, 0.365, 1.0),
+            "amber_tip": (0.945, 0.855, 0.475, 1.0),
+            "moonlight_periwinkle_rim": (0.565, 0.655, 0.885, 1.0),
+            "petal_ivory_glow": (0.935, 0.885, 0.745, 1.0),
+            "petal_amber_halo": (0.855, 0.745, 0.515, 1.0),
         },
     }
 
@@ -3205,6 +3221,8 @@ def compute_05_05b_circular_sky_and_petal_params(
         "delicate_curved_petal_impasto_veins": True,
         "warm_ivory_crest_cool_pearl_underside": True,
         "visible_concentric_gouache_indigo_arcs": True,
+        "loose_asymmetrical_velvety_sweeps": True,
+        "bullseye_rings_dissolved": True,
         "expressive_swirl_drybrush_vortex": True,
         "floating_boat_petal_orientation": True,
         "horizontal_span_scale": 1.28,

@@ -693,7 +693,8 @@ def compute_05_04b_backlit_hand_spec():
         "dorsal_knuckle_modeling": True,
         "crisp_backlit_finger_rims": True,
         "smooth_aa_backlit_hand_rim": True,
-        "optical_rim_feather_px": (1.5, 2.5),
+        "smooth_lower_thumb_underside_aa": True,
+        "optical_rim_feather_px": (1.5, 2.8),
         "directional_sun_side_rim_boost": True,
         "articulated_metacarpal_thumb_planes": True,
         "pigments_rgba": {

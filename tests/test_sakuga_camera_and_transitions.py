@@ -8714,6 +8714,254 @@ def test_round48_05_05b_macro_petal_impasto_veins_and_concentric_indigo_swirl():
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round49_05_05b_loose_asymmetrical_velvety_indigo_sweeps_no_bullseye():
+    """Verify Round 49 `05-05b` dissolves uniform concentric bullseye rings into loose, asymmetrical,
+    off-center velvety dry-brush sweeps with deep midnight-navy corners, while preserving sculpted
+    petal veins, horizontal-boat posture, on-2s lock, `05-06e` stillness, zero forbidden colors,
+    and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_5b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_5b[..., 0], ref_5b[..., 1], ref_5b[..., 2] = 0.08, 0.17, 0.36
+    pet_seed = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref_5b[pet_seed] = np.array([0.90, 0.90, 0.89], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(49055)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out_5b, _ = imp.sculpt_macro_white_petal(
+        ref_5b.copy(), np.zeros((H, W), dtype=np.float32), ref_5b, tooth, brushes,
+        strength=0.98, seed=49055, frame_idx=244, lead_swirl=0.0,
+    )
+    out_5b_hold, _ = imp.sculpt_macro_white_petal(
+        ref_5b.copy(), np.zeros((H, W), dtype=np.float32), ref_5b, tooth, brushes,
+        strength=0.98, seed=49055, frame_idx=245, lead_swirl=0.0,
+    )
+    assert np.array_equal(out_5b, out_5b_hold), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_5b))["ok"]
+
+    luma_5b = (0.2126 * out_5b[..., 0] + 0.7152 * out_5b[..., 1] + 0.0722 * out_5b[..., 2]).astype(np.float32)
+    pet_out = luma_5b > 0.58
+    assert int(pet_out.sum()) >= 800
+    assert float(luma_5b[pet_out].std()) >= 0.075, "Petal internal rib/vein impasto sculpting must be preserved"
+
+    # 1) Low radial periodicity (no concentric vinyl-record bullseye grooves!)
+    dist_c = np.sqrt(((xx - 0.50 * W) / (0.44 * W)) ** 2 + ((yy - 0.50 * H) / (0.52 * H)) ** 2)
+    n_rbins = 36
+    r_edges = np.linspace(0.32, 0.92, n_rbins + 1)
+    r_prof = []
+    for bi in range(n_rbins):
+        m_b = (~pet_out) & (dist_c >= r_edges[bi]) & (dist_c < r_edges[bi + 1])
+        if int(m_b.sum()) >= 20:
+            r_prof.append(float(luma_5b[m_b].mean()))
+    r_prof_arr = np.asarray(r_prof, dtype=np.float32)
+    assert len(r_prof_arr) >= 24
+    # Second-difference RMS measures ring-to-ring concentric oscillation independent of smooth radial falloff
+    d2_rms = float(np.sqrt(np.mean(np.diff(r_prof_arr, n=2) ** 2)))
+    assert d2_rms <= 0.0085, f"Expected dissolved bullseye rings (radial d2_rms <= 0.0085), got {d2_rms:.5f}"
+
+    # 2) Deep velvety midnight-navy corners framing soft organic luminous slate-indigo halo
+    halo_ring = (~pet_out) & (dist_c >= 0.36) & (dist_c <= 0.78)
+    outer_corners = (~pet_out) & (dist_c >= 0.96)
+    assert float(luma_5b[outer_corners].mean()) <= 0.145, (
+        f"Expected deep velvety midnight-navy outer corners (luma <= 0.145), got {float(luma_5b[outer_corners].mean()):.3f}"
+    )
+    assert float(luma_5b[outer_corners].mean()) < float(luma_5b[halo_ring].mean()) - 0.06
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["loose_asymmetrical_velvety_sweeps"] is True
+    assert pet_3d["bullseye_rings_dissolved"] is True
+    assert sky_3d["loose_asymmetrical_velvety_sweeps"] is True
+    assert sky_3d["bullseye_rings_dissolved"] is True
+    for k_rgba, rgba in sky_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round49_05_04b_unified_diagonal_ul_cumulus_mass_and_lower_thumb_aa():
+    """Verify Round 49 `05-04b` unified billowing diagonal upper-left cumulus mass (no forked V-split)
+    and smooth subpixel AA feather along the lower-underside thumb edge, preserving `is_cuff_zone`,
+    clean `hand_mask`, zero forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.58, 0.86
+
+    # Diagonal cloud plume behind reaching hand
+    plume = (np.abs((xx - 0.36 * W) + 0.45 * (yy - 0.36 * H)) < 0.055 * W) & (yy < 0.62 * H) & (yy > 0.05 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    # Upper-right cumulus
+    ur = ((xx - 0.86 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.16 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[ur] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    # Backlit peach hand silhouette (palm + thumb + index)
+    palm = ((xx - 0.56 * W) ** 2 / (0.085 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    thumb = ((xx - 0.45 * W) ** 2 / (0.055 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.032 * H) ** 2) <= 1.0
+    idx_f = (xx >= 0.49 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.56 * H)
+    hand = palm | thumb | idx_f
+    ref[hand] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    # Clean white wrist cuff below hand
+    cuff = (xx >= 0.52 * W) & (xx <= 0.62 * W) & (yy >= 0.75 * H)
+    ref[cuff & (~hand)] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(49048)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=49048, frame_idx=192,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Unified billowing diagonal upper-left cumulus mass bridging the valley (no forked V-split!)
+    luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    ul_bridge = (xx >= 0.16 * W) & (xx <= 0.36 * W) & (yy >= 0.12 * H) & (yy <= 0.34 * H) & (~hand)
+    bridge_cov = float((luma_out[ul_bridge] > 0.70).mean())
+    assert bridge_cov >= 0.55, f"Expected unified UL cumulus bank without V-split (cov >= 0.55), got {bridge_cov:.3f}"
+
+    # 2) Smooth subpixel AA feather along the lower-underside thumb edge (where golden rim meets cerulean sky)
+    hm_dil = imp._gauss_f32(hand.astype(np.float32), sigma=2.2)
+    lower_thumb_outer = (
+        (~hand)
+        & (hm_dil > 0.10)
+        & (hm_dil < 0.48)
+        & (xx >= 0.38 * W)
+        & (xx <= 0.50 * W)
+        & (yy >= 0.63 * H)
+        & (yy <= 0.70 * H)
+    )
+    warm_lower_aa = lower_thumb_outer & (out[..., 0] > ref[..., 0] + 0.06)
+    assert int(warm_lower_aa.sum()) >= 12, (
+        f"Expected smooth feathered lower-thumb underside AA pixels (>=12), got {int(warm_lower_aa.sum())}"
+    )
+
+    # 3) Clean white wrist cuff preserved
+    cuff_core = (xx >= 0.54 * W) & (xx <= 0.60 * W) & (yy >= 0.80 * H) & (yy <= 0.94 * H)
+    assert float((out[cuff_core, 0] - out[cuff_core, 2]).mean()) <= 0.06
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["unified_diagonal_ul_cumulus_bank"] is True
+    assert plume_3d["zero_forked_v_split"] is True
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        h_spec = bc.compute_05_04b_backlit_hand_spec()
+        assert h_spec["smooth_lower_thumb_underside_aa"] is True
+        for k_rgba, rgba in h_spec["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round49_05_05a_curved_antialiased_twilight_grass_blades():
+    """Verify Round 49 `05-05a` gracefully curved anti-aliased twilight grass blades across early dusk
+    (`KF #00`) and deep twilight (`KF #08`), preserving monotonic twilight luma, bit-exact on-2s breeze,
+    zero forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import upward_grass_and_props as ugp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    # 1) Direct subpixel AA & botanical S-curve verification on _draw_pointed_gouache_blade
+    bg_col = np.array([0.20, 0.30, 0.56], dtype=np.float32)
+    blade_col = np.array([0.08, 0.12, 0.26], dtype=np.float32)
+    rim_col = np.array([0.62, 0.71, 0.92], dtype=np.float32)
+    c_test = np.broadcast_to(bg_col[None, None, :], (160, 160, 3)).copy()
+    ugp._draw_pointed_gouache_blade(
+        c_test, 80.0, 150.0, 80.0, 20.0,
+        sag_px=34.0, hw_root=9.0, col_body=blade_col, col_rim=rim_col,
+        droop_px=14.0, rim_strength=0.76, aa_feather_px=2.25, s_curve_px=6.5,
+    )
+    delta = np.max(np.abs(c_test - bg_col[None, None, :]), axis=-1)
+    # Smooth subpixel AA fringe produces abundant intermediate transition pixels (0.04 < delta < 0.11)
+    interm_aa = int(((delta > 0.03) & (delta < 0.14)).sum())
+    assert interm_aa >= 60, f"Expected smooth subpixel AA edge pixels (>=60), got {interm_aa}"
+
+    # 2) Full 05-05a early dusk (KF #00, is_night=False) vs deep twilight (KF #08, is_night=True)
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / max(float(W - 1), 1.0)
+    v_y = yy / max(float(H - 1), 1.0)
+    flank = np.abs(u_x - 0.50) * 2.0
+    hs = v_y > (0.64 - 0.40 * np.power(flank, 1.15))
+
+    ref_dusk = np.zeros((H, W, 3), dtype=np.float32)
+    ref_dusk[..., 0], ref_dusk[..., 1], ref_dusk[..., 2] = 0.66, 0.70, 0.72
+    ref_dusk[hs] = np.array([0.48, 0.56, 0.18], dtype=np.float32)
+
+    ref_twi = np.zeros((H, W, 3), dtype=np.float32)
+    ref_twi[..., 0], ref_twi[..., 1], ref_twi[..., 2] = 0.18, 0.28, 0.54
+    ref_twi[hs] = np.array([0.08, 0.11, 0.24], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(49050)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out_d0, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_dusk.copy(), h0.copy(), ref_dusk, tooth, brushes, strength=0.95, is_night=False, seed=49050, frame_idx=0,
+    )
+    out_d1, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_dusk.copy(), h0.copy(), ref_dusk, tooth, brushes, strength=0.95, is_night=False, seed=49050, frame_idx=1,
+    )
+    out_n0, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_twi.copy(), h0.copy(), ref_twi, tooth, brushes, strength=0.95, is_night=True, seed=49050, frame_idx=8,
+    )
+    out_n1, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_twi.copy(), h0.copy(), ref_twi, tooth, brushes, strength=0.95, is_night=True, seed=49050, frame_idx=9,
+    )
+    out_n12, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_twi.copy(), h0.copy(), ref_twi, tooth, brushes, strength=0.95, is_night=True, seed=49050, frame_idx=12,
+    )
+
+    assert np.array_equal(out_d0, out_d1), "05-05a early dusk must stay bit-exact on-2s locked"
+    assert np.array_equal(out_n0, out_n1), "05-05a deep twilight must stay bit-exact on-2s locked"
+    assert float(np.abs(out_n12 - out_n0).mean()) > 0.004, "05-05a curved twilight grass must sway smoothly on-2s"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_d0))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_n0))["ok"]
+
+    # Monotonic dusk -> deep twilight luminance
+    luma_d = float((0.2126 * out_d0[..., 0] + 0.7152 * out_d0[..., 1] + 0.0722 * out_d0[..., 2]).mean())
+    luma_n = float((0.2126 * out_n0[..., 0] + 0.7152 * out_n0[..., 1] + 0.0722 * out_n0[..., 2]).mean())
+    assert luma_d > luma_n + 0.20, f"Expected monotonic dusk->twilight luma drop, got dusk={luma_d:.3f}, twi={luma_n:.3f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    twi_3d = tm.compute_twilight_backlit_grass_and_petal_glow(frame_idx=468)
+    assert twi_3d["graceful_curved_aa_twilight_blades"] is True
+    assert float(twi_3d["subpixel_aa_feather_px"]) >= 2.0
+    for k_rgba, rgba in twi_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
 
 
 

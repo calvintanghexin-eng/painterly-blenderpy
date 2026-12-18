@@ -144,10 +144,14 @@ def _draw_pointed_gouache_blade(
     col_tip_accent=None,
     tip_accent_strength=0.0,
     rim_side=1.0,
+    aa_feather_px=1.16,
+    s_curve_px=0.0,
 ):
-    """Round 31: Seamless single-curve outline-free flat-brush gouache grass blade tapering smoothly
+    """Round 31 + Round 49: Seamless single-curve outline-free flat-brush gouache grass blade tapering smoothly
     to a crisp botanical point over the upper 35% of the blade (`hw(u) -> 0` at `u = 1.0`).
     Eliminates blunt chopped-off ribbon ends, polygon segment-joint steps, and center stripes.
+    Round 49 adds optional `s_curve_px` (gentle botanical S-curvature) and `aa_feather_px` (cubic smoothstepped
+    subpixel edge anti-aliasing with soft outer rim taper for 200% macro smoothness).
     """
     H, W, _ = canvas.shape
     dx = x1 - x0
@@ -161,7 +165,8 @@ def _draw_pointed_gouache_blade(
     my = 0.5 * (y0 + y1) + sag_px * ny
     tip_x = x1 + droop_px * nx
     tip_y = y1 + droop_px * ny
-    pad = hw_root + abs(sag_px) * 0.28 + abs(droop_px) * 0.25 + 4.0
+    aa_w = max(1.0, float(aa_feather_px))
+    pad = hw_root + abs(sag_px) * 0.34 + abs(droop_px) * 0.30 + abs(float(s_curve_px)) * 1.15 + aa_w + 4.0
     bx0 = max(0, int(math.floor(min(x0, x1, mx, tip_x) - pad)))
     bx1 = min(W, int(math.ceil(max(x0, x1, mx, tip_x) + pad)))
     by0 = max(0, int(math.floor(min(y0, y1, my, tip_y) - pad)))
@@ -186,10 +191,17 @@ def _draw_pointed_gouache_blade(
         hw_root * 0.56 * np.power(np.maximum(1.0 - s_tip, 0.0), 1.32),
     ).astype(np.float32)
 
-    # Single continuous analytical curve (parabolic arch + smooth botanical tip recurve, ZERO segment joints!)
-    if abs(sag_px) > 0.25 or abs(droop_px) > 0.25:
+    # Single continuous analytical curve (parabolic arch + smooth botanical tip recurve + optional gentle S-curve!)
+    if abs(sag_px) > 0.25 or abs(droop_px) > 0.25 or abs(float(s_curve_px)) > 0.25:
         y_c = (4.0 * sag_px) * u_c * (1.0 - u_c) + droop_px * np.power(u_c, 2.2)
-        slope = ((4.0 * sag_px) * (1.0 - 2.0 * u_c) + (2.2 * droop_px) * np.power(u_c, 1.2)) * inv_L
+        dy_du = (4.0 * sag_px) * (1.0 - 2.0 * u_c) + (2.2 * droop_px) * np.power(u_c, 1.2)
+        if abs(float(s_curve_px)) > 0.25:
+            sc_f = float(s_curve_px)
+            # Gentle botanical S-wave along blade length (zero at root, graceful organic flex along mid/upper blade)
+            s_arg = math.pi * 1.45 * u_c
+            y_c = y_c + sc_f * np.sin(s_arg) * u_c
+            dy_du = dy_du + sc_f * (np.sin(s_arg) + (math.pi * 1.45) * u_c * np.cos(s_arg))
+        slope = dy_du * inv_L
         perp_px = (d - y_c) / np.sqrt(1.0 + slope * slope)
     else:
         perp_px = d
@@ -201,7 +213,8 @@ def _draw_pointed_gouache_blade(
     ) * (1.0 - 0.78 * s_tip)
     signed_in_px = hw_u * (1.0 + wob) - np.abs(perp_px)
 
-    mask = (u >= 0.0) & (u <= 1.0) & (signed_in_px > -0.65)
+    aa_half = 0.52 * aa_w
+    mask = (u >= 0.0) & (u <= 1.0) & (signed_in_px > -(aa_half + 0.12))
     if not mask.any():
         return
 
@@ -210,10 +223,15 @@ def _draw_pointed_gouache_blade(
     hw_m = hw_u[mask]
     sin_m = signed_in_px[mask]
 
-    # Smooth ~1.15px subpixel AA ramp right down to the fine botanical point
-    tip_end = np.clip((1.0 - u_m) * L / 1.15, 0.0, 1.0)
-    a = np.clip((sin_m + 0.56) / 1.16, 0.0, 1.0) * tip_end * float(alpha)
-    keep = a > 0.025
+    # Smooth subpixel AA ramp right down to the fine botanical point (cubic smoothstep when aa_w > 1.25!)
+    tip_end = np.clip((1.0 - u_m) * L / max(1.15, aa_w * 0.85), 0.0, 1.0)
+    a_lin = np.clip((sin_m + aa_half) / aa_w, 0.0, 1.0)
+    if aa_w > 1.25:
+        a_edge = a_lin * a_lin * (3.0 - 2.0 * a_lin)
+    else:
+        a_edge = a_lin
+    a = a_edge * tip_end * float(alpha)
+    keep = a > 0.020
     if not np.any(keep):
         return
 
@@ -221,6 +239,7 @@ def _draw_pointed_gouache_blade(
     u_m = u_m[keep]
     perp_m = perp_m[keep]
     hw_m = hw_m[keep]
+    sin_m = sin_m[keep]
     mask_idx = np.where(mask)
     my_k = mask_idx[0][keep]
     mx_k = mask_idx[1][keep]
@@ -243,6 +262,10 @@ def _draw_pointed_gouache_blade(
             * np.clip((0.96 - u_m) / 0.14, 0.0, 1.0)
             * np.clip((u_m - 0.06) / 0.14, 0.0, 1.0)
         )
+        if aa_w > 1.25:
+            # Softly ease rim intensity across the outermost subpixel fringe while keeping interior rim luminous
+            rim_edge_soft = np.clip((sin_m + 0.48 * aa_w) / (0.68 * aa_w), 0.58, 1.0)
+            rim_w = rim_w * rim_edge_soft
         rw = float(np.clip(rim_strength, 0.0, 0.88)) * rim_w[:, None]
         col = col * (1.0 - rw) + col_rim[None, :] * rw
 
