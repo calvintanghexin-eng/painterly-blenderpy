@@ -1464,8 +1464,9 @@ def sculpted_macro_petal_geometry(
     undersides = []
     grid = []
 
-    # Round 45: Floating-boat horizontal orientation (~21.5 deg gentle upward-right tilt) with ~28% broader span
-    tilt_deg = 21.5
+    # Round 45 + Round 56: Wider, gentler floating-boat horizontal orientation (~16.5 deg upward-right tilt)
+    # with ~14% broader horizontal span (1.46x) and horizontally elliptical atmospheric halo (~1.38:1)
+    tilt_deg = 16.5
     tilt_rad = math.radians(-tilt_deg)
     ct_t, st_t = math.cos(tilt_rad), math.sin(tilt_rad)
 
@@ -1531,7 +1532,12 @@ def sculpted_macro_petal_geometry(
         "underside_weight": np.asarray(undersides, dtype=np.float32),
         "petal_tilt_deg": float(tilt_deg),
         "floating_boat_petal_orientation": True,
-        "horizontal_span_scale": 1.28,
+        "horizontal_span_scale": 1.46,
+        "horizontally_elliptical_halo": True,
+        "halo_aspect_ratio": 1.38,
+        "horizontal_sweeping_prussian_brushwork": True,
+        "pinched_upturned_left_tip": True,
+        "scalloped_ivory_upper_right_crest": True,
         "cupped_crescent_teardrop": True,
         "s_curve_cupped_crescent": True,
         "boat_crescent_silhouette": True,
@@ -1707,13 +1713,22 @@ def sculpted_cumulus_billow_geometry(
         "flat_underside_shelf": bool(blocky_puff_mode),
         "rounded_gouache_puff_lobes": bool(blocky_puff_mode),
         "soft_midtone_bridge": True,
+        "fuller_multi_tiered_cumulus_banks": True,
+        "dry_brush_tooth_feathered_edges": True,
         "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
         "pigments": {
-            "rim_gold_cream": np.array([0.960, 0.946, 0.892], dtype=np.float32),    # #FDF7E6 warm cream-ivory crest
+            "rim_gold_cream": np.array([0.960, 0.949, 0.898], dtype=np.float32),    # #FDF8E8 warm-cream sunlit crown
             "crown_cream": np.array([0.954, 0.925, 0.808], dtype=np.float32),       # #F7ECCD sunlit ivory body
             "mid_bridge_lavender": np.array([0.798, 0.832, 0.876], dtype=np.float32),  # #CBD4E0 soft feathered mid-tone bridge
-            "mid_periwinkle": np.array([0.635, 0.725, 0.867], dtype=np.float32),    # #A2B9DD soft periwinkle-cerulean
-            "under_indigo": np.array([0.494, 0.600, 0.780], dtype=np.float32),      # #7E99C7 soft periwinkle underside
+            "mid_periwinkle": np.array([0.620, 0.706, 0.847], dtype=np.float32),    # #9EB4D8 layered cool periwinkle-slate
+            "under_indigo": np.array([0.494, 0.600, 0.780], dtype=np.float32),      # #7E99C7 layered cool periwinkle underside
+        },
+        "pigments_rgba": {
+            "rim_gold_cream": (0.960, 0.949, 0.898, 1.0),
+            "crown_cream": (0.954, 0.925, 0.808, 1.0),
+            "mid_bridge_lavender": (0.798, 0.832, 0.876, 1.0),
+            "mid_periwinkle": (0.620, 0.706, 0.847, 1.0),
+            "under_indigo": (0.494, 0.600, 0.780, 1.0),
         },
     }
 
@@ -3252,6 +3267,8 @@ def compute_05_04a_tufted_hollow_grass(
         "pullback_central_trough_softened": True,
         "grass_dappled_shadow_edge": True,
         "outer_corner_mossy_olive_framing": True,
+        "open_warm_olive_ochre_pullback_meadow": True,
+        "lifted_pullback_outer_corners": True,
         "shadow_edge_muted_olive_serration": True,
         "zero_bright_yellow_shadow_confetti": True,
         "hold_step": hold_step,
@@ -3280,8 +3297,9 @@ def compute_05_04a_tufted_hollow_grass(
             "meadow_broad_gold": (0.774, 0.748, 0.316, 1.0),
             "meadow_earthy_sage": (0.556, 0.584, 0.238, 1.0),
             "meadow_warm_moss_near": (0.274, 0.310, 0.122, 1.0),
-            "meadow_warm_moss_far": (0.298, 0.334, 0.132, 1.0),
+            "meadow_warm_moss_far": (0.402, 0.436, 0.182, 1.0),
             "corner_mossy_olive": (0.248, 0.304, 0.124, 1.0),
+            "corner_pullback_olive_ochre": (0.468, 0.504, 0.214, 1.0),
         },
     }
 
@@ -3349,8 +3367,11 @@ def compute_05_05b_circular_sky_and_petal_params(
         "warm_cream_ivory_cup_and_ridges": True,
         "expressive_swirl_drybrush_vortex": True,
         "floating_boat_petal_orientation": True,
-        "horizontal_span_scale": 1.28,
-        "petal_tilt_deg": 21.5,
+        "horizontal_span_scale": 1.46,
+        "petal_tilt_deg": 16.5,
+        "horizontally_elliptical_halo": True,
+        "halo_aspect_ratio": 1.38,
+        "horizontal_sweeping_prussian_brushwork": True,
         "pigments": {
             "prussian_deep": np.array([0.048, 0.110, 0.238], dtype=np.float32),              # #0C1C3D rich Prussian-navy sweep
             "prussian_mid": np.array([0.088, 0.194, 0.362], dtype=np.float32),               # #16315C velvety Prussian-indigo mid sweep

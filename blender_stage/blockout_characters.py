@@ -1448,10 +1448,13 @@ def compute_05_04a_lying_boy_pose():
         "right_leg_splay_deg": -7.5,
         "head_tilt_deg": -8.0,
         "crisp_sunlit_shoulder_shirt_modeling": True,
+        "smooth_pullback_shoulder_sleeve_aa": True,
+        "refined_cream_periwinkle_tee_folds": True,
         "pigments_rgba": {
-            "tee_cream_rim": _srgb_to_lin((0.960, 0.948, 0.896)),        # #FAF3E3 sunlit left-shoulder/collar rim
-            "tee_cream_lit": _srgb_to_lin((0.952, 0.936, 0.888)),        # #F3EFE2 sunlit cream-white tee
-            "tee_periwinkle_fold": _srgb_to_lin((0.658, 0.722, 0.838)),  # #A8B8D6 crisp cool shadow fold
+            "tee_cream_rim": _srgb_to_lin((0.960, 0.949, 0.900)),        # #FAF4E6 sunlit left-shoulder/collar rim
+            "tee_cream_lit": _srgb_to_lin((0.954, 0.939, 0.892)),        # #F3EFE3 sunlit cream-white tee
+            "tee_periwinkle_mid": _srgb_to_lin((0.844, 0.866, 0.916)),   # #D7DDEA soft periwinkle mid-fold
+            "tee_periwinkle_fold": _srgb_to_lin((0.628, 0.704, 0.842)),  # #A0B3D7 crisp cool periwinkle shadow fold
             "skin_peach_rim": _srgb_to_lin((0.942, 0.748, 0.596)),       # #F0BE96 sunlit shoulder catchlight
             "skin_peach_sun": _srgb_to_lin((0.910, 0.698, 0.557)),       # #E8B28E warm sunlit peach skin
             "skin_rose_ochre_shd": _srgb_to_lin((0.768, 0.526, 0.412)),  # #C48669 soft rose-ochre shadow

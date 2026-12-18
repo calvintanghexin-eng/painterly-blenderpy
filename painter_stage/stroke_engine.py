@@ -3046,13 +3046,17 @@ def _paint_macro_white_petal_procedural(
     pyy, pxx = np.mgrid[py0:py1, px0:px1].astype(np.float32)
     dxp = pxx - fx
     dyp = pyy - fy
-    u_r = (dxp * ca_m + dyp * sa_m) / L_mp
+    # Round 56: Wider, gentler floating-boat cupped wildflower petal arch (~14% broader span,
+    # gracefully pinched/upturned left tip, softly scalloped luminous upper-right crest)
+    L_boat_mp = L_mp * 1.14
+    u_r = (dxp * ca_m + dyp * sa_m) / L_boat_mp
     v_r = (-dxp * sa_m + dyp * ca_m) / W_mp
-    # Graceful slender cupped wildflower petal arch (soft natural tapered/rounded outer tip)
-    v_c = v_r - (0.34 * (u_r * u_r - 0.34) + 0.06 * u_r)
+    v_c = v_r - (0.28 * (u_r * u_r - 0.32) + 0.04 * u_r)
     u01 = (u_r + 1.0) * 0.5
     u_s = np.clip(u01, 0.0, 1.0)
-    asym = 1.0 + 0.14 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)
+    left_pinch_p = 1.0 - 0.22 * np.exp(-(((u_s - 0.10) / 0.14) ** 2))
+    ur_scallop_p = 1.0 + 0.055 * np.sin((u_s - 0.40) * 5.8) * np.clip((u_s - 0.36) / 0.34, 0.0, 1.0)
+    asym = (1.0 + 0.14 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)) * left_pinch_p * np.where(v_c < 0, ur_scallop_p, 1.0)
     hw_p = (np.maximum(u_s, 0.0) ** 0.66) * (np.maximum(1.0 - u_s, 0.0) ** 0.46) * 2.42 * asym
     paper_pt = get_paper_texture(H, W, state=b_state)[py0:py1, px0:px1]
     in_p = (u01 > 0.0) & (u01 < 1.0)

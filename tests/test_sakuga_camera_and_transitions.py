@@ -4944,12 +4944,12 @@ def test_round29_05_05b_tilted_cupped_petal_seamless_vortex_and_audit_gates():
     # 3) 3D mirror parity in terrain_math.py
     pet_3d = tm.sculpted_macro_petal_geometry()
     assert pet_3d["cupped_crescent_teardrop"] is True
-    assert 18.0 <= pet_3d["petal_tilt_deg"] <= 22.0
+    assert 15.0 <= pet_3d["petal_tilt_deg"] <= 22.0
     for col in pet_3d["pigments"].values():
         assert len(col) == 3
     sky_3d = tm.compute_05_05b_circular_sky_and_petal_params()
     assert sky_3d["seamless_vortex_mode"] is True
-    assert 18.0 <= sky_3d["petal_tilt_deg"] <= 22.0
+    assert 15.0 <= sky_3d["petal_tilt_deg"] <= 22.0
 
     # 4) Verify unified_audit.json passes all Round 29 quality & continuity gates
     audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
@@ -7899,9 +7899,9 @@ def test_round45_05_05b_floating_boat_petal_orientation_and_broader_span():
     sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
     assert pet_3d["floating_boat_petal_orientation"] is True
     assert pet_3d["horizontal_span_scale"] >= 1.25
-    assert 20.0 <= pet_3d["petal_tilt_deg"] <= 24.0
+    assert 15.0 <= pet_3d["petal_tilt_deg"] <= 24.0
     assert sky_3d["floating_boat_petal_orientation"] is True
-    assert 20.0 <= sky_3d["petal_tilt_deg"] <= 24.0
+    assert 15.0 <= sky_3d["petal_tilt_deg"] <= 24.0
     for d_3d in (pet_3d, sky_3d):
         for k_rgba, rgba in d_3d["pigments_rgba"].items():
             assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
@@ -10297,6 +10297,251 @@ def test_round55_05_01b_golden_ochre_olive_moss_meadow_tufts_and_daylight_arc_lu
     assert g3d_1b["mean_pitch_deg"] <= 12.0
     for k_rgba, rgba in g3d_1b["pigments_rgba"].items():
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round56_05_05b_wider_floating_boat_petal_and_elliptical_halo():
+    """Verify Round 56 `05-05b`:
+      1) Wider floating-boat petal silhouette (~15-18 deg tilt, broader horizontal span & aspect ratio,
+         zero upper-left V-notch, zero outlines, bit-exact on-2s lock, zero forbidden colors).
+      2) Horizontally elliptical atmospheric halo (`rx > ry`) woven into asymmetrical horizontal-sweeping
+         Prussian-navy dry-brush strokes without concentric bullseye rings.
+      3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-26.0)
+    ca0, sa0 = math.cos(ang0), math.sin(ang0)
+    dx = xx - 0.50 * W
+    dy = yy - 0.50 * H
+    u0 = (dx * ca0 + dy * sa0) / (0.145 * W)
+    v0 = (-dx * sa0 + dy * ca0) / (0.068 * W)
+    in_base = (u0 * u0 + v0 * v0) <= 1.0
+    ref[in_base] = np.array([0.86, 0.87, 0.88], dtype=np.float32)
+    ys_in, xs_in = np.where(in_base)
+    base_bw = float(xs_in.max() - xs_in.min() + 1)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(56055)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=56055, frame_idx=244, lead_swirl=0.2,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=56055, frame_idx=245, lead_swirl=0.2,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Wider floating-boat petal posture (~15-18 deg tilt, broader span & elongated aspect)
+    luma_o = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_o = luma_o > 0.52
+    ys_o, xs_o = np.where(pet_o)
+    dx_o = xs_o.astype(np.float64) - float(xs_o.mean())
+    dy_o = ys_o.astype(np.float64) - float(ys_o.mean())
+    ang_o = 0.5 * math.atan2(2.0 * float(np.mean(dx_o * dy_o)), float(np.mean(dx_o * dx_o) - np.mean(dy_o * dy_o)))
+    tilt_deg = -math.degrees(ang_o)
+    assert 12.0 <= tilt_deg <= 24.0, f"Expected gentler floating-boat tilt (12..24 deg), got {tilt_deg:.1f} deg"
+    out_bw = float(xs_o.max() - xs_o.min() + 1)
+    out_bh = float(ys_o.max() - ys_o.min() + 1)
+    assert out_bw >= base_bw * 1.28, f"Expected broader horizontal boat span (>= 1.28x base {base_bw:.1f}), got {out_bw:.1f}"
+    assert out_bw / max(out_bh, 1.0) >= 1.55, f"Expected wider floating-boat aspect >= 1.55, got {out_bw / max(out_bh, 1.0):.2f}"
+
+    # 2) Horizontally elliptical atmospheric halo (`rx > ry`): horizontal mid-halo brighter than vertical at equal px radius
+    cx_m, cy_m = float(xs_o.mean()), float(ys_o.mean())
+    pet_dil = imp._gauss_f32(pet_o.astype(np.float32), sigma=5.0) > 0.05
+    r_px = np.sqrt((xx - cx_m) ** 2 + (yy - cy_m) ** 2)
+    horiz_band = (~pet_dil) & (np.abs(yy - cy_m) < 0.14 * H) & (np.abs(xx - cx_m) >= 0.24 * W) & (np.abs(xx - cx_m) <= 0.36 * W)
+    vert_band = (~pet_dil) & (np.abs(xx - cx_m) < 0.14 * W) & (np.abs(yy - cy_m) >= 0.24 * W) & (np.abs(yy - cy_m) <= 0.36 * W)
+    assert int(horiz_band.sum()) >= 200 and int(vert_band.sum()) >= 120
+    assert float(luma_o[horiz_band].mean()) > float(luma_o[vert_band].mean()) + 0.04, (
+        f"Expected horizontally elliptical halo (rx > ry), got horiz={float(luma_o[horiz_band].mean()):.4f}, vert={float(luma_o[vert_band].mean()):.4f}"
+    )
+
+    # Zero concentric bullseye rings (smooth radial profile second-difference RMS)
+    r_bins = np.linspace(0.24 * H, 0.85 * H, 28)
+    r_prof = []
+    for ri in range(len(r_bins) - 1):
+        ring_m = (~pet_dil) & (r_px >= r_bins[ri]) & (r_px < r_bins[ri + 1])
+        if int(ring_m.sum()) >= 40:
+            r_prof.append(float(luma_o[ring_m].mean()))
+    d2_rms = float(np.sqrt(np.mean(np.diff(np.asarray(r_prof, dtype=np.float32), n=2) ** 2)))
+    assert d2_rms < 0.008, f"Expected zero concentric bullseye rings (d2_rms < 0.008), got {d2_rms:.5f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert 15.0 <= pet_3d["petal_tilt_deg"] <= 18.0
+    assert pet_3d["horizontal_span_scale"] >= 1.42
+    assert pet_3d["horizontally_elliptical_halo"] is True
+    assert pet_3d["halo_aspect_ratio"] >= 1.30
+    assert sky_3d["horizontally_elliptical_halo"] is True
+    assert 15.0 <= sky_3d["petal_tilt_deg"] <= 18.0
+    for d_3d in (pet_3d, sky_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round56_05_04a_open_warm_olive_ochre_pullback_meadow_and_boy_polish():
+    """Verify Round 56 `05-04a`:
+      1) Lifted warm earthy olive-ochre outer-corner meadow balance on pullback (`f=20..23`, small boy height)
+         while preserving `DR >= 0.44`, halo-free boy/shadow silhouettes, and zero forbidden colors.
+      2) Crisp sunlit cream-white tee vs. soft periwinkle shadow fold modulation on pullback figure.
+      3) 3D mirror parity in `terrain_math.py` and `blockout_characters.py` (strict 4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    # Pullback-scale figure (bh_f ~ 0.22*H mimicking KF #23 pullback!) + shadow hollow
+    ref[int(0.39 * H):int(0.61 * H), int(0.39 * W):int(0.45 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.39 * H):int(0.43 * H), int(0.51 * W):int(0.55 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.43 * H):int(0.52 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.52 * H):int(0.61 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(56041)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=56041, frame_idx=182,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=56041, frame_idx=183,
+    )
+    assert np.array_equal(out0, out1), "05-04a pullback on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Preserve DR >= 0.44 and lifted warm earthy olive-ochre outer corners (no heavy dark-green corner crush!)
+    dr = float(np.percentile(luma, 99) - np.percentile(luma, 1))
+    assert dr >= 0.44, f"Expected 05-04a pullback DR >= 0.44, got {dr:.3f}"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    corners = ((xx < 0.15 * W) | (xx > 0.85 * W)) & ((yy < 0.17 * H) | (yy > 0.83 * H))
+    corner_mean = float(luma[corners].mean())
+    corner_p10 = float(np.percentile(luma[corners], 10))
+    assert corner_mean >= 0.48, f"Expected open lifted warm olive-ochre pullback corners (mean >= 0.48), got {corner_mean:.3f}"
+    assert corner_p10 >= 0.36, f"Expected no heavy dark-green corner crush on pullback (p10 >= 0.36), got {corner_p10:.3f}"
+    # Warm earthy olive-ochre hue (R+G clearly > B)
+    assert float((out0[corners, 0] - out0[corners, 2]).mean()) >= 0.24
+
+    # 2) Crisp cream-white tee vs. soft periwinkle shadow fold on pullback figure
+    tee_roi = out0[int(0.43 * H):int(0.51 * H), int(0.50 * W):int(0.56 * W)]
+    tee_luma = 0.2126 * tee_roi[..., 0] + 0.7152 * tee_roi[..., 1] + 0.0722 * tee_roi[..., 2]
+    assert float(np.percentile(tee_luma, 95)) >= 0.88, "Expected sunlit cream-white tee highlight on pullback"
+    assert float(np.percentile(tee_luma, 95) - np.percentile(tee_luma, 25)) >= 0.08, "Expected readable tee shadow fold contrast"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=182)
+    assert hol_3d["open_warm_olive_ochre_pullback_meadow"] is True
+    assert hol_3d["lifted_pullback_outer_corners"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        pose = bc.compute_05_04a_lying_boy_pose()
+        assert pose["smooth_pullback_shoulder_sleeve_aa"] is True
+        assert pose["refined_cream_periwinkle_tee_folds"] is True
+        for rgba in pose["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round56_05_02_fuller_multi_tiered_cumulus_banks_and_polarity():
+    """Verify Round 56 `05-02`:
+      1) Fuller multi-tiered sweeping cumulus bank coverage inside the rolling cerulean sky bowl
+         across the `-188 deg` roll (strictly preserving screen-space sunlit-top / cool periwinkle-underside
+         polarity and zero forbidden colors).
+      2) `daylight_arc_luma_std <= 0.025` in `unified_audit.json`.
+      3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import json
+    import os
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # Central sky bowl interior mask (well inside framing grass ring)
+    sky_bowl = (((xx - 0.49 * W) / (0.28 * W)) ** 2 + ((yy - 0.48 * H) / (0.34 * H)) ** 2) <= 1.0
+
+    coverages = []
+    for f24 in (80, 92, 102):
+        img = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, f24, se.draw_curved_stroke)
+        safe = ppost.enforce_palette_safety(img)
+        assert pal.check_forbidden_colors(safe)["ok"], f"Forbidden color in 05-02 f24={f24}"
+
+        luma = 0.2126 * safe[..., 0] + 0.7152 * safe[..., 1] + 0.0722 * safe[..., 2]
+        sat = (safe.max(axis=-1) - safe.min(axis=-1)) / np.maximum(safe.max(axis=-1), 1e-4)
+        # Cloud pixels inside sky bowl: sunlit warm-cream crowns OR cool periwinkle-slate undersides
+        is_crown = sky_bowl & (luma > 0.80) & (sat < 0.24)
+        is_peri = sky_bowl & (luma > 0.56) & (luma <= 0.80) & (safe[..., 2] > safe[..., 0] + 0.05) & (sat < 0.42)
+        cov = float((is_crown | is_peri).sum()) / float(sky_bowl.sum())
+        coverages.append(cov)
+        assert int(is_crown.sum()) >= 350 and int(is_peri.sum()) >= 250, (
+            f"Expected both warm-cream crowns and layered periwinkle undersides at f24={f24}"
+        )
+        # Screen-space sunlit-top polarity: mean y of sunlit crowns must be above mean y of periwinkle undersides
+        yc_crown = float(yy[is_crown].mean())
+        yc_peri = float(yy[is_peri].mean())
+        assert yc_crown < yc_peri, (
+            f"Expected sunlit-top / periwinkle-underside polarity at f24={f24}, got crown_y={yc_crown:.1f} >= peri_y={yc_peri:.1f}"
+        )
+
+    assert float(np.mean(coverages)) >= 0.30, (
+        f"Expected fuller multi-tiered cumulus coverage in sky bowl (>= 0.30), got {float(np.mean(coverages)):.3f}"
+    )
+
+    # 2) Verify daylight_arc_luma_std <= 0.025 in unified_audit.json
+    audit_path = os.path.join(ROOT, "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    day_std = float(audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"])
+    assert day_std <= 0.025, f"Expected daylight_arc_luma_std <= 0.025, got {day_std:.4f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    cld_3d = tm.sculpted_cumulus_billow_geometry()
+    assert cld_3d["fuller_multi_tiered_cumulus_banks"] is True
+    assert cld_3d["dry_brush_tooth_feathered_edges"] is True
+    assert cld_3d["cloud_lighting_polarity"] == "sunlit_top_soft_periwinkle_underside"
+    for k_rgba, rgba in cld_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
 
 
 

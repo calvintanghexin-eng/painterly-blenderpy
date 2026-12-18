@@ -328,12 +328,13 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
     rim_dx_unit = -shd_dx_unit
     rim_dy_unit = -shd_dy_unit
 
-    # Asymmetric non-equilateral 3-cloud layout (Round 28: bolder, sculptural multi-lobe cumulus towers!)
+    # Asymmetric non-equilateral 3-cloud layout (Round 28 + Round 56: fuller multi-tiered sculptural
+    # diagonal cumulus banks sweeping dynamically across the cerulean sky bowl!)
     # Spec: (r_frac_H, th0_deg, arc_deg, thick_H, n_wisp_trail, p1_u, p2_u, p3_u, seed_c)
     cloud_specs = [
-        (0.185, +104.0, 140.0, 0.315, 9, -0.26, +0.18, +0.48, 301),  # Hero lower-center towering cumulus
-        (0.445,   -6.0, 104.0, 0.328, 11, -0.16, +0.24, -0.44, 302), # Grand sweeping outer-right cumulus tower
-        (0.575, +192.0,  72.0, 0.245, 7, +0.14, -0.22, +0.40, 303),  # Sculptural companion cumulus tower
+        (0.180, +104.0, 158.0, 0.354, 9, -0.26, +0.18, +0.48, 301),  # Hero lower-center towering multi-tier cumulus bank
+        (0.445,   -6.0, 104.0, 0.328, 11, -0.16, +0.24, -0.44, 302), # Grand sweeping outer-right diagonal cumulus bank
+        (0.575, +192.0,  72.0, 0.245, 7, +0.14, -0.22, +0.40, 303),  # Sculptural companion multi-tier cumulus bank
     ]
 
     def _eval_polar_cloud_sdf(
@@ -444,7 +445,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             + 0.18 * tooth_c
         ).astype(np.float32)
         edge_w = max(0.118, 10.4 / pix_scale)
-        sdf_dry = sdf_cloud + dry_edge * (0.026 if not is_underbelly else 0.032)
+        sdf_dry = sdf_cloud + dry_edge * (0.018 if not is_underbelly else 0.028)
         a_lin = np.clip((0.0 - sdf_dry) / edge_w + 0.5, 0.0, 1.0)
         a_cub = a_lin * a_lin * (3.0 - 2.0 * a_lin)
         cloud_alpha = (0.35 * a_lin + 0.65 * a_cub).astype(np.float32)
@@ -470,19 +471,19 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             c_cloud = np.clip(c_cloud * (1.0 + 0.014 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
             a_3 = (cloud_alpha * 0.82)[..., None]
         else:
-            # Round 38 + 42: Sculptural multi-lobed warm cream-ivory sunlit ridges (#FDF7E6-#F7ECCD)
+            # Round 38 + 42 + 56: Sculptural multi-tiered warm cream crowns (#FDF8E8-#F7ECCD)
             # with softly feathered mid-tone bridge (#CBD4E0) into layered cool periwinkle-slate undersides
-            # (#A2B9DD -> #7E99C7 -> #6682B4) — strictly preserving screen-space sunlit-top polarity!
-            c_cream_hi = np.array([0.960, 0.946, 0.892], dtype=np.float32)  # #FDF7E6 sunlit warm cream-ivory crest
+            # (#9EB4D8 -> #7E99C7 -> #6682B4) — strictly preserving screen-space sunlit-top polarity!
+            c_cream_hi = np.array([0.960, 0.949, 0.898], dtype=np.float32)  # #FDF8E8 sunlit warm-cream crown
             c_cream_lo = np.array([0.952, 0.922, 0.802], dtype=np.float32)  # #F7ECCD warm sunlit ivory body
             c_bridge   = np.array([0.798, 0.832, 0.876], dtype=np.float32)  # #CBD4E0 softly feathered mid-tone bridge
-            c_peri_hi  = np.array([0.635, 0.725, 0.867], dtype=np.float32)  # #A2B9DD soft periwinkle-cerulean halftone
-            c_peri_lo  = np.array([0.494, 0.600, 0.780], dtype=np.float32)  # #7E99C7 cool periwinkle-slate underside
+            c_peri_hi  = np.array([0.620, 0.706, 0.847], dtype=np.float32)  # #9EB4D8 layered cool periwinkle-slate halftone
+            c_peri_lo  = np.array([0.494, 0.600, 0.780], dtype=np.float32)  # #7E99C7 layered cool periwinkle-slate underside
             c_peri_dp  = np.array([0.400, 0.510, 0.706], dtype=np.float32)  # #6682B4 deeper sculpted underside layer
             # Positive anti_sun_proj = lower screen-space underside of the cloud!
             anti_sun_proj = -sun_dot_px
-            shelf_t = np.clip((anti_sun_proj - 0.02 + 0.10 * wob_c + 0.14 * crevice_weight) / 0.80, 0.0, 1.0)
-            shelf_step = np.clip((shelf_t - 0.34) / 0.38, 0.0, 1.0)
+            shelf_t = np.clip((anti_sun_proj + 0.02 + 0.10 * wob_c + 0.15 * crevice_weight) / 0.78, 0.0, 1.0)
+            shelf_step = np.clip((shelf_t - 0.30) / 0.38, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
             bridge_w = (4.0 * shelf_step * (1.0 - shelf_step) * 0.58)[..., None]
 
@@ -524,23 +525,25 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         th_c_fg = th_c + 0.072 * roll_rad
         r_mid_fg = r_mid * 1.036
 
-        # Round 28 + 42: Richer 15-lobe sculptural multi-tiered gouache cumulus configuration in polar-local (lu, lv)
+        # Round 28 + 42 + 56: Richer 17-lobe sculptural multi-tiered gouache cumulus configuration in polar-local (lu, lv)
         puffs_main = [
-            (p1u * 0.55,   -0.54 + j1, 0.30, 0.48, True),   # Stepped sunlit pinnacle turret
-            (p2u * 0.72,   -0.44 + j2, 0.28, 0.44, True),   # Companion upper-right crown dome
-            (p1u,          -0.28 + j1, 0.38, 0.54, True),   # Main hero cumulus dome
-            (p2u,          -0.20 + j2, 0.36, 0.50, True),   # Secondary towering dome
-            (p3u * 0.88,   -0.12,      0.32, 0.44, True),   # Third asymmetric dome
-            (-0.34 + j1,   -0.30,      0.26, 0.38, True),   # Sculpted upper-left shoulder turret
-            (+0.36 + j2,   -0.26,      0.26, 0.36, True),   # Sculpted upper-right shoulder turret
-            (0.0,          -0.06,      0.48, 0.46, True),   # Central billowing bridge mass
-            (-0.48 + j1,   -0.06,      0.32, 0.40, True),   # Upper-left sculptural side lobe
-            (+0.50 + j2,   -0.04,      0.32, 0.40, True),   # Upper-right sculptural side lobe
-            (-0.66 + j1,    0.08,      0.30, 0.34, False),  # Left chunky shoulder puff
-            (+0.68 + j2,    0.06,      0.30, 0.34, False),  # Right chunky shoulder puff
-            (-0.34,         0.24,      0.38, 0.32, False),  # Lower-left scalloped underside lobe
-            ( 0.02,         0.26,      0.40, 0.32, False),  # Lower-center scalloped underside lobe
-            (+0.36,         0.22,      0.38, 0.32, False),  # Lower-right scalloped underside lobe
+            (p1u * 0.55,   -0.56 + j1, 0.32, 0.50, True),   # Stepped sunlit pinnacle turret
+            (p2u * 0.72,   -0.46 + j2, 0.30, 0.46, True),   # Companion upper-right crown dome
+            (p1u,          -0.28 + j1, 0.40, 0.56, True),   # Main hero cumulus dome
+            (p2u,          -0.20 + j2, 0.38, 0.52, True),   # Secondary towering dome
+            (p3u * 0.88,   -0.12,      0.34, 0.46, True),   # Third asymmetric dome
+            (-0.36 + j1,   -0.32,      0.28, 0.40, True),   # Sculpted upper-left shoulder turret
+            (+0.38 + j2,   -0.28,      0.28, 0.38, True),   # Sculpted upper-right shoulder turret
+            (-0.46 + j1,   -0.26,      0.26, 0.36, True),   # Sweeping outer-left diagonal upper tier
+            (+0.48 + j2,   -0.22,      0.26, 0.36, True),   # Sweeping outer-right diagonal upper tier
+            (0.0,          -0.06,      0.50, 0.48, True),   # Central billowing bridge mass
+            (-0.48 + j1,   -0.06,      0.34, 0.42, True),   # Upper-left sculptural side lobe
+            (+0.50 + j2,   -0.04,      0.34, 0.42, True),   # Upper-right sculptural side lobe
+            (-0.68 + j1,    0.08,      0.32, 0.36, False),  # Left chunky shoulder puff
+            (+0.70 + j2,    0.06,      0.32, 0.36, False),  # Right chunky shoulder puff
+            (-0.36,         0.25,      0.40, 0.34, False),  # Lower-left scalloped underside lobe
+            ( 0.02,         0.28,      0.42, 0.34, False),  # Lower-center scalloped underside lobe
+            (+0.38,         0.24,      0.40, 0.34, False),  # Lower-right scalloped underside lobe
         ]
         puffs_under = [
             (p1u,          -0.12 + j1, 0.40, 0.50, False),
@@ -610,17 +613,17 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             hw_d = max(9.0 * s, rv_c * thick_px * 0.34)
             dx_d, dy_d = 0.5 * span_d * math.cos(t_ang), 0.5 * span_d * math.sin(t_ang)
             bi_d = (cseed + pi_d) % len(cloud_b_br)
-            if is_hero and sun_p_d > -0.15:
+            if is_hero and sun_p_d > 0.08:
                 # Overlapping feathered warm-cream/ivory dry-brush gouache puff softening outer cumulus crest!
                 _draw_arc_3pt(
                     canvas,
                     (px_d - dx_d, py_d - dy_d),
                     (px_d + rim_dx_unit * 6.0 * s, py_d + rim_dy_unit * 6.0 * s),
                     (px_d + dx_d, py_d + dy_d),
-                    hw_d, cloud_b_br[bi_d], c_puff_cream, c_puff_ivory, 0.34,
+                    hw_d, cloud_b_br[bi_d], c_puff_cream, c_puff_ivory, 0.24,
                     draw_curved_stroke_fn,
                     v_tex=(cloud_v_br[bi_d] if cloud_v_br is not None else None),
-                    v_str=0.042, capillary_rim=0.0,
+                    v_str=0.025, capillary_rim=0.0,
                 )
             elif sun_p_d < -0.18:
                 # Multi-tiered periwinkle-slate inner cloud shadow dry-brush stroke
@@ -635,39 +638,64 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
                     v_str=0.048, capillary_rim=0.0,
                 )
 
-    # Round 36: 3 smaller organic companion cumulus wisps trailing along the -188 deg rolling sky arc
-    # around the central cumulus puff (using screen-space sunlit-top / cool periwinkle-underside polarity!)
+    # Round 36 + Round 56: 3 fuller sculptural secondary cumulus banks bridging the rolling sky arc
+    # between the 3 primary towers (preserving screen-space sunlit-top #FDF8E8 / layered #7E99C7-#9EB4D8 polarity!)
     # Spec: (r_frac_H, th0_deg, arc_deg, thick_H, seed_w)
     companion_wisps = [
-        (0.355, +248.0, 28.0, 0.112, 304),  # Trailing companion puff above-left of central cumulus
-        (0.455,  +42.0, 22.0, 0.094, 305),  # Companion puff trailing between central & outer-right cumulus
-        (0.430, +296.0, 26.0, 0.102, 306),  # Upper-right trailing cumulus wisp along rolling arc
+        (0.350, +248.0, 38.0, 0.148, 304),  # Secondary diagonal cumulus bank above-left of central hero
+        (0.420,  +44.0, 36.0, 0.142, 305),  # Secondary cumulus bank bridging central & outer-right towers
+        (0.400, +298.0, 40.0, 0.150, 306),  # Upper-right sweeping cumulus bank along the rolling arc
     ]
+    cloud_b_w = brushes.get("cloud", brushes["flat"])
+    cloud_v_w = brushes.get("cloud_val", brushes.get("flat_val"))
+    c_w_cream = np.array([0.960, 0.949, 0.898], dtype=np.float32)  # #FDF8E8
+    c_w_ivory = np.array([0.952, 0.922, 0.806], dtype=np.float32)
+    c_w_peri1 = np.array([0.620, 0.706, 0.847], dtype=np.float32)  # #9EB4D8
+    c_w_peri2 = np.array([0.494, 0.600, 0.780], dtype=np.float32)  # #7E99C7
     for (r_wf, th_w0, arc_wd, th_wf, wseed) in companion_wisps:
         r_mid_w = r_wf * H * fov_scale
         th_cw = math.radians(th_w0) + roll_rad * 0.98
         half_arc_w = math.radians(0.5 * arc_wd) * (0.94 + 0.08 * min(omega_rel, 2.0))
         thick_w = th_wf * H * (0.90 + 0.12 * fov_scale)
         puffs_wisp = [
-            (-0.22, -0.22, 0.42, 0.48, True),   # Sunlit warm-cream crown lobe
-            (+0.20, -0.14, 0.40, 0.44, True),   # Secondary upper cream puff
-            (0.00,  +0.08, 0.56, 0.40, False),  # Cohesive bridge mass
-            (-0.48, +0.06, 0.34, 0.34, False),  # Leading soft wisp tail
-            (+0.50, +0.10, 0.34, 0.34, False),  # Trailing soft wisp tail
+            (-0.24, -0.30, 0.44, 0.50, True),   # Sunlit warm-cream upper crown lobe
+            (+0.22, -0.22, 0.42, 0.46, True),   # Secondary upper cream puff
+            (-0.02, -0.14, 0.48, 0.46, True),   # Central sunlit crest lobe
+            (0.00,  +0.10, 0.58, 0.42, False),  # Cohesive periwinkle underside bridge mass
+            (-0.52, +0.06, 0.36, 0.36, False),  # Leading sweeping flank puff
+            (+0.54, +0.10, 0.36, 0.36, False),  # Trailing sweeping flank puff
         ]
         # Subtle periwinkle underbelly offset downward-right in screen space
         _eval_polar_cloud_sdf(
-            cx + shd_dx_unit * thick_w * 0.11,
-            cy + shd_dy_unit * thick_w * 0.11,
-            r_mid_w * 0.985, th_cw - 0.03 * roll_rad, half_arc_w * 0.94, thick_w * 0.92,
-            puffs_wisp[:3], wseed + 11, is_underbelly=True,
+            cx + shd_dx_unit * thick_w * 0.12,
+            cy + shd_dy_unit * thick_w * 0.12,
+            r_mid_w * 0.982, th_cw - 0.03 * roll_rad, half_arc_w * 0.95, thick_w * 0.94,
+            puffs_wisp[:4], wseed + 11, is_underbelly=True,
         )
-        # Main companion wisp with screen-space sunlit-top warm cream / cool periwinkle underside
+        # Main secondary cumulus bank with screen-space sunlit-top warm cream / cool periwinkle underside
         _eval_polar_cloud_sdf(
             cx + rim_dx_unit * thick_w * 0.04,
             cy + rim_dy_unit * thick_w * 0.04,
             r_mid_w, th_cw, half_arc_w, thick_w,
             puffs_wisp, wseed, is_underbelly=False,
+        )
+        # Dry-brush tooth-feathered periwinkle underside stroke on secondary banks (keeps sunlit crown
+        # contour silky-smooth with zero comb-tooth threshold chatter while enriching layered undersides!)
+        c_wx = cx + rim_dx_unit * thick_w * 0.04 + r_mid_w * math.cos(th_cw)
+        c_wy = cy + rim_dy_unit * thick_w * 0.04 + r_mid_w * math.sin(th_cw)
+        t_ang_w = th_cw + 0.5 * math.pi
+        span_w = thick_w * 0.56
+        dx_w, dy_w = 0.5 * span_w * math.cos(t_ang_w), 0.5 * span_w * math.sin(t_ang_w)
+        bi_w = wseed % len(cloud_b_w)
+        _draw_arc_3pt(
+            canvas,
+            (c_wx - dx_w + shd_dx_unit * thick_w * 0.16, c_wy - dy_w + shd_dy_unit * thick_w * 0.16),
+            (c_wx + shd_dx_unit * thick_w * 0.24, c_wy + shd_dy_unit * thick_w * 0.24),
+            (c_wx + dx_w + shd_dx_unit * thick_w * 0.16, c_wy + dy_w + shd_dy_unit * thick_w * 0.16),
+            max(8.0 * s, thick_w * 0.22), cloud_b_w[(bi_w + 1) % len(cloud_b_w)], c_w_peri1, c_w_peri2, 0.26,
+            draw_curved_stroke_fn,
+            v_tex=(cloud_v_w[(bi_w + 1) % len(cloud_b_w)] if cloud_v_w is not None else None),
+            v_str=0.048, capillary_rim=0.0,
         )
 
 
