@@ -2883,10 +2883,10 @@ def _paint_backlit_cloud_plume_procedural(
     c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
     c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
-    # Natural diagonal-vertical ascending plume spine terminating cleanly near thumb edge (0.46*W, 0.62*H)
-    # and tapering gracefully toward the upper-left corner (0.24*W, 0.04*H)
-    x_bot, y_bot = 0.46 * float(W), 0.62 * float(H)
-    x_top, y_top = 0.24 * float(W), 0.04 * float(H)
+    # Round 48: Organic billowing diagonal upper-left cumulus bank descending from upper-left (0.14*W, 0.06*H)
+    # toward the reaching fingertips (0.46*W, 0.58*H), harmonizing with Round 47's organic upper-right cumulus!
+    x_bot, y_bot = 0.46 * float(W), 0.58 * float(H)
+    x_top, y_top = 0.14 * float(W), 0.06 * float(H)
     dx_sp, dy_sp = x_top - x_bot, y_top - y_bot
     L_sp = max(math.hypot(dx_sp, dy_sp), 1.0)
     ux_sp, uy_sp = dx_sp / L_sp, dy_sp / L_sp
@@ -2895,14 +2895,13 @@ def _paint_backlit_cloud_plume_procedural(
     if nx_sp < 0.0:
         nx_sp, ny_sp = -nx_sp, -ny_sp
 
-    n_lobes = 12
+    n_lobes = 14
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Round 42 + 43: Windswept, airy multi-puff diagonal cloud stream — receding lower atmospheric wisp
-        # above thumb/wrist gap, fuller mid-body (u~0.35..0.65), and graceful wispy taper into upper-left corner!
-        tail_taper = float(np.clip(u / 0.28, 0.24, 1.0))
-        ul_taper = float(np.clip((1.10 - u) / 0.42, 0.30, 1.0)) if u > 0.68 else 1.0
-        env_w = (0.68 + 0.48 * math.sin(math.pi * (0.12 + 0.80 * u))) * (0.052 * float(W)) * tail_taper * ul_taper
+        # Round 48: Broad billowing diagonal cumulus sweep from upper-left toward fingertips
+        tail_taper = float(np.clip(u / 0.24, 0.28, 1.0))
+        ul_taper = float(np.clip((1.16 - u) / 0.46, 0.42, 1.0)) if u > 0.72 else 1.0
+        env_w = (0.86 + 0.52 * math.sin(math.pi * (0.12 + 0.80 * u))) * (0.068 * float(W)) * tail_taper * ul_taper
         wob = float(rng.uniform(-0.14, 0.14)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
@@ -3037,12 +3036,12 @@ def _paint_macro_white_petal_procedural(
     a_p = np.where(in_p, np.clip((1.15 * s - sdf_p) / (2.85 * s), 0.0, 1.0), 0.0).astype(np.float32)
     a_p *= np.clip(u01 / 0.032, 0.0, 1.0) * np.clip((1.0 - u01) / 0.036, 0.0, 1.0)
 
-    # Round 21: Palette-safe cupped teardrop botanical gouache pigments (#FAF5E8 crown, #8F9EC4-#6C7CA8 underside!)
-    p_lit   = np.array([0.958, 0.944, 0.892], dtype=np.float32)  # #FAF5E8 warm luminous cream-ivory sunlit crown
-    p_ochre = np.array([0.876, 0.812, 0.652], dtype=np.float32)  # warm pale-ochre botanical base & primary rib
-    p_mid   = np.array([0.848, 0.862, 0.906], dtype=np.float32)  # cool pearlescent ivory halftone
-    p_cup   = np.array([0.561, 0.620, 0.769], dtype=np.float32)  # #8F9EC4 cool periwinkle-lavender secondary rib & cup
-    p_under = np.array([0.424, 0.486, 0.659], dtype=np.float32)  # #6C7CA8 deep cupped periwinkle-lavender underside shadow
+    # Round 48: Luminous warm-ivory curled upper crest (#FAF1DB) vs. cool pearl-blue cupped underside (#8297C4 / #697EAD)
+    p_lit   = np.array([0.960, 0.944, 0.858], dtype=np.float32)  # #FAF1DB warm-ivory curled upper crest
+    p_ochre = np.array([0.892, 0.830, 0.672], dtype=np.float32)  # warm pale-ochre botanical base & primary rib
+    p_mid   = np.array([0.856, 0.874, 0.916], dtype=np.float32)  # cool pearlescent ivory halftone
+    p_cup   = np.array([0.508, 0.592, 0.768], dtype=np.float32)  # #8297C4 cool pearl-blue secondary rib & cup
+    p_under = np.array([0.412, 0.494, 0.676], dtype=np.float32)  # #697EAD deep cupped pearl-blue underside shadow
 
     # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper rim, +1 = lower curved underside)
     v_n = np.clip(v_c / np.maximum(hw_p, 0.12), -1.2, 1.2)

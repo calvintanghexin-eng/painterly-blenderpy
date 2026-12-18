@@ -988,11 +988,15 @@ def sculpted_straw_hat_geometry(
         "seamless_olive_ochre_meadow_continuity": True,
         "zero_brim_grass_bleed": True,
         "filled_hat_brim_mask": True,
+        "subpixel_aa_ribbon_band": True,
+        "ribbon_gouache_bristle_texture": True,
+        "ribbon_brim_contact_shadow": True,
         "hatband_pigments": {
-            "sunlit_cream": np.array([0.958, 0.948, 0.902], dtype=np.float32),      # #FAF6EA sunlit cream hatband & bow knot
-            "cool_periwinkle": np.array([0.714, 0.769, 0.863], dtype=np.float32),   # #B6C4DC cool periwinkle shadow
+            "sunlit_cream": np.array([0.960, 0.946, 0.884], dtype=np.float32),      # #FAF1E1 warm-cream sunlit upper-left ribbon
+            "cool_periwinkle": np.array([0.728, 0.752, 0.856], dtype=np.float32),   # #B9C0DA soft cool-lavender lower-right shade
             "crown_ul_bevel": np.array([0.958, 0.918, 0.672], dtype=np.float32),    # sunlit warm-cream upper-left crown rim
             "crown_ring_sienna": np.array([0.548, 0.318, 0.126], dtype=np.float32), # rich warm burnt-sienna crown & brim-base shadow
+            "ribbon_contact_shadow": np.array([0.456, 0.254, 0.104], dtype=np.float32), # delicate soft contact-shadow crease on straw brim
         },
         "pigments_rgba": {
             "straw_cream": (0.958, 0.904, 0.618, 1.0),
@@ -1000,6 +1004,9 @@ def sculpted_straw_hat_geometry(
             "straw_honey_ochre": (0.838, 0.616, 0.246, 1.0),
             "straw_burnt_sienna": (0.652, 0.404, 0.158, 1.0),
             "straw_weave_umber": (0.506, 0.288, 0.114, 1.0),
+            "ribbon_sunlit_cream": (0.960, 0.946, 0.884, 1.0),
+            "ribbon_cool_lavender": (0.728, 0.752, 0.856, 1.0),
+            "ribbon_brim_contact": (0.456, 0.254, 0.104, 1.0),
             "meadow_golden_olive_hi": (0.782, 0.748, 0.298, 1.0),
             "meadow_olive_ochre": (0.650, 0.648, 0.260, 1.0),
             "meadow_earthy_sage": (0.520, 0.558, 0.228, 1.0),
@@ -1530,6 +1537,10 @@ def sculpted_macro_petal_geometry(
         "deepened_prussian_navy_vortex_corners": True,
         "sculpted_gouache_petal_ridges": True,
         "num_longitudinal_ridges": 5,
+        "delicate_curved_petal_impasto_veins": True,
+        "num_fine_translucent_veins": 4,
+        "warm_ivory_crest_cool_pearl_underside": True,
+        "visible_concentric_gouache_indigo_arcs": True,
         "ruffled_sunlit_upper_right_lip": True,
         "expressive_swirl_drybrush_vortex": True,
         "zero_dark_petal_outlines": True,
@@ -1813,6 +1824,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "lower_tail_sliver_dissolved": True,
         "tail_terminates_above_thumb_gap": True,
         "windswept_tapered_multi_puff_stream": True,
+        "broad_diagonal_ul_cumulus_sweep": True,
         "broad_diagonal_ur_cumulus": True,
         "broken_wispy_ur_cumulus_streaks": True,
         "organic_asymmetric_ur_cumulus_cluster": True,
@@ -3190,27 +3202,30 @@ def compute_05_05b_circular_sky_and_petal_params(
         "tactile_hog_bristle_vortex": True,
         "silky_petal_interior": True,
         "sculpted_gouache_petal_ridges": True,
+        "delicate_curved_petal_impasto_veins": True,
+        "warm_ivory_crest_cool_pearl_underside": True,
+        "visible_concentric_gouache_indigo_arcs": True,
         "expressive_swirl_drybrush_vortex": True,
         "floating_boat_petal_orientation": True,
         "horizontal_span_scale": 1.28,
         "petal_tilt_deg": 21.5,
         "pigments": {
-            "prussian_deep": np.array([0.042, 0.095, 0.210], dtype=np.float32),           # #0B1836 deep Prussian-navy
-            "prussian_mid": np.array([0.084, 0.184, 0.344], dtype=np.float32),            # #152F58 Prussian-navy mid
-            "slate_indigo_swirl": np.array([0.142, 0.276, 0.464], dtype=np.float32),      # #244676 muted slate-indigo
-            "slate_indigo_bristle": np.array([0.226, 0.382, 0.600], dtype=np.float32),    # #3A6199 hog-bristle swirl
+            "prussian_deep": np.array([0.044, 0.102, 0.204], dtype=np.float32),           # #0B1A34 deep midnight-teal-navy outer edge
+            "prussian_mid": np.array([0.098, 0.212, 0.378], dtype=np.float32),            # #193660 rich indigo-slate mid sweep
+            "slate_indigo_swirl": np.array([0.158, 0.294, 0.478], dtype=np.float32),      # #284B7A steel-cerulean inner glow sweep
+            "slate_indigo_bristle": np.array([0.220, 0.384, 0.588], dtype=np.float32),    # #386296 luminous steel-cerulean brush highlight
             "slate_indigo_halo": np.array([0.248, 0.408, 0.624], dtype=np.float32),       # soft radial glow behind petal
-            "petal_cream_crown": np.array([0.960, 0.950, 0.902], dtype=np.float32),       # #FFF2E6 sunlit inner lip
-            "petal_periwinkle_underside": np.array([0.568, 0.632, 0.782], dtype=np.float32), # #91A1C7 silver-periwinkle fold
+            "petal_cream_crown": np.array([0.960, 0.944, 0.858], dtype=np.float32),       # #FAF1DB warm-ivory curled upper crest
+            "petal_periwinkle_underside": np.array([0.508, 0.592, 0.768], dtype=np.float32), # #8297C4 cool pearl-blue cupped underside
         },
         "pigments_rgba": {
-            "prussian_deep": (0.042, 0.095, 0.210, 1.0),
-            "prussian_mid": (0.084, 0.184, 0.344, 1.0),
-            "slate_indigo_swirl": (0.142, 0.276, 0.464, 1.0),
-            "slate_indigo_bristle": (0.226, 0.382, 0.600, 1.0),
-            "petal_cream_ridge": (0.960, 0.942, 0.864, 1.0),
-            "petal_silver_fold": (0.568, 0.632, 0.782, 1.0),
-            "petal_deep_fold": (0.486, 0.556, 0.720, 1.0),
+            "prussian_deep": (0.044, 0.102, 0.204, 1.0),
+            "prussian_mid": (0.098, 0.212, 0.378, 1.0),
+            "slate_indigo_swirl": (0.158, 0.294, 0.478, 1.0),
+            "slate_indigo_bristle": (0.220, 0.384, 0.588, 1.0),
+            "petal_cream_ridge": (0.960, 0.944, 0.858, 1.0),
+            "petal_silver_fold": (0.508, 0.592, 0.768, 1.0),
+            "petal_deep_fold": (0.412, 0.494, 0.676, 1.0),
         },
     }
 

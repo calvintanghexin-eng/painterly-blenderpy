@@ -8498,6 +8498,223 @@ def test_round47_05_04a_pullback_trough_softening_and_05_03b_muted_lavender_skir
             assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round48_05_04b_backlit_hand_rim_aa_and_diagonal_ul_cumulus_sweep():
+    """Verify Round 48 `05-04b` backlit hand rim smoothness / anti-aliasing with directional sun-side boost
+    and broadened diagonal upper-left cumulus sweep, preserving `is_cuff_zone`, clean `hand_mask`,
+    zero forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.58, 0.86
+
+    # Diagonal cloud plume behind reaching hand
+    plume = (np.abs((xx - 0.36 * W) + 0.45 * (yy - 0.36 * H)) < 0.055 * W) & (yy < 0.62 * H) & (yy > 0.05 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    # Upper-right cumulus
+    ur = ((xx - 0.86 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.16 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[ur] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    # Backlit peach hand silhouette (palm + thumb + index)
+    palm = ((xx - 0.56 * W) ** 2 / (0.085 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    thumb = ((xx - 0.45 * W) ** 2 / (0.055 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.032 * H) ** 2) <= 1.0
+    idx_f = (xx >= 0.49 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.56 * H)
+    hand = palm | thumb | idx_f
+    ref[hand] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    # Clean white wrist cuff below hand
+    cuff = (xx >= 0.52 * W) & (xx <= 0.62 * W) & (yy >= 0.75 * H)
+    ref[cuff & (~hand)] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(48048)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=48048, frame_idx=192,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Optical feathered backlit rim around hand boundary (intermediate warm rim transition pixels exist
+    #    immediately outside the binary hand mask -> zero hard 1px staircased binary cliff!)
+    hm_dil = imp._gauss_f32(hand.astype(np.float32), sigma=2.0)
+    outer_rim_band = (~hand) & (hm_dil > 0.14) & (hm_dil < 0.48) & (yy < 0.72 * H)
+    warm_feather = outer_rim_band & (out[..., 0] > ref[..., 0] + 0.08)
+    assert int(warm_feather.sum()) >= 40, f"Expected soft optical feathered backlit rim pixels (>=40), got {int(warm_feather.sum())}"
+
+    # 2) Broadened diagonal upper-left cumulus sweep descending from upper-left toward fingertips
+    ul_bank = (xx >= 0.10 * W) & (xx <= 0.34 * W) & (yy >= 0.06 * H) & (yy <= 0.36 * H) & (~hand)
+    luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    ul_cloud_frac = float((luma_out[ul_bank] > 0.74).mean())
+    assert ul_cloud_frac >= 0.18, f"Expected broadened diagonal UL cumulus sweep (>=0.18), got {ul_cloud_frac:.3f}"
+
+    # 3) Clean white wrist cuff preserved (cool/neutral white, zero yellow-orange skin/rim bleed)
+    cuff_core = (xx >= 0.54 * W) & (xx <= 0.60 * W) & (yy >= 0.80 * H) & (yy <= 0.94 * H)
+    assert float((out[cuff_core, 0] - out[cuff_core, 2]).mean()) <= 0.06
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["broad_diagonal_ul_cumulus_sweep"] is True
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        h_spec = bc.compute_05_04b_backlit_hand_spec()
+        assert h_spec["smooth_aa_backlit_hand_rim"] is True
+        assert h_spec["directional_sun_side_rim_boost"] is True
+        for k_rgba, rgba in h_spec["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round48_05_03b_hat_ribbon_aa_bristle_and_brim_contact_shadow():
+    """Verify Round 48 `05-03b` straw hat ribbon band subpixel anti-aliasing, subtle curved tonal/bristle
+    modulation (warm-cream upper-left vs. cool-lavender lower-right), and soft straw-brim contact shadow,
+    preserving zero green brim slash, muted lavender skirt pleats, and 3D mirror parity.
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_3b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_3b[..., 0], ref_3b[..., 1], ref_3b[..., 2] = 0.50, 0.58, 0.22
+    hat_m = (((xx - 0.54 * W) / (0.18 * W)) ** 2 + ((yy - 0.38 * H) / (0.15 * H)) ** 2) <= 1.0
+    ref_3b[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = (yy >= 0.36 * H) & (yy <= 0.42 * H) & (xx >= 0.44 * W) & (xx <= 0.78 * W)
+    ref_3b[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    sk_m = (xx < 0.30 * W) & (yy > 0.58 * H)
+    ref_3b[sk_m] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(48038)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out_3b, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=48038, frame_idx=156,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_3b))["ok"]
+
+    # 1) Ribbon tonal modulation: left sunlit side warmer & brighter than right shaded cool-lavender side
+    rib_left = (yy >= 0.37 * H) & (yy <= 0.41 * H) & (xx >= 0.46 * W) & (xx <= 0.52 * W)
+    rib_right = (yy >= 0.37 * H) & (yy <= 0.41 * H) & (xx >= 0.58 * W) & (xx <= 0.63 * W)
+    warm_left = float((out_3b[rib_left, 0] - out_3b[rib_left, 2]).mean())
+    warm_right = float((out_3b[rib_right, 0] - out_3b[rib_right, 2]).mean())
+    assert warm_left > warm_right + 0.04, (
+        f"Expected warm-cream left ribbon vs cool-lavender right ribbon, got left R-B={warm_left:.3f}, right R-B={warm_right:.3f}"
+    )
+
+    # 2) Subtle curved bristle/tonal variation inside ribbon band (not flat uniform fill)
+    luma_3b = (0.2126 * out_3b[..., 0] + 0.7152 * out_3b[..., 1] + 0.0722 * out_3b[..., 2]).astype(np.float32)
+    assert float(luma_3b[rib_left].std()) >= 0.008, "Expected subtle gouache bristle variation inside ribbon band"
+
+    # 3) Soft contact-shadow crease immediately beneath ribbon band onto straw brim
+    below_rib = (yy >= int(0.42 * H) + 2) & (yy <= int(0.42 * H) + 5) & (xx >= 0.46 * W) & (xx <= 0.62 * W) & hat_m
+    lower_brim = (yy >= int(0.42 * H) + 10) & (yy <= int(0.42 * H) + 18) & (xx >= 0.46 * W) & (xx <= 0.62 * W) & hat_m
+    assert float(luma_3b[below_rib].mean()) < float(luma_3b[lower_brim].mean()) - 0.02, (
+        "Expected delicate soft contact shadow crease immediately beneath ribbon band onto straw brim"
+    )
+
+    # 4) Zero green brim slash & muted lavender linen skirt pleats preserved
+    ur_brim = hat_m & (xx >= 0.64 * W) & (xx <= 0.71 * W) & (yy >= 0.35 * H) & (yy <= 0.43 * H)
+    assert float((out_3b[ur_brim, 1] > out_3b[ur_brim, 0] + 0.03).mean()) <= 0.01
+    sk_in = (xx < 0.24 * W) & (yy > 0.66 * H)
+    p95_bmr = float(np.percentile(out_3b[sk_in, 2] - out_3b[sk_in, 0], 95))
+    assert 0.06 <= p95_bmr <= 0.145
+
+    # 5) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["subpixel_aa_ribbon_band"] is True
+    assert hat_3d["ribbon_gouache_bristle_texture"] is True
+    assert hat_3d["ribbon_brim_contact_shadow"] is True
+    for k_rgba, rgba in hat_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round48_05_05b_macro_petal_impasto_veins_and_concentric_indigo_swirl():
+    """Verify Round 48 `05-05b` macro white petal internal curved rib/vein impasto sculpting (warm-ivory
+    curled upper crest vs. cool pearl-blue cupped underside) and visible concentric broad-brush gouache
+    variance in the deep midnight-indigo halo, preserving horizontal-boat posture, zero forbidden colors,
+    and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_5b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_5b[..., 0], ref_5b[..., 1], ref_5b[..., 2] = 0.08, 0.17, 0.36
+    pet_seed = (((xx - 0.50 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.065 * H)) ** 2) <= 1.0
+    ref_5b[pet_seed] = np.array([0.90, 0.90, 0.89], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(48055)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out_5b, h_5b = imp.sculpt_macro_white_petal(
+        ref_5b.copy(), np.zeros((H, W), dtype=np.float32), ref_5b, tooth, brushes,
+        strength=0.98, seed=48055, frame_idx=244, lead_swirl=0.0,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_5b))["ok"]
+
+    luma_5b = (0.2126 * out_5b[..., 0] + 0.7152 * out_5b[..., 1] + 0.0722 * out_5b[..., 2]).astype(np.float32)
+    pet_out = luma_5b > 0.58
+    assert int(pet_out.sum()) >= 800
+
+    # 1) Internal curved rib/vein tonal sculpting & warm-ivory upper crest vs cool pearl-blue cupped underside
+    py_o, px_o = np.where(pet_out)
+    ymid = float(np.median(py_o))
+    pet_upper = pet_out & (yy < ymid - 2.0)
+    pet_lower = pet_out & (yy > ymid + 2.0)
+    warm_up = float((out_5b[pet_upper, 0] - out_5b[pet_upper, 2]).mean())
+    warm_lo = float((out_5b[pet_lower, 0] - out_5b[pet_lower, 2]).mean())
+    assert warm_up > warm_lo + 0.05, (
+        f"Expected warm-ivory upper crest vs cool pearl-blue cupped underside, got upper R-B={warm_up:.3f}, lower R-B={warm_lo:.3f}"
+    )
+    assert float(luma_5b[pet_out].std()) >= 0.075, f"Expected tactile petal rib/vein luma sculpting (std >= 0.075), got {float(luma_5b[pet_out].std()):.3f}"
+
+    # 2) Visible concentric broad-brush gouache variance in the deep midnight-indigo halo
+    dist_c = np.sqrt(((xx - 0.50 * W) / (0.42 * W)) ** 2 + ((yy - 0.50 * H) / (0.48 * H)) ** 2)
+    halo_ring = (~pet_out) & (dist_c >= 0.38) & (dist_c <= 0.88)
+    assert float(luma_5b[halo_ring].std()) >= 0.038, (
+        f"Expected visible concentric indigo gouache brushwork variance (std >= 0.038), got {float(luma_5b[halo_ring].std()):.3f}"
+    )
+    # Deep midnight-navy outer corners remain darker than steel-cerulean inner halo
+    outer_ring = (~pet_out) & (dist_c >= 0.92)
+    assert float(luma_5b[outer_ring].mean()) < float(luma_5b[halo_ring].mean()) - 0.04
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["delicate_curved_petal_impasto_veins"] is True
+    assert pet_3d["warm_ivory_crest_cool_pearl_underside"] is True
+    assert pet_3d["visible_concentric_gouache_indigo_arcs"] is True
+    assert sky_3d["visible_concentric_gouache_indigo_arcs"] is True
+    for k_rgba, rgba in sky_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+
 
 
 
