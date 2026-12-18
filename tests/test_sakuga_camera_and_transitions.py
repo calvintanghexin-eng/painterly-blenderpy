@@ -10543,6 +10543,244 @@ def test_round56_05_02_fuller_multi_tiered_cumulus_banks_and_polarity():
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round57_05_05b_sculpted_silk_petal_folds_and_subtler_prussian_slate_backdrop():
+    """Verify Round 57 `05-05b`:
+      1) Delicate longitudinal silk-like petal crease folds & subtle veining sweeping organically across
+         the cupped floating-boat petal (warm luminous ivory ridges alternating with soft dove-periwinkle
+         shadow valleys, zero hard outlines, bit-exact on-2s lock, zero forbidden colors).
+      2) Subtler, moodier swirled deep Prussian-slate/teal-indigo gouache backdrop (restrained elliptical
+         halo brightness without a bright spotlight disk, zero concentric bullseye rings).
+      3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-26.0)
+    ca0, sa0 = math.cos(ang0), math.sin(ang0)
+    dx = xx - 0.50 * W
+    dy = yy - 0.50 * H
+    u0 = (dx * ca0 + dy * sa0) / (0.145 * W)
+    v0 = (-dx * sa0 + dy * ca0) / (0.068 * W)
+    in_base = (u0 * u0 + v0 * v0) <= 1.0
+    ref[in_base] = np.array([0.86, 0.87, 0.88], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(57055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=57055, frame_idx=244, lead_swirl=0.2,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=57055, frame_idx=245, lead_swirl=0.2,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.52
+    assert int(pet_m.sum()) >= 1200
+
+    # 1) Sculpted longitudinal silk-like petal crease fold shading (warm ivory ridges vs soft dove-periwinkle valleys)
+    pet_er = imp._gauss_f32(pet_m.astype(np.float32), sigma=2.5) > 0.85
+    assert int(pet_er.sum()) >= 600
+    pet_int_luma = luma[pet_er]
+    pet_fold_range = float(np.percentile(pet_int_luma, 95) - np.percentile(pet_int_luma, 10))
+    assert pet_fold_range >= 0.14, f"Expected sculpted silk fold tonal modulation (>=0.14), got {pet_fold_range:.3f}"
+    # Warm ivory crests (R > B) coexisting with dove-periwinkle valleys (B > R) inside the cupped petal
+    rb_pet = (out0[pet_er, 0] - out0[pet_er, 2]).astype(np.float32)
+    assert float((rb_pet > 0.025).mean()) >= 0.18, "Expected warm luminous ivory ridge crests inside petal"
+    assert float((rb_pet < -0.025).mean()) >= 0.14, "Expected soft dove-periwinkle fold valleys inside petal"
+
+    # 2) Restrained moodier Prussian-slate cradling backdrop (no bright spotlight disk, zero bullseye rings)
+    ys_p, xs_p = np.where(pet_m)
+    cx_p, cy_p = float(xs_p.mean()), float(ys_p.mean())
+    pet_dil = imp._gauss_f32(pet_m.astype(np.float32), sigma=5.0) > 0.05
+    r_px = np.sqrt((xx - cx_p) ** 2 + (yy - cy_p) ** 2)
+    inner_halo = (~pet_dil) & (r_px >= 0.14 * H) & (r_px <= 0.34 * H)
+    outer_corner = (~pet_dil) & (r_px >= 0.62 * H)
+    assert int(inner_halo.sum()) >= 400 and int(outer_corner.sum()) >= 400
+    inner_luma = float(luma[inner_halo].mean())
+    outer_luma = float(luma[outer_corner].mean())
+    assert inner_luma <= 0.32, f"Expected restrained moodier cradling wash (inner_luma <= 0.32), got {inner_luma:.4f}"
+    assert inner_luma > outer_luma + 0.04, (
+        f"Expected gentle atmospheric cradling glow over deep corners ({inner_luma:.4f} vs {outer_luma:.4f})"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["sculpted_longitudinal_silk_folds"] is True
+    assert pet_3d["restrained_prussian_slate_backdrop"] is True
+    assert pet_3d["halo_spotlight_dialed_back"] is True
+    assert sky_3d["sculpted_longitudinal_silk_folds"] is True
+    assert sky_3d["restrained_prussian_slate_backdrop"] is True
+    for d_3d in (pet_3d, sky_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round57_05_01a_faceted_broad_brush_cumulus_and_golden_ochre_arching_grass():
+    """Verify Round 57 `05-01a`:
+      1) Chunkier, faceted broad-brush cumulus puffs with creamy sunlit crowns (#FCF6E4), distinct cool
+         periwinkle-slate undersides (#7D99C4-#96B0D6), and dry-brush tooth-feathered gouache edges.
+      2) Warmer, broader golden-ochre sunlit arching foreground grass with layered olive-moss undersides
+         while preserving `05-01a` vs `05-01b` distinctness, active skim motion, bit-exact on-2s lock,
+         and 0 forbidden colors.
+      3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    H, W = 270, 480
+    sky1 = pal.get_sky(1)
+    brushes_2d = br.build_or_load_brush_library(force_rebuild=False)
+
+    img_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    img_1 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    img_6 = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01a", 6, se.draw_curved_stroke, se.draw_stamp)
+    img_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brushes_2d, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(img_0, img_1), "05-01a must remain bit-exact on-2s locked (f0==f1)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(img_0))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(img_6))["ok"]
+    assert float(np.abs(img_0 - img_1b).mean()) > 0.12, "05-01a and 05-01b must remain 100% distinct"
+    assert float(np.abs(img_0 - img_6).mean()) > 0.04, "05-01a must preserve active opening skim motion"
+
+    # 1) Chunky faceted cumulus puffs: creamy sunlit crowns + distinct cool periwinkle-slate undersides
+    sky_roi = img_0[:int(0.68 * H), :]
+    luma_s = (0.2126 * sky_roi[..., 0] + 0.7152 * sky_roi[..., 1] + 0.0722 * sky_roi[..., 2]).astype(np.float32)
+    is_crown = (luma_s > 0.84) & (sky_roi[..., 0] > 0.82) & ((sky_roi[..., 0] - sky_roi[..., 2]) > 0.02)
+    is_peri_under = (
+        (luma_s >= 0.50) & (luma_s <= 0.78)
+        & ((sky_roi[..., 2] - sky_roi[..., 0]) >= 0.14)
+        & ((sky_roi[..., 2] - sky_roi[..., 0]) <= 0.34)
+    )
+    assert float(is_crown.mean()) >= 0.08, f"Expected creamy sunlit cumulus crowns (>=0.08), got {float(is_crown.mean()):.3f}"
+    assert float(is_peri_under.mean()) >= 0.08, f"Expected cool periwinkle-slate cloud undersides (>=0.08), got {float(is_peri_under.mean()):.3f}"
+
+    # 2) Warm golden-ochre sunlit arching foreground grass + layered olive-moss undersides in lower framing flanks
+    flank_roi = np.concatenate(
+        [img_0[int(0.56 * H):, :int(0.34 * W)], img_0[int(0.56 * H):, int(0.66 * W):]],
+        axis=1,
+    )
+    is_grass = (flank_roi[..., 1] > flank_roi[..., 2] + 0.08) & (flank_roi[..., 0] > flank_roi[..., 2] + 0.05)
+    assert float(is_grass.mean()) >= 0.35, f"Expected lush framing grass in lower flanks (>=0.35), got {float(is_grass.mean()):.3f}"
+    # Rich golden-ochre sunlit faces (warm R >= 0.62, R > B + 0.25) coexisting with olive-moss undersides
+    is_gold_blade = is_grass & (flank_roi[..., 0] >= 0.62) & ((flank_roi[..., 0] - flank_roi[..., 2]) >= 0.25)
+    is_olive_under = is_grass & (flank_roi[..., 1] >= 0.18) & (flank_roi[..., 1] <= 0.45)
+    assert float(is_gold_blade.sum()) / float(max(int(is_grass.sum()), 1)) >= 0.20, (
+        "Expected warm golden-ochre sunlit blade faces across 05-01a framing grass"
+    )
+    assert float(is_olive_under.sum()) / float(max(int(is_grass.sum()), 1)) >= 0.20, (
+        "Expected layered olive-moss blade undersides grounding 05-01a framing grass"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    s1a_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    assert s1a_3d["chunky_faceted_broad_brush_cumulus_puffs"] is True
+    assert s1a_3d["dry_brush_tooth_feathered_cloud_edges"] is True
+    assert s1a_3d["warm_golden_ochre_arching_framing_grass"] is True
+    assert s1a_3d["blade_width_scale"] >= 1.12
+    for k_rgba, rgba in s1a_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round57_05_04b_golden_ochre_grass_cradle_and_diagonal_cumulus_plume():
+    """Verify Round 57 `05-04b`:
+      1) Broader, gracefully arching warm golden-ochre sunlit framing grass cradle (#C8B55B/#DFC96B sunlit
+         faces + olive-moss undersides) curving around lower-left and right-hand midground while keeping the
+         hand, fingers, backlit rim, KF #08 silky thumb AA, and warm-linen sleeve cuff unobstructed.
+      2) Enriched diagonal sunlit cumulus plume with dry-brush tooth-feathered gouache crowns & cool
+         periwinkle-slate undersides, bit-exact on-2s lock, and 0 forbidden colors.
+      3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.85
+
+    plume = (np.abs((xx - 0.30 * W) + 0.50 * (yy - 0.30 * H)) < 0.060 * W) & (yy < 0.58 * H) & (yy > 0.04 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    grass_m = (yy > 0.65 * H) & ((xx < 0.26 * W) | (xx > 0.74 * W))
+    ref[grass_m] = np.array([0.34, 0.46, 0.18], dtype=np.float32)
+    palm = ((xx - 0.56 * W) ** 2 / (0.085 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    thumb = ((xx - 0.45 * W) ** 2 / (0.055 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.032 * H) ** 2) <= 1.0
+    idx_f = (xx >= 0.49 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.56 * H)
+    hand = palm | thumb | idx_f
+    ref[hand] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    cuff = (xx >= 0.52 * W) & (xx <= 0.62 * W) & (yy >= 0.75 * H) & (~hand)
+    ref[cuff] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(57048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=57048, frame_idx=192,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=57048, frame_idx=193,
+    )
+    assert np.array_equal(out0, out1), "05-04b must remain bit-exact on-2s locked (f192==f193)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Warm golden-ochre sunlit framing grass cradle + olive-moss undersides in lower-left/right flanks
+    cradle_roi = np.concatenate(
+        [out0[int(0.60 * H):, :int(0.28 * W)], out0[int(0.60 * H):, int(0.72 * W):]],
+        axis=1,
+    )
+    is_g = (cradle_roi[..., 1] > cradle_roi[..., 2] + 0.08) & (cradle_roi[..., 0] > cradle_roi[..., 2] + 0.05)
+    assert float(is_g.mean()) >= 0.40, f"Expected lush framing grass cradle (>=0.40), got {float(is_g.mean()):.3f}"
+    is_gold = is_g & (cradle_roi[..., 0] >= 0.60) & ((cradle_roi[..., 0] - cradle_roi[..., 2]) >= 0.24)
+    assert float(is_gold.sum()) / float(max(int(is_g.sum()), 1)) >= 0.16, (
+        "Expected warm golden-ochre sunlit blade faces in 05-04b framing grass cradle"
+    )
+
+    # Hand silhouette & KF #08 shaded lower-thumb AA remain silky and unobstructed
+    hm_b = imp._gauss_f32(hand.astype(np.float32), sigma=1.6)
+    lo_edge = (hm_b > 0.15) & (hm_b < 0.85) & (xx >= 0.39 * W) & (xx <= 0.51 * W) & (yy >= 0.63 * H) & (yy <= 0.72 * H)
+    rb_diff = (out0[..., 0] - out0[..., 2]).astype(np.float32)
+    mid_aa_frac = float(((rb_diff[lo_edge] > -0.25) & (rb_diff[lo_edge] < 0.25)).sum()) / float(max(int(lo_edge.sum()), 1))
+    assert mid_aa_frac >= 0.30, f"Expected silky lower-thumb AA preserved (frac={mid_aa_frac:.3f})"
+
+    # 2) Diagonal sunlit cumulus plume modulation (creamy sunlit crown + cool periwinkle-slate underside)
+    ul_roi = out0[int(0.05 * H):int(0.45 * H), int(0.08 * W):int(0.42 * W)]
+    luma_ul = (0.2126 * ul_roi[..., 0] + 0.7152 * ul_roi[..., 1] + 0.0722 * ul_roi[..., 2]).astype(np.float32)
+    assert float((luma_ul > 0.84).mean()) >= 0.25, "Expected creamy sunlit crowns in diagonal cumulus plume"
+    ul_std = float(luma_ul.std())
+    assert ul_std >= 0.08, f"Expected rich dry-brush crown-to-periwinkle modulation in diagonal plume (std={ul_std:.4f})"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    g4b_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=292)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert g4b_3d["warm_golden_ochre_grass_cradle"] is True
+    assert g4b_3d["broader_arching_blade_scale"] >= 1.12
+    assert g4b_3d["olive_moss_undersides"] is True
+    assert plume_3d["dry_brush_tooth_feathered_crowns"] is True
+    assert plume_3d["richer_periwinkle_slate_undersides"] is True
+    for d_3d in (g4b_3d, plume_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+
 
 
 

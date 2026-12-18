@@ -3086,21 +3086,24 @@ def _paint_macro_white_petal_procedural(
     pet_buf = (pet_buf * (1.0 - (0.32 * upper_cup)[..., None]) + p_cup * (0.32 * upper_cup)[..., None]).astype(np.float32)
     pet_buf = (pet_buf * (1.0 - (0.58 * lower_under)[..., None]) + p_under * (0.58 * lower_under)[..., None]).astype(np.float32)
 
-    # Round 3: 4 graceful sweeping curved parabolic botanical rib/vein ridges (ZERO flat parallel stripes!)
+    # Round 3 + Round 57: 4 graceful sweeping curved parabolic botanical rib/vein ridges + longitudinal silk crease folds
     arch_u = np.sin(math.pi * u_s)
     rib_0 = np.exp(-(((v_n - (-0.04 + 0.10 * arch_u)) / 0.13) ** 2))
     rib_u1 = np.exp(-(((v_n - (-0.10 - 0.34 * (u_s ** 0.72) * (1.0 - 0.18 * u_s))) / 0.11) ** 2))
     rib_l1 = np.exp(-(((v_n - ( 0.06 + 0.32 * (u_s ** 0.76) * (1.0 - 0.15 * u_s))) / 0.11) ** 2))
     rib_l2 = np.exp(-(((v_n - ( 0.18 + 0.48 * (u_s ** 0.80))) / 0.12) ** 2))
-    vein_p = np.clip(np.maximum(rib_0, 0.78 * np.maximum(rib_u1, rib_l1)), 0.0, 1.0)
-    vein_f = np.clip(np.maximum(rib_l2, 0.55 * rib_u1 * upper_cup), 0.0, 1.0)
+    silk_fan_p = (v_n + 0.08 * np.sin(u_s * 3.8 - 0.35)) / (0.44 + 0.56 * (u_s ** 0.70))
+    silk_w_p = np.sin(silk_fan_p * 9.8 + 0.80 * np.sin(u_s * 3.2 + 0.4))
+    vein_p = np.clip(np.maximum(np.maximum(rib_0, 0.78 * np.maximum(rib_u1, rib_l1)), 0.72 * np.clip(silk_w_p, 0.0, 1.0)), 0.0, 1.0)
+    vein_f = np.clip(np.maximum(np.maximum(rib_l2, 0.55 * rib_u1 * upper_cup), 0.68 * np.clip(-silk_w_p, 0.0, 1.0)), 0.0, 1.0)
     t_mod = np.clip(0.74 + 0.36 * paper_pt, 0.36, 1.18)
     v_env = np.clip(u_s / 0.10, 0.0, 1.0) * np.clip((1.0 - u_s) / 0.09, 0.0, 1.0)
-    w_warm = np.clip(vein_p * v_env * t_mod * 0.26, 0.0, 0.28)[..., None]
-    w_cool = np.clip(vein_f * v_env * t_mod * 0.22, 0.0, 0.24)[..., None]
-    vein_warm = p_ochre * (0.52 - 0.22 * u_s[..., None]) + p_lit * (0.48 + 0.22 * u_s[..., None])
+    w_warm = np.clip(vein_p * v_env * t_mod * 0.30, 0.0, 0.32)[..., None]
+    w_cool = np.clip(vein_f * v_env * t_mod * 0.26, 0.0, 0.28)[..., None]
+    p_dove_p = np.array([0.632, 0.694, 0.834], dtype=np.float32)
+    vein_warm = p_ochre * (0.48 - 0.20 * u_s[..., None]) + p_lit * (0.52 + 0.20 * u_s[..., None])
     pet_buf = pet_buf * (1.0 - w_warm) + vein_warm * w_warm
-    pet_buf = pet_buf * (1.0 - w_cool) + p_cup * w_cool
+    pet_buf = pet_buf * (1.0 - w_cool) + (0.55 * p_dove_p + 0.45 * p_cup)[None, None, :] * w_cool
 
     # Overlay 11 directional dry-brush gouache vein & thickness strokes following the petal curvature!
     def _pt_local(u_loc, v_loc):

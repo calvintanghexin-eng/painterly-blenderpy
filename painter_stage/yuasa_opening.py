@@ -518,29 +518,31 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         j_m2 = float(rng_skel.uniform(-0.05, 0.05))
         mid_u = 0.5 * (p1u + p2u) + float(rng_skel.uniform(-0.06, 0.06))
         if shot_id == "05-01a":
-            # Round 45: Asymmetric diagonally-sweeping faceted flat-brush cumulus bank puffs (negative lv is UP!)
-            # Breaks symmetrical smooth dome-caps into chiseled sunlit crests & layered diagonal shadow ledges.
+            # Round 45 + Round 57: Chunkier, faceted broad-brush cumulus puffs (taller cauliflower crowns,
+            # stepped cool periwinkle-slate undersides, negative lv is UP!) replacing stretched smooth pills.
             puffs_local = [
-                (p1u - 0.14,          -0.88 + j_m1, 0.34, 0.42, True),   # Tier 3: Windswept upper-left sunlit ridge
-                (mid_u + 0.16,        -0.78 + j_m2, 0.36, 0.40, True),   # Tier 3: Asymmetric right-leaning pinnacle
-                (-0.56 + j_m1,        -0.50,        0.38, 0.34, True),   # Tier 2: Sweeping left flat-brush shoulder
-                (p1u + 0.04,          -0.46,        0.44, 0.38, True),   # Tier 2: Central faceted golden-ivory slab
-                (p2u + 0.14,          -0.42 + j_m2, 0.40, 0.36, True),   # Tier 2: Right-sweeping mid-tier bank
-                (+0.62 + j_m2,        -0.26,        0.36, 0.28, True),   # Tier 2: Tapered upper-right tail shoulder
-                (-0.78 + j_m1,        -0.16,        0.32, 0.24, False),  # Tier 1: Left wispy tapered underside edge
-                (-0.30,               -0.06,        0.48, 0.28, False),  # Tier 1: Layered cool slate-blue underside shelf
-                (+0.22,               +0.02,        0.50, 0.30, False),  # Tier 1: Deeper right-lower shadow shelf
-                (+0.74 + j_m2,        -0.04,        0.32, 0.24, False),  # Tier 1: Broken right underside tail ledge
+                (p1u - 0.16,          -0.96 + j_m1, 0.32, 0.50, True),   # Tier 3: Chunky upper-left sunlit crown puff
+                (mid_u + 0.02,        -0.90 + j_m2, 0.34, 0.48, True),   # Tier 3: Central faceted billowing pinnacle
+                (p2u + 0.14,          -0.80 + j_m2, 0.32, 0.46, True),   # Tier 3: Asymmetric right-leaning crown puff
+                (-0.60 + j_m1,        -0.56,        0.34, 0.42, True),   # Tier 2: Chunky left flat-brush shoulder puff
+                (p1u + 0.04,          -0.50,        0.40, 0.44, True),   # Tier 2: Central faceted creamy-ivory billow
+                (p2u + 0.14,          -0.44 + j_m2, 0.36, 0.42, True),   # Tier 2: Right-sweeping mid-tier cumulus puff
+                (+0.60 + j_m2,        -0.30,        0.32, 0.34, True),   # Tier 2: Chunky right shoulder puff
+                (-0.76 + j_m1,        -0.18,        0.30, 0.28, False),  # Tier 1: Left tooth-feathered underside puff
+                (-0.32,               -0.06,        0.44, 0.32, False),  # Tier 1: Cool periwinkle-slate underside shelf
+                (+0.22,               +0.02,        0.46, 0.34, False),  # Tier 1: Deeper right-lower periwinkle shelf
+                (+0.72 + j_m2,        -0.04,        0.30, 0.28, False),  # Tier 1: Broken right underside ledge puff
             ]
         else:
+            # Round 57: Chunkier faceted multi-puff cumulus domes on 05-01b upper sky (keeps 05-01b distinct!)
             puffs_local = [
-                (p1u,             -0.46 + j_m1, 0.36, 0.48, True),   # Main hero dome
-                (p2u,             -0.36 + j_m2, 0.33, 0.42, True),   # Secondary dome
-                (mid_u,           -0.30,        0.38, 0.38, True),   # Central bridge billow
-                (-0.52 + j_m1,    -0.16,        0.34, 0.32, True),   # Left chunky shoulder puff
-                (+0.54 + j_m2,    -0.18,        0.34, 0.32, False),  # Right chunky shoulder puff
-                (-0.18,           -0.06,        0.54, 0.28, False),  # Lower-left flat-bottom body mass
-                (+0.22,           -0.05,        0.52, 0.28, False),  # Lower-right flat-bottom body mass
+                (p1u - 0.04,      -0.56 + j_m1, 0.32, 0.56, True),   # Main chunky hero dome
+                (p2u + 0.04,      -0.46 + j_m2, 0.30, 0.50, True),   # Secondary faceted dome
+                (mid_u,           -0.40,        0.34, 0.46, True),   # Central billowing bridge puff
+                (-0.52 + j_m1,    -0.22,        0.32, 0.38, True),   # Left chunky shoulder puff
+                (+0.54 + j_m2,    -0.22,        0.32, 0.38, False),  # Right chunky shoulder puff
+                (-0.20,           -0.08,        0.48, 0.30, False),  # Lower-left periwinkle body mass
+                (+0.22,           -0.06,        0.46, 0.30, False),  # Lower-right periwinkle body mass
             ]
 
         sdf_union = np.full(lu.shape, 1e3, dtype=np.float32)
@@ -549,18 +551,17 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         for (pu_c, pv_c, ru_c, rv_c, is_hero) in puffs_local:
             ux_p = (lu - pu_c) / ru_c
             uy_p = (lv - pv_c) / rv_c
-            # Round 45: Faceted diagonally-sheared flat-brush cumulus lobes (p=2.95, crisp k_sm=0.07) on 05-01a;
-            # keep 05-01b 100% untouched!
+            # Round 45 + Round 57: Chunkier faceted broad-brush cumulus puffs with dry-brush tooth-feathered edges
             if shot_id == "05-01a":
-                ux_sh = ux_p - 0.18 * uy_p
-                d_se = (np.abs(ux_sh) ** 2.75 + np.abs(uy_p) ** 2.75) ** (1.0 / 2.75) - 1.0
-                d_se = d_se + (wob_c * 0.036 + tooth_c * 0.014)
-                k_sm = 0.10
+                ux_sh = ux_p - 0.14 * uy_p
+                d_se = (np.abs(ux_sh) ** 2.65 + np.abs(uy_p) ** 2.65) ** (1.0 / 2.65) - 1.0
+                d_se = d_se + (wob_c * 0.052 + tooth_c * 0.036)
+                k_sm = 0.075
                 h_sm = np.clip(0.5 + 0.5 * (d_se - sdf_union) / k_sm, 0.0, 1.0)
                 sdf_union = d_se * (1.0 - h_sm) + sdf_union * h_sm - k_sm * h_sm * (1.0 - h_sm)
             else:
-                d_se = (np.abs(ux_p) ** 2.7 + np.abs(uy_p) ** 2.7) ** (1.0 / 2.7) - 1.0
-                d_se = d_se + (wob_c * 0.032 + tooth_c * 0.011)
+                d_se = (np.abs(ux_p) ** 2.65 + np.abs(uy_p) ** 2.65) ** (1.0 / 2.65) - 1.0
+                d_se = d_se + (wob_c * 0.048 + tooth_c * 0.032)
                 sdf_union = np.minimum(sdf_union, d_se)
             in_dome = np.clip((0.04 - d_se) / 0.16, 0.0, 1.0)
             # Upper-left sunlit crown catchlight on each dome
@@ -595,80 +596,103 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         sdf_cloud = np.maximum(sdf_cloud, d_left - 0.18)
         sdf_cloud = np.maximum(sdf_cloud, d_right - 0.18)
 
-        # Crisp opaque gouache alpha edge on crowns, softly feathered along 05-01b horizon cloud undersides
+        # Dry-brush tooth-feathered gouache edges on crowns & undersides (visible at 200% macro!)
         cloud_pix_scale = max(math.hypot(e_vx, e_vy), 18.0)
-        edge_w = max(0.026, 2.2 / cloud_pix_scale)
+        edge_w = max(0.034, 2.8 / cloud_pix_scale)
+        dry_tooth_e = 0.022 * tooth_c + 0.016 * np.sin(lu * 24.0 - lv * 18.0 + seed_f)
         if shot_id != "05-01a":
             bot_feath = np.clip((lv - (lv_base_line - 0.10)) / 0.18, 0.0, 1.0)
             edge_w_arr = edge_w * (1.0 + 1.45 * bot_feath)
-            cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w_arr + 0.5, 0.0, 1.0)
+            cloud_alpha = np.clip((0.0 - sdf_cloud + dry_tooth_e) / edge_w_arr + 0.5, 0.0, 1.0)
         else:
-            cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w + 0.5, 0.0, 1.0)
+            cloud_alpha = np.clip((0.0 - sdf_cloud + dry_tooth_e * 1.15) / edge_w + 0.5, 0.0, 1.0)
         cloud_alpha = (cloud_alpha * cloud_alpha * (3.0 - 2.0 * cloud_alpha)).astype(np.float32)
         if not np.any(cloud_alpha > 0.01):
             continue
 
-        # Planar gouache color shading inside the clean rounded-blocky silhouette:
+        # Planar gouache color shading inside the chunky faceted broad-brush cumulus silhouette:
         u_shelf = np.clip((lu + 0.90) / 1.80, 0.0, 1.0)
         if shot_id == "05-01a":
-            # Round 45: Faceted flat-brush golden-ivory sunlit tops vs. layered cool slate-blue/periwinkle shadow undersides
+            # Round 45 + Round 57: Creamy sunlit crowns (#FCF6E4) vs. distinct cool periwinkle-slate undersides
+            # (#7D99C4-#96B0D6) with faceted broad-brush gouache planes!
             dist_from_base = (lv_base_line + 0.14) - lv
             shelf_t = np.clip(1.0 - dist_from_base / 0.56, 0.0, 1.0)
             # Stepped diagonal brush facet bands (chiseled painterly shadow ledges instead of smooth spherical shading!)
-            diag_facet = 0.08 * np.tanh(3.0 * np.sin((lu * 3.8 - lv * 4.2) + seed_f))
-            facet_shd = np.clip(shelf_t * 0.78 + puff_mid_weight * 0.40 * (0.36 + 0.64 * u_shelf) + diag_facet, 0.0, 1.0)
-            shelf_step = np.clip((facet_shd - 0.32) / 0.15, 0.0, 1.0)
+            diag_facet = 0.10 * np.tanh(3.2 * np.sin((lu * 4.2 - lv * 4.6) + seed_f)) + 0.03 * tooth_c
+            facet_shd = np.clip(shelf_t * 0.76 + puff_mid_weight * 0.42 * (0.34 + 0.66 * u_shelf) + diag_facet, 0.0, 1.0)
+            shelf_step = np.clip((facet_shd - 0.30) / 0.14, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
-            under_deep_w = np.clip((facet_shd - 0.52) / 0.24, 0.0, 1.0) * (0.42 + 0.58 * u_shelf)
-            c_peri_lit  = np.array([0.525, 0.608, 0.778], dtype=np.float32)  # #869BC6 cool slate-periwinkle upper shadow layer
-            c_peri_deep = np.array([0.396, 0.482, 0.692], dtype=np.float32)  # #657BB0 layered cool slate-blue underside
+            under_deep_w = np.clip((facet_shd - 0.50) / 0.24, 0.0, 1.0) * (0.42 + 0.58 * u_shelf)
+            c_peri_lit  = np.array([0.588, 0.690, 0.839], dtype=np.float32)  # #96B0D6 cool periwinkle-slate upper shadow
+            c_peri_deep = np.array([0.490, 0.600, 0.769], dtype=np.float32)  # #7D99C4 distinct cool periwinkle-slate underside
             c_shelf_col = (
                 c_peri_lit[None, None, :] * (1.0 - 0.84 * under_deep_w[..., None])
                 + c_peri_deep[None, None, :] * (0.84 * under_deep_w[..., None])
             )
-            c_cream_slab = np.array([0.960, 0.946, 0.882], dtype=np.float32)  # #FDF8E1 warm cream sunlit facet
-            c_gold_catch = np.array([0.958, 0.916, 0.768], dtype=np.float32)  # #F5EAC4 faceted golden-ivory sunlit top
-            planar_var = 0.028 * wob_c + 0.020 * tooth_c
-            body_warm_w = np.clip(0.36 + 0.44 * puff_mid_weight + planar_var, 0.0, 0.78)[..., None]
+            c_cream_slab = np.array([0.960, 0.945, 0.882], dtype=np.float32)  # #FCF6E4-derived creamy sunlit crown
+            c_gold_catch = np.array([0.958, 0.922, 0.794], dtype=np.float32)  # warm creamy-ivory sunlit facet
+            planar_var = 0.034 * wob_c + 0.028 * tooth_c
+            body_warm_w = np.clip(0.38 + 0.44 * puff_mid_weight + planar_var, 0.0, 0.80)[..., None]
             c_body = c_cld_lit[None, None, :] * (1.0 - body_warm_w) + c_cld_warm[None, None, :] * body_warm_w
-            half_w = np.clip((facet_shd - 0.16) / 0.20, 0.0, 1.0) * (1.0 - shelf_step) * 0.62
-            c_body = c_body * (1.0 - half_w[..., None]) + c_peri_lit[None, None, :] * (0.50 * half_w[..., None]) + c_cld_lit[None, None, :] * (0.50 * half_w[..., None])
-            cw_step = np.clip((crown_weight - 0.18) / 0.20, 0.0, 1.0)[..., None]
-            c_body = c_body * (1.0 - cw_step) + (0.52 * c_cream_slab + 0.48 * c_gold_catch)[None, None, :] * cw_step
+            half_w = np.clip((facet_shd - 0.15) / 0.20, 0.0, 1.0) * (1.0 - shelf_step) * 0.62
+            c_body = c_body * (1.0 - half_w[..., None]) + c_peri_lit[None, None, :] * (0.52 * half_w[..., None]) + c_cld_lit[None, None, :] * (0.48 * half_w[..., None])
+            cw_step = np.clip((crown_weight - 0.16) / 0.19, 0.0, 1.0)[..., None]
+            c_body = c_body * (1.0 - cw_step) + (0.60 * c_cream_slab + 0.40 * c_gold_catch)[None, None, :] * cw_step
         else:
-            # Round 37: Gently tapered, cohesive flat-brush periwinkle-lavender gouache cloud base on 05-01b
-            # (softly feathered edges & tapered end fade eliminate any protruding dark straight shadow bar!)
+            # Round 37 + Round 57: Chunkier faceted creamy sunlit crowns (#FCF6E4) + distinct cool periwinkle-slate
+            # undersides (#7D99C4-#96B0D6) on 05-01b horizon clouds while keeping 05-01a vs 05-01b 100% distinct!
             dist_from_base = (lv_base_line + 0.05) - lv
-            shelf_t = np.clip(1.0 - dist_from_base / 0.36, 0.0, 1.0)
+            shelf_t = np.clip(1.0 - dist_from_base / 0.38, 0.0, 1.0)
+            diag_f_1b = 0.065 * np.tanh(2.8 * np.sin((lu * 4.0 - lv * 4.2) + seed_f)) + 0.024 * tooth_c
             end_fade = np.clip(1.0 - np.power(np.abs(lu) / 0.92, 2.8), 0.18, 1.0)
-            shelf_step = np.clip((shelf_t - 0.30) / 0.30, 0.0, 1.0)
-            shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step) * (0.28 + 0.72 * end_fade)
-            under_deep_w = np.clip((shelf_t - 0.58) / 0.34, 0.0, 1.0) * (0.45 + 0.55 * u_shelf) * end_fade
-            c_peri_soft = np.array([0.620, 0.694, 0.836], dtype=np.float32)  # #9EB1D5 cohesive soft periwinkle-lavender
-            c_peri_mid  = np.array([0.545, 0.628, 0.792], dtype=np.float32)  # #8BA0CA soft periwinkle-lavender underside anchor
+            shelf_step = np.clip((shelf_t + diag_f_1b - 0.28) / 0.26, 0.0, 1.0)
+            shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step) * (0.30 + 0.70 * end_fade)
+            under_deep_w = np.clip((shelf_t - 0.54) / 0.34, 0.0, 1.0) * (0.45 + 0.55 * u_shelf) * end_fade
+            c_peri_soft = np.array([0.588, 0.690, 0.839], dtype=np.float32)  # #96B0D6 cool periwinkle-slate upper shadow
+            c_peri_mid  = np.array([0.490, 0.600, 0.769], dtype=np.float32)  # #7D99C4 cool periwinkle-slate underside
             c_shelf_col = (
-                c_peri_soft[None, None, :] * (1.0 - 0.52 * under_deep_w[..., None])
-                + c_peri_mid[None, None, :] * (0.52 * under_deep_w[..., None])
+                c_peri_soft[None, None, :] * (1.0 - 0.58 * under_deep_w[..., None])
+                + c_peri_mid[None, None, :] * (0.58 * under_deep_w[..., None])
             )
 
-            # 2) Bold warm-cream (#FAF5E8) blocky cumulus body + sunlit golden-ivory upper-left crowns
-            c_cream_slab = np.array([0.960, 0.946, 0.892], dtype=np.float32)
-            planar_var = 0.026 * wob_c + 0.020 * tooth_c
+            # 2) Bold creamy sunlit crowns (#FCF6E4) + faceted cumulus body
+            c_cream_slab = np.array([0.960, 0.945, 0.882], dtype=np.float32)
+            planar_var = 0.032 * wob_c + 0.026 * tooth_c
             body_warm_w = np.clip(0.36 + 0.46 * puff_mid_weight + planar_var, 0.0, 0.78)[..., None]
             c_body = c_cld_lit[None, None, :] * (1.0 - body_warm_w) + c_cld_warm[None, None, :] * body_warm_w
-            half_w = np.clip((shelf_t - 0.14) / 0.30, 0.0, 1.0) * (1.0 - shelf_step) * 0.44
-            c_body = c_body * (1.0 - half_w[..., None]) + c_cld_mid[None, None, :] * half_w[..., None]
-            cw_step = np.clip((crown_weight - 0.30) / 0.32, 0.0, 1.0)[..., None]
-            c_body = c_body * (1.0 - cw_step) + (0.55 * c_cream_slab + 0.45 * c_cld_rim)[None, None, :] * cw_step
+            half_w = np.clip((shelf_t - 0.14) / 0.28, 0.0, 1.0) * (1.0 - shelf_step) * 0.48
+            c_body = c_body * (1.0 - half_w[..., None]) + c_peri_soft[None, None, :] * (0.42 * half_w[..., None]) + c_cld_mid[None, None, :] * (0.58 * half_w[..., None])
+            cw_step = np.clip((crown_weight - 0.26) / 0.28, 0.0, 1.0)[..., None]
+            c_body = c_body * (1.0 - cw_step) + (0.62 * c_cream_slab + 0.38 * c_cld_rim)[None, None, :] * cw_step
 
-        # Combine body & crisp flat periwinkle-slate underside shelf
+        # Combine body & faceted periwinkle-slate underside shelf
         c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf_col * shelf_step[..., None]
-        c_cloud = np.clip(c_cloud * (1.0 + 0.020 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
+        c_cloud = np.clip(c_cloud * (1.0 + 0.028 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
 
         # Composite cleanly onto sky canvas ROI
         a_3 = (cloud_alpha * 0.96)[..., None]
         roi = canvas[by0:by1, bx0:bx1]
         canvas[by0:by1, bx0:bx1] = roi * (1.0 - a_3) + c_cloud * a_3
+
+        # Round 57: Broad-brush dry-brush gouache crown & underside facet dabs giving tactile brushwork at 200% macro!
+        c_dab_crown = np.array([0.960, 0.945, 0.882], dtype=np.float32)  # #FCF6E4 creamy sunlit crown dab
+        c_dab_under = np.array([0.525, 0.632, 0.796], dtype=np.float32)  # #86A1CB cool periwinkle-slate underside dab
+        n_facet_dabs = 5 if shot_id == "05-01a" else 3
+        for di_c in range(n_facet_dabs):
+            lu_d = -0.64 + (1.28 * di_c) / max(n_facet_dabs - 1, 1) + float(rng_skel.uniform(-0.08, 0.08))
+            is_crn_d = (di_c % 2 == 0)
+            lv_d = (-0.54 if shot_id == "05-01a" else -0.32) if is_crn_d else (+0.04 if shot_id == "05-01a" else +0.02)
+            p0_d = _cld_pt(lu_d - 0.22, lv_d + 0.05)
+            pm_d = _cld_pt(lu_d,        lv_d - (0.06 if is_crn_d else -0.04))
+            p1_d = _cld_pt(lu_d + 0.22, lv_d - 0.04)
+            bi_d = (cseed + di_c * 3) % len(cloud_b)
+            _draw_arc_3pt(
+                canvas, p0_d, pm_d, p1_d, (0.022 if shot_id == "05-01a" else 0.017) * H,
+                cloud_b[bi_d], c_dab_crown if is_crn_d else c_dab_under,
+                None, 0.44 if is_crn_d else 0.36, draw_curved_stroke_fn,
+                v_tex=(cloud_v[bi_d] if cloud_v is not None else None),
+                v_str=0.065, capillary_rim=0.0,
+            )
 
         # Round 45 (05-01a ONLY): Wispy broken diagonal flat-brush tail puffs trailing off the cumulus banks!
         if shot_id == "05-01a":
@@ -785,20 +809,22 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     #    - Smooth on-2s breeze sway (`draw_idx` is already 12fps / on-2s), 100% distinct from `05-01b`!
     import upward_grass_and_props as _ugp
 
-    c_umber_deep = np.array([0.176, 0.220, 0.098], dtype=np.float32)  # #2D3819 deep warm-olive / umber-moss grounding
-    c_moss_dark  = np.array([0.290, 0.329, 0.133], dtype=np.float32)  # #4A5422 rich warm-olive moss shadow
-    c_sage_mid   = np.array([0.455, 0.492, 0.196], dtype=np.float32)  # lush olive-sage midtone
-    c_ochre_mid  = np.array([0.625, 0.630, 0.268], dtype=np.float32)  # warm sunlit olive-ochre blade body
-    c_ochre_edge = np.array([0.848, 0.778, 0.352], dtype=np.float32)  # #D8C65A warm golden-ochre sunlit inner rim
-    c_ochre_sun  = np.array([0.902, 0.842, 0.432], dtype=np.float32)  # #E6D76E luminous golden-ochre inner highlight
-    c_ochre_tip  = np.array([0.938, 0.886, 0.525], dtype=np.float32)  # #EFE286 warm golden-ochre backlit rim tip accent
+    # Round 57: Richer warm golden-ochre sunlit arching blades curving gracefully inward from both sides
+    # with layered earthy olive-moss undersides (matching REF 1797447369286.jpg — warmer & broader than R56!)
+    c_umber_deep = np.array([0.212, 0.258, 0.108], dtype=np.float32)  # #36421B earthy olive-moss grounding
+    c_moss_dark  = np.array([0.328, 0.376, 0.148], dtype=np.float32)  # #546026 layered olive-moss underside
+    c_sage_mid   = np.array([0.525, 0.552, 0.224], dtype=np.float32)  # warm sunlit olive-ochre midtone
+    c_ochre_mid  = np.array([0.784, 0.710, 0.357], dtype=np.float32)  # #C8B55B warm golden-ochre sunlit blade face
+    c_ochre_edge = np.array([0.875, 0.788, 0.420], dtype=np.float32)  # #DFC96B bright golden-ochre sunlit face & inner rim
+    c_ochre_sun  = np.array([0.916, 0.848, 0.468], dtype=np.float32)  # #EAD877 luminous golden-ochre highlight
+    c_ochre_tip  = np.array([0.946, 0.892, 0.542], dtype=np.float32)  # #F1E38A warm golden-ochre backlit rim tip accent
 
-    # 3a) Dense 3-tier tapered pointed bottom & lower-meadow framing blades (rises naturally with dive_acc!)
+    # 3a) Broader 3-tier tapered pointed bottom & lower-meadow arching blades (rises naturally with dive_acc!)
     bottom_tiers = [
         # (n_blades, hw_lo, hw_hi, h_base_fr, col_b, col_u, col_r, rim_s)
-        (26, 9.5, 16.0, 0.24, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.68),
-        (24, 7.5, 13.0, 0.27, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.78),
-        (20, 5.5, 10.0, 0.22, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.66),
+        (26, 11.2, 18.6, 0.25, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.76),
+        (24,  9.2, 15.6, 0.28, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.86),
+        (20,  6.8, 12.2, 0.23, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.74),
     ]
     for ti, (n_bl, hw_lo, hw_hi, h_fr, cb, cu, cr, r_s) in enumerate(bottom_tiers):
         rng_bt = np.random.default_rng(83200 + ti * 419)
@@ -816,36 +842,35 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             sway_b = 0.08 * math.sin(s_g * 0.72 + bi_i * 0.65 + ti * 1.1)
             if nx_b < -0.15:
                 in_sgn = 1.0 if ((bi_i % 5) != 0) else -0.45
-                lean = float(rng_bt.uniform(0.28, 0.62))
+                lean = float(rng_bt.uniform(0.36, 0.74))
             elif nx_b > 0.15:
                 in_sgn = -1.0 if ((bi_i % 5) != 0) else 0.45
-                lean = float(rng_bt.uniform(0.28, 0.62))
+                lean = float(rng_bt.uniform(0.36, 0.74))
             else:
                 in_sgn = 1.0 if (bi_i % 2 == 0) else -1.0
-                lean = float(rng_bt.uniform(0.16, 0.38))
+                lean = float(rng_bt.uniform(0.22, 0.46))
             xt = xr + h_bl * (in_sgn * lean + sway_b - 0.10 * dive_acc)
-            yt = min(yb_r - 12.0 * s, yr - h_bl * float(rng_bt.uniform(0.82, 1.02)))
-            sag_px = -in_sgn * h_bl * float(rng_bt.uniform(0.12, 0.22))
-            droop_px = in_sgn * h_bl * float(rng_bt.uniform(0.04, 0.10))
+            yt = min(yb_r - 12.0 * s, yr - h_bl * float(rng_bt.uniform(0.80, 1.00)))
+            sag_px = -in_sgn * h_bl * float(rng_bt.uniform(0.16, 0.28))
+            droop_px = in_sgn * h_bl * float(rng_bt.uniform(0.06, 0.14))
             hw_r = float(rng_bt.uniform(hw_lo, hw_hi)) * s
             _ugp._draw_pointed_gouache_blade(
                 canvas, xr, yr, xt, yt, sag_px, hw_r,
                 col_body=cb, col_upper=cu, col_rim=cr,
                 alpha=0.97, droop_px=droop_px, rim_strength=r_s,
                 col_tip_accent=c_ochre_tip,
-                tip_accent_strength=0.62,
+                tip_accent_strength=0.72,
                 rim_side=(1.0 if nx_b <= 0.0 else -1.0),
             )
 
-    # 4) Round 45 (05-01a ONLY): ASYMMETRIC ORGANIC FLANK FRAMING GRASS (breaks mirror-like parallel fan curve!)
-    #    - Varied clustered organic blade heights (tall/medium/short irregular silhouette rather than uniform fan)
-    #    - Subtle crossing blade angles (~25% counter-leaning/crossing arcs) & left-vs-right asymmetric profiles
-    #    - Warm golden-ochre sunlit blade edges (#D8C65A / #E6D76E / #EFE286) grounded in deep umber-moss!
+    # 4) Round 45 + Round 57 (05-01a ONLY): BROADER WARM GOLDEN-OCHRE ARCHING FLANK FRAMING GRASS
+    #    - Broader blades curving gracefully inward from both sides with layered olive-moss undersides
+    #    - Rich golden-ochre sunlit faces (#C8B55B / #DFC96B / #EAD877) matching REF 1797447369286.jpg!
     flank_tiers = [
         # (n_per_side, hw_lo, hw_hi, reach_lo, reach_hi, col_b, col_u, col_r, rim_s)
-        (20, 13.5, 22.0, 0.48, 0.72, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.82),  # Organic mid-back flank sweep
-        (19, 10.2, 17.8, 0.44, 0.68, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.90),  # Sunlit golden-ochre flank sweep
-        (16, 14.5, 24.5, 0.38, 0.62, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.80),  # Deep umber-moss foreground grounding
+        (20, 15.6, 25.2, 0.48, 0.72, c_moss_dark,  c_ochre_mid,  c_ochre_edge, 0.86),  # Broad warm golden-ochre mid-back sweep
+        (19, 12.0, 20.6, 0.44, 0.68, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.92),  # Sunlit golden-ochre arching sweep
+        (16, 16.5, 27.6, 0.38, 0.62, c_umber_deep, c_sage_mid,   c_ochre_edge, 0.84),  # Layered olive-moss foreground grounding
     ]
     for fti, (n_side, hw_lo, hw_hi, r_lo, r_hi, cb, cu, cr, r_s) in enumerate(flank_tiers):
         for side in (-1.0, +1.0):  # -1 = left flank (fuller/taller), +1 = right flank (staggered/asymmetric)
@@ -883,21 +908,21 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 # Subtle crossing blade angles (~25% of blades cross at steeper or counter-leaning angles!)
                 is_crossing = ((fi + fti * 2) % 4 == 1)
                 if is_crossing:
-                    inward_dx = dy_span * float(rng_fl.uniform(-0.14, 0.24))
+                    inward_dx = dy_span * float(rng_fl.uniform(-0.10, 0.28))
                     sag_sgn = +in_sgn * 0.85
                 else:
-                    inward_dx = dy_span * float(rng_fl.uniform(0.24, 0.62)) * (0.88 + 0.18 * u_f)
+                    inward_dx = dy_span * float(rng_fl.uniform(0.32, 0.74)) * (0.90 + 0.18 * u_f)
                     sag_sgn = -in_sgn
 
                 xt = xr + in_sgn * inward_dx + sway_f * dy_span - 0.08 * dive_acc * dy_span
                 # Keep central-upper cerulean sky channel open with asymmetric left/right bounds
                 if side < 0:
-                    xt = min(xt, W * (0.38 + 0.06 * u_f))
+                    xt = min(xt, W * (0.40 + 0.06 * u_f))
                 else:
-                    xt = max(xt, W * (0.64 - 0.05 * u_f))
+                    xt = max(xt, W * (0.62 - 0.05 * u_f))
 
-                sag_px = sag_sgn * dy_span * float(rng_fl.uniform(0.11, 0.24))
-                droop_px = in_sgn * dy_span * float(rng_fl.uniform(0.04, 0.12))
+                sag_px = sag_sgn * dy_span * float(rng_fl.uniform(0.15, 0.30))
+                droop_px = in_sgn * dy_span * float(rng_fl.uniform(0.06, 0.15))
                 hw_r = float(rng_fl.uniform(hw_lo, hw_hi)) * (0.86 + 0.20 * dive_acc) * s
                 _ugp._draw_pointed_gouache_blade(
                     canvas, xr, yr, xt, yt, sag_px, hw_r,

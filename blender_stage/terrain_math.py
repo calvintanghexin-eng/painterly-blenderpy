@@ -1498,14 +1498,18 @@ def sculpted_macro_petal_geometry(
             lx = lx0 * ct_t - ly0 * st_t
             ly = lx0 * st_t + ly0 * ct_t
 
-            # Longitudinal petal arch + transverse cupping + silky soft botanical ribs (zero parallel banding)
+            # Longitudinal petal arch + transverse cupping + Round 57 sculpted silk-like longitudinal crease folds
             long_arch = 0.024 * math.sin(math.pi * u) - 0.008 * (u_r * u_r)
             cup_z = 0.016 * (1.0 - v * v) * math.sin(math.pi * u)
-            fan_c = v / (0.48 + 0.74 * (u ** 0.65))
+            fan_c = (v + 0.08 * math.sin(u * 3.8 - 0.35)) / (0.44 + 0.56 * (u ** 0.70))
             v_wave = math.cos(fan_c * math.pi * 3.2 + 0.45 * math.sin(u * 4.2 + v * 1.8))
-            vein_r = max(0.0, (v_wave - 0.52) / 0.48) ** 1.60 * math.sin(math.pi * u) * max(0.0, min(1.0, (u - 0.12) / 0.20))
+            silk_fold = 0.5 * (1.0 + math.sin(fan_c * 9.8 + 0.85 * math.sin(u * 3.2 + 0.4))) * math.sin(math.pi * u)
+            vein_r = (
+                0.68 * (max(0.0, (v_wave - 0.50) / 0.50) ** 1.50) * math.sin(math.pi * u) * max(0.0, min(1.0, (u - 0.10) / 0.18))
+                + 0.32 * silk_fold
+            )
             facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0022, levels=4, seed=seed))
-            lz = long_arch + cup_z + 0.0018 * vein_r + facet
+            lz = long_arch + cup_z + 0.0022 * vein_r + facet
 
             thick = float(np.clip(0.55 * (1.0 - 0.65 * u) + 0.45 * (1.0 - 0.75 * v * v), 0.12, 1.0))
             under_w = float(np.clip((v - 0.38) / 0.62, 0.0, 1.0) ** 1.30 * (0.62 + 0.38 * u))
@@ -1534,8 +1538,13 @@ def sculpted_macro_petal_geometry(
         "floating_boat_petal_orientation": True,
         "horizontal_span_scale": 1.46,
         "horizontally_elliptical_halo": True,
-        "halo_aspect_ratio": 1.38,
+        "halo_aspect_ratio": 1.45,
         "horizontal_sweeping_prussian_brushwork": True,
+        "sculpted_longitudinal_silk_folds": True,
+        "num_silk_crease_folds": 6,
+        "curled_upper_right_lip_crease": True,
+        "restrained_prussian_slate_backdrop": True,
+        "halo_spotlight_dialed_back": True,
         "pinched_upturned_left_tip": True,
         "scalloped_ivory_upper_right_crest": True,
         "cupped_crescent_teardrop": True,
@@ -1585,12 +1594,14 @@ def sculpted_macro_petal_geometry(
             "cream_lit": (0.960, 0.955, 0.924, 1.0),
             "cream_ridge": (0.960, 0.942, 0.864, 1.0),
             "cool_ice_vein": (0.868, 0.912, 0.960, 1.0),
+            "dove_periwinkle_valley": (0.632, 0.694, 0.834, 1.0),
             "silver_periwinkle_fold": (0.568, 0.632, 0.782, 1.0),
             "deep_fold_hollow": (0.486, 0.556, 0.720, 1.0),
             "moon_underside": (0.431, 0.502, 0.667, 1.0),
-            "vortex_prussian": (0.036, 0.080, 0.172, 1.0),
-            "vortex_slate_indigo": (0.142, 0.276, 0.464, 1.0),
-            "vortex_bristle_lit": (0.226, 0.382, 0.600, 1.0),
+            "vortex_prussian": (0.032, 0.075, 0.165, 1.0),
+            "vortex_slate_indigo": (0.118, 0.236, 0.408, 1.0),
+            "vortex_bristle_lit": (0.178, 0.316, 0.508, 1.0),
+            "vortex_restrained_halo": (0.172, 0.308, 0.496, 1.0),
         },
     }
 
@@ -1862,8 +1873,10 @@ def sculpted_backlit_cloud_plume_geometry(
         "zero_forked_v_split": True,
         "closed_ul_arch_notch": True,
         "trailing_wispy_puffs_count": 3,
-        "ul_underside_periwinkle_rgba": (0.659, 0.745, 0.863, 1.0),
-        "ul_crest_cream_rgba": (0.958, 0.948, 0.892, 1.0),
+        "ul_underside_periwinkle_rgba": (0.525, 0.624, 0.784, 1.0),
+        "ul_crest_cream_rgba": (0.960, 0.946, 0.878, 1.0),
+        "dry_brush_tooth_feathered_crowns": True,
+        "richer_periwinkle_slate_undersides": True,
         "deeper_sweeping_cerulean_sky": True,
         "sky_cerulean_deep_rgba": (0.238, 0.452, 0.798, 1.0),
         "sky_cerulean_mid_rgba": (0.332, 0.556, 0.862, 1.0),
@@ -1885,10 +1898,11 @@ def sculpted_backlit_cloud_plume_geometry(
             "slate_periwinkle": np.array([0.561, 0.651, 0.792], dtype=np.float32), # #8FA6CA cool periwinkle-slate underside
         },
         "pigments_rgba": {
-            "rim_gold_cream": (0.960, 0.948, 0.886, 1.0),
-            "ochre_crown": (0.952, 0.934, 0.866, 1.0),
+            "rim_gold_cream": (0.960, 0.946, 0.878, 1.0),
+            "ochre_crown": (0.952, 0.928, 0.832, 1.0),
             "mid_cream": (0.946, 0.926, 0.868, 1.0),
-            "slate_periwinkle": (0.561, 0.651, 0.792, 1.0),
+            "slate_periwinkle": (0.525, 0.624, 0.784, 1.0),
+            "slate_periwinkle_hi": (0.620, 0.710, 0.844, 1.0),
         },
     }
 
@@ -2774,16 +2788,27 @@ def compute_05_04b_curved_framing_grass(
         "cuff_fold_style": "broad_painterly_gouache_folds",
         "sunlit_grass_tip_accents": True,
         "varied_crossing_grass_angles": True,
+        "warm_golden_ochre_grass_cradle": True,
+        "broader_arching_blade_scale": 1.16,
+        "olive_moss_undersides": True,
         "hold_step": int(hold_step),
         "arrival_gust": round(arrival_gust, 4),
         "sunlit_rim_weight": np.asarray(sunlit_rim_weight, dtype=np.float32),
         "olive_underside_weight": np.asarray(olive_underside_weight, dtype=np.float32),
         "tip_taper": np.asarray(tip_taper, dtype=np.float32),
         "pigments": {
-            "deep_olive_moss": np.array([0.149, 0.188, 0.078], dtype=np.float32),   # #263014 deep dark-umber/olive-moss corner
-            "mid_meadow_olive": np.array([0.227, 0.275, 0.110], dtype=np.float32),  # #3A461C rich dark olive-moss shadow
-            "golden_ochre_rim": np.array([0.862, 0.808, 0.428], dtype=np.float32),  # #DCCE6D warm golden-ochre edge streak
-            "sunlit_cream_tip": np.array([0.908, 0.858, 0.508], dtype=np.float32),  # warm backlit golden-ochre tip accent
+            "deep_olive_moss": np.array([0.168, 0.212, 0.088], dtype=np.float32),   # #2B3616 deep olive-moss corner grounding
+            "mid_meadow_olive": np.array([0.278, 0.334, 0.132], dtype=np.float32),  # #475522 layered olive-moss underside
+            "golden_ochre_face": np.array([0.784, 0.710, 0.357], dtype=np.float32), # #C8B55B warm golden-ochre sunlit face
+            "golden_ochre_rim": np.array([0.875, 0.788, 0.420], dtype=np.float32),  # #DFC96B bright golden-ochre sunlit face/edge
+            "sunlit_cream_tip": np.array([0.922, 0.858, 0.495], dtype=np.float32),  # #EBDB7E backlit golden-ochre tip accent
+        },
+        "pigments_rgba": {
+            "deep_olive_moss": (0.168, 0.212, 0.088, 1.0),
+            "olive_moss_underside": (0.278, 0.334, 0.132, 1.0),
+            "golden_ochre_face": (0.784, 0.710, 0.357, 1.0),
+            "golden_ochre_sunlit": (0.875, 0.788, 0.420, 1.0),
+            "sunlit_cream_tip": (0.922, 0.858, 0.495, 1.0),
         },
     }
 
@@ -3370,23 +3395,29 @@ def compute_05_05b_circular_sky_and_petal_params(
         "horizontal_span_scale": 1.46,
         "petal_tilt_deg": 16.5,
         "horizontally_elliptical_halo": True,
-        "halo_aspect_ratio": 1.38,
+        "halo_aspect_ratio": 1.45,
         "horizontal_sweeping_prussian_brushwork": True,
+        "sculpted_longitudinal_silk_folds": True,
+        "restrained_prussian_slate_backdrop": True,
+        "halo_spotlight_dialed_back": True,
         "pigments": {
-            "prussian_deep": np.array([0.048, 0.110, 0.238], dtype=np.float32),              # #0C1C3D rich Prussian-navy sweep
-            "prussian_mid": np.array([0.088, 0.194, 0.362], dtype=np.float32),               # #16315C velvety Prussian-indigo mid sweep
-            "slate_indigo_swirl": np.array([0.168, 0.314, 0.514], dtype=np.float32),         # #2B5083 muted slate-teal/indigo sweep
-            "slate_indigo_bristle": np.array([0.242, 0.402, 0.618], dtype=np.float32),       # #3E669E luminous mid-halo brush sweep
-            "slate_indigo_halo": np.array([0.248, 0.408, 0.624], dtype=np.float32),          # soft radial glow behind petal
+            "prussian_deep": np.array([0.048, 0.108, 0.232], dtype=np.float32),              # #0C1B3B rich Prussian-navy sweep
+            "prussian_mid": np.array([0.078, 0.172, 0.324], dtype=np.float32),               # #142C53 velvety Prussian-slate mid sweep
+            "slate_indigo_swirl": np.array([0.118, 0.236, 0.408], dtype=np.float32),         # #1E3C68 moody Prussian-slate sweep
+            "slate_indigo_bristle": np.array([0.178, 0.316, 0.508], dtype=np.float32),       # #2D5182 restrained teal-indigo sweep
+            "slate_indigo_halo": np.array([0.172, 0.308, 0.496], dtype=np.float32),          # subtler cradling wash behind petal
             "petal_cream_crown": np.array([0.960, 0.934, 0.846], dtype=np.float32),          # #FFF8E6-derived warm cream-ivory crest
+            "petal_dove_valley": np.array([0.632, 0.694, 0.834], dtype=np.float32),          # #A1B1D5 soft dove-periwinkle fold valley
             "petal_periwinkle_underside": np.array([0.494, 0.576, 0.769], dtype=np.float32), # #7E93C4 cupped silver-periwinkle fold
         },
         "pigments_rgba": {
-            "prussian_deep": (0.048, 0.110, 0.238, 1.0),
-            "prussian_mid": (0.088, 0.194, 0.362, 1.0),
-            "slate_indigo_swirl": (0.168, 0.314, 0.514, 1.0),
-            "slate_indigo_bristle": (0.242, 0.402, 0.618, 1.0),
+            "prussian_deep": (0.048, 0.108, 0.232, 1.0),
+            "prussian_mid": (0.078, 0.172, 0.324, 1.0),
+            "slate_indigo_swirl": (0.118, 0.236, 0.408, 1.0),
+            "slate_indigo_bristle": (0.178, 0.316, 0.508, 1.0),
+            "slate_indigo_halo": (0.172, 0.308, 0.496, 1.0),
             "petal_cream_ridge": (0.960, 0.934, 0.846, 1.0),
+            "petal_dove_valley": (0.632, 0.694, 0.834, 1.0),
             "petal_silver_fold": (0.494, 0.576, 0.769, 1.0),
             "petal_deep_fold": (0.400, 0.486, 0.682, 1.0),
         },
@@ -3492,6 +3523,11 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "asymmetric_organic_flank_grass": True if shot_id == "05-01a" else False,
         "crossing_flank_blade_angles": True if shot_id == "05-01a" else False,
         "faceted_diagonal_cumulus_banks": True if shot_id == "05-01a" else False,
+        "chunky_faceted_broad_brush_cumulus_puffs": True if shot_id == "05-01a" else False,
+        "dry_brush_tooth_feathered_cloud_edges": True,
+        "warm_golden_ochre_arching_framing_grass": True if shot_id == "05-01a" else False,
+        "blade_width_scale": 1.16 if shot_id == "05-01a" else 1.0,
+        "inward_arch_curvature_boost": 1.25 if shot_id == "05-01a" else 1.0,
         "wispy_broken_cloud_tail_puffs": True if shot_id == "05-01a" else False,
         "multi_tiered_cumulus_composition": True if shot_id == "05-01a" else False,
         "upper_left_cumulus_tower_and_lower_right_bank": True if shot_id == "05-01a" else False,
@@ -3522,12 +3558,14 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "sky_cornflower_sweep": np.array([0.455, 0.624, 0.878], dtype=np.float32),     # #749FE0 cornflower sweep
         },
         "pigments_rgba": {
-            "sunlit_golden_ochre": (0.902, 0.842, 0.432, 1.0),
-            "golden_ochre_edge": (0.848, 0.778, 0.352, 1.0),
-            "olive_moss_underside": (0.176, 0.220, 0.098, 1.0),
-            "cumulus_golden_top": (0.958, 0.916, 0.768, 1.0),
-            "cumulus_periwinkle_slate": (0.525, 0.608, 0.778, 1.0),
-            "cumulus_periwinkle_slate_deep": (0.396, 0.482, 0.692, 1.0),
+            "sunlit_golden_ochre": (0.916, 0.848, 0.468, 1.0),
+            "golden_ochre_face": (0.784, 0.710, 0.357, 1.0),
+            "golden_ochre_edge": (0.875, 0.788, 0.420, 1.0),
+            "olive_moss_underside": (0.328, 0.376, 0.148, 1.0),
+            "cumulus_creamy_crown": (0.960, 0.945, 0.882, 1.0),
+            "cumulus_golden_top": (0.958, 0.922, 0.794, 1.0),
+            "cumulus_periwinkle_slate": (0.588, 0.690, 0.839, 1.0),
+            "cumulus_periwinkle_slate_deep": (0.490, 0.600, 0.769, 1.0),
             "sky_cerulean_rich": (0.268, 0.448, 0.778, 1.0),
             "sky_cerulean_mid": (0.405, 0.568, 0.842, 1.0),
             "sky_cerulean_bowl_hi": (0.578, 0.708, 0.902, 1.0),
