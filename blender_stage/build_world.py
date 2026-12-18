@@ -1578,17 +1578,17 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88, blo
     map_r.inputs["To Max"].default_value = 1.0
     nt.links.new(add_fac.outputs["Value"], map_r.inputs["Value"])
 
-    # 4-stop cumulus volumetric ColorRamp: muted indigo underbelly -> periwinkle -> warm cream -> golden-cream rim
+    # 4-stop cumulus volumetric ColorRamp: deep slate-periwinkle underbelly -> periwinkle -> warm cream -> ivory-cream crown
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.interpolation = 'LINEAR'
     el = ramp.color_ramp.elements
     el[0].position = 0.0
-    el[0].color = _srgb_to_lin(pig["under_indigo"])
-    el[1].position = 0.92
+    el[0].color = _srgb_to_lin(pig.get("under_slate_deep", pig["under_indigo"]))
+    el[1].position = 0.90
     el[1].color = _srgb_to_lin(pig["rim_gold_cream"])
-    el_m1 = ramp.color_ramp.elements.new(0.36)
+    el_m1 = ramp.color_ramp.elements.new(0.34)
     el_m1.color = _srgb_to_lin(pig["mid_periwinkle"])
-    el_m2 = ramp.color_ramp.elements.new(0.68)
+    el_m2 = ramp.color_ramp.elements.new(0.66)
     el_m2.color = _srgb_to_lin(pig["crown_cream"])
     nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
 

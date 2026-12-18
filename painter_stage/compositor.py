@@ -214,6 +214,7 @@ def compute_cut_aware_post_cfg(
         overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.018)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_backlit_plume_sculpt"] = max(float(base_cfg.impasto_backlit_plume_sculpt), 0.92)
+            overrides["impasto_hand_diagonal_lean"] = max(float(base_cfg.impasto_hand_diagonal_lean), 11.5)
             if "local_f24" in shot_info:
                 lf_4b = int(shot_info["local_f24"])
                 if 0 <= lf_4b < 6:

@@ -594,21 +594,21 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sh_col   = np.array([0.142, 0.258, 0.118], dtype=np.float32)  # rich dark-olive/forest cast shadow on meadow
 
     ox, oy = -0.05 * W, 1.14 * H
-    # Build pixel-accurate continuous scalloped skirt hem region on the lower-left patch (Round 58: gently broadened!)
-    sx_max = int(min(W, round(0.50 * W)))
-    sy_min = int(max(0, round(0.46 * H)))
+    # Build pixel-accurate continuous scalloped skirt hem region on the lower-left patch (Round 58 + 61: fuller pleated diagonal sweep!)
+    sx_max = int(min(W, round(0.56 * W)))
+    sy_min = int(max(0, round(0.40 * H)))
     yy_s, xx_s = np.mgrid[sy_min:H, 0:sx_max].astype(np.float32)
     dx_s = xx_s - ox
     dy_s = yy_s - oy
     r_s = np.sqrt(dx_s * dx_s + dy_s * dy_s)
     ang_s = np.arctan2(dy_s, dx_s)  # angles from -65 deg (top-left) to -5 deg (bottom-right)
-    # Organic scalloped pleated hem radius R_hem(ang): 5 graceful undulating cloth pleats!
+    # Organic scalloped pleated hem radius R_hem(ang): graceful undulating diagonal cloth pleats!
     ang_deg_s = np.degrees(ang_s)
-    # Round 45 + 58: Broadened billowing asymmetric pleated hem radius R_hem(ang)
-    pleat_wave = np.sin((ang_deg_s + 54.0) * (math.pi / 11.2))
+    # Round 45 + 58 + 61: Fuller, gracefully pleated diagonal linen dress corner
+    pleat_wave = np.sin((ang_deg_s + 54.0) * (math.pi / 10.6))
     pleat_wave2 = np.cos((ang_deg_s + 46.0) * (math.pi / 19.5))
-    pleat_facet = np.tanh(2.0 * np.sin((ang_deg_s + 52.0) * (math.pi / 14.5)))
-    r_hem = W * (0.408 + 0.019 * pleat_wave + 0.016 * pleat_wave2 + 0.011 * pleat_facet - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
+    pleat_facet = np.tanh(2.0 * np.sin((ang_deg_s + 52.0) * (math.pi / 14.0)))
+    r_hem = W * (0.456 + 0.022 * pleat_wave + 0.018 * pleat_wave2 + 0.012 * pleat_facet - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
     # Softly fade radial boundary for smooth 1.5px anti-aliased hand-painted edge
     skirt_alpha = np.clip((r_hem - r_s) / 2.2, 0.0, 1.0) * (ang_deg_s > -74.0) * (ang_deg_s < 4.0)
     # Soft broad warm olive-moss ground shadow extending gently beyond hem (zero dark sticker contour!)
@@ -672,12 +672,12 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     band_lit   = np.array([0.955, 0.938, 0.882], dtype=np.float32)  # warm paper-white silk ribbon
     band_shad  = np.array([0.742, 0.768, 0.838], dtype=np.float32)  # cool periwinkle ribbon shadow
 
-    # Wide graceful summer straw hat proportions (unmistakably wide brim vs refined crown!)
+    # Wide graceful summer straw hat proportions (Round 61: taller rounded dome crown!)
     rx_b = r_brim_px * 1.18
     ry_b = r_brim_px * 0.62
     rx_c = r_brim_px * 0.54
-    ry_c = r_brim_px * 0.28
-    crown_h = r_brim_px * 0.38
+    ry_c = r_brim_px * 0.30
+    crown_h = r_brim_px * 0.48
     hy_c_base = hy - r_brim_px * 0.04
     hy_c_top = hy_c_base - crown_h
 

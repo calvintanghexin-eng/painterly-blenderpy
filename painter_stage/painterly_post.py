@@ -88,6 +88,7 @@ class PainterlyPostParams:
     impasto_macro_petal_sculpt: float = 0.0
     impasto_rolling_sky_sculpt: float = 0.0
     impasto_backlit_plume_sculpt: float = 0.0
+    impasto_hand_diagonal_lean: float = 0.0
     impasto_white_night_particle_sculpt: float = 0.0
     impasto_straw_hat_skirt_sculpt: float = 0.0
     impasto_horizon_cumulus_sculpt: float = 0.0
@@ -1228,6 +1229,7 @@ def apply_painterly_post(
             macro_petal_sculpt=float(cfg.impasto_macro_petal_sculpt),
             rolling_sky_sculpt=float(cfg.impasto_rolling_sky_sculpt),
             backlit_plume_sculpt=float(cfg.impasto_backlit_plume_sculpt),
+            hand_diagonal_lean=float(cfg.impasto_hand_diagonal_lean),
             white_night_particle_sculpt=float(cfg.impasto_white_night_particle_sculpt),
             straw_hat_skirt_sculpt=float(cfg.impasto_straw_hat_skirt_sculpt),
             horizon_cumulus_sculpt=float(cfg.impasto_horizon_cumulus_sculpt),

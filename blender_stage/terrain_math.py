@@ -850,10 +850,10 @@ def sculpted_straw_hat_geometry(
     center=(-0.62, 0.14, 0.0),
     brim_radius=0.225,
     crown_radius=0.105,
-    crown_height=0.092,
+    crown_height=0.118,
     n_seg=48,
     n_brim_rings=6,
-    n_crown_rings=5,
+    n_crown_rings=6,
     seed=3031,
 ):
     """Build a sculpted painterly 3D straw hat mesh (brim + crown + organic weave facets + flutter ribbon).
@@ -902,16 +902,17 @@ def sculpted_straw_hat_geometry(
             faces.append((ra[ai], rb[ai], rb[aj], ra[aj]))
             part_ids.append(0)
 
-    # 2. Sculpted tapered boater crown with faceted side walls and softly indented crown top
+    # 2. Round 61: Taller, more rounded woven straw dome crown with concentric honey-gold/toasted-ochre weave bands
     crown_rings = [brim_rings[-1]]
     for ri in range(1, n_crown_rings + 1):
         u = float(ri) / float(n_crown_rings)
-        r_c = crown_radius * (1.0 - 0.08 * u)
-        z_c = 0.008 + crown_height * u
+        dome_taper = math.sqrt(max(0.18, 1.0 - 0.52 * (u ** 2.1)))
+        r_c = crown_radius * dome_taper
+        z_c = 0.008 + crown_height * math.sin(u * 0.5 * math.pi)
         ring = []
         for ai, ang in enumerate(angles):
-            # Subtle sculpted straw-weave planar bevels + horizontal straw-coil ridges around crown
-            facet_r = 1.0 + 0.016 * math.sin(11.0 * ang + ri * 0.4) + 0.010 * math.sin(u * 8.0 * math.pi)
+            # Subtle sculpted straw-weave planar bevels + concentric straw-coil ridges around rounded dome
+            facet_r = 1.0 + 0.016 * math.sin(11.0 * ang + ri * 0.4) + 0.012 * math.sin(u * 10.0 * math.pi)
             lx = r_c * facet_r * math.cos(ang)
             ly = r_c * facet_r * math.sin(ang)
             dz_f = float(painterly_facet_displacement(lx, ly, z_c, scale=28.0, amplitude=0.0032, levels=4, seed=seed + 17))
@@ -926,9 +927,9 @@ def sculpted_straw_hat_geometry(
             faces.append((ra[ai], rb[ai], rb[aj], ra[aj]))
             part_ids.append(1)
 
-    # Crown top cap with subtle hand-sculpted dome depression
+    # Rounded woven dome crown apex
     top_center_idx = len(verts)
-    verts.append((cx, cy, cz + 0.008 + crown_height - 0.0035))
+    verts.append((cx, cy, cz + 0.008 + crown_height + 0.006))
     top_ring = crown_rings[-1]
     for ai in range(n_seg):
         aj = (ai + 1) % n_seg
@@ -998,6 +999,10 @@ def sculpted_straw_hat_geometry(
         "velvety_olive_moss_brim_cast_shadow": True,
         "balanced_warm_olive_ochre_meadow": True,
         "warmer_honey_gold_crown_glow": True,
+        "taller_rounded_dome_crown": True,
+        "concentric_honey_toasted_weave_bands": True,
+        "crown_cast_shadow_on_brim": True,
+        "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
             "warm_woven_mid": np.array([0.922, 0.896, 0.826], dtype=np.float32),    # #EBE4D3 warm cream-linen midtone
@@ -1034,8 +1039,8 @@ def sculpted_straw_hat_geometry(
 
 def sculpted_linen_skirt_geometry(
     origin=(-0.92, -0.22, 0.0),
-    length=0.58,
-    width=0.62,
+    length=0.70,
+    width=0.74,
     n_pleats=6,
     n_u=24,
     n_v=18,
@@ -1112,7 +1117,9 @@ def sculpted_linen_skirt_geometry(
         "muted_lavender_grey_linen_pleats": True,
         "sharpened_angular_skirt_facets": True,
         "broader_billowing_linen_skirt": True,
-        "skirt_hem_broadening_scale": 1.085,
+        "skirt_hem_broadening_scale": 1.22,
+        "fuller_pleated_diagonal_linen_corner": True,
+        "warm_ivory_periwinkle_slate_folds": True,
         "airy_warm_taupe_lavender_folds": True,
         "pigments": {
             "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
@@ -1747,21 +1754,30 @@ def sculpted_cumulus_billow_geometry(
         "rounded_gouache_puff_lobes": bool(blocky_puff_mode),
         "soft_midtone_bridge": True,
         "fuller_multi_tiered_cumulus_banks": True,
+        "sculpted_multi_lobed_billowing_cumulus": True,
+        "diagonal_trailing_cumulus_wisps": True,
+        "tactile_curved_gouache_sky_bowl": True,
         "dry_brush_tooth_feathered_edges": True,
         "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
         "pigments": {
-            "rim_gold_cream": np.array([0.960, 0.949, 0.898], dtype=np.float32),    # #FDF8E8 warm-cream sunlit crown
-            "crown_cream": np.array([0.954, 0.925, 0.808], dtype=np.float32),       # #F7ECCD sunlit ivory body
-            "mid_bridge_lavender": np.array([0.798, 0.832, 0.876], dtype=np.float32),  # #CBD4E0 soft feathered mid-tone bridge
-            "mid_periwinkle": np.array([0.620, 0.706, 0.847], dtype=np.float32),    # #9EB4D8 layered cool periwinkle-slate
-            "under_indigo": np.array([0.494, 0.600, 0.780], dtype=np.float32),      # #7E99C7 layered cool periwinkle underside
+            "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
+            "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
+            "mid_bridge_lavender": np.array([0.784, 0.822, 0.874], dtype=np.float32),  # #C8D2DF soft feathered mid-tone bridge
+            "mid_periwinkle": np.array([0.604, 0.698, 0.847], dtype=np.float32),    # #9AB2D8 cool slate-periwinkle halftone
+            "under_indigo": np.array([0.462, 0.572, 0.768], dtype=np.float32),      # #7692C4 cool slate-periwinkle underside
+            "under_slate_deep": np.array([0.368, 0.482, 0.690], dtype=np.float32),  # #5E7BB0 deeper sculpted slate-periwinkle underside
+            "sky_gouache_deep": np.array([0.262, 0.456, 0.786], dtype=np.float32),  # #4374C8 tactile deep cerulean gouache
+            "sky_gouache_lit": np.array([0.528, 0.692, 0.916], dtype=np.float32),   # #87B0EA luminous cornflower dry-brush sweep
         },
         "pigments_rgba": {
-            "rim_gold_cream": (0.960, 0.949, 0.898, 1.0),
-            "crown_cream": (0.954, 0.925, 0.808, 1.0),
-            "mid_bridge_lavender": (0.798, 0.832, 0.876, 1.0),
-            "mid_periwinkle": (0.620, 0.706, 0.847, 1.0),
-            "under_indigo": (0.494, 0.600, 0.780, 1.0),
+            "rim_gold_cream": (0.960, 0.950, 0.902, 1.0),
+            "crown_cream": (0.952, 0.924, 0.806, 1.0),
+            "mid_bridge_lavender": (0.784, 0.822, 0.874, 1.0),
+            "mid_periwinkle": (0.604, 0.698, 0.847, 1.0),
+            "under_indigo": (0.462, 0.572, 0.768, 1.0),
+            "under_slate_deep": (0.368, 0.482, 0.690, 1.0),
+            "sky_gouache_deep": (0.262, 0.456, 0.786, 1.0),
+            "sky_gouache_lit": (0.528, 0.692, 0.916, 1.0),
         },
     }
 

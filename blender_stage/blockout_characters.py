@@ -623,19 +623,20 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     m_obj = meshes[0]
 
     pb = arm.pose.bones
+    # Round 61: Slimmer, more naturally curved & closer-spaced fingers (reducing stiff wide star-splay)
     finger_poses = {
-        "index_01":  (math.radians(-6.0),  0.0, math.radians(+16.0)),
-        "index_02":  (math.radians(+6.0),  0.0, math.radians(+4.0)),
-        "index_03":  (math.radians(+4.0),  0.0, 0.0),
-        "middle_01": (math.radians(-4.0),  0.0, math.radians(-12.0)),
-        "middle_02": (math.radians(+6.0),  0.0, math.radians(-3.0)),
-        "middle_03": (math.radians(+4.0),  0.0, 0.0),
-        "ring_01":   (math.radians(+4.0),  0.0, math.radians(-18.0)),
-        "ring_02":   (math.radians(+10.0), 0.0, 0.0),
-        "pinky_01":  (math.radians(+8.0),  0.0, math.radians(-24.0)),
-        "pinky_02":  (math.radians(+12.0), 0.0, 0.0),
-        "thumb_01":  (math.radians(-8.0),  0.0, math.radians(+22.0)),
-        "thumb_02":  (math.radians(+6.0),  0.0, 0.0),
+        "index_01":  (math.radians(-4.0),  0.0, math.radians(+11.0)),
+        "index_02":  (math.radians(+8.0),  0.0, math.radians(+3.0)),
+        "index_03":  (math.radians(+6.0),  0.0, 0.0),
+        "middle_01": (math.radians(-2.0),  0.0, math.radians(-7.0)),
+        "middle_02": (math.radians(+8.0),  0.0, math.radians(-2.0)),
+        "middle_03": (math.radians(+6.0),  0.0, 0.0),
+        "ring_01":   (math.radians(+5.0),  0.0, math.radians(-12.0)),
+        "ring_02":   (math.radians(+12.0), 0.0, 0.0),
+        "pinky_01":  (math.radians(+9.0),  0.0, math.radians(-16.0)),
+        "pinky_02":  (math.radians(+14.0), 0.0, 0.0),
+        "thumb_01":  (math.radians(-6.0),  0.0, math.radians(+16.0)),
+        "thumb_02":  (math.radians(+8.0),  0.0, 0.0),
     }
     for bname, rot_xyz in finger_poses.items():
         if bname in pb:
@@ -651,14 +652,14 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     up_c = Vector(R_cam[:, 1])
     fwd_c = Vector(-R_cam[:, 2])
 
-    # Slimmer male hand proportions (narrower across palm X = 0.88x, graceful fingers Z = 1.04x!)
-    ang_tilt = math.radians(10.0)
+    # Round 61: Natural ~12 deg diagonal lean toward upper-left cumulus plume + slimmer hand proportions!
+    ang_tilt = math.radians(12.0)
     z_hand = (up_c * math.cos(ang_tilt) - right_c * math.sin(ang_tilt)).normalized()
     y_hand = fwd_c.normalized()
     x_hand = y_hand.cross(z_hand).normalized()
     z_hand = x_hand.cross(y_hand).normalized()
 
-    sc_x, sc_y, sc_z = 0.28, 0.29, 0.33
+    sc_x, sc_y, sc_z = 0.255, 0.285, 0.335
     M_rot = Matrix((
         (x_hand.x * sc_x, y_hand.x * sc_y, z_hand.x * sc_z, 0.0),
         (x_hand.y * sc_x, y_hand.y * sc_y, z_hand.y * sc_z, 0.0),
@@ -708,11 +709,15 @@ def compute_05_04b_backlit_hand_spec():
         "articulated_metacarpal_thumb_planes": True,
         "sculpted_anatomical_hand_planes": True,
         "folded_linen_cuff_creases": True,
+        "diagonal_reach_angle_deg": 12.0,
+        "slimmer_curved_closer_fingers": True,
+        "warmer_terracotta_umber_palm_hollow": True,
+        "subtle_knuckle_planes": True,
         "pigments_rgba": {
-            "skin_peach_lit": _srgb_to_lin((0.958, 0.808, 0.654)),        # #F4CEAA luminous peach-cream dorsal/knuckle plane
-            "skin_peach_terracotta_mid": _srgb_to_lin((0.902, 0.642, 0.478)), # #E6A47A rich warm peach-terracotta midtone
-            "skin_rose_terracotta": _srgb_to_lin((0.712, 0.402, 0.292)),  # #B5664A sculpted palm-hollow/finger-base shadow
-            "skin_rose_umber": _srgb_to_lin((0.568, 0.296, 0.218)),       # #914B38 articulated thumb-base/crease shadow
+            "skin_peach_lit": _srgb_to_lin((0.958, 0.820, 0.670)),        # #F4D1AB luminous peach-cream dorsal/knuckle plane
+            "skin_peach_terracotta_mid": _srgb_to_lin((0.912, 0.658, 0.486)), # #E8A87C rich warm peach-terracotta midtone
+            "skin_rose_terracotta": _srgb_to_lin((0.722, 0.408, 0.286)),  # #B86849 warmer terracotta shaded palm hollow
+            "skin_rose_umber": _srgb_to_lin((0.572, 0.298, 0.208)),       # #924C35 warmer terracotta-umber hollow/crease shadow
             "rim_golden_cream": _srgb_to_lin((0.960, 0.948, 0.822)),      # #FFF6D2 crisp directional backlit golden-cream rim
             "finger_web_sss_amber": _srgb_to_lin((0.958, 0.682, 0.368)),  # warm-amber translucent finger-web SSS glow
             "finger_web_sss_apricot": _srgb_to_lin((0.960, 0.768, 0.462)),# apricot-gold translucent finger-web SSS glow
@@ -1108,13 +1113,14 @@ def _pose_live_f4b_hand(b: float):
         pb["hand"].rotation_mode = 'XYZ'
         pb["hand"].rotation_euler = Euler((math.radians(hand_rx), math.radians(hand_ry), math.radians(hand_rz)), 'XYZ')
 
-    # Staggered organic finger unfurling during lift + active progressive finger splaying & subtle inward curl during approach!
+    # Round 61: Staggered organic finger unfurling with slimmer, closer-spaced & more naturally curved fingers
+    # (reducing stiff wide star-splay while keeping open sunlit sky gaps!)
     finger_choreo = [
-        ("thumb",  0.00, 24.0,  -4.0,  +6.0,  +8.0, +20.0, +32.0),
-        ("index",  0.05, 36.0,  -4.0,  +6.0,  +5.0, +15.0, +29.0),
-        ("middle", 0.14, 42.0,  -2.0,  +9.0,  -3.0, -10.5, -21.0),
-        ("ring",   0.25, 48.0,  +3.0, +13.0,  -6.0, -17.0, -29.0),
-        ("pinky",  0.36, 54.0,  +6.0, +16.0,  -9.0, -23.0, -36.0),
+        ("thumb",  0.00, 24.0,  -2.0,  +7.0,  +6.0, +15.0, +24.0),
+        ("index",  0.05, 36.0,  -2.0,  +8.0,  +4.0, +10.5, +20.0),
+        ("middle", 0.14, 42.0,  +0.0, +10.0,  -2.0,  -6.5, -14.0),
+        ("ring",   0.25, 48.0,  +4.0, +14.0,  -4.5, -11.5, -20.0),
+        ("pinky",  0.36, 54.0,  +7.0, +17.0,  -6.5, -16.0, -25.0),
     ]
     for fi, (fname, lag_b, c_st, c_op, c_nr, sp_st, sp_op, sp_nr) in enumerate(finger_choreo):
         uf = float(np.clip((b - (10.25 + lag_b)) / 1.95, 0.0, 1.0))

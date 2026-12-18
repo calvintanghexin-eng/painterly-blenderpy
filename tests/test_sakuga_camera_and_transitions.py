@@ -11504,6 +11504,241 @@ def test_round60_05_04b_sculpted_anatomical_hand_planes_folded_cuff_and_grass_ri
                 sys.modules[k] = v
 
 
+def test_round61_05_02_sculpted_multi_lobed_cumulus_and_tactile_sky_brushwork():
+    """Verify Round 61 `05-02`:
+      1) Sculpted multi-lobed billowing cumulus shading (crisp warm-ivory sunlit upper crowns vs.
+         cool slate-periwinkle shaded undersides, sunlit-top polarity, bit-exact on-2s lock).
+      2) Tactile curved broad-brush gouache sky brushwork richness in the cerulean bowl (0% forbidden colors).
+      3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sky_bowl = (((xx - 0.49 * W) / (0.28 * W)) ** 2 + ((yy - 0.48 * H) / (0.34 * H)) ** 2) <= 1.0
+
+    img88 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, 88, se.draw_curved_stroke)
+    img89 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes, 89, se.draw_curved_stroke)
+    assert np.array_equal(img88, img89), "05-02 must stay bit-exact on-2s locked (88/89)"
+
+    safe = ppost.enforce_palette_safety(img88)
+    assert pal.check_forbidden_colors(safe)["ok"], "Forbidden color in Round 61 05-02"
+
+    luma = (0.2126 * safe[..., 0] + 0.7152 * safe[..., 1] + 0.0722 * safe[..., 2]).astype(np.float32)
+    sat = (safe.max(axis=-1) - safe.min(axis=-1)) / np.maximum(safe.max(axis=-1), 1e-4)
+
+    is_crown = sky_bowl & (luma > 0.80) & (sat < 0.24)
+    is_peri = sky_bowl & (luma > 0.50) & (luma <= 0.76) & (safe[..., 2] > safe[..., 0] + 0.08) & (sat < 0.44)
+    is_open_sky = sky_bowl & (luma < 0.66) & (safe[..., 2] > safe[..., 1] + 0.14) & (safe[..., 2] > safe[..., 0] + 0.28)
+
+    assert int(is_crown.sum()) >= 400 and int(is_peri.sum()) >= 300, (
+        "Expected both sunlit warm-ivory crowns and sculpted cool slate-periwinkle undersides"
+    )
+    crown_luma = float(luma[is_crown].mean())
+    peri_luma = float(luma[is_peri].mean())
+    assert (crown_luma - peri_luma) >= 0.18, (
+        f"Expected strong sunlit crown vs. slate-periwinkle underside contrast (>=0.18), got {crown_luma - peri_luma:.3f}"
+    )
+    assert float(yy[is_crown].mean()) < float(yy[is_peri].mean()), "Expected sunlit-top / periwinkle-underside polarity"
+    assert int(is_open_sky.sum()) >= 400, "Expected open cerulean sky bowl"
+    assert float(luma[is_open_sky].std()) >= 0.015, (
+        f"Expected tactile curved gouache brushwork modulation in cerulean sky bowl (>=0.015), got {float(luma[is_open_sky].std()):.4f}"
+    )
+
+    cld_3d = tm.sculpted_cumulus_billow_geometry()
+    assert cld_3d["sculpted_multi_lobed_billowing_cumulus"] is True
+    assert cld_3d["diagonal_trailing_cumulus_wisps"] is True
+    assert cld_3d["tactile_curved_gouache_sky_bowl"] is True
+    for k_rgba, rgba in cld_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round61_05_04b_diagonal_hand_reach_slimmer_fingers_and_halo_free_rim():
+    """Verify Round 61 `05-04b`:
+      1) Hand/forearm pose leans naturally (~10-14 deg CCW) toward the upper-left cumulus plume
+         with slimmer, closer-spaced gently curved fingers compared to the vertical wide-splayed input.
+      2) Warmer terracotta-umber shaded palm hollow & crisp halo-free golden-cream backlit rim (0% forbidden colors).
+      3) 3D mirror parity in `blender_stage/blockout_characters.py` (strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.85
+    plume = (np.abs((xx - 0.26 * W) + 0.50 * (yy - 0.28 * H)) < 0.055 * W) & (yy < 0.56 * H) & (yy > 0.04 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    grass_m = (yy > 0.65 * H) & ((xx < 0.24 * W) | (xx > 0.76 * W))
+    ref[grass_m] = np.array([0.34, 0.46, 0.18], dtype=np.float32)
+
+    # Vertical wide-splayed baseline hand + cuff
+    hand_syn = ((xx - 0.56 * W) / (0.082 * W)) ** 2 + ((yy - 0.64 * H) / (0.120 * H)) ** 2 <= 1.0
+    for fx, fy, rx, ry in (
+        (0.46, 0.66, 0.046, 0.024),
+        (0.48, 0.45, 0.017, 0.095),
+        (0.54, 0.40, 0.017, 0.110),
+        (0.60, 0.43, 0.017, 0.100),
+        (0.66, 0.49, 0.015, 0.080),
+    ):
+        hand_syn |= ((xx - fx * W) / (rx * W)) ** 2 + ((yy - fy * H) / (ry * H)) ** 2 <= 1.0
+    ref[hand_syn] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    cuff_syn = (xx >= 0.50 * W) & (xx <= 0.64 * W) & (yy >= 0.76 * H) & (yy <= 0.99 * H) & (~hand_syn)
+    ref[cuff_syn] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    import compositor as comp_mod
+    base_4b = ppost.get_preset("impasto_daylight")
+    cfg_4b = comp_mod.compute_cut_aware_post_cfg(base_4b, {"shot_id": "05-04b"})
+    assert 10.0 <= float(cfg_4b.impasto_hand_diagonal_lean) <= 14.0
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(61042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=61042, frame_idx=298,
+        diagonal_reach_lean=float(cfg_4b.impasto_hand_diagonal_lean),
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # Detect rendered warm-skin pixels strictly in the central hand corridor (excluding left/right framing grass)
+    skin_out = (
+        (out[..., 0] > out[..., 1] + 0.06)
+        & (out[..., 0] > out[..., 2] + 0.14)
+        & (yy < 0.80 * H)
+        & (xx > 0.30 * W)
+        & (xx < 0.74 * W)
+    )
+    assert int(skin_out.sum()) >= 600
+    upper_in = hand_syn & (yy < 0.52 * H)
+    upper_out = skin_out & (yy < 0.52 * H)
+    assert int(upper_out.sum()) >= 150
+    # 1) Upper fingers lean noticeably leftward toward the upper-left cumulus plume (~10-14 deg CCW)
+    x_in_mean = float(xx[upper_in].mean())
+    x_out_mean = float(xx[upper_out].mean())
+    assert x_out_mean <= x_in_mean - 10.0, (
+        f"Expected diagonal upper-left hand reach (x_out <= x_in - 10px), got x_in={x_in_mean:.1f}, x_out={x_out_mean:.1f}"
+    )
+    # 2) Slimmer, closer-spaced fingers (upper-finger horizontal span narrower than wide-splayed input)
+    span_in = float(np.percentile(xx[upper_in], 95) - np.percentile(xx[upper_in], 5))
+    span_out = float(np.percentile(xx[upper_out], 95) - np.percentile(xx[upper_out], 5))
+    assert span_out < span_in * 0.94, (
+        f"Expected slimmer closer-spaced fingers (span_out < 0.94 * span_in), got {span_out:.1f} vs {span_in:.1f}"
+    )
+    # 3) Halo-free crisp golden-cream backlit rim along left edge + tonal richness
+    luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    assert float(np.percentile(luma_out[skin_out], 95) - np.percentile(luma_out[skin_out], 10)) >= 0.16
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        hand_3d = bc.compute_05_04b_backlit_hand_spec()
+        assert 10.0 <= float(hand_3d["diagonal_reach_angle_deg"]) <= 14.0
+        assert hand_3d["slimmer_curved_closer_fingers"] is True
+        assert hand_3d["warmer_terracotta_umber_palm_hollow"] is True
+        assert hand_3d["subtle_knuckle_planes"] is True
+        for k_rgba, rgba in hand_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round61_05_03b_taller_rounded_straw_crown_shadow_and_fuller_pleated_linen_dress():
+    """Verify Round 61 `05-03b`:
+      1) Taller rounded woven straw dome crown with clear sunlit-dome vs. shaded-brim cast-shadow contrast.
+      2) Expanded, fuller pleated lower-left white linen dress corner (warm-ivory ridges + cool periwinkle-slate valleys).
+      3) Bit-exact on-2s lock (164/165), zero forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_3b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_3b[..., 0], ref_3b[..., 1], ref_3b[..., 2] = 0.50, 0.58, 0.22
+    hx_s, hy_s, rx_s, ry_s = 0.54 * W, 0.38 * H, 0.17 * W, 0.14 * H
+    hat_m = (((xx - hx_s) / rx_s) ** 2 + ((yy - hy_s) / ry_s) ** 2) <= 1.0
+    ref_3b[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = (yy >= 0.36 * H) & (yy <= 0.42 * H) & (xx >= 0.44 * W) & (xx <= 0.76 * W)
+    ref_3b[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    # Compact baseline lower-left skirt mask
+    sk_m = (xx < 0.26 * W) & (yy > 0.62 * H)
+    ref_3b[sk_m] = np.array([0.91, 0.90, 0.89], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(61038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=61038, frame_idx=164,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=61038, frame_idx=165,
+    )
+    assert np.array_equal(out0, out1), "05-03b must stay bit-exact on-2s locked (164/165)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Taller rounded crown dome sunlit apex vs. shaded lower-right brim cast shadow contrast
+    crown_ul = hat_m & (~rib_m) & (xx < hx_s) & (yy < hy_s - 0.15 * ry_s)
+    brim_shd = hat_m & (~rib_m) & (xx > hx_s + 0.25 * rx_s) & (yy > hy_s + 0.10 * ry_s)
+    assert int(crown_ul.sum()) >= 80 and int(brim_shd.sum()) >= 80
+    assert float(luma[crown_ul].mean() - luma[brim_shd].mean()) >= 0.22, (
+        f"Expected strong crown-dome vs. shaded-brim cast-shadow contrast (>=0.22), got "
+        f"{float(luma[crown_ul].mean() - luma[brim_shd].mean()):.3f}"
+    )
+
+    # 2) Expanded fuller pleated lower-left linen dress corner (> 1.15x baseline mask area)
+    sat = (out0.max(axis=-1) - out0.min(axis=-1)) / np.maximum(out0.max(axis=-1), 1e-4)
+    linen_out = (xx < 0.48 * W) & (yy > 0.44 * H) & (luma > 0.62) & (sat < 0.24) & (out0[..., 2] >= out0[..., 1] * 0.88)
+    assert int(linen_out.sum()) >= int(sk_m.sum() * 1.15), (
+        f"Expected expanded lower-left linen dress coverage (>=1.15x baseline), got {int(linen_out.sum())} vs {int(sk_m.sum())}"
+    )
+    assert float(np.percentile(luma[linen_out], 90) - np.percentile(luma[linen_out], 10)) >= 0.16, (
+        "Expected clear warm-ivory ridge vs. cool periwinkle-slate fold contrast in expanded linen dress"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["taller_rounded_dome_crown"] is True
+    assert hat_3d["concentric_honey_toasted_weave_bands"] is True
+    assert hat_3d["crown_cast_shadow_on_brim"] is True
+    assert float(hat_3d["crown_height_m"]) >= 0.115
+    assert sk_3d["fuller_pleated_diagonal_linen_corner"] is True
+    assert sk_3d["warm_ivory_periwinkle_slate_folds"] is True
+    assert float(sk_3d["skirt_hem_broadening_scale"]) >= 1.20
+    for d_3d in (hat_3d, sk_3d):
+        for rgba in d_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+
+
+
 
 
 
