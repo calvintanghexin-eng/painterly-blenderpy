@@ -2883,6 +2883,26 @@ def _paint_backlit_cloud_plume_procedural(
     c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
     c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
+    # Round 51: Mirror deeper sweeping cerulean-azure dry-brush sky strokes behind the diagonal cumulus plume
+    c_sky_cer_dp = np.array([0.238, 0.452, 0.798], dtype=np.float32)
+    c_sky_cer_md = np.array([0.332, 0.556, 0.862], dtype=np.float32)
+    for si_sky in range(12):
+        su0 = float(rng.uniform(-0.08, 0.72)) * float(W)
+        sv0 = float(rng.uniform(0.06, 0.82)) * float(H)
+        slen = float(rng.uniform(0.28, 0.52)) * float(W)
+        sang = math.radians(-18.0 + float(rng.uniform(-14.0, 14.0)))
+        bi_sk = si_sky % len(flat_b)
+        draw_curved_stroke(
+            sky_canvas,
+            su0, sv0,
+            su0 + slen * math.cos(sang), sv0 + slen * math.sin(sang),
+            float(rng.uniform(-0.03, 0.03)) * float(W),
+            float(rng.uniform(0.030, 0.056)) * float(H),
+            flat_b[bi_sk], c_sky_cer_dp if (si_sky % 2 == 0) else c_sky_cer_md, None, 0.28,
+            val_mod_tex=(flat_v[bi_sk] if flat_v is not None else None),
+            val_strength=0.042, capillary_rim=0.0,
+        )
+
     # Round 48 + 49 + 50: Full cohesive billowing diagonal upper-left cumulus bank descending from upper-left
     # (0.10*W, 0.06*H) toward the reaching fingertips (0.45*W, 0.56*H) — closed underside arch (no inverted-U notch),
     # warm sunlit cream crests (#FFFBE8-#F7EED6), soft cool periwinkle-slate undersides (#A8BEDC-#BCCCE2),

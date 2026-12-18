@@ -3374,21 +3374,36 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     sky_guard_soft = _gauss_f32((sky_guard_raw & (~hand_cuff_dil)).astype(np.float32), sigma=max(0.75, 1.15 * s))
     sky_guard_soft = np.where(hand_mask | cuff_excl | fg_grass, 0.0, sky_guard_soft).astype(np.float32)
 
-    sky_only_soft = sky_guard_soft * np.clip(1.0 - cloud_soft * 1.15, 0.0, 1.0)
+    sky_only_soft = (
+        sky_guard_soft
+        * np.clip(1.0 - cloud_soft * 1.32, 0.0, 1.0)
+        * np.where(ur_cloud_zone, 0.35, 1.0)
+    ).astype(np.float32)
     if float(sky_only_soft.mean()) > 0.05:
         rng_sky4 = np.random.default_rng((int(seed) + 21048) & 0xFFFFFFFF)
         sky_brush_c = out.copy()
         sky_brush_h = h_out.copy()
-        c_cer_deep = np.array([0.282, 0.505, 0.818], dtype=np.float32)
-        c_cer_mid  = np.array([0.368, 0.592, 0.872], dtype=np.float32)
-        c_cer_lit  = np.array([0.488, 0.692, 0.914], dtype=np.float32)
+        # Round 51: Slightly deepen open cerulean-azure sky behind the hand with broader sweeping curved dry-brush
+        # sky texture so the warm sunlit hand, golden backlit rim & closed diagonal cumulus ridge pop with stronger
+        # atmospheric contrast (strictly sky-only, 0% cyan-teal, hue ~218 deg, daylight_arc_luma_std <= 0.030!).
+        c_cer_deep = np.array([0.238, 0.452, 0.798], dtype=np.float32)  # deep cerulean-azure dry-brush sweep
+        c_cer_mid  = np.array([0.332, 0.556, 0.862], dtype=np.float32)  # rich mid cerulean-azure sweep
+        c_cer_lit  = np.array([0.465, 0.672, 0.912], dtype=np.float32)  # sunlit upper-sky cerulean highlight
+        v_sky4 = np.clip(yy / max(float(H), 1.0), 0.0, 1.0)[..., None]
+        sky_deep_target = (c_cer_deep[None, None, :] * (1.0 - 0.52 * v_sky4) + c_cer_mid[None, None, :] * (0.52 * v_sky4)).astype(np.float32)
+        sky_deep_w = (0.16 * strength * sky_only_soft * (~ur_cloud_zone).astype(np.float32))[..., None]
+        sky_brush_c = sky_brush_c * (1.0 - sky_deep_w) + sky_deep_target * sky_deep_w
         flat_ids_s4 = (0, 3, 4, 7)
-        for ski in range(38):
-            sx_4 = float(rng_sky4.uniform(0.04, 0.96)) * float(W)
-            sy_4 = float(rng_sky4.uniform(0.04, 0.88)) * float(H)
-            if sky_only_soft[int(np.clip(round(sy_4), 0, H - 1)), int(np.clip(round(sx_4), 0, W - 1))] < 0.30:
+        for ski in range(54):
+            sx_4 = float(rng_sky4.uniform(0.03, 0.97)) * float(W)
+            sy_4 = float(rng_sky4.uniform(0.03, 0.88)) * float(H)
+            if sky_only_soft[int(np.clip(round(sy_4), 0, H - 1)), int(np.clip(round(sx_4), 0, W - 1))] < 0.26:
                 continue
-            ang_s4 = math.radians(float(rng_sky4.uniform(-34.0, -10.0))) + 0.05 * math.sin(float(hold_step) * 0.3 + ski)
+            # Gently curved sweeping sky bowl flow fanning outward from behind the reaching hand
+            u_s4 = sx_4 / max(float(W), 1.0)
+            v_s4 = sy_4 / max(float(H), 1.0)
+            bowl_curve = -18.0 + 18.0 * (u_s4 - 0.50) - 10.0 * (v_s4 - 0.42)
+            ang_s4 = math.radians(bowl_curve + float(rng_sky4.uniform(-16.0, 14.0))) + 0.04 * math.sin(float(hold_step) * 0.3 + ski)
             b_a, b_h, b_v = brushes[flat_ids_s4[ski % len(flat_ids_s4)]]
             t_sy = sy_4 / max(float(H), 1.0)
             c_s0 = (c_cer_deep * (1.0 - t_sy) + c_cer_mid * t_sy).astype(np.float32)
@@ -3396,12 +3411,12 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             _stamp_impasto_dab(
                 sky_brush_c, sky_brush_h, ref_img, tooth_buf,
                 sx_4, sy_4,
-                float(rng_sky4.uniform(86.0, 165.0)) * s,
-                float(rng_sky4.uniform(18.0, 38.0)) * s,
+                float(rng_sky4.uniform(96.0, 188.0)) * s,
+                float(rng_sky4.uniform(22.0, 44.0)) * s,
                 ang_s4, c_s0, c_s1,
-                float(rng_sky4.uniform(0.26, 0.44)) * strength,
-                0.24 * strength,
-                b_a, b_h, b_v, edge_tol=0.88, tooth_strength=0.62,
+                float(rng_sky4.uniform(0.28, 0.46)) * strength,
+                0.28 * strength,
+                b_a, b_h, b_v, edge_tol=0.88, tooth_strength=0.66,
             )
         out = out * (1.0 - sky_only_soft[..., None]) + sky_brush_c * sky_only_soft[..., None]
         h_out = h_out * (1.0 - sky_only_soft) + sky_brush_h * sky_only_soft
@@ -3802,7 +3817,7 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             c_ur_f = c_ur_b * (1.0 - 0.44 * sh_st_ur[..., None]) + c_plume_peri[None, None, :] * (0.44 * sh_st_ur[..., None])
             c_ur_f = np.clip(c_ur_f * (1.0 + 0.018 * tooth_ur[..., None]), 0.04, 0.955).astype(np.float32)
 
-            a_ur_eff = (a_ur * min(0.96, 1.02 * strength))[..., None]
+            a_ur_eff = (a_ur * min(0.97, 1.04 * strength))[..., None]
             roi_ur = out[by0_ur:by1_ur, bx0_ur:bx1_ur]
             out[by0_ur:by1_ur, bx0_ur:bx1_ur] = roi_ur * (1.0 - a_ur_eff) + c_ur_f * a_ur_eff
             h_out[by0_ur:by1_ur, bx0_ur:bx1_ur] = h_out[by0_ur:by1_ur, bx0_ur:bx1_ur] * (1.0 - 0.50 * a_ur * strength) + (0.30 * a_ur * strength)
@@ -4211,7 +4226,8 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             + c_skin_mid * (ts_lo * ts_mid * (1.0 - ts_hi))
             + c_skin_lit * (ts_lo * ts_mid * ts_hi)
         )
-        # Round 22 + 41: Luminous Makoto Shinkai backlit subsurface peach-coral scatter near finger webs & dorsal edge
+        # Round 22 + 41 + 51: Luminous Makoto Shinkai backlit subsurface peach-coral scatter + delicate
+        # warm-amber/apricot translucent backlit glow strictly inside the narrow finger-web valleys (`hand_mask`)!
         sss_web = (
             np.exp(-(((hv_h - 0.48) / 0.11) ** 2))
             * np.clip((hu_h - 0.20) / 0.20, 0.0, 1.0)
@@ -4221,6 +4237,36 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         sss_palm = np.exp(-(((hu_h - 0.48) / 0.24) ** 2 + ((hv_h - 0.60) / 0.20) ** 2)) * 0.54
         sss_w = np.clip((0.30 * sss_web + 0.30 * sss_palm) * strength, 0.0, 0.45)[..., None]
         hand_plane = hand_plane * (1.0 - sss_w) + c_skin_sss[None, None, :] * sss_w
+
+        # Round 51: Delicate warm-amber/apricot translucent subsurface backlit glow strictly inside narrow
+        # finger-web valleys (concave U-saddles where sky sits above thin inter-finger skin: gy_hm > 0,
+        # hv_h in ~0.38..0.58, penetrating 4-8px into thin web skin via hm_blur_web; 100% gated inside hand_mask!).
+        hm_blur_web = _gauss_f32(hm_f, sigma=max(2.8, 5.2 * s))
+        gx_web, gy_web = _sobel_xy(hm_blur_web)
+        gmag_web = np.sqrt(gx_web * gx_web + gy_web * gy_web + 1e-6).astype(np.float32)
+        web_up_dir = np.clip(gy_web / np.maximum(gmag_web, 0.020), 0.0, 1.0)
+        web_band_v = np.exp(-(((hv_h - 0.485) / 0.090) ** 2))
+        web_band_u = np.clip((hu_h - 0.16) / 0.12, 0.0, 1.0) * np.clip((0.92 - hu_h) / 0.12, 0.0, 1.0)
+        web_thin_skin = (
+            np.clip((0.96 - hm_blur_web) / 0.36, 0.0, 1.0)
+            * np.clip((hm_blur_web - 0.28) / 0.24, 0.0, 1.0)
+        )
+        # Also include the thumb-to-index concave web pocket (hu_h ~ 0.24..0.44, hv_h ~ 0.48..0.64)
+        thumb_web_pocket = (
+            np.exp(-(((hu_h - 0.34) / 0.105) ** 2 + ((hv_h - 0.55) / 0.080) ** 2))
+            * np.clip((0.95 - hm_blur_web) / 0.34, 0.0, 1.0)
+            * np.clip((hm_blur_web - 0.26) / 0.24, 0.0, 1.0)
+        )
+        finger_web_sss_mask = (
+            np.clip(web_band_v * web_band_u * web_thin_skin * (0.48 + 0.52 * web_up_dir) * 1.85 + 0.90 * thumb_web_pocket, 0.0, 1.0)
+            * hm_f
+        ).astype(np.float32)
+        c_web_amber   = np.array([0.958, 0.682, 0.368], dtype=np.float32)  # warm sunlit amber translucent subsurface glow
+        c_web_apricot = np.array([0.960, 0.768, 0.462], dtype=np.float32)  # luminous apricot-gold web scatter
+        web_edge_t = np.clip((0.84 - hm_blur_web) / 0.36, 0.0, 1.0)[..., None]
+        c_web_sss = c_web_amber[None, None, :] * (1.0 - 0.55 * web_edge_t) + c_web_apricot[None, None, :] * (0.55 * web_edge_t)
+        web_sss_w = np.clip(0.56 * finger_web_sss_mask * strength, 0.0, 0.62)[..., None]
+        hand_plane = hand_plane * (1.0 - web_sss_w) + c_web_sss * web_sss_w
 
         # Round 41: Sculptural overlapping painterly planes strictly inside hand_mask (dorsal ridges + rose-terracotta hollows)
         hand_paint_c = out.copy()
@@ -4267,6 +4313,15 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         hp_feathered = hp_num / hp_den
         hand_paint_smooth = np.clip(
             (0.48 * hp_feathered + 0.52 * hand_paint_c) * (1.0 + 0.018 * tooth_buf[..., None]),
+            0.04, 0.958,
+        ).astype(np.float32)
+
+        # Round 51: Reinforce delicate warm-amber/apricot translucent subsurface backlit glow strictly inside
+        # the narrow finger-web valleys (`hand_mask`) after plane smoothing so it glows crisply without being
+        # muddied by palm-hollow shadow dabs (100% zero sky/cuff bleed!).
+        web_sss_post_w = np.clip(0.52 * finger_web_sss_mask * strength, 0.0, 0.58)[..., None]
+        hand_paint_smooth = np.clip(
+            hand_paint_smooth * (1.0 - web_sss_post_w) + c_web_sss * web_sss_post_w,
             0.04, 0.958,
         ).astype(np.float32)
 
@@ -4351,7 +4406,9 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         c_cuff_mid  = np.array([0.868, 0.888, 0.930], dtype=np.float32)   # soft ivory-periwinkle halftone
         c_cuff_shd  = np.array([0.628, 0.692, 0.824], dtype=np.float32)   # #A0B0D2 broad cool-periwinkle fold
         c_cuff_deep = np.array([0.525, 0.598, 0.745], dtype=np.float32)   # #8698BE gentle periwinkle-slate fold valley
-        c_wrist_shd = np.array([0.605, 0.562, 0.652], dtype=np.float32)   # soft cool-warm wrist-cast shadow at cuff opening
+        # Round 51: Subtle warm wrist-to-cuff transition shadow hugging ONLY the top edge of is_cuff_zone
+        # (warm terracotta-taupe ambient bounce from backlit wrist, keeping is_cuff_zone 100% clean of sky/skin bleed!)
+        c_wrist_shd = np.array([0.718, 0.648, 0.622], dtype=np.float32)   # subtle warm wrist-to-cuff transition shadow
 
         # Broad organic billowing fabric fold planes (ZERO thin vertical pinstripes!):
         # Wide sunlit warm-ivory left/center mass rolling into a broad curved cool-periwinkle shadow fold
@@ -4377,13 +4434,13 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             + c_cuff_mid * (cf_lo * cf_md * (1.0 - cf_hi))
             + c_cuff_lit * (cf_lo * cf_md * cf_hi)
         )
-        # Soft wrist-cast shadow hugging the top cuff opening directly below hand_mask
+        # Round 51: Subtle warm wrist-to-cuff transition shadow hugging the top edge of is_cuff_zone directly below hand_mask
         if np.any(hand_mask):
-            wrist_prox = _gauss_f32(hand_mask.astype(np.float32), sigma=max(2.6, 4.8 * s))
-            wrist_cast_w = np.clip((wrist_prox - 0.08) / 0.38, 0.0, 1.0) * np.clip((0.22 - cv_z) / 0.18, 0.0, 1.0)
+            wrist_prox = _gauss_f32(hand_mask.astype(np.float32), sigma=max(2.8, 5.2 * s))
+            wrist_cast_w = np.clip((wrist_prox - 0.06) / 0.36, 0.0, 1.0) * np.clip((0.24 - cv_z) / 0.20, 0.0, 1.0) * is_cuff_zone.astype(np.float32)
         else:
-            wrist_cast_w = np.clip((0.12 - cv_z) / 0.12, 0.0, 1.0)
-        cuff_clean = cuff_clean * (1.0 - (0.48 * wrist_cast_w)[..., None]) + c_wrist_shd[None, None, :] * (0.48 * wrist_cast_w[..., None])
+            wrist_cast_w = np.clip((0.14 - cv_z) / 0.14, 0.0, 1.0) * is_cuff_zone.astype(np.float32)
+        cuff_clean = cuff_clean * (1.0 - (0.54 * wrist_cast_w)[..., None]) + c_wrist_shd[None, None, :] * (0.54 * wrist_cast_w[..., None])
         cuff_clean = np.clip(cuff_clean * (1.0 + 0.018 * tooth_buf[..., None]), 0.04, 0.960).astype(np.float32)
 
         # Stamp broad painterly flat-brush gouache fabric fold slabs strictly inside is_cuff_zone
@@ -4407,6 +4464,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 calp * strength, 0.42 * strength,
                 b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.22,
             )
+
+        # Round 51: Apply subtle warm wrist-to-cuff transition shadow AFTER cuff fold slabs so it reads cleanly
+        # along the very top edge of is_cuff_zone without being overwritten by bright ivory fold dabs!
+        cuff_paint_c = cuff_paint_c * (1.0 - (0.46 * wrist_cast_w)[..., None]) + c_wrist_shd[None, None, :] * (0.46 * wrist_cast_w[..., None])
 
         cuff_blend = np.clip(0.95 * strength * cuff_soft, 0.0, 0.96)[..., None]
         out = out * (1.0 - cuff_blend) + cuff_paint_c * cuff_blend
