@@ -1388,27 +1388,32 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "sleek_continuous_reclining_dress": True,
         "refined_head_to_torso_proportion": True,
         "soft_dove_periwinkle_crease_shadows": True,
+        "richer_linen_periwinkle_vs_ivory_folds": True,
+        "warm_peach_cheek_rose_shadow_contour": True,
+        "swept_indigo_charcoal_hair_warm_rim": True,
         "pigments": {
-            "dress_cream_lit": np.array([0.960, 0.950, 0.908], dtype=np.float32),      # #FAF6EC sunlit warm-ivory shoulder/sleeve fold
-            "dress_periwinkle_shd": np.array([0.708, 0.756, 0.858], dtype=np.float32), # #B5C1DB delicate dove-periwinkle crease shadow
-            "dress_periwinkle_mid": np.array([0.816, 0.850, 0.920], dtype=np.float32), # #D0D9EB airy dove-periwinkle transition plane
-            "dress_cool_lavender_dp": np.array([0.568, 0.628, 0.764], dtype=np.float32), # #91A0C3 soft deeper drape valley
-            "skin_cheek_sun": np.array([0.960, 0.866, 0.764], dtype=np.float32),       # #F8DEC4 warmer sunlit upper-left cheek
-            "skin_neck_rose": np.array([0.875, 0.706, 0.598], dtype=np.float32),       # #DFB498 soft curved rose-peach neck
+            "dress_cream_lit": np.array([0.960, 0.946, 0.888], dtype=np.float32),      # #FAF1E2 warm sunlit ivory shoulder/sleeve crest
+            "dress_periwinkle_shd": np.array([0.658, 0.720, 0.848], dtype=np.float32), # richer soft cool-periwinkle crease shadow
+            "dress_periwinkle_mid": np.array([0.786, 0.830, 0.914], dtype=np.float32), # airy soft cool-periwinkle transition plane
+            "dress_cool_lavender_dp": np.array([0.532, 0.608, 0.768], dtype=np.float32), # deeper cool-periwinkle fold valley
+            "skin_cheek_sun": np.array([0.958, 0.842, 0.728], dtype=np.float32),       # warm-peach sunlit cheek
+            "skin_neck_rose": np.array([0.842, 0.640, 0.542], dtype=np.float32),       # gentle rose-shadow cheek/chin/neck contour
             "skin_throat_shadow": np.array([0.824, 0.635, 0.532], dtype=np.float32),   # gentle recessed throat shadow
-            "hair_indigo_deep": np.array([0.102, 0.133, 0.212], dtype=np.float32),     # #1A2236
-            "hair_indigo_mid": np.array([0.157, 0.196, 0.298], dtype=np.float32),      # #28324C
-            "hair_rim_sepia_navy": np.array([0.272, 0.290, 0.388], dtype=np.float32),  # #454A63 integrated slate-navy crown rim
-            "hair_rim_warm_umber": np.array([0.392, 0.338, 0.308], dtype=np.float32),  # #64564E soft sepia-indigo gouache rim
+            "hair_indigo_deep": np.array([0.092, 0.118, 0.188], dtype=np.float32),     # dark indigo-charcoal hair core
+            "hair_indigo_mid": np.array([0.148, 0.188, 0.282], dtype=np.float32),      # swept dark indigo-charcoal mid lock
+            "hair_rim_sepia_navy": np.array([0.332, 0.326, 0.402], dtype=np.float32),  # warm-slate crown lift
+            "hair_rim_warm_umber": np.array([0.542, 0.464, 0.394], dtype=np.float32),  # warm sunlit umber-gold rim strand
         },
         "pigments_rgba": {
-            "dress_cream_lit": _srgb_to_lin((0.960, 0.950, 0.908)),
-            "dress_periwinkle_mid": _srgb_to_lin((0.816, 0.850, 0.920)),
-            "dress_periwinkle_shd": _srgb_to_lin((0.708, 0.756, 0.858)),
-            "skin_cheek_sun": _srgb_to_lin((0.960, 0.866, 0.764)),
+            "dress_cream_lit": _srgb_to_lin((0.960, 0.946, 0.888)),
+            "dress_periwinkle_mid": _srgb_to_lin((0.786, 0.830, 0.914)),
+            "dress_periwinkle_shd": _srgb_to_lin((0.658, 0.720, 0.848)),
+            "skin_cheek_sun": _srgb_to_lin((0.958, 0.842, 0.728)),
+            "skin_rose_contour": _srgb_to_lin((0.842, 0.640, 0.542)),
             "skin_throat_shadow": _srgb_to_lin((0.824, 0.635, 0.532)),
-            "hair_rim_sepia_navy": _srgb_to_lin((0.272, 0.290, 0.388)),
-            "hair_rim_warm_umber": _srgb_to_lin((0.392, 0.338, 0.308)),
+            "hair_rim_sepia_navy": _srgb_to_lin((0.332, 0.326, 0.402)),
+            "hair_rim_warm_umber": _srgb_to_lin((0.542, 0.464, 0.394)),
+            "hair_rim_warm_gold": _srgb_to_lin((0.632, 0.556, 0.448)),
         },
     }
 

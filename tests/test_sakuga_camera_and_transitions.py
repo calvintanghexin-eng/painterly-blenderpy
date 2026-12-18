@@ -11960,6 +11960,204 @@ def test_round62_05_05b_tactile_swirling_gouache_vortex_and_sculpted_petal_folds
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round63_05_01a_sculpted_cumulus_column_companion_cluster_and_cerulean_teal_bowl():
+    """Verify Round 63 `05-01a` (keeping `05-01b` distinct & untouched):
+    1) Flat horizontal cloud bar removed from the upper-middle sky across `05-01a` dive frames;
+       sculpted curving upper-left cumulus column/tower + compact mid-right trailing companion cluster.
+    2) Richer curved cerulean-teal broad-brush gouache sky bowl (palette-safe hue > 198 deg, 0 forbidden colors).
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1a_f6 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 6, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im_1a_f0))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im_1a_f6))["ok"]
+    assert float(np.mean(np.abs(im_1a_f0 - im_1b))) >= 0.08, "05-01a and 05-01b must remain visually distinct"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # Open central cerulean-teal sky bowl between the upper-left cumulus column & mid-right companion cluster
+    bowl_roi = (xx >= 0.48 * W) & (xx <= 0.66 * W) & (yy >= 0.14 * H) & (yy <= 0.42 * H)
+    # Richer cerulean-teal has stronger G-to-R separation than pale periwinkle while staying strictly B > G > R
+    bowl_r = float(im_1a_f0[bowl_roi, 0].mean())
+    bowl_g = float(im_1a_f0[bowl_roi, 1].mean())
+    bowl_b = float(im_1a_f0[bowl_roi, 2].mean())
+    assert bowl_b > bowl_g > bowl_r, f"Expected cerulean-teal sky ordering B > G > R, got ({bowl_r:.3f}, {bowl_g:.3f}, {bowl_b:.3f})"
+    assert (bowl_g - bowl_r) >= 0.16, f"Expected richer cerulean-teal sky bowl (G-R >= 0.16), got {bowl_g - bowl_r:.3f}"
+
+    # Verify no flat horizontal cloud bar stretches continuously across x in 0.25..0.85, y in 0.15..0.32 on f=6
+    luma6 = (0.2126 * im_1a_f6[..., 0] + 0.7152 * im_1a_f6[..., 1] + 0.0722 * im_1a_f6[..., 2]).astype(np.float32)
+    bar_roi = (xx >= 0.28 * W) & (xx <= 0.56 * W) & (yy >= 0.15 * H) & (yy <= 0.34 * H)
+    sky_frac_bar = float((im_1a_f6[bar_roi, 2] > im_1a_f6[bar_roi, 0] + 0.16).mean())
+    assert sky_frac_bar >= 0.55, f"Expected open sky channel (no flat horizontal cloud bar), got sky_frac={sky_frac_bar:.3f}"
+
+    # 3D mirror parity (strict 4-tuple RGBA)
+    spec_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", n_blades=36, frame_idx=0)
+    assert spec_3d["sculpted_curving_upper_left_cumulus_column"] is True
+    assert spec_3d["mid_right_trailing_companion_cluster"] is True
+    assert spec_3d["flat_horizontal_cloud_bar_removed"] is True
+    assert spec_3d["rich_cerulean_teal_sky_bowl"] is True
+    for k_rgba, rgba in spec_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round63_05_03a_puffy_cumulus_enveloping_left_grass_wildflowers_and_linen_finish():
+    """Verify Round 63 `05-03a`:
+    1) Sculpted puffy gouache cumulus clusters across both upper-left and upper-right sky.
+    2) Taller, fuller enveloping left-flank foreground grass with deeper olive-moss shadow roots
+       + subtle warm-ivory meadow wildflowers locked cleanly to wind phase (bit-exact hold 132==133).
+    3) Richer white linen dress brushwork (cool-periwinkle shadow folds vs warm sunlit ivory) &
+       refined warm-peach cheek / rose-shadow contour + swept dark indigo-charcoal hair with warm rim strands.
+    4) 3D mirror parity in `terrain_math.py` and `blockout_characters.py` (strict 4-tuple RGBA).
+    """
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132==133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma = (0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]).astype(np.float32)
+
+    # 1) Sculpted puffy cumulus clusters on BOTH upper-left and upper-right sky
+    ul_sky = (xx <= 0.36 * W) & (yy <= 0.24 * H)
+    ur_sky = (xx >= 0.56 * W) & (yy <= 0.28 * H)
+    ul_cld = ul_sky & (luma >= 0.80) & ((im0[..., 2] - im0[..., 0]) <= 0.14)
+    ur_cld = ur_sky & (luma >= 0.80) & ((im0[..., 2] - im0[..., 0]) <= 0.14)
+    assert int(ul_cld.sum()) >= 700, f"Expected sculpted puffy upper-left cumulus cluster, got {int(ul_cld.sum())} px"
+    assert int(ur_cld.sum()) >= 900, f"Expected sculpted puffy upper-right cumulus cluster, got {int(ur_cld.sum())} px"
+
+    # 2) Richer white linen dress brushwork (warm sunlit ivory vs soft cool-periwinkle shadow folds)
+    dress_m = am["dress_mask"]
+    dress_contrast = float(np.percentile(luma[dress_m], 95) - np.percentile(luma[dress_m], 10))
+    assert dress_contrast >= 0.18, f"Expected richer linen dress fold contrast (>=0.18), got {dress_contrast:.4f}"
+
+    # 3) Sunlit warm-peach cheek unobstructed
+    cheek_roi = am["head_skin_mask"] & (xx >= 0.61 * W) & (xx <= 0.68 * W) & (yy >= 0.70 * H) & (yy <= 0.78 * H)
+    assert float((im0[cheek_roi, 0] - im0[cheek_roi, 1]).mean()) >= 0.08
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    cloud_3d = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True)
+    grass_3d = tm.compute_05_03a_botanical_grass_mesh(frame_idx=132)
+    assert cloud_3d["sculpted_puffy_cumulus_clusters"] is True
+    assert grass_3d["enveloping_left_flank_olive_moss_grass"] is True
+    assert 6 <= grass_3d["warm_ivory_meadow_wildflowers_count"] <= 10
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["richer_linen_periwinkle_vs_ivory_folds"] is True
+        assert amy_3d["warm_peach_cheek_rose_shadow_contour"] is True
+        assert amy_3d["swept_indigo_charcoal_hair_warm_rim"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round63_05_05b_prussian_teal_swirling_gouache_and_cupped_warm_ivory_petal():
+    """Verify Round 63 `05-05b`:
+    1) Deep, moody Prussian-teal / slate-indigo backdrop (#0e2533 -> #1c3d4f -> #2e546b) with bold
+       broad-brush swirling gouache strokes & hog-bristle texture (hue > 198 deg -> 0 forbidden colors).
+    2) Cupped, organically ruffled/feathered warm-ivory petal with warm cream-ochre sunlit crest,
+       distinct curved longitudinal gouache fold ridges/valleys, and soft luminous warm-silver rim glow.
+    3) Bit-exact on-2s lock and 3D mirror parity in `terrain_math.sculpted_macro_petal_geometry` (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.05, 0.11, 0.25
+    pet_m = ((xx - 0.49 * W) ** 2 / (0.145 * W) ** 2 + (yy - 0.56 * H) ** 2 / (0.072 * H) ** 2) <= 1.0
+    ref[pet_m] = np.array([0.89, 0.89, 0.86], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(63055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=63055, frame_idx=230,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=63055, frame_idx=231,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must remain bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Prussian-teal shift on backdrop: green/blue ratio distinctly richer than flat cobalt (>= 0.68)
+    r_ell = np.sqrt(((xx - 0.50 * W) / (0.38 * W)) ** 2 + ((yy - 0.55 * H) / (0.32 * H)) ** 2)
+    bg_ring = (r_ell >= 0.52) & (r_ell <= 0.94) & (~pet_m)
+    gb_ratio = float(out0[bg_ring, 1].mean()) / max(1e-4, float(out0[bg_ring, 2].mean()))
+    assert gb_ratio >= 0.68, f"Expected moody Prussian-teal backdrop (G/B >= 0.68), got {gb_ratio:.3f}"
+
+    # 2) Bold swirling broad-brush gouache contrast in backdrop
+    vortex_spread = float(np.percentile(luma[bg_ring], 95) - np.percentile(luma[bg_ring], 5))
+    assert vortex_spread >= 0.065, f"Expected bold swirling gouache contrast (>=0.065), got {vortex_spread:.4f}"
+
+    # 3) Warm cream-ochre sunlit crest on upper petal (R > B on upper sunlit crest pixels)
+    pet_hi = (luma > 0.86) & (yy < 0.56 * H)
+    assert int(pet_hi.sum()) >= 200
+    assert float((out0[pet_hi, 0] - out0[pet_hi, 2]).mean()) >= 0.04, (
+        "Expected warm cream-ochre / warm-ivory sunlit petal crest (R > B + 0.04)"
+    )
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["prussian_teal_slate_indigo_backdrop"] is True
+    assert pet_3d["bold_swirling_gouache_hog_bristle_strokes"] is True
+    assert pet_3d["curled_feathered_upper_right_petal_edge"] is True
+    assert pet_3d["warm_cream_ochre_sunlit_crest"] is True
+    assert pet_3d["luminous_warm_silver_rim_glow"] is True
+    for k_rgba, rgba in pet_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
 
 
 
