@@ -10066,6 +10066,240 @@ def test_round54_05_04b_tight_directional_sunlit_hand_rim_and_sculpted_gouache_p
                 sys.modules[k] = v
 
 
+# ===========================================================================
+# Round 55 Tests: 05-04b Full-Perimeter Hand AA & Warm-Linen Cuff,
+# 05-03b Painterly Hatband Ribbon & Under-Ribbon Contact Shadow,
+# 05-01b Golden-Ochre & Olive-Moss Gouache Meadow Tufts
+# ===========================================================================
+
+
+def test_round55_05_04b_full_perimeter_hand_aa_and_sculpted_warm_linen_cuff():
+    """Verify Round 55 `05-04b`:
+    1) Shaded lower-left thumb/palm perimeter against blue sky has smooth multi-pass sub-pixel AA
+       (intermediate transition pixels with no hard binary 1px stair-step edge).
+    2) Sculpted warm-cream / sunlit linen sleeve cuff exhibits painterly warm-taupe & pale-periwinkle
+       tonal fold modulation plus a subtle warm-terracotta wrist contact shadow at the top seam.
+    3) Bit-exact on-2s lock, 0 forbidden colors, and 3D mirror parity in `blockout_characters` (4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.85
+
+    plume = (np.abs((xx - 0.36 * W) + 0.45 * (yy - 0.36 * H)) < 0.055 * W) & (yy < 0.62 * H) & (yy > 0.05 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    palm = ((xx - 0.56 * W) ** 2 / (0.085 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    thumb = ((xx - 0.45 * W) ** 2 / (0.055 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.032 * H) ** 2) <= 1.0
+    idx_f = (xx >= 0.49 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.56 * H)
+    hand = palm | thumb | idx_f
+    ref[hand] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    cuff = (xx >= 0.52 * W) & (xx <= 0.62 * W) & (yy >= 0.75 * H) & (~hand)
+    ref[cuff] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(55048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=55048, frame_idx=192,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=55048, frame_idx=193,
+    )
+    assert np.array_equal(out0, out1), "05-04b must remain bit-exact on-2s locked (f192==f193)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Shaded lower-thumb/palm perimeter AA smoothness (intermediate R-B blend pixels, no hard binary step)
+    hm_b = imp._gauss_f32(hand.astype(np.float32), sigma=1.6)
+    lo_edge = (hm_b > 0.15) & (hm_b < 0.85) & (xx >= 0.39 * W) & (xx <= 0.51 * W) & (yy >= 0.63 * H) & (yy <= 0.72 * H)
+    assert int(lo_edge.sum()) >= 35
+    rb_diff = (out0[..., 0] - out0[..., 2]).astype(np.float32)
+    # Smooth AA transition between cerulean sky (R-B ~ -0.42) and peach-terracotta skin (R-B ~ +0.35)
+    # must populate intermediate transition pixels in [-0.25, +0.25] rather than jumping binarily!
+    mid_aa_px = int(((rb_diff[lo_edge] > -0.25) & (rb_diff[lo_edge] < 0.25)).sum())
+    mid_aa_frac = float(mid_aa_px) / float(max(int(lo_edge.sum()), 1))
+    assert mid_aa_frac >= 0.30, f"Expected smooth AA transition along shaded lower thumb underside (frac={mid_aa_frac:.3f})"
+
+    # 2) Warm-linen sleeve cuff tonal fold modulation & warm wrist contact shadow at top cuff seam
+    luma_o = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    cuff_luma_std = float(luma_o[cuff].std())
+    assert cuff_luma_std >= 0.045, f"Expected painterly linen fold modulation across cuff (std={cuff_luma_std:.4f})"
+    cuff_seam = cuff & (yy <= 0.775 * H) & (xx >= 0.545 * W) & (xx <= 0.585 * W)
+    cuff_lit = cuff & (yy >= 0.80 * H) & (yy <= 0.88 * H) & (xx <= 0.545 * W)
+    assert np.any(cuff_seam) and np.any(cuff_lit)
+    assert float(luma_o[cuff_seam].mean()) < float(luma_o[cuff_lit].mean()) - 0.04, (
+        "Expected warm-terracotta wrist contact shadow darkening the top wrist-to-cuff seam"
+    )
+    assert float((out0[cuff_seam, 0] - out0[cuff_seam, 2]).mean()) > 0.01, (
+        "Expected warm-terracotta tonal shift at top wrist-to-cuff seam"
+    )
+
+    # 3) 3D mirror parity
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        spec = bc.compute_05_04b_backlit_hand_spec()
+        assert spec["full_perimeter_hand_subpixel_aa"] is True
+        assert spec["sculpted_warm_linen_cuff"] is True
+        assert "cuff_warm_linen_lit" in spec["pigments_rgba"]
+        assert "cuff_warm_taupe_fold" in spec["pigments_rgba"]
+        for k_rgba, rgba in spec["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round55_05_03b_painterly_ribbon_folds_under_ribbon_shadow_and_woven_straw_dabs():
+    """Verify Round 55 `05-03b`:
+    1) Hatband ribbon has broad-brush cream-to-soft-lavender tonal/fold modulation (not a flat uniform arc).
+    2) Warm burnt-sienna/ochre contact shadow is clearly present directly underneath the lower ribbon edge.
+    3) Woven straw crown/brim has tactile golden-ochre & honey-sienna impasto texture variance, bit-exact
+       on-2s lock, 0 forbidden colors, and 3D mirror parity in `terrain_math.sculpted_straw_hat_geometry`.
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.54, 0.62, 0.24
+    hx_s, hy_s, rx_s, ry_s = 0.56 * W, 0.36 * H, 0.21 * W, 0.15 * H
+    hat_m = (((xx - hx_s) / rx_s) ** 2 + ((yy - hy_s) / ry_s) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.84, 0.72, 0.42], dtype=np.float32)
+    dx_c = (xx - hx_s) / (rx_s * 0.54)
+    dy_c = (yy - (hy_s - 0.18 * ry_s)) / (ry_s * 0.58)
+    r_c = np.sqrt(dx_c * dx_c + dy_c * dy_c)
+    band_m = (r_c >= 0.82) & (r_c <= 1.04) & (dy_c > -0.10) & (xx <= hx_s + 0.44 * rx_s)
+    tail_1 = (xx > hx_s + 0.44 * rx_s) & (xx < hx_s + 1.10 * rx_s) & (np.abs(yy - (hy_s + 0.04 * ry_s)) < 4.5)
+    ref[band_m | tail_1] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+
+    tooth = np.random.default_rng(55038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    brushes = imp._get_impasto_brushes(8)
+
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(ref.copy(), h_buf, ref, tooth, brushes, strength=0.95, seed=55038, frame_idx=164)
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(ref.copy(), h_buf, ref, tooth, brushes, strength=0.95, seed=55038, frame_idx=165)
+    assert np.array_equal(out0, out1), "05-03b must remain bit-exact on-2s locked (164==165)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma_0 = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Hatband ribbon tonal/fold modulation (warm cream left -> soft lavender right + painterly brush variance)
+    band_luma_std = float(luma_0[band_m].std())
+    assert band_luma_std >= 0.045, f"Expected painterly cream-to-lavender tonal modulation on hatband (std={band_luma_std:.4f})"
+    band_left = band_m & (xx < hx_s - 0.10 * rx_s)
+    band_right = band_m & (xx > hx_s + 0.12 * rx_s)
+    assert np.any(band_left) and np.any(band_right)
+    # Warm sunlit left (R > B) vs soft lavender shaded right (B > R)
+    assert float((out0[band_left, 0] - out0[band_left, 2]).mean()) > 0.03
+    assert float((out0[band_right, 2] - out0[band_right, 0]).mean()) > 0.03
+
+    # 2) Warm burnt-sienna/ochre under-ribbon contact shadow directly beneath the lower ribbon band edge
+    under_band = np.zeros_like(band_m)
+    under_band[3:, :] = band_m[:-3, :]
+    under_band = under_band & (~band_m) & hat_m
+    sunlit_brim = hat_m & (~band_m) & (~under_band) & (r_c > 1.25) & (xx < hx_s)
+    assert int(under_band.sum()) >= 25 and int(sunlit_brim.sum()) >= 50
+    under_luma = float(luma_0[under_band].mean())
+    brim_luma = float(luma_0[sunlit_brim].mean())
+    assert under_luma < brim_luma - 0.14, (
+        f"Expected warm under-ribbon contact shadow darker than sunlit brim (under={under_luma:.4f}, brim={brim_luma:.4f})"
+    )
+    # Contact shadow stays warm burnt-sienna/ochre (R clearly > B)
+    assert float((out0[under_band, 0] - out0[under_band, 2]).mean()) > 0.25
+
+    # 3) 3D mirror parity
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["painterly_ribbon_folds_and_tooth"] is True
+    assert hat_3d["warm_under_ribbon_contact_shadow"] is True
+    assert hat_3d["radial_concentric_straw_impasto_dabs"] is True
+    for k_rgba, rgba in hat_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round55_05_01b_golden_ochre_olive_moss_meadow_tufts_and_daylight_arc_luma():
+    """Verify Round 55 `05-01b`:
+    1) Rolling hillside meadow (`KF #21` f=44 & `KF #32` f=64) exhibits richer golden-ochre sunlit dabs
+       (`R >= G` on sunlit golden-ochre meadow crest, replacing bright lemon-chartreuse) and deeper
+       olive-moss wind-trough pockets with crisp texture variance.
+    2) Preserves bit-exact on-2s lock (`f64 == f65`), `05-01a` vs `05-01b` distinctness, 0 forbidden colors,
+       and `daylight_arc_luma_std <= 0.027` in `unified_audit.json`.
+    3) 3D mirror parity in `terrain_math.compute_05_01_grass_wave_hierarchy` (strict 4-tuple RGBA).
+    """
+    import json
+    import os
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    H, W = 270, 480
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    c_1a_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    c_1b_44 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 44, se.draw_curved_stroke, se.draw_stamp)
+    c_1b_64 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 64, se.draw_curved_stroke, se.draw_stamp)
+    c_1b_65 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 65, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(c_1b_64, c_1b_65), "05-01b must remain bit-exact on-2s locked (f64==f65)"
+    for tag, im in (("f44", c_1b_44), ("f64", c_1b_64)):
+        chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(im))
+        assert chk["ok"], f"05-01b {tag} failed forbidden color check: {chk}"
+    assert float(np.abs(c_1a_0 - c_1b_64).mean()) >= 0.14, "05-01a and 05-01b must stay unmistakably distinct"
+
+    # 1) Richer golden-ochre sunlit dabs (R > G on sunlit crest) + deeper olive-moss wind-trough pockets
+    meadow_roi = c_1b_44[int(0.54 * H):int(0.94 * H), :]
+    luma_m = (0.2126 * meadow_roi[..., 0] + 0.7152 * meadow_roi[..., 1] + 0.0722 * meadow_roi[..., 2]).astype(np.float32)
+    sunlit_crest = luma_m > 0.62
+    trough_moss = luma_m < 0.44
+    assert int(sunlit_crest.sum()) >= 400 and int(trough_moss.sum()) >= 400, (
+        f"Expected both golden-ochre sunlit crest ({int(sunlit_crest.sum())}) and olive-moss troughs ({int(trough_moss.sum())})"
+    )
+    # Sunlit crest reads golden-ochre (R > G, not bright lemon-chartreuse where G > R!)
+    rg_sun = float((meadow_roi[sunlit_crest, 0] - meadow_roi[sunlit_crest, 1]).mean())
+    assert rg_sun > 0.015, f"Expected golden-ochre sunlit meadow crest (R - G > 0.015), got {rg_sun:.4f}"
+    # Strong tonal contrast between olive-moss troughs and golden-ochre crests
+    assert float(luma_m.std()) >= 0.11, f"Expected rich meadow tonal variance (std >= 0.11), got {float(luma_m.std()):.4f}"
+
+    # 2) Verify daylight_arc_luma_std <= 0.027 in unified_audit.json
+    audit_path = os.path.join(ROOT, "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    day_std = float(audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"])
+    assert day_std <= 0.027, f"Expected daylight_arc_luma_std <= 0.027, got {day_std:.4f}"
+
+    # 3) 3D mirror parity
+    g3d_1b = tm.compute_05_01_grass_wave_hierarchy(shot_id="05-01b", frame_idx=64)
+    assert g3d_1b["golden_ochre_olive_moss_meadow_tufts"] is True
+    assert g3d_1b["upward_leaning_ridge_grass_tips"] is True
+    assert g3d_1b["mean_pitch_deg"] <= 12.0
+    for k_rgba, rgba in g3d_1b["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+
 
 
 

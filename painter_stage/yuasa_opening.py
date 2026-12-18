@@ -954,9 +954,16 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
     broad_b = brushes.get("broad_drag", flat_b)
     broad_v = brushes.get("broad_drag_val", flat_v)
 
-    c_root, c_shd, c_mid, c_lit, c_sun = P["g_root"], P["g_shd"], P["g_mid"], P["g_lit"], P["g_sun"]
-    c_trough_cool = P.get("g_trough_cool", c_shd)
-    c_crest_gold = P.get("g_crest_gold", c_sun)
+    # Round 55: Richer golden-ochre & deeper olive-moss gouache meadow palette strictly for 05-01b
+    # (replaces pale lemon-chartreuse streaks with grounded golden-ochre sunlit dabs & olive-moss
+    # wind-trough pockets matching 1797447369286.jpg & 05-03a, while keeping 05-01a 100% untouched!)
+    c_root = np.array([0.215, 0.292, 0.128], dtype=np.float32)         # deep earthy olive-moss root
+    c_trough_cool = np.array([0.232, 0.324, 0.158], dtype=np.float32)  # deep olive-moss wind-trough pocket
+    c_shd = np.array([0.358, 0.436, 0.188], dtype=np.float32)          # rich olive-moss shadow
+    c_mid = np.array([0.592, 0.618, 0.258], dtype=np.float32)          # warm olive-ochre midtone
+    c_lit = np.array([0.788, 0.728, 0.302], dtype=np.float32)          # rich golden-ochre sunlit meadow
+    c_sun = np.array([0.878, 0.812, 0.362], dtype=np.float32)          # luminous golden-ochre highlight
+    c_crest_gold = np.array([0.892, 0.808, 0.348], dtype=np.float32)   # warm golden-ochre crest catchlight
     c_far, c_far2, c_flw, c_flw_g = P["g_far"], P["g_far2"], P["flw_smr"], P["flw_gold"]
     rng_d = np.random.default_rng(90100 + draw_idx * 7907)
 
@@ -1072,18 +1079,18 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
         (c_trough_cool * 0.48 + c_shd * 0.34 + c_root * 0.18)[None, None, :] * (1.0 - t_d)
         + (c_lit * 0.38 + c_crest_gold * 0.62)[None, None, :] * t_d
     ).astype(np.float32)
-    # Warm golden sunlight ribbon glaze on the sweeping sunlit bands (ground-speed parallax!)
-    c_sun_glaze = np.array([0.928, 0.896, 0.452], dtype=np.float32)
+    # Warm golden-ochre sunlight ribbon glaze on the sweeping sunlit bands (ground-speed parallax!)
+    c_sun_glaze = np.array([0.902, 0.818, 0.368], dtype=np.float32)
     sun_glaze_w = (0.18 * sweeping_sun_band * (1.0 - 0.65 * big_cloud_shd) * np.clip((v_pix - 0.04) / 0.22, 0.0, 1.0))[..., None].astype(np.float32)
     base_meadow = base_meadow * (1.0 - sun_glaze_w) + c_sun_glaze[None, None, :] * sun_glaze_w
     # Golden-ivory atmospheric morning haze kissing only the top hill crest (modulated by sunlight, zero foreground washout!)
     sun_ridge_mod = np.clip(1.0 - 0.52 * big_cloud_shd, 0.42, 1.0)
-    hor_mist = (0.32 * np.exp(-((v_pix / 0.13) ** 2)) * sun_ridge_mod * haze_mod)[..., None].astype(np.float32)
+    hor_mist = (0.28 * np.exp(-((v_pix / 0.13) ** 2)) * sun_ridge_mod * haze_mod)[..., None].astype(np.float32)
     base_meadow = base_meadow * (1.0 - hor_mist) + c_haze_gold[None, None, :] * hor_mist
     base_meadow = base_meadow * (1.0 - fg_weight) + (c_root * 0.65 + c_shd * 0.35)[None, None, :] * fg_weight
     canvas[:] = canvas * (1.0 - a_main[..., None]) + base_meadow * a_main[..., None]
 
-    # Loose hand-painted gouache crest strokes along the main rolling ridge (exact 05-01c / static_01 edge tooth!)
+    # Loose hand-painted golden-ochre & olive-moss gouache crest strokes along the main rolling ridge
     for hi in range(18):
         nx_c = -1.04 + hi * 0.128 + float(rng_d.uniform(-0.025, 0.025))
         sp_n = float(rng_d.uniform(0.14, 0.24))
@@ -1098,13 +1105,15 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
             v_tex=(broad_v[bi] if broad_v is not None else None), v_str=0.06,
         )
 
-    # Round 14/18: Subtle backlit golden-ivory crest glints skimming horizontally along the hill ridge tangent!
+    # Round 14/18 + Round 55: Crisp upward-leaning sunlit golden-ochre grass-tip strokes & ridge glints
+    # along the hill crest (world-scroll locked so zero temporal boiling, organic silhouette breakup!)
     sweep_b = brushes["sweep"]
     sweep_v = brushes.get("sweep_val")
-    c_glint_b0 = np.array([0.872, 0.878, 0.458], dtype=np.float32)
-    c_glint_b1 = np.array([0.948, 0.922, 0.768], dtype=np.float32)
+    c_glint_b0 = np.array([0.842, 0.752, 0.312], dtype=np.float32)  # rich golden-ochre ridge grass base
+    c_glint_b1 = np.array([0.936, 0.876, 0.562], dtype=np.float32)  # sunlit golden-straw grass tip
+    c_ridge_moss = np.array([0.336, 0.418, 0.176], dtype=np.float32)  # grounded olive-moss ridge tuft base
     rng_gb = np.random.default_rng(91401)
-    for gi_b in range(22):
+    for gi_b in range(32):
         ph_gb = float(rng_gb.uniform(0.0, 3.6))
         nx_gb = ((ph_gb - 0.56 * scroll_s) % 3.6) - 1.55
         if nx_gb < -1.06 or nx_gb > 1.06:
@@ -1118,21 +1127,38 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
             0.0, 1.0,
         ))
         sun_g = max(0.30, 1.0 - 0.65 * shd_at_g)
-        rng_gk = np.random.default_rng(91600 + gi_b * 53 + draw_idx * 199)
+        rng_gk = np.random.default_rng(91600 + gi_b * 53)
         xc_g = W * (0.5 + 0.5 * nx_gb)
-        yc_g = yh_gb + float(rng_gk.uniform(1.5, 9.0)) * s
-        # Follow the hill ridge contour tangent smoothly (~1..9 deg, zero upright spikes!)
+        yc_g = yh_gb + float(rng_gk.uniform(1.0, 7.5)) * s
         ridge_slope = float(np.clip(math.atan2(-(yh_r - yh_l), 0.06 * W), math.radians(-9.0), math.radians(6.0)))
-        span_g = float(rng_gk.uniform(38.0, 84.0)) * (0.85 + 0.25 * sun_g) * s
-        dx_g, dy_g = math.cos(ridge_slope) * span_g, -math.sin(ridge_slope) * span_g
         bi_gb = (gi_b + draw_idx // 3) % len(sweep_b)
-        _draw_arc_3pt(
-            canvas, (xc_g - 0.5 * dx_g, yc_g + 0.5 * dy_g), (xc_g, yc_g - 2.0 * s),
-            (xc_g + 0.5 * dx_g, yc_g - 0.5 * dy_g),
-            float(rng_gk.uniform(1.8, 3.5)) * s, sweep_b[bi_gb], c_glint_b0, c_glint_b1,
-            float(np.clip(0.54 + 0.34 * sun_g, 0.46, 0.88)), draw_curved_stroke_fn,
-            v_tex=(sweep_v[bi_gb] if sweep_v is not None else None), v_str=0.055, capillary_rim=0.0,
-        )
+        if gi_b % 2 == 0:
+            # Crisp upward-leaning sunlit grass-tip tuft (~16..28 deg wind-bent lean rising gently off ridge crest!)
+            lean_ang = ridge_slope + math.radians(float(rng_gk.uniform(16.0, 28.0)))
+            tip_len = float(rng_gk.uniform(16.0, 34.0)) * (0.85 + 0.25 * sun_g) * s
+            dx_t = -math.cos(lean_ang) * tip_len
+            dy_t = -math.sin(lean_ang) * tip_len
+            c_t0 = c_ridge_moss if (sun_g < 0.58) else c_glint_b0
+            c_t1 = c_glint_b0 if (sun_g < 0.58) else c_glint_b1
+            _draw_arc_3pt(
+                canvas, (xc_g, yc_g + 2.0 * s),
+                (xc_g + 0.48 * dx_t, yc_g + 0.62 * dy_t - 1.2 * s),
+                (xc_g + dx_t, yc_g + dy_t),
+                float(rng_gk.uniform(2.0, 3.8)) * s, sweep_b[bi_gb], c_t0, c_t1,
+                float(np.clip(0.62 + 0.30 * sun_g, 0.55, 0.90)), draw_curved_stroke_fn,
+                v_tex=(sweep_v[bi_gb] if sweep_v is not None else None), v_str=0.065, capillary_rim=0.0,
+            )
+        else:
+            # Horizontal ridge contour sunlit golden-ochre glint
+            span_g = float(rng_gk.uniform(34.0, 76.0)) * (0.85 + 0.25 * sun_g) * s
+            dx_g, dy_g = math.cos(ridge_slope) * span_g, -math.sin(ridge_slope) * span_g
+            _draw_arc_3pt(
+                canvas, (xc_g - 0.5 * dx_g, yc_g + 0.5 * dy_g), (xc_g, yc_g - 2.0 * s),
+                (xc_g + 0.5 * dx_g, yc_g - 0.5 * dy_g),
+                float(rng_gk.uniform(2.0, 3.8)) * s, sweep_b[bi_gb], c_glint_b0, c_glint_b1,
+                float(np.clip(0.56 + 0.32 * sun_g, 0.48, 0.88)), draw_curved_stroke_fn,
+                v_tex=(sweep_v[bi_gb] if sweep_v is not None else None), v_str=0.055, capillary_rim=0.0,
+            )
 
     # -------------------------------------------------------------------------
     # 2) LAYERED HORIZONTAL GOUACHE MEADOW STRATA & WIND-GUST IMPASTO RIBBONS (Round 18)
@@ -1279,6 +1305,47 @@ def _paint_master_05_01b_meadow(canvas, W, H, P, brushes, draw_curved_stroke_fn,
         _draw_feathered_skim_sweep(
             canvas, p0, pm, p1, hw_s, col_s0, col_s1, alp_s,
             seed_val=ti * 19 + draw_idx * 7, bristle_strength=0.085,
+        )
+
+    # 3b) Round 55: Chunky broad-brush golden-ochre sunlit meadow dabs & deeper olive-moss wind-trough pockets
+    #     (world-scroll locked so zero temporal boiling, grounding 05-01b's hillside in rich gouache texture!)
+    rng_tuft55 = np.random.default_rng(95501)
+    c_ochre_dab0 = np.array([0.848, 0.742, 0.296], dtype=np.float32)   # rich sunlit golden-ochre dab
+    c_ochre_dab1 = np.array([0.742, 0.652, 0.248], dtype=np.float32)   # warm honey-olive dab tail
+    c_moss_pkt0  = np.array([0.238, 0.322, 0.146], dtype=np.float32)   # deep olive-moss wind-trough pocket
+    c_moss_pkt1  = np.array([0.348, 0.428, 0.184], dtype=np.float32)   # muted moss-olive pocket edge
+    for di_t in range(44):
+        v_td = float(rng_tuft55.uniform(0.06, 0.90)) ** 1.04
+        spd_td = 0.56 + 2.60 * (v_td ** 1.44)
+        cyc_td = float(rng_tuft55.uniform(3.8, 5.4))
+        ph_td = float(rng_tuft55.uniform(0.0, cyc_td))
+        nx_td = ((ph_td - spd_td * scroll_s) % cyc_td) - 1.75
+        if nx_td < -1.45 or nx_td > 1.45:
+            continue
+        xc_t, yc_t, yhc_t = _ground_pt(nx_td, v_td)
+        if yc_t < yhc_t + 6.0 * s or yc_t > H + 30.0 * s:
+            continue
+        gust_td, _ = _eval_wind_gust_wave(nx_td, v_td, scroll_s, u_shot=u_shot)
+        gust_td = float(gust_td)
+        # Shorter, chunkier broad-brush meadow dabs (~0.07..0.20 W) breaking up smooth horizontal bands
+        dab_len = float(np.clip((0.07 + 0.14 * (v_td ** 1.08)) * W * float(rng_tuft55.uniform(0.80, 1.25)), 28.0 * s, 0.24 * W))
+        dab_hw = float(np.clip((7.5 + 16.5 * v_td) * float(rng_tuft55.uniform(0.82, 1.22)), 6.5, 25.0)) * s
+        ang_td = math.radians(-(2.0 + 9.0 * (v_td ** 1.22)) + float(rng_tuft55.uniform(-2.8, 2.8)))
+        dx_td, dy_td = math.cos(ang_td) * dab_len, -math.sin(ang_td) * dab_len
+        p0_t = (xc_t - 0.5 * dx_td, yc_t + 0.5 * dy_td)
+        pm_t = (xc_t, yc_t - float(rng_tuft55.uniform(1.8, 5.8)) * (0.35 + 0.65 * v_td) * s)
+        p1_t = (xc_t + 0.5 * dx_td, yc_t - 0.5 * dy_td)
+        if gust_td < 0.46 or (di_t % 3 == 0 and gust_td < 0.62):
+            cd0, cd1 = c_moss_pkt0, c_moss_pkt1
+            alp_td = float(np.clip(0.38 + 0.24 * v_td, 0.34, 0.64))
+        else:
+            cd0, cd1 = c_ochre_dab0, c_ochre_dab1
+            alp_td = float(np.clip(0.42 + 0.26 * v_td, 0.38, 0.68))
+        bi_td = (di_t + draw_idx // 3) % len(broad_b)
+        _draw_arc_3pt(
+            canvas, p0_t, pm_t, p1_t, dab_hw, broad_b[bi_td], cd0, cd1, alp_td,
+            draw_curved_stroke_fn, v_tex=(broad_v[bi_td] if broad_v is not None else None),
+            v_str=0.075, capillary_rim=0.0,
         )
 
     # -------------------------------------------------------------------------

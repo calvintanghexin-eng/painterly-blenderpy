@@ -991,27 +991,34 @@ def sculpted_straw_hat_geometry(
         "subpixel_aa_ribbon_band": True,
         "ribbon_gouache_bristle_texture": True,
         "ribbon_brim_contact_shadow": True,
+        "painterly_ribbon_folds_and_tooth": True,
+        "warm_under_ribbon_contact_shadow": True,
+        "radial_concentric_straw_impasto_dabs": True,
         "woven_ivory_ribbon_bow_and_flowing_tails": True,
         "velvety_olive_moss_brim_cast_shadow": True,
         "hatband_pigments": {
-            "sunlit_cream": np.array([0.960, 0.942, 0.858], dtype=np.float32),      # #FAF0DB richer warm-ivory sunlit ribbon
-            "warm_woven_mid": np.array([0.928, 0.908, 0.842], dtype=np.float32),    # #EDE8D7 warm woven-cream midtone
-            "cool_periwinkle": np.array([0.735, 0.758, 0.858], dtype=np.float32),   # #BBC1DB soft cool-periwinkle fold shade
+            "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
+            "warm_woven_mid": np.array([0.922, 0.896, 0.826], dtype=np.float32),    # #EBE4D3 warm cream-linen midtone
+            "soft_lavender_fold": np.array([0.785, 0.788, 0.876], dtype=np.float32),# #C8C9DF soft lavender cloth fold tone
+            "cool_periwinkle": np.array([0.668, 0.692, 0.818], dtype=np.float32),   # #AAB0D1 deeper soft lavender-periwinkle fold shade
             "crown_ul_bevel": np.array([0.958, 0.918, 0.672], dtype=np.float32),    # sunlit warm-cream upper-left crown rim
             "crown_ring_sienna": np.array([0.548, 0.318, 0.126], dtype=np.float32), # rich warm burnt-sienna crown & brim-base shadow
-            "ribbon_contact_shadow": np.array([0.456, 0.254, 0.104], dtype=np.float32), # delicate soft contact-shadow crease on straw brim
+            "ribbon_contact_shadow": np.array([0.486, 0.262, 0.098], dtype=np.float32), # warm burnt-sienna/ochre under-ribbon contact shadow
             "velvet_moss_cast_shadow": np.array([0.092, 0.162, 0.070], dtype=np.float32), # velvety olive-moss lower-right brim shadow
         },
         "pigments_rgba": {
             "straw_cream": (0.958, 0.904, 0.618, 1.0),
             "straw_golden": (0.920, 0.758, 0.332, 1.0),
+            "straw_golden_ochre_dab": (0.868, 0.658, 0.232, 1.0),
             "straw_honey_ochre": (0.838, 0.616, 0.246, 1.0),
+            "straw_honey_sienna_dab": (0.658, 0.384, 0.142, 1.0),
             "straw_burnt_sienna": (0.652, 0.404, 0.158, 1.0),
             "straw_weave_umber": (0.506, 0.288, 0.114, 1.0),
-            "ribbon_sunlit_cream": (0.960, 0.942, 0.858, 1.0),
-            "ribbon_warm_mid": (0.928, 0.908, 0.842, 1.0),
-            "ribbon_cool_lavender": (0.735, 0.758, 0.858, 1.0),
-            "ribbon_brim_contact": (0.456, 0.254, 0.104, 1.0),
+            "ribbon_sunlit_cream": (0.960, 0.942, 0.856, 1.0),
+            "ribbon_warm_mid": (0.922, 0.896, 0.826, 1.0),
+            "ribbon_soft_lavender": (0.785, 0.788, 0.876, 1.0),
+            "ribbon_cool_lavender": (0.668, 0.692, 0.818, 1.0),
+            "ribbon_brim_contact": (0.486, 0.262, 0.098, 1.0),
             "brim_velvet_moss_shadow": (0.092, 0.162, 0.070, 1.0),
             "meadow_golden_olive_hi": (0.818, 0.782, 0.326, 1.0),
             "meadow_olive_ochre": (0.712, 0.704, 0.286, 1.0),
@@ -2955,6 +2962,8 @@ def compute_05_01_grass_wave_hierarchy(
         "mid_faces": mid_f,
         "horizontal_skim_subpixel_aa": (not is_upright_05_01a),
         "feathered_gouache_skim_sweeps": (not is_upright_05_01a),
+        "golden_ochre_olive_moss_meadow_tufts": (not is_upright_05_01a),
+        "upward_leaning_ridge_grass_tips": (not is_upright_05_01a),
         "mid_blade_scale": mid_sc,
         "mid_gust_crest": mid_cr,
         "mid_pitch_deg": mid_pt,
@@ -2962,10 +2971,18 @@ def compute_05_01_grass_wave_hierarchy(
         "mean_pitch_deg": float(np.mean(all_pt)),
         "max_pitch_deg": float(np.max(all_pt)),
         "pigments": {
-            "crest_olive_gold": np.array([0.912, 0.888, 0.435], dtype=np.float32),
-            "mid_olive_sage": np.array([0.625, 0.698, 0.318], dtype=np.float32),
-            "trough_slate_green": np.array([0.262, 0.356, 0.244], dtype=np.float32),
-            "fg_silhouette_root": np.array([0.245, 0.330, 0.165], dtype=np.float32),
+            "crest_olive_gold": np.array([0.892, 0.808, 0.348], dtype=np.float32),
+            "golden_ochre_dab": np.array([0.848, 0.742, 0.296], dtype=np.float32),
+            "mid_olive_sage": np.array([0.592, 0.618, 0.258], dtype=np.float32),
+            "trough_slate_green": np.array([0.232, 0.324, 0.158], dtype=np.float32),
+            "fg_silhouette_root": np.array([0.215, 0.292, 0.128], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "crest_golden_ochre": (0.892, 0.808, 0.348, 1.0),
+            "sunlit_meadow_dab": (0.848, 0.742, 0.296, 1.0),
+            "mid_olive_ochre": (0.592, 0.618, 0.258, 1.0),
+            "trough_olive_moss": (0.232, 0.324, 0.158, 1.0),
+            "fg_moss_root": (0.215, 0.292, 0.128, 1.0),
         },
     }
 
