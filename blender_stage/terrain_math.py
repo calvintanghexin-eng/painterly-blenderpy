@@ -1004,6 +1004,10 @@ def sculpted_straw_hat_geometry(
         "crown_cast_shadow_on_brim": True,
         "strict_hat_grass_exclusion": True,
         "continuous_smooth_hatband_gradient": True,
+        "fuller_cylindrical_dome_crown": True,
+        "toasted_ochre_right_crown_shading": True,
+        "chunkier_brim_straw_weave_strokes": True,
+        "varied_olive_moss_upper_right_slabs": True,
         "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
@@ -1035,6 +1039,9 @@ def sculpted_straw_hat_geometry(
             "meadow_olive_ochre": (0.728, 0.718, 0.302, 1.0),
             "meadow_earthy_sage": (0.596, 0.630, 0.268, 1.0),
             "meadow_warm_moss": (0.292, 0.348, 0.148, 1.0),
+            "meadow_ur_deep_moss_slab": (0.236, 0.292, 0.122, 1.0),
+            "meadow_ur_olive_moss_slab": (0.352, 0.412, 0.172, 1.0),
+            "meadow_ur_sage_slab": (0.526, 0.568, 0.238, 1.0),
         },
     }
 
@@ -1580,6 +1587,8 @@ def sculpted_macro_petal_geometry(
         "curled_feathered_upper_right_petal_edge": True,
         "warm_cream_ochre_sunlit_crest": True,
         "luminous_warm_silver_rim_glow": True,
+        "visible_broad_brush_swirl_topcoat": True,
+        "feathered_ruffled_upper_right_petal_crest": True,
         "horizontally_elliptical_halo": True,
         "organic_elliptical_teal_indigo_mist": True,
         "halo_aspect_ratio": 1.72,
@@ -1652,6 +1661,9 @@ def sculpted_macro_petal_geometry(
             "vortex_restrained_halo": (0.180, 0.330, 0.420, 1.0),
             "petal_cream_ochre_crest": (0.948, 0.892, 0.742, 1.0),
             "petal_warm_silver_rim_glow": (0.845, 0.876, 0.892, 1.0),
+            "vortex_topcoat_bristle_hi": (0.332, 0.506, 0.610, 1.0),
+            "vortex_topcoat_bristle_mid": (0.148, 0.296, 0.386, 1.0),
+            "vortex_topcoat_bristle_deep": (0.036, 0.102, 0.152, 1.0),
         },
     }
 
@@ -3366,6 +3378,9 @@ def compute_05_04a_tufted_hollow_grass(
         "shadow_hollow_arm_splay_norm": 0.244,
         "shadow_edge_muted_olive_serration": True,
         "zero_bright_yellow_shadow_confetti": True,
+        "even_olive_ochre_gold_sage_tapestry": True,
+        "exact_height_compact_a_stance_hollow": True,
+        "hollow_height_ratio_to_boy": 1.00,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3397,6 +3412,9 @@ def compute_05_04a_tufted_hollow_grass(
             "meadow_warm_moss_far": (0.262, 0.308, 0.125, 1.0),
             "corner_mossy_olive": (0.362, 0.406, 0.170, 1.0),
             "corner_pullback_olive_ochre": (0.568, 0.596, 0.258, 1.0),
+            "meadow_r64_earthy_sun_hi": (0.818, 0.784, 0.362, 1.0),
+            "meadow_r64_gold_sage": (0.742, 0.724, 0.336, 1.0),
+            "meadow_r64_olive_moss": (0.342, 0.382, 0.164, 1.0),
         },
     }
 

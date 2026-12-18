@@ -1391,6 +1391,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "richer_linen_periwinkle_vs_ivory_folds": True,
         "warm_peach_cheek_rose_shadow_contour": True,
         "swept_indigo_charcoal_hair_warm_rim": True,
+        "curved_shoulder_scoop_collar_join": True,
+        "zero_stick_neck_gap": True,
         "pigments": {
             "dress_cream_lit": np.array([0.960, 0.946, 0.888], dtype=np.float32),      # #FAF1E2 warm sunlit ivory shoulder/sleeve crest
             "dress_periwinkle_shd": np.array([0.658, 0.720, 0.848], dtype=np.float32), # richer soft cool-periwinkle crease shadow

@@ -1142,13 +1142,23 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     v_half_d = 0.5 * np.maximum(0.01, v_bot_dress - v_top_dress) * np.sqrt(np.minimum(cap_l, cap_r))
     dress_mask = in_dress_u & (np.abs(v - v_mid_d) <= v_half_d)
 
-    # Round 58 + 59: Smooth continuous cream-white draped sleeve/arm resting organically into the grass
+    # Round 58 + 59 + 64: Smooth continuous cream-white draped sleeve/arm & curved shoulder/scoop-collar cradle
+    # resting organically into the grass and meeting Amy's jawline/neck cleanly (eliminates thin stick-neck gap!)
     ang_arm = math.radians(-8.0)
     ca_a, sa_a = math.cos(ang_arm), math.sin(ang_arm)
     au = (u - 0.464) * ca_a + (v - 0.824) * sa_a
     av = -(u - 0.464) * sa_a + (v - 0.824) * ca_a
     sleeve_mask = ((au / 0.100) ** 2 + (av / 0.060) ** 2) <= 1.0
-    dress_mask = dress_mask | sleeve_mask
+    # Curved lower-shoulder / scoop-collar linen cradle tucking beneath the neck & jawline (u in [0.545, 0.598])
+    collar_lower_cradle = (
+        (((u - 0.576) / 0.032) ** 2 + ((v - 0.844) / 0.032) ** 2 <= 1.0)
+        & (v >= 0.818 - 0.014 * np.clip((u - 0.571) / 0.035, 0.0, 1.0))
+    )
+    collar_upper_shoulder = (
+        (((u - 0.562) / 0.024) ** 2 + ((v - 0.768) / 0.032) ** 2 <= 1.0)
+        & (u <= 0.574)
+    )
+    dress_mask = dress_mask | sleeve_mask | collar_lower_cradle | collar_upper_shoulder
 
     # 2+3) Round 27 + Round 59: Refined proportional serene upturned oval head (~24 deg upturned tilt)
     #      resting naturally into flowing dark indigo-slate hair (sunlit face 100% unobstructed!)
@@ -1167,15 +1177,16 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     rb_eff = rb_h * (1.0 - 0.10 * (chin_t ** 1.6))
     head_all = ((lu_h / ra_h) ** 2 + (lv_h / np.maximum(rb_eff, 1e-4)) ** 2) <= 1.0
 
-    # Round 28 + 43: Smoothly tucked, concave jaw-to-scoop-collar neck contour curving cleanly into the
-    # cream-white dress with ZERO upward-left protruding pinkish-tan tab into the green meadow!
-    u_collar_seam = 0.571 + 0.006 * np.clip(((v - 0.806) / 0.028) ** 2, 0.0, 1.0)
+    # Round 28 + 43 + 64: Softly tucked, curved jaw-to-scoop-collar neck join nestled directly against the
+    # curved white linen shoulder/scoop-collar (eliminates narrow floating stick-neck gap while keeping
+    # zero protruding tab above v=0.788 and preserving unobstructed sunlit cheek!).
+    u_collar_seam = 0.571 + 0.004 * np.clip(((v - 0.806) / 0.028) ** 2, 0.0, 1.0)
     in_neck_u = (u >= u_collar_seam) & (u <= 0.614)
     t_nk = np.clip((u - 0.571) / (0.614 - 0.571), 0.0, 1.0)
-    # Concave throat hollow sitting strictly below the scoop-collar-to-chin line (eliminates stubby tab!)
-    v_nk_top = 0.793 - 0.014 * (t_nk ** 1.35) + 0.007 * np.sin(math.pi * t_nk)
-    v_nk_bot = 0.830 - 0.015 * t_nk - 0.006 * ((1.0 - t_nk) ** 2)
-    nk_ell = (((u - 0.598) / 0.034) ** 2 + ((v - 0.806) / 0.036) ** 2) <= 1.0
+    # Concave throat hollow tucked cleanly beneath chin/jawline and cradled by the curved linen scoop-collar
+    v_nk_top = 0.791 - 0.015 * (t_nk ** 1.30) + 0.005 * np.sin(math.pi * t_nk)
+    v_nk_bot = 0.826 - 0.014 * t_nk - 0.005 * ((1.0 - t_nk) ** 2)
+    nk_ell = (((u - 0.598) / 0.036) ** 2 + ((v - 0.806) / 0.036) ** 2) <= 1.0
     neck_mask = in_neck_u & (v >= v_nk_top) & (v <= v_nk_bot) & nk_ell
 
     # 4) Flowing dark-indigo hair: fuller wrap around BOTH upper-right crown & lower-right underside resting in tall grass

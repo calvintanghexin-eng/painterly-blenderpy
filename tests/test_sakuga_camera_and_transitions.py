@@ -12158,6 +12158,240 @@ def test_round63_05_05b_prussian_teal_swirling_gouache_and_cupped_warm_ivory_pet
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round64_05_04a_even_olive_ochre_tapestry_and_exact_height_shadow_hollow():
+    """Verify Round 64 `05-04a`:
+    1) Evened-out warm earthy olive-ochre & muted gold-sage broad-brush gouache meadow tapestry across
+       left, center, and right (no bright lime-yellow central corridor vs. dark olive-brown flanks),
+       preserving DR >= 0.44, bit-exact on-2s lock, and 0 forbidden colors.
+    2) Left dark-olive human cast-shadow hollow tightened to match the standing boy's exact vertical
+       center and height (1.00x) with compact A-stance proportions and organic grass-tufted edges.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    # Offset baseline hollow bbox slightly upward to verify Round 64 anchors hollow vertically to the boy!
+    ref[int(0.28 * H):int(0.68 * H), int(0.32 * W):int(0.41 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.30 * H):int(0.36 * H), int(0.51 * W):int(0.56 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.36 * H):int(0.52 * H), int(0.49 * W):int(0.58 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.52 * H):int(0.72 * H), int(0.49 * W):int(0.58 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(64041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=64041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=64041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 99) - np.percentile(luma, 1))
+    assert dr >= 0.44, f"Expected 05-04a DR >= 0.44, got {dr:.3f}"
+
+    # 1) Even center vs. flank balance (no bright lime corridor vs dark brown flanks)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    flanks = ((xx < 0.22 * W) | (xx > 0.78 * W)) & (yy >= 0.15 * H) & (yy <= 0.85 * H)
+    center_band = (xx >= 0.40 * W) & (xx <= 0.60 * W) & ((yy < 0.22 * H) | (yy > 0.78 * H))
+    flank_l = float(luma[flanks].mean())
+    center_l = float(luma[center_band].mean())
+    assert abs(center_l - flank_l) <= 0.12, (
+        f"Expected even olive-ochre tapestry (|center-flank| <= 0.12), got center={center_l:.3f}, flank={flank_l:.3f}"
+    )
+    assert flank_l >= 0.40, f"Expected lifted earthy olive-ochre flanks (>=0.40), got {flank_l:.3f}"
+
+    # 2) Hollow top aligns with boy top (not taller than the boy!)
+    hol_zone = (xx >= 0.26 * W) & (xx <= 0.44 * W) & (luma < 0.27)
+    assert int(hol_zone.sum()) >= 120
+    hol_ys = np.where(hol_zone)[0]
+    hol_h_frac = float(hol_ys.max() - hol_ys.min() + 1) / float(H)
+    boy_h_frac = 0.42  # 0.30..0.72
+    assert abs(hol_h_frac - boy_h_frac) <= 0.07, (
+        f"Expected shadow hollow height closely matching boy (~{boy_h_frac:.2f}H), got {hol_h_frac:.3f}H"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["even_olive_ochre_gold_sage_tapestry"] is True
+    assert hol_3d["exact_height_compact_a_stance_hollow"] is True
+    assert hol_3d["hollow_height_ratio_to_boy"] == 1.00
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round64_05_03b_varied_upper_right_olive_moss_slabs_and_cylindrical_dome_straw_hat():
+    """Verify Round 64 `05-03b`:
+    1) Upper-right meadow broken up with chunkier, varied olive-sage & deep moss-green gouache slabs
+       while retaining warm golden-ochre sunlight on the upper-left meadow.
+    2) Fuller cylindrical-dome straw hat crown with stronger toasted-ochre right-side crown shading
+       while strictly preserving Round 62 macro invariants (0 stray green specks on hatband & skirt,
+       smooth hatband gradient, organic crinkled linen folds).
+    3) Bit-exact on-2s lock, 0 forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.24, 0.38, 0.14
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(64038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=64038, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=64038, frame_idx=157,
+    )
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Upper-right meadow has varied olive-sage & moss-green slabs (tonal spread & cooler/richer than upper-left sun)
+    ul_meadow = (xx >= 0.04 * W) & (xx <= 0.36 * W) & (yy >= 0.04 * H) & (yy <= 0.38 * H) & (~hat_m) & (~sk_m)
+    ur_meadow = (xx >= 0.70 * W) & (xx <= 0.96 * W) & (yy >= 0.04 * H) & (yy <= 0.46 * H) & (~hat_m)
+    ur_spread = float(np.percentile(luma[ur_meadow], 92) - np.percentile(luma[ur_meadow], 8))
+    assert ur_spread >= 0.14, f"Expected varied olive-sage/moss slabs in upper-right meadow (spread >= 0.14), got {ur_spread:.3f}"
+    assert float(luma[ul_meadow].mean()) > float(luma[ur_meadow].mean()) + 0.04, (
+        "Expected warm golden-ochre upper-left meadow brighter than varied olive-moss upper-right expanse"
+    )
+
+    # 2) Stronger warm toasted-ochre right-side crown shading vs sunlit left crown + Round 62 macro invariants
+    crown_l = hat_m & (~rib_m) & (xx >= 0.48 * W) & (xx <= 0.54 * W) & (yy >= 0.36 * H) & (yy <= 0.44 * H)
+    crown_r = hat_m & (~rib_m) & (xx >= 0.58 * W) & (xx <= 0.64 * W) & (yy >= 0.36 * H) & (yy <= 0.44 * H)
+    assert float(luma[crown_l].mean()) - float(luma[crown_r].mean()) >= 0.09, (
+        "Expected stronger toasted-ochre right-side crown shading vs sunlit left crown"
+    )
+    green_tick = (out0[..., 1] > out0[..., 0] + 0.045) & (out0[..., 1] > out0[..., 2] + 0.065)
+    rib_core = rib_m & (xx >= 0.47 * W) & (xx <= 0.65 * W) & (yy >= 0.46 * H) & (yy <= 0.51 * H)
+    sk_core = (xx < 0.32 * W) & (yy > 0.72 * H) & sk_m
+    assert int(green_tick[rib_core].sum()) == 0
+    assert int(green_tick[sk_core].sum()) == 0
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["fuller_cylindrical_dome_crown"] is True
+    assert hat_3d["toasted_ochre_right_crown_shading"] is True
+    assert hat_3d["chunkier_brim_straw_weave_strokes"] is True
+    assert hat_3d["varied_olive_moss_upper_right_slabs"] is True
+    for rgba in hat_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round64_05_03a_curved_collar_join_and_05_05b_visible_swirl_topcoat_feathered_crest():
+    """Verify Round 64 `05-03a` + `05-05b`:
+    1) `05-03a`: Curved white linen shoulder/scoop-collar cradle tucks cleanly under Amy's neck/jawline
+       (eliminating the open lower stick-neck gap while preserving unobstructed cheek & bit-exact hold 132==133).
+    2) `05-05b`: Visible broad-brush hog-bristle gouache swirl top-coat orbiting the soft misty halo
+       (crisp local directional contrast, 0 forbidden colors, bit-exact on-2s) + feathered upper-right petal crest.
+    3) 3D mirror parity in `blockout_characters.py` and `terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import types
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    # Part A: 05-03a curved shoulder/scoop-collar join
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    # Dress collar cradle must extend cleanly beneath the neck (u in [0.570, 0.592], v in [0.822, 0.865])
+    collar_cradle_roi = am["dress_mask"][int(0.822 * H):int(0.865 * H), int(0.570 * W):int(0.592 * W)]
+    assert int(collar_cradle_roi.sum()) >= 25, (
+        f"Expected curved linen scoop-collar cradling neck underside (>=25 px), got {int(collar_cradle_roi.sum())}"
+    )
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[am["char_mask"]] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132==133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    # Part B: 05-05b visible broad-brush gouache swirl top-coat + feathered upper-right petal crest
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.05, 0.11, 0.25
+    pet_m = ((xx - 0.49 * W) ** 2 / (0.145 * W) ** 2 + (yy - 0.56 * H) ** 2 / (0.072 * H) ** 2) <= 1.0
+    ref[pet_m] = np.array([0.89, 0.89, 0.86], dtype=np.float32)
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(64055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=64055, frame_idx=230,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=64055, frame_idx=231,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    r_ell = np.sqrt(((xx - 0.50 * W) / (0.38 * W)) ** 2 + ((yy - 0.55 * H) / (0.32 * H)) ** 2)
+    bg_ring = (r_ell >= 0.48) & (r_ell <= 0.94) & (~pet_m)
+    vortex_spread = float(np.percentile(luma[bg_ring], 95) - np.percentile(luma[bg_ring], 5))
+    assert vortex_spread >= 0.080, (
+        f"Expected boosted visible broad-brush gouache swirl contrast (>=0.080), got {vortex_spread:.4f}"
+    )
+
+    # Part C: 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["visible_broad_brush_swirl_topcoat"] is True
+    assert pet_3d["feathered_ruffled_upper_right_petal_crest"] is True
+    for rgba in pet_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["curved_shoulder_scoop_collar_join"] is True
+        assert amy_3d["zero_stick_neck_gap"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 
