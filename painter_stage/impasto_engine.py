@@ -1039,17 +1039,35 @@ def integrate_overhead_figure_and_meadow(
     )
     tap_01 = np.clip(np.float32(0.50) + np.float32(0.54) * tap_wave, np.float32(0.04), np.float32(0.96))
     # Gentle lateral balance lift on far left/right flanks to counter any single-wavelength dark side walls
+    # Round 47: At true pullback (`f=18, 23`, pullback_t > 0.35), gently lift & soften the dark diagonal central
+    # trough band behind the boy & hollow (strictly outside hollow & boy trouser collar) so the sunlit golden-olive
+    # meadow reads as a calmer, more balanced all-over gouache tapestry while keeping hollow crisp & DR >= 0.44!
     x_norm_4a = (xx_4a / max(float(W), 1.0) - np.float32(0.5)) * np.float32(2.0)
+    y_norm_4a = (yy_4a / max(float(H), 1.0) - np.float32(0.5)) * np.float32(2.0)
+    pb_soft_4a = float(np.clip((pullback_t - 0.35) / 0.65, 0.0, 1.0))
     flank_lift = np.clip(np.abs(x_norm_4a) - np.float32(0.30), np.float32(0.0), np.float32(0.70)) * np.float32(0.18)
-    center_damp = np.clip(np.float32(1.0) - np.abs(x_norm_4a) / np.float32(0.60), np.float32(0.0), np.float32(1.0)) * np.float32(0.09)
+    fig_collar_prot = np.clip(_gauss_f32(fig_mask.astype(np.float32), sigma=max(8.0, 12.0 * s)) * 1.6, 0.0, 1.0).astype(np.float32)
+    center_damp = (
+        np.clip(np.float32(1.0) - np.abs(x_norm_4a) / np.float32(0.60), np.float32(0.0), np.float32(1.0))
+        * np.float32(0.09)
+        * (np.float32(1.0) - np.float32(0.60 * pb_soft_4a) * (np.float32(1.0) - fig_collar_prot))
+    )
+    central_band_4a = np.exp(-((x_norm_4a / np.float32(0.56)) ** 2 + (y_norm_4a / np.float32(0.72)) ** 2)).astype(np.float32)
+    pullback_trough_lift = (
+        np.float32(0.15 * pb_soft_4a)
+        * central_band_4a
+        * np.clip((np.float32(0.48) - wc_4a_raw) / np.float32(0.38), np.float32(0.0), np.float32(1.0))
+        * (np.float32(1.0) - np.float32(0.95) * hol_core_protect)
+        * (np.float32(1.0) - np.float32(0.95) * fig_collar_prot)
+    )
     wc_4a = np.clip(
-        np.float32(0.52) * wc_4a_raw + np.float32(0.48) * tap_01 + flank_lift - center_damp,
+        np.float32(0.52) * wc_4a_raw + np.float32(0.48) * tap_01 + flank_lift - center_damp + pullback_trough_lift,
         np.float32(0.04), np.float32(0.96),
     ).astype(np.float32)
 
-    # 0) Round 28 + 43 + 44: Warm earthy olive-ochre / warm-sage / sunlit olive-moss all-over flat-brush gouache
+    # 0) Round 28 + 43 + 44 + 47: Warm earthy olive-ochre / warm-sage / sunlit olive-moss all-over flat-brush gouache
     #    meadow tapestry (matching 1797447520229.jpg — ZERO vertical spotlight tunnel vignette, ZERO boy cutout
-    #    rim halo around old fig_mask, and warmer earthy olive-ochre shadow bands on pullback f=18, 23!).
+    #    rim halo around old fig_mask, and calmer, lifted olive-sage/moss trough balance on pullback f=18, 23!).
     if int(is_meadow.sum()) >= max(200, int(0.05 * H * W)):
         c_m_sun_hi = np.array([0.902, 0.860, 0.378], dtype=np.float32)   # #E6DB60 luminous warm golden-ochre sunlit patch
         c_m_gold   = np.array([0.774, 0.748, 0.316], dtype=np.float32)   # #C5BF51 warm olive-ochre meadow tapestry
@@ -3515,21 +3533,22 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         if override_mask_out is not None:
             override_mask_out[:] = np.maximum(override_mask_out, sp_inp * np.clip(strength * 1.02, 0.0, 1.0))
 
-    # 3b-ii. Round 36 + 46: Reshape `05-04b`'s upper-right corner cloud from a solitary round oval puff into
-    #        3 broken wispy diagonal cumulus streaks sweeping across the upper-right cerulean sky (~ -25 deg),
-    #        harmonizing with Round 43's tapered diagonal cloud plume and reference 1797447375823.jpg!
+    # 3b-ii. Round 36 + 47: Replace rigid parallel upper-right cloud bars with an organic, asymmetrical
+    #        billowing gouache cumulus cluster matching REF 1797447375823.jpg:
+    #        1 primary irregular multi-lobed sunlit warm-cream puff + 2 smaller trailing feathered
+    #        companion wisps of varied width/length/angle with soft cool periwinkle-slate undersides!
     ur_cloud = cloud_plume & (xx > 0.70 * float(W)) & (yy < 0.48 * float(H))
     if int(ur_cloud.sum()) >= max(80, int(0.002 * H * W)):
         uy_ur, ux_ur = np.where(ur_cloud)
         x0_ur, x1_ur = float(np.percentile(ux_ur, 2)), float(np.percentile(ux_ur, 98))
         y0_ur, y1_ur = float(np.percentile(uy_ur, 2)), float(np.percentile(uy_ur, 98))
-        cx_ur = 0.5 * (x0_ur + x1_ur) - 0.04 * (x1_ur - x0_ur)
-        cy_ur = 0.5 * (y0_ur + y1_ur) - 0.06 * (y1_ur - y0_ur)
-        base_ry_ur = max(20.0 * s, 0.36 * (y1_ur - y0_ur))
-        rx_ur = max(84.0 * s, 1.28 * (x1_ur - x0_ur), 2.35 * base_ry_ur)
-        ry_ur = max(18.0 * s, min(base_ry_ur, 0.42 * rx_ur))
+        cx_ur = 0.5 * (x0_ur + x1_ur) - 0.02 * (x1_ur - x0_ur)
+        cy_ur = 0.5 * (y0_ur + y1_ur) - 0.05 * (y1_ur - y0_ur)
+        base_ry_ur = max(24.0 * s, 0.44 * (y1_ur - y0_ur))
+        rx_ur = max(86.0 * s, 1.24 * (x1_ur - x0_ur), 2.05 * base_ry_ur)
+        ry_ur = max(24.0 * s, min(base_ry_ur * 1.18, 0.56 * rx_ur))
 
-        # Fully inpaint old pinched/oval upper-right cloud back into clean cerulean sky
+        # Fully inpaint old upper-right cloud back into clean cerulean sky
         ur_dil = _gauss_f32(ur_cloud.astype(np.float32), sigma=max(3.4, 5.6 * s))
         ur_inp = np.clip((ur_dil - 0.016) / 0.11, 0.0, 1.0) * (~fg_grass).astype(np.float32) * (~hand_mask).astype(np.float32) * (~cuff_excl).astype(np.float32)
         ur_sky_valid = (
@@ -3554,70 +3573,78 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
 
         bx0_ur = max(0, int(math.floor(cx_ur - rx_ur * 1.65)) - 6)
         bx1_ur = min(W, int(math.ceil(cx_ur + rx_ur * 1.55)) + 6)
-        by0_ur = max(0, int(math.floor(cy_ur - ry_ur * 2.40)) - 6)
-        by1_ur = min(H, int(math.ceil(cy_ur + ry_ur * 2.20)) + 6)
+        by0_ur = max(0, int(math.floor(cy_ur - ry_ur * 2.15)) - 6)
+        by1_ur = min(H, int(math.ceil(cy_ur + ry_ur * 2.05)) + 6)
         if bx1_ur > bx0_ur + 2 and by1_ur > by0_ur + 2:
             yy_ur, xx_ur = np.mgrid[by0_ur:by1_ur, bx0_ur:bx1_ur].astype(np.float32)
-            # Sweeping diagonal tilt (-25 deg) echoing the main diagonal cumulus plume & sky wind flow
-            ang_ur = math.radians(-25.0)
+            # Gentle asymmetrical drift frame (~ -14 deg) with per-lobe varied tilts (zero parallel bars!)
+            ang_ur = math.radians(-14.0)
             ca_ur, sa_ur = math.cos(ang_ur), math.sin(ang_ur)
             dx_ur = xx_ur - float(cx_ur)
             dy_ur = yy_ur - float(cy_ur)
             lu_ur = (dx_ur * ca_ur + dy_ur * sa_ur) / float(rx_ur)
             lv_ur = (-dx_ur * sa_ur + dy_ur * ca_ur) / float(ry_ur)
             tooth_ur = (
-                0.50 * np.sin(lu_ur * 44.0 + lv_ur * 32.0 + 1.2)
-                + 0.32 * np.cos(lu_ur * 88.0 - lv_ur * 58.0 + 0.5)
-                + 0.18 * np.sin(lu_ur * 152.0 + lv_ur * 96.0 - 0.8)
+                0.50 * np.sin(lu_ur * 42.0 + lv_ur * 34.0 + 1.2)
+                + 0.32 * np.cos(lu_ur * 84.0 - lv_ur * 62.0 + 0.5)
+                + 0.18 * np.sin(lu_ur * 148.0 + lv_ur * 98.0 - 0.8)
             ).astype(np.float32)
+            # Organic multi-frequency cloud silhouette billow modulation
             wob_ur = (
-                0.58 * np.sin(lu_ur * 9.5 + lv_ur * 5.2 + 1.5)
-                + 0.42 * np.cos(lu_ur * 16.0 - lv_ur * 8.4 - 0.7)
+                0.52 * np.sin(lu_ur * 6.8 + lv_ur * 4.6 + 1.3)
+                + 0.30 * np.cos(lu_ur * 13.5 - lv_ur * 9.2 - 0.6)
+                + 0.18 * np.sin(lu_ur * 23.0 + lv_ur * 15.0 + 2.1)
             ).astype(np.float32)
-            # Round 46: 3 broken wispy diagonal cumulus streaks with airy cerulean sky breaks between them!
-            # Each tuple: (pu, pv, ru, rv, is_lit_crown, streak_alpha, edge_softness)
-            ur_streaks = [
-                # Streak 1 (primary broken diagonal cumulus plume sweeping upper-right)
-                (-0.72, -0.10, 0.40, 0.28, True,  0.84, 0.24),   # Tapered wispy leading left tail
-                (-0.24, -0.18, 0.48, 0.39, True,  0.96, 0.16),   # Sculpted sunlit cream mid-ridge
-                (+0.28, -0.08, 0.50, 0.37, True,  0.95, 0.16),   # Upper-right sweeping ridge
-                (+0.76, +0.02, 0.44, 0.27, True,  0.84, 0.22),   # Far-right trailing taper
-                # Streak 2 (detached upper wispy cumulus ribbon separated by a clean cerulean sky break)
-                (-0.46, -1.08, 0.44, 0.23, True,  0.74, 0.28),   # Feathered upper-left sky wisp
-                (+0.08, -0.96, 0.50, 0.28, True,  0.88, 0.22),   # Upper diagonal companion streak
-                (+0.58, -0.82, 0.40, 0.22, True,  0.72, 0.28),   # Trailing upper-right feather
-                # Streak 3 (lower-right wispy companion streak trailing below primary ridge)
-                (+0.16, +0.76, 0.46, 0.22, False, 0.70, 0.28),   # Lower diagonal cool-periwinkle/cream wisp
-                (+0.68, +0.86, 0.40, 0.19, False, 0.58, 0.32),   # Soft feathered lower-right tail
+            # Round 47: Organic asymmetrical billowing gouache cumulus cluster (ZERO parallel sausage bars!):
+            #   - Primary irregular multi-lobed sunlit warm-cream puff with sculpted domed crown & stepped belly
+            #   - 2 smaller trailing feathered companion wisps of varied width, length & angle
+            # Each tuple: (pu, pv, ru, rv, rot_deg, is_lit_crown, alp, edge_softness, shadow_bias)
+            ur_cumulus_lobes = [
+                # Primary irregular multi-lobed billowing cumulus puff (dominant upper-right cloud mass)
+                (+0.18, -0.22, 0.42, 0.62,  -6.0, True,  0.96, 0.24, 0.18),  # Tall sunlit central-right dome
+                (-0.18, -0.06, 0.34, 0.48,  10.0, True,  0.92, 0.26, 0.24),  # Asymmetric billowing left shoulder lobe
+                (+0.54, -0.10, 0.38, 0.50, -14.0, True,  0.94, 0.24, 0.26),  # Broad trailing right cumulus crown
+                (+0.02, +0.20, 0.46, 0.34,  -2.0, False, 0.90, 0.28, 0.62),  # Soft flat-ish periwinkle-slate cloud base
+                (+0.42, +0.24, 0.40, 0.30,  -8.0, False, 0.86, 0.30, 0.68),  # Lower-right cool shadow belly
+                (-0.44, +0.08, 0.24, 0.28,  18.0, True,  0.76, 0.34, 0.34),  # Soft feathered leading-left pufflet
+                # Companion wisp 1 (small delicate feathered puff drifting higher & left, distinctly non-parallel)
+                (-0.76, -0.78, 0.28, 0.20,  14.0, True,  0.66, 0.38, 0.28),  # Airy detached upper-left wisp
+                (-0.56, -0.84, 0.18, 0.16,  -8.0, True,  0.54, 0.42, 0.32),  # Tapered feathered tail
+                # Companion wisp 2 (small wispy lower-right trailing tuft, varied width & angle)
+                (+0.58, +0.84, 0.30, 0.16,  -4.0, False, 0.56, 0.40, 0.56),  # Soft cool-periwinkle/cream lower tuft
             ]
             a_ur = np.zeros(lu_ur.shape, dtype=np.float32)
             crn_ur = np.zeros(lu_ur.shape, dtype=np.float32)
             sh_acc_ur = np.zeros(lu_ur.shape, dtype=np.float32)
-            for (pu_t, pv_t, ru_t, rv_t, is_h, alp_t, soft_t) in ur_streaks:
-                # Subtle wind-sheared taper along each diagonal streak
-                ux_t = (lu_ur - pu_t) / ru_t
-                uy_t = (lv_ur - pv_t - 0.10 * (lu_ur - pu_t)) / rv_t
-                d_t = (np.abs(ux_t) ** 2.3 + np.abs(uy_t) ** 2.3) ** (1.0 / 2.3) - 1.0
-                d_t = d_t + (wob_ur * 0.045 + tooth_ur * 0.014)
-                a_t = np.clip((0.02 - d_t) / soft_t, 0.0, 1.0)
+            for (pu_t, pv_t, ru_t, rv_t, rot_deg, is_h, alp_t, soft_t, sh_bias) in ur_cumulus_lobes:
+                rad_l = math.radians(rot_deg)
+                cl_l, sl_l = math.cos(rad_l), math.sin(rad_l)
+                du_l = lu_ur - pu_t
+                dv_l = lv_ur - pv_t
+                ux_t = (du_l * cl_l + dv_l * sl_l) / ru_t
+                uy_t = (-du_l * sl_l + dv_l * cl_l) / rv_t
+                # Organic rounded billowing cumulus contour (L2 ellipse + multi-freq billow wobble)
+                d_t = np.sqrt(ux_t * ux_t + uy_t * uy_t) - 1.0
+                d_t = d_t + (wob_ur * 0.11 + tooth_ur * 0.022)
+                a_t = np.clip((0.04 - d_t) / soft_t, 0.0, 1.0)
                 a_t = (a_t * a_t * (3.0 - 2.0 * a_t)) * alp_t
                 a_ur = np.maximum(a_ur, a_t)
-                sh_loc = np.clip(0.42 + 0.55 * uy_t + 0.18 * ux_t, 0.0, 1.0)
+                sh_loc = np.clip(sh_bias + 0.48 * uy_t + 0.14 * ux_t, 0.0, 1.0)
                 sh_acc_ur = np.maximum(sh_acc_ur, a_t * sh_loc)
                 if is_h:
-                    sun_f = np.clip(0.76 - 0.36 * ux_t - 0.44 * uy_t, 0.0, 1.0)
+                    sun_f = np.clip(0.78 - 0.34 * ux_t - 0.46 * uy_t, 0.0, 1.0)
                     crn_ur = np.maximum(crn_ur, a_t * (sun_f ** 1.05))
 
             a_ur = a_ur * (~fg_grass[by0_ur:by1_ur, bx0_ur:bx1_ur]).astype(np.float32) * (~hand_mask[by0_ur:by1_ur, bx0_ur:bx1_ur]).astype(np.float32)
 
-            # Warm sunlit cream crowns (#FAF4E2) + delicate cool periwinkle undersides (#8FA6CA)
+            # Warm sunlit cream crowns (#FAF4E2) + soft cool periwinkle-slate undersides (#8FA6CA)
             sh_ur = np.clip(sh_acc_ur / np.maximum(a_ur, 0.08), 0.0, 1.0)
-            sh_st_ur = np.clip((sh_ur - 0.56) / 0.34, 0.0, 1.0)
+            sh_st_ur = np.clip((sh_ur - 0.46) / 0.36, 0.0, 1.0)
             sh_st_ur = sh_st_ur * sh_st_ur * (3.0 - 2.0 * sh_st_ur)
             cw_ur = np.clip((crn_ur / np.maximum(a_ur, 0.08) - 0.14) / 0.30, 0.0, 1.0)[..., None]
             c_ur_b = c_plume_cream[None, None, :] * (1.0 - cw_ur) + c_plume_ivory[None, None, :] * cw_ur
-            c_ur_f = c_ur_b * (1.0 - 0.38 * sh_st_ur[..., None]) + c_plume_peri[None, None, :] * (0.38 * sh_st_ur[..., None])
-            c_ur_f = np.clip(c_ur_f * (1.0 + 0.016 * tooth_ur[..., None]), 0.04, 0.955).astype(np.float32)
+            c_ur_f = c_ur_b * (1.0 - 0.44 * sh_st_ur[..., None]) + c_plume_peri[None, None, :] * (0.44 * sh_st_ur[..., None])
+            c_ur_f = np.clip(c_ur_f * (1.0 + 0.018 * tooth_ur[..., None]), 0.04, 0.955).astype(np.float32)
 
             a_ur_eff = (a_ur * min(0.96, 1.02 * strength))[..., None]
             roi_ur = out[by0_ur:by1_ur, bx0_ur:bx1_ur]
@@ -5565,11 +5592,13 @@ def sculpt_straw_hat_and_linen_skirt(
             * (0.68 + 0.32 * np.clip(r_norm_sk, 0.0, 1.0))
         ).astype(np.float32)
 
+        # Round 47: Muted pale lavender-grey / cool-ivory gouache shadow pleats matching REF 1797447247877.jpg
+        # (softens overly saturated cobalt-periwinkle pleats while keeping chiseled ivory fold contrast!)
         c_linen_ridge = np.array([0.960, 0.954, 0.918], dtype=np.float32)  # #FAF7EA crisp chiseled sunlit ivory pleat ridge
         c_linen_cream = np.array([0.956, 0.944, 0.898], dtype=np.float32)  # #F4F1E5 sunlit warm cream-ivory facet
-        c_linen_warm  = np.array([0.922, 0.912, 0.878], dtype=np.float32)  # warm-ivory mid linen facet
-        c_linen_peri  = np.array([0.678, 0.728, 0.844], dtype=np.float32)  # #ADBAD7 cool periwinkle-lavender shadow facet
-        c_linen_deep  = np.array([0.532, 0.598, 0.764], dtype=np.float32)  # #8898C3 chiseled deep periwinkle-lavender crease
+        c_linen_warm  = np.array([0.922, 0.912, 0.880], dtype=np.float32)  # warm-ivory mid linen facet
+        c_linen_peri  = np.array([0.754, 0.768, 0.824], dtype=np.float32)  # #C0C4D2 muted pale lavender-grey shadow facet
+        c_linen_deep  = np.array([0.622, 0.642, 0.724], dtype=np.float32)  # #9FA4B9 muted cool lavender-grey fold crease
 
         sk_lit = c_linen_warm[None, None, :] * (1.0 - crest_soft[..., None]) + c_linen_cream[None, None, :] * crest_soft[..., None]
         sk_lit = sk_lit * (1.0 - 0.78 * sharp_ridge[..., None]) + c_linen_ridge[None, None, :] * (0.78 * sharp_ridge[..., None])

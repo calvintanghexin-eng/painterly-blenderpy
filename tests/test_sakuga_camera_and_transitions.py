@@ -8270,6 +8270,234 @@ def test_round46_05_03a_meadow_green_gold_contrast_and_sky_breaking_reeds():
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round47_05_04b_organic_asymmetric_ur_cumulus_cluster():
+    """Verify Round 47 `05-04b` replaces rigid parallel upper-right cloud bars with an organic
+    asymmetrical billowing gouache cumulus cluster (1 primary irregular multi-lobed puff + smaller
+    varied companion wisps, zero uniform parallel bars) while preserving backlit finger rims,
+    clean dynamic `hand_mask`/`is_cuff_zone`, and 3D mirror parity.
+    """
+    import types
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.56, 0.84
+    # Main diagonal cloud plume
+    plume = (np.abs((xx - 0.36 * W) + 0.45 * (yy - 0.36 * H)) < 0.065 * W) & (yy > 0.06 * H) & (yy < 0.58 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    # Baseline upper-right cloud seed
+    ur_seed = (((xx - 0.86 * W) / (0.09 * W)) ** 2 + ((yy - 0.14 * H) / (0.10 * H)) ** 2) <= 1.0
+    ref[ur_seed] = np.array([0.92, 0.91, 0.89], dtype=np.float32)
+    # Foreground flank grass
+    fg = (yy > 0.78 * H) | ((xx < 0.14 * W) & (yy > 0.30 * H)) | ((xx > 0.86 * W) & (yy > 0.35 * H))
+    ref[fg] = np.array([0.36, 0.48, 0.16], dtype=np.float32)
+    # Raised hand palm + slender fingers + white shirt cuff
+    palm = (((xx - 0.54 * W) / (0.065 * W)) ** 2 + ((yy - 0.58 * H) / (0.085 * H)) ** 2) <= 1.0
+    ref[palm] = np.array([0.74, 0.56, 0.45], dtype=np.float32)
+    for fx_u in (0.49, 0.525, 0.56, 0.595):
+        f_m = (np.abs(xx - fx_u * W) < 0.011 * W) & (yy >= 0.30 * H) & (yy <= 0.54 * H)
+        ref[f_m] = np.array([0.76, 0.58, 0.47], dtype=np.float32)
+    cuff = (xx >= 0.51 * W) & (xx <= 0.60 * W) & (yy >= 0.68 * H)
+    ref[cuff] = np.array([0.89, 0.90, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(47048)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.98, seed=47048, frame_idx=192,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.98, seed=47048, frame_idx=193,
+    )
+
+    assert np.array_equal(out0, out1), "05-04b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma0 = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Upper-right cumulus cluster is organic & asymmetrical with a cohesive primary puff + sky framing
+    ur_roi = (xx > 0.66 * W) & (yy < 0.38 * H)
+    ur_cloud_pix = ur_roi & (luma0 > 0.72) & ((out0[..., 2] - out0[..., 0]) < 0.14)
+    ur_sky_pix = ur_roi & (out0[..., 2] > out0[..., 0] + 0.18)
+    assert int(ur_cloud_pix.sum()) >= 220, f"Expected fuller primary organic cumulus puff (>= 220 px), got {int(ur_cloud_pix.sum())}"
+    assert int(ur_sky_pix.sum()) >= 400, f"Expected airy cerulean sky framing (>= 400 px), got {int(ur_sky_pix.sum())}"
+    # Verify non-uniform vertical thickness across columns (organic multi-lobed puff, not uniform-width bars)
+    col_thickness = ur_cloud_pix.sum(axis=0)
+    active_cols = col_thickness[col_thickness > 2]
+    assert len(active_cols) >= 20
+    assert float(np.std(active_cols) / max(float(np.mean(active_cols)), 1.0)) >= 0.22, (
+        "Expected asymmetrical multi-lobed cumulus thickness variation (non-uniform width)"
+    )
+
+    # 2) Backlit golden-cream finger rims & clean cuff preserved
+    finger_roi = (xx >= 0.47 * W) & (xx <= 0.62 * W) & (yy >= 0.30 * H) & (yy <= 0.52 * H)
+    warm_rim = finger_roi & (out0[..., 0] > out0[..., 2] + 0.12) & (luma0 > 0.68)
+    assert int(warm_rim.sum()) >= 20, f"Expected backlit golden-cream finger rims preserved (>= 20 px), got {int(warm_rim.sum())}"
+    cuff_core = (xx >= 0.53 * W) & (xx <= 0.58 * W) & (yy >= 0.72 * H) & (yy <= 0.88 * H)
+    assert float((out0[cuff_core, 0] - out0[cuff_core, 2]).mean()) < 0.08, "Cuff must remain free of warm hand bleed"
+
+    # 3) 3D mirror parity (non-parallel varied cluster components + strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["organic_asymmetric_ur_cumulus_cluster"] is True
+    assert plume_3d["zero_parallel_ur_cloud_bars"] is True
+    comps = plume_3d["ur_cumulus_cluster_components"]
+    assert len(comps) >= 3
+    angles = {round(c["angle_deg"], 1) for c in comps}
+    widths = {round(c["width"], 2) for c in comps}
+    assert len(angles) >= 3 and len(widths) >= 3, "Expected varied non-parallel angles and widths across 3D UR cluster components"
+    for k_rgba, rgba in plume_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round47_05_03a_smooth_cheek_to_hair_boundary_and_framing_strands():
+    """Verify Round 47 `05-03a` smooths the cheek-to-hair junction with clean painterly anti-aliasing,
+    adds delicate curved framing hair strands while keeping Amy's sunlit cheek unobstructed,
+    preserves exact on-2s hold stability (`max_abs_diff == 0.0`), and mirrors cleanly in 3D.
+    """
+    import types
+    import brushes as br_mod
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+
+    W, H = 480, 270
+    brushes = br_mod.build_or_load_brush_library(force_rebuild=False)
+    sky1 = pal.get_sky(1)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+
+    img_138 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 138, se.draw_curved_stroke, se.draw_stamp)
+    img_139 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brushes, 139, se.draw_curved_stroke, se.draw_stamp)
+
+    # 1) Exact hold stability & palette safety
+    assert float(np.max(np.abs(img_138 - img_139))) == 0.0, "Expected exact 0.0 hold stability on 05-03a"
+    assert pal.check_forbidden_colors(img_138)["ok"]
+
+    # 2) Smooth anti-aliased transition band along cheek-to-hair boundary (intermediate luma pixels exist
+    #    between bright sunlit peach cheek > 0.72 and deep indigo hair < 0.28, zero hard binary cliff!)
+    luma = (0.2126 * img_138[..., 0] + 0.7152 * img_138[..., 1] + 0.0722 * img_138[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    junction_roi = (xx >= 0.67 * W) & (xx <= 0.74 * W) & (yy >= 0.66 * H) & (yy <= 0.84 * H) & (am["head_skin_mask"] | am["hair_mask"])
+    mid_aa_pix = junction_roi & (luma >= 0.28) & (luma <= 0.72)
+    assert int(mid_aa_pix.sum()) >= 24, (
+        f"Expected smooth anti-aliased cheek-to-hair transition pixels (>= 24 px), got {int(mid_aa_pix.sum())}"
+    )
+
+    # 3) Sunlit cheek apple remains 100% clear & unobstructed (warm peach skin, zero green/dark clutter)
+    cheek_core = am["head_skin_mask"] & (xx >= 0.62 * W) & (xx <= 0.68 * W) & (yy >= 0.71 * H) & (yy <= 0.78 * H)
+    assert int(cheek_core.sum()) >= 40
+    assert float(luma[cheek_core].mean()) >= 0.74, f"Expected unobstructed sunlit cheek (luma >= 0.74), got {float(luma[cheek_core].mean()):.3f}"
+    green_on_face = float(((img_138[am["head_skin_mask"], 1] > img_138[am["head_skin_mask"], 0] + 0.02)).mean())
+    assert green_on_face <= 0.01
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA, headless bpy/mathutils stub)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=138)
+        assert amy_3d["smooth_cheek_to_hair_boundary"] is True
+        assert amy_3d["cheek_framing_strand_count"] >= 3
+        for k_rgba, rgba in amy_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round47_05_04a_pullback_trough_softening_and_05_03b_muted_lavender_skirt():
+    """Verify Round 47 (a) gently lifts/softens the central pullback meadow trough on `05-04a` (`f=18, 23`)
+    while preserving `DR >= 0.44` and crisp shadow hollow, and (b) softens `05-03b` linen skirt shadow pleats
+    toward muted pale lavender-grey / cool-ivory gouache folds while preserving zero green brim slash &
+    dissolved skirt hem (2D + 3D).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(47040)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    # --- Part A: 05-04a pullback frame (small boy bh_f ~ 0.24*H -> pullback_t ~ 1.0) ---
+    ref_4a = np.zeros((H, W, 3), dtype=np.float32)
+    ref_4a[..., 0], ref_4a[..., 1], ref_4a[..., 2] = 0.56, 0.62, 0.24
+    ref_4a[int(0.36 * H):int(0.60 * H), int(0.41 * W):int(0.48 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref_4a[int(0.36 * H):int(0.41 * H), int(0.51 * W):int(0.55 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref_4a[int(0.41 * H):int(0.51 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref_4a[int(0.51 * H):int(0.61 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    out_4a, _ = imp.integrate_overhead_figure_and_meadow(
+        ref_4a.copy(), np.zeros((H, W), dtype=np.float32), ref_4a, tooth, brushes,
+        strength=1.0, seed=47041, frame_idx=182,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_4a))["ok"]
+    luma_4a = (0.2126 * out_4a[..., 0] + 0.7152 * out_4a[..., 1] + 0.0722 * out_4a[..., 2]).astype(np.float32)
+    dr_4a = float(np.percentile(luma_4a, 95) - np.percentile(luma_4a, 5))
+    assert dr_4a >= 0.44, f"Expected 05-04a pullback DR >= 0.44, got {dr_4a:.3f}"
+    # Meadow outside hollow & boy should be calmly lifted (p10 luma >= 0.34, no harsh dark trough slash)
+    m_bg = np.ones((H, W), dtype=bool)
+    m_bg[int(0.32 * H):int(0.64 * H), int(0.38 * W):int(0.58 * W)] = False
+    p10_bg = float(np.percentile(luma_4a[m_bg], 10))
+    assert p10_bg >= 0.34, f"Expected calmer lifted pullback meadow trough (p10 luma >= 0.34), got {p10_bg:.3f}"
+
+    # --- Part B: 05-03b muted pale lavender-grey linen skirt shadow pleats ---
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_3b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_3b[..., 0], ref_3b[..., 1], ref_3b[..., 2] = 0.50, 0.58, 0.22
+    hat_m = (((xx - 0.54 * W) / (0.18 * W)) ** 2 + ((yy - 0.38 * H) / (0.15 * H)) ** 2) <= 1.0
+    ref_3b[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = (yy >= 0.36 * H) & (yy <= 0.42 * H) & (xx >= 0.45 * W) & (xx <= 0.80 * W)
+    ref_3b[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    sk_m = (xx < 0.30 * W) & (yy > 0.58 * H)
+    ref_3b[sk_m] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+
+    out_3b, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=47038, frame_idx=156,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_3b))["ok"]
+    sk_in = (xx < 0.24 * W) & (yy > 0.66 * H)
+    sk_b_minus_r = out_3b[sk_in, 2] - out_3b[sk_in, 0]
+    p95_bmr = float(np.percentile(sk_b_minus_r, 95))
+    # Softened from bright cobalt-periwinkle (> 0.16) to muted pale lavender-grey (0.06..0.145)
+    assert 0.06 <= p95_bmr <= 0.145, (
+        f"Expected muted pale lavender-grey linen skirt shadow pleats (p95 B-R in [0.06, 0.145]), got {p95_bmr:.3f}"
+    )
+
+    # --- Part C: 3D mirror parity (strict 4-tuple RGBA, shared terrain_height) ---
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=182)
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hol_3d["pullback_central_trough_softened"] is True
+    assert sk_3d["muted_lavender_grey_linen_pleats"] is True
+    assert np.allclose(hol_3d["root_z"], hol_3d["terrain_z"] - 0.012, atol=1e-4)
+    for d_3d in (hol_3d, sk_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
 
 
 

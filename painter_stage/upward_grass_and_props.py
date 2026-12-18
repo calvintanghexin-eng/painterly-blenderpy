@@ -548,11 +548,11 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     #    Clean continuous wavy scalloped cel silhouette filled with flat warm-ivory & periwinkle-slate
     #    pleat shadow planes + gentle gouache brushwork texture (ZERO detached hem blocks, ZERO spiky fringes!)
     # =========================================================================
-    # Round 20: Full-opacity sculpted cream-white linen skirt with deep cool periwinkle-lavender shadow valleys
+    # Round 20 + 47: Full-opacity sculpted cream-white linen skirt with muted pale lavender-grey / cool-ivory shadow folds
     sk_white = np.array([0.955, 0.942, 0.902], dtype=np.float32)  # sunlit warm cream linen
-    sk_mid   = np.array([0.858, 0.856, 0.842], dtype=np.float32)  # mid cool-ivory linen
-    sk_fold  = np.array([0.558, 0.620, 0.776], dtype=np.float32)  # deep periwinkle-lavender pleat valley
-    sk_line  = np.array([0.395, 0.448, 0.590], dtype=np.float32)  # crisp Moebius cloth hem/crease line
+    sk_mid   = np.array([0.874, 0.870, 0.858], dtype=np.float32)  # mid cool-ivory linen
+    sk_fold  = np.array([0.638, 0.656, 0.734], dtype=np.float32)  # muted pale lavender-grey pleat valley
+    sk_line  = np.array([0.520, 0.542, 0.626], dtype=np.float32)  # soft lavender-grey cloth crease line
     sh_col   = np.array([0.142, 0.258, 0.118], dtype=np.float32)  # rich dark-olive/forest cast shadow on meadow
 
     ox, oy = -0.05 * W, 1.14 * H
@@ -591,10 +591,10 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     sk_buf[m_lit] = sk_white
     sk_buf[m_shd] = sk_fold
 
-    # Round 2 (Sakuga R2): Angular, faceted cream-white gouache linen-skirt planes + crisp cool periwinkle-lavender shadow facets!
+    # Round 2 + 47: Angular, faceted cream-white gouache linen-skirt planes + muted pale lavender-grey shadow folds!
     sk_warm_hi = np.array([0.955, 0.938, 0.876], dtype=np.float32)
-    sk_peri_lav = np.array([0.620, 0.658, 0.788], dtype=np.float32)
-    sk_peri_dk = np.array([0.525, 0.568, 0.708], dtype=np.float32)
+    sk_peri_lav = np.array([0.742, 0.756, 0.816], dtype=np.float32)
+    sk_peri_dk = np.array([0.622, 0.642, 0.724], dtype=np.float32)
     for pi in range(12):
         ar_p = math.radians(-66.0 + pi * 5.75)
         is_valley_p = (pi % 3 == 1)

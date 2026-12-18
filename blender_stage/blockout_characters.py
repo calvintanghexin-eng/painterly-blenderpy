@@ -1306,6 +1306,25 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             faces.append((q0, q0 + 1, q0 + 3, q0 + 2))
         v_off += 10
 
+    # Round 47: 3 delicate curved cheek/jawline-framing dark-indigo/sepia hair strands along the rear cheek edge
+    cheek_framing_strand_count = 3
+    for ci in range(cheek_framing_strand_count):
+        lat_c = -0.105 + 0.022 * float(ci)
+        y_start_c = cy + 0.44 + 0.045 * float(ci)
+        strand_len_c = 0.115 + 0.015 * float(ci % 2)
+        for seg in range(4):
+            u_c = float(seg) / 3.0
+            ly_c = y_start_c + u_c * strand_len_c
+            lx_c = cx + lat_c - 0.012 * math.sin(math.pi * u_c)
+            lw_c = 0.011 * (1.0 - 0.68 * u_c)
+            lz_c = float(tm.terrain_height(lx_c, ly_c)) + 0.165 - 0.032 * u_c
+            verts.append((lx_c - lw_c, ly_c, lz_c))
+            verts.append((lx_c + lw_c, ly_c, lz_c))
+        for seg in range(3):
+            q0 = v_off + seg * 2
+            faces.append((q0, q0 + 1, q0 + 3, q0 + 2))
+        v_off += 8
+
     return {
         "shot_id": "05-03a",
         "hold_step": hold_step,
@@ -1320,6 +1339,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "recline_slope_deg": 14.0,
         "head_upturned_tilt_deg": 24.0,
         "hair_lock_count": hair_lock_count,
+        "cheek_framing_strand_count": cheek_framing_strand_count,
+        "smooth_cheek_to_hair_boundary": True,
         "hair_crown_umber_sepia_rim": True,
         "smooth_tucked_neck_collar_join": True,
         "integrated_sepia_indigo_hair_rim": True,

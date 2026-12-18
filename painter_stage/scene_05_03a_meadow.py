@@ -1497,15 +1497,58 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
                 val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.050,
             )
 
-        # Fill all hair pixels cleanly first (prevents any black seam!), then soft-blend along hairline
+        # Fill all hair pixels cleanly first (prevents any black seam!), then apply Round 47 clean painterly
+        # anti-aliased blending strictly across the cheek/jawline-to-hair junction (normalized against
+        # skin_aa so outer hair silhouette stays 100% solid hair with zero detached islands!).
         char_buf[is_hair] = np.clip(hair_buf[is_hair], 0.04, 0.958)
-        h_blend = np.clip((signed_hair_dist + 2.2 * s) / (4.4 * s), 0.0, 1.0).astype(np.float32)
-        seam_m = is_head_skin & (h_blend > 0.0)
-        if np.any(seam_m):
-            char_buf[seam_m] = np.clip(
-                char_buf[seam_m] * (1.0 - h_blend[seam_m, None]) + hair_buf[seam_m] * h_blend[seam_m, None],
+        hair_aa = is_hair.astype(np.float32)
+        skin_aa = is_head_skin.astype(np.float32)
+        for _ in range(3):
+            p_ha = np.pad(hair_aa, 1, mode="edge")
+            hair_aa = (
+                p_ha[:-2, :-2] + 2.0 * p_ha[:-2, 1:-1] + p_ha[:-2, 2:]
+                + 2.0 * p_ha[1:-1, :-2] + 4.0 * p_ha[1:-1, 1:-1] + 2.0 * p_ha[1:-1, 2:]
+                + p_ha[2:, :-2] + 2.0 * p_ha[2:, 1:-1] + p_ha[2:, 2:]
+            ) / 16.0
+            p_sa = np.pad(skin_aa, 1, mode="edge")
+            skin_aa = (
+                p_sa[:-2, :-2] + 2.0 * p_sa[:-2, 1:-1] + p_sa[:-2, 2:]
+                + 2.0 * p_sa[1:-1, :-2] + 4.0 * p_sa[1:-1, 1:-1] + 2.0 * p_sa[1:-1, 2:]
+                + p_sa[2:, :-2] + 2.0 * p_sa[2:, 1:-1] + p_sa[2:, 2:]
+            ) / 16.0
+        hs_sum = hair_aa + skin_aa
+        hair_frac = np.where(hs_sum > 1e-4, hair_aa / np.maximum(hs_sum, 1e-4), 0.0).astype(np.float32)
+        junction_m = (is_head_skin | is_hair) & (skin_aa > 0.02) & (hair_aa > 0.02)
+        if np.any(junction_m):
+            a_jm = hair_frac[junction_m, None]
+            char_buf[junction_m] = np.clip(
+                skin_buf[junction_m] * (1.0 - a_jm) + hair_buf[junction_m] * a_jm,
                 0.04, 0.958,
             )
+
+        # Round 47: 3 delicate curved dark-indigo / warm sepia-indigo hair strands gracefully framing the
+        # back edge of Amy's cheek & jawline — strictly rooted inside the dark hair cap with continuous
+        # tapered strokes (zero detached bristle dots, sunlit face 100% clear!)
+        cheek_strand_specs = [
+            # (u0, v0, u1, v1, sag_px, hw_px, col0, col1, alp)
+            (0.720, 0.664, 0.716, 0.726, -2.2, 2.4, hair_deep,      hair_sepia_nav, 0.80),  # Upper temple/cheek framing strand
+            (0.724, 0.722, 0.714, 0.786,  2.0, 2.2, hair_deep,      hair_rim_umber, 0.76),  # Mid-cheek soft curved strand
+            (0.718, 0.778, 0.696, 0.832,  2.4, 2.4, hair_deep,      hair_mid,       0.80),  # Lower jawline graceful tuck strand
+        ]
+        strand_tmp = char_buf.copy()
+        for cs_i, (cu0, cv0, cu1, cv1, csag, chw, cc0, cc1, calp) in enumerate(cheek_strand_specs):
+            bi_cs = cs_i % len(flat_b)
+            draw_curved_stroke(
+                strand_tmp,
+                cu0 * W - bx0, cv0 * H - by0,
+                cu1 * W - bx0, cv1 * H - by0,
+                csag * s, chw * s, flat_b[bi_cs], cc0, cc1, calp,
+                val_mod_tex=(flat_v[bi_cs] if flat_v is not None else None), val_strength=0.032,
+                capillary_rim=0.0,
+            )
+        # Keep framing strands strictly attached to the rooted hair mass (guarantees zero detached cheek specks!)
+        hair_prox = np.clip(hair_frac * 2.4, 0.0, 1.0)[..., None]
+        char_buf = np.clip(char_buf * (1.0 - hair_prox) + strand_tmp * hair_prox, 0.04, 0.958)
 
     # 5) Clean sub-pixel cold-press-tooth-modulated silhouette feathering (zero stair-stepping, zero boil!)
     soft_sub = sub_m.astype(np.float32)

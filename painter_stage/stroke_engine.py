@@ -2960,16 +2960,17 @@ def _paint_backlit_cloud_plume_procedural(
                 val_strength=0.028, capillary_rim=0.0,
             )
 
-    # Round 46: Broken wispy diagonal upper-right cumulus streaks sweeping across upper-right cerulean sky
-    # (replaces solitary oval corner puff and harmonizes with the tapered main diagonal cloud plume!)
-    ur_streak_specs = [
+    # Round 47: Organic asymmetrical billowing upper-right cumulus cluster matching REF 1797447375823.jpg
+    # (1 primary irregular multi-lobed sunlit warm-cream puff + 2 smaller varied companion wisps, zero parallel bars!)
+    ur_cluster_specs = [
         # (u0, v0, u1, v1, sag_f, hw_f, c_col, alpha)
-        (0.73, 0.21, 0.97, 0.10, -0.04, 0.017, c_peri,  0.54),
-        (0.72, 0.20, 0.96, 0.09, -0.04, 0.015, c_cream, 0.78),
-        (0.76, 0.11, 0.94, 0.03, -0.03, 0.011, c_rim,   0.64),
-        (0.81, 0.28, 0.98, 0.20, -0.03, 0.010, c_half,  0.52),
+        (0.79, 0.19, 0.96, 0.17,  0.035, 0.032, c_peri,  0.58),  # Primary soft periwinkle-slate cloud base
+        (0.77, 0.16, 0.95, 0.12, -0.045, 0.036, c_cream, 0.84),  # Primary billowing warm-cream cumulus dome
+        (0.82, 0.12, 0.93, 0.10, -0.030, 0.026, c_rim,   0.78),  # Sunlit asymmetrical upper-crown puff
+        (0.70, 0.09, 0.77, 0.07,  0.018, 0.012, c_rim,   0.56),  # Detached airy upper-left feathered wisp
+        (0.86, 0.26, 0.96, 0.25, -0.012, 0.010, c_half,  0.48),  # Small trailing lower-right companion tuft
     ]
-    for si_u, (u0_s, v0_s, u1_s, v1_s, sag_f, hw_f, c_us, alp_us) in enumerate(ur_streak_specs):
+    for si_u, (u0_s, v0_s, u1_s, v1_s, sag_f, hw_f, c_us, alp_us) in enumerate(ur_cluster_specs):
         bi_u = si_u % len(flat_b)
         draw_curved_stroke(
             sky_canvas,
