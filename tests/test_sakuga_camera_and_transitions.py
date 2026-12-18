@@ -11019,6 +11019,255 @@ def test_round58_05_04a_cohesive_olive_ochre_tapestry_and_clearer_human_shadow_h
         assert len(rgba) == 4
 
 
+def test_round59_05_04a_even_olive_ochre_meadow_no_spotlight_vignette_and_translucent_moss_hollow():
+    """Verify Round 59 `05-04a`:
+      1) Even edge-to-edge earthy olive-ochre & mossy-sage gouache meadow lighting on pullback
+         (no harsh central lemon-yellow spotlight and no dark olive-brown radial corner vignette),
+         preserving `DR >= 0.44`, bit-exact on-2s lock, and zero forbidden colors.
+      2) Translucent warm deep moss-olive human cast-shadow hollow (`G > R > B`) with legible A-stance
+         head/shoulders/arms/legs and organic halo-free feathered grass edges.
+      3) 3D mirror parity (strict 4-tuple RGBA) in `blender_stage/terrain_math.py`.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.39 * H):int(0.61 * H), int(0.39 * W):int(0.45 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.39 * H):int(0.43 * H), int(0.51 * W):int(0.55 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.43 * H):int(0.52 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.52 * H):int(0.61 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(59041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=59041, frame_idx=182,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=59041, frame_idx=183,
+    )
+    assert np.array_equal(out0, out1), "05-04a pullback on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 99) - np.percentile(luma, 1))
+    assert dr >= 0.44, f"Expected 05-04a pullback DR >= 0.44, got {dr:.3f}"
+
+    # 1) Even edge-to-edge earthy olive-ochre meadow: corners stay lit (no dark vignette) & mid-meadow avoids harsh spotlight
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    corners = ((xx < 0.18 * W) | (xx > 0.82 * W)) & ((yy < 0.18 * H) | (yy > 0.82 * H))
+    mid_meadow = (xx >= 0.24 * W) & (xx <= 0.76 * W) & ((yy < 0.26 * H) | (yy > 0.74 * H))
+    corner_mean = float(luma[corners].mean())
+    mid_mean = float(luma[mid_meadow].mean())
+    assert corner_mean >= 0.44, f"Expected lit olive-ochre pullback corners (no heavy dark vignette), got {corner_mean:.3f}"
+    assert abs(corner_mean - mid_mean) <= 0.12, (
+        f"Expected even edge-to-edge meadow lighting (|corner-mid| <= 0.12), got corner={corner_mean:.3f}, mid={mid_mean:.3f}"
+    )
+    assert float(np.percentile(luma[mid_meadow], 98)) <= 0.88, "Expected earthy olive-ochre peaks without harsh lemon spotlight"
+
+    # 2) Translucent warm deep moss-olive shadow hollow (G > R > B) & readable A-stance silhouette
+    hollow_roi = (xx >= 0.39 * W) & (xx <= 0.45 * W) & (yy >= 0.42 * H) & (yy <= 0.58 * H)
+    hollow_core = hollow_roi & (luma < 0.38)
+    assert int(hollow_core.sum()) >= 60, f"Expected substantial translucent shadow hollow core, got {int(hollow_core.sum())} px"
+    hr = float(out0[hollow_core, 0].mean())
+    hg = float(out0[hollow_core, 1].mean())
+    hb = float(out0[hollow_core, 2].mean())
+    hl = float(luma[hollow_core].mean())
+    assert hg > hr > hb, f"Expected warm deep moss-olive shadow hollow (G > R > B), got RGB=({hr:.3f},{hg:.3f},{hb:.3f})"
+    assert 0.18 <= hl <= 0.32, f"Expected translucent readable moss-olive hollow luma in [0.18, 0.32], got {hl:.3f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=182)
+    assert hol_3d["even_edge_to_edge_meadow_lighting"] is True
+    assert hol_3d["spotlight_vignette_removed"] is True
+    assert hol_3d["translucent_moss_olive_shadow_hollow"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round59_05_03a_sleek_continuous_dress_proportional_head_and_wind_stretched_clouds():
+    """Verify Round 59 `05-03a`:
+      1) Sleeker continuous horizontal cream-linen reclining dress (smooth mid-torso pinch, elongated left
+         skirt hem, warm-ivory crests & soft dove-periwinkle troughs) with subtly refined proportional oval
+         head & 100% unobstructed sunlit cheek, bit-exact on-2s hold (`132 == 133`), and zero forbidden colors.
+      2) Flatter wind-stretched horizontal broad-brush gouache cloud wisps in the upper daylight sky.
+      3) 3D mirror parity (strict 4-tuple RGBA) in `terrain_math.py` and `blockout_characters.py`.
+    """
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    im2 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 134, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im0, im1), "05-03a on-2s hold pair (132==133) must stay bit-exact (0.0 drift)"
+    assert float(np.abs(im0 - im2).mean()) >= 0.002, "05-03a grass must sway across on-2s steps"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    # 1) Sleeker continuous reclining dress (elongated left hem) & refined proportional oval head
+    dress_m = am["dress_mask"]
+    ys_d, xs_d = np.where(dress_m)
+    assert float(xs_d.min()) / W <= 0.095, f"Expected elongated horizontal left dress hem (<=0.095*W), got {float(xs_d.min())/W:.3f}"
+    head_ys, _ = np.where(am["head_skin_mask"])
+    head_h_frac = float(head_ys.max() - head_ys.min() + 1) / float(H)
+    assert 0.195 <= head_h_frac <= 0.255, f"Expected refined proportional oval head height in [0.195, 0.255], got {head_h_frac:.3f}"
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    cheek_roi = am["head_skin_mask"] & (xx >= 0.61 * W) & (xx <= 0.68 * W) & (yy >= 0.70 * H) & (yy <= 0.78 * H)
+    assert float((im0[cheek_roi, 0] - im0[cheek_roi, 1]).mean()) >= 0.08, "Amy's sunlit cheek must stay 100% unobstructed"
+
+    # 2) Flatter wind-stretched horizontal gouache cloud wisps in upper sky
+    luma = (0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]).astype(np.float32)
+    upper_right_sky = (yy >= 0.06 * H) & (yy <= 0.42 * H) & (xx >= 0.34 * W) & (xx <= 0.96 * W)
+    cloud_px = upper_right_sky & (luma >= 0.80) & ((im0[..., 2] - im0[..., 0]) <= 0.14)
+    assert int(cloud_px.sum()) >= 300, f"Expected bright horizontal cloud wisps in upper-right sky, got {int(cloud_px.sum())} px"
+    ys_c, xs_c = np.where(cloud_px)
+    wisp_aspect = float(xs_c.max() - xs_c.min() + 1) / max(1.0, float(ys_c.max() - ys_c.min() + 1))
+    assert wisp_aspect >= 2.2, f"Expected wind-stretched horizontal cloud wisps (aspect >= 2.2), got {wisp_aspect:.2f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    cloud_3d = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True)
+    assert cloud_3d["wind_stretched_horizontal_cloud_wisps"] is True
+    assert cloud_3d["cloud_wisp_aspect_ratio"] >= 3.0
+    for rgba in cloud_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["sleek_continuous_reclining_dress"] is True
+        assert amy_3d["refined_head_to_torso_proportion"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round59_05_05b_horizontal_curved_boat_petal_and_elliptical_teal_indigo_mist():
+    """Verify Round 59 `05-05b`:
+      1) Flatter graceful horizontal curved-boat / feather white petal (~14 deg) with narrow pointed
+         tapered left tail curving gently upward-left into a sculpted softly ruffled upper-right cup,
+         warm-ivory silk crease ridges & dove-periwinkle valleys, bit-exact on-2s, zero forbidden colors.
+      2) Wider, softer horizontally elliptical (`rx >> ry`) misty teal-slate / Prussian-indigo swirling
+         gouache wash blending seamlessly into deep indigo corners.
+      3) 3D mirror parity (strict 4-tuple RGBA) in `blender_stage/terrain_math.py`.
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-26.0)
+    ca0, sa0 = math.cos(ang0), math.sin(ang0)
+    dx = xx - 0.50 * W
+    dy = yy - 0.50 * H
+    u0 = (dx * ca0 + dy * sa0) / (0.145 * W)
+    v0 = (-dx * sa0 + dy * ca0) / (0.068 * W)
+    ref[(u0 * u0 + v0 * v0) <= 1.0] = np.array([0.86, 0.87, 0.88], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(59055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=59055, frame_idx=244, lead_swirl=0.2,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=59055, frame_idx=245, lead_swirl=0.2,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.52
+    assert int(pet_m.sum()) >= 1200
+
+    # 1) Flatter graceful horizontal curved-boat / feather silhouette with tapered left tail & fuller right cup
+    ys_p, xs_p = np.where(pet_m)
+    cx_p, cy_p = float(xs_p.mean()), float(ys_p.mean())
+    pts = np.stack([xs_p - cx_p, ys_p - cy_p], axis=1).astype(np.float64)
+    cov = np.cov(pts, rowvar=False)
+    eigvals, eigvecs = np.linalg.eigh(cov)
+    major = eigvecs[:, int(np.argmax(eigvals))]
+    tilt_deg = abs(math.degrees(math.atan2(float(major[1]), float(major[0]))))
+    if tilt_deg > 90.0:
+        tilt_deg = 180.0 - tilt_deg
+    aspect = math.sqrt(float(max(eigvals)) / max(1e-6, float(min(eigvals))))
+    assert 12.0 <= tilt_deg <= 18.0, f"Expected flatter horizontal curved-boat tilt in [12, 18] deg, got {tilt_deg:.2f}"
+    assert aspect >= 1.65, f"Expected elongated curved-boat/feather aspect ratio >= 1.65, got {aspect:.2f}"
+    # Tapered left tail narrower than sculpted upper-right cup
+    x_min_p, x_max_p = float(xs_p.min()), float(xs_p.max())
+    x_span_p = max(1.0, x_max_p - x_min_p)
+    left_tail = pet_m & (xx <= x_min_p + 0.25 * x_span_p)
+    right_cup = pet_m & (xx >= x_min_p + 0.55 * x_span_p) & (xx <= x_min_p + 0.85 * x_span_p)
+    assert int(left_tail.sum()) >= 40 and int(right_cup.sum()) >= 200
+    left_h = float(np.ptp(np.where(left_tail)[0]))
+    right_h = float(np.ptp(np.where(right_cup)[0]))
+    assert right_h > left_h * 1.15, (
+        f"Expected narrower tapered left tail vs. fuller upper-right cup (right_h={right_h:.1f}, left_h={left_h:.1f})"
+    )
+
+    # 2) Wider, softer horizontally elliptical (rx >> ry) misty teal-slate / Prussian-indigo swirling wash
+    pet_dil = imp._gauss_f32(pet_m.astype(np.float32), sigma=5.0) > 0.05
+    horiz_flank = (~pet_dil) & (np.abs(xx - cx_p) >= 0.26 * W) & (np.abs(xx - cx_p) <= 0.36 * W) & (np.abs(yy - cy_p) <= 0.14 * H)
+    vert_flank = (~pet_dil) & (np.abs(yy - cy_p) >= 0.34 * H) & (np.abs(yy - cy_p) <= 0.44 * H) & (np.abs(xx - cx_p) <= 0.14 * W)
+    assert int(horiz_flank.sum()) >= 200 and int(vert_flank.sum()) >= 200
+    h_luma = float(luma[horiz_flank].mean())
+    v_luma = float(luma[vert_flank].mean())
+    assert h_luma > v_luma + 0.015, (
+        f"Expected wider horizontally elliptical teal-indigo mist (horiz={h_luma:.4f} > vert={v_luma:.4f} + 0.015)"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["curved_boat_tilt_deg"] == 12.0
+    assert pet_3d["tapered_left_tail_boat_silhouette"] is True
+    assert pet_3d["organic_elliptical_teal_indigo_mist"] is True
+    assert pet_3d["mist_aspect_ratio"] >= 1.65
+    assert sky_3d["curved_boat_tilt_deg"] == 12.0
+    assert sky_3d["tapered_left_tail_boat_silhouette"] is True
+    assert sky_3d["organic_elliptical_teal_indigo_mist"] is True
+    for d_3d in (pet_3d, sky_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+
 
 
 

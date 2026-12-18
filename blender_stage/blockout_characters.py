@@ -1355,11 +1355,11 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
         "terrain_z": gz,
-        "waist_half_width": 0.142,
+        "waist_half_width": 0.162,
         "shoulder_half_width": 0.202,
         "hip_half_width": 0.215,
         "neck_half_width": 0.060,
-        "head_half_width": 0.124,
+        "head_half_width": 0.120,
         "recline_slope_deg": 14.0,
         "head_upturned_tilt_deg": 24.0,
         "hair_lock_count": hair_lock_count,
@@ -1372,6 +1372,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "integrated_sepia_indigo_hair_rim": True,
         "sharpened_dress_gouache_planes": True,
         "fuller_draped_reclining_dress": True,
+        "sleek_continuous_reclining_dress": True,
+        "refined_head_to_torso_proportion": True,
         "soft_dove_periwinkle_crease_shadows": True,
         "pigments": {
             "dress_cream_lit": np.array([0.960, 0.950, 0.908], dtype=np.float32),      # #FAF6EC sunlit warm-ivory shoulder/sleeve fold

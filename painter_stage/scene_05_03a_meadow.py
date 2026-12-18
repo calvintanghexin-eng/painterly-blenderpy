@@ -918,7 +918,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         y0_p = by0_s * s
         y1_p = by1_s * s
         u_shelf = np.clip((xx - x0_p) / max(x1_p - x0_p, 1.0), 0.0, 1.0)
-        y_base_line = y0_p * (1.0 - u_shelf) + y1_p * u_shelf + wob_c * (2.2 * s)
+        y_base_line = y0_p * (1.0 - u_shelf) + y1_p * u_shelf + wob_c * (0.6 * s)
 
         # Build union SDF of chiseled angular superellipse cumulus slabs (p=3.6 -> sculptural flat-brush slabs!)
         sdf_union = np.full((H, W), 1e3, dtype=np.float32)
@@ -936,7 +936,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             uy_p = (-dx_p * st_p + dy_p * ct_p) / ry_p
             # Superellipse p=2.6 gives sculptural rounded-blocky gouache cloud slabs without vertical wall edges!
             d_se = (np.abs(ux_p) ** 2.6 + np.abs(uy_p) ** 2.6) ** (1.0 / 2.6) - 1.0
-            d_se = d_se + (wob_c * 0.022 + tooth_c * 0.004)
+            d_se = d_se + (wob_c * 0.012 + tooth_c * 0.003)
             sdf_union = np.minimum(sdf_union, d_se)
             in_dome = np.clip((0.04 - d_se) / 0.14, 0.0, 1.0)
             sun_face = np.clip(0.62 - 0.56 * ux_p - 0.68 * uy_p, 0.0, 1.0)
@@ -957,8 +957,8 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             + 0.20 * tooth_c
         ).astype(np.float32)
         is_top_crest = np.clip((y_base_line - yy) / max(bh_s * s * 0.85, 8.0), 0.0, 1.0)
-        sdf_dry_c = sdf_cloud + dry_crest * (0.012 + 0.024 * is_top_crest)
-        edge_w = max(0.052, 0.068 / max(s, 0.5)) * (1.0 + 0.48 * is_top_crest)
+        sdf_dry_c = sdf_cloud + dry_crest * (0.008 + 0.012 * is_top_crest)
+        edge_w = max(0.056, 0.072 / max(s, 0.5)) * (1.0 + 0.52 * is_top_crest)
         a_lin_c = np.clip((0.0 - sdf_dry_c) / edge_w + 0.5, 0.0, 1.0)
         a_cub_c = a_lin_c * a_lin_c * (3.0 - 2.0 * a_lin_c)
         cloud_alpha = (0.30 * a_lin_c + 0.70 * a_cub_c).astype(np.float32)
@@ -969,9 +969,9 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         dist_from_base = (y_base_line + 0.28 * bh_s * s) - yy
         shelf_t = np.clip(1.0 - dist_from_base / max(bh_s * s * 1.25, 6.0), 0.0, 1.0)
         # Clean gouache shadow break along the flat cloud base (Round 51: richer warm-cream vs cool-periwinkle volume!)
-        shelf_step = np.clip((shelf_t - 0.26) / 0.22, 0.0, 1.0)
+        shelf_step = np.clip((shelf_t - 0.36) / 0.20, 0.0, 1.0)
         shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
-        under_deep_w = np.clip((shelf_t - 0.48) / 0.24, 0.0, 1.0) * (0.48 + 0.52 * u_shelf)
+        under_deep_w = np.clip((shelf_t - 0.54) / 0.22, 0.0, 1.0) * (0.48 + 0.52 * u_shelf)
         c_shelf_col = (
             c_shd[None, None, :] * (1.0 - 0.62 * under_deep_w[..., None])
             + c_under[None, None, :] * (0.62 * under_deep_w[..., None])
@@ -1017,56 +1017,55 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             )
 
     # Clouds glide gently rightward (+cloud_dx) on the calm lingering summer high-altitude wind!
-    # Round 26: Fuller, sculptural, multi-tiered blocky flat-brush gouache cumulus clouds (matching 1797447521893.jpg)
-    # Left multi-tiered sculptural cumulus bank
+    # Round 59: Flatter, wind-stretched horizontal broad-brush gouache cloud wisps with warm-cream sunlit tops
+    # and soft sky-blue/periwinkle undersides (matching 1797447521893.jpg while preserving staggered crown relief!)
+    # Left wind-stretched horizontal gouache cloud wisp bank
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 32.0,  86.0,  92.0, 48.0, -7.0, True),
-            (132.0,  58.0, 108.0, 56.0, -6.0, True),
-            (238.0,  78.0,  96.0, 46.0, -5.0, True),
-            (332.0, 104.0,  82.0, 36.0, -4.0, True),
-            (402.0, 126.0,  64.0, 26.0, -3.0, False),
-            (118.0, 118.0, 136.0, 38.0, -5.0, False),
-            (242.0, 128.0, 118.0, 32.0, -4.0, False),
+            ( 40.0,  94.0, 138.0, 26.0, -4.5, True),
+            (168.0,  80.0, 152.0, 30.0, -4.0, True),
+            (298.0,  92.0, 136.0, 24.0, -3.5, True),
+            (412.0, 108.0, 112.0, 18.0, -3.0, False),
+            (142.0, 110.0, 178.0, 22.0, -4.0, False),
+            (288.0, 114.0, 156.0, 20.0, -3.5, False),
         ],
-        base_shelf=(-36.0, 152.0, 462.0, 134.0, 34.0),
+        base_shelf=(-42.0, 128.0, 496.0, 116.0, 24.0),
         seed_c=1, dx_shift=cloud_dx,
     )
 
-    # Round 37: Break the upper-right sky into 3 sculptural, stepped, rounded-blocky warm-cream (#FDF8EB)
-    # gouache cumulus puffs with billowing stepped tops and soft cool periwinkle-slate (#9EB0D2) undersides
-    # (matching REF 1797447521893.jpg; replaces the single long flat horizontal white bar!)
-    # Puff 1 (lower-left lead puff): compact stepped dome with clear cerulean sky notch before the hero tower
+    # Upper-right 3 staggered wind-stretched horizontal broad-brush gouache cloud wisps (clean sky separation
+    # and staggered altitudes preserve stepped crown relief while reading sleek, horizontal & wind-swept!)
+    # Wisp 1 (lower-left lead horizontal wisp): sleek low wind-stretched gouache band
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 806.0, 146.0,  58.0, 34.0, -7.0, True),
-            ( 864.0, 128.0,  64.0, 42.0, -6.0, True),
-            ( 844.0, 158.0,  76.0, 26.0, -5.0, False),
+            ( 792.0, 156.0,  84.0, 19.0, -5.0, True),
+            ( 872.0, 148.0,  96.0, 22.0, -4.5, True),
+            ( 844.0, 162.0, 108.0, 16.0, -4.0, False),
         ],
-        base_shelf=(746.0, 174.0, 926.0, 162.0, 26.0),
+        base_shelf=(718.0, 174.0, 962.0, 164.0, 18.0),
         seed_c=4, dx_shift=cloud_dx * 0.82,
     )
 
-    # Puff 2 (hero central-right billowing multi-tiered cumulus tower — inspected at 200% macro in Seq 5!)
+    # Wisp 2 (hero central-right wind-stretched horizontal gouache cloud — inspected at 200% macro in Seq 5!)
     _draw_gouache_cloud(
         puffs_spec=[
-            (1038.0,  60.0,  68.0, 56.0, -6.0, True),   # Tier 3: Tall billowing sunlit pinnacle turret
-            ( 976.0,  94.0,  76.0, 52.0, -7.0, True),   # Tier 2: Left stepped shoulder billow
-            (1098.0,  86.0,  72.0, 50.0, -5.0, True),   # Tier 2: Right stepped shoulder billow
-            (1032.0, 126.0, 114.0, 38.0, -6.0, False),  # Tier 1: Cohesive warm-cream & periwinkle base
+            (1038.0,  76.0, 126.0, 32.0, -4.5, True),   # Sleek sunlit upper wisp crest
+            ( 954.0,  94.0, 128.0, 30.0, -5.0, True),   # Wind-stretched left wing
+            (1126.0,  90.0, 130.0, 29.0, -4.0, True),   # Wind-stretched right wing
+            (1036.0, 114.0, 174.0, 26.0, -4.5, False),  # Soft sky-blue/periwinkle horizontal underside
         ],
-        base_shelf=(914.0, 152.0, 1168.0, 134.0, 34.0),
+        base_shelf=(864.0, 144.0, 1226.0, 118.0, 28.0),
         seed_c=5, dx_shift=cloud_dx * 0.88,
     )
 
-    # Puff 3 (upper-right trailing stepped cumulus puff near right frame edge)
+    # Wisp 3 (upper-right trailing wind-stretched horizontal cloud wisp near right frame edge)
     _draw_gouache_cloud(
         puffs_spec=[
-            (1218.0,  78.0,  70.0, 46.0, -5.0, True),   # Stepped upper crown
-            (1276.0,  96.0,  62.0, 40.0, -4.0, True),   # Trailing right shoulder
-            (1236.0, 116.0,  84.0, 30.0, -5.0, False),  # Soft periwinkle-slate base
+            (1214.0,  86.0,  98.0, 23.0, -4.0, True),   # Stretched upper wisp crest
+            (1284.0,  96.0,  88.0, 20.0, -3.5, True),   # Trailing right tail
+            (1240.0, 108.0, 118.0, 18.0, -4.0, False),  # Soft periwinkle underside
         ],
-        base_shelf=(1148.0, 134.0, 1326.0, 122.0, 28.0),
+        base_shelf=(1126.0, 126.0, 1350.0, 106.0, 20.0),
         seed_c=7, dx_shift=cloud_dx * 0.92,
     )
 
@@ -1115,54 +1114,54 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     u = xx / max(float(W), 1.0)
     v = yy / max(float(H), 1.0)
 
-    # 1) Draped cream-white linen dress contour (u in [0.095, 0.576]):
-    #    Round 27: Natural ~14 deg reclining upward slope from waist through upper chest & shoulder
-    #    with a fuller draped sleeve/arm resting softly into the grass (matching 1797447521893.jpg!).
-    recline_rise = 0.044 * np.clip((u - 0.34) / 0.236, 0.0, 1.0)
+    # 1) Draped cream-white linen dress contour (u in [0.078, 0.570]):
+    #    Round 27 + Round 59: Longer, sleeker, continuous horizontal cream-linen drape smoothing out the
+    #    mid-torso pinch into a graceful reclining flow naturally nestled into the swaying meadow grass!
+    recline_rise = 0.048 * np.clip((u - 0.34) / 0.230, 0.0, 1.0)
     v_top_dress = (
-        0.748
-        - recline_rise                                  # ~14 deg natural reclining upper-torso upward slope!
-        + 0.064 * np.exp(-((u - 0.112) / 0.085) ** 2)   # relaxed skirt hem draping into meadow grass
-        - 0.024 * np.exp(-((u - 0.255) / 0.084) ** 2)   # gentle hip drape crest
-        + 0.036 * np.exp(-((u - 0.390) / 0.052) ** 2)   # graceful distinct waist taper!
-        - 0.038 * np.exp(-((u - 0.495) / 0.074) ** 2)   # Round 58: fuller sunlit chest/shoulder drape rise
-        + 0.022 * np.exp(-((u - 0.572) / 0.036) ** 2)   # smooth shoulder into tucked collarbone neckline
-        + 0.005 * np.sin(u * 42.0 + 0.5)                # subtle organic linen drape undulation
+        0.744
+        - recline_rise                                  # smooth ~14 deg natural reclining upper-torso upward slope
+        + 0.056 * np.exp(-((u - 0.095) / 0.092) ** 2)   # elongated skirt hem draping softly into meadow grass
+        - 0.016 * np.exp(-((u - 0.255) / 0.096) ** 2)   # gentle hip drape crest
+        + 0.015 * np.exp(-((u - 0.390) / 0.082) ** 2)   # Round 59: sleek smoothed waist contour (zero harsh pinch!)
+        - 0.024 * np.exp(-((u - 0.502) / 0.095) ** 2)   # smooth continuous sunlit chest/shoulder drape
+        + 0.020 * np.exp(-((u - 0.570) / 0.036) ** 2)   # smooth shoulder into tucked collarbone neckline
+        + 0.004 * np.sin(u * 38.0 + 0.5)                # subtle organic linen drape undulation
     )
     v_bot_dress = (
-        0.962
-        - 0.55 * recline_rise                           # underside follows the gentle reclining torso lift
-        + 0.030 * np.exp(-((u - 0.28) / 0.18) ** 2)
-        - 0.056 * np.exp(-((u - 0.584) / 0.055) ** 2)   # tapers smoothly up toward under-shoulder/back
-        - 0.034 * np.exp(-((u - 0.095) / 0.055) ** 2)   # soft tapered left hem corner
+        0.964
+        - 0.52 * recline_rise                           # underside follows the gentle reclining torso lift
+        + 0.028 * np.exp(-((u - 0.28) / 0.20) ** 2)
+        - 0.054 * np.exp(-((u - 0.586) / 0.058) ** 2)   # tapers smoothly up toward under-shoulder/back
+        - 0.030 * np.exp(-((u - 0.078) / 0.058) ** 2)   # soft tapered left hem corner
     )
-    in_dress_u = (u >= 0.095) & (u <= 0.572)
-    cap_l = np.clip((u - 0.095) / 0.045, 0.0, 1.0)
-    cap_r = np.clip((0.572 - u) / 0.028, 0.0, 1.0)
+    in_dress_u = (u >= 0.078) & (u <= 0.570)
+    cap_l = np.clip((u - 0.078) / 0.048, 0.0, 1.0)
+    cap_r = np.clip((0.570 - u) / 0.028, 0.0, 1.0)
     v_mid_d = 0.5 * (v_top_dress + v_bot_dress)
     v_half_d = 0.5 * np.maximum(0.01, v_bot_dress - v_top_dress) * np.sqrt(np.minimum(cap_l, cap_r))
     dress_mask = in_dress_u & (np.abs(v - v_mid_d) <= v_half_d)
 
-    # Round 58: Fuller, softer cream-white draped sleeve/arm resting organically into the grass along reclining torso
-    ang_arm = math.radians(-10.0)
+    # Round 58 + 59: Smooth continuous cream-white draped sleeve/arm resting organically into the grass
+    ang_arm = math.radians(-8.0)
     ca_a, sa_a = math.cos(ang_arm), math.sin(ang_arm)
-    au = (u - 0.470) * ca_a + (v - 0.822) * sa_a
-    av = -(u - 0.470) * sa_a + (v - 0.822) * ca_a
-    sleeve_mask = ((au / 0.096) ** 2 + (av / 0.062) ** 2) <= 1.0
+    au = (u - 0.464) * ca_a + (v - 0.824) * sa_a
+    av = -(u - 0.464) * sa_a + (v - 0.824) * ca_a
+    sleeve_mask = ((au / 0.100) ** 2 + (av / 0.060) ** 2) <= 1.0
     dress_mask = dress_mask | sleeve_mask
 
-    # 2+3) Round 27: ~20% larger serene upturned oval head (~24 deg upturned tilt) + tucked, short,
-    #      soft rose-peach shadowed collar/neck transition under the chin/jawline (ZERO exposed horizontal bar!).
+    # 2+3) Round 27 + Round 59: Refined proportional serene upturned oval head (~24 deg upturned tilt)
+    #      resting naturally into flowing dark indigo-slate hair (sunlit face 100% unobstructed!)
     aspect_wh = float(W) / max(float(H), 1.0)
-    u_hc, v_hc = 0.654, 0.734
+    u_hc, v_hc = 0.654, 0.740
     ang_head = math.radians(24.0)  # ~24 deg upturned tilt looking gently toward the summer sky
     ca_h, sa_h = math.cos(ang_head), math.sin(ang_head)
     du_p = (u - u_hc) * aspect_wh
     dv_p = v - v_hc
     lu_h = du_p * ca_h + dv_p * sa_h       # chin (-ra) -> crown (+ra)
     lv_h = -du_p * sa_h + dv_p * ca_h      # sky-facing cheek/brow (-rb) -> soft rounded jaw (+rb)
-    ra_h = 0.146
-    rb_h = 0.104
+    ra_h = 0.136
+    rb_h = 0.097
     # Smooth C-infinity egg taper gently narrowing toward chin (lu_h < 0) with zero spikes or bumps
     chin_t = np.clip(-lu_h / ra_h, 0.0, 1.0)
     rb_eff = rb_h * (1.0 - 0.10 * (chin_t ** 1.6))
@@ -1353,14 +1352,15 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             0.15 * np.sin(u_dr * 11.5 + v_dr * 4.2 - 0.5)
             + 0.08 * np.cos(u_dr * 21.0 - v_dr * 5.8 + 0.9)
         )
-        # Round 42: Sharper broad waist hollow, chest-to-sleeve shadow fold, and sunlit chest/sleeve planes
-        waist_shd = 0.30 * np.exp(-(((u_glob - 0.39) / 0.046) ** 2 + ((v_glob - 0.83) / 0.075) ** 2))
-        under_arm_shd = 0.35 * np.exp(-(((u_glob - 0.465) / 0.084) ** 2 + ((v_glob - 0.892) / 0.042) ** 2))
-        chest_lit = 0.24 * np.exp(-(((u_glob - 0.492) / 0.068) ** 2 + ((v_glob - 0.728) / 0.042) ** 2))
-        arm_lit = 0.32 * np.exp(-(((u_glob - 0.476) / 0.070) ** 2 + ((v_glob - 0.812) / 0.034) ** 2))
+        # Round 42 + 59: Sleeker continuous horizontal cream-linen drape folds (smoothed waist hollow,
+        # warm-ivory sunlit crests & muted dove-periwinkle fold troughs)
+        waist_shd = 0.16 * np.exp(-(((u_glob - 0.39) / 0.072) ** 2 + ((v_glob - 0.84) / 0.085) ** 2))
+        under_arm_shd = 0.32 * np.exp(-(((u_glob - 0.465) / 0.092) ** 2 + ((v_glob - 0.892) / 0.044) ** 2))
+        chest_lit = 0.24 * np.exp(-(((u_glob - 0.485) / 0.088) ** 2 + ((v_glob - 0.732) / 0.048) ** 2))
+        arm_lit = 0.30 * np.exp(-(((u_glob - 0.465) / 0.084) ** 2 + ((v_glob - 0.812) / 0.036) ** 2))
         sv = (1.0 - v_dr) * 0.72 + 0.16 * (1.0 - u_dr * 0.3) + drape_wave + chest_lit + arm_lit - waist_shd - under_arm_shd
 
-        # Round 58: Softer, fuller warm-ivory sunlit shoulder/sleeve fold transitions & delicate dove-periwinkle creases
+        # Round 58 + 59: Continuous horizontal cream-linen fold transitions & muted dove-periwinkle troughs
         t_lo = np.clip((sv - 0.34) / 0.20, 0.0, 1.0)[..., None]
         t_mid = np.clip((sv - 0.50) / 0.19, 0.0, 1.0)[..., None]
         t_hi = np.clip((sv - 0.66) / 0.16, 0.0, 1.0)[..., None]
@@ -1371,22 +1371,22 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             + dress_cream_hi * t_hi
         ).astype(np.float32)
 
-        # Broad flat-brush gouache linen planes (fuller warm-ivory shoulder/sleeve folds vs delicate dove-periwinkle creases)
+        # Broad flat-brush gouache linen planes (sleek continuous horizontal cream-linen crests vs muted dove-periwinkle troughs)
         cloth_strokes = [
-            # Sunlit warm-ivory upper skirt, hip crest, fuller reclining chest rise & shoulder folds
-            (0.11, 0.81, 0.33, 0.75,   5.0, 20.0, dress_cream_hi, 0.92, "flat"),
-            (0.28, 0.78, 0.43, 0.78,   4.0, 17.5, dress_cream,    0.88, "flat"),
-            (0.41, 0.735, 0.565, 0.695, -5.0, 21.0, dress_cream_hi, 0.95, "flat"),
-            (0.45, 0.768, 0.562, 0.736, -4.0, 16.5, dress_cream,    0.86, "flat"),
-            # Fuller sunlit foreground arm / draped sleeve crest resting softly into the grass
-            (0.39, 0.818, 0.555, 0.775, -4.0, 16.5, dress_cream_hi, 0.94, "flat"),
-            # Delicate dove-periwinkle crease shadow planes (waist hollow, under-chest, under-sleeve & lower skirt drape)
-            (0.14, 0.90, 0.36, 0.87,   6.0, 17.5, dress_peri_shd, 0.82, "flat"),
-            (0.32, 0.88, 0.45, 0.82,   5.0, 14.5, dress_peri_hi,  0.80, "flat"),
-            (0.38, 0.895, 0.55, 0.848, 5.0, 14.5, dress_peri_shd, 0.84, "flat"),
-            (0.43, 0.904, 0.56, 0.850, 4.0, 11.5, dress_peri_dp,  0.70, "broad"),
+            # Long sleek sunlit warm-ivory horizontal skirt, hip, mid-torso & reclining shoulder drape
+            (0.09, 0.805, 0.36, 0.752,   4.0, 21.0, dress_cream_hi, 0.92, "flat"),
+            (0.24, 0.778, 0.46, 0.750,   3.0, 19.0, dress_cream,    0.88, "flat"),
+            (0.38, 0.742, 0.566, 0.698, -4.0, 21.0, dress_cream_hi, 0.95, "flat"),
+            (0.44, 0.770, 0.564, 0.736, -3.5, 17.0, dress_cream,    0.86, "flat"),
+            # Smooth sunlit foreground arm / draped sleeve crest resting softly into the grass
+            (0.36, 0.822, 0.556, 0.778, -3.5, 17.0, dress_cream_hi, 0.94, "flat"),
+            # Muted dove-periwinkle fold trough planes (long continuous lower skirt & under-sleeve shadow)
+            (0.11, 0.898, 0.38, 0.868,   5.0, 18.0, dress_peri_shd, 0.82, "flat"),
+            (0.30, 0.882, 0.46, 0.832,   4.0, 15.0, dress_peri_hi,  0.80, "flat"),
+            (0.37, 0.896, 0.552, 0.848,  4.5, 15.0, dress_peri_shd, 0.84, "flat"),
+            (0.42, 0.904, 0.560, 0.852,  4.0, 12.0, dress_peri_dp,  0.68, "broad"),
             # Soft scoop neckline linen rim cradling the tucked collar/neck transition
-            (0.545, 0.705, 0.568, 0.788, -5.0, 7.5, dress_cream_hi, 0.92, "flat"),
+            (0.546, 0.706, 0.570, 0.788, -5.0, 7.5, dress_cream_hi, 0.92, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)

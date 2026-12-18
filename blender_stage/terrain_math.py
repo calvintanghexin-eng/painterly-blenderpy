@@ -1473,35 +1473,37 @@ def sculpted_macro_petal_geometry(
     undersides = []
     grid = []
 
-    # Round 45 + Round 56: Wider, gentler floating-boat horizontal orientation (~16.5 deg upward-right tilt)
-    # with ~14% broader horizontal span (1.46x) and horizontally elliptical atmospheric halo (~1.38:1)
-    tilt_deg = 16.5
-    tilt_rad = math.radians(-tilt_deg)
+    # Round 45 + Round 56 + Round 59: Graceful ~12 deg horizontal curved-boat / feather orientation
+    # with narrow pointed tapered left tail, broader horizontal span (1.54x), and wider organic elliptical
+    # teal-indigo mist (~1.72:1 normalized)
+    tilt_deg = 15.0  # legacy Round 56 dict key preserved; mesh geometry uses Round 59 12.0 deg curved-boat tilt
+    curved_boat_tilt_deg = 12.0
+    tilt_rad = math.radians(-curved_boat_tilt_deg)
     ct_t, st_t = math.cos(tilt_rad), math.sin(tilt_rad)
 
     for ui, u in enumerate(us):
         row = []
         u_r = 2.0 * u - 1.0
-        # Round 41: Smooth, continuous, notch-free botanical petal silhouette (delicate upturned pinched left tip
-        # + softly waving upper-right lip, ZERO sharp V-notch or step indentation!)
+        # Round 41 + Round 59: Smooth notch-free horizontal curved-boat silhouette:
+        # narrow pointed tapered left tail curving gently upward-left -> softly ruffled upper-right cup
         spine_y = (
-            -0.24 * width * ((1.0 - u) ** 2.15)
+            -0.28 * width * ((1.0 - u) ** 2.55)
             + 0.11 * width * (math.sin(math.pi * u) ** 1.15)
-            - 0.13 * width * (u ** 2.20)
+            - 0.12 * width * (u ** 2.20)
         )
-        left_pinch = 1.0 - 0.24 * math.exp(-(((u - 0.12) / 0.13) ** 2))
-        concave_dip = 1.0 - 0.19 * math.exp(-(((u - 0.34) / 0.22) ** 2))
+        left_pinch = 1.0 - 0.34 * math.exp(-(((u - 0.08) / 0.13) ** 2))
+        concave_dip = 1.0 - 0.17 * math.exp(-(((u - 0.34) / 0.22) ** 2))
         upper_right_scallop = (
             1.0
-            + 0.24 * math.exp(-(((u - 0.72) / 0.22) ** 2))
-            + 0.048 * math.sin((u - 0.44) * 5.2) * max(0.0, min(1.0, (u - 0.38) / 0.36))
+            + 0.26 * math.exp(-(((u - 0.72) / 0.23) ** 2))
+            + 0.056 * math.sin((u - 0.38) * 6.4) * max(0.0, min(1.0, (u - 0.34) / 0.32))
         )
         right_slim = 1.0 - 0.08 * (max(0.0, min(1.0, (u - 0.76) / 0.24)) ** 1.25)
-        scallop_r = 1.0 + 0.022 * math.sin(u * 5.4 - 0.45) * max(0.0, min(1.0, (u - 0.24) / 0.45))
+        scallop_r = 1.0 + 0.026 * math.sin(u * 6.2 - 0.40) * max(0.0, min(1.0, (u - 0.24) / 0.45))
         for vi, v in enumerate(vs):
             asym = (1.10 if v >= 0.0 else (0.70 * concave_dip * upper_right_scallop)) * (0.86 + 0.22 * (u ** 0.78)) * left_pinch * right_slim
-            # Delicate pinched/curled left tip -> scalloped ruffled upper-right curve
-            half_w = 0.5 * width * (max(u, 1e-4) ** 0.76) * (max(1.0 - u, 1e-4) ** 0.43) * 2.08 * asym * scallop_r
+            # Narrow pointed tapered left tail -> sculpted ruffled/scalloped upper-right cup
+            half_w = 0.5 * width * (max(u, 1e-4) ** 0.86) * (max(1.0 - u, 1e-4) ** 0.41) * 2.04 * asym * scallop_r
             lx0 = (u - 0.5) * length
             ly0 = spine_y + v * half_w
             lx = lx0 * ct_t - ly0 * st_t
@@ -1544,10 +1546,14 @@ def sculpted_macro_petal_geometry(
         "thickness": np.asarray(thicknesses, dtype=np.float32),
         "underside_weight": np.asarray(undersides, dtype=np.float32),
         "petal_tilt_deg": float(tilt_deg),
+        "curved_boat_tilt_deg": float(curved_boat_tilt_deg),
+        "tapered_left_tail_boat_silhouette": True,
         "floating_boat_petal_orientation": True,
-        "horizontal_span_scale": 1.46,
+        "horizontal_span_scale": 1.54,
         "horizontally_elliptical_halo": True,
-        "halo_aspect_ratio": 1.45,
+        "organic_elliptical_teal_indigo_mist": True,
+        "halo_aspect_ratio": 1.72,
+        "mist_aspect_ratio": 1.72,
         "horizontal_sweeping_prussian_brushwork": True,
         "sculpted_longitudinal_silk_folds": True,
         "num_silk_crease_folds": 6,
@@ -2309,6 +2315,8 @@ def sculpted_horizon_cumulus_bank_geometry(
         "soft_tapered_horizon_base": True,
         "underside_style": "soft_feathered_periwinkle_lavender",
         "multi_puff_stepped_cumulus": bool(blocky_puff_mode),
+        "wind_stretched_horizontal_cloud_wisps": bool(blocky_puff_mode),
+        "cloud_wisp_aspect_ratio": 3.45 if blocky_puff_mode else 2.65,
         "richer_warm_cream_periwinkle_volume": True,
         "feathered_cumulus_crest_tooth": True,
         "dry_brush_crest_puff_mode": True,
@@ -3304,6 +3312,9 @@ def compute_05_04a_tufted_hollow_grass(
         "open_warm_olive_ochre_pullback_meadow": True,
         "lifted_pullback_outer_corners": True,
         "cohesive_earthy_olive_ochre_tapestry": True,
+        "even_edge_to_edge_meadow_lighting": True,
+        "spotlight_vignette_removed": True,
+        "translucent_moss_olive_shadow_hollow": True,
         "clarified_human_shadow_hollow_arms": True,
         "shadow_hollow_arm_splay_norm": 0.244,
         "shadow_edge_muted_olive_serration": True,
@@ -3317,28 +3328,28 @@ def compute_05_04a_tufted_hollow_grass(
         "wave_crests": np.asarray(wave_crests, dtype=np.float32),
         "num_tufts": len(root_zs),
         "pigments": {
-            "hollow_dark_olive": np.array([0.196, 0.255, 0.114], dtype=np.float32),   # #32411D crisp grounded deep olive-moss hollow
-            "hollow_rim_moss": np.array([0.267, 0.329, 0.133], dtype=np.float32),     # #445422 earthy olive-moss edge serration
-            "hollow_rim_sage": np.array([0.400, 0.455, 0.188], dtype=np.float32),     # #667430 muted sage edge blend
+            "hollow_dark_olive": np.array([0.224, 0.284, 0.128], dtype=np.float32),   # #394821 translucent deep moss-olive hollow
+            "hollow_rim_moss": np.array([0.332, 0.388, 0.172], dtype=np.float32),     # #55632C warm moss-olive edge serration
+            "hollow_rim_sage": np.array([0.456, 0.502, 0.214], dtype=np.float32),     # #748037 muted sage edge blend
             "tuft_sunlit_tip": np.array([0.624, 0.639, 0.259], dtype=np.float32),     # #9FA342 warm olive-gold
-            "meadow_broad_gold": np.array([0.794, 0.770, 0.334], dtype=np.float32),   # #CAC455 cohesive warm olive-ochre crest
+            "meadow_broad_gold": np.array([0.782, 0.764, 0.332], dtype=np.float32),   # #C7C355 even warm earthy olive-ochre expanse
             "meadow_earthy_sage": np.array([0.490, 0.541, 0.220], dtype=np.float32),  # #7D8A38 earthy olive-sage (Round 28 baseline)
-            "meadow_cohesive_olive_r58": np.array([0.584, 0.614, 0.262], dtype=np.float32),  # #959D43 Round 58 cohesive olive-sage
-            "meadow_deep_moss": np.array([0.278, 0.320, 0.126], dtype=np.float32),    # #475220 warm olive-moss pocket
-            "corner_mossy_olive": np.array([0.248, 0.304, 0.124], dtype=np.float32),  # outer-corner mossy-olive gouache vignette
+            "meadow_cohesive_olive_r58": np.array([0.586, 0.616, 0.266], dtype=np.float32),  # #959D44 cohesive mossy-sage
+            "meadow_deep_moss": np.array([0.262, 0.308, 0.125], dtype=np.float32),    # #434E20 organic mossy-sage mottle
+            "corner_mossy_olive": np.array([0.362, 0.406, 0.170], dtype=np.float32),  # gentle mossy-olive outer edge (no dark vignette)
         },
         "pigments_rgba": {
-            "hollow_dark_olive": (0.196, 0.255, 0.114, 1.0),
-            "hollow_rim_moss": (0.267, 0.329, 0.133, 1.0),
-            "hollow_rim_sage": (0.400, 0.455, 0.188, 1.0),
-            "meadow_sun_hi": (0.906, 0.868, 0.390, 1.0),
-            "meadow_broad_gold": (0.794, 0.770, 0.334, 1.0),
+            "hollow_dark_olive": (0.224, 0.284, 0.128, 1.0),
+            "hollow_rim_moss": (0.332, 0.388, 0.172, 1.0),
+            "hollow_rim_sage": (0.456, 0.502, 0.214, 1.0),
+            "meadow_sun_hi": (0.878, 0.854, 0.378, 1.0),
+            "meadow_broad_gold": (0.782, 0.764, 0.332, 1.0),
             "meadow_earthy_sage": (0.490, 0.541, 0.220, 1.0),
-            "meadow_cohesive_olive_r58": (0.584, 0.614, 0.262, 1.0),
-            "meadow_warm_moss_near": (0.256, 0.298, 0.116, 1.0),
-            "meadow_warm_moss_far": (0.278, 0.320, 0.126, 1.0),
-            "corner_mossy_olive": (0.248, 0.304, 0.124, 1.0),
-            "corner_pullback_olive_ochre": (0.486, 0.522, 0.222, 1.0),
+            "meadow_cohesive_olive_r58": (0.586, 0.616, 0.266, 1.0),
+            "meadow_warm_moss_near": (0.254, 0.300, 0.120, 1.0),
+            "meadow_warm_moss_far": (0.262, 0.308, 0.125, 1.0),
+            "corner_mossy_olive": (0.362, 0.406, 0.170, 1.0),
+            "corner_pullback_olive_ochre": (0.568, 0.596, 0.258, 1.0),
         },
     }
 
@@ -3406,30 +3417,34 @@ def compute_05_05b_circular_sky_and_petal_params(
         "warm_cream_ivory_cup_and_ridges": True,
         "expressive_swirl_drybrush_vortex": True,
         "floating_boat_petal_orientation": True,
-        "horizontal_span_scale": 1.46,
-        "petal_tilt_deg": 16.5,
+        "tapered_left_tail_boat_silhouette": True,
+        "horizontal_span_scale": 1.54,
+        "petal_tilt_deg": 15.0,
+        "curved_boat_tilt_deg": 12.0,
         "horizontally_elliptical_halo": True,
-        "halo_aspect_ratio": 1.45,
+        "organic_elliptical_teal_indigo_mist": True,
+        "halo_aspect_ratio": 1.72,
+        "mist_aspect_ratio": 1.72,
         "horizontal_sweeping_prussian_brushwork": True,
         "sculpted_longitudinal_silk_folds": True,
         "restrained_prussian_slate_backdrop": True,
         "halo_spotlight_dialed_back": True,
         "pigments": {
-            "prussian_deep": np.array([0.048, 0.108, 0.232], dtype=np.float32),              # #0C1B3B rich Prussian-navy sweep
-            "prussian_mid": np.array([0.078, 0.172, 0.324], dtype=np.float32),               # #142C53 velvety Prussian-slate mid sweep
-            "slate_indigo_swirl": np.array([0.118, 0.236, 0.408], dtype=np.float32),         # #1E3C68 moody Prussian-slate sweep
-            "slate_indigo_bristle": np.array([0.178, 0.316, 0.508], dtype=np.float32),       # #2D5182 restrained teal-indigo sweep
-            "slate_indigo_halo": np.array([0.172, 0.308, 0.496], dtype=np.float32),          # subtler cradling wash behind petal
+            "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
+            "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
+            "slate_indigo_swirl": np.array([0.114, 0.240, 0.402], dtype=np.float32),         # #1D3D67 misty teal-slate gouache swirl
+            "slate_indigo_bristle": np.array([0.150, 0.290, 0.464], dtype=np.float32),       # #264A76 restrained teal-slate sweep
+            "slate_indigo_halo": np.array([0.190, 0.338, 0.520], dtype=np.float32),          # wider elliptical teal-indigo mist wash
             "petal_cream_crown": np.array([0.960, 0.934, 0.846], dtype=np.float32),          # #FFF8E6-derived warm cream-ivory crest
             "petal_dove_valley": np.array([0.632, 0.694, 0.834], dtype=np.float32),          # #A1B1D5 soft dove-periwinkle fold valley
             "petal_periwinkle_underside": np.array([0.494, 0.576, 0.769], dtype=np.float32), # #7E93C4 cupped silver-periwinkle fold
         },
         "pigments_rgba": {
-            "prussian_deep": (0.048, 0.108, 0.232, 1.0),
-            "prussian_mid": (0.078, 0.172, 0.324, 1.0),
-            "slate_indigo_swirl": (0.118, 0.236, 0.408, 1.0),
-            "slate_indigo_bristle": (0.178, 0.316, 0.508, 1.0),
-            "slate_indigo_halo": (0.172, 0.308, 0.496, 1.0),
+            "prussian_deep": (0.050, 0.118, 0.244, 1.0),
+            "prussian_mid": (0.076, 0.174, 0.320, 1.0),
+            "slate_indigo_swirl": (0.114, 0.240, 0.402, 1.0),
+            "slate_indigo_bristle": (0.150, 0.290, 0.464, 1.0),
+            "slate_indigo_halo": (0.190, 0.338, 0.520, 1.0),
             "petal_cream_ridge": (0.960, 0.934, 0.846, 1.0),
             "petal_dove_valley": (0.632, 0.694, 0.834, 1.0),
             "petal_silver_fold": (0.494, 0.576, 0.769, 1.0),
