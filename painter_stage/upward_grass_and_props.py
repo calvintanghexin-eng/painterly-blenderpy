@@ -256,16 +256,26 @@ def _draw_pointed_gouache_blade(
     if col_rim is not None and rim_strength > 1e-4:
         # Subtle sunward/moonlit inner-or-outer-edge catchlight (strictly along one sunlit edge, never a center stripe!)
         rim_sgn = 1.0 if float(rim_side) >= 0.0 else -1.0
-        v_norm = (perp_m * rim_sgn) / np.maximum(hw_m, 0.65)
-        rim_w = (
-            np.clip((v_norm - 0.44) / 0.36, 0.0, 1.0)
-            * np.clip((0.96 - u_m) / 0.14, 0.0, 1.0)
+        u_fade = (
+            np.clip((0.96 - u_m) / 0.14, 0.0, 1.0)
             * np.clip((u_m - 0.06) / 0.14, 0.0, 1.0)
         )
         if aa_w > 1.25:
-            # Softly ease rim intensity across the outermost subpixel fringe while keeping interior rim luminous
-            rim_edge_soft = np.clip((sin_m + 0.48 * aa_w) / (0.68 * aa_w), 0.58, 1.0)
-            rim_w = rim_w * rim_edge_soft
+            # Round 50: Pixel-space cubic-smoothstepped AA on BOTH inner & outer rim edges so steep
+            # diagonal blades read as soft wet-on-dry gouache at 200% macro while keeping the moonlit rim luminous!
+            inner_band_px = np.maximum(0.46 * hw_m, 1.15 * aa_w)
+            rim_in_lin = np.clip(
+                ((perp_m * rim_sgn) - (hw_m - inner_band_px) + 0.52 * aa_w) / np.maximum(inner_band_px, 1.0),
+                0.0, 1.0,
+            )
+            rim_in = rim_in_lin * rim_in_lin * (3.0 - 2.0 * rim_in_lin)
+            rim_out_lin = np.clip((sin_m + 0.48 * aa_w) / (0.82 * aa_w), 0.0, 1.0)
+            rim_out = rim_out_lin * rim_out_lin * (3.0 - 2.0 * rim_out_lin)
+            tip_thin_soft = np.clip((hw_m - 0.65) / 1.50, 0.45, 1.0)
+            rim_w = rim_in * (0.36 + 0.64 * rim_out) * tip_thin_soft * u_fade
+        else:
+            v_norm = (perp_m * rim_sgn) / np.maximum(hw_m, 0.65)
+            rim_w = np.clip((v_norm - 0.44) / 0.36, 0.0, 1.0) * u_fade
         rw = float(np.clip(rim_strength, 0.0, 0.88)) * rim_w[:, None]
         col = col * (1.0 - rw) + col_rim[None, :] * rw
 

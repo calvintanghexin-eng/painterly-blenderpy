@@ -2883,11 +2883,14 @@ def _paint_backlit_cloud_plume_procedural(
     c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
     c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
-    # Round 48 + 49: Unified cohesive billowing diagonal upper-left cumulus bank descending from upper-left
-    # (0.12*W, 0.06*H) toward the reaching fingertips (0.45*W, 0.56*H) — single multi-lobed warm-cream cumulus mass
-    # with soft cool periwinkle-slate undersides (no forked V-split), harmonizing with Round 47's UR cumulus!
+    # Round 48 + 49 + 50: Full cohesive billowing diagonal upper-left cumulus bank descending from upper-left
+    # (0.10*W, 0.06*H) toward the reaching fingertips (0.45*W, 0.56*H) — closed underside arch (no inverted-U notch),
+    # warm sunlit cream crests (#FFFBE8-#F7EED6), soft cool periwinkle-slate undersides (#A8BEDC-#BCCCE2),
+    # plus 3 delicate wispy trailing puffs!
+    c_peri_soft = np.array([0.659, 0.745, 0.863], dtype=np.float32)  # #A8BEDC soft cool periwinkle-slate underside
+    c_peri_hi = np.array([0.737, 0.800, 0.886], dtype=np.float32)    # #BCCCE2 pale periwinkle-slate transition
     x_bot, y_bot = 0.45 * float(W), 0.56 * float(H)
-    x_top, y_top = 0.12 * float(W), 0.06 * float(H)
+    x_top, y_top = 0.10 * float(W), 0.06 * float(H)
     dx_sp, dy_sp = x_top - x_bot, y_top - y_bot
     L_sp = max(math.hypot(dx_sp, dy_sp), 1.0)
     ux_sp, uy_sp = dx_sp / L_sp, dy_sp / L_sp
@@ -2896,13 +2899,13 @@ def _paint_backlit_cloud_plume_procedural(
     if nx_sp < 0.0:
         nx_sp, ny_sp = -nx_sp, -ny_sp
 
-    n_lobes = 16
+    n_lobes = 18
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Round 49: Cohesive billowing diagonal cumulus bank (full upper-left crown domes, zero forked split!)
+        # Round 50: Full billowing diagonal cumulus bank with closed upper-left underside arch
         tail_taper = float(np.clip(u / 0.24, 0.30, 1.0))
-        ul_taper = float(np.clip((1.24 - u) / 0.48, 0.62, 1.0)) if u > 0.76 else 1.0
-        env_w = (0.94 + 0.54 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.078 * float(W)) * tail_taper * ul_taper
+        ul_taper = float(np.clip((1.28 - u) / 0.48, 0.70, 1.0)) if u > 0.76 else 1.0
+        env_w = (1.02 + 0.58 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.084 * float(W)) * tail_taper * ul_taper
         wob = float(rng.uniform(-0.10, 0.10)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
@@ -2911,12 +2914,12 @@ def _paint_backlit_cloud_plume_procedural(
         bi = li % len(flat_b)
         b_tex = flat_b[bi]
         v_tex = flat_v[bi] if flat_v is not None else None
-        tail_alp = float(np.clip((0.30 + 0.70 * tail_taper) * (0.58 + 0.42 * ul_taper), 0.30, 1.0))
+        tail_alp = float(np.clip((0.30 + 0.70 * tail_taper) * (0.62 + 0.38 * ul_taper), 0.30, 1.0))
 
-        # 1) Cool periwinkle-slate underside shadow plane (#95A8CE) shifted toward anti-sun right/lower belly
-        sh_x = cx + nx_sp * (0.36 * env_w)
-        sh_y = cy + ny_sp * (0.36 * env_w) + 3.0 * s
-        c_sh = c_slate if (li % 3 == 0) else c_peri
+        # 1) Soft cool periwinkle-slate underside shadow plane (#A8BEDC-#BCCCE2) closing the upper-left belly
+        sh_x = cx + nx_sp * (0.34 * env_w)
+        sh_y = cy + ny_sp * (0.34 * env_w) + 3.0 * s
+        c_sh = c_peri_soft if (li % 3 != 0) else c_peri_hi
         draw_curved_stroke(
             sky_canvas,
             sh_x - 0.50 * seg_l * ux_sp, sh_y - 0.50 * seg_l * uy_sp,

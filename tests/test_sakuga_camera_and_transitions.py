@@ -8962,6 +8962,208 @@ def test_round49_05_05a_curved_antialiased_twilight_grass_blades():
         assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round50_05_01b_feathered_horizontal_meadow_skim_aa_and_distinctness():
+    """Verify Round 50 `05-01b` feathered horizontal meadow skim AA on `KF #32` (reduced high-frequency
+    vertical scanline aliasing, zero forbidden colors, bit-exact on-2s lock) while preserving 100%
+    `05-01a` vs `05-01b` distinctness and 3D mirror parity.
+    """
+    import yuasa_opening as yo
+    import stroke_engine as se
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 960, 540
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library()
+    params = dict(se.DEFAULT_PARAMS, enable_tactile_paint=True)
+
+    with se.paint_physics_context(params=params, paper_state=0):
+        c_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 10, se.draw_curved_stroke, se.draw_stamp)
+        c_1b_64 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 64, se.draw_curved_stroke, se.draw_stamp)
+        c_1b_65 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 65, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(c_1b_64, c_1b_65), "05-01b KF #32 must remain bit-exact on-2s locked (f64==f65)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c_1b_64))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c_1a))["ok"]
+
+    # 1) Reduced high-frequency vertical scanline aliasing on KF #32 lower-half meadow
+    luma_32 = (0.2126 * c_1b_64[..., 0] + 0.7152 * c_1b_64[..., 1] + 0.0722 * c_1b_64[..., 2]).astype(np.float32)
+    meadow_roi = luma_32[int(0.55 * H):int(0.95 * H), int(0.08 * W):int(0.92 * W)]
+    d2y = np.abs(np.diff(meadow_roi, n=2, axis=0))
+    d2y_rms = float(np.sqrt(np.mean(d2y ** 2)))
+    assert d2y_rms <= 0.022, f"Expected smooth feathered horizontal skim (vertical d2y_rms <= 0.022), got {d2y_rms:.5f}"
+    assert float(np.percentile(d2y, 50)) <= 0.010, f"Expected smooth median vertical curvature <= 0.010, got {float(np.percentile(d2y, 50)):.5f}"
+
+    # 2) Preserve 05-01b horizontal skim flow & 100% distinctness from 05-01a upright flank grass
+    gy = np.abs(np.diff(meadow_roi, axis=0)).mean()
+    gx = np.abs(np.diff(meadow_roi, axis=1)).mean()
+    assert float(gy / max(gx, 1e-6)) >= 1.65, (
+        f"Expected strong horizontal skim flow anisotropy (>=1.65), got {float(gy / max(gx, 1e-6)):.3f}"
+    )
+    diff_1a_1b = float(np.abs(c_1b_64 - c_1a).mean())
+    assert diff_1a_1b >= 0.14, f"05-01a and 05-01b must remain unmistakably distinct, got MAE={diff_1a_1b:.4f}"
+
+    # 3) 3D mirror parity
+    g3d_1b = tm.compute_05_01_grass_wave_hierarchy(shot_id="05-01b", frame_idx=64)
+    g3d_1a = tm.compute_05_01_grass_wave_hierarchy(shot_id="05-01a", frame_idx=10)
+    assert g3d_1b["horizontal_skim_subpixel_aa"] is True
+    assert g3d_1b["feathered_gouache_skim_sweeps"] is True
+    assert g3d_1a["horizontal_skim_subpixel_aa"] is False
+
+
+def test_round50_05_04b_closed_ul_cumulus_arch_notch_and_clean_hand_cuff():
+    """Verify Round 50 `05-04b` closes the upper-left underside inverted-U / wishbone arch notch into a full
+    billowing diagonal cumulus bank with soft cool periwinkle-slate undersides and wispy trailing puffs,
+    while keeping `hand_mask` and `is_cuff_zone` 100% clean and zero forbidden colors.
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.58, 0.86
+
+    # Diagonal cloud plume behind reaching hand
+    plume = (np.abs((xx - 0.36 * W) + 0.45 * (yy - 0.36 * H)) < 0.055 * W) & (yy < 0.62 * H) & (yy > 0.05 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    # Upper-right cumulus
+    ur = ((xx - 0.86 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.16 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[ur] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    # Backlit peach hand silhouette + clean white wrist cuff
+    palm = ((xx - 0.56 * W) ** 2 / (0.085 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    thumb = ((xx - 0.45 * W) ** 2 / (0.055 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.032 * H) ** 2) <= 1.0
+    idx_f = (xx >= 0.49 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.56 * H)
+    hand = palm | thumb | idx_f
+    ref[hand] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    cuff = (xx >= 0.52 * W) & (xx <= 0.62 * W) & (yy >= 0.75 * H)
+    ref[cuff & (~hand)] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(50048)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=50048, frame_idx=192,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Upper-left underside arch notch zone (x=0.14..0.32 W, y=0.18..0.36 H) must be full cumulus mass
+    #    (no cerulean sky-blue wedge bisecting the cloud belly!)
+    luma_out = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    arch_notch_roi = (xx >= 0.14 * W) & (xx <= 0.32 * W) & (yy >= 0.18 * H) & (yy <= 0.36 * H) & (~hand)
+    sky_blue_wedge = arch_notch_roi & ((out[..., 2] - out[..., 0]) > 0.36) & (luma_out < 0.64)
+    wedge_frac = float(sky_blue_wedge.sum()) / max(float(arch_notch_roi.sum()), 1.0)
+    assert wedge_frac <= 0.10, f"Expected closed UL cumulus arch notch (sky wedge <= 0.10), got {wedge_frac:.3f}"
+    cumulus_fill = float((luma_out[arch_notch_roi] > 0.70).mean())
+    assert cumulus_fill >= 0.78, f"Expected full billowing UL cumulus belly (fill >= 0.78), got {cumulus_fill:.3f}"
+
+    # 2) Clean hand interior & white wrist cuff preserved
+    cuff_core = (xx >= 0.54 * W) & (xx <= 0.60 * W) & (yy >= 0.80 * H) & (yy <= 0.94 * H)
+    assert float((out[cuff_core, 0] - out[cuff_core, 2]).mean()) <= 0.06
+    palm_core = ((xx - 0.56 * W) ** 2 / (0.04 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.06 * H) ** 2) <= 1.0
+    assert float((out[palm_core, 0] - out[palm_core, 2]).mean()) >= 0.14
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["closed_ul_arch_notch"] is True
+    assert int(plume_3d["trailing_wispy_puffs_count"]) == 3
+    assert len(plume_3d["ul_underside_periwinkle_rgba"]) == 4
+    assert len(plume_3d["ul_crest_cream_rgba"]) == 4
+
+
+def test_round50_05_05a_smooth_rim_highlight_aa_and_multi_lobed_twilight_cloud():
+    """Verify Round 50 `05-05a` twilight grass rim-highlight subpixel AA smoothness (`KF #08`) and
+    sculpted multi-lobed horizontal twilight cumulus bank (`f=0..9`) with smooth dusk->twilight luma
+    transition, zero forbidden colors, bit-exact on-2s lock, and 3D mirror parity.
+    """
+    import impasto_engine as imp
+    import upward_grass_and_props as ugp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    # 1) Direct rim-highlight subpixel AA verification on steep diagonal dark-indigo blade (KF #08)
+    bg_col = np.array([0.20, 0.30, 0.56], dtype=np.float32)
+    blade_col = np.array([0.072, 0.102, 0.242], dtype=np.float32)
+    rim_col = np.array([0.625, 0.715, 0.920], dtype=np.float32)
+    c_aa = np.broadcast_to(bg_col[None, None, :], (160, 160, 3)).copy()
+    ugp._draw_pointed_gouache_blade(
+        c_aa, 120.0, 154.0, 48.0, 16.0,
+        sag_px=26.0, hw_root=6.5, col_body=blade_col, col_rim=rim_col,
+        droop_px=10.0, rim_strength=0.78, aa_feather_px=2.60, s_curve_px=5.0,
+    )
+    luma_aa = (0.2126 * c_aa[..., 0] + 0.7152 * c_aa[..., 1] + 0.0722 * c_aa[..., 2]).astype(np.float32)
+    # Smooth pixel-space rim AA avoids harsh single-pixel stairstep jumps (> 0.34 per pixel)
+    max_step = float(max(np.abs(np.diff(luma_aa, axis=1)).max(), np.abs(np.diff(luma_aa, axis=0)).max()))
+    assert max_step <= 0.34, f"Expected smooth wet-on-dry rim AA (max 1px luma jump <= 0.34), got {max_step:.4f}"
+
+    # 2) Sculpted multi-lobed twilight cumulus bank across early dusk (KF #00) and deep twilight (KF #08)
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / max(float(W - 1), 1.0)
+    v_y = yy / max(float(H - 1), 1.0)
+    flank = np.abs(u_x - 0.50) * 2.0
+    hs = v_y > (0.64 - 0.40 * np.power(flank, 1.15))
+    # Legacy small pill-shaped centered cloud mask
+    pill_cld = ((xx - 0.56 * W) ** 2 / (0.11 * W) ** 2 + (yy - 0.24 * H) ** 2 / (0.045 * H) ** 2) <= 1.0
+
+    ref_dusk = np.zeros((H, W, 3), dtype=np.float32)
+    ref_dusk[..., 0], ref_dusk[..., 1], ref_dusk[..., 2] = 0.66, 0.70, 0.72
+    ref_dusk[pill_cld] = np.array([0.92, 0.90, 0.82], dtype=np.float32)
+    ref_dusk[hs] = np.array([0.48, 0.56, 0.18], dtype=np.float32)
+
+    ref_twi = np.zeros((H, W, 3), dtype=np.float32)
+    ref_twi[..., 0], ref_twi[..., 1], ref_twi[..., 2] = 0.18, 0.28, 0.54
+    ref_twi[pill_cld] = np.array([0.48, 0.58, 0.84], dtype=np.float32)
+    ref_twi[hs] = np.array([0.08, 0.11, 0.24], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(50050)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out_d0, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_dusk.copy(), h0.copy(), ref_dusk, tooth, brushes, strength=0.95, is_night=False, seed=50050, frame_idx=0,
+    )
+    out_n8, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_twi.copy(), h0.copy(), ref_twi, tooth, brushes, strength=0.95, is_night=True, seed=50050, frame_idx=8,
+    )
+    out_n9, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_twi.copy(), h0.copy(), ref_twi, tooth, brushes, strength=0.95, is_night=True, seed=50050, frame_idx=9,
+    )
+    assert np.array_equal(out_n8, out_n9), "05-05a deep twilight must remain bit-exact on-2s locked (f8==f9)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_d0))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_n8))["ok"]
+
+    # Sculpted multi-lobed twilight cumulus expands organically beyond the small pill & shows top-to-bottom shading
+    cld_box = (xx >= 0.34 * W) & (xx <= 0.78 * W) & (yy >= 0.10 * H) & (yy <= 0.36 * H)
+    luma_d = (0.2126 * out_d0[..., 0] + 0.7152 * out_d0[..., 1] + 0.0722 * out_d0[..., 2]).astype(np.float32)
+    cld_px_d = cld_box & (luma_d > 0.76)
+    assert int(cld_px_d.sum()) > int(pill_cld.sum()) * 1.20, (
+        f"Expected sculpted multi-lobed twilight cumulus larger than legacy pill: {int(cld_px_d.sum())} vs {int(pill_cld.sum())}"
+    )
+    # Warm-to-cool underside shading variation inside the cloud bank
+    cld_under_d = cld_box & (yy >= 0.25 * H) & (yy <= 0.33 * H)
+    cld_crown_d = cld_box & (yy >= 0.15 * H) & (yy <= 0.24 * H)
+    assert float(luma_d[cld_crown_d].max()) > float(luma_d[cld_under_d].mean()) + 0.06
+
+    # Smooth dusk -> twilight luma drop preserved
+    luma_n = (0.2126 * out_n8[..., 0] + 0.7152 * out_n8[..., 1] + 0.0722 * out_n8[..., 2]).astype(np.float32)
+    assert float(luma_d.mean()) > float(luma_n.mean()) + 0.20
+
+    # 3) 3D mirror parity
+    twi_3d = tm.compute_twilight_backlit_grass_and_petal_glow(frame_idx=468)
+    assert twi_3d["rim_highlight_subpixel_aa"] is True
+    assert twi_3d["multi_lobed_twilight_cumulus"] is True
+    assert int(twi_3d["twilight_cumulus_lobe_count"]) == 11
+
+
+
 
 
 
