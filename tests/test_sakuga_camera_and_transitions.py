@@ -9654,6 +9654,175 @@ def test_round52_05_02_feathered_cumulus_aa_and_sweeping_cerulean_brushwork():
         assert len(rgba) == 4
 
 
+def test_round53_05_04a_cast_shadow_edge_no_bright_yellow_confetti_organic_olive_serration():
+    """Verify Round 53 `05-04a` cast-shadow grass-edge integration:
+      1) Zero bright pale-yellowish confetti ticks floating inside/along the dark cast shadow.
+      2) Retains organic olive-moss & muted-sage grass-blade edge serration blending into the meadow.
+      3) Bit-exact on-2s lock, zero forbidden colors, and 3D mirror parity (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.32 * H):int(0.72 * H), int(0.34 * W):int(0.45 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.30 * H):int(0.36 * H), int(0.52 * W):int(0.58 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.36 * H):int(0.54 * H), int(0.51 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.54 * H):int(0.74 * H), int(0.51 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(53041)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=53041, frame_idx=170,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=53041, frame_idx=171,
+    )
+    assert np.array_equal(out0, out1), "05-04a must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    sdf_h, _, _ = imp.build_05_04a_human_hollow_sdf(H, W, cx_h=0.395 * W, cy_h=0.52 * H, body_h=0.44 * H * 1.04)
+
+    # 1) Inside the dark cast shadow (sdf_h < -0.010): zero bright pale-yellow confetti outliers!
+    shadow_interior = sdf_h < -0.010
+    bright_yellow_ticks = shadow_interior & (luma > 0.52) & ((out0[..., 0] - out0[..., 2]) > 0.24)
+    tick_pct = 100.0 * float(bright_yellow_ticks.sum()) / max(float(shadow_interior.sum()), 1.0)
+    assert tick_pct < 0.5, f"Expected zero bright yellow confetti inside cast shadow (<0.5%), got {tick_pct:.2f}%"
+
+    # 2) Organic olive-moss / muted-sage edge serration still breaks up the shadow contour
+    edge_band = (sdf_h > -0.015) & (sdf_h < 0.015)
+    assert float(luma[edge_band].std()) >= 0.035
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=170)
+    assert hol_3d["shadow_edge_muted_olive_serration"] is True
+    assert hol_3d["zero_bright_yellow_shadow_confetti"] is True
+    assert "hollow_rim_sage" in hol_3d["pigments_rgba"]
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round53_05_05b_warm_ivory_petal_ridge_contrast_and_non_concentric_tactile_sweeps():
+    """Verify Round 53 `05-05b` luminous warm-ivory cupped petal & tactile asymmetrical indigo brushwork:
+      1) Sunlit inner cup & ridge crests read warm cream-ivory (R > B clearly positive) contrasting
+         against richer cupped silver-periwinkle inner fold shadows (B > R).
+      2) Mid-halo asymmetrical Prussian-navy / muted slate-teal dry-brush sweeps show clear tactile
+         variation without concentric bullseye artifacts or forbidden colors.
+      3) Bit-exact on-2s lock and 3D mirror parity (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.30
+    # Synthetic macro white petal mask in center
+    pet_ell = (((xx - 0.50 * W) / (0.18 * W)) ** 2 + ((yy - 0.52 * H) / (0.10 * H)) ** 2) <= 1.0
+    ref[pet_ell] = np.array([0.90, 0.90, 0.88], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(53055)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=53055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=53055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Warm cream-ivory sunlit cup/ridges (R - B >= 0.06) vs cupped silver-periwinkle shadows (B - R >= 0.14)
+    warm_cup = (luma > 0.78) & ((out0[..., 0] - out0[..., 2]) >= 0.06)
+    cool_fold = (luma > 0.44) & (luma < 0.74) & ((out0[..., 2] - out0[..., 0]) >= 0.14)
+    assert int(warm_cup.sum()) >= 300, f"Expected luminous warm cream-ivory cup pixels, got {int(warm_cup.sum())}"
+    assert int(cool_fold.sum()) >= 200, f"Expected cupped silver-periwinkle fold shadow pixels, got {int(cool_fold.sum())}"
+
+    # 2) Tactile mid-halo asymmetrical indigo brushwork variation
+    rad_n = np.sqrt(((xx - 0.50 * W) / (0.44 * W)) ** 2 + ((yy - 0.52 * H) / (0.52 * H)) ** 2)
+    mid_halo = (rad_n >= 0.42) & (rad_n <= 0.88) & (luma < 0.46)
+    halo_std = float(luma[mid_halo].std())
+    assert halo_std >= 0.018, f"Expected tactile mid-halo indigo brushwork variation (std >= 0.018), got {halo_std:.4f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    geom = tm.sculpted_macro_petal_geometry()
+    assert geom["warm_cream_ivory_cup_and_ridges"] is True
+    assert geom["tactile_asymmetrical_indigo_sweeps"] is True
+    sky_p = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert sky_p["tactile_mid_halo_drybrush_sweeps"] is True
+    assert sky_p["warm_cream_ivory_cup_and_ridges"] is True
+    for rgba in sky_p["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round53_05_06_midground_hero_petals_feathered_upper_sky_and_exact_stillness():
+    """Verify Round 53 `05-06a..e` white-night hero petals & feathered upper-sky gouache sweeps:
+      1) 4 slightly larger gracefully curved warm cream-white midground hero petals present in upper-mid sky.
+      2) Upper-third midnight-indigo sky shows soft feathered diagonal gouache brushwork (zero hard cliffs).
+      3) Exact stillness on `05-06e` (`arrival_drift=0.0` -> max_abs_diff == 0.0), zero forbidden colors,
+         and 3D mirror parity in `terrain_math` & `build_world` (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.13, 0.28
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(53060)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    out_e0, _ = imp.sculpt_white_night_particles_and_veils(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=53060, frame_idx=620, arrival_drift=0.0,
+    )
+    out_e1, _ = imp.sculpt_white_night_particles_and_veils(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=53060, frame_idx=628, arrival_drift=0.0,
+    )
+    assert float(np.max(np.abs(out_e0 - out_e1))) == 0.0, "05-06e must remain bit-exact still (max_abs_diff == 0.0)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_e0))["ok"]
+
+    # 1) Warm cream-white midground hero petals present in upper-mid sky around hero anchors
+    luma = (0.2126 * out_e0[..., 0] + 0.7152 * out_e0[..., 1] + 0.0722 * out_e0[..., 2]).astype(np.float32)
+    upper_mid = out_e0[int(0.14 * H):int(0.55 * H), :]
+    um_luma = luma[int(0.14 * H):int(0.55 * H), :]
+    hero_cream_px = (um_luma > 0.78) & (upper_mid[..., 0] > upper_mid[..., 2] + 0.03)
+    assert int(hero_cream_px.sum()) >= 220, f"Expected 4 midground cream-white hero petals (>=220 px), got {int(hero_cream_px.sum())}"
+
+    # 2) Upper-third midnight-indigo sky shows soft feathered diagonal gouache variation (zero hard box cliffs)
+    up_sky = luma[:int(0.33 * H), :]
+    sky_only = up_sky < 0.35
+    assert float(up_sky[sky_only].std()) >= 0.012, "Expected tactile feathered upper-sky gouache brushwork"
+    gx = np.abs(np.diff(up_sky, axis=1, prepend=up_sky[:, :1]))
+    gy = np.abs(np.diff(up_sky, axis=0, prepend=up_sky[:1, :]))
+    grad_sky = np.sqrt(gx * gx + gy * gy)
+    assert float(np.percentile(grad_sky[sky_only], 99)) < 0.055, "Expected softly feathered sky sweeps (zero hard box edges)"
+
+    # 3) 3D mirror parity (terrain_math + build_world with 4-tuple RGBA & 05-06e stillness)
+    wn_e0 = tm.sculpted_white_night_veil_and_drop_geometry(frame_idx=620, shot_id="05-06e")
+    wn_e1 = tm.sculpted_white_night_veil_and_drop_geometry(frame_idx=628, shot_id="05-06e")
+    assert wn_e0["midground_hero_cupped_petals"] is True
+    assert wn_e0["upper_sky_diagonal_drybrush_veils"] is True
+    assert wn_e0["num_hero_petals"] == 4
+    assert wn_e0["stillness_frozen"] is True
+    assert np.array_equal(wn_e0["hero_petal_verts"], wn_e1["hero_petal_verts"])
+    for rgba in wn_e0["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

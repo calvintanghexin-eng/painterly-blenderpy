@@ -3060,12 +3060,13 @@ def _paint_macro_white_petal_procedural(
     a_p = np.where(in_p, np.clip((1.15 * s - sdf_p) / (2.85 * s), 0.0, 1.0), 0.0).astype(np.float32)
     a_p *= np.clip(u01 / 0.032, 0.0, 1.0) * np.clip((1.0 - u01) / 0.036, 0.0, 1.0)
 
-    # Round 48: Luminous warm-ivory curled upper crest (#FAF1DB) vs. cool pearl-blue cupped underside (#8297C4 / #697EAD)
-    p_lit   = np.array([0.960, 0.944, 0.858], dtype=np.float32)  # #FAF1DB warm-ivory curled upper crest
-    p_ochre = np.array([0.892, 0.830, 0.672], dtype=np.float32)  # warm pale-ochre botanical base & primary rib
-    p_mid   = np.array([0.856, 0.874, 0.916], dtype=np.float32)  # cool pearlescent ivory halftone
-    p_cup   = np.array([0.508, 0.592, 0.768], dtype=np.float32)  # #8297C4 cool pearl-blue secondary rib & cup
-    p_under = np.array([0.412, 0.494, 0.676], dtype=np.float32)  # #697EAD deep cupped pearl-blue underside shadow
+    # Round 48 + Round 53: Luminous warm cream-ivory sunlit cup (#FFF8E6-#F5EBD2) vs. richer cupped
+    # silver-periwinkle fold shadows (#7E93C4 / #667CAE) matching REF 1797447251436.jpg
+    p_lit   = np.array([0.960, 0.934, 0.846], dtype=np.float32)  # #FFF8E6-derived warm cream-ivory curled crest
+    p_ochre = np.array([0.922, 0.863, 0.729], dtype=np.float32)  # warm sunlit cream-ivory base & primary rib
+    p_mid   = np.array([0.896, 0.878, 0.844], dtype=np.float32)  # warm pearlescent ivory halftone
+    p_cup   = np.array([0.494, 0.576, 0.769], dtype=np.float32)  # #7E93C4 richer cupped silver-periwinkle fold
+    p_under = np.array([0.400, 0.486, 0.682], dtype=np.float32)  # #667CAE deep cupped silver-periwinkle underside
 
     # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper rim, +1 = lower curved underside)
     v_n = np.clip(v_c / np.maximum(hw_p, 0.12), -1.2, 1.2)

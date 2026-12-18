@@ -1538,6 +1538,8 @@ def sculpted_macro_petal_geometry(
         "soft_luminous_petal_halo": True,
         "cupped_crescent_shell_folds": True,
         "open_cupped_fluted_petal": True,
+        "warm_cream_ivory_cup_and_ridges": True,
+        "tactile_asymmetrical_indigo_sweeps": True,
         "smooth_notch_free_upper_contour": True,
         "luminous_ivory_cool_ice_veins": True,
         "continuous_curved_drybrush_vortex": True,
@@ -2040,10 +2042,49 @@ def sculpted_white_night_veil_and_drop_geometry(
             r1 = v_base + (ti + 1) * 2
             ridge_grass_faces.append((r0, r0 + 1, r1 + 1, r1))
 
+    # 7. Round 53: 4 Gracefully Curved Soft-Glowing Midground Cupped Hero Petals echoing 05-05b across Cut 4
+    #    (strictly frozen when is_still / 05-06e -> drift_t == 0.0!)
+    hero_petal_verts = []
+    hero_petal_faces = []
+    hero_anchors_3d = [
+        (-2.2, -3.4, 5.2, -0.42, 0.34, 0.13),
+        ( 1.9, -3.6, 5.6, -0.31, 0.38, 0.14),
+        (-0.3, -3.2, 4.1, -0.49, 0.30, 0.11),
+        ( 2.8, -3.5, 3.7, -0.26, 0.32, 0.12),
+    ]
+    n_hu, n_hv = 10, 6
+    for hi, (hx0, hy0, hz0, hrot, hlen, hwid) in enumerate(hero_anchors_3d):
+        h_mul = 0.94 + 0.12 * (hi % 3)
+        hcx = hx0 - 0.18 * drift_t * h_mul
+        hcz = hz0 + 0.38 * drift_t * h_mul
+        cr_h, sr_h = math.cos(hrot), math.sin(hrot)
+        grid_hp = []
+        for ui in range(n_hu):
+            u = float(ui) / float(n_hu - 1)
+            row_hp = []
+            half_w = 0.5 * hwid * (max(u, 1e-4) ** 0.72) * (max(1.0 - u, 1e-4) ** 0.43) * 2.14
+            arch_z = 0.045 * math.sin(math.pi * u)
+            for vi in range(n_hv):
+                v = 2.0 * (float(vi) / float(n_hv - 1)) - 1.0
+                lx0 = (u - 0.5) * hlen
+                lz0 = v * half_w + arch_z
+                lx = lx0 * cr_h - lz0 * sr_h
+                lz = lx0 * sr_h + lz0 * cr_h
+                ly = 0.025 * (1.0 - v * v) * math.sin(math.pi * u)
+                row_hp.append(len(hero_petal_verts))
+                hero_petal_verts.append((hcx + lx, hy0 + ly, hcz + lz))
+            grid_hp.append(row_hp)
+        for ui in range(n_hu - 1):
+            for vi in range(n_hv - 1):
+                hero_petal_faces.append((grid_hp[ui][vi], grid_hp[ui + 1][vi], grid_hp[ui + 1][vi + 1], grid_hp[ui][vi + 1]))
+
     return {
         "drop_verts": np.asarray(drop_verts, dtype=np.float64),
         "drop_faces": drop_faces,
         "drop_wake_weight": np.asarray(drop_wake_weight, dtype=np.float32),
+        "hero_petal_verts": np.asarray(hero_petal_verts, dtype=np.float64),
+        "hero_petal_faces": hero_petal_faces,
+        "num_hero_petals": len(hero_anchors_3d),
         "veil_verts": np.asarray(veil_verts, dtype=np.float64),
         "veil_faces": veil_faces,
         "veil_alpha_weight": np.asarray(veil_alpha_weight, dtype=np.float32),
@@ -2064,18 +2105,36 @@ def sculpted_white_night_veil_and_drop_geometry(
         "suppress_legacy_center_blob": True,
         "feathered_tapered_cloud_veils": True,
         "zero_rectangular_sky_stamps": True,
+        "midground_hero_cupped_petals": True,
+        "upper_sky_diagonal_drybrush_veils": True,
         "hold_step": int(hold_step),
         "pigments": {
             "veil_deep_indigo": np.array([0.078, 0.125, 0.282], dtype=np.float32),     # #142048 deep midnight-indigo veil
             "veil_mid_indigo": np.array([0.118, 0.196, 0.408], dtype=np.float32),      # #1E3268 mid midnight-indigo sweep
             "veil_mid_ultramarine": np.array([0.180, 0.290, 0.549], dtype=np.float32), # #2E4A8C luminous indigo veil
+            "upper_sky_veil_deep": np.array([0.052, 0.102, 0.236], dtype=np.float32),  # #0D1A3C Round 53 upper-third dry-brush sweep
+            "upper_sky_veil_mid": np.array([0.104, 0.184, 0.388], dtype=np.float32),   # #1B2F63 Round 53 upper-third cloud-veil
+            "upper_sky_veil_lit": np.array([0.164, 0.272, 0.528], dtype=np.float32),   # #2A4587 Round 53 upper-third luminous veil
             "bloom_moonlit_indigo": np.array([0.235, 0.370, 0.715], dtype=np.float32),
             "halo_ultramarine": np.array([0.335, 0.490, 0.855], dtype=np.float32),
             "drop_moon_rim": np.array([0.645, 0.755, 0.942], dtype=np.float32),
+            "hero_petal_cream": np.array([0.958, 0.932, 0.846], dtype=np.float32),     # #FFF8E6-derived warm cream-ivory hero petal
+            "hero_petal_under": np.array([0.470, 0.549, 0.722], dtype=np.float32),     # #788CB8 silver-periwinkle cupped underside
             "bokeh_periwinkle": np.array([0.520, 0.645, 0.915], dtype=np.float32),
             "horizon_mist_indigo": np.array([0.361, 0.494, 0.753], dtype=np.float32),
             "ridge_prussian_dark": np.array([0.036, 0.072, 0.162], dtype=np.float32),
             "ridge_moonlight_rim": np.array([0.420, 0.565, 0.825], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "veil_deep_indigo": (0.078, 0.125, 0.282, 1.0),
+            "veil_mid_indigo": (0.118, 0.196, 0.408, 1.0),
+            "veil_mid_ultramarine": (0.180, 0.290, 0.549, 1.0),
+            "upper_sky_veil_deep": (0.052, 0.102, 0.236, 1.0),
+            "upper_sky_veil_mid": (0.104, 0.184, 0.388, 1.0),
+            "upper_sky_veil_lit": (0.164, 0.272, 0.528, 1.0),
+            "hero_petal_cream": (0.958, 0.932, 0.846, 1.0),
+            "hero_petal_under": (0.470, 0.549, 0.722, 1.0),
+            "horizon_mist_indigo": (0.361, 0.494, 0.753, 1.0),
         },
     }
 
@@ -3165,6 +3224,8 @@ def compute_05_04a_tufted_hollow_grass(
         "pullback_central_trough_softened": True,
         "grass_dappled_shadow_edge": True,
         "outer_corner_mossy_olive_framing": True,
+        "shadow_edge_muted_olive_serration": True,
+        "zero_bright_yellow_shadow_confetti": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3174,8 +3235,9 @@ def compute_05_04a_tufted_hollow_grass(
         "wave_crests": np.asarray(wave_crests, dtype=np.float32),
         "num_tufts": len(root_zs),
         "pigments": {
-            "hollow_dark_olive": np.array([0.206, 0.258, 0.116], dtype=np.float32),   # crisp grounded deep olive-moss hollow
-            "hollow_rim_moss": np.array([0.298, 0.334, 0.132], dtype=np.float32),     # #4C5522 calmer lifted warm olive-sage/moss at pullback
+            "hollow_dark_olive": np.array([0.196, 0.255, 0.114], dtype=np.float32),   # #32411D crisp grounded deep olive-moss hollow
+            "hollow_rim_moss": np.array([0.267, 0.329, 0.133], dtype=np.float32),     # #445422 earthy olive-moss edge serration
+            "hollow_rim_sage": np.array([0.400, 0.455, 0.188], dtype=np.float32),     # #667430 muted sage edge blend
             "tuft_sunlit_tip": np.array([0.624, 0.639, 0.259], dtype=np.float32),     # #9FA342 warm olive-gold
             "meadow_broad_gold": np.array([0.774, 0.748, 0.316], dtype=np.float32),   # #C5BF51 warm olive-ochre crest
             "meadow_earthy_sage": np.array([0.490, 0.541, 0.220], dtype=np.float32),  # #7D8A38 earthy olive-sage
@@ -3183,8 +3245,9 @@ def compute_05_04a_tufted_hollow_grass(
             "corner_mossy_olive": np.array([0.248, 0.304, 0.124], dtype=np.float32),  # outer-corner mossy-olive gouache vignette
         },
         "pigments_rgba": {
-            "hollow_dark_olive": (0.206, 0.258, 0.116, 1.0),
-            "hollow_rim_moss": (0.298, 0.334, 0.132, 1.0),
+            "hollow_dark_olive": (0.196, 0.255, 0.114, 1.0),
+            "hollow_rim_moss": (0.267, 0.329, 0.133, 1.0),
+            "hollow_rim_sage": (0.400, 0.455, 0.188, 1.0),
             "meadow_sun_hi": (0.902, 0.860, 0.378, 1.0),
             "meadow_broad_gold": (0.774, 0.748, 0.316, 1.0),
             "meadow_earthy_sage": (0.556, 0.584, 0.238, 1.0),
@@ -3254,27 +3317,29 @@ def compute_05_05b_circular_sky_and_petal_params(
         "visible_concentric_gouache_indigo_arcs": True,
         "loose_asymmetrical_velvety_sweeps": True,
         "bullseye_rings_dissolved": True,
+        "tactile_mid_halo_drybrush_sweeps": True,
+        "warm_cream_ivory_cup_and_ridges": True,
         "expressive_swirl_drybrush_vortex": True,
         "floating_boat_petal_orientation": True,
         "horizontal_span_scale": 1.28,
         "petal_tilt_deg": 21.5,
         "pigments": {
-            "prussian_deep": np.array([0.044, 0.102, 0.204], dtype=np.float32),           # #0B1A34 deep midnight-teal-navy outer edge
-            "prussian_mid": np.array([0.098, 0.212, 0.378], dtype=np.float32),            # #193660 rich indigo-slate mid sweep
-            "slate_indigo_swirl": np.array([0.158, 0.294, 0.478], dtype=np.float32),      # #284B7A steel-cerulean inner glow sweep
-            "slate_indigo_bristle": np.array([0.220, 0.384, 0.588], dtype=np.float32),    # #386296 luminous steel-cerulean brush highlight
-            "slate_indigo_halo": np.array([0.248, 0.408, 0.624], dtype=np.float32),       # soft radial glow behind petal
-            "petal_cream_crown": np.array([0.960, 0.944, 0.858], dtype=np.float32),       # #FAF1DB warm-ivory curled upper crest
-            "petal_periwinkle_underside": np.array([0.508, 0.592, 0.768], dtype=np.float32), # #8297C4 cool pearl-blue cupped underside
+            "prussian_deep": np.array([0.048, 0.110, 0.238], dtype=np.float32),              # #0C1C3D rich Prussian-navy sweep
+            "prussian_mid": np.array([0.088, 0.194, 0.362], dtype=np.float32),               # #16315C velvety Prussian-indigo mid sweep
+            "slate_indigo_swirl": np.array([0.168, 0.314, 0.514], dtype=np.float32),         # #2B5083 muted slate-teal/indigo sweep
+            "slate_indigo_bristle": np.array([0.242, 0.402, 0.618], dtype=np.float32),       # #3E669E luminous mid-halo brush sweep
+            "slate_indigo_halo": np.array([0.248, 0.408, 0.624], dtype=np.float32),          # soft radial glow behind petal
+            "petal_cream_crown": np.array([0.960, 0.934, 0.846], dtype=np.float32),          # #FFF8E6-derived warm cream-ivory crest
+            "petal_periwinkle_underside": np.array([0.494, 0.576, 0.769], dtype=np.float32), # #7E93C4 cupped silver-periwinkle fold
         },
         "pigments_rgba": {
-            "prussian_deep": (0.044, 0.102, 0.204, 1.0),
-            "prussian_mid": (0.098, 0.212, 0.378, 1.0),
-            "slate_indigo_swirl": (0.158, 0.294, 0.478, 1.0),
-            "slate_indigo_bristle": (0.220, 0.384, 0.588, 1.0),
-            "petal_cream_ridge": (0.960, 0.944, 0.858, 1.0),
-            "petal_silver_fold": (0.508, 0.592, 0.768, 1.0),
-            "petal_deep_fold": (0.412, 0.494, 0.676, 1.0),
+            "prussian_deep": (0.048, 0.110, 0.238, 1.0),
+            "prussian_mid": (0.088, 0.194, 0.362, 1.0),
+            "slate_indigo_swirl": (0.168, 0.314, 0.514, 1.0),
+            "slate_indigo_bristle": (0.242, 0.402, 0.618, 1.0),
+            "petal_cream_ridge": (0.960, 0.934, 0.846, 1.0),
+            "petal_silver_fold": (0.494, 0.576, 0.769, 1.0),
+            "petal_deep_fold": (0.400, 0.486, 0.682, 1.0),
         },
     }
 

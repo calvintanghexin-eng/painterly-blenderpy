@@ -2020,14 +2020,31 @@ def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060
     bpy.context.collection.objects.link(obj_rgrass)
     obj_rgrass.pass_index = 2
 
+    # Round 53: 4 Gracefully curved soft-glowing midground cupped cream-white hero petals (4-tuple RGBA)
+    mat_hero_petals = _make_feathered_nocturnal_mat(
+        "Mat_WhiteNight_HeroPetals",
+        pig["hero_petal_cream"],
+        pig["hero_petal_under"],
+        blend_val=0.34,
+    )
+    m_hpet = bpy.data.meshes.new("WhiteNight_HeroPetals_05_06_Mesh")
+    m_hpet.from_pydata([tuple(v) for v in wn["hero_petal_verts"]], [], wn["hero_petal_faces"])
+    m_hpet.update()
+    m_hpet.materials.append(mat_hero_petals)
+    obj_hpet = bpy.data.objects.new("WhiteNight_HeroPetals_05_06", m_hpet)
+    bpy.context.collection.objects.link(obj_hpet)
+    obj_hpet.pass_index = 4
+
     return {
         "drops": obj_drop,
+        "hero_petals": obj_hpet,
         "veils": obj_veil,
         "foreground_bokeh": obj_bokeh,
         "background_specks": obj_specks,
         "horizon_mist": obj_mist,
         "ridge_grass": obj_rgrass,
         "mat_drop": mat_drop,
+        "mat_hero_petals": mat_hero_petals,
         "mat_veil": mat_veil,
         "mat_bokeh": mat_bokeh,
         "mat_mist": mat_mist,
