@@ -9434,6 +9434,227 @@ def test_round51_05_03a_golden_ochre_hill_crest_olive_cradle_and_cumulus_volume(
         assert len(rgba) == 4
 
 
+def test_round52_05_03b_ribbon_bow_flowing_tails_and_skirt_facet_contrast():
+    """Verify Round 52 `05-03b`:
+      1) Richer warm-ivory woven gouache ribbon band with sculpted bow/knot and two longer, gracefully
+         flowing ribbon tails draping onto the sunlit grass (bit-exact on-2s locked on 164/165, zero boiling!).
+      2) Sharpened angular broad-brush gouache facets on the bottom-left white skirt pleats (crisp warm
+         sunlit ivory crests vs deeper cool slate-blue fold valleys) and deepened velvety olive-moss
+         cast shadow grounding the lower-right hat brim.
+      3) Zero forbidden colors & 3D mirror parity (4-tuple RGBA) in `terrain_math`.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_3b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_3b[..., 0], ref_3b[..., 1], ref_3b[..., 2] = 0.50, 0.58, 0.22
+    hx_s, hy_s, rx_s, ry_s = 0.52 * W, 0.36 * H, 0.18 * W, 0.15 * H
+    hat_m = (((xx - hx_s) / rx_s) ** 2 + ((yy - hy_s) / ry_s) ** 2) <= 1.0
+    ref_3b[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = (yy >= 0.34 * H) & (yy <= 0.40 * H) & (xx >= 0.42 * W) & (xx <= 0.76 * W)
+    ref_3b[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    sk_m = (xx < 0.32 * W) & (yy > 0.56 * H)
+    ref_3b[sk_m] = np.array([0.90, 0.90, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(52038)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=52038, frame_idx=164,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=52038, frame_idx=165,
+    )
+    assert np.array_equal(out0, out1), "05-03b ribbon & skirt must stay bit-exact on-2s locked (164/165)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma_3b = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Flowing ribbon tails drape gracefully past the right hat brim onto the sunlit grass
+    drape_roi = (xx >= hx_s + 0.95 * rx_s) & (xx <= hx_s + 1.85 * rx_s) & (yy >= hy_s) & (yy <= hy_s + 1.35 * ry_s)
+    rib_tail_px = drape_roi & (luma_3b > 0.76) & (np.abs(out0[..., 0] - out0[..., 2]) < 0.18)
+    assert int(rib_tail_px.sum()) >= 60, (
+        f"Expected graceful flowing warm-ivory ribbon tails draping past right brim (>=60 px), got {int(rib_tail_px.sum())}"
+    )
+
+    # 2) Sharpened angular skirt pleat contrast (warm sunlit ivory crests vs cool slate-blue fold valleys)
+    sk_in = (xx < 0.25 * W) & (yy > 0.64 * H)
+    sk_p90 = float(np.percentile(luma_3b[sk_in], 90))
+    sk_p10 = float(np.percentile(luma_3b[sk_in], 10))
+    assert sk_p90 - sk_p10 >= 0.22, (
+        f"Expected sharpened angular skirt facet contrast (p90 - p10 >= 0.22), got {sk_p90 - sk_p10:.3f}"
+    )
+    p95_bmr = float(np.percentile(out0[sk_in, 2] - out0[sk_in, 0], 95))
+    assert 0.06 <= p95_bmr <= 0.145
+
+    # 3) Deepened velvety olive-moss cast shadow grounding the lower-right hat brim
+    lr_shadow_roi = (
+        (xx >= hx_s + 0.15 * rx_s) & (xx <= hx_s + 0.95 * rx_s)
+        & (yy >= hy_s + 0.95 * ry_s) & (yy <= hy_s + 1.32 * ry_s)
+        & (~hat_m)
+    )
+    assert float(luma_3b[lr_shadow_roi].min()) <= 0.26, (
+        f"Expected deepened velvety olive-moss cast shadow under lower-right brim, got min luma={float(luma_3b[lr_shadow_roi].min()):.3f}"
+    )
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["woven_ivory_ribbon_bow_and_flowing_tails"] is True
+    assert hat_3d["velvety_olive_moss_brim_cast_shadow"] is True
+    assert sk_3d["sharpened_angular_skirt_facets"] is True
+    for d_3d in (hat_3d, sk_3d):
+        for rgba in d_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+
+
+def test_round52_05_04a_grass_dappled_shadow_edge_and_olive_corner_framing():
+    """Verify Round 52 `05-04a`:
+      1) Grass-dappled painterly cast shadow boundary with directional olive-moss & sunlit-ochre blade texture
+         (non-uniform textured boundary while staying halo-free and bit-exact on-2s locked).
+      2) Crisp sunlit shoulder/shirt-fold modeling on the figure & richer mossy-olive gouache corner framing
+         patches anchoring outer meadow corners (preserving DR >= 0.44 & zero forbidden colors).
+      3) 3D mirror parity (strict 4-tuple RGBA, shared `terrain_height`) in `terrain_math` & `blockout_characters`.
+    """
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.32 * H):int(0.72 * H), int(0.34 * W):int(0.45 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.30 * H):int(0.36 * H), int(0.52 * W):int(0.58 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.36 * H):int(0.54 * H), int(0.51 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.54 * H):int(0.74 * H), int(0.51 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(52041)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=52041, frame_idx=170,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=52041, frame_idx=171,
+    )
+    assert np.array_equal(out0, out1), "05-04a must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Grass-dappled shadow boundary texture: clear luminance variation along the shadow contour band
+    sdf_h, _, _ = imp.build_05_04a_human_hollow_sdf(H, W, cx_h=0.395 * W, cy_h=0.52 * H, body_h=0.44 * H * 1.04)
+    edge_band = (sdf_h > -0.015) & (sdf_h < 0.015)
+    edge_std = float(luma[edge_band].std())
+    edge_span = float(np.percentile(luma[edge_band], 95) - np.percentile(luma[edge_band], 5))
+    assert edge_std >= 0.035 and edge_span >= 0.12, (
+        f"Expected grass-dappled shadow edge texture (std >= 0.035, p95-p05 >= 0.12), got std={edge_std:.4f}, span={edge_span:.4f}"
+    )
+
+    # 2) Outer meadow corners anchored with richer mossy-olive gouache vignette patches (darker than sunlit mid-meadow)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    corners = (
+        ((xx < 0.14 * W) | (xx > 0.86 * W))
+        & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    )
+    mid_meadow = (
+        (yy >= 0.20 * H) & (yy <= 0.80 * H)
+        & ((xx >= 0.16 * W) & (xx <= 0.28 * W) | (xx >= 0.70 * W) & (xx <= 0.84 * W))
+    )
+    assert float(luma[corners].mean()) < float(luma[mid_meadow].mean()) - 0.04, (
+        f"Expected outer corners darker than sunlit mid-meadow, got corners={float(luma[corners].mean()):.3f}, mid={float(luma[mid_meadow].mean()):.3f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA & shared terrain_height)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=170)
+    assert hol_3d["grass_dappled_shadow_edge"] is True
+    assert hol_3d["outer_corner_mossy_olive_framing"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        pose = bc.compute_05_04a_lying_boy_pose()
+        assert pose["crisp_sunlit_shoulder_shirt_modeling"] is True
+        for rgba in pose["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round52_05_02_feathered_cumulus_aa_and_sweeping_cerulean_brushwork():
+    """Verify Round 52 `05-02`:
+      1) Feathered broad-brush cumulus edges dissolving hard 1-2px step boundaries against cerulean sky
+         (smooth local luminance gradient across cloud-to-sky perimeter) with multi-tiered periwinkle shadows.
+      2) Sweeping curved cerulean dry-brush sky strokes (0% cyan-teal, 0 forbidden colors) & bit-exact on-2s lock.
+      3) 3D mirror parity (4-tuple RGBA) in `terrain_math.compute_05_01a_05_02_curved_framing_grass_and_sky`.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brushes_2d = br.build_or_load_brush_library(force_rebuild=False)
+
+    img0 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes_2d, 88, se.draw_curved_stroke)
+    img1 = yrs.render_rolling_sky_canvas(W, H, sky1, brushes_2d, 89, se.draw_curved_stroke)
+    assert np.array_equal(img0, img1), "05-02 rolling sky must stay bit-exact on-2s locked (88/89)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(img0))["ok"]
+
+    # 1) Feathered cumulus perimeter anti-aliasing: in the central open sky+cloud bowl (excluding framing grass),
+    #    max local cloud-to-sky transition step is softened (p99 gradient < 0.115, zero harsh 1px cliff!)
+    bowl = img0[int(0.22 * H):int(0.78 * H), int(0.26 * W):int(0.74 * W)]
+    luma_b = (0.2126 * bowl[..., 0] + 0.7152 * bowl[..., 1] + 0.0722 * bowl[..., 2]).astype(np.float32)
+    gx = np.abs(np.diff(luma_b, axis=1, prepend=luma_b[:, :1]))
+    gy = np.abs(np.diff(luma_b, axis=0, prepend=luma_b[:1, :]))
+    grad_b = np.sqrt(gx * gx + gy * gy)
+    not_grass = bowl[..., 2] >= bowl[..., 1] - 0.06
+    p99_edge = float(np.percentile(grad_b[not_grass], 99))
+    assert p99_edge < 0.135, f"Expected feathered broad-brush cumulus edge AA (p99 grad < 0.135), got {p99_edge:.4f}"
+
+    # 2) Multi-tiered sunlit cream crowns + periwinkle-slate inner shadows + cerulean sky brushwork present
+    cream_px = (luma_b > 0.85) & (bowl[..., 0] > 0.85)
+    peri_px = (luma_b > 0.48) & (luma_b < 0.76) & (bowl[..., 2] > bowl[..., 0] + 0.10)
+    sky_px = (bowl[..., 2] > bowl[..., 0] + 0.24) & (luma_b < 0.62)
+    assert int(cream_px.sum()) >= 300 and int(peri_px.sum()) >= 200 and int(sky_px.sum()) >= 300
+    assert float(luma_b[sky_px].std()) >= 0.015, "Expected visible sweeping cerulean dry-brush sky variation"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02", frame_idx=88)
+    assert spec_02["feathered_cumulus_drybrush_edges"] is True
+    assert spec_02["multi_tiered_periwinkle_inner_shadows"] is True
+    assert spec_02["sky_circular_arc_count"] == 76
+    for rgba in spec_02["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

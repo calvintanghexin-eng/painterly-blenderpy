@@ -133,7 +133,10 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
     rr = np.sqrt(xs * xs + ys * ys)
     t_r = np.clip(rr / (0.76 * W / max(fov_scale, 0.7)), 0.0, 1.0)
     w_rim = (t_r * t_r * (3.0 - 2.0 * t_r))[..., None]
-    sky_bg = (c_ctr[None, None, :] * (1.0 - w_rim) + c_rim[None, None, :] * w_rim).astype(np.float32)
+    sky_bg = np.clip(
+        (c_ctr[None, None, :] * (1.0 - w_rim) + c_rim[None, None, :] * w_rim) * 1.036 + 0.010,
+        0.0, 0.96,
+    ).astype(np.float32)
     # Rotating directional summer sun luminosity (aligned opposite cloud shadow vector!)
     sun_src_ang = math.radians(52.0 + 180.0) + roll_rad
     sx_sun = cx + 0.34 * W * math.cos(sun_src_ang)
@@ -210,39 +213,43 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
-    # 2b2) Round 3 + 21 + 42: Broader, more rhythmic concentric sweeping cerulean-to-cornflower dry-brush sky arcs!
-    #      Amplifies -188 deg rotational momentum with layered hog-bristle sweeps (zero harsh banding, zero cyan/neon!)
+    # 2b2) Round 3 + 21 + 42 + 52: Sweeping curved cerulean-to-cornflower dry-brush sky strokes
+    #      harmonized with 05-01a & 05-04b's hand-painted sky world (zero harsh banding, zero cyan/neon!)
     flat_b_sky = brushes["flat"]
     flat_v_sky = brushes.get("flat_val")
-    c_cerulean_dp = np.array([0.245, 0.432, 0.752], dtype=np.float32)   # #3E6EC0 deep cerulean sweep
-    c_cornflower  = np.array([0.455, 0.624, 0.878], dtype=np.float32)   # #749FE0 luminous cornflower-cerulean sweep
+    c_cerulean_dp = np.array([0.296, 0.486, 0.804], dtype=np.float32)   # #4B7CCD rich cerulean dry-brush sweep
+    c_cornflower  = np.array([0.512, 0.678, 0.912], dtype=np.float32)   # #83ADE9 luminous cornflower-cerulean sweep
     rng_arc2 = np.random.default_rng(20263052)
-    for ai2 in range(64):
+    for ai2 in range(76):
         band_i = ai2 % 4
-        u_ra = (ai2 + float(rng_arc2.uniform(0.08, 0.92))) / 64.0
-        r_arc2 = (0.10 * H) + (u_ra ** 0.88) * (0.72 * W)
+        u_ra = (ai2 + float(rng_arc2.uniform(0.06, 0.94))) / 76.0
+        r_arc2 = (0.09 * H) + (u_ra ** 0.88) * (0.74 * W)
         th_a2 = float(rng_arc2.uniform(0.0, 2.0 * math.pi)) + roll_rad * (0.94 + 0.03 * band_i)
-        arc_sp2 = float(np.clip(rng_arc2.uniform(0.50, 0.98) * (0.88 + 0.24 * min(omega_rel, 2.0)), 0.42, 1.24))
+        arc_sp2 = float(np.clip(rng_arc2.uniform(0.54, 1.06) * (0.88 + 0.24 * min(omega_rel, 2.0)), 0.44, 1.32))
         tone_a2 = float(rng_arc2.uniform(-1.0, 1.0))
         if band_i in (0, 2):
-            base_a2 = c_cerulean_dp * 0.56 + c_ctr * 0.44
-            col_end = c_cornflower * 0.45 + c_rim * 0.55
+            base_a2 = c_cerulean_dp * 0.54 + c_ctr * 0.46
+            col_end = c_cornflower * 0.50 + c_rim * 0.50
         else:
-            base_a2 = c_cornflower * 0.62 + c_rim * 0.38
-            col_end = c_cerulean_dp * 0.48 + c_ctr * 0.52
-        col_a2 = np.clip(base_a2 * (1.0 + 0.095 * tone_a2), 0.14, 0.94).astype(np.float32)
-        col_b2 = np.clip(col_end * (1.0 - 0.065 * tone_a2), 0.14, 0.94).astype(np.float32)
+            base_a2 = c_cornflower * 0.64 + c_rim * 0.36
+            col_end = c_cerulean_dp * 0.44 + c_ctr * 0.56
+        col_a2 = np.clip(base_a2 * (1.0 + 0.088 * tone_a2), 0.16, 0.94).astype(np.float32)
+        col_b2 = np.clip(col_end * (1.0 - 0.060 * tone_a2), 0.16, 0.94).astype(np.float32)
         bi_a2 = (ai2 + draw_idx // 2) % len(flat_b_sky)
-        b_use = broad_b[bi_a2 % len(broad_b)] if (band_i % 2 == 1) else flat_b_sky[bi_a2]
-        v_use = (
-            broad_v[bi_a2 % len(broad_v)] if (band_i % 2 == 1 and broad_v is not None)
-            else (flat_v_sky[bi_a2] if flat_v_sky is not None else None)
-        )
+        if band_i == 1:
+            b_use = broad_b[bi_a2 % len(broad_b)]
+            v_use = broad_v[bi_a2 % len(broad_v)] if broad_v is not None else None
+        elif band_i == 3:
+            b_use = cloud_b[bi_a2 % len(cloud_b)]
+            v_use = cloud_v[bi_a2 % len(cloud_v)] if cloud_v is not None else None
+        else:
+            b_use = flat_b_sky[bi_a2]
+            v_use = flat_v_sky[bi_a2] if flat_v_sky is not None else None
         _draw_circular_arc(
             canvas, cx, cy, r_arc2, th_a2 - 0.5 * arc_sp2, th_a2 + 0.5 * arc_sp2,
-            float(rng_arc2.uniform(36.0, 78.0)) * s, b_use, col_a2, col_b2,
-            float(rng_arc2.uniform(0.30, 0.48)), draw_curved_stroke_fn,
-            v_tex=v_use, v_str=0.068, capillary_rim=0.0,
+            float(rng_arc2.uniform(42.0, 86.0)) * s, b_use, col_a2, col_b2,
+            float(rng_arc2.uniform(0.26, 0.44)), draw_curved_stroke_fn,
+            v_tex=v_use, v_str=0.062, capillary_rim=0.0,
         )
 
     # 2c) Round 10 & 17 + Sakuga Exploration + Round 7: Velocity-gated whip-roll dry-brush kinetic smear wakes
@@ -429,9 +436,18 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         sdf_cloud = sdf_union * (1.0 - h_sx) + d_ends * h_sx + k_smax * h_sx * (1.0 - h_sx)
 
         pix_scale = max(float(thick_p) * 0.55, 16.0)
-        edge_w = max(0.032, 2.8 / pix_scale)
-        cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w + 0.5, 0.0, 1.0)
-        cloud_alpha = (cloud_alpha * cloud_alpha * (3.0 - 2.0 * cloud_alpha)).astype(np.float32)
+        # Round 52: Feathered broad-brush gouache outer cumulus silhouette (dissolves hard 1-2px step boundary
+        # into soft, tooth-modulated ~7-10px dry-brush puff edges matching 05-01a & 05-04b!)
+        dry_edge = (
+            0.48 * np.sin(lu * 32.0 + lv * 20.0 + seed_f * 1.4)
+            + 0.34 * np.cos(lu * 64.0 - lv * 38.0 - seed_f * 0.8)
+            + 0.18 * tooth_c
+        ).astype(np.float32)
+        edge_w = max(0.118, 10.4 / pix_scale)
+        sdf_dry = sdf_cloud + dry_edge * (0.026 if not is_underbelly else 0.032)
+        a_lin = np.clip((0.0 - sdf_dry) / edge_w + 0.5, 0.0, 1.0)
+        a_cub = a_lin * a_lin * (3.0 - 2.0 * a_lin)
+        cloud_alpha = (0.35 * a_lin + 0.65 * a_cub).astype(np.float32)
         if not np.any(cloud_alpha > 0.01):
             return
 
@@ -562,6 +578,62 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             cx + fg_ox, cy + fg_oy, r_mid_fg, th_c_fg, half_arc * 0.96, thick_px * 0.92,
             puffs_fg, cseed + 37, is_fg_wisp=True,
         )
+
+        # Pass D (Round 52): Overlapping feathered warm-cream/ivory dry-brush gouache puffs along outer
+        # cumulus tops & multi-tiered periwinkle-slate inner cloud shadow strokes (locked in sky space -> zero boiling!)
+        cloud_b_br = brushes.get("cloud", brushes["flat"])
+        cloud_v_br = brushes.get("cloud_val", brushes.get("flat_val"))
+        c_puff_cream = np.array([0.960, 0.946, 0.892], dtype=np.float32)
+        c_puff_ivory = np.array([0.952, 0.922, 0.806], dtype=np.float32)
+        c_puff_peri1 = np.array([0.635, 0.725, 0.867], dtype=np.float32)
+        c_puff_peri2 = np.array([0.468, 0.576, 0.764], dtype=np.float32)
+        ca_cb, sa_cb = math.cos(th_c), math.sin(th_c)
+        c_scr_x_b = cx + lit_ox + r_mid * ca_cb
+        c_scr_y_b = cy + lit_oy + r_mid * sa_cb
+        half_tan_b = max(r_mid * half_arc * 1.05, thick_px * 0.56)
+        half_rad_b = max(thick_px * 0.52, 8.0)
+        for pi_d, (pu_c, pv_c, ru_c, rv_c, is_hero) in enumerate(puffs_main):
+            if r_mid < 0.28 * H:
+                px_d = c_scr_x_b + (pu_c * half_tan_b) * (-sa_cb) + (pv_c * half_rad_b) * ca_cb
+                py_d = c_scr_y_b + (pu_c * half_tan_b) * ca_cb + (pv_c * half_rad_b) * sa_cb
+                th_d = th_c
+            else:
+                th_d = th_c + pu_c * half_arc
+                r_d = r_mid + pv_c * half_rad_b
+                px_d = cx + lit_ox + r_d * math.cos(th_d)
+                py_d = cy + lit_oy + r_d * math.sin(th_d)
+            if px_d < -120 * s or px_d > W + 120 * s or py_d < -120 * s or py_d > H + 120 * s:
+                continue
+            sun_p_d = ((px_d - c_scr_x_b) * rim_dx_unit + (py_d - c_scr_y_b) * rim_dy_unit) / max(thick_px * 0.50, 10.0)
+            t_ang = th_d + 0.5 * math.pi + (0.18 if (pi_d % 2 == 0) else -0.18)
+            span_d = (ru_c * thick_px * 0.68)
+            hw_d = max(9.0 * s, rv_c * thick_px * 0.34)
+            dx_d, dy_d = 0.5 * span_d * math.cos(t_ang), 0.5 * span_d * math.sin(t_ang)
+            bi_d = (cseed + pi_d) % len(cloud_b_br)
+            if is_hero and sun_p_d > -0.15:
+                # Overlapping feathered warm-cream/ivory dry-brush gouache puff softening outer cumulus crest!
+                _draw_arc_3pt(
+                    canvas,
+                    (px_d - dx_d, py_d - dy_d),
+                    (px_d + rim_dx_unit * 6.0 * s, py_d + rim_dy_unit * 6.0 * s),
+                    (px_d + dx_d, py_d + dy_d),
+                    hw_d, cloud_b_br[bi_d], c_puff_cream, c_puff_ivory, 0.34,
+                    draw_curved_stroke_fn,
+                    v_tex=(cloud_v_br[bi_d] if cloud_v_br is not None else None),
+                    v_str=0.042, capillary_rim=0.0,
+                )
+            elif sun_p_d < -0.18:
+                # Multi-tiered periwinkle-slate inner cloud shadow dry-brush stroke
+                _draw_arc_3pt(
+                    canvas,
+                    (px_d - dx_d, py_d - dy_d),
+                    (px_d + shd_dx_unit * 5.0 * s, py_d + shd_dy_unit * 5.0 * s),
+                    (px_d + dx_d, py_d + dy_d),
+                    hw_d * 0.90, cloud_b_br[bi_d], c_puff_peri1, c_puff_peri2, 0.28,
+                    draw_curved_stroke_fn,
+                    v_tex=(cloud_v_br[bi_d] if cloud_v_br is not None else None),
+                    v_str=0.048, capillary_rim=0.0,
+                )
 
     # Round 36: 3 smaller organic companion cumulus wisps trailing along the -188 deg rolling sky arc
     # around the central cumulus puff (using screen-space sunlit-top / cool periwinkle-underside polarity!)
