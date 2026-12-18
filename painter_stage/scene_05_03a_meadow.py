@@ -946,10 +946,19 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         d_bottom = (yy - (y_base_line + 0.36 * bh_s * s)) / max(22.0 * s, 1.0)
         sdf_cloud = np.maximum(sdf_union, d_bottom)
 
-        # Crisp opaque flat-brush gouache alpha edge (zero soft airbrush blur!)
-        edge_w = max(0.036, 0.046 / max(s, 0.5))
-        cloud_alpha = np.clip((0.0 - sdf_cloud) / edge_w + 0.5, 0.0, 1.0)
-        cloud_alpha = (cloud_alpha * cloud_alpha * (3.0 - 2.0 * cloud_alpha)).astype(np.float32)
+        # Round 54: Dry-brush gouache tooth feathering along outer cumulus crest (matching 05-02's Round 52
+        # feathered gouache puff edges — zero comb-tooth artifacts, zero cyan-teal, crisp stepped base!)
+        dry_crest = (
+            0.46 * np.sin(lx_t * 0.24 + ly_t * 0.19 + seed_c * 1.4)
+            + 0.34 * np.cos(lx_t * 0.46 - ly_t * 0.38 - seed_c * 0.7)
+            + 0.20 * tooth_c
+        ).astype(np.float32)
+        is_top_crest = np.clip((y_base_line - yy) / max(bh_s * s * 0.85, 8.0), 0.0, 1.0)
+        sdf_dry_c = sdf_cloud + dry_crest * (0.012 + 0.024 * is_top_crest)
+        edge_w = max(0.052, 0.068 / max(s, 0.5)) * (1.0 + 0.48 * is_top_crest)
+        a_lin_c = np.clip((0.0 - sdf_dry_c) / edge_w + 0.5, 0.0, 1.0)
+        a_cub_c = a_lin_c * a_lin_c * (3.0 - 2.0 * a_lin_c)
+        cloud_alpha = (0.30 * a_lin_c + 0.70 * a_cub_c).astype(np.float32)
         if not np.any(cloud_alpha > 0.01):
             return
 
@@ -975,11 +984,34 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_body = c_body * (1.0 - cw_step) + (0.42 * c_crown + 0.58 * c_rim)[None, None, :] * cw_step
 
         c_cloud = c_body * (1.0 - shelf_step[..., None]) + c_shelf_col * shelf_step[..., None]
-        c_cloud = np.clip(c_cloud * (1.0 + 0.010 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
+        c_cloud = np.clip(c_cloud * (1.0 + 0.012 * tooth_c[..., None]), 0.04, 0.958).astype(np.float32)
 
         sky_only_a = cloud_alpha * np.clip((ry_2d + 14.0 * s - yy) / max(10.0 * s, 1.0), 0.0, 1.0)
         a_3 = (sky_only_a * 0.98)[..., None]
         canvas[:] = canvas * (1.0 - a_3) + c_cloud * a_3
+
+        # Round 54: Overlapping warm-cream flat-brush gouache crest puffs along hero cumulus tops
+        # (locked to cloud dx_shift -> zero boiling, shot_05_03a_hold_max_abs_diff == 0.0!)
+        cld_br = brushes.get("cloud", brushes["flat"])
+        cld_v = brushes.get("cloud_val", brushes.get("flat_val"))
+        for pi_c, (px_c, py_c, rx_c, ry_c, tilt_c, is_hero_dome) in enumerate(puffs_spec):
+            if not is_hero_dome:
+                continue
+            cx_p = px_c * s + dx_shift
+            cy_p = py_c * s - 0.56 * ry_c * s
+            span_c = max(18.0 * s, 0.72 * rx_c * s)
+            hw_c = max(7.5 * s, 0.28 * ry_c * s)
+            ang_rad = math.radians(tilt_c + (-6.0 if (pi_c % 2 == 0) else 5.0))
+            dx_c = 0.5 * span_c * math.cos(ang_rad)
+            dy_c = 0.5 * span_c * math.sin(ang_rad)
+            bi_c = (seed_c + pi_c) % len(cld_br)
+            draw_curved_stroke(
+                canvas,
+                cx_p - dx_c, cy_p - dy_c, cx_p + dx_c, cy_p + dy_c,
+                -0.16 * ry_c * s, hw_c, cld_br[bi_c], c_rim, c_crown, 0.34,
+                val_mod_tex=(cld_v[bi_c] if cld_v is not None else None), val_strength=0.042,
+                capillary_rim=0.0,
+            )
 
     # Clouds glide gently rightward (+cloud_dx) on the calm lingering summer high-altitude wind!
     # Round 26: Fuller, sculptural, multi-tiered blocky flat-brush gouache cumulus clouds (matching 1797447521893.jpg)
@@ -1373,37 +1405,47 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         shirt_buf = shirt_buf * (1.0 - bounce_k[..., None]) + g_bounce[None, None, :] * bounce_k[..., None]
         char_buf[is_shirt] = np.clip(shirt_buf[is_shirt], 0.04, 0.958)
 
-    # 3) Tucked Collar/Neck Transition & Enlarged Serene Upturned Oval Head (100% unobstructed cheek!)
+    # 3) Round 54: Softened Cheek-to-Neck-to-Collar Transition & Enlarged Serene Upturned Oval Head
+    #    (warmer sunlit upper-left cheek highlight -> smooth curved rose-peach jawline/throat shadow ->
+    #     softly feathered scoop-collar linen edge; 100% unobstructed sunlit cheek!)
     if np.any(is_skin):
-        # Smooth sunlit upper-left cream-peach cheek (#F5D5BC) -> soft rose-peach shadowed tucked neck (#DFB296)
         su_sk = np.clip((u_glob - 0.555) / 0.165, 0.0, 1.0)
         sv_sk = np.clip((v_glob - 0.640) / 0.195, 0.0, 1.0)
-        sk_lit = np.clip(0.86 - 0.24 * su_sk - 0.42 * sv_sk, 0.0, 1.0)
-        # Soft warm rose-peach shadow (#DFB296) tucking the short neck naturally beneath chin/jawline
-        skin_neck_rose = np.array([0.875, 0.698, 0.588], dtype=np.float32)  # #DFB296
+        sk_lit = np.clip(0.88 - 0.22 * su_sk - 0.42 * sv_sk, 0.0, 1.0)
+        # Warmer sunlit upper-left cream-peach cheek highlight (#F8DEC4)
+        skin_sun_warm = np.array([0.960, 0.866, 0.764], dtype=np.float32)
+        # Gentle rose-peach jawline/throat shadow (#DFB296 -> #D2A086) curving organically across chin-to-neck
+        skin_neck_rose = np.array([0.875, 0.706, 0.598], dtype=np.float32)  # #DFB498 soft warm rose-peach
+        skin_throat_shd = np.array([0.824, 0.635, 0.532], dtype=np.float32)  # gentle recessed throat shadow under jaw
+        # Smooth continuous spatial gradient across the neck & lower-left jawline (eliminates flat rigid horizontal bar!)
+        t_nk_u = np.clip((u_glob - 0.570) / 0.048, 0.0, 1.0)
+        t_nk_v = np.clip((v_glob - 0.778) / 0.048, 0.0, 1.0)
+        jaw_curve_shd = np.exp(-(((u_glob - 0.602) / 0.032) ** 2 + ((v_glob - 0.790) / 0.028) ** 2))
         neck_shd_w = np.clip(
-            0.78 * is_neck.astype(np.float32)
-            + 0.32 * np.exp(-(((u_glob - 0.598) / 0.028) ** 2 + ((v_glob - 0.788) / 0.026) ** 2)),
-            0.0, 0.90,
+            (0.46 + 0.34 * t_nk_v + 0.14 * (1.0 - t_nk_u)) * is_neck.astype(np.float32)
+            + 0.36 * jaw_curve_shd,
+            0.0, 0.88,
         )
-        t_hi_s = np.clip((sk_lit - 0.48) / 0.34, 0.0, 1.0)[..., None]
+        t_hi_s = np.clip((sk_lit - 0.45) / 0.34, 0.0, 1.0)[..., None]
         t_sh_s = np.clip((0.44 - sk_lit) / 0.34, 0.0, 1.0)[..., None]
-        skin_buf = skin_cheek[None, None, :] * (1.0 - t_hi_s) + skin_sun[None, None, :] * t_hi_s
-        skin_buf = skin_buf * (1.0 - 0.54 * t_sh_s) + skin_rose_shd[None, None, :] * (0.54 * t_sh_s)
-        skin_buf = skin_buf * (1.0 - neck_shd_w[..., None]) + skin_neck_rose[None, None, :] * neck_shd_w[..., None]
+        skin_buf = skin_cheek[None, None, :] * (1.0 - t_hi_s) + skin_sun_warm[None, None, :] * t_hi_s
+        skin_buf = skin_buf * (1.0 - 0.50 * t_sh_s) + skin_rose_shd[None, None, :] * (0.50 * t_sh_s)
+        throat_t = np.clip(0.35 * t_nk_v + 0.45 * jaw_curve_shd, 0.0, 1.0)[..., None]
+        neck_col_grad = skin_neck_rose[None, None, :] * (1.0 - throat_t) + skin_throat_shd[None, None, :] * throat_t
+        skin_buf = skin_buf * (1.0 - neck_shd_w[..., None]) + neck_col_grad * neck_shd_w[..., None]
 
         # Delicate warm peach-rose cheek blush right on the sunlit apple of the enlarged cheek
         blush_w = (0.22 * np.exp(-(((u_glob - 0.650) / 0.028) ** 2 + ((v_glob - 0.742) / 0.026) ** 2)))[..., None].astype(np.float32)
         skin_buf = skin_buf * (1.0 - blush_w) + skin_blush[None, None, :] * blush_w
 
-        # Broad flat-brush gouache skin planes on enlarged upturned oval brow, cheek & tucked neck
+        # Broad flat-brush gouache skin planes on enlarged upturned oval brow, cheek & curved throat/neck
         for si, (u0_k, v0_k, u1_k, v1_k, sag_k, hw_k, col_k, alp_k) in enumerate([
-            (0.608, 0.696, 0.692, 0.680, -2.5, 13.0, skin_sun,       0.74),
+            (0.606, 0.694, 0.692, 0.680, -2.5, 13.5, skin_sun_warm,  0.76),
             (0.604, 0.734, 0.690, 0.724, -2.0, 14.5, skin_cheek,     0.80),
-            (0.612, 0.774, 0.692, 0.764,  2.0, 11.5, skin_cheek,     0.68),
-            (0.556, 0.764, 0.604, 0.758,  1.8,  7.5, skin_neck_rose, 0.80),
-            (0.560, 0.790, 0.608, 0.784,  2.2,  7.0, skin_rose_shd,  0.82),
-            (0.628, 0.804, 0.690, 0.788,  2.5,  8.0, skin_jaw_cool,  0.42),
+            (0.612, 0.774, 0.692, 0.764,  2.0, 11.5, skin_cheek,     0.66),
+            (0.562, 0.774, 0.610, 0.762,  3.2,  8.0, skin_neck_rose, 0.72),
+            (0.566, 0.796, 0.614, 0.786,  3.6,  7.5, skin_throat_shd,0.68),
+            (0.628, 0.804, 0.690, 0.788,  2.5,  8.0, skin_jaw_cool,  0.40),
         ]):
             bi = (si + 2) % len(flat_b)
             draw_curved_stroke(
@@ -1433,12 +1475,39 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         )
 
         # Warm sunlit rim highlight along upper-left profile (brow/cheek/chin)
-        rim_skin = is_head_skin & (dist_in <= 4.8 * s) & (v_glob < 0.75) & (u_glob < 0.70)
+        rim_skin = is_head_skin & (dist_in <= 5.2 * s) & (v_glob < 0.76) & (u_glob < 0.70)
         if np.any(rim_skin):
-            rk_k = np.clip((4.8 * s - dist_in[rim_skin]) / (4.8 * s), 0.0, 1.0) ** 1.4 * 0.62
+            rk_k = np.clip((5.2 * s - dist_in[rim_skin]) / (5.2 * s), 0.0, 1.0) ** 1.35 * 0.66
             skin_buf[rim_skin] = skin_buf[rim_skin] * (1.0 - rk_k[:, None]) + dress_cream_hi[None, :] * rk_k[:, None]
 
         char_buf[is_skin] = np.clip(skin_buf[is_skin], 0.04, 0.958)
+
+        # Round 54: Softly feather the scoop-collar linen edge into the tucked neck/collarbone join
+        # (normalized 3-pass AA strictly at the internal dress-to-neck seam -> zero meadow bleed!)
+        if np.any(is_shirt) and np.any(is_neck):
+            sh_aa = is_shirt.astype(np.float32)
+            nk_aa = is_neck.astype(np.float32)
+            for _ in range(3):
+                p_sh = np.pad(sh_aa, 1, mode="edge")
+                sh_aa = (
+                    p_sh[:-2, :-2] + 2.0 * p_sh[:-2, 1:-1] + p_sh[:-2, 2:]
+                    + 2.0 * p_sh[1:-1, :-2] + 4.0 * p_sh[1:-1, 1:-1] + 2.0 * p_sh[1:-1, 2:]
+                    + p_sh[2:, :-2] + 2.0 * p_sh[2:, 1:-1] + p_sh[2:, 2:]
+                ) / 16.0
+                p_nk = np.pad(nk_aa, 1, mode="edge")
+                nk_aa = (
+                    p_nk[:-2, :-2] + 2.0 * p_nk[:-2, 1:-1] + p_nk[:-2, 2:]
+                    + 2.0 * p_nk[1:-1, :-2] + 4.0 * p_nk[1:-1, 1:-1] + 2.0 * p_nk[1:-1, 2:]
+                    + p_nk[2:, :-2] + 2.0 * p_nk[2:, 1:-1] + p_nk[2:, 2:]
+                ) / 16.0
+            collar_seam = (is_shirt | is_neck) & (sh_aa > 0.03) & (nk_aa > 0.03)
+            if np.any(collar_seam):
+                t_col = (sh_aa[collar_seam] / np.maximum(sh_aa[collar_seam] + nk_aa[collar_seam], 1e-4))[:, None]
+                # Gentle warm cream-peach seam bridge between linen scoop collar & neck
+                char_buf[collar_seam] = np.clip(
+                    skin_buf[collar_seam] * (1.0 - t_col) + shirt_buf[collar_seam] * t_col,
+                    0.04, 0.958,
+                )
 
     # 4) Flowing Dark-Indigo Hair curving around the crown & spilling softly into the meadow grass
     if np.any(is_hair):

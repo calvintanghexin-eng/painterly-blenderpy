@@ -1119,12 +1119,13 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                 is_cuff = local_mask & (yy_h >= cuff_y_line) & (yy_h >= y_cuff_min)
         is_hand = local_mask & (~is_cuff)
 
-        # Round 21: Sculptural backlit gouache hand (#E8A47C-#F2BE96 lit, #B5684C-#964F3A sienna shadow, #FFF4CC rim)
+        # Round 21 + 54: Sculptural backlit gouache hand (#F4C49C sunlit peach-apricot knuckle/metacarpal planes
+        # vs #BD7052-#964F3A warm rose-terracotta palm hollow, tight directional #FFF4CC sunlit finger rim!)
         # + chiseled cream-white (#FAF6EC) & cool periwinkle-slate (#7E90B8-#9AAAD0) wrinkled shirt cuff!
         hand_deep = np.array([0.588, 0.310, 0.227], dtype=np.float32)  # #964F3A deep rose-sienna dorsal shadow hollow
-        hand_shd  = np.array([0.710, 0.408, 0.298], dtype=np.float32)  # #B5684C warm burnt-sienna / rose-ochre plane
-        hand_mid  = np.array([0.892, 0.635, 0.478], dtype=np.float32)  # #E8A47C sunlit peach-terracotta skin plane
-        hand_rim  = np.array([0.960, 0.928, 0.775], dtype=np.float32)  # #FFF4CC blazing golden-cream backlit finger rim!
+        hand_shd  = np.array([0.741, 0.439, 0.322], dtype=np.float32)  # #BD7052 warm rose-terracotta palm hollow
+        hand_mid  = np.array([0.957, 0.769, 0.612], dtype=np.float32)  # #F4C49C sunlit peach-apricot knuckle/metacarpal plane
+        hand_rim  = np.array([0.960, 0.932, 0.784], dtype=np.float32)  # #FFF4CC crisp directional golden-cream sunlit rim
         hand_line = np.array([0.525, 0.340, 0.275], dtype=np.float32)  # delicate warm sienna contour line
         cuff_lit  = np.array([0.958, 0.946, 0.910], dtype=np.float32)  # #FAF6EC chiseled sunlit cream-white linen
         cuff_mid  = np.array([0.848, 0.870, 0.920], dtype=np.float32)  # mid white cotton linen
@@ -1146,12 +1147,12 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
             q78 = float(np.percentile(lh_vals, 78))
             lum_n = np.clip((lum_sm - q18) / max(q78 - q18, 0.05), 0.0, 1.0)
             thin_w = np.clip((16.0 * s - dist_in) / (15.0 * s), 0.0, 1.0)
-            core_sh = np.clip(1.0 - d_palm, 0.0, 1.0) * 0.48
+            core_sh = np.clip(1.0 - d_palm, 0.0, 1.0) * 0.52
             dir_l = np.clip(0.56 - 0.50 * (fx_h - 0.48) - 0.38 * (fy_h - 0.46), 0.0, 1.0)
-            shade_v = 0.26 * lum_n + 0.40 * thin_w + 0.28 * dir_l + tendon_ridge - core_sh
+            shade_v = 0.26 * lum_n + 0.38 * thin_w + 0.32 * dir_l + tendon_ridge - core_sh
 
-            # Crisp, noise-free 3-plane Moebius hand shading with gentle 2-px soft transition across Cel bands
-            t_hi = np.clip((shade_v - 0.47) / 0.06, 0.0, 1.0)
+            # Crisp, noise-free 3-plane Moebius hand shading with sculpted peach-apricot vs rose-terracotta contrast
+            t_hi = np.clip((shade_v - 0.46) / 0.06, 0.0, 1.0)
             t_lo = np.clip((shade_v - 0.25) / 0.07, 0.0, 1.0)
             base_hand_c = (
                 hand_deep[None, None, :] * (1.0 - t_lo[..., None])
@@ -1160,12 +1161,12 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
             )
             char_buf[is_hand] = base_hand_c[is_hand]
 
-            # Round 11: Refined warm backlit translucent sunlight rim along spread fingers, finger-webs & thumb
-            # with slightly richer golden-ivory translucency near upper backlit fingertips + preserved silhouette crispness!
-            rim_reach = np.where(fy_h < 0.62, 12.2 * s, 8.0 * s)
-            rim_k = np.clip((rim_reach - dist_in) / rim_reach, 0.0, 1.0) ** 1.55
-            sky_bias = np.clip(0.76 + 0.26 * (0.65 - fy_h) - 0.14 * (fx_h - 0.45), 0.44, 1.0)
-            rk = np.clip(rim_k * sky_bias * 0.86, 0.0, 0.88)
+            # Round 54: Tight directional sunlit golden-cream rim (brightest along sun-facing upper-left
+            # finger & thumb ridges, tapering smoothly off along the lower shaded thumb underside!)
+            rim_reach = np.where(fy_h < 0.58, 7.6 * s, 4.2 * s)
+            rim_k = np.clip((rim_reach - dist_in) / np.maximum(rim_reach, 1.0), 0.0, 1.0) ** 1.75
+            sky_bias = np.clip(0.84 + 0.32 * (0.58 - fy_h) - 0.22 * (fx_h - 0.42), 0.18, 1.0)
+            rk = np.clip(rim_k * sky_bias * 0.80, 0.0, 0.84)
             char_buf[is_hand] = char_buf[is_hand] * (1.0 - rk[is_hand, None]) + hand_rim[None, :] * rk[is_hand, None]
 
             # Subtle cast shadow of crisp shirt cuff onto wrist skin (2..5*s px directly above cuff seam)

@@ -254,28 +254,33 @@ def _draw_pointed_gouache_blade(
         col = np.clip(col * (1.0 + 0.032 * (t_k - 0.5))[:, None], 0.036, 0.945)
 
     if col_rim is not None and rim_strength > 1e-4:
-        # Subtle sunward/moonlit inner-or-outer-edge catchlight (strictly along one sunlit edge, never a center stripe!)
+        # Round 54: Strictly single-side directional sunward/moonlit catchlight (upper/sun-facing edge only,
+        # softly tapered toward root & tip, zero centerline bleed or bright double-edge vector outlines!)
         rim_sgn = 1.0 if float(rim_side) >= 0.0 else -1.0
         u_fade = (
-            np.clip((0.96 - u_m) / 0.14, 0.0, 1.0)
-            * np.clip((u_m - 0.06) / 0.14, 0.0, 1.0)
+            np.clip((0.94 - u_m) / 0.18, 0.0, 1.0)
+            * np.clip((u_m - 0.10) / 0.18, 0.0, 1.0)
         )
+        u_fade = u_fade * u_fade * (3.0 - 2.0 * u_fade)
         if aa_w > 1.25:
-            # Round 50: Pixel-space cubic-smoothstepped AA on BOTH inner & outer rim edges so steep
-            # diagonal blades read as soft wet-on-dry gouache at 200% macro while keeping the moonlit rim luminous!
-            inner_band_px = np.maximum(0.46 * hw_m, 1.15 * aa_w)
+            # Pixel-space cubic-smoothstepped AA strictly on the sun-facing half (perp_m * rim_sgn > 0)
+            signed_p = perp_m * rim_sgn
+            inner_band_px = np.maximum(0.44 * hw_m, 1.12 * aa_w)
             rim_in_lin = np.clip(
-                ((perp_m * rim_sgn) - (hw_m - inner_band_px) + 0.52 * aa_w) / np.maximum(inner_band_px, 1.0),
+                (signed_p - (hw_m - inner_band_px) + 0.36 * aa_w) / np.maximum(inner_band_px, 1.0),
                 0.0, 1.0,
             )
             rim_in = rim_in_lin * rim_in_lin * (3.0 - 2.0 * rim_in_lin)
-            rim_out_lin = np.clip((sin_m + 0.48 * aa_w) / (0.82 * aa_w), 0.0, 1.0)
+            # Smoothly suppress any rim leakage across the blade centerline onto the shaded edge
+            side_gate_lin = np.clip((signed_p + 0.06 * hw_m) / np.maximum(0.42 * hw_m, 1.10 * aa_w), 0.0, 1.0)
+            side_gate = side_gate_lin * side_gate_lin * (3.0 - 2.0 * side_gate_lin)
+            rim_out_lin = np.clip((sin_m + 0.48 * aa_w) / (0.86 * aa_w), 0.0, 1.0)
             rim_out = rim_out_lin * rim_out_lin * (3.0 - 2.0 * rim_out_lin)
-            tip_thin_soft = np.clip((hw_m - 0.65) / 1.50, 0.45, 1.0)
-            rim_w = rim_in * (0.36 + 0.64 * rim_out) * tip_thin_soft * u_fade
+            tip_thin_soft = np.clip((hw_m - 0.80) / 1.60, 0.38, 1.0)
+            rim_w = rim_in * side_gate * (0.36 + 0.64 * rim_out) * tip_thin_soft * u_fade
         else:
             v_norm = (perp_m * rim_sgn) / np.maximum(hw_m, 0.65)
-            rim_w = np.clip((v_norm - 0.44) / 0.36, 0.0, 1.0) * u_fade
+            rim_w = np.clip((v_norm - 0.48) / 0.36, 0.0, 1.0) * u_fade
         rw = float(np.clip(rim_strength, 0.0, 0.88)) * rim_w[:, None]
         col = col * (1.0 - rw) + col_rim[None, :] * rw
 

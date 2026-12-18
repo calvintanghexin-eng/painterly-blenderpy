@@ -9822,6 +9822,251 @@ def test_round53_05_06_midground_hero_petals_feathered_upper_sky_and_exact_still
         assert len(rgba) == 4
 
 
+# ===========================================================================
+# Round 54 Tests: 05-05a Moody Dusk Cloud & Single-Side Grass Rims,
+# 05-03a Dry-Brush Cumulus Crest Tooth & Softened Cheek-to-Collar,
+# 05-04b Tight Directional Sunlit Hand Rim & Sculpted Gouache Planes
+# ===========================================================================
+
+
+def test_round54_05_05a_moody_mid_twilight_cloud_and_single_side_directional_grass_rims():
+    """Verify Round 54 `05-05a`:
+    1) Mid-twilight cloud (`f=4`, dark dusk sky + warm baseline cloud) is softly graded to a moody
+       dusk-peach / dusty-lavender-periwinkle gouache cloud (mean luma < 0.78, never stark pure white)
+       with sunlit upper ridge > cool slate underside and 0 forbidden colors.
+    2) `_draw_pointed_gouache_blade` renders strictly single-side directional rim glints (sun-facing half
+       brighter than shaded opposite half, zero double-edge vector outline) with smooth AA.
+    3) 3D mirror parity in `terrain_math.compute_twilight_backlit_grass_and_petal_glow` (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import upward_grass_and_props as ugp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    # 1) Single-side directional rim verification on a wide diagonal blade
+    bg_col = np.array([0.18, 0.28, 0.54], dtype=np.float32)
+    blade_col = np.array([0.072, 0.102, 0.242], dtype=np.float32)
+    rim_col = np.array([0.625, 0.715, 0.920], dtype=np.float32)
+    c_b = np.broadcast_to(bg_col[None, None, :], (160, 160, 3)).copy()
+    # Straight vertical blade centered at x=80, y=145->15, hw_root=12; tx=0, ty=-1 -> nx=+1, ny=0
+    # rim_side=+1.0 places rim strictly on the RIGHT half (x > 80), leaving LEFT half (x < 80) dark!
+    ugp._draw_pointed_gouache_blade(
+        c_b, 80.0, 145.0, 80.0, 15.0,
+        sag_px=0.0, hw_root=12.0, col_body=blade_col, col_rim=rim_col,
+        droop_px=0.0, rim_strength=0.62, rim_side=1.0, aa_feather_px=2.40,
+    )
+    luma_b = (0.2126 * c_b[..., 0] + 0.7152 * c_b[..., 1] + 0.0722 * c_b[..., 2]).astype(np.float32)
+    # Inspect mid-blade band y in [55, 115]: right edge (x in 84..90) vs left edge (x in 70..76)
+    right_half = float(luma_b[55:115, 84:90].mean())
+    left_half = float(luma_b[55:115, 70:76].mean())
+    assert right_half > left_half + 0.08, (
+        f"Expected strictly single-side rim (right_half > left_half + 0.08), got right={right_half:.4f}, left={left_half:.4f}"
+    )
+
+    # 2) Mid-twilight cloud grading (dark dusk sky + bright warm baseline cloud -> moody dusk-peach/lavender)
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_x = xx / max(float(W - 1), 1.0)
+    v_y = yy / max(float(H - 1), 1.0)
+    flank = np.abs(u_x - 0.50) * 2.0
+    hs = v_y > (0.64 - 0.40 * np.power(flank, 1.15))
+    pill_cld = ((xx - 0.56 * W) ** 2 / (0.11 * W) ** 2 + (yy - 0.24 * H) ** 2 / (0.045 * H) ** 2) <= 1.0
+
+    ref_mid_twi = np.zeros((H, W, 3), dtype=np.float32)
+    ref_mid_twi[..., 0], ref_mid_twi[..., 1], ref_mid_twi[..., 2] = 0.24, 0.34, 0.56
+    ref_mid_twi[pill_cld] = np.array([0.94, 0.90, 0.76], dtype=np.float32)
+    ref_mid_twi[hs] = np.array([0.10, 0.14, 0.28], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(54050).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out_mt4, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_mid_twi.copy(), np.zeros((H, W), dtype=np.float32), ref_mid_twi, tooth, brushes,
+        strength=0.95, is_night=True, seed=54050, frame_idx=4,
+    )
+    out_mt5, _ = imp.sculpt_twilight_grass_and_petals(
+        ref_mid_twi.copy(), np.zeros((H, W), dtype=np.float32), ref_mid_twi, tooth, brushes,
+        strength=0.95, is_night=True, seed=54050, frame_idx=5,
+    )
+    assert np.array_equal(out_mt4, out_mt5), "05-05a mid-twilight must stay bit-exact on-2s locked (f4==f5)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out_mt4))["ok"]
+    luma_mt = (0.2126 * out_mt4[..., 0] + 0.7152 * out_mt4[..., 1] + 0.0722 * out_mt4[..., 2]).astype(np.float32)
+    cld_mean = float(luma_mt[pill_cld].mean())
+    assert 0.42 <= cld_mean <= 0.78, f"Expected moody mid-twilight cloud mean luma in [0.42, 0.78], got {cld_mean:.4f}"
+
+    # 3) 3D mirror parity
+    twi_3d = tm.compute_twilight_backlit_grass_and_petal_glow(frame_idx=468)
+    assert twi_3d["single_side_directional_rim"] is True
+    assert twi_3d["relaxed_corner_meadow_arcs"] is True
+    assert twi_3d["moody_mid_twilight_cloud_grading"] is True
+    for k_rgba, rgba in twi_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round54_05_03a_feathered_cumulus_crest_tooth_and_softened_cheek_collar_transition():
+    """Verify Round 54 `05-03a`:
+    1) Horizon cumulus crest tops have soft dry-brush tooth feathering (zero comb-tooth artifacts, zero cyan-teal)
+       and deterministic hold stillness (`f0 == f1`).
+    2) Amy's cheek-to-neck-to-collar transition has warm sunlit cheek highlight, smooth curved rose-peach
+       jawline/throat shading, and softly feathered scoop-collar seam while keeping cheek unobstructed.
+    3) 3D mirror parity in `terrain_math.sculpted_horizon_cumulus_bank_geometry` and
+       `blockout_characters.compute_05_03a_amy_reclining_mesh` (strict 4-tuple RGBA).
+    """
+    import types
+    import brushes as br
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    base_rgb = np.full((H, W, 3), [0.46, 0.66, 0.88], dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+    masks = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[masks["char_mask"]] = 9
+    depth[masks["char_mask"]] = 2.0
+    sky = pal.get_sky(1)
+    brushes = br.build_or_load_brush_library(force_rebuild=False)
+
+    # Render held pair (f24=132 & 133) to confirm exact on-2s stillness
+    c0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky, brushes, 132, se.draw_curved_stroke, se.draw_stamp)
+    c1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky, brushes, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c0, c1), "05-03a must maintain exact on-2s stillness (f24=132 == 133)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(c0))["ok"]
+
+    # 1) Cumulus crest (upper-right hero tower around u in [0.72, 0.92], v in [0.02, 0.24]) has soft feathered transition
+    cld_roi = c0[int(0.02 * H):int(0.24 * H), int(0.72 * W):int(0.92 * W)]
+    cld_luma = (0.2126 * cld_roi[..., 0] + 0.7152 * cld_roi[..., 1] + 0.0722 * cld_roi[..., 2]).astype(np.float32)
+    # Soft feathered transition pixels between cerulean sky (<0.68) and warm cream cloud (>0.86)
+    feather_px = (cld_luma >= 0.70) & (cld_luma <= 0.85)
+    assert int(feather_px.sum()) >= 120, f"Expected feathered cumulus crest pixels (>=120), got {int(feather_px.sum())}"
+
+    # 2) Cheek-to-neck-to-collar warmth & smooth tonal transition (no flat uniform bar)
+    luma_all = (0.2126 * c0[..., 0] + 0.7152 * c0[..., 1] + 0.0722 * c0[..., 2]).astype(np.float32)
+    cheek_m = masks["head_skin_mask"]
+    neck_m = masks["neck_mask"]
+    assert float(luma_all[cheek_m].mean()) > float(luma_all[neck_m].mean()) + 0.04, (
+        "Expected sunlit cheek brighter than curved rose-peach throat/neck shadow"
+    )
+    assert float(luma_all[neck_m].std()) >= 0.015, (
+        f"Expected smooth tonal gradation across neck/collar seam (std >= 0.015), got {float(luma_all[neck_m].std()):.4f}"
+    )
+
+    # 3) 3D mirror parity
+    hc_3d = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True)
+    assert hc_3d["feathered_cumulus_crest_tooth"] is True
+    assert hc_3d["dry_brush_crest_puff_mode"] is True
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh()
+        assert amy_3d["softened_cheek_neck_collar_transition"] is True
+        assert amy_3d["feathered_scoop_collar_edge"] is True
+        for k_rgba, rgba in amy_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round54_05_04b_tight_directional_sunlit_hand_rim_and_sculpted_gouache_planes():
+    """Verify Round 54 `05-04b`:
+    1) Sunlit golden-cream rim is directional: brighter along the sun-facing upper-left thumb/index ridge
+       than along the shaded lower thumb underside (no uniform wide yellow wraparound band).
+    2) Enriched dorsal/knuckle peach-apricot (#F4C49C) vs rose-terracotta (#BD7052) palm hollow contrast,
+       preserving clean `is_cuff_zone`, smooth AA, and 0 forbidden colors.
+    3) 3D mirror parity in `blockout_characters.compute_05_04b_backlit_hand_spec` (strict 4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.85
+
+    plume = (np.abs((xx - 0.36 * W) + 0.45 * (yy - 0.36 * H)) < 0.055 * W) & (yy < 0.62 * H) & (yy > 0.05 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    palm = ((xx - 0.56 * W) ** 2 / (0.085 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    thumb = ((xx - 0.45 * W) ** 2 / (0.055 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.032 * H) ** 2) <= 1.0
+    idx_f = (xx >= 0.49 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.56 * H)
+    hand = palm | thumb | idx_f
+    ref[hand] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    cuff = (xx >= 0.52 * W) & (xx <= 0.62 * W) & (yy >= 0.75 * H)
+    ref[cuff & (~hand)] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(54048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=54048, frame_idx=192,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+    luma_o = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+
+    # 1) Directional rim: upper-left thumb ridge edge is noticeably brighter than shaded lower thumb underside edge
+    hm_b = imp._gauss_f32(hand.astype(np.float32), sigma=1.6)
+    edge_ring = (hm_b > 0.25) & (hm_b < 0.75) & (xx >= 0.39 * W) & (xx <= 0.49 * W)
+    upper_thumb_edge = edge_ring & (yy >= 0.57 * H) & (yy <= 0.61 * H)
+    lower_thumb_edge = edge_ring & (yy >= 0.64 * H) & (yy <= 0.68 * H)
+    assert np.any(upper_thumb_edge) and np.any(lower_thumb_edge)
+    up_luma = float(luma_o[upper_thumb_edge].mean())
+    lo_luma = float(luma_o[lower_thumb_edge].mean())
+    assert up_luma > lo_luma + 0.05, (
+        f"Expected directional sunlit rim brighter on upper thumb ridge ({up_luma:.4f}) than lower underside ({lo_luma:.4f})"
+    )
+
+    # 2) Sculpted dorsal/knuckle peach-apricot vs rose-terracotta palm hollow contrast inside hand
+    dorsal_lit = hand & (xx >= 0.48 * W) & (xx <= 0.56 * W) & (yy >= 0.44 * H) & (yy <= 0.56 * H)
+    palm_shd = hand & (xx >= 0.55 * W) & (xx <= 0.63 * W) & (yy >= 0.60 * H) & (yy <= 0.72 * H)
+    assert float(luma_o[dorsal_lit].mean()) > float(luma_o[palm_shd].mean()) + 0.07, (
+        "Expected enriched peach-apricot dorsal/knuckle vs rose-terracotta palm hollow contrast"
+    )
+
+    # 3) 3D mirror parity
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        spec = bc.compute_05_04b_backlit_hand_spec()
+        assert spec["tight_directional_sunlit_rim"] is True
+        assert spec["lower_thumb_rim_taper"] is True
+        assert spec["sculpted_peach_terracotta_planes"] is True
+        for k_rgba, rgba in spec["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

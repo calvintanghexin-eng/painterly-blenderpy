@@ -684,10 +684,10 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
 
 
 def compute_05_04b_backlit_hand_spec():
-    """Round 41 + 46 + 51: Sculpted dorsal/knuckle peach-ochre (#F4C89E) vs. warm rose-umber (#BD7155-#A45B44)
-    backlit hand gouache specification with crisp golden-cream finger rims, delicate warm-amber/apricot
-    translucent finger-web subsurface backlit glow, and subtle warm wrist-to-cuff transition shadow for Shot `05-04b`
-    (strictly 4-tuple RGBA via `_srgb_to_lin`).
+    """Round 41 + 46 + 51 + 54: Sculpted dorsal/knuckle peach-apricot (#F4C49C) vs. warm rose-terracotta (#BD7052-#9E563E)
+    backlit hand gouache specification with tight directional sunlit golden-cream finger rims (tapered off along
+    shaded lower thumb underside), delicate warm-amber/apricot translucent finger-web subsurface backlit glow,
+    and subtle warm wrist-to-cuff transition shadow for Shot `05-04b` (strictly 4-tuple RGBA via `_srgb_to_lin`).
     """
     return {
         "shot_id": "05-04b",
@@ -695,16 +695,19 @@ def compute_05_04b_backlit_hand_spec():
         "crisp_backlit_finger_rims": True,
         "smooth_aa_backlit_hand_rim": True,
         "smooth_lower_thumb_underside_aa": True,
+        "tight_directional_sunlit_rim": True,
+        "lower_thumb_rim_taper": True,
+        "sculpted_peach_terracotta_planes": True,
         "translucent_finger_web_sss": True,
         "warm_wrist_to_cuff_transition_shadow": True,
-        "optical_rim_feather_px": (1.5, 2.8),
+        "optical_rim_feather_px": (1.0, 1.8),
         "directional_sun_side_rim_boost": True,
         "articulated_metacarpal_thumb_planes": True,
         "pigments_rgba": {
-            "skin_peach_lit": _srgb_to_lin((0.958, 0.784, 0.618)),        # #F4C89E sunlit peach-ochre ridge/dorsal
-            "skin_rose_terracotta": _srgb_to_lin((0.742, 0.442, 0.334)),  # #BD7155 warm rose-umber metacarpal hollow
-            "skin_rose_umber": _srgb_to_lin((0.642, 0.358, 0.268)),       # #A45B44 articulated thumb-base/crease shadow
-            "rim_golden_cream": _srgb_to_lin((0.960, 0.942, 0.798)),      # #FFF4CC crisp backlit golden-cream finger rim
+            "skin_peach_lit": _srgb_to_lin((0.957, 0.769, 0.612)),        # #F4C49C sunlit peach-apricot knuckle/metacarpal
+            "skin_rose_terracotta": _srgb_to_lin((0.741, 0.439, 0.322)),  # #BD7052 warm rose-terracotta palm hollow
+            "skin_rose_umber": _srgb_to_lin((0.620, 0.338, 0.245)),       # #9E563E articulated thumb-base/crease shadow
+            "rim_golden_cream": _srgb_to_lin((0.960, 0.942, 0.806)),      # #FFF4CE tight directional backlit golden-cream rim
             "finger_web_sss_amber": _srgb_to_lin((0.958, 0.682, 0.368)),  # warm-amber translucent finger-web SSS glow
             "finger_web_sss_apricot": _srgb_to_lin((0.960, 0.768, 0.462)),# apricot-gold translucent finger-web SSS glow
             "wrist_cuff_warm_shadow": _srgb_to_lin((0.718, 0.648, 0.622)),# subtle warm wrist-to-cuff transition shadow
@@ -713,19 +716,19 @@ def compute_05_04b_backlit_hand_spec():
 
 
 def make_05_04b_backlit_hand_gouache_material(name="Mat_05_04b_Hand_Gouache_Rim"):
-    """Round 2 + 41 + 46 + 51 (Sakuga): Sculpted warm peach-ochre (#F4C89E) dorsal/finger-ridge & warm
-    rose-umber (#BD7155-#A45B44) hollow gouache skin shader with crisp bright golden-cream backlit rim-light,
-    warm-amber/apricot translucent finger-web subsurface glow, and warm wrist-to-cuff transition shadow
-    (zero muddy cross-hatching; strictly 4-tuple RGBA in Blender nodes).
+    """Round 2 + 41 + 46 + 51 + 54 (Sakuga): Sculpted warm peach-apricot (#F4C49C) dorsal/knuckle & warm
+    rose-terracotta (#BD7052-#9E563E) palm-hollow gouache skin shader with tight directional golden-cream
+    backlit rim-light, warm-amber/apricot translucent finger-web subsurface glow, and warm wrist-to-cuff
+    transition shadow (zero muddy cross-hatching; strictly 4-tuple RGBA in Blender nodes).
     """
     pigs = {
-        "skin_peach_lit": np.array([0.958, 0.784, 0.618], dtype=np.float32),        # #F4C89E sunlit peach-ochre ridge/dorsal
+        "skin_peach_lit": np.array([0.957, 0.769, 0.612], dtype=np.float32),        # #F4C49C sunlit peach-apricot knuckle/dorsal
         "skin_peach_sss": np.array([0.918, 0.612, 0.458], dtype=np.float32),        # warm peach-coral subsurface bounce
         "finger_web_sss_amber": np.array([0.958, 0.682, 0.368], dtype=np.float32),  # warm-amber translucent finger-web SSS
         "finger_web_sss_apricot": np.array([0.960, 0.768, 0.462], dtype=np.float32),# apricot-gold translucent finger-web SSS
-        "skin_ochre_shd": np.array([0.742, 0.442, 0.334], dtype=np.float32),        # #BD7155 warm rose-umber metacarpal hollow
-        "skin_terracotta_soft": np.array([0.642, 0.358, 0.268], dtype=np.float32),  # #A45B44 deep rose-umber crease/thumb-base
-        "rim_golden_cream": np.array([0.960, 0.942, 0.798], dtype=np.float32),      # #FFF4CC crisp backlit golden-cream finger rim
+        "skin_ochre_shd": np.array([0.741, 0.439, 0.322], dtype=np.float32),        # #BD7052 warm rose-terracotta palm hollow
+        "skin_terracotta_soft": np.array([0.620, 0.338, 0.245], dtype=np.float32),  # #9E563E deep rose-terracotta crease/thumb-base
+        "rim_golden_cream": np.array([0.960, 0.942, 0.806], dtype=np.float32),      # #FFF4CE tight directional golden-cream rim
         "cuff_ivory_lit": np.array([0.958, 0.946, 0.908], dtype=np.float32),
         "cuff_periwinkle_fold": np.array([0.628, 0.692, 0.824], dtype=np.float32),
         "wrist_cuff_warm_shadow": np.array([0.718, 0.648, 0.622], dtype=np.float32),# subtle warm wrist-to-cuff transition shadow
@@ -1357,6 +1360,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "smooth_cheek_to_hair_boundary": True,
         "hair_crown_umber_sepia_rim": True,
         "smooth_tucked_neck_collar_join": True,
+        "softened_cheek_neck_collar_transition": True,
+        "feathered_scoop_collar_edge": True,
         "integrated_sepia_indigo_hair_rim": True,
         "sharpened_dress_gouache_planes": True,
         "pigments": {
@@ -1364,8 +1369,9 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "dress_periwinkle_shd": np.array([0.678, 0.734, 0.848], dtype=np.float32), # #ADBCD8 crisp cool-lavender fold
             "dress_periwinkle_mid": np.array([0.796, 0.838, 0.916], dtype=np.float32), # #CBD6EA soft periwinkle-lavender plane
             "dress_cool_lavender_dp": np.array([0.528, 0.598, 0.748], dtype=np.float32), # #8798BF deeper drape valley
-            "skin_cheek_sun": np.array([0.952, 0.835, 0.737], dtype=np.float32),       # #F5D5BC
-            "skin_neck_rose": np.array([0.875, 0.698, 0.588], dtype=np.float32),       # #DFB296
+            "skin_cheek_sun": np.array([0.960, 0.866, 0.764], dtype=np.float32),       # #F8DEC4 warmer sunlit upper-left cheek
+            "skin_neck_rose": np.array([0.875, 0.706, 0.598], dtype=np.float32),       # #DFB498 soft curved rose-peach neck
+            "skin_throat_shadow": np.array([0.824, 0.635, 0.532], dtype=np.float32),   # gentle recessed throat shadow
             "hair_indigo_deep": np.array([0.102, 0.133, 0.212], dtype=np.float32),     # #1A2236
             "hair_indigo_mid": np.array([0.157, 0.196, 0.298], dtype=np.float32),      # #28324C
             "hair_rim_sepia_navy": np.array([0.272, 0.290, 0.388], dtype=np.float32),  # #454A63 integrated slate-navy crown rim
@@ -1374,6 +1380,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "pigments_rgba": {
             "dress_cream_lit": _srgb_to_lin((0.960, 0.948, 0.904)),
             "dress_periwinkle_shd": _srgb_to_lin((0.678, 0.734, 0.848)),
+            "skin_cheek_sun": _srgb_to_lin((0.960, 0.866, 0.764)),
+            "skin_throat_shadow": _srgb_to_lin((0.824, 0.635, 0.532)),
             "hair_rim_sepia_navy": _srgb_to_lin((0.272, 0.290, 0.388)),
             "hair_rim_warm_umber": _srgb_to_lin((0.392, 0.338, 0.308)),
         },

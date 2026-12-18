@@ -2265,6 +2265,8 @@ def sculpted_horizon_cumulus_bank_geometry(
         "underside_style": "soft_feathered_periwinkle_lavender",
         "multi_puff_stepped_cumulus": bool(blocky_puff_mode),
         "richer_warm_cream_periwinkle_volume": True,
+        "feathered_cumulus_crest_tooth": True,
+        "dry_brush_crest_puff_mode": True,
         "ur_puff_count": 3 if blocky_puff_mode else 1,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.946, 0.878], dtype=np.float32),       # warm sunlit cream crown (palette-safe)
@@ -2606,6 +2608,9 @@ def compute_twilight_backlit_grass_and_petal_glow(
         "curved_organic_mode": True,
         "graceful_curved_aa_twilight_blades": True,
         "rim_highlight_subpixel_aa": True,
+        "single_side_directional_rim": True,
+        "relaxed_corner_meadow_arcs": True,
+        "moody_mid_twilight_cloud_grading": True,
         "subpixel_aa_feather_px": 2.60,
         "multi_lobed_twilight_cumulus": True,
         "twilight_cumulus_lobe_count": 11,
@@ -2632,6 +2637,9 @@ def compute_twilight_backlit_grass_and_petal_glow(
             "petal_ivory_glow": np.array([0.935, 0.885, 0.745], dtype=np.float32),
             "petal_amber_halo": np.array([0.855, 0.745, 0.515], dtype=np.float32),
             "dusk_cloud_cream": np.array([0.882, 0.876, 0.822], dtype=np.float32),
+            "dusk_cloud_peach_ridge": np.array([0.805, 0.748, 0.695], dtype=np.float32),
+            "dusk_cloud_lavender_body": np.array([0.658, 0.642, 0.722], dtype=np.float32),
+            "dusk_cloud_slate_under": np.array([0.312, 0.382, 0.598], dtype=np.float32),
             "dusk_cloud_under": np.array([0.505, 0.578, 0.756], dtype=np.float32),
             "twilight_cloud_periwinkle": np.array([0.468, 0.524, 0.718], dtype=np.float32),
             "twilight_cloud_indigo": np.array([0.238, 0.278, 0.476], dtype=np.float32),
@@ -2645,6 +2653,9 @@ def compute_twilight_backlit_grass_and_petal_glow(
             "moonlight_periwinkle_rim": (0.565, 0.655, 0.885, 1.0),
             "petal_ivory_glow": (0.935, 0.885, 0.745, 1.0),
             "petal_amber_halo": (0.855, 0.745, 0.515, 1.0),
+            "dusk_cloud_peach_ridge": (0.805, 0.748, 0.695, 1.0),
+            "dusk_cloud_lavender_body": (0.658, 0.642, 0.722, 1.0),
+            "dusk_cloud_slate_under": (0.312, 0.382, 0.598, 1.0),
         },
     }
 
