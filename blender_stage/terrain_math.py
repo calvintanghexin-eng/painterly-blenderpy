@@ -1443,8 +1443,8 @@ def compute_shadow_hollow_modulation(
 
 def sculpted_macro_petal_geometry(
     center=(0.0, 0.60, 1.45),
-    length=0.435,
-    width=0.145,
+    length=0.385,
+    width=0.168,
     n_u=26,
     n_v=16,
     seed=9055,
@@ -1484,26 +1484,26 @@ def sculpted_macro_petal_geometry(
     for ui, u in enumerate(us):
         row = []
         u_r = 2.0 * u - 1.0
-        # Round 41 + Round 59: Smooth notch-free horizontal curved-boat silhouette:
-        # narrow pointed tapered left tail curving gently upward-left -> softly ruffled upper-right cup
+        # Round 41 + Round 59 + Round 60: Fuller, shorter organically cupped curved-boat silhouette (~2.1-2.4:1):
+        # tapered left tip curls gently upward into a soft botanical curl -> broader softly scalloped upper-right cup
         spine_y = (
-            -0.28 * width * ((1.0 - u) ** 2.55)
-            + 0.11 * width * (math.sin(math.pi * u) ** 1.15)
-            - 0.12 * width * (u ** 2.20)
+            -0.46 * width * ((1.0 - u) ** 2.15)
+            + 0.12 * width * (math.sin(math.pi * u) ** 1.15)
+            - 0.14 * width * (u ** 2.15)
         )
-        left_pinch = 1.0 - 0.34 * math.exp(-(((u - 0.08) / 0.13) ** 2))
-        concave_dip = 1.0 - 0.17 * math.exp(-(((u - 0.34) / 0.22) ** 2))
+        left_pinch = 1.0 - 0.22 * math.exp(-(((u - 0.08) / 0.14) ** 2))
+        concave_dip = 1.0 - 0.14 * math.exp(-(((u - 0.30) / 0.20) ** 2))
         upper_right_scallop = (
             1.0
-            + 0.26 * math.exp(-(((u - 0.72) / 0.23) ** 2))
-            + 0.056 * math.sin((u - 0.38) * 6.4) * max(0.0, min(1.0, (u - 0.34) / 0.32))
+            + 0.30 * math.exp(-(((u - 0.70) / 0.23) ** 2))
+            + 0.072 * math.sin((u - 0.36) * 7.2) * max(0.0, min(1.0, (u - 0.32) / 0.30))
         )
-        right_slim = 1.0 - 0.08 * (max(0.0, min(1.0, (u - 0.76) / 0.24)) ** 1.25)
-        scallop_r = 1.0 + 0.026 * math.sin(u * 6.2 - 0.40) * max(0.0, min(1.0, (u - 0.24) / 0.45))
+        right_slim = 1.0 - 0.08 * (max(0.0, min(1.0, (u - 0.80) / 0.20)) ** 1.25)
+        scallop_r = 1.0 + 0.034 * math.sin(u * 6.8 - 0.40) * max(0.0, min(1.0, (u - 0.22) / 0.42))
         for vi, v in enumerate(vs):
-            asym = (1.10 if v >= 0.0 else (0.70 * concave_dip * upper_right_scallop)) * (0.86 + 0.22 * (u ** 0.78)) * left_pinch * right_slim
-            # Narrow pointed tapered left tail -> sculpted ruffled/scalloped upper-right cup
-            half_w = 0.5 * width * (max(u, 1e-4) ** 0.86) * (max(1.0 - u, 1e-4) ** 0.41) * 2.04 * asym * scallop_r
+            asym = (1.22 if v >= 0.0 else (0.82 * concave_dip * upper_right_scallop)) * (0.88 + 0.20 * (u ** 0.72)) * left_pinch * right_slim
+            # Soft botanical left curl -> fuller sculpted ruffled/scalloped upper-right cup (non-spear!)
+            half_w = 0.5 * width * (max(u, 1e-4) ** 0.69) * (max(1.0 - u, 1e-4) ** 0.43) * 2.02 * asym * scallop_r
             lx0 = (u - 0.5) * length
             ly0 = spine_y + v * half_w
             lx = lx0 * ct_t - ly0 * st_t
@@ -1549,7 +1549,12 @@ def sculpted_macro_petal_geometry(
         "curved_boat_tilt_deg": float(curved_boat_tilt_deg),
         "tapered_left_tail_boat_silhouette": True,
         "floating_boat_petal_orientation": True,
-        "horizontal_span_scale": 1.54,
+        "horizontal_span_scale": 1.42,
+        "fuller_cupped_span_scale": 1.28,
+        "fuller_cupped_organic_petal": True,
+        "soft_upturned_botanical_left_curl": True,
+        "target_petal_aspect_range": (2.0, 2.6),
+        "tactile_prussian_teal_orbiting_brushwork": True,
         "horizontally_elliptical_halo": True,
         "organic_elliptical_teal_indigo_mist": True,
         "halo_aspect_ratio": 1.72,
@@ -1615,6 +1620,8 @@ def sculpted_macro_petal_geometry(
             "moon_underside": (0.431, 0.502, 0.667, 1.0),
             "vortex_prussian": (0.032, 0.075, 0.165, 1.0),
             "vortex_slate_indigo": (0.118, 0.236, 0.408, 1.0),
+            "vortex_prussian_teal_hi": (0.194, 0.354, 0.532, 1.0),
+            "vortex_prussian_teal_mid": (0.110, 0.236, 0.398, 1.0),
             "vortex_bristle_lit": (0.178, 0.316, 0.508, 1.0),
             "vortex_restrained_halo": (0.172, 0.308, 0.496, 1.0),
         },
@@ -2803,6 +2810,8 @@ def compute_05_04b_curved_framing_grass(
         "hero_corridor_clear": True,
         "cuff_foreground_grass_overlap": True,
         "cuff_fold_style": "broad_painterly_gouache_folds",
+        "enriched_golden_ochre_framing_rims": True,
+        "folded_warm_ivory_taupe_periwinkle_cuff": True,
         "sunlit_grass_tip_accents": True,
         "varied_crossing_grass_angles": True,
         "warm_golden_ochre_grass_cradle": True,
@@ -2816,16 +2825,16 @@ def compute_05_04b_curved_framing_grass(
         "pigments": {
             "deep_olive_moss": np.array([0.168, 0.212, 0.088], dtype=np.float32),   # #2B3616 deep olive-moss corner grounding
             "mid_meadow_olive": np.array([0.278, 0.334, 0.132], dtype=np.float32),  # #475522 layered olive-moss underside
-            "golden_ochre_face": np.array([0.784, 0.710, 0.357], dtype=np.float32), # #C8B55B warm golden-ochre sunlit face
-            "golden_ochre_rim": np.array([0.875, 0.788, 0.420], dtype=np.float32),  # #DFC96B bright golden-ochre sunlit face/edge
-            "sunlit_cream_tip": np.array([0.922, 0.858, 0.495], dtype=np.float32),  # #EBDB7E backlit golden-ochre tip accent
+            "golden_ochre_face": np.array([0.812, 0.736, 0.374], dtype=np.float32), # #CFBC5F enriched warm golden-ochre sunlit face
+            "golden_ochre_rim": np.array([0.902, 0.818, 0.442], dtype=np.float32),  # #E6D171 luminous golden-ochre sunlit rim highlight
+            "sunlit_cream_tip": np.array([0.946, 0.884, 0.526], dtype=np.float32),  # #F1E186 backlit golden-ochre tip accent
         },
         "pigments_rgba": {
             "deep_olive_moss": (0.168, 0.212, 0.088, 1.0),
             "olive_moss_underside": (0.278, 0.334, 0.132, 1.0),
-            "golden_ochre_face": (0.784, 0.710, 0.357, 1.0),
-            "golden_ochre_sunlit": (0.875, 0.788, 0.420, 1.0),
-            "sunlit_cream_tip": (0.922, 0.858, 0.495, 1.0),
+            "golden_ochre_face": (0.812, 0.736, 0.374, 1.0),
+            "golden_ochre_sunlit": (0.902, 0.818, 0.442, 1.0),
+            "sunlit_cream_tip": (0.946, 0.884, 0.526, 1.0),
         },
     }
 
@@ -3418,7 +3427,11 @@ def compute_05_05b_circular_sky_and_petal_params(
         "expressive_swirl_drybrush_vortex": True,
         "floating_boat_petal_orientation": True,
         "tapered_left_tail_boat_silhouette": True,
-        "horizontal_span_scale": 1.54,
+        "horizontal_span_scale": 1.42,
+        "fuller_cupped_span_scale": 1.28,
+        "fuller_cupped_organic_petal": True,
+        "soft_upturned_botanical_left_curl": True,
+        "tactile_prussian_teal_orbiting_brushwork": True,
         "petal_tilt_deg": 15.0,
         "curved_boat_tilt_deg": 12.0,
         "horizontally_elliptical_halo": True,
@@ -3443,6 +3456,8 @@ def compute_05_05b_circular_sky_and_petal_params(
             "prussian_deep": (0.050, 0.118, 0.244, 1.0),
             "prussian_mid": (0.076, 0.174, 0.320, 1.0),
             "slate_indigo_swirl": (0.114, 0.240, 0.402, 1.0),
+            "prussian_teal_orbit_hi": (0.194, 0.354, 0.532, 1.0),
+            "prussian_teal_orbit_mid": (0.110, 0.236, 0.398, 1.0),
             "slate_indigo_bristle": (0.150, 0.290, 0.464, 1.0),
             "slate_indigo_halo": (0.190, 0.338, 0.520, 1.0),
             "petal_cream_ridge": (0.960, 0.934, 0.846, 1.0),
@@ -3499,8 +3514,8 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         terrain_zs.append(gz)
 
         if shot_id == "05-01a":
-            h_asym = 1.12 if (bi % 2 == 0) else (1.16 if (bi % 5 == 1) else 0.84)
-            blade_h = float(rng.uniform(0.82, 1.66)) * h_asym
+            h_asym = 1.16 if (bi % 2 == 0) else (1.18 if (bi % 5 == 1) else 0.96)
+            blade_h = float(rng.uniform(0.92, 1.78)) * h_asym
         else:
             blade_h = float(rng.uniform(0.56, 1.12))
         blade_w = float(rng.uniform(0.068, 0.128))
@@ -3534,7 +3549,11 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
         "num_blades": len(root_zs),
         "framing_depth_frac": 0.36,
-        "flank_reach_frac": 0.70 if shot_id == "05-01a" else 0.36,
+        "flank_reach_frac": 0.72 if shot_id == "05-01a" else 0.36,
+        "iconic_sky_bowl_framing": True if shot_id == "05-01a" else False,
+        "upper_left_cumulus_tower_bounds": (0.10, 0.46, 0.04, 0.52) if shot_id == "05-01a" else None,
+        "lower_right_companion_bank_bounds": (0.54, 0.92, 0.50, 0.72) if shot_id == "05-01a" else None,
+        "tall_sweeping_bilateral_flank_grass": True if shot_id == "05-01a" else False,
         "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",

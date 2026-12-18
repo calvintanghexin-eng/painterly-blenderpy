@@ -706,39 +706,44 @@ def compute_05_04b_backlit_hand_spec():
         "optical_rim_feather_px": (1.0, 1.8),
         "directional_sun_side_rim_boost": True,
         "articulated_metacarpal_thumb_planes": True,
+        "sculpted_anatomical_hand_planes": True,
+        "folded_linen_cuff_creases": True,
         "pigments_rgba": {
-            "skin_peach_lit": _srgb_to_lin((0.957, 0.769, 0.612)),        # #F4C49C sunlit peach-apricot knuckle/metacarpal
-            "skin_rose_terracotta": _srgb_to_lin((0.741, 0.439, 0.322)),  # #BD7052 warm rose-terracotta palm hollow
-            "skin_rose_umber": _srgb_to_lin((0.620, 0.338, 0.245)),       # #9E563E articulated thumb-base/crease shadow
-            "rim_golden_cream": _srgb_to_lin((0.960, 0.942, 0.806)),      # #FFF4CE tight directional backlit golden-cream rim
+            "skin_peach_lit": _srgb_to_lin((0.958, 0.808, 0.654)),        # #F4CEAA luminous peach-cream dorsal/knuckle plane
+            "skin_peach_terracotta_mid": _srgb_to_lin((0.902, 0.642, 0.478)), # #E6A47A rich warm peach-terracotta midtone
+            "skin_rose_terracotta": _srgb_to_lin((0.712, 0.402, 0.292)),  # #B5664A sculpted palm-hollow/finger-base shadow
+            "skin_rose_umber": _srgb_to_lin((0.568, 0.296, 0.218)),       # #914B38 articulated thumb-base/crease shadow
+            "rim_golden_cream": _srgb_to_lin((0.960, 0.948, 0.822)),      # #FFF6D2 crisp directional backlit golden-cream rim
             "finger_web_sss_amber": _srgb_to_lin((0.958, 0.682, 0.368)),  # warm-amber translucent finger-web SSS glow
             "finger_web_sss_apricot": _srgb_to_lin((0.960, 0.768, 0.462)),# apricot-gold translucent finger-web SSS glow
-            "cuff_warm_linen_lit": _srgb_to_lin((0.958, 0.944, 0.916)),   # #F4F1EA warm-cream sunlit linen cuff
-            "cuff_warm_taupe_fold": _srgb_to_lin((0.768, 0.736, 0.732)),  # #C4BCBB soft painterly warm-taupe cloth fold
-            "cuff_pale_periwinkle_fold": _srgb_to_lin((0.642, 0.692, 0.818)), # #A4B0D1 pale-periwinkle sky-bounce fold
-            "wrist_cuff_warm_shadow": _srgb_to_lin((0.648, 0.548, 0.542)),# #A58C8A warm-terracotta wrist contact shadow
+            "cuff_warm_linen_lit": _srgb_to_lin((0.960, 0.948, 0.918)),   # #F5F2EA warm-ivory sunlit linen fold crest
+            "cuff_warm_taupe_fold": _srgb_to_lin((0.732, 0.706, 0.722)),  # #BBB4B8 muted cool-taupe cloth fold crease
+            "cuff_pale_periwinkle_fold": _srgb_to_lin((0.588, 0.646, 0.794)), # #96A5CB muted periwinkle sky-bounce crease
+            "wrist_cuff_warm_shadow": _srgb_to_lin((0.628, 0.526, 0.528)),# #A08687 warm-terracotta wrist contact shadow
         },
     }
 
 
 def make_05_04b_backlit_hand_gouache_material(name="Mat_05_04b_Hand_Gouache_Rim"):
-    """Round 2 + 41 + 46 + 51 + 54 + 55 (Sakuga): Sculpted warm peach-apricot (#F4C49C) dorsal/knuckle & warm
-    rose-terracotta (#BD7052-#9E563E) palm-hollow gouache skin shader with tight directional golden-cream
-    backlit rim-light, warm-amber/apricot translucent finger-web subsurface glow, and warm-cream/taupe/pale-periwinkle
-    linen sleeve cuff with warm-terracotta wrist contact shadow (strictly 4-tuple RGBA in Blender nodes).
+    """Round 2 + 41 + 46 + 51 + 54 + 55 + 60 (Sakuga): Sculpted warm peach-cream (#F4CEAA) dorsal/knuckle,
+    rich peach-terracotta (#E6A47A) midtones & sculpted rose-terracotta (#B5664A-#914B38) palm-hollow/finger-base
+    gouache skin shader with crisp directional golden-cream backlit rim-light, warm-amber/apricot translucent
+    finger-web subsurface glow, and warm-ivory/cool-taupe/muted-periwinkle folded linen sleeve cuff with
+    warm-terracotta wrist contact shadow (strictly 4-tuple RGBA in Blender nodes).
     """
     pigs = {
-        "skin_peach_lit": np.array([0.957, 0.769, 0.612], dtype=np.float32),        # #F4C49C sunlit peach-apricot knuckle/dorsal
-        "skin_peach_sss": np.array([0.918, 0.612, 0.458], dtype=np.float32),        # warm peach-coral subsurface bounce
+        "skin_peach_lit": np.array([0.958, 0.808, 0.654], dtype=np.float32),        # #F4CEAA luminous peach-cream knuckle/dorsal
+        "skin_peach_mid": np.array([0.902, 0.642, 0.478], dtype=np.float32),        # #E6A47A rich peach-terracotta midtone
+        "skin_peach_sss": np.array([0.916, 0.590, 0.432], dtype=np.float32),        # warm peach-coral subsurface bounce
         "finger_web_sss_amber": np.array([0.958, 0.682, 0.368], dtype=np.float32),  # warm-amber translucent finger-web SSS
         "finger_web_sss_apricot": np.array([0.960, 0.768, 0.462], dtype=np.float32),# apricot-gold translucent finger-web SSS
-        "skin_ochre_shd": np.array([0.741, 0.439, 0.322], dtype=np.float32),        # #BD7052 warm rose-terracotta palm hollow
-        "skin_terracotta_soft": np.array([0.620, 0.338, 0.245], dtype=np.float32),  # #9E563E deep rose-terracotta crease/thumb-base
-        "rim_golden_cream": np.array([0.960, 0.942, 0.806], dtype=np.float32),      # #FFF4CE tight directional golden-cream rim
-        "cuff_ivory_lit": np.array([0.958, 0.944, 0.916], dtype=np.float32),        # #F4F1EA warm-cream sunlit linen
-        "cuff_warm_taupe_fold": np.array([0.768, 0.736, 0.732], dtype=np.float32),  # #C4BCBB warm-taupe linen fold
-        "cuff_periwinkle_fold": np.array([0.642, 0.692, 0.818], dtype=np.float32),  # #A4B0D1 pale-periwinkle bounce fold
-        "wrist_cuff_warm_shadow": np.array([0.648, 0.548, 0.542], dtype=np.float32),# #A58C8A warm-terracotta wrist contact shadow
+        "skin_ochre_shd": np.array([0.712, 0.402, 0.292], dtype=np.float32),        # #B5664A sculpted rose-terracotta palm hollow
+        "skin_terracotta_soft": np.array([0.568, 0.296, 0.218], dtype=np.float32),  # #914B38 deep umber-terracotta crease/thumb-base
+        "rim_golden_cream": np.array([0.960, 0.948, 0.822], dtype=np.float32),      # #FFF6D2 crisp directional golden-cream rim
+        "cuff_ivory_lit": np.array([0.960, 0.948, 0.918], dtype=np.float32),        # #F5F2EA warm-ivory sunlit linen fold crest
+        "cuff_warm_taupe_fold": np.array([0.732, 0.706, 0.722], dtype=np.float32),  # #BBB4B8 muted cool-taupe linen fold crease
+        "cuff_periwinkle_fold": np.array([0.588, 0.646, 0.794], dtype=np.float32),  # #96A5CB muted periwinkle bounce fold crease
+        "wrist_cuff_warm_shadow": np.array([0.628, 0.526, 0.528], dtype=np.float32),# #A08687 warm-terracotta wrist contact shadow
     }
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True

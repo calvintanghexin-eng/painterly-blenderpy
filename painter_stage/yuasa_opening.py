@@ -420,26 +420,26 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 v_str=0.045, capillary_rim=0.0,
             )
 
-    # 3) Round 13 + Round 51: SCULPTURAL ROUNDED-BLOCKY GOUACHE CUMULUS CLOUDS
-    # On `05-01a` ONLY (keep `05-01b` 100% untouched!): re-compose into ONE cohesive stacked billowing cumulus
-    # tower rising along the upper-left flank paired with a sweeping lower-right horizon cumulus bank framing
-    # an open curved cerulean sky bowl (replaces 4 evenly spaced floating tilted lozenges!).
+    # 3) Round 13 + Round 51 + Round 60: SCULPTURAL ROUNDED-BLOCKY GOUACHE CUMULUS CLOUDS
+    # On `05-01a` ONLY (keep `05-01b` 100% untouched!): re-compose into an iconic tall, billowing multi-tiered
+    # cumulus tower along the upper-left (`x ~ 0.10..0.46, y ~ 0.04..0.52`) paired with a sweeping lower-right
+    # companion cumulus bank (`x ~ 0.54..0.92, y ~ 0.50..0.72`), opening a luminous central cerulean sky bowl!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c, parallax_mul)
     if shot_id == "05-01a":
         cloud_specs = [
-            # 1) Stacked billowing cumulus tower rising along the upper-left flank (overlapping tiers fusing into ONE grand mass!)
-            (-0.88, 0.50, 0.44, 0.172, math.radians(-14.0), -0.24, +0.26, 101, 0.92),  # Base pedestal tier along left flank
-            (-0.68, 0.32, 0.46, 0.186, math.radians(-16.5), -0.20, +0.28, 108, 0.95),  # Mid billowing cumulus tower body
-            (-0.46, 0.17, 0.40, 0.168, math.radians(-18.0), -0.26, +0.22, 404, 0.98),  # Tall upper-left sunlit crown pinnacle
-            (-0.92, 0.19, 0.36, 0.156, math.radians(-12.5), -0.18, +0.26, 115, 0.90),  # Far-left upper shoulder mass
-            # 2) Sweeping lower-right horizon cumulus bank (tucked low along right horizon, opening the central-upper cerulean sky bowl!)
-            (+0.46, 0.67, 0.42, 0.148, math.radians(-11.0), -0.22, +0.28, 412, 1.02),  # Leading lower-right horizon bank
-            (+0.92, 0.60, 0.48, 0.164, math.radians(-13.0), -0.18, +0.30, 505, 1.04),  # Main sweeping right horizon billow
-            (+1.38, 0.54, 0.44, 0.156, math.radians(-14.5), -0.24, +0.24, 202, 1.00),  # Trailing right horizon continuation
+            # 1) Tall, billowing multi-tiered cumulus tower along upper-left (`x ~ 0.10..0.46, y ~ 0.04..0.52`)
+            (-0.56, 0.49, 0.36, 0.172, math.radians(-12.0), -0.22, +0.24, 101, 0.90),  # Tier 1: Lower-left tower pedestal
+            (-0.42, 0.35, 0.38, 0.184, math.radians(-14.5), -0.20, +0.26, 108, 0.94),  # Tier 2: Main billowing mid-tower body
+            (-0.34, 0.21, 0.32, 0.168, math.radians(-16.0), -0.24, +0.22, 404, 0.97),  # Tier 3: Tall sunlit upper-left crown pinnacle
+            (-0.68, 0.29, 0.30, 0.162, math.radians(-11.0), -0.18, +0.24, 115, 0.88),  # Left-flank billowing buttress
+            # 2) Sweeping lower-right companion cumulus bank (`x ~ 0.54..0.92, y ~ 0.50..0.72`, central sky bowl wide open!)
+            (+0.38, 0.67, 0.34, 0.144, math.radians(-10.0), -0.20, +0.26, 412, 1.02),  # Leading lower-right companion billow
+            (+0.72, 0.63, 0.38, 0.154, math.radians(-12.0), -0.18, +0.28, 505, 1.04),  # Main sweeping lower-right cumulus bank
+            (+1.22, 0.58, 0.42, 0.154, math.radians(-13.5), -0.22, +0.24, 202, 1.00),  # Trailing right horizon continuation
             # 3) Downstream sky-vault rhythm as the camera dives forward (f=0..10, preserving Cut 1 momentum!)
-            (+1.86, 0.24, 0.42, 0.166, math.radians(-16.0), -0.20, +0.26, 303, 0.94),
-            (+2.18, 0.46, 0.44, 0.162, math.radians(-14.0), -0.22, +0.28, 606, 0.96),
-            (+2.84, 0.62, 0.46, 0.154, math.radians(-12.0), -0.18, +0.28, 607, 1.00),
+            (+1.78, 0.26, 0.40, 0.166, math.radians(-15.5), -0.20, +0.26, 303, 0.94),
+            (+2.18, 0.48, 0.42, 0.160, math.radians(-13.5), -0.22, +0.28, 606, 0.96),
+            (+2.84, 0.62, 0.44, 0.154, math.radians(-12.0), -0.18, +0.28, 607, 1.00),
         ]
     else:
         cloud_specs = [
@@ -863,46 +863,47 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 rim_side=(1.0 if nx_b <= 0.0 else -1.0),
             )
 
-    # 4) Round 45 + Round 57 (05-01a ONLY): BROADER WARM GOLDEN-OCHRE ARCHING FLANK FRAMING GRASS
-    #    - Broader blades curving gracefully inward from both sides with layered olive-moss undersides
-    #    - Rich golden-ochre sunlit faces (#C8B55B / #DFC96B / #EAD877) matching REF 1797447369286.jpg!
+    # 4) Round 45 + Round 57 + Round 60 (05-01a ONLY): TALL SWEEPING GOLDEN-OCHRE & DEEP-OLIVE FLANK GRASS
+    #    - Sweeps higher up BOTH left & right frame edges (~55-72% height, curving gracefully inward toward
+    #      the open central cerulean sky bowl) while keeping the center sky wide open & 05-01b 100% untouched!
+    #    - Rich golden-ochre sunlit faces (#C8B55B / #DFC96B / #EAD877) + deep olive-moss undersides
     flank_tiers = [
         # (n_per_side, hw_lo, hw_hi, reach_lo, reach_hi, col_b, col_u, col_r, rim_s)
-        (20, 15.6, 25.2, 0.48, 0.72, c_moss_dark,  c_ochre_mid,  c_ochre_edge, 0.86),  # Broad warm golden-ochre mid-back sweep
-        (19, 12.0, 20.6, 0.44, 0.68, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.92),  # Sunlit golden-ochre arching sweep
-        (16, 16.5, 27.6, 0.38, 0.62, c_umber_deep, c_sage_mid,   c_ochre_edge, 0.84),  # Layered olive-moss foreground grounding
+        (22, 15.8, 25.4, 0.56, 0.78, c_moss_dark,  c_ochre_mid,  c_ochre_edge, 0.88),  # Tall warm golden-ochre mid-back sweep
+        (20, 12.2, 20.8, 0.52, 0.74, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.94),  # Tall sunlit golden-ochre arching sweep
+        (17, 16.5, 27.6, 0.44, 0.68, c_umber_deep, c_sage_mid,   c_ochre_edge, 0.86),  # Layered deep-olive foreground grounding
     ]
     for fti, (n_side, hw_lo, hw_hi, r_lo, r_hi, cb, cu, cr, r_s) in enumerate(flank_tiers):
-        for side in (-1.0, +1.0):  # -1 = left flank (fuller/taller), +1 = right flank (staggered/asymmetric)
+        for side in (-1.0, +1.0):  # -1 = left flank (tall sweeping), +1 = right flank (tall staggered/asymmetric)
             rng_fl = np.random.default_rng(84500 + fti * 521 + (0 if side < 0 else 2371))
-            n_side_eff = (n_side + 2) if side < 0 else (n_side - 1)
+            n_side_eff = (n_side + 2) if side < 0 else (n_side + 1)
             for fi in range(n_side_eff):
                 u_f = (fi + float(rng_fl.uniform(0.06, 0.94))) / float(n_side_eff)
                 # Irregular clustered height modulation breaks uniform fan arc into organic meadow tufts
-                h_cluster = 0.72 + 0.36 * (0.5 + 0.5 * math.sin(fi * 2.15 + fti * 1.4 + (0.0 if side < 0 else 1.8)))
-                # Asymmetric left vs right flank envelope (left sweeps fuller & higher; right is staggered with tall outlier reeds)
+                h_cluster = 0.78 + 0.34 * (0.5 + 0.5 * math.sin(fi * 2.15 + fti * 1.4 + (0.0 if side < 0 else 1.8)))
+                # Asymmetric left vs right flank envelope (both reach ~55-70% height along frame edges!)
                 if side < 0:
-                    side_h_mul = 1.08 if (fi % 3 != 0) else 0.76
+                    side_h_mul = 1.12 if (fi % 3 != 0) else 0.84
                 else:
-                    side_h_mul = 1.14 if (fi % 5 == 2) else (0.68 if (fi % 3 == 0) else 0.90)
+                    side_h_mul = 1.16 if (fi % 5 == 2) else (0.82 if (fi % 3 == 0) else 1.00)
 
-                if u_f < 0.56:
-                    t_c = u_f / 0.56
-                    xr = (W * (0.01 + 0.30 * t_c)) if side < 0 else (W * (0.99 - 0.27 * t_c))
+                if u_f < 0.52:
+                    t_c = u_f / 0.52
+                    xr = (W * (0.01 + 0.28 * t_c)) if side < 0 else (W * (0.99 - 0.26 * t_c))
                     yr = H + float(rng_fl.uniform(16.0, 44.0)) * s
-                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (1.04 - 0.36 * t_c) * h_cluster * side_h_mul
+                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (1.06 - 0.34 * t_c) * h_cluster * side_h_mul
                 else:
-                    t_e = (u_f - 0.56) / 0.44
+                    t_e = (u_f - 0.52) / 0.48
                     xr = (-float(rng_fl.uniform(14.0, 38.0)) * s) if side < 0 else (W + float(rng_fl.uniform(14.0, 38.0)) * s)
-                    yr = H * (0.98 - (0.40 if side < 0 else 0.34) * t_e)
-                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (0.96 + 0.10 * t_e) * h_cluster * side_h_mul
+                    yr = H * (0.98 - (0.48 if side < 0 else 0.44) * t_e)
+                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (1.00 + 0.12 * t_e) * h_cluster * side_h_mul
 
-                reach_f = float(np.clip(reach_f, 0.28, 0.76))
+                reach_f = float(np.clip(reach_f, 0.34, 0.80))
                 # Smooth on-2s breeze sway
                 sway_f = (0.045 * math.sin(s_g * 0.78 + fi * 0.85 + fti * 0.9)
                           + 0.022 * math.cos(s_g * 1.25 - fi * 0.55))
                 in_sgn = -side  # left flank arches inward-right (+1), right flank arches inward-left (-1)
-                yt = max(H * (0.22 - 0.06 * dive_acc), H * (1.0 - reach_f - 0.08 * dive_acc))
+                yt = max(H * (0.18 - 0.05 * dive_acc), H * (1.0 - reach_f - 0.08 * dive_acc))
                 dy_span = max(40.0 * s, yr - yt)
 
                 # Subtle crossing blade angles (~25% of blades cross at steeper or counter-leaning angles!)

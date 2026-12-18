@@ -11267,6 +11267,244 @@ def test_round59_05_05b_horizontal_curved_boat_petal_and_elliptical_teal_indigo_
             assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round60_05_01a_iconic_upper_left_cumulus_tower_companion_bank_and_tall_flank_grass():
+    """Verify Round 60 `05-01a` ONLY (keeping `05-01b` 100% untouched & distinct):
+      1) Tall, billowing multi-tiered cumulus tower along upper-left (`x ~ 0.10..0.46, y ~ 0.04..0.52`)
+         + sweeping lower-right companion cumulus bank (`x ~ 0.54..0.92, y ~ 0.50..0.72`) opening a
+         luminous central cerulean sky bowl (0% forbidden colors).
+      2) Tall sweeping golden-ochre & deep-olive flank grass reaching >= 55% height along BOTH left
+         and right frame edges while keeping central sky bowl wide open and `05-01b` distinct.
+      3) 3D mirror parity in `blender_stage/terrain_math.py` & `blender_stage/build_world.py` (4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im_1a))["ok"]
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im_1b))["ok"]
+    assert float(np.mean(np.abs(im_1a - im_1b))) >= 0.08, "05-01a and 05-01b must remain visually distinct"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma = (0.2126 * im_1a[..., 0] + 0.7152 * im_1a[..., 1] + 0.0722 * im_1a[..., 2]).astype(np.float32)
+
+    # 1) Upper-left cumulus tower (x in 0.10..0.46, y in 0.04..0.52)
+    ul_roi = (xx >= 0.10 * W) & (xx <= 0.46 * W) & (yy >= 0.04 * H) & (yy <= 0.52 * H)
+    ul_cloud = ul_roi & (luma >= 0.76) & ((im_1a[..., 2] - im_1a[..., 0]) <= 0.16)
+    assert int(ul_cloud.sum()) >= 800, f"Expected tall upper-left cumulus tower (>=800 px), got {int(ul_cloud.sum())}"
+
+    # 2) Lower-right companion cumulus bank (x in 0.54..0.92, y in 0.50..0.72)
+    lr_roi = (xx >= 0.54 * W) & (xx <= 0.92 * W) & (yy >= 0.46 * H) & (yy <= 0.74 * H)
+    lr_cloud = lr_roi & (luma >= 0.74) & ((im_1a[..., 2] - im_1a[..., 0]) <= 0.18)
+    assert int(lr_cloud.sum()) >= 350, f"Expected lower-right companion cumulus bank (>=350 px), got {int(lr_cloud.sum())}"
+
+    # 3) Luminous central cerulean sky bowl open between clouds
+    bowl_roi = (xx >= 0.48 * W) & (xx <= 0.68 * W) & (yy >= 0.12 * H) & (yy <= 0.44 * H)
+    bowl_blue = bowl_roi & (im_1a[..., 2] > im_1a[..., 0] + 0.14)
+    assert float(bowl_blue.sum()) / max(1.0, float(bowl_roi.sum())) >= 0.65, (
+        "Expected luminous open central cerulean sky bowl"
+    )
+
+    # 4) Tall sweeping golden-ochre & deep-olive flank grass reaching >= 55% height (y <= 0.45*H) on both edges
+    is_grass = (im_1a[..., 1] > im_1a[..., 2] + 0.06) & (im_1a[..., 0] > im_1a[..., 2] + 0.04)
+    left_high_grass = is_grass & (xx <= 0.24 * W) & (yy <= 0.45 * H)
+    right_high_grass = is_grass & (xx >= 0.76 * W) & (yy <= 0.45 * H)
+    assert int(left_high_grass.sum()) >= 60, f"Expected tall left flank grass (>=55% H), got {int(left_high_grass.sum())} px"
+    assert int(right_high_grass.sum()) >= 40, f"Expected tall right flank grass (>=55% H), got {int(right_high_grass.sum())} px"
+
+    # 5) 3D mirror parity (strict 4-tuple RGBA)
+    spec_3d = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", n_blades=36, frame_idx=0)
+    assert spec_3d["iconic_sky_bowl_framing"] is True
+    assert spec_3d["tall_sweeping_bilateral_flank_grass"] is True
+    assert spec_3d["flank_reach_frac"] >= 0.70
+    assert spec_3d["upper_left_cumulus_tower_bounds"] == (0.10, 0.46, 0.04, 0.52)
+    assert spec_3d["lower_right_companion_bank_bounds"] == (0.54, 0.92, 0.50, 0.72)
+    for k_rgba, rgba in spec_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round60_05_05b_fuller_cupped_organic_petal_and_tactile_prussian_teal_brushwork():
+    """Verify Round 60 `05-05b`:
+      1) Fuller, shorter organically cupped curved-boat petal (aspect ~ 2.0-2.6:1, non-spear, gentle tilt),
+         soft upturned botanical left curl, warm-ivory ridges & dove-periwinkle inner fold troughs, bit-exact on-2s.
+      2) Tactile broad-brush Prussian-teal / deep-indigo hog-bristle gouache strokes orbiting the petal
+         across the horizontally elliptical (`rx > ry`) mist (0% forbidden colors).
+      3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-26.0)
+    ca0, sa0 = math.cos(ang0), math.sin(ang0)
+    dx = xx - 0.50 * W
+    dy = yy - 0.50 * H
+    u0 = (dx * ca0 + dy * sa0) / (0.145 * W)
+    v0 = (-dx * sa0 + dy * ca0) / (0.068 * W)
+    ref[(u0 * u0 + v0 * v0) <= 1.0] = np.array([0.86, 0.87, 0.88], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(60055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=60055, frame_idx=244, lead_swirl=0.2,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=60055, frame_idx=245, lead_swirl=0.2,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.52
+    ys_p, xs_p = np.where(pet_m)
+    cx_p, cy_p = float(xs_p.mean()), float(ys_p.mean())
+    pts = np.stack([xs_p - cx_p, ys_p - cy_p], axis=1).astype(np.float64)
+    cov = np.cov(pts, rowvar=False)
+    eigvals, eigvecs = np.linalg.eigh(cov)
+    major = eigvecs[:, int(np.argmax(eigvals))]
+    minor = eigvecs[:, int(np.argmin(eigvals))]
+    proj_maj = pts @ major
+    proj_min = pts @ minor
+    bbox_aspect = float(proj_maj.max() - proj_maj.min()) / max(1.0, float(proj_min.max() - proj_min.min()))
+    assert 2.0 <= bbox_aspect <= 2.6, f"Expected fuller cupped non-spear petal aspect in [2.0, 2.6], got {bbox_aspect:.2f}"
+
+    # Tactile broad-brush Prussian-teal / deep-indigo elliptical swirl texture around the petal
+    pet_dil = imp._gauss_f32(pet_m.astype(np.float32), sigma=6.0) > 0.04
+    mist_ring = (~pet_dil) & (((xx - cx_p) / (0.42 * W)) ** 2 + ((yy - cy_p) / (0.34 * H)) ** 2 <= 1.0)
+    gx_m, gy_m = imp._sobel_xy(luma)
+    gmag_m = np.sqrt(gx_m * gx_m + gy_m * gy_m + 1e-8)
+    assert float(gmag_m[mist_ring].mean()) >= 0.0035, (
+        f"Expected tactile broad-brush swirl texture in elliptical mist (>=0.0035), got {float(gmag_m[mist_ring].mean()):.5f}"
+    )
+
+    # 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["fuller_cupped_organic_petal"] is True
+    assert pet_3d["soft_upturned_botanical_left_curl"] is True
+    assert pet_3d["tactile_prussian_teal_orbiting_brushwork"] is True
+    assert sky_3d["fuller_cupped_organic_petal"] is True
+    assert sky_3d["tactile_prussian_teal_orbiting_brushwork"] is True
+    for d_3d in (pet_3d, sky_3d):
+        for k_rgba, rgba in d_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+def test_round60_05_04b_sculpted_anatomical_hand_planes_folded_cuff_and_grass_rims():
+    """Verify Round 60 `05-04b`:
+      1) Sculpted anatomical backlit hand planes strictly inside dynamic `hand_mask` (tonal richness
+         between dorsal/finger ridges and palm-hollow/finger-base shadow planes, crisp golden-cream
+         directional rim along upper-left finger/thumb edges, zero sky bleed).
+      2) Clean `is_cuff_zone` with warm-ivory sunlit fold crests & muted cool-taupe/periwinkle shadow creases.
+      3) 3D mirror parity in `blender_stage/blockout_characters.py` & `blender_stage/terrain_math.py` (4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    # Cerulean sky backdrop + diagonal cloud plume + flanking grass (matches 05-04b scene structure)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.85
+    plume = (np.abs((xx - 0.30 * W) + 0.50 * (yy - 0.30 * H)) < 0.060 * W) & (yy < 0.58 * H) & (yy > 0.04 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    grass_m = (yy > 0.65 * H) & ((xx < 0.26 * W) | (xx > 0.74 * W))
+    ref[grass_m] = np.array([0.34, 0.46, 0.18], dtype=np.float32)
+    # Synthetic raised hand silhouette (palm + 4 fingers + thumb)
+    hand_syn = ((xx - 0.56 * W) / (0.085 * W)) ** 2 + ((yy - 0.64 * H) / (0.125 * H)) ** 2 <= 1.0
+    for fx, fy, rx, ry in (
+        (0.46, 0.66, 0.048, 0.024),  # thumb
+        (0.49, 0.46, 0.017, 0.095),  # index
+        (0.54, 0.41, 0.017, 0.110),  # middle
+        (0.59, 0.44, 0.017, 0.100),  # ring
+        (0.64, 0.50, 0.015, 0.080),  # pinky
+    ):
+        hand_syn |= ((xx - fx * W) / (rx * W)) ** 2 + ((yy - fy * H) / (ry * H)) ** 2 <= 1.0
+    ref[hand_syn] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    # Clean white linen sleeve cuff directly beneath wrist
+    cuff_syn = (xx >= 0.50 * W) & (xx <= 0.65 * W) & (yy >= 0.76 * H) & (yy <= 0.99 * H) & (~hand_syn)
+    ref[cuff_syn] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(60042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=60042, frame_idx=298,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    # 1) Sculpted anatomical tonal richness inside hand_mask (not flat orange!)
+    hand_luma = luma[hand_syn]
+    p92_h, p12_h = float(np.percentile(hand_luma, 92)), float(np.percentile(hand_luma, 12))
+    assert (p92_h - p12_h) >= 0.14, (
+        f"Expected sculpted anatomical hand tonal richness (p92-p12 >= 0.14), got {p92_h - p12_h:.4f}"
+    )
+    # Crisp directional golden-cream sunlit rim along upper-left finger edges
+    left_finger_rim = hand_syn & (xx <= 0.52 * W) & (yy >= 0.34 * H) & (yy <= 0.62 * H)
+    assert float(np.percentile(out[left_finger_rim, 0], 95)) >= 0.90, "Expected crisp golden-cream backlit rim"
+
+    # 2) Clean folded linen cuff with warm-ivory sunlit crests & muted cool-taupe/periwinkle shadow creases
+    cuff_inner = cuff_syn & (yy >= 0.80 * H) & (yy <= 0.96 * H) & (xx >= 0.52 * W) & (xx <= 0.63 * W)
+    cuff_luma = luma[cuff_inner]
+    assert float(np.percentile(cuff_luma, 92)) >= 0.84, "Expected warm-ivory sunlit cuff fold crests"
+    assert float(np.percentile(cuff_luma, 92) - np.percentile(cuff_luma, 12)) >= 0.12, (
+        "Expected clear painterly fold tonal contrast inside is_cuff_zone"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    grass_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=298)
+    assert grass_3d["enriched_golden_ochre_framing_rims"] is True
+    assert grass_3d["folded_warm_ivory_taupe_periwinkle_cuff"] is True
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        hand_3d = bc.compute_05_04b_backlit_hand_spec()
+        assert hand_3d["sculpted_anatomical_hand_planes"] is True
+        assert hand_3d["folded_linen_cuff_creases"] is True
+        for k_rgba, rgba in hand_3d["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

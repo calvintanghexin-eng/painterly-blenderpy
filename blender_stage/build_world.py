@@ -2810,9 +2810,14 @@ def build_05_01a_05_02_curved_framing_grass(sky, shot_id="05-01a", n_blades=36, 
         "cumulus_edge_mode": spec["cumulus_edge_mode"],
         "cumulus_lobe_style": spec["cumulus_lobe_style"],
         "flank_reach_frac": spec["flank_reach_frac"],
+        "iconic_sky_bowl_framing": bool(spec.get("iconic_sky_bowl_framing", False)),
+        "upper_left_cumulus_tower_bounds": spec.get("upper_left_cumulus_tower_bounds"),
+        "lower_right_companion_bank_bounds": spec.get("lower_right_companion_bank_bounds"),
+        "tall_sweeping_bilateral_flank_grass": bool(spec.get("tall_sweeping_bilateral_flank_grass", False)),
         "tapered_pointed_tips": spec["tapered_pointed_tips"],
         "corner_fan_mode": "bilateral_arched" if spec["shot_id"] == "05-01a" else "ring_vortex",
         "pigments": spec["pigments"],
+        "pigments_rgba": spec["pigments_rgba"],
     }
 
 
