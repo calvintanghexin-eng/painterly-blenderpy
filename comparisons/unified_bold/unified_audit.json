@@ -55,13 +55,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.09363,
-      "max_before_vs_after_mae": 0.13709,
+      "mean_before_vs_after_mae": 0.09605,
+      "max_before_vs_after_mae": 0.15089,
       "dynamic_range_before_p95_p05": 0.3115,
-      "dynamic_range_after_p95_p05": 0.4614,
-      "dynamic_range_gain_pct": 48.13,
+      "dynamic_range_after_p95_p05": 0.4665,
+      "dynamic_range_gain_pct": 49.75,
       "mean_adj_luma_delta_before": 0.03847,
-      "mean_adj_luma_delta_after": 0.03915,
+      "mean_adj_luma_delta_after": 0.04001,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Cut-aware auto-routed Rounds 7-15 presets across 05-03a (slots 0..7), 05-03b (slots 8..11), and 05-06a white_night (slots 12..23)"
@@ -86,13 +86,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.13651,
-      "max_before_vs_after_mae": 0.16327,
+      "mean_before_vs_after_mae": 0.13696,
+      "max_before_vs_after_mae": 0.16459,
       "dynamic_range_before_p95_p05": 0.3618,
       "dynamic_range_after_p95_p05": 0.5208,
-      "dynamic_range_gain_pct": 43.95,
+      "dynamic_range_gain_pct": 43.93,
       "mean_adj_luma_delta_before": 0.03736,
-      "mean_adj_luma_delta_after": 0.04879,
+      "mean_adj_luma_delta_after": 0.04895,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Includes 1 intentional cut between 05-04b daylight_meadow (slots 0..11) and 05-06a/b/e white_night (slots 12..23)"
@@ -102,13 +102,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.14674,
+      "mean_before_vs_after_mae": 0.14526,
       "max_before_vs_after_mae": 0.17192,
       "dynamic_range_before_p95_p05": 0.3819,
-      "dynamic_range_after_p95_p05": 0.575,
-      "dynamic_range_gain_pct": 50.56,
+      "dynamic_range_after_p95_p05": 0.5754,
+      "dynamic_range_gain_pct": 50.66,
       "mean_adj_luma_delta_before": 0.033,
-      "mean_adj_luma_delta_after": 0.04542,
+      "mean_adj_luma_delta_after": 0.04568,
       "lighting_mode_flips": 0,
       "horizon_flips": 0,
       "note": "Includes 1 intentional cut between 05-03b straw hat/skirt (slots 0..11) and 05-04a overhead ascent (slots 12..23)"
@@ -121,10 +121,10 @@
       "mean_before_vs_after_mae": 0.09248,
       "max_before_vs_after_mae": 0.12609,
       "dynamic_range_before_p95_p05": 0.2304,
-      "dynamic_range_after_p95_p05": 0.4873,
-      "dynamic_range_gain_pct": 111.47,
+      "dynamic_range_after_p95_p05": 0.4855,
+      "dynamic_range_gain_pct": 110.69,
       "mean_adj_luma_delta_before": 0.04666,
-      "mean_adj_luma_delta_after": 0.05436,
+      "mean_adj_luma_delta_after": 0.05428,
       "lighting_mode_flips": 1,
       "horizon_flips": 1,
       "note": "Intentional twilight-to-white-night emotional arc across 05-05a (dusk -> amber backlit grass rims & petal micro-glow), 05-05b (macro petal), 05-05d (midnight sky), and 05-06a (tilt-up)"
@@ -134,13 +134,13 @@
       "num_24fps_frames": 48,
       "forbidden_color_warnings": 0,
       "all_palette_ok": true,
-      "mean_before_vs_after_mae": 0.12792,
+      "mean_before_vs_after_mae": 0.12799,
       "max_before_vs_after_mae": 0.16102,
-      "dynamic_range_before_p95_p05": 0.3352,
-      "dynamic_range_after_p95_p05": 0.555,
-      "dynamic_range_gain_pct": 65.56,
+      "dynamic_range_before_p95_p05": 0.3353,
+      "dynamic_range_after_p95_p05": 0.5539,
+      "dynamic_range_gain_pct": 65.23,
       "mean_adj_luma_delta_before": 0.05038,
-      "mean_adj_luma_delta_after": 0.08634,
+      "mean_adj_luma_delta_after": 0.08635,
       "lighting_mode_flips": 0,
       "horizon_flips": 0,
       "cut_mode": "pure_hard_cuts",
@@ -179,20 +179,20 @@
           {
             "cut": "Cut 3: 05-04a -> 05-04b",
             "motion_energy_lead_in": 0.0409,
-            "motion_energy_hard_cut": 0.3089,
+            "motion_energy_hard_cut": 0.3086,
             "motion_energy_arrival": 0.0855,
             "luma_t_minus_2": 0.5988,
             "luma_t_minus_1": 0.6064,
-            "luma_t_plus_0": 0.6056,
-            "luma_t_plus_1": 0.6065
+            "luma_t_plus_0": 0.6061,
+            "luma_t_plus_1": 0.6069
           },
           {
             "cut": "Cut 4: 05-05b -> 05-06a",
-            "motion_energy_lead_in": 0.0337,
-            "motion_energy_hard_cut": 0.1216,
+            "motion_energy_lead_in": 0.0338,
+            "motion_energy_hard_cut": 0.1209,
             "motion_energy_arrival": 0.026,
-            "luma_t_minus_2": 0.1995,
-            "luma_t_minus_1": 0.2308,
+            "luma_t_minus_2": 0.1998,
+            "luma_t_minus_1": 0.2313,
             "luma_t_plus_0": 0.2104,
             "luma_t_plus_1": 0.2146
           }
@@ -204,7 +204,7 @@
   "summary": {
     "total_forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "elapsed_sec": 46.34
+    "elapsed_sec": 48.04
   },
   "master_reel_05_01_to_05_06": {
     "cut_mode": "pure_hard_cuts",
@@ -214,9 +214,9 @@
     "duration_sec": 4.67,
     "forbidden_color_warnings": 0,
     "all_palette_ok": true,
-    "daylight_arc_mean_luma": 0.6039,
+    "daylight_arc_mean_luma": 0.604,
     "daylight_arc_luma_std": 0.0197,
-    "twilight_mean_luma": 0.3105,
+    "twilight_mean_luma": 0.3106,
     "white_night_mean_luma": 0.2192,
     "emotional_arc_luma_monotonic_day_to_night": true,
     "segments": [
@@ -262,10 +262,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 12,
         "mean_luma_before": 0.6026,
-        "mean_luma_after": 0.6066,
-        "dynamic_range_before": 0.491,
-        "dynamic_range_after": 0.6341,
-        "mean_mae": 0.15441,
+        "mean_luma_after": 0.6062,
+        "dynamic_range_before": 0.4908,
+        "dynamic_range_after": 0.6346,
+        "mean_mae": 0.15112,
         "forbidden_color_warnings": 0
       },
       {
@@ -286,10 +286,10 @@
         "arc_phase": "daylight",
         "num_24fps_frames": 12,
         "mean_luma_before": 0.5533,
-        "mean_luma_after": 0.6063,
-        "dynamic_range_before": 0.5901,
-        "dynamic_range_after": 0.673,
-        "mean_mae": 0.15425,
+        "mean_luma_after": 0.6071,
+        "dynamic_range_before": 0.59,
+        "dynamic_range_after": 0.6731,
+        "mean_mae": 0.1551,
         "forbidden_color_warnings": 0
       },
       {
@@ -298,10 +298,10 @@
         "arc_phase": "twilight",
         "num_24fps_frames": 16,
         "mean_luma_before": 0.2898,
-        "mean_luma_after": 0.3105,
+        "mean_luma_after": 0.3106,
         "dynamic_range_before": 0.2306,
-        "dynamic_range_after": 0.508,
-        "mean_mae": 0.09054,
+        "dynamic_range_after": 0.5043,
+        "mean_mae": 0.09057,
         "forbidden_color_warnings": 0
       },
       {
@@ -334,31 +334,31 @@
         "from_shot": "05-03a",
         "to_shot": "05-03b",
         "cut_type": "hard_cut",
-        "luma_delta": -0.0241
+        "luma_delta": -0.0253
       },
       {
         "from_shot": "05-03b",
         "to_shot": "05-04a",
         "cut_type": "hard_cut",
-        "luma_delta": -0.0923
+        "luma_delta": -0.092
       },
       {
         "from_shot": "05-04a",
         "to_shot": "05-04b",
         "cut_type": "hard_cut",
-        "luma_delta": -0.0081
+        "luma_delta": -0.0076
       },
       {
         "from_shot": "05-04b",
         "to_shot": "05-05",
         "cut_type": "hard_cut",
-        "luma_delta": 0.0392
+        "luma_delta": 0.0384
       },
       {
         "from_shot": "05-05",
         "to_shot": "05-06",
         "cut_type": "hard_cut",
-        "luma_delta": 0.0003
+        "luma_delta": 0.0002
       }
     ],
     "artifacts": {
@@ -388,15 +388,15 @@
       {
         "cut": "Cut 3: 05-04a -> 05-04b",
         "lead_energy": 0.0409,
-        "cut_energy": 0.3089,
+        "cut_energy": 0.3086,
         "arrival_energy": 0.0855,
         "lead_energy_active": true,
         "kinetic_arrival_active": true
       },
       {
         "cut": "Cut 4: 05-05b -> 05-06a",
-        "lead_energy": 0.0337,
-        "cut_energy": 0.1216,
+        "lead_energy": 0.0338,
+        "cut_energy": 0.1209,
         "arrival_energy": 0.026,
         "lead_energy_active": true,
         "kinetic_arrival_active": true
@@ -408,8 +408,8 @@
       "on2s_paper_lock_max_abs_diff": 0.0,
       "shot_05_03a_hold_max_abs_diff": 0.0,
       "mp4_held_pairs_checked": 19,
-      "mp4_mean_hold_pair_diff": 0.00015,
-      "mp4_max_hold_pair_diff": 0.00045,
+      "mp4_mean_hold_pair_diff": 0.00014,
+      "mp4_max_hold_pair_diff": 0.00049,
       "zero_boiling_ok": true
     },
     "shot_05_06e_stillness": {
@@ -455,8 +455,8 @@
         {
           "shot": "05-03b",
           "active_transitions": 11,
-          "active_step_mean_mae": 0.02892,
-          "max_step_mae": 0.03151,
+          "active_step_mean_mae": 0.02967,
+          "max_step_mae": 0.03227,
           "readable_ok": true
         },
         {
@@ -469,22 +469,22 @@
         {
           "shot": "05-04b",
           "active_transitions": 11,
-          "active_step_mean_mae": 0.06315,
-          "max_step_mae": 0.09346,
+          "active_step_mean_mae": 0.06349,
+          "max_step_mae": 0.09387,
           "readable_ok": true
         },
         {
           "shot": "05-05a",
           "active_transitions": 10,
-          "active_step_mean_mae": 0.04044,
-          "max_step_mae": 0.07206,
+          "active_step_mean_mae": 0.04043,
+          "max_step_mae": 0.07204,
           "readable_ok": true
         },
         {
           "shot": "05-05b",
           "active_transitions": 3,
-          "active_step_mean_mae": 0.03573,
-          "max_step_mae": 0.06638,
+          "active_step_mean_mae": 0.03563,
+          "max_step_mae": 0.06607,
           "readable_ok": true
         },
         {

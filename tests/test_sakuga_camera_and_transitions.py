@@ -11738,6 +11738,229 @@ def test_round61_05_03b_taller_rounded_straw_crown_shadow_and_fuller_pleated_lin
             assert len(rgba) == 4
 
 
+# ===========================================================================
+# Round 62 Tests: 05-03b Macro Grass Cleanup, Smooth Hatband & Organic
+# Crinkled Linen Folds; 05-04b Seamless Sky-Inpaint & Palm-Crease Cleanup;
+# 05-05b Tactile Swirling Gouache Vortex & Sculpted Petal Folds
+# ===========================================================================
+
+
+def test_round62_05_03b_macro_grass_cleanup_smooth_hatband_and_organic_crinkled_linen_folds():
+    """Verify Round 62 `05-03b`:
+    1) Zero stray green grass ticks inside the white hatband/hat silhouette and inside the
+       expanded lower-left white linen skirt interior.
+    2) Smooth continuous cream-to-soft-lavender gradient across the right half of the white
+       hatband (no abrupt horizontal color step).
+    3) Organic curved/crinkled linen fold modulation in the lower-left dress, bit-exact
+       on-2s lock, 0 forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.24, 0.38, 0.14
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(62038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=62038, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=62038, frame_idx=157,
+    )
+    assert np.array_equal(out0, out1), "05-03b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    # 1) Zero stray green grass specks on the white hatband interior or inside the linen skirt interior
+    green_tick = (out0[..., 1] > out0[..., 0] + 0.045) & (out0[..., 1] > out0[..., 2] + 0.065)
+    rib_core = rib_m & (xx >= 0.47 * W) & (xx <= 0.65 * W) & (yy >= 0.46 * H) & (yy <= 0.51 * H)
+    sk_core = (xx < 0.32 * W) & (yy > 0.72 * H) & sk_m
+    assert int(green_tick[rib_core].sum()) == 0, (
+        f"Expected 0 stray green grass specks on hatband core, got {int(green_tick[rib_core].sum())}"
+    )
+    assert int(green_tick[sk_core].sum()) == 0, (
+        f"Expected 0 stray green grass specks inside linen skirt interior, got {int(green_tick[sk_core].sum())}"
+    )
+
+    # 2) Smooth horizontal gradient across the hatband interior (including across x=0.50*W, no abrupt step)
+    rib_luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    mid_y = int(0.485 * H)
+    row_x0, row_x1 = int(0.49 * W), int(0.605 * W)
+    row_profile = rib_luma[mid_y, row_x0:row_x1]
+    max_step = float(np.max(np.abs(np.diff(row_profile))))
+    assert max_step < 0.065, f"Expected smooth continuous hatband horizontal gradient (max_step < 0.065), got {max_step:.4f}"
+
+    # 3) Organic crinkled linen folds with clear tonal depth and 3D mirror parity
+    assert float(np.percentile(rib_luma[sk_core], 90) - np.percentile(rib_luma[sk_core], 10)) >= 0.12
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["strict_hat_grass_exclusion"] is True
+    assert hat_3d["continuous_smooth_hatband_gradient"] is True
+    assert sk_3d["organic_crinkled_linen_folds"] is True
+    assert sk_3d["strict_skirt_interior_grass_exclusion"] is True
+    for d_3d in (hat_3d, sk_3d):
+        for rgba in d_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+
+
+def test_round62_05_04b_seamless_sky_inpaint_and_smooth_thumb_palm_gradient():
+    """Verify Round 62 `05-04b`:
+    1) Zero visible vertical sky-inpaint seam around x ~ 0.67 across the upper-right sky.
+    2) Smooth continuous sunlit peach-apricot to warm terracotta-umber gradient across the
+       thumb-base-to-palm junction (no vertical brush-step crease).
+    3) Bit-exact on-2s lock, 0 forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.85
+
+    plume = (np.abs((xx - 0.36 * W) + 0.45 * (yy - 0.36 * H)) < 0.055 * W) & (yy < 0.62 * H) & (yy > 0.05 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    palm = ((xx - 0.56 * W) ** 2 / (0.085 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    thumb = ((xx - 0.45 * W) ** 2 / (0.055 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.032 * H) ** 2) <= 1.0
+    idx_f = (xx >= 0.49 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.56 * H)
+    hand = palm | thumb | idx_f
+    ref[hand] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    cuff = (xx >= 0.52 * W) & (xx <= 0.62 * W) & (yy >= 0.75 * H)
+    ref[cuff & (~hand)] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(62048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=62048, frame_idx=192,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=62048, frame_idx=193,
+    )
+    assert np.array_equal(out0, out1), "05-04b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma_o = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Seamless sky across x ~ 0.67 (upper-right cerulean sky band y in [0.10, 0.36])
+    sky_band = luma_o[int(0.10 * H):int(0.36 * H), int(0.60 * W):int(0.76 * W)]
+    col_means = sky_band.mean(axis=0)
+    max_sky_col_step = float(np.max(np.abs(np.diff(col_means))))
+    assert max_sky_col_step < 0.018, (
+        f"Expected seamless upper-right sky across x~0.67 (max col step < 0.018), got {max_sky_col_step:.4f}"
+    )
+
+    # 2) Smooth continuous gradient across thumb-base-to-palm interior (no abrupt vertical seam)
+    palm_band = luma_o[int(0.60 * H):int(0.68 * H), int(0.46 * W):int(0.58 * W)]
+    palm_col_means = palm_band.mean(axis=0)
+    max_palm_col_step = float(np.max(np.abs(np.diff(palm_col_means))))
+    assert max_palm_col_step < 0.032, (
+        f"Expected smooth thumb-base-to-palm gradient (max col step < 0.032), got {max_palm_col_step:.4f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        spec = bc.compute_05_04b_backlit_hand_spec()
+        assert spec["seamless_palm_to_thumb_gradient"] is True
+        assert spec["seamless_sky_inpaint_feather"] is True
+        for k_rgba, rgba in spec["pigments_rgba"].items():
+            assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round62_05_05b_tactile_swirling_gouache_vortex_and_sculpted_petal_folds():
+    """Verify Round 62 `05-05b`:
+    1) Boosted tactile broad-brush swirling Prussian-indigo / muted slate-teal vortex brushwork
+       around the central misty halo (measurable orbital directional variance, 0 forbidden colors).
+    2) Enriched curved longitudinal fold-valley contrast inside the cupped warm-ivory petal
+       while keeping the silhouette outline-free and twilight luma restrained.
+    3) Bit-exact on-2s lock and 3D mirror parity in `terrain_math.sculpted_macro_petal_geometry`
+       (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.05, 0.11, 0.25
+    pet_m = ((xx - 0.49 * W) ** 2 / (0.145 * W) ** 2 + (yy - 0.56 * H) ** 2 / (0.072 * H) ** 2) <= 1.0
+    ref[pet_m] = np.array([0.89, 0.89, 0.86], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(62058).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=62058, frame_idx=230,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=62058, frame_idx=231,
+    )
+    assert np.array_equal(out0, out1), "05-05b must remain bit-exact on-2s locked"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Tactile swirling vortex brushwork in the mid-ring around the central misty halo
+    r_ell = np.sqrt(((xx - 0.50 * W) / (0.36 * W)) ** 2 + ((yy - 0.55 * H) / (0.30 * H)) ** 2)
+    vortex_ring = (r_ell >= 0.48) & (r_ell <= 0.92) & (~pet_m)
+    vortex_spread = float(np.percentile(luma[vortex_ring], 95) - np.percentile(luma[vortex_ring], 5))
+    assert vortex_spread >= 0.060, (
+        f"Expected tactile broad-brush swirling vortex contrast (>=0.060), got {vortex_spread:.4f}"
+    )
+
+    # 2) Enriched curved longitudinal fold-valley contrast inside the cupped petal
+    pet_core = ((xx - 0.50 * W) ** 2 / (0.105 * W) ** 2 + (yy - 0.56 * H) ** 2 / (0.048 * H) ** 2) <= 1.0
+    pet_fold_contrast = float(np.percentile(luma[pet_core], 92) - np.percentile(luma[pet_core], 8))
+    assert pet_fold_contrast >= 0.14, (
+        f"Expected sculpted petal longitudinal fold-valley contrast (>=0.14), got {pet_fold_contrast:.4f}"
+    )
+    # Restrained twilight overall frame luma
+    assert 0.10 <= float(luma.mean()) <= 0.28, f"Expected restrained twilight luma, got {float(luma.mean()):.4f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["tactile_hog_bristle_vortex_boost"] is True
+    assert pet_3d["sculpted_petal_fold_valley_contrast"] is True
+    for k_rgba, rgba in pet_3d["pigments_rgba"].items():
+        assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
+
+
+
 
 
 

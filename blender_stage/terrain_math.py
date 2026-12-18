@@ -1002,6 +1002,8 @@ def sculpted_straw_hat_geometry(
         "taller_rounded_dome_crown": True,
         "concentric_honey_toasted_weave_bands": True,
         "crown_cast_shadow_on_brim": True,
+        "strict_hat_grass_exclusion": True,
+        "continuous_smooth_hatband_gradient": True,
         "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
@@ -1074,13 +1076,20 @@ def sculpted_linen_skirt_geometry(
             ) * u
             lx = u * length + hem_asym_3d
             ly = v * fan_w
-            s_warp_3d = 0.65 * math.sin(u * 3.8 + 0.55) + 0.28 * math.cos(u * 6.2 - v * 2.4)
-            pleat_phase = v * math.pi * n_pleats * 1.45 + s_warp_3d
-            pleat_h = (0.010 + 0.028 * (u ** 0.9)) * (
-                0.52 * math.sin(pleat_phase)
-                + 0.28 * math.tanh(2.4 * math.sin(pleat_phase + 0.22))
-                + 0.20 * math.sin(1.8 * pleat_phase + 0.6)
+            s_warp_3d = (
+                0.86 * math.sin(u * 3.8 + 0.55)
+                + 0.42 * math.cos(u * 6.4 - v * 2.8)
+                + 0.24 * math.sin(u * 9.8 + v * 4.4 - 0.7)
             )
+            pleat_phase = v * math.pi * n_pleats * 1.38 + s_warp_3d
+            crinkle_3d = 0.0042 * (0.40 + 0.60 * u) * (
+                math.sin(u * 8.2 + v * 4.6 + 0.6) + 0.55 * math.cos(u * 12.6 - v * 5.8 - 0.3)
+            )
+            pleat_h = (0.010 + 0.028 * (u ** 0.9)) * (
+                0.48 * math.sin(pleat_phase)
+                + 0.24 * math.tanh(1.9 * math.sin(pleat_phase + 0.22))
+                + 0.20 * math.sin(1.65 * pleat_phase + 0.6)
+            ) + crinkle_3d
             crease_sub = 0.0028 * (0.45 + 0.55 * u) * math.sin(2.5 * pleat_phase - 0.35)
             facet = float(painterly_facet_displacement(lx, ly, pleat_h, scale=14.0, amplitude=0.0065, levels=4, seed=seed))
             gx = ox + lx
@@ -1119,6 +1128,8 @@ def sculpted_linen_skirt_geometry(
         "broader_billowing_linen_skirt": True,
         "skirt_hem_broadening_scale": 1.22,
         "fuller_pleated_diagonal_linen_corner": True,
+        "organic_crinkled_linen_folds": True,
+        "strict_skirt_interior_grass_exclusion": True,
         "warm_ivory_periwinkle_slate_folds": True,
         "airy_warm_taupe_lavender_folds": True,
         "pigments": {
@@ -1523,11 +1534,11 @@ def sculpted_macro_petal_geometry(
             v_wave = math.cos(fan_c * math.pi * 3.2 + 0.45 * math.sin(u * 4.2 + v * 1.8))
             silk_fold = 0.5 * (1.0 + math.sin(fan_c * 9.8 + 0.85 * math.sin(u * 3.2 + 0.4))) * math.sin(math.pi * u)
             vein_r = (
-                0.68 * (max(0.0, (v_wave - 0.50) / 0.50) ** 1.50) * math.sin(math.pi * u) * max(0.0, min(1.0, (u - 0.10) / 0.18))
-                + 0.32 * silk_fold
+                0.66 * (max(0.0, (v_wave - 0.46) / 0.54) ** 1.42) * math.sin(math.pi * u) * max(0.0, min(1.0, (u - 0.10) / 0.18))
+                + 0.34 * silk_fold
             )
             facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0022, levels=4, seed=seed))
-            lz = long_arch + cup_z + 0.0022 * vein_r + facet
+            lz = long_arch + cup_z + 0.0028 * vein_r + facet
 
             thick = float(np.clip(0.55 * (1.0 - 0.65 * u) + 0.45 * (1.0 - 0.75 * v * v), 0.12, 1.0))
             under_w = float(np.clip((v - 0.38) / 0.62, 0.0, 1.0) ** 1.30 * (0.62 + 0.38 * u))
@@ -1562,6 +1573,8 @@ def sculpted_macro_petal_geometry(
         "soft_upturned_botanical_left_curl": True,
         "target_petal_aspect_range": (2.0, 2.6),
         "tactile_prussian_teal_orbiting_brushwork": True,
+        "tactile_hog_bristle_vortex_boost": True,
+        "sculpted_petal_fold_valley_contrast": True,
         "horizontally_elliptical_halo": True,
         "organic_elliptical_teal_indigo_mist": True,
         "halo_aspect_ratio": 1.72,
@@ -1621,16 +1634,16 @@ def sculpted_macro_petal_geometry(
             "cream_lit": (0.960, 0.955, 0.924, 1.0),
             "cream_ridge": (0.960, 0.942, 0.864, 1.0),
             "cool_ice_vein": (0.868, 0.912, 0.960, 1.0),
-            "dove_periwinkle_valley": (0.632, 0.694, 0.834, 1.0),
+            "dove_periwinkle_valley": (0.594, 0.662, 0.816, 1.0),
             "silver_periwinkle_fold": (0.568, 0.632, 0.782, 1.0),
             "deep_fold_hollow": (0.486, 0.556, 0.720, 1.0),
             "moon_underside": (0.431, 0.502, 0.667, 1.0),
             "vortex_prussian": (0.032, 0.075, 0.165, 1.0),
-            "vortex_slate_indigo": (0.118, 0.236, 0.408, 1.0),
-            "vortex_prussian_teal_hi": (0.194, 0.354, 0.532, 1.0),
-            "vortex_prussian_teal_mid": (0.110, 0.236, 0.398, 1.0),
-            "vortex_bristle_lit": (0.178, 0.316, 0.508, 1.0),
-            "vortex_restrained_halo": (0.172, 0.308, 0.496, 1.0),
+            "vortex_slate_indigo": (0.118, 0.248, 0.414, 1.0),
+            "vortex_prussian_teal_hi": (0.214, 0.378, 0.560, 1.0),
+            "vortex_prussian_teal_mid": (0.118, 0.248, 0.414, 1.0),
+            "vortex_bristle_lit": (0.246, 0.402, 0.606, 1.0),
+            "vortex_restrained_halo": (0.168, 0.312, 0.506, 1.0),
         },
     }
 

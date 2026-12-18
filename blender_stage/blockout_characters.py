@@ -713,6 +713,8 @@ def compute_05_04b_backlit_hand_spec():
         "slimmer_curved_closer_fingers": True,
         "warmer_terracotta_umber_palm_hollow": True,
         "subtle_knuckle_planes": True,
+        "seamless_palm_to_thumb_gradient": True,
+        "seamless_sky_inpaint_feather": True,
         "pigments_rgba": {
             "skin_peach_lit": _srgb_to_lin((0.958, 0.820, 0.670)),        # #F4D1AB luminous peach-cream dorsal/knuckle plane
             "skin_peach_terracotta_mid": _srgb_to_lin((0.912, 0.658, 0.486)), # #E8A87C rich warm peach-terracotta midtone
