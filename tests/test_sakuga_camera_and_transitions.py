@@ -10780,6 +10780,246 @@ def test_round57_05_04b_golden_ochre_grass_cradle_and_diagonal_cumulus_plume():
             assert len(rgba) == 4, f"Expected 4-tuple RGBA for {k_rgba}"
 
 
+def test_round58_05_03b_balanced_olive_ochre_meadow_broader_skirt_and_honey_gold_crown():
+    """Verify Round 58 `05-03b`:
+      1) Balanced warm sunlit olive-ochre & mossy-sage meadow harmony (no stark bright lemon-yellow
+         upper-right band against dark lower-right), preserving grounded hat cast shadow & on-2s lock.
+      2) Broadened billowing cream-ivory linen skirt with airy muted lavender-grey / warm-taupe fold
+         transitions and warmer honey-gold sunlit straw crown glow (zero forbidden colors).
+      3) 3D mirror parity (strict 4-tuple RGBA) in `terrain_math.py` and `build_world.py`.
+    """
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_3b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_3b[..., 0], ref_3b[..., 1], ref_3b[..., 2] = 0.50, 0.58, 0.22
+    hx_s, hy_s, rx_s, ry_s = 0.52 * W, 0.36 * H, 0.18 * W, 0.15 * H
+    hat_m = (((xx - hx_s) / rx_s) ** 2 + ((yy - hy_s) / ry_s) ** 2) <= 1.0
+    ref_3b[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = (yy >= 0.34 * H) & (yy <= 0.40 * H) & (xx >= 0.42 * W) & (xx <= 0.76 * W)
+    ref_3b[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    # Broadened lower-left skirt mask matching Round 58 `r_hem = 0.408 * W`
+    sk_m = (xx < 0.38 * W) & (yy > 0.52 * H)
+    ref_3b[sk_m] = np.array([0.91, 0.90, 0.89], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(58038)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=58038, frame_idx=164,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref_3b.copy(), np.zeros((H, W), dtype=np.float32), ref_3b, tooth, brushes,
+        strength=0.96, seed=58038, frame_idx=165,
+    )
+    assert np.array_equal(out0, out1), "05-03b must stay bit-exact on-2s locked (164/165)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Balanced upper-right vs. lower-right meadow harmony (no stark bright yellow vs. crushed dark split)
+    ur_roi = (xx > 0.74 * W) & (yy < 0.28 * H) & (~hat_m)
+    lr_roi = (xx > 0.74 * W) & (yy > 0.70 * H) & (~hat_m)
+    ur_luma = float(luma[ur_roi].mean())
+    lr_luma = float(luma[lr_roi].mean())
+    assert abs(ur_luma - lr_luma) <= 0.26, (
+        f"Expected balanced warm olive-ochre UR vs. LR meadow harmony (|UR-LR| <= 0.26), got UR={ur_luma:.3f}, LR={lr_luma:.3f}"
+    )
+    assert ur_luma <= 0.76, f"Expected softened UR meadow (no stark lemon-yellow band, <=0.76), got {ur_luma:.3f}"
+    assert lr_luma >= 0.30, f"Expected balanced mossy-sage LR meadow (>=0.30), got {lr_luma:.3f}"
+
+    # 2) Warmer honey-gold sunlit crown glow on woven straw hat (warm R > G > B on sunlit upper-left crown)
+    crown_sun = hat_m & (~rib_m) & (xx < hx_s + 0.15 * rx_s) & (yy < hy_s)
+    assert int(crown_sun.sum()) >= 120
+    cr_r = float(out0[crown_sun, 0].mean())
+    cr_g = float(out0[crown_sun, 1].mean())
+    cr_b = float(out0[crown_sun, 2].mean())
+    assert cr_r > cr_g + 0.06 and cr_g > cr_b + 0.20, (
+        f"Expected warm honey-gold sunlit crown glow (R>G+0.06, G>B+0.20), got RGB=({cr_r:.3f},{cr_g:.3f},{cr_b:.3f})"
+    )
+
+    # 3) Airy broadened billowing linen skirt fold transitions (muted lavender-grey/warm-taupe, B-R in [0.06, 0.145])
+    sk_in = (xx < 0.32 * W) & (yy > 0.60 * H)
+    p95_bmr = float(np.percentile(out0[sk_in, 2] - out0[sk_in, 0], 95))
+    assert 0.06 <= p95_bmr <= 0.135, f"Expected airy muted lavender-grey/taupe skirt folds, got p95 B-R={p95_bmr:.3f}"
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA) in terrain_math & build_world
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["balanced_warm_olive_ochre_meadow"] is True
+    assert hat_3d["warmer_honey_gold_crown_glow"] is True
+    assert sk_3d["broader_billowing_linen_skirt"] is True
+    assert sk_3d["skirt_hem_broadening_scale"] >= 1.05
+    assert sk_3d["airy_warm_taupe_lavender_folds"] is True
+    for d_3d in (hat_3d, sk_3d):
+        for rgba in d_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+
+
+def test_round58_05_03a_golden_sage_crest_glints_and_fuller_draped_reclining_dress():
+    """Verify Round 58 `05-03a`:
+      1) Warm sunlit golden-sage meadow tapestry behind Amy's upper torso/shoulder & backlit wheat-gold
+         grass-tip / seed-head glints along the upper meadow crest swaying on-2s (`132 == 133`, `0.0` drift).
+      2) Fuller, softer warm-ivory draped reclining dress with delicate dove-periwinkle crease shadows,
+         100% unobstructed sunlit face/cheek, and zero forbidden colors.
+      3) 3D mirror parity (strict 4-tuple RGBA) in `terrain_math.py` and `blockout_characters.py`.
+    """
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    im2 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 134, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im0, im1), "05-03a on-2s hold pair (132==133) must stay bit-exact (0.0 drift)"
+    assert float(np.abs(im0 - im2).mean()) >= 0.002, "05-03a grass crest & glints must sway across on-2s steps"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    luma = (0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Warm sunlit golden-sage meadow behind Amy's upper torso/shoulder & backlit wheat-gold crest glints
+    ridge_y = s3a._ridge_y(np.arange(W, dtype=np.float32), W, H)[None, :]
+    crest_roi = (yy >= ridge_y - 4.0) & (yy <= ridge_y + 24.0) & (xx >= 0.08 * W) & (xx <= 0.92 * W)
+    wheat_glint_px = crest_roi & (luma >= 0.76) & (im0[..., 0] >= 0.78) & ((im0[..., 0] - im0[..., 2]) >= 0.22)
+    assert int(wheat_glint_px.sum()) >= 40, (
+        f"Expected backlit wheat-gold grass-tip/seed-head glints along upper meadow crest (>=40 px), got {int(wheat_glint_px.sum())}"
+    )
+    behind_shoulder = (yy >= ridge_y + 18.0) & (yy <= 0.64 * H) & (xx >= 0.34 * W) & (xx <= 0.72 * W)
+    assert float(luma[behind_shoulder].mean()) >= 0.50, (
+        f"Expected warm sunlit golden-sage meadow behind Amy's shoulder (mean luma >= 0.50), got {float(luma[behind_shoulder].mean()):.3f}"
+    )
+
+    # 2) Fuller draped cream-white dress with warm-ivory folds & delicate dove-periwinkle creases + clear sunlit cheek
+    dress_m = am["dress_mask"]
+    assert float(dress_m.mean()) >= 0.075, f"Expected fuller draped reclining dress coverage (>=0.075), got {float(dress_m.mean()):.4f}"
+    dr_p92 = float(np.percentile(luma[dress_m], 92))
+    dr_p15 = float(np.percentile(luma[dress_m], 15))
+    assert dr_p92 >= 0.88 and (dr_p92 - dr_p15) >= 0.14, (
+        f"Expected warm-ivory dress highlights & delicate dove-periwinkle folds (p92={dr_p92:.3f}, p15={dr_p15:.3f})"
+    )
+    cheek_roi = am["head_skin_mask"] & (xx >= 0.61 * W) & (xx <= 0.68 * W) & (yy >= 0.70 * H) & (yy <= 0.78 * H)
+    assert float((im0[cheek_roi, 0] - im0[cheek_roi, 1]).mean()) >= 0.08, "Amy's sunlit peach cheek must stay 100% unobstructed"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA) in terrain_math & blockout_characters
+    g3a = tm.compute_05_03a_botanical_grass_mesh(frame_idx=132)
+    assert g3a["sunlit_golden_sage_crest_glints"] is True
+    assert g3a["backlit_wheat_gold_seed_tips"] is True
+    for rgba in g3a["pigments_rgba"].values():
+        assert len(rgba) == 4
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["fuller_draped_reclining_dress"] is True
+        assert amy_3d["soft_dove_periwinkle_crease_shadows"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round58_05_04a_cohesive_olive_ochre_tapestry_and_clearer_human_shadow_hollow():
+    """Verify Round 58 `05-04a`:
+      1) Cohesive warm earthy olive-ochre flat-brush gouache meadow tapestry across left/center/right
+         on pullback (evening out bright yellow-ochre lateral bands vs. darker center valley), preserving
+         `DR >= 0.44`, bit-exact on-2s lock, and zero forbidden colors.
+      2) Clearer head, shoulders, and gently splayed A-stance arms on the left dark-olive cast-shadow hollow
+         (still organic, grass-feathered, and 100% halo-free) mirroring the relaxed A-stance boy beside it.
+      3) 3D mirror parity (strict 4-tuple RGBA) in `blender_stage/terrain_math.py`.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    # Pullback-scale figure (bh_f ~ 0.22*H) + left shadow hollow
+    ref[int(0.39 * H):int(0.61 * H), int(0.39 * W):int(0.45 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.39 * H):int(0.43 * H), int(0.51 * W):int(0.55 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.43 * H):int(0.52 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.52 * H):int(0.61 * H), int(0.50 * W):int(0.56 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    rng_t = np.random.default_rng(58041)
+    tooth = rng_t.uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=58041, frame_idx=182,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=58041, frame_idx=183,
+    )
+    assert np.array_equal(out0, out1), "05-04a pullback on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 99) - np.percentile(luma, 1))
+    assert dr >= 0.44, f"Expected 05-04a pullback DR >= 0.44, got {dr:.3f}"
+
+    # 1) Cohesive lateral vs. center-valley meadow balance (above/below figure & hollow)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    center_meadow = (xx >= 0.36 * W) & (xx <= 0.64 * W) & ((yy < 0.30 * H) | (yy > 0.70 * H))
+    lateral_meadow = ((xx < 0.24 * W) | (xx > 0.76 * W)) & ((yy < 0.30 * H) | (yy > 0.70 * H))
+    c_mean = float(luma[center_meadow].mean())
+    l_mean = float(luma[lateral_meadow].mean())
+    assert abs(l_mean - c_mean) <= 0.14, (
+        f"Expected cohesive L/C/R olive-ochre tapestry (|lateral-center| <= 0.14), got lat={l_mean:.3f}, cen={c_mean:.3f}"
+    )
+
+    # 2) Clearer head, shoulders & gently splayed A-stance arms in human hollow SDF
+    sdf_h, ux_h, vy_h = imp.build_05_04a_human_hollow_sdf(H, W, cx_h=0.42 * W, cy_h=0.50 * H, body_h=0.44 * H)
+    head_in = (sdf_h < 0.0) & (vy_h >= 0.01) & (vy_h <= 0.14)
+    arms_splay_in = (sdf_h < 0.0) & (vy_h >= 0.36) & (vy_h <= 0.54) & (np.abs(ux_h) >= 0.18)
+    armpit_gap = (sdf_h > 0.0) & (vy_h >= 0.38) & (vy_h <= 0.50) & (np.abs(ux_h) >= 0.11) & (np.abs(ux_h) <= 0.15)
+    assert int(head_in.sum()) >= 140, f"Expected clear oval head in shadow hollow SDF, got {int(head_in.sum())} px"
+    assert int(arms_splay_in.sum()) >= 80, f"Expected gently splayed A-stance arms in shadow hollow SDF, got {int(arms_splay_in.sum())} px"
+    assert int(armpit_gap.sum()) >= 30, f"Expected clear sunlit meadow gap between torso & splayed arms, got {int(armpit_gap.sum())} px"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=182)
+    assert hol_3d["cohesive_earthy_olive_ochre_tapestry"] is True
+    assert hol_3d["clarified_human_shadow_hollow_arms"] is True
+    assert hol_3d["shadow_hollow_arm_splay_norm"] >= 0.23
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

@@ -996,18 +996,22 @@ def sculpted_straw_hat_geometry(
         "radial_concentric_straw_impasto_dabs": True,
         "woven_ivory_ribbon_bow_and_flowing_tails": True,
         "velvety_olive_moss_brim_cast_shadow": True,
+        "balanced_warm_olive_ochre_meadow": True,
+        "warmer_honey_gold_crown_glow": True,
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
             "warm_woven_mid": np.array([0.922, 0.896, 0.826], dtype=np.float32),    # #EBE4D3 warm cream-linen midtone
             "soft_lavender_fold": np.array([0.785, 0.788, 0.876], dtype=np.float32),# #C8C9DF soft lavender cloth fold tone
             "cool_periwinkle": np.array([0.668, 0.692, 0.818], dtype=np.float32),   # #AAB0D1 deeper soft lavender-periwinkle fold shade
-            "crown_ul_bevel": np.array([0.958, 0.918, 0.672], dtype=np.float32),    # sunlit warm-cream upper-left crown rim
+            "crown_ul_bevel": np.array([0.958, 0.910, 0.638], dtype=np.float32),    # sunlit warm-cream upper-left crown rim
+            "crown_honey_glow": np.array([0.954, 0.836, 0.418], dtype=np.float32),  # Round 58 warmer honey-gold sunlit crown glow
             "crown_ring_sienna": np.array([0.548, 0.318, 0.126], dtype=np.float32), # rich warm burnt-sienna crown & brim-base shadow
             "ribbon_contact_shadow": np.array([0.486, 0.262, 0.098], dtype=np.float32), # warm burnt-sienna/ochre under-ribbon contact shadow
             "velvet_moss_cast_shadow": np.array([0.092, 0.162, 0.070], dtype=np.float32), # velvety olive-moss lower-right brim shadow
         },
         "pigments_rgba": {
             "straw_cream": (0.958, 0.904, 0.618, 1.0),
+            "straw_crown_honey_glow": (0.954, 0.836, 0.418, 1.0),
             "straw_golden": (0.920, 0.758, 0.332, 1.0),
             "straw_golden_ochre_dab": (0.868, 0.658, 0.232, 1.0),
             "straw_honey_ochre": (0.838, 0.616, 0.246, 1.0),
@@ -1020,10 +1024,10 @@ def sculpted_straw_hat_geometry(
             "ribbon_cool_lavender": (0.668, 0.692, 0.818, 1.0),
             "ribbon_brim_contact": (0.486, 0.262, 0.098, 1.0),
             "brim_velvet_moss_shadow": (0.092, 0.162, 0.070, 1.0),
-            "meadow_golden_olive_hi": (0.818, 0.782, 0.326, 1.0),
-            "meadow_olive_ochre": (0.712, 0.704, 0.286, 1.0),
-            "meadow_earthy_sage": (0.568, 0.602, 0.248, 1.0),
-            "meadow_warm_moss": (0.308, 0.368, 0.152, 1.0),
+            "meadow_golden_olive_hi": (0.804, 0.768, 0.328, 1.0),
+            "meadow_olive_ochre": (0.728, 0.718, 0.302, 1.0),
+            "meadow_earthy_sage": (0.596, 0.630, 0.268, 1.0),
+            "meadow_warm_moss": (0.292, 0.348, 0.148, 1.0),
         },
     }
 
@@ -1107,20 +1111,25 @@ def sculpted_linen_skirt_geometry(
         "zero_dark_skirt_hem_outline": True,
         "muted_lavender_grey_linen_pleats": True,
         "sharpened_angular_skirt_facets": True,
+        "broader_billowing_linen_skirt": True,
+        "skirt_hem_broadening_scale": 1.085,
+        "airy_warm_taupe_lavender_folds": True,
         "pigments": {
-            "ivory_ridge": np.array([0.960, 0.952, 0.904], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
-            "ivory_crest": np.array([0.956, 0.942, 0.888], dtype=np.float32),       # #F4F0E3 sunlit warm cream-ivory facet
-            "periwinkle_soft": np.array([0.728, 0.752, 0.826], dtype=np.float32),   # #BAC0D3 cool slate-blue shadow facet
-            "periwinkle_shadow": np.array([0.585, 0.618, 0.715], dtype=np.float32), # #959EB6 deeper cool slate-blue fold valley
+            "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
+            "ivory_crest": np.array([0.956, 0.944, 0.892], dtype=np.float32),       # #F4F1E4 sunlit warm cream-ivory facet
+            "warm_taupe_mid": np.array([0.922, 0.908, 0.870], dtype=np.float32),    # Round 58 warm cream-taupe transition
+            "periwinkle_soft": np.array([0.768, 0.778, 0.838], dtype=np.float32),   # #C4C6D6 airy muted lavender-grey fold transition
+            "periwinkle_shadow": np.array([0.632, 0.652, 0.738], dtype=np.float32), # #A1A6BC soft muted lavender-grey/taupe valley
             "skirt_edge_grass_olive": np.array([0.415, 0.478, 0.192], dtype=np.float32),
             "skirt_edge_grass_gold": np.array([0.805, 0.782, 0.342], dtype=np.float32),
             "skirt_soft_ground_shadow": np.array([0.305, 0.362, 0.155], dtype=np.float32),
         },
         "pigments_rgba": {
-            "ivory_ridge": (0.960, 0.952, 0.904, 1.0),
-            "ivory_crest": (0.956, 0.942, 0.888, 1.0),
-            "periwinkle_soft": (0.728, 0.752, 0.826, 1.0),
-            "periwinkle_shadow": (0.585, 0.618, 0.715, 1.0),
+            "ivory_ridge": (0.960, 0.952, 0.906, 1.0),
+            "ivory_crest": (0.956, 0.944, 0.892, 1.0),
+            "warm_taupe_mid": (0.922, 0.908, 0.870, 1.0),
+            "periwinkle_soft": (0.768, 0.778, 0.838, 1.0),
+            "periwinkle_shadow": (0.632, 0.652, 0.738, 1.0),
             "skirt_edge_grass_olive": (0.415, 0.478, 0.192, 1.0),
             "skirt_edge_grass_gold": (0.805, 0.782, 0.342, 1.0),
             "skirt_soft_ground_shadow": (0.305, 0.362, 0.155, 1.0),
@@ -3294,6 +3303,9 @@ def compute_05_04a_tufted_hollow_grass(
         "outer_corner_mossy_olive_framing": True,
         "open_warm_olive_ochre_pullback_meadow": True,
         "lifted_pullback_outer_corners": True,
+        "cohesive_earthy_olive_ochre_tapestry": True,
+        "clarified_human_shadow_hollow_arms": True,
+        "shadow_hollow_arm_splay_norm": 0.244,
         "shadow_edge_muted_olive_serration": True,
         "zero_bright_yellow_shadow_confetti": True,
         "hold_step": hold_step,
@@ -3309,22 +3321,24 @@ def compute_05_04a_tufted_hollow_grass(
             "hollow_rim_moss": np.array([0.267, 0.329, 0.133], dtype=np.float32),     # #445422 earthy olive-moss edge serration
             "hollow_rim_sage": np.array([0.400, 0.455, 0.188], dtype=np.float32),     # #667430 muted sage edge blend
             "tuft_sunlit_tip": np.array([0.624, 0.639, 0.259], dtype=np.float32),     # #9FA342 warm olive-gold
-            "meadow_broad_gold": np.array([0.774, 0.748, 0.316], dtype=np.float32),   # #C5BF51 warm olive-ochre crest
-            "meadow_earthy_sage": np.array([0.490, 0.541, 0.220], dtype=np.float32),  # #7D8A38 earthy olive-sage
-            "meadow_deep_moss": np.array([0.274, 0.310, 0.122], dtype=np.float32),    # #464F1F warm olive-moss pocket
+            "meadow_broad_gold": np.array([0.794, 0.770, 0.334], dtype=np.float32),   # #CAC455 cohesive warm olive-ochre crest
+            "meadow_earthy_sage": np.array([0.490, 0.541, 0.220], dtype=np.float32),  # #7D8A38 earthy olive-sage (Round 28 baseline)
+            "meadow_cohesive_olive_r58": np.array([0.584, 0.614, 0.262], dtype=np.float32),  # #959D43 Round 58 cohesive olive-sage
+            "meadow_deep_moss": np.array([0.278, 0.320, 0.126], dtype=np.float32),    # #475220 warm olive-moss pocket
             "corner_mossy_olive": np.array([0.248, 0.304, 0.124], dtype=np.float32),  # outer-corner mossy-olive gouache vignette
         },
         "pigments_rgba": {
             "hollow_dark_olive": (0.196, 0.255, 0.114, 1.0),
             "hollow_rim_moss": (0.267, 0.329, 0.133, 1.0),
             "hollow_rim_sage": (0.400, 0.455, 0.188, 1.0),
-            "meadow_sun_hi": (0.902, 0.860, 0.378, 1.0),
-            "meadow_broad_gold": (0.774, 0.748, 0.316, 1.0),
-            "meadow_earthy_sage": (0.556, 0.584, 0.238, 1.0),
-            "meadow_warm_moss_near": (0.274, 0.310, 0.122, 1.0),
-            "meadow_warm_moss_far": (0.402, 0.436, 0.182, 1.0),
+            "meadow_sun_hi": (0.906, 0.868, 0.390, 1.0),
+            "meadow_broad_gold": (0.794, 0.770, 0.334, 1.0),
+            "meadow_earthy_sage": (0.490, 0.541, 0.220, 1.0),
+            "meadow_cohesive_olive_r58": (0.584, 0.614, 0.262, 1.0),
+            "meadow_warm_moss_near": (0.256, 0.298, 0.116, 1.0),
+            "meadow_warm_moss_far": (0.278, 0.320, 0.126, 1.0),
             "corner_mossy_olive": (0.248, 0.304, 0.124, 1.0),
-            "corner_pullback_olive_ochre": (0.468, 0.504, 0.214, 1.0),
+            "corner_pullback_olive_ochre": (0.486, 0.522, 0.222, 1.0),
         },
     }
 
@@ -3964,6 +3978,8 @@ def compute_05_03a_botanical_grass_mesh(
         "sunlit_golden_straw_crest_blades": True,
         "rich_meadow_green_gold_contrast": True,
         "golden_ochre_sunlit_hill_crest": True,
+        "sunlit_golden_sage_crest_glints": True,
+        "backlit_wheat_gold_seed_tips": True,
         "velvety_olive_moss_cradle": True,
         "sky_breaking_left_reeds": True,
         "right_lower_wildflower_clusters": True,
@@ -3971,8 +3987,11 @@ def compute_05_03a_botanical_grass_mesh(
         "wildflowers_stem_anchored": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
-            "hill_crest_gold_hi": np.array([0.831, 0.769, 0.400], dtype=np.float32),    # #D4C466 sunlit golden-ochre hill crest
-            "hill_crest_gold_lo": np.array([0.722, 0.682, 0.298], dtype=np.float32),    # #B8AE4C warm golden-straw mid-crest
+            "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
+            "hill_crest_gold_lo": np.array([0.742, 0.706, 0.318], dtype=np.float32),    # #BDB451 warm golden-sage/straw mid-crest
+            "golden_sage_tapestry": np.array([0.678, 0.712, 0.316], dtype=np.float32),  # #ADB651 Round 58 warm golden-sage meadow
+            "wheat_gold_crest_glint": np.array([0.938, 0.888, 0.548], dtype=np.float32),# #EFE28C Round 58 backlit wheat-gold crest glint
+            "wheat_tip_hi": np.array([0.954, 0.916, 0.624], dtype=np.float32),          # #F3EA9F Round 58 backlit wheat-gold seed tip
             "sunlit_gold_hi": np.array([0.816, 0.745, 0.361], dtype=np.float32),        # #D0BE5C sunlit golden-ochre
             "crest_golden_straw": np.array([0.936, 0.892, 0.568], dtype=np.float32),    # bright sunlit golden-straw crest
             "crest_warm_ochre": np.array([0.796, 0.714, 0.329], dtype=np.float32),      # #CBB654 warm ochre bank dab
@@ -3988,8 +4007,11 @@ def compute_05_03a_botanical_grass_mesh(
         },
         "pigments_rgba": {
             "sunlit_yellow_olive": (0.886, 0.831, 0.486, 1.0),
-            "hill_crest_gold_hi": (0.831, 0.769, 0.400, 1.0),
-            "hill_crest_gold_lo": (0.722, 0.682, 0.298, 1.0),
+            "hill_crest_gold_hi": (0.848, 0.794, 0.418, 1.0),
+            "hill_crest_gold_lo": (0.742, 0.706, 0.318, 1.0),
+            "golden_sage_tapestry": (0.678, 0.712, 0.316, 1.0),
+            "wheat_gold_crest_glint": (0.938, 0.888, 0.548, 1.0),
+            "wheat_tip_hi": (0.954, 0.916, 0.624, 1.0),
             "sunlit_gold_hi": (0.816, 0.745, 0.361, 1.0),
             "crest_golden_straw": (0.936, 0.892, 0.568, 1.0),
             "crest_warm_ochre": (0.796, 0.714, 0.329, 1.0),

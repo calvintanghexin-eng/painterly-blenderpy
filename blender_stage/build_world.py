@@ -2587,13 +2587,22 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
     rng = np.random.default_rng((int(seed) + 53) & 0xFFFFFFFF)
     cx, cy = float(center_xy[0]), float(center_xy[1])
     r_brim = 0.24
-    # Round 35: Earthy olive-ochre, golden-chartreuse & deep moss-umber chunky slab/tuft palette
+    # Round 35 + Round 58: Balanced warm sunlit olive-ochre & mossy-sage meadow tapestry + warmer honey-gold crown glow
     pigs = {
-        "tuft_olive_gold": np.array([0.725, 0.706, 0.306], dtype=np.float32),       # #B9B44E earthy ochre-gold
-        "tuft_chartreuse_hi": np.array([0.824, 0.808, 0.328], dtype=np.float32),    # #D2CE54 golden-chartreuse highlight
-        "tuft_deep_moss": np.array([0.208, 0.271, 0.114], dtype=np.float32),        # #35451D deep olive-moss
-        "tuft_moss_umber": np.array([0.128, 0.176, 0.072], dtype=np.float32),       # #212D12 deep moss-umber shadow
-        "hat_crown_cream_ochre": np.array([0.956, 0.916, 0.655], dtype=np.float32), # warm chunky crown highlight
+        "tuft_olive_gold": np.array([0.728, 0.718, 0.302], dtype=np.float32),       # #BAB74D balanced warm olive-ochre
+        "tuft_chartreuse_hi": np.array([0.804, 0.768, 0.328], dtype=np.float32),    # #CDC454 softened warm sunlit olive-ochre
+        "tuft_deep_moss": np.array([0.292, 0.348, 0.148], dtype=np.float32),        # #4A5926 balanced mossy-sage shadow
+        "tuft_moss_umber": np.array([0.228, 0.278, 0.118], dtype=np.float32),       # #3A471E grounded earthy moss
+        "hat_crown_cream_ochre": np.array([0.958, 0.908, 0.612], dtype=np.float32), # warm sunlit cream-honey crown highlight
+        "hat_crown_honey_glow": np.array([0.954, 0.836, 0.418], dtype=np.float32),  # Round 58 subtle warmer honey-gold crown glow
+    }
+    pigs_rgba = {
+        "tuft_olive_gold": (0.728, 0.718, 0.302, 1.0),
+        "tuft_chartreuse_hi": (0.804, 0.768, 0.328, 1.0),
+        "tuft_deep_moss": (0.292, 0.348, 0.148, 1.0),
+        "tuft_moss_umber": (0.228, 0.278, 0.118, 1.0),
+        "hat_crown_cream_ochre": (0.958, 0.908, 0.612, 1.0),
+        "hat_crown_honey_glow": (0.954, 0.836, 0.418, 1.0),
     }
 
     verts = []
@@ -2681,7 +2690,10 @@ def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, f
         "chunky_slab_contrast": True,
         "hat_shadow_tapered_tufts": True,
         "lower_right_corner_tufts": True,
+        "balanced_warm_olive_ochre_meadow": True,
+        "warmer_honey_gold_crown_glow": True,
         "pigments": pigs,
+        "pigments_rgba": pigs_rgba,
     }
 
 

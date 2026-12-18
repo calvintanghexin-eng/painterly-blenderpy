@@ -1371,11 +1371,13 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "feathered_scoop_collar_edge": True,
         "integrated_sepia_indigo_hair_rim": True,
         "sharpened_dress_gouache_planes": True,
+        "fuller_draped_reclining_dress": True,
+        "soft_dove_periwinkle_crease_shadows": True,
         "pigments": {
-            "dress_cream_lit": np.array([0.960, 0.948, 0.904], dtype=np.float32),      # #FAF6EC sunlit cream-ivory (clamped <0.962)
-            "dress_periwinkle_shd": np.array([0.678, 0.734, 0.848], dtype=np.float32), # #ADBCD8 crisp cool-lavender fold
-            "dress_periwinkle_mid": np.array([0.796, 0.838, 0.916], dtype=np.float32), # #CBD6EA soft periwinkle-lavender plane
-            "dress_cool_lavender_dp": np.array([0.528, 0.598, 0.748], dtype=np.float32), # #8798BF deeper drape valley
+            "dress_cream_lit": np.array([0.960, 0.950, 0.908], dtype=np.float32),      # #FAF6EC sunlit warm-ivory shoulder/sleeve fold
+            "dress_periwinkle_shd": np.array([0.708, 0.756, 0.858], dtype=np.float32), # #B5C1DB delicate dove-periwinkle crease shadow
+            "dress_periwinkle_mid": np.array([0.816, 0.850, 0.920], dtype=np.float32), # #D0D9EB airy dove-periwinkle transition plane
+            "dress_cool_lavender_dp": np.array([0.568, 0.628, 0.764], dtype=np.float32), # #91A0C3 soft deeper drape valley
             "skin_cheek_sun": np.array([0.960, 0.866, 0.764], dtype=np.float32),       # #F8DEC4 warmer sunlit upper-left cheek
             "skin_neck_rose": np.array([0.875, 0.706, 0.598], dtype=np.float32),       # #DFB498 soft curved rose-peach neck
             "skin_throat_shadow": np.array([0.824, 0.635, 0.532], dtype=np.float32),   # gentle recessed throat shadow
@@ -1385,8 +1387,9 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "hair_rim_warm_umber": np.array([0.392, 0.338, 0.308], dtype=np.float32),  # #64564E soft sepia-indigo gouache rim
         },
         "pigments_rgba": {
-            "dress_cream_lit": _srgb_to_lin((0.960, 0.948, 0.904)),
-            "dress_periwinkle_shd": _srgb_to_lin((0.678, 0.734, 0.848)),
+            "dress_cream_lit": _srgb_to_lin((0.960, 0.950, 0.908)),
+            "dress_periwinkle_mid": _srgb_to_lin((0.816, 0.850, 0.920)),
+            "dress_periwinkle_shd": _srgb_to_lin((0.708, 0.756, 0.858)),
             "skin_cheek_sun": _srgb_to_lin((0.960, 0.866, 0.764)),
             "skin_throat_shadow": _srgb_to_lin((0.824, 0.635, 0.532)),
             "hair_rim_sepia_navy": _srgb_to_lin((0.272, 0.290, 0.388)),

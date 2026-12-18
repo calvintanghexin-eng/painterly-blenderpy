@@ -586,17 +586,17 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     #    Clean continuous wavy scalloped cel silhouette filled with flat warm-ivory & periwinkle-slate
     #    pleat shadow planes + gentle gouache brushwork texture (ZERO detached hem blocks, ZERO spiky fringes!)
     # =========================================================================
-    # Round 20 + 47: Full-opacity sculpted cream-white linen skirt with muted pale lavender-grey / cool-ivory shadow folds
-    sk_white = np.array([0.955, 0.942, 0.902], dtype=np.float32)  # sunlit warm cream linen
-    sk_mid   = np.array([0.874, 0.870, 0.858], dtype=np.float32)  # mid cool-ivory linen
-    sk_fold  = np.array([0.638, 0.656, 0.734], dtype=np.float32)  # muted pale lavender-grey pleat valley
-    sk_line  = np.array([0.520, 0.542, 0.626], dtype=np.float32)  # soft lavender-grey cloth crease line
+    # Round 20 + 47 + 58: Full-opacity broadened billowing cream-ivory linen skirt with airy muted lavender-grey / warm-taupe shadow folds
+    sk_white = np.array([0.956, 0.944, 0.904], dtype=np.float32)  # sunlit warm cream linen
+    sk_mid   = np.array([0.892, 0.884, 0.864], dtype=np.float32)  # airy warm-taupe/ivory linen midtone
+    sk_fold  = np.array([0.676, 0.690, 0.758], dtype=np.float32)  # airy muted pale lavender-grey pleat valley
+    sk_line  = np.array([0.562, 0.580, 0.654], dtype=np.float32)  # soft lavender-grey cloth crease line
     sh_col   = np.array([0.142, 0.258, 0.118], dtype=np.float32)  # rich dark-olive/forest cast shadow on meadow
 
     ox, oy = -0.05 * W, 1.14 * H
-    # Build pixel-accurate continuous scalloped skirt hem region on the lower-left patch
-    sx_max = int(min(W, round(0.46 * W)))
-    sy_min = int(max(0, round(0.50 * H)))
+    # Build pixel-accurate continuous scalloped skirt hem region on the lower-left patch (Round 58: gently broadened!)
+    sx_max = int(min(W, round(0.50 * W)))
+    sy_min = int(max(0, round(0.46 * H)))
     yy_s, xx_s = np.mgrid[sy_min:H, 0:sx_max].astype(np.float32)
     dx_s = xx_s - ox
     dy_s = yy_s - oy
@@ -604,11 +604,11 @@ def draw_f3b_hat_and_skirt(canvas, W, H, cam_pos, cam_R, focal_mm, sensor_w_mm,
     ang_s = np.arctan2(dy_s, dx_s)  # angles from -65 deg (top-left) to -5 deg (bottom-right)
     # Organic scalloped pleated hem radius R_hem(ang): 5 graceful undulating cloth pleats!
     ang_deg_s = np.degrees(ang_s)
-    # Round 45: Asymmetric chiseled pleated hem radius R_hem(ang) breaking up overly uniform outer scallop
+    # Round 45 + 58: Broadened billowing asymmetric pleated hem radius R_hem(ang)
     pleat_wave = np.sin((ang_deg_s + 54.0) * (math.pi / 11.2))
     pleat_wave2 = np.cos((ang_deg_s + 46.0) * (math.pi / 19.5))
-    pleat_facet = np.tanh(2.2 * np.sin((ang_deg_s + 52.0) * (math.pi / 14.5)))
-    r_hem = W * (0.376 + 0.018 * pleat_wave + 0.015 * pleat_wave2 + 0.011 * pleat_facet - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
+    pleat_facet = np.tanh(2.0 * np.sin((ang_deg_s + 52.0) * (math.pi / 14.5)))
+    r_hem = W * (0.408 + 0.019 * pleat_wave + 0.016 * pleat_wave2 + 0.011 * pleat_facet - 0.0005 * (ang_deg_s + 33.0) ** 2 * 0.04)
     # Softly fade radial boundary for smooth 1.5px anti-aliased hand-painted edge
     skirt_alpha = np.clip((r_hem - r_s) / 2.2, 0.0, 1.0) * (ang_deg_s > -74.0) * (ang_deg_s < 4.0)
     # Soft broad warm olive-moss ground shadow extending gently beyond hem (zero dark sticker contour!)

@@ -24,11 +24,14 @@ import terrain_math as tm
 
 _PAINTERLY_CACHE = {}
 
-# Round 27 + 51 Botanical Painterly Gouache Grass Palette (confident warm golden-straw, sunlit ochre, sage-olive & deep olive-moss folds — ZERO neon green, ZERO dark outlines)
+# Round 27 + 51 + 58 Botanical Painterly Gouache Grass Palette (confident warm golden-straw, sunlit ochre, golden-sage & deep olive-moss folds — ZERO neon green, ZERO dark outlines)
+_C_WHEAT_TIP_HI      = np.array([0.954, 0.916, 0.624], dtype=np.float32)  # #F3EA9F Round 58 backlit wheat-gold seed/blade tip glint
+_C_WHEAT_GOLD_GLINT  = np.array([0.938, 0.888, 0.548], dtype=np.float32)  # #EFE28C Round 58 sunlit wheat-gold crest glint
 _C_SUN_EDGE          = np.array([0.914, 0.863, 0.533], dtype=np.float32)  # #E9DC88 bright pale golden-straw rim
 _C_SUN_HI            = np.array([0.886, 0.831, 0.486], dtype=np.float32)  # #E2D47C confident warm golden-straw sunlit upper face
-_C_HILL_GOLD_HI      = np.array([0.831, 0.769, 0.400], dtype=np.float32)  # #D4C466 Round 51 sunlit golden-ochre/straw hill crest
-_C_HILL_GOLD_LO      = np.array([0.722, 0.682, 0.298], dtype=np.float32)  # #B8AE4C Round 51 warm golden-straw mid-crest
+_C_HILL_GOLD_HI      = np.array([0.848, 0.794, 0.418], dtype=np.float32)  # #D8CA6B Round 58 warm sunlit golden-ochre hill crest
+_C_HILL_GOLD_LO      = np.array([0.742, 0.706, 0.318], dtype=np.float32)  # #BDB451 Round 58 warm sunlit golden-sage/straw mid-crest
+_C_GOLDEN_SAGE       = np.array([0.678, 0.712, 0.316], dtype=np.float32)  # #ADB651 Round 58 warm sunlit golden-sage meadow tapestry
 _C_SUN_LO            = np.array([0.816, 0.745, 0.361], dtype=np.float32)  # #D0BE5C rich sunlit golden-ochre plane
 _C_CREST_STRAW       = np.array([0.875, 0.816, 0.455], dtype=np.float32)  # #DFD074 luminous sunlit golden-straw crest dab
 _C_CREST_OCHRE       = np.array([0.796, 0.714, 0.329], dtype=np.float32)  # #CBB654 warm golden-ochre meadow highlight dab
@@ -1120,17 +1123,17 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
         0.748
         - recline_rise                                  # ~14 deg natural reclining upper-torso upward slope!
         + 0.064 * np.exp(-((u - 0.112) / 0.085) ** 2)   # relaxed skirt hem draping into meadow grass
-        - 0.022 * np.exp(-((u - 0.255) / 0.082) ** 2)   # gentle hip drape crest
-        + 0.038 * np.exp(-((u - 0.390) / 0.052) ** 2)   # graceful distinct waist taper!
-        - 0.032 * np.exp(-((u - 0.495) / 0.068) ** 2)   # fuller chest/shoulder drape rise
+        - 0.024 * np.exp(-((u - 0.255) / 0.084) ** 2)   # gentle hip drape crest
+        + 0.036 * np.exp(-((u - 0.390) / 0.052) ** 2)   # graceful distinct waist taper!
+        - 0.038 * np.exp(-((u - 0.495) / 0.074) ** 2)   # Round 58: fuller sunlit chest/shoulder drape rise
         + 0.022 * np.exp(-((u - 0.572) / 0.036) ** 2)   # smooth shoulder into tucked collarbone neckline
         + 0.005 * np.sin(u * 42.0 + 0.5)                # subtle organic linen drape undulation
     )
     v_bot_dress = (
-        0.958
+        0.962
         - 0.55 * recline_rise                           # underside follows the gentle reclining torso lift
         + 0.030 * np.exp(-((u - 0.28) / 0.18) ** 2)
-        - 0.058 * np.exp(-((u - 0.584) / 0.055) ** 2)   # tapers smoothly up toward under-shoulder/back
+        - 0.056 * np.exp(-((u - 0.584) / 0.055) ** 2)   # tapers smoothly up toward under-shoulder/back
         - 0.034 * np.exp(-((u - 0.095) / 0.055) ** 2)   # soft tapered left hem corner
     )
     in_dress_u = (u >= 0.095) & (u <= 0.572)
@@ -1140,12 +1143,12 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     v_half_d = 0.5 * np.maximum(0.01, v_bot_dress - v_top_dress) * np.sqrt(np.minimum(cap_l, cap_r))
     dress_mask = in_dress_u & (np.abs(v - v_mid_d) <= v_half_d)
 
-    # Fuller, natural cream-white draped sleeve/arm resting softly into the grass along reclining torso
+    # Round 58: Fuller, softer cream-white draped sleeve/arm resting organically into the grass along reclining torso
     ang_arm = math.radians(-10.0)
     ca_a, sa_a = math.cos(ang_arm), math.sin(ang_arm)
-    au = (u - 0.482) * ca_a + (v - 0.818) * sa_a
-    av = -(u - 0.482) * sa_a + (v - 0.818) * ca_a
-    sleeve_mask = ((au / 0.090) ** 2 + (av / 0.056) ** 2) <= 1.0
+    au = (u - 0.470) * ca_a + (v - 0.822) * sa_a
+    av = -(u - 0.470) * sa_a + (v - 0.822) * ca_a
+    sleeve_mask = ((au / 0.096) ** 2 + (av / 0.062) ** 2) <= 1.0
     dress_mask = dress_mask | sleeve_mask
 
     # 2+3) Round 27: ~20% larger serene upturned oval head (~24 deg upturned tilt) + tucked, short,
@@ -1319,12 +1322,12 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24 + 42: Feature-film gouache palette matching 1797447521893.jpg!
-    dress_cream_hi = np.array([0.960, 0.948, 0.904], dtype=np.float32)  # #FAF6EC sunlit cream-ivory (clamped <0.962)
-    dress_cream    = np.array([0.946, 0.930, 0.878], dtype=np.float32)  # warm sunlit linen body
-    dress_peri_hi  = np.array([0.796, 0.838, 0.916], dtype=np.float32)  # #CBD6EA soft periwinkle-lavender plane
-    dress_peri_shd = np.array([0.678, 0.734, 0.848], dtype=np.float32)  # #ADBCD8 crisp cool-lavender shadow fold
-    dress_peri_dp  = np.array([0.528, 0.598, 0.748], dtype=np.float32)  # #8798BF deeper linen drape valley
+    # Round 24 + 42 + 58: Feature-film gouache palette matching 1797447521893.jpg!
+    dress_cream_hi = np.array([0.960, 0.950, 0.908], dtype=np.float32)  # #FAF6EC sunlit warm-ivory shoulder/sleeve fold
+    dress_cream    = np.array([0.950, 0.936, 0.888], dtype=np.float32)  # soft warm-ivory linen drape body
+    dress_peri_hi  = np.array([0.816, 0.850, 0.920], dtype=np.float32)  # #D0D9EB airy dove-periwinkle transition plane
+    dress_peri_shd = np.array([0.708, 0.756, 0.858], dtype=np.float32)  # #B5C1DB delicate dove-periwinkle crease shadow
+    dress_peri_dp  = np.array([0.568, 0.628, 0.764], dtype=np.float32)  # #91A0C3 soft deeper dove-periwinkle drape valley
 
     skin_sun       = np.array([0.954, 0.842, 0.742], dtype=np.float32)  # sunlit brow/cheek highlight
     skin_cheek     = np.array([0.949, 0.808, 0.698], dtype=np.float32)  # #F2CEB2 warm sunlit peach cheek
@@ -1357,10 +1360,10 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         arm_lit = 0.32 * np.exp(-(((u_glob - 0.476) / 0.070) ** 2 + ((v_glob - 0.812) / 0.034) ** 2))
         sv = (1.0 - v_dr) * 0.72 + 0.16 * (1.0 - u_dr * 0.3) + drape_wave + chest_lit + arm_lit - waist_shd - under_arm_shd
 
-        # Crisp gouache step transitions between broad sunlit cream-ivory & cool-lavender fold planes
-        t_lo = np.clip((sv - 0.35) / 0.16, 0.0, 1.0)[..., None]
-        t_mid = np.clip((sv - 0.52) / 0.15, 0.0, 1.0)[..., None]
-        t_hi = np.clip((sv - 0.67) / 0.12, 0.0, 1.0)[..., None]
+        # Round 58: Softer, fuller warm-ivory sunlit shoulder/sleeve fold transitions & delicate dove-periwinkle creases
+        t_lo = np.clip((sv - 0.34) / 0.20, 0.0, 1.0)[..., None]
+        t_mid = np.clip((sv - 0.50) / 0.19, 0.0, 1.0)[..., None]
+        t_hi = np.clip((sv - 0.66) / 0.16, 0.0, 1.0)[..., None]
         shirt_buf = (
             dress_peri_shd * (1.0 - t_lo)
             + dress_peri_hi * (t_lo * (1.0 - t_mid))
@@ -1368,19 +1371,20 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             + dress_cream_hi * t_hi
         ).astype(np.float32)
 
-        # Broad flat-brush gouache linen planes (sharpened chest/sleeve cream-ivory crests vs cool-lavender shadow folds)
+        # Broad flat-brush gouache linen planes (fuller warm-ivory shoulder/sleeve folds vs delicate dove-periwinkle creases)
         cloth_strokes = [
-            # Sunlit cream-ivory upper skirt, hip crest, reclining chest rise & shoulder planes
-            (0.11, 0.81, 0.33, 0.75,   5.0, 19.0, dress_cream_hi, 0.92, "flat"),
-            (0.28, 0.78, 0.43, 0.78,   4.0, 16.0, dress_cream,    0.88, "flat"),
-            (0.42, 0.74, 0.56, 0.70,  -5.0, 19.0, dress_cream_hi, 0.95, "flat"),
-            # Crisp sunlit foreground arm / draped sleeve crest resting softly into the grass
-            (0.40, 0.815, 0.55, 0.775, -4.0, 14.5, dress_cream_hi, 0.94, "flat"),
-            # Broad cool-lavender shadow fold planes (waist hollow, under-chest, under-sleeve & lower skirt drape)
-            (0.14, 0.90, 0.36, 0.87,   6.0, 17.5, dress_peri_shd, 0.86, "flat"),
-            (0.32, 0.88, 0.45, 0.82,   5.0, 14.5, dress_peri_shd, 0.84, "flat"),
-            (0.38, 0.895, 0.55, 0.848, 5.0, 14.0, dress_peri_shd, 0.88, "flat"),
-            (0.43, 0.902, 0.56, 0.846, 4.0, 11.5, dress_peri_dp,  0.76, "broad"),
+            # Sunlit warm-ivory upper skirt, hip crest, fuller reclining chest rise & shoulder folds
+            (0.11, 0.81, 0.33, 0.75,   5.0, 20.0, dress_cream_hi, 0.92, "flat"),
+            (0.28, 0.78, 0.43, 0.78,   4.0, 17.5, dress_cream,    0.88, "flat"),
+            (0.41, 0.735, 0.565, 0.695, -5.0, 21.0, dress_cream_hi, 0.95, "flat"),
+            (0.45, 0.768, 0.562, 0.736, -4.0, 16.5, dress_cream,    0.86, "flat"),
+            # Fuller sunlit foreground arm / draped sleeve crest resting softly into the grass
+            (0.39, 0.818, 0.555, 0.775, -4.0, 16.5, dress_cream_hi, 0.94, "flat"),
+            # Delicate dove-periwinkle crease shadow planes (waist hollow, under-chest, under-sleeve & lower skirt drape)
+            (0.14, 0.90, 0.36, 0.87,   6.0, 17.5, dress_peri_shd, 0.82, "flat"),
+            (0.32, 0.88, 0.45, 0.82,   5.0, 14.5, dress_peri_hi,  0.80, "flat"),
+            (0.38, 0.895, 0.55, 0.848, 5.0, 14.5, dress_peri_shd, 0.84, "flat"),
+            (0.43, 0.904, 0.56, 0.850, 4.0, 11.5, dress_peri_dp,  0.70, "broad"),
             # Soft scoop neckline linen rim cradling the tucked collar/neck transition
             (0.545, 0.705, 0.568, 0.788, -5.0, 7.5, dress_cream_hi, 0.92, "flat"),
         ]
@@ -1941,13 +1945,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             capillary_rim=0.0,
         )
 
-    # Layer 2A-right (Round 27 + 51): Dedicated sunlit golden-ochre/straw upper-right & mid-right meadow hill
-    # crest highlights (#D4C466-#B8AE4C) behind Amy transitioning smoothly into velvety deep olive-moss
-    # cradle pockets (#3E4E22-#52642C) around Amy's white dress & dark hair!
+    # Layer 2A-right (Round 27 + 51 + 58): Sunlit golden-sage & golden-ochre upper meadow crest & mid-right hill
+    # gouache patches (#ADB651 / #D8CA6B / #BDB451) warming the hillside behind Amy's upper torso, shoulder & hair!
     rng_rb = np.random.default_rng(2705039)
-    for rbi in range(44):
-        u_rb = 0.46 + (float(rbi) + float(rng_rb.uniform(0.10, 0.90))) * (0.55 / 44.0)
-        d_rb_t = float(rng_rb.uniform(0.02, 0.54))
+    for rbi in range(56):
+        u_rb = 0.30 + (float(rbi) + float(rng_rb.uniform(0.10, 0.90))) * (0.70 / 56.0)
+        d_rb_t = float(rng_rb.uniform(0.02, 0.58))
         xc_rb = u_rb * float(W)
         ry_rb = float(_ridge_y(xc_rb, W, H))
         yc_rb = ry_rb + 6.0 * s + d_rb_t * (float(H) * 0.86 - ry_rb)
@@ -1955,14 +1958,19 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ph_rb = 4.20 * u_rb + 2.40 * d_rb - 5.40 * t_wind
         wave_rb = 0.68 * math.sin(ph_rb) + 0.32 * math.sin(0.62 * 4.20 * u_rb + 0.85 * 2.40 * d_rb - 3.35 * t_wind + 0.85)
         L_rb = (82.0 + 96.0 * d_rb) * float(rng_rb.uniform(0.84, 1.30)) * s
-        hw_rb = (12.0 + 12.0 * d_rb) * float(rng_rb.uniform(0.84, 1.24)) * s
+        hw_rb = (12.5 + 12.0 * d_rb) * float(rng_rb.uniform(0.84, 1.24)) * s
         ang_rb = math.radians(-28.0 + float(rng_rb.uniform(-26.0, 14.0)) + 4.5 * wave_rb) if (rbi % 2 == 0) else math.radians(-70.0 + float(rng_rb.uniform(-16.0, 20.0)) + 5.0 * wave_rb)
         dx_rb = 0.5 * L_rb * math.cos(ang_rb)
         dy_rb = 0.5 * L_rb * math.sin(ang_rb)
-        c_rb = (
-            _C_HILL_GOLD_HI if (rbi % 3 == 0)
-            else (_C_HILL_GOLD_LO if (rbi % 3 == 1) else (_C_CREST_STRAW * 0.52 + _C_HILL_GOLD_HI * 0.48))
-        ).astype(np.float32)
+        roll_rb = rbi % 4
+        if roll_rb == 0:
+            c_rb = _C_HILL_GOLD_HI.astype(np.float32)
+        elif roll_rb == 1:
+            c_rb = _C_GOLDEN_SAGE.astype(np.float32)
+        elif roll_rb == 2:
+            c_rb = _C_HILL_GOLD_LO.astype(np.float32)
+        else:
+            c_rb = (_C_CREST_STRAW * 0.45 + _C_GOLDEN_SAGE * 0.55).astype(np.float32)
         bi_rb = rbi % len(flt_b_m)
         draw_curved_stroke(
             canvas, xc_rb - dx_rb, yc_rb - dy_rb, xc_rb + dx_rb + 4.8 * s * wave_rb, yc_rb + dy_rb,
@@ -2095,11 +2103,57 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
 
     # Layer 2C: Subtle warm golden-sunlit meadow ridge rim along the distant grass crest behind Amy
     ry_rm = _ridge_y(np.arange(W, dtype=np.float32), W, H)[None, :]
-    crest_band = np.exp(-(((yy_fc - (ry_rm + 4.0 * s)) / max(11.5 * s, 1.0)) ** 2)).astype(np.float32)
-    crest_sun = (0.65 + 0.35 * np.exp(-(((xx_fc / float(W) - 0.62) / 0.36) ** 2))).astype(np.float32)
-    c_ridge_rim = np.array([0.892, 0.862, 0.518], dtype=np.float32)
-    rim_w = (crest_band * crest_sun * 0.16)[..., None]
+    crest_band = np.exp(-(((yy_fc - (ry_rm + 4.0 * s)) / max(12.5 * s, 1.0)) ** 2)).astype(np.float32)
+    crest_sun = (0.68 + 0.32 * np.exp(-(((xx_fc / float(W) - 0.60) / 0.38) ** 2))).astype(np.float32)
+    c_ridge_rim = np.array([0.908, 0.874, 0.524], dtype=np.float32)
+    rim_w = (crest_band * crest_sun * 0.19)[..., None]
     canvas[:] = canvas * (1.0 - rim_w) + c_ridge_rim[None, None, :] * rim_w
+
+    # Layer 2C-glints (Round 58): Delicate backlit wheat-gold grass-tip & seed-head glints along the upper
+    # meadow crest & mid-right hill swaying on-2s with the cantilever wind solver (rendered strictly BEFORE
+    # Amy so her sunlit face/cheek stays 100% unobstructed and `shot_05_03a_hold_max_abs_diff == 0.0`!)
+    rng_wg = np.random.default_rng(5805031)
+    for wgi in range(46):
+        u_wg = 0.04 + (float(wgi) + float(rng_wg.uniform(0.12, 0.88))) * (0.92 / 46.0)
+        x_wg = u_wg * float(W)
+        ry_wg = float(_ridge_y(x_wg, W, H))
+        is_crest_tip = (wgi % 3 != 2)
+        d_wg = float(rng_wg.uniform(0.04, 0.18)) if is_crest_tip else float(rng_wg.uniform(0.18, 0.42))
+        y_wg = ry_wg + 8.0 * s + d_wg * (float(H) * 0.72 - ry_wg)
+        lean_wg = math.radians(float(rng_wg.uniform(14.0, 38.0)) if (wgi % 4 != 0) else float(rng_wg.uniform(-24.0, -8.0)))
+        droop_wg = math.radians(float(rng_wg.uniform(26.0, 50.0)) if lean_wg >= 0.0 else float(rng_wg.uniform(-46.0, -24.0)))
+        len_wg = float(rng_wg.uniform(34.0, 62.0)) * s
+        wid_wg = float(rng_wg.uniform(3.2, 5.4)) * s
+        pose_wg = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=x_wg, y_root=y_wg, depth=0.10 + 0.30 * d_wg, length=len_wg,
+            base_angle_rad=-0.5 * math.pi + lean_wg, rest_droop_rad=droop_wg * 0.68,
+            t_sec=t_wind, n_segments=5, stiffness=float(rng_wg.uniform(0.84, 1.18)),
+            gust_settle=gust_settle, width_base=wid_wg, blade_seed=58.0 + float(wgi) * 1.37,
+            x_span=float(W), wind_amp=0.25,
+        )
+        _draw_cantilever_ribbon_blade(
+            canvas, pose_wg,
+            c_root=_C_GOLDEN_SAGE,
+            c_under=_C_HILL_GOLD_LO,
+            c_mid=_C_HILL_GOLD_HI,
+            c_sun=_C_WHEAT_GOLD_GLINT,
+            c_edge=_C_WHEAT_TIP_HI,
+            alpha=0.90, blade_seed=58.0 + float(wgi) * 1.37,
+            sun_boost=0.92, edge_strength=0.58,
+            haze_k=0.04, sky_hor=sky_hor,
+            plane_bias=0.26,
+        )
+        # Delicate sunlit wheat-gold seed-head glint at alternating crest tips
+        if wgi % 2 == 0:
+            pts_wg = pose_wg["points"]
+            tip_wx, tip_wy = float(pts_wg[-1, 0]), float(pts_wg[-1, 1])
+            prv_wx, prv_wy = float(pts_wg[-2, 0]), float(pts_wg[-2, 1])
+            ang_wt = math.atan2(tip_wy - prv_wy, tip_wx - prv_wx)
+            draw_stamp(
+                canvas, tip_wx, tip_wy,
+                float(rng_wg.uniform(5.8, 8.8)) * s, float(rng_wg.uniform(2.4, 3.6)) * s,
+                ang_wt, fp_b[wgi % len(fp_b)], _C_WHEAT_TIP_HI, alpha_scale=0.92,
+            )
 
     # Keep sunlit meadow immediately framing Amy's slender neck & collarbone warm golden-olive (no murky dark pockets)
     u_fc_n = xx_fc / max(float(W), 1.0)
