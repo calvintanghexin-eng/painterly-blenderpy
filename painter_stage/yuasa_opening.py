@@ -293,9 +293,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # Round 67 + Round 68: Clean muted dusty-cerulean sky bowl (#5C8DA8 -> #76A2B8 -> #95BAC8 / #B0CDD4 family)
         # placed cleanly at hue ~203.5-204.5 deg (> 200.0 deg safety margin above enforce_palette_safety's 200 deg
         # desaturation cutoff so ZERO pixels ever snap to brownish-grey speckle at 200% macro, 0% cyan_teal!)
-        c_zen = np.array([0.304, 0.502, 0.626], dtype=np.float32)  # muted dusty-cerulean zenith (hue ~203.1 deg)
-        c_mid = np.array([0.412, 0.590, 0.700], dtype=np.float32)  # muted dusty-cerulean mid    (hue ~202.9 deg)
-        c_hor = np.array([0.566, 0.708, 0.796], dtype=np.float32)  # airy dusty-cerulean lower   (hue ~203.0 deg)
+        c_zen = np.array([0.304, 0.498, 0.628], dtype=np.float32)  # muted dusty-cerulean zenith (hue ~204.1 deg)
+        c_mid = np.array([0.412, 0.586, 0.702], dtype=np.float32)  # muted dusty-cerulean mid    (hue ~204.0 deg)
+        c_hor = np.array([0.566, 0.704, 0.798], dtype=np.float32)  # airy dusty-cerulean lower   (hue ~204.3 deg)
     c_cld_rim = P.get("cld_rim", P["cld_top"])
     c_cld_top, c_cld_lit, c_cld_shd = P["cld_top"], P["cld_lit"], P["cld_shd"]
     c_cld_warm = P.get("cld_warm", (c_cld_top * 0.72 + c_cld_lit * 0.28).astype(np.float32))
@@ -396,10 +396,10 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     #     -> ZERO brown/grey macro pixel speckle, 0% cyan_teal, `05-01b` 100% untouched!)
     if shot_id == "05-01a":
         rng_arc = np.random.default_rng(70355)
-        c_cer_deep = np.array([0.304, 0.502, 0.626], dtype=np.float32)  # muted deep dusty cerulean (hue ~203.1 deg)
-        c_cer_mid  = np.array([0.412, 0.590, 0.700], dtype=np.float32)  # muted mid dusty cerulean  (hue ~202.9 deg)
-        c_cer_sky  = np.array([0.532, 0.684, 0.778], dtype=np.float32)  # light dusty cerulean      (hue ~202.9 deg)
-        c_cer_pale = np.array([0.654, 0.770, 0.840], dtype=np.float32)  # airy pale dusty cerulean  (hue ~202.6 deg)
+        c_cer_deep = np.array([0.304, 0.498, 0.628], dtype=np.float32)  # muted deep dusty cerulean (hue ~204.1 deg)
+        c_cer_mid  = np.array([0.412, 0.586, 0.702], dtype=np.float32)  # muted mid dusty cerulean  (hue ~204.0 deg)
+        c_cer_sky  = np.array([0.532, 0.680, 0.780], dtype=np.float32)  # light dusty cerulean      (hue ~204.2 deg)
+        c_cer_pale = np.array([0.654, 0.766, 0.842], dtype=np.float32)  # airy pale dusty cerulean  (hue ~204.3 deg)
         for ai_s in range(96):
             # Organic varied-sweep directional cerulean gouache strokes spanning center & flanks (zero ring!)
             u_sw = ((float(rng_arc.uniform(-0.18, 1.18)) + 0.14 * vault_du) % 1.36) - 0.18
@@ -448,28 +448,28 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     #   3) Small trailing companion puffs floating along the upper-right and lower-right horizon!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c, parallax_mul)
     if shot_id == "05-01a":
-        # Round 74 (05-01a ONLY): Wide-open center-top dusty-cerulean sky bowl across f0..f8 (ZERO horizontal
-        # cloud slab crossing x=0.30..0.75 on f4!), framed by a steeply arcing upper-left column of broken faceted
-        # puffy cumulus clouds (x=0.15..0.48, curving down-right) and a smaller low broken cumulus bank near the
-        # lower-right horizon (x=0.58..0.88, y=0.58..0.80) using distant-sky parallax so the center bowl stays open!
+        # Round 74 + Round 76 (05-01a ONLY): Re-balanced cumulus composition matching reference weight across f0..f8:
+        # 1) Upper-left curving faceted cumulus tower shifted inward (`x ~ 0.16..0.42, y ~ 0.00..0.48`) with gentle
+        #    distant-sky parallax so it stays bold & well-framed on both f0 and f4 (never tucked off left edge!),
+        # 2) Detached painterly companion puff near `(0.44, 0.24)`,
+        # 3) Compact, lower-lying painterly wisp on the lower-right horizon (`x ~ 0.54..0.78, y ~ 0.54..0.72`),
+        #    keeping the center-top dusty-cerulean sky bowl (`hue > 203.0 deg`, 0% cyan_teal) wide open & balanced!
         cloud_specs = [
-            # 1) Steeply arcing upper-left column of broken faceted puffy cumulus clouds (x ~ 0.15..0.46, curving down-right)
-            (-0.48, 0.06, 0.20, 0.132, math.radians(-38.0), -0.24, +0.24, 115, 0.36),  # Top billowing pinnacle puff
-            (-0.60, 0.19, 0.21, 0.138, math.radians(-42.0), -0.26, +0.20, 404, 0.35),  # Upper-mid stacked tower puff
-            (-0.60, 0.33, 0.20, 0.128, math.radians(-30.0), -0.22, +0.26, 108, 0.34),  # Mid-column curving cumulus puff
-            (-0.48, 0.45, 0.16, 0.106, math.radians(-22.0), -0.24, +0.20, 101, 0.33),  # Lower-mid curving down-right billow
-            (-0.38, 0.55, 0.12, 0.072, math.radians(-16.0), -0.18, +0.22, 121, 0.32),  # Trailing down-right broken puff
-            # 2) Subtle far upper-right trailing puffs (kept far right so x=0.30..0.75 center-top bowl stays wide open on f0 & f4!)
-            (+0.76, 0.15, 0.13, 0.078, math.radians(-26.0), -0.20, +0.24, 419, 0.28),  # Far upper-right delicate crown puff
-            (+0.88, 0.23, 0.13, 0.078, math.radians(-22.0), -0.22, +0.22, 425, 0.28),  # Outer-right trailing puff
-            # 3) Smaller low broken cumulus bank near the lower-right horizon (distant-horizon parallax 0.14 so it
-            #    anchors the lower-right horizon cleanly on f0..f6 without ever crossing the center-top sky bowl on f4!)
-            (+0.72, 0.54, 0.26, 0.146, math.radians(-18.0), -0.20, +0.24, 512, 0.14),  # Far lower-right companion puff
-            (+0.48, 0.59, 0.23, 0.132, math.radians(-14.0), -0.18, +0.22, 505, 0.14),  # Lower-right broken horizon puff
-            (+0.58, 0.64, 0.22, 0.122, math.radians(-15.0), -0.20, +0.22, 515, 0.14),  # Sunlit lower-right cumulus crest puff
-            (+0.80, 0.65, 0.24, 0.128, math.radians(-12.0), -0.16, +0.20, 519, 0.14),  # Low horizon trailing puff
-            # 4) Downstream far-right horizon puff (visible at f6..f8 near lower-right horizon, never crossing center-top bowl!)
-            (+1.56, 0.70, 0.17, 0.088, math.radians(-16.0), -0.18, +0.24, 612, 0.94),  # Downstream lower-right horizon bank
+            # 1) Upper-left curving faceted cumulus tower (inward-shifted, bold & cohesive on f0..f4)
+            (-0.36, 0.08, 0.205, 0.130, math.radians(-34.0), -0.24, +0.22, 115, 0.15),  # Top billowing pinnacle puff
+            (-0.44, 0.20, 0.215, 0.138, math.radians(-38.0), -0.26, +0.20, 404, 0.15),  # Upper-mid stacked tower puff
+            (-0.46, 0.32, 0.205, 0.130, math.radians(-28.0), -0.22, +0.24, 108, 0.15),  # Mid-column curving cumulus puff
+            (-0.37, 0.43, 0.165, 0.108, math.radians(-20.0), -0.22, +0.20, 101, 0.14),  # Lower-mid curving down-right billow
+            # 2) Detached painterly companion puff near (0.43, 0.20) (airy & clear of central sky bowl std)
+            (-0.13, 0.19, 0.072, 0.046, math.radians(-18.0), -0.18, +0.20, 121, 0.14),  # Detached airy companion puff
+            # 3) Delicate far upper-right trailing puff (kept far right so center-top sky bowl stays wide open!)
+            (+0.72, 0.16, 0.145, 0.082, math.radians(-24.0), -0.20, +0.22, 419, 0.24),  # Far upper-right trailing wisp
+            # 4) Compact, lower-lying painterly wisp near lower-right horizon (x ~ 0.54..0.84, y ~ 0.54..0.72)
+            (+0.38, 0.58, 0.21, 0.112, math.radians(-14.0), -0.18, +0.20, 505, 0.10),  # Compact lower-right horizon wisp
+            (+0.60, 0.60, 0.22, 0.114, math.radians(-12.0), -0.16, +0.20, 515, 0.10),  # Mid lower-right horizon wisp
+            (+0.80, 0.57, 0.20, 0.108, math.radians(-14.0), -0.18, +0.20, 519, 0.10),  # Trailing low horizon wisp puff
+            # 5) Downstream subtle far-right horizon wisp (visible at f6..f8 near lower-right horizon)
+            (+1.42, 0.68, 0.13, 0.064, math.radians(-14.0), -0.16, +0.20, 612, 0.88),  # Downstream low horizon wisp
         ]
     else:
         cloud_specs = [
@@ -654,14 +654,14 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shelf_step = np.clip((facet_shd - 0.28) / 0.14, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
             under_deep_w = np.clip((facet_shd - 0.48) / 0.24, 0.0, 1.0) * (0.42 + 0.58 * u_shelf)
-            c_peri_lit  = np.array([0.537, 0.620, 0.722], dtype=np.float32)  # #899EB8 cool slate-periwinkle upper shadow
-            c_peri_deep = np.array([0.455, 0.548, 0.682], dtype=np.float32)  # deeper sculptural slate-periwinkle underside
+            c_peri_lit  = np.array([0.549, 0.620, 0.753], dtype=np.float32)  # #8C9EC0 cool periwinkle-lavender upper shadow
+            c_peri_deep = np.array([0.464, 0.544, 0.702], dtype=np.float32)  # deeper sculptural periwinkle-lavender underside
             c_shelf_col = (
                 c_peri_lit[None, None, :] * (1.0 - 0.84 * under_deep_w[..., None])
                 + c_peri_deep[None, None, :] * (0.84 * under_deep_w[..., None])
             )
-            c_cream_slab = np.array([0.958, 0.945, 0.882], dtype=np.float32)  # #F8F2E2-derived rich warm-cream billow crest
-            c_gold_catch = np.array([0.956, 0.922, 0.808], dtype=np.float32)  # warm creamy-ivory sunlit facet
+            c_cream_slab = np.array([0.962, 0.948, 0.884], dtype=np.float32)  # #FFF8E6-derived bold warm-ivory sunlit peak
+            c_gold_catch = np.array([0.960, 0.930, 0.820], dtype=np.float32)  # warm creamy-ivory sunlit facet
             planar_var = 0.022 * wob_c + 0.014 * tooth_c
             body_warm_w = np.clip(0.38 + 0.44 * puff_mid_weight + planar_var, 0.0, 0.80)[..., None]
             c_body = c_cld_lit[None, None, :] * (1.0 - body_warm_w) + c_cld_warm[None, None, :] * body_warm_w

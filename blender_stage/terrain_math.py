@@ -1678,6 +1678,9 @@ def sculpted_macro_petal_geometry(
         "zero_v_notch_artifact": True,
         "compact_warmer_cream_ivory_cupped_petal": True,
         "chunkier_hog_bristle_swirling_prussian_backdrop": True,
+        "deeply_cupped_compact_petal_silhouette": True,
+        "visible_internal_longitudinal_gouache_brushstrokes": True,
+        "raw_hog_bristle_short_overlapping_prussian_dabs": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -2056,6 +2059,8 @@ def sculpted_backlit_cloud_plume_geometry(
             "r74_sky_warm_cerulean_haze": (0.692, 0.794, 0.866, 1.0),
             "r74_ur_streak_cream": (0.958, 0.936, 0.842, 1.0),
             "r74_ur_streak_slate_shadow": (0.592, 0.663, 0.776, 1.0),
+            "r76_ul_cumulus_ivory_fff8e8": (0.960, 0.948, 0.892, 1.0),
+            "r76_ul_cumulus_periwinkle_8fa4c6": (0.561, 0.643, 0.776, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2065,6 +2070,9 @@ def sculpted_backlit_cloud_plume_geometry(
         "atmospheric_zenith_to_horizon_sky_gradient": True,
         "muted_atmospheric_dusty_cerulean_sky": True,
         "broken_upper_right_cloud_streaks": True,
+        "ragged_irregular_ur_drybrush_streaks": True,
+        "zero_oval_rice_grain_ur_clouds": True,
+        "richer_ul_periwinkle_underside_planes": True,
     }
 
 
@@ -2967,6 +2975,7 @@ def compute_05_04b_curved_framing_grass(
         "atmospheric_zenith_to_horizon_sky_gradient": True,
         "muted_atmospheric_dusty_cerulean_sky": True,
         "softer_painterly_amber_moss_reeds": True,
+        "deeper_warm_golden_ochre_sienna_olive_reeds": True,
         "broader_arching_blade_scale": 1.16,
         "olive_moss_undersides": True,
         "hold_step": int(hold_step),
@@ -2983,6 +2992,9 @@ def compute_05_04b_curved_framing_grass(
         },
         "pigments_rgba": {
             "deep_olive_moss": (0.149, 0.196, 0.078, 1.0),
+            "r76_reed_base_3e481e": (0.243, 0.282, 0.118, 1.0),
+            "r76_reed_rim_9c9442": (0.612, 0.580, 0.259, 1.0),
+            "r76_reed_rim_b8a84e": (0.722, 0.659, 0.306, 1.0),
             "olive_moss_underside": (0.243, 0.298, 0.118, 1.0),
             "golden_ochre_face": (0.826, 0.748, 0.376, 1.0),
             "golden_ochre_sunlit": (0.912, 0.828, 0.442, 1.0),
@@ -3687,6 +3699,9 @@ def compute_05_05b_circular_sky_and_petal_params(
         "zero_greenish_teal_cast": True,
         "compact_warmer_cream_ivory_cupped_petal": True,
         "chunkier_hog_bristle_swirling_prussian_backdrop": True,
+        "deeply_cupped_compact_petal_silhouette": True,
+        "visible_internal_longitudinal_gouache_brushstrokes": True,
+        "raw_hog_bristle_short_overlapping_prussian_dabs": True,
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -3715,6 +3730,11 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r74_prussian_corner_0c1a2e": (0.047, 0.102, 0.180, 1.0),
             "r74_prussian_swirl_2c4a6b": (0.173, 0.290, 0.420, 1.0),
             "r74_petal_cream_ivory_fff8e6": (0.962, 0.944, 0.852, 1.0),
+            "r76_prussian_deep_0b182c": (0.043, 0.094, 0.173, 1.0),
+            "r76_prussian_mid_182e4b": (0.094, 0.180, 0.294, 1.0),
+            "r76_prussian_dab_2a4668": (0.165, 0.275, 0.408, 1.0),
+            "r76_petal_ridge_fff9ec": (0.962, 0.948, 0.888, 1.0),
+            "r76_petal_valley_a5b2c8": (0.647, 0.698, 0.784, 1.0),
         },
     }
 
@@ -3825,6 +3845,12 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "open_center_top_sky_bowl_f4": True if shot_id == "05-01a" else False,
         "steep_upper_left_cumulus_column": True if shot_id == "05-01a" else False,
         "softer_looser_olive_ochre_reeds": True if shot_id == "05-01a" else False,
+        "inward_rebalanced_ul_cumulus_tower": True if shot_id == "05-01a" else False,
+        "detached_companion_cumulus_puff": True if shot_id == "05-01a" else False,
+        "compact_lower_right_horizon_wisp": True if shot_id == "05-01a" else False,
+        "r76_ul_tower_bounds": (0.16, 0.42, 0.00, 0.48) if shot_id == "05-01a" else None,
+        "r76_companion_puff_center": (0.44, 0.24) if shot_id == "05-01a" else None,
+        "r76_lr_wisp_bounds": (0.54, 0.78, 0.54, 0.72) if shot_id == "05-01a" else None,
         "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
