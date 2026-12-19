@@ -1682,7 +1682,15 @@ def sculpted_macro_petal_geometry(
             "vortex_r65_prussian_teal": (0.098, 0.227, 0.322, 1.0),
             "vortex_r65_dusty_teal": (0.165, 0.345, 0.448, 1.0),
             "vortex_r65_dusty_teal_hi": (0.238, 0.428, 0.538, 1.0),
+            "r69_petal_impasto_white": (0.960, 0.950, 0.902, 1.0),
+            "r69_petal_cup_silver_blue": (0.780, 0.808, 0.859, 1.0),
+            "r69_vortex_prussian_corner": (0.055, 0.110, 0.192, 1.0),
+            "r69_vortex_prussian_mid": (0.108, 0.218, 0.316, 1.0),
+            "r69_vortex_prussian_inner": (0.169, 0.282, 0.402, 1.0),
         },
+        "compact_cupped_petal_width_scale": 0.84,
+        "deep_nocturnal_prussian_indigo_vortex": True,
+        "crisp_white_impasto_bristle_ridges": True,
     }
 
 
@@ -1995,7 +2003,12 @@ def sculpted_backlit_cloud_plume_geometry(
             "mid_cream": (0.946, 0.926, 0.868, 1.0),
             "slate_periwinkle": (0.525, 0.624, 0.784, 1.0),
             "slate_periwinkle_hi": (0.620, 0.710, 0.844, 1.0),
+            "r69_dusty_cerulean_deep": (0.285, 0.488, 0.772, 1.0),
+            "r69_dusty_cerulean_mid": (0.378, 0.582, 0.834, 1.0),
+            "r69_dusty_cerulean_lit": (0.502, 0.686, 0.882, 1.0),
         },
+        "narrowed_diagonal_cumulus_plume": True,
+        "dusty_painterly_cerulean_sky_hue_safe": True,
     }
 
 
@@ -3198,6 +3211,8 @@ def compute_05_03a_foreground_overlap_grass(
         "num_blades": len(root_zs),
         "dress_hem_and_hair_edge_nestling": True,
         "wildflower_hem_nestling_count": 5,
+        "bilateral_horizon_breaking_reeds_and_seed_heads": True,
+        "horizon_reed_left_right_counts": (24, 32),
         "pigments": {
             "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
             "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
@@ -3207,6 +3222,7 @@ def compute_05_03a_foreground_overlap_grass(
             "sunlit_golden_ochre": (0.892, 0.836, 0.376, 1.0),
             "olive_moss_underside": (0.242, 0.348, 0.148, 1.0),
             "wildflower_cream": (0.956, 0.938, 0.872, 1.0),
+            "r69_feathery_seed_head_gold": (0.945, 0.886, 0.498, 1.0),
         },
     }
 

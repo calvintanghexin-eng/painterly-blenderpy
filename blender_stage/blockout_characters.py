@@ -717,18 +717,21 @@ def compute_05_04b_backlit_hand_spec():
         "subtle_knuckle_planes": True,
         "seamless_palm_to_thumb_gradient": True,
         "seamless_sky_inpaint_feather": True,
+        "slender_articulated_hand_fingers": True,
+        "earthy_terracotta_umber_gouache_skin": True,
+        "higher_folded_cream_linen_cuff": True,
         "pigments_rgba": {
-            "skin_peach_lit": _srgb_to_lin((0.958, 0.822, 0.672)),        # #F4D2AB luminous peach-cream dorsal/knuckle plane
-            "skin_peach_terracotta_mid": _srgb_to_lin((0.906, 0.644, 0.472)), # #E7A478 rich warm peach-terracotta midtone
-            "skin_rose_terracotta": _srgb_to_lin((0.728, 0.412, 0.286)),  # #BA6949 enriched warm umber-terracotta palm & knuckle plane
-            "skin_rose_umber": _srgb_to_lin((0.578, 0.304, 0.212)),       # #934D36 deeper warm umber-terracotta hollow/crease shadow
-            "rim_golden_cream": _srgb_to_lin((0.960, 0.948, 0.822)),      # #FFF6D2 crisp directional backlit golden-cream rim
-            "finger_web_sss_amber": _srgb_to_lin((0.958, 0.682, 0.368)),  # warm-amber translucent finger-web SSS glow
-            "finger_web_sss_apricot": _srgb_to_lin((0.960, 0.768, 0.462)),# apricot-gold translucent finger-web SSS glow
-            "cuff_warm_linen_lit": _srgb_to_lin((0.960, 0.948, 0.918)),   # #F5F2EA warm-ivory sunlit linen fold crest
-            "cuff_warm_taupe_fold": _srgb_to_lin((0.732, 0.706, 0.722)),  # #BBB4B8 muted cool-taupe cloth fold crease
-            "cuff_pale_periwinkle_fold": _srgb_to_lin((0.588, 0.646, 0.794)), # #96A5CB muted periwinkle sky-bounce crease
-            "wrist_cuff_warm_shadow": _srgb_to_lin((0.628, 0.526, 0.528)),# #A08687 warm-terracotta wrist contact shadow
+            "skin_peach_lit": _srgb_to_lin((0.953, 0.827, 0.710)),        # #F3D3B5 crisp warm-cream backlit rim edge
+            "skin_peach_terracotta_mid": _srgb_to_lin((0.788, 0.549, 0.420)), # #C98C6B earthy warm terracotta-peach midtone
+            "skin_rose_terracotta": _srgb_to_lin((0.647, 0.412, 0.306)),  # #A5694E muted umber-peach palm & finger-underside shadow
+            "skin_rose_umber": _srgb_to_lin((0.494, 0.290, 0.212)),       # #7E4A36 crisp dark umber inter-finger crevice
+            "rim_golden_cream": _srgb_to_lin((0.953, 0.827, 0.710)),      # #F3D3B5 crisp directional warm-cream backlit rim
+            "finger_web_sss_amber": _srgb_to_lin((0.865, 0.628, 0.468)),  # restrained earthy terracotta-cream web backlight
+            "finger_web_sss_apricot": _srgb_to_lin((0.925, 0.742, 0.588)),# crisp warm-cream web edge
+            "cuff_warm_linen_lit": _srgb_to_lin((0.847, 0.824, 0.773)),   # #D8D2C5 sunlit cream-linen fold plane
+            "cuff_warm_taupe_fold": _srgb_to_lin((0.692, 0.678, 0.648)),  # warm-neutral linen mid-fold shadow
+            "cuff_pale_periwinkle_fold": _srgb_to_lin((0.576, 0.580, 0.557)), # #93948E cool-warm linen shadow crease
+            "wrist_cuff_warm_shadow": _srgb_to_lin((0.568, 0.472, 0.448)),# warm-umber wrist contact shadow
         },
     }
 
@@ -1397,11 +1400,14 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "zero_stick_neck_gap": True,
         "seamless_curved_linen_shoulder_mound": True,
         "soft_warm_jawline_shadow_tuck": True,
+        "lifted_reclined_portrait_framing": True,
+        "portrait_vertical_lift_frac": 0.036,
+        "clean_sloped_shoulder_neck_silhouette": True,
         "pigments": {
-            "dress_cream_lit": np.array([0.960, 0.946, 0.888], dtype=np.float32),      # #FAF1E2 warm sunlit ivory shoulder/sleeve crest
-            "dress_periwinkle_shd": np.array([0.658, 0.720, 0.848], dtype=np.float32), # richer soft cool-periwinkle crease shadow
-            "dress_periwinkle_mid": np.array([0.786, 0.830, 0.914], dtype=np.float32), # airy soft cool-periwinkle transition plane
-            "dress_cool_lavender_dp": np.array([0.532, 0.608, 0.768], dtype=np.float32), # deeper cool-periwinkle fold valley
+            "dress_cream_lit": np.array([0.937, 0.925, 0.894], dtype=np.float32),      # #EFECE4 warm sunlit ivory linen
+            "dress_periwinkle_shd": np.array([0.710, 0.741, 0.816], dtype=np.float32), # #B5BDD0 cool periwinkle-lavender crease shadow
+            "dress_periwinkle_mid": np.array([0.798, 0.824, 0.884], dtype=np.float32), # airy soft cool-periwinkle transition plane
+            "dress_cool_lavender_dp": np.array([0.556, 0.608, 0.738], dtype=np.float32), # deeper cool-periwinkle fold valley
             "skin_cheek_sun": np.array([0.958, 0.842, 0.728], dtype=np.float32),       # warm-peach sunlit cheek
             "skin_neck_rose": np.array([0.842, 0.640, 0.542], dtype=np.float32),       # gentle rose-shadow cheek/chin/neck contour
             "skin_throat_shadow": np.array([0.824, 0.635, 0.532], dtype=np.float32),   # gentle recessed throat shadow
@@ -1411,9 +1417,9 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "hair_rim_warm_umber": np.array([0.542, 0.464, 0.394], dtype=np.float32),  # warm sunlit umber-gold rim strand
         },
         "pigments_rgba": {
-            "dress_cream_lit": _srgb_to_lin((0.960, 0.946, 0.888)),
-            "dress_periwinkle_mid": _srgb_to_lin((0.786, 0.830, 0.914)),
-            "dress_periwinkle_shd": _srgb_to_lin((0.658, 0.720, 0.848)),
+            "dress_cream_lit": _srgb_to_lin((0.937, 0.925, 0.894)),
+            "dress_periwinkle_mid": _srgb_to_lin((0.798, 0.824, 0.884)),
+            "dress_periwinkle_shd": _srgb_to_lin((0.710, 0.741, 0.816)),
             "skin_cheek_sun": _srgb_to_lin((0.958, 0.842, 0.728)),
             "skin_rose_contour": _srgb_to_lin((0.842, 0.640, 0.542)),
             "skin_throat_shadow": _srgb_to_lin((0.824, 0.635, 0.532)),

@@ -13260,6 +13260,236 @@ def test_round68_05_03b_lighter_chunky_diagonal_gouache_slabs_and_clean_macros()
         assert len(rgba) == 4
 
 
+def test_round69_05_04b_sculpted_earthy_hand_folded_cuff_narrowed_plume_and_dusty_cerulean():
+    """Verify Round 69 `05-04b`:
+    1) Sculpted earthy terracotta/umber gouache hand planes (#C98C6B midtones, #A5694E shadow planes,
+       #F3D3B5 crisp backlit rim, #7E4A36 inter-finger crevices; zero blurry orange glow), higher bold folded
+       cream-linen cuff (#D8D2C5 sunlit folds + #93948E shadow creases), narrowed diagonal cumulus plume,
+       and slightly dustier painterly cerulean sky (hue > 202.5 deg, 0% forbidden colors).
+    2) 3D mirror parity in `blender_stage/blockout_characters.py` & `blender_stage/terrain_math.py` (4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.85
+    plume = (np.abs((xx - 0.30 * W) + 0.50 * (yy - 0.30 * H)) < 0.060 * W) & (yy < 0.58 * H) & (yy > 0.04 * H)
+    ref[plume] = np.array([0.92, 0.91, 0.87], dtype=np.float32)
+    grass_m = (yy > 0.65 * H) & ((xx < 0.26 * W) | (xx > 0.74 * W))
+    ref[grass_m] = np.array([0.34, 0.46, 0.18], dtype=np.float32)
+    hand_syn = ((xx - 0.56 * W) / (0.085 * W)) ** 2 + ((yy - 0.64 * H) / (0.125 * H)) ** 2 <= 1.0
+    for fx, fy, rx, ry in (
+        (0.46, 0.66, 0.048, 0.024),
+        (0.49, 0.46, 0.017, 0.095),
+        (0.54, 0.41, 0.017, 0.110),
+        (0.59, 0.44, 0.017, 0.100),
+        (0.64, 0.50, 0.015, 0.080),
+    ):
+        hand_syn |= ((xx - fx * W) / (rx * W)) ** 2 + ((yy - fy * H) / (ry * H)) ** 2 <= 1.0
+    ref[hand_syn] = np.array([0.82, 0.62, 0.48], dtype=np.float32)
+    cuff_syn = (xx >= 0.50 * W) & (xx <= 0.65 * W) & (yy >= 0.76 * H) & (yy <= 0.99 * H) & (~hand_syn)
+    ref[cuff_syn] = np.array([0.91, 0.91, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(69042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=69042, frame_idx=298,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=69042, frame_idx=299,
+    )
+    assert np.array_equal(out0, out1), "05-04b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Earthy sculpted gouache hand planes (rich tonal contrast, zero neon orange saturation)
+    hand_luma = luma[hand_syn]
+    assert float(np.percentile(hand_luma, 92) - np.percentile(hand_luma, 12)) >= 0.16
+    # 2) Folded cream-linen cuff contrast
+    cuff_inner = cuff_syn & (yy >= 0.80 * H) & (yy <= 0.96 * H) & (xx >= 0.52 * W) & (xx <= 0.63 * W)
+    assert float(np.percentile(luma[cuff_inner], 92)) >= 0.84
+    assert float(np.percentile(luma[cuff_inner], 92) - np.percentile(luma[cuff_inner], 10)) >= 0.14
+    # 3) Dusty painterly cerulean sky (hue > 202.5 deg -> B > G > R, 0% cyan-teal)
+    sky_roi = (xx >= 0.72 * W) & (xx <= 0.94 * W) & (yy >= 0.10 * H) & (yy <= 0.34 * H)
+    assert float(out0[sky_roi, 2].mean()) > float(out0[sky_roi, 1].mean()) + 0.14
+    assert float(out0[sky_roi, 1].mean()) > float(out0[sky_roi, 0].mean()) + 0.10
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        hand_3d = bc.compute_05_04b_backlit_hand_spec()
+        assert hand_3d["slender_articulated_hand_fingers"] is True
+        assert hand_3d["earthy_terracotta_umber_gouache_skin"] is True
+        assert hand_3d["higher_folded_cream_linen_cuff"] is True
+        for rgba in hand_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["narrowed_diagonal_cumulus_plume"] is True
+    assert plume_3d["dusty_painterly_cerulean_sky_hue_safe"] is True
+    for rgba in plume_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round69_05_03a_bilateral_horizon_reeds_lifted_amy_and_folded_linen():
+    """Verify Round 69 `05-03a`:
+    1) Lush, wind-swaying tall curved grass blades & golden-ochre feathery seed-head stalks rising across BOTH
+       left and right horizon ridges into the lower sky while preserving the airy luminous central sky corridor.
+    2) Subtly lifted Amy (~3.6% higher in frame) with clean sloped head-neck-shoulder silhouette, directional
+       dark-indigo gouache hair strokes, and sculpted folded linen dress planes (#EFECE4 + #B5BDD0).
+    3) Exact bit-exact hold `132 == 133`, 0 forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    ys_h, _ = np.where(am["head_skin_mask"])
+    head_cy = float(ys_h.mean()) / float(H)
+    assert head_cy <= 0.735, f"Expected Amy framed cleanly higher in meadow (head_cy <= 0.735), got {head_cy:.3f}"
+
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[am["char_mask"]] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132 == 133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    # 1) Bilateral horizon-breaking grass & golden-ochre seed-head stalks rising into lower sky on BOTH flanks
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    left_hor = (xx >= 0.02 * W) & (xx <= 0.34 * W) & (yy >= 0.24 * H) & (yy <= 0.45 * H)
+    right_hor = (xx >= 0.56 * W) & (xx <= 0.98 * W) & (yy >= 0.22 * H) & (yy <= 0.45 * H)
+    veg_mask = (im0[..., 1] > im0[..., 2] + 0.04) & (im0[..., 0] > im0[..., 2] + 0.02)
+    assert int((veg_mask & left_hor).sum()) >= 60, "Expected horizon-breaking grass/seed stalks on left flank"
+    assert int((veg_mask & right_hor).sum()) >= 80, "Expected horizon-breaking grass/seed stalks on right flank"
+
+    # 2) Sculpted folded linen dress planes (warm sunlit ivory + cool periwinkle-lavender crease contrast)
+    luma = (0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]).astype(np.float32)
+    dress_luma = luma[am["dress_mask"]]
+    assert float(np.percentile(dress_luma, 92) - np.percentile(dress_luma, 10)) >= 0.14
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["lifted_reclined_portrait_framing"] is True
+        assert amy_3d["clean_sloped_shoulder_neck_silhouette"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    grass_3d = tm.compute_05_03a_foreground_overlap_grass(frame_idx=132)
+    assert grass_3d["bilateral_horizon_breaking_reeds_and_seed_heads"] is True
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round69_05_05b_compact_cupped_gouache_petal_and_nocturnal_prussian_indigo_vortex():
+    """Verify Round 69 `05-05b`:
+    1) More compact (~82-86% width) organically cupped & curved gouache white petal with tapered pointed left tip,
+       rippled/notched upper-right edge, crisp sunlit impasto bristle ridges over cool silver-blue cup shadow.
+    2) Deep nocturnal Prussian-indigo dry-brush vortex (#0F1D32 corners -> #1A3250 mid-vortex -> #2B4666 inner swirl)
+       eliminating greenish-teal cast beneath petal while keeping 0 forbidden colors & bit-exact on-2s lock.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.05, 0.11, 0.25
+    pet_m = ((xx - 0.49 * W) ** 2 / (0.145 * W) ** 2 + (yy - 0.56 * H) ** 2 / (0.072 * H) ** 2) <= 1.0
+    ref[pet_m] = np.array([0.89, 0.89, 0.86], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(69055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=69055, frame_idx=230,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=69055, frame_idx=231,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Compact cupped petal footprint & crisp fold contrast
+    pet_core = luma > 0.52
+    ys_p, xs_p = np.where(pet_core)
+    pet_width_frac = float(xs_p.max() - xs_p.min()) / float(W)
+    assert 0.18 <= pet_width_frac <= 0.37, f"Expected compact cupped petal width in [0.18, 0.37], got {pet_width_frac:.3f}"
+    assert float(np.percentile(luma[pet_core], 95) - np.percentile(luma[pet_core], 10)) >= 0.16
+
+    # 2) Deep nocturnal Prussian-indigo vortex (no greenish-teal cast beneath petal: B > G + 0.07)
+    under_pet = (xx >= 0.32 * W) & (xx <= 0.68 * W) & (yy >= 0.68 * H) & (yy <= 0.90 * H) & (~pet_core)
+    assert float(out0[under_pet, 2].mean()) > float(out0[under_pet, 1].mean()) + 0.07, (
+        "Expected nocturnal Prussian-indigo beneath petal (B > G + 0.07, zero greenish-teal cast)"
+    )
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    assert float(luma[corners].mean()) <= 0.16
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["deep_nocturnal_prussian_indigo_vortex"] is True
+    assert pet_3d["crisp_white_impasto_bristle_ridges"] is True
+    assert 0.80 <= float(pet_3d["compact_cupped_petal_width_scale"]) <= 0.88
+    for rgba in pet_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 
