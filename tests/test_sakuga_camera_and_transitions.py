@@ -13734,6 +13734,239 @@ def test_round70_05_03b_angular_faceted_linen_skirt_and_fuller_rounded_hat_crown
         assert len(rgba) == 4
 
 
+def test_round71_05_03a_seamless_neck_collar_no_green_gap_lower_right_grass_and_layered_cumulus():
+    """Verify Round 71 `05-03a`:
+    1) Eliminates the green grass gap wrapping around the pinched neck oval inside the scoop collar:
+       wider warm-peach neck (#E2B496 lit / #C9977A shadow) seamlessly connects dress shoulder/chest into head.
+    2) Richer, taller olive-gold foreground grass blades frame the lower-right corner & lower dark hair edge
+       (keeping sunlit face/cheek unobstructed and preserving bit-exact hold `132 == 133`, 0.0 drift).
+    3) Layered broad-brush gouache cumulus puffs (#FAF5E6 sunlit crests + #97A9C6 periwinkle undersides),
+       0 forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    char_m = am["char_mask"]
+    neck_m = am["neck_mask"]
+    assert int(neck_m.sum()) >= 80, f"Expected wider seamless neck bridge (>=80px), got {int(neck_m.sum())}"
+
+    # 1) Zero green meadow gap inside the collar-to-neck junction (`u in [0.562, 0.610], v in [0.745, 0.825]`)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_g = xx / float(W)
+    v_g = yy / float(H)
+    junction_zone = (u_g >= 0.562) & (u_g <= 0.608) & (v_g >= 0.745) & (v_g <= 0.818)
+    char_fill_ratio = float((char_m & junction_zone).sum()) / float(junction_zone.sum())
+    assert char_fill_ratio >= 0.90, (
+        f"Expected seamless dress-neck-head fill with zero green collar gap (>=0.90), got {char_fill_ratio:.3f}"
+    )
+
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[char_m] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132 == 133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    # Confirm zero green grass pixels inside the collar-neck junction in rendered output
+    junc_rgb = im0[junction_zone]
+    green_gap_px = (junc_rgb[:, 1] > junc_rgb[:, 0] + 0.04) & (junc_rgb[:, 1] > junc_rgb[:, 2] + 0.08)
+    assert float(green_gap_px.mean()) <= 0.03, (
+        f"Expected no green grass gap inside collar-neck junction (<=3%), got {float(green_gap_px.mean()):.3f}"
+    )
+
+    # 2) Richer lower-right foreground grass framing (`u in [0.74, 0.99], v in [0.72, 0.99]`)
+    lr_zone = (u_g >= 0.74) & (u_g <= 0.99) & (v_g >= 0.72) & (v_g <= 0.99)
+    veg_lr = (im0[lr_zone, 1] > im0[lr_zone, 2] + 0.05) & (im0[lr_zone, 0] > im0[lr_zone, 2] + 0.04)
+    assert float(veg_lr.mean()) >= 0.55, f"Expected lush olive-gold lower-right foreground grass (>=55%), got {float(veg_lr.mean()):.3f}"
+
+    # 3) Layered broad-brush cumulus contrast in upper-right sky
+    cloud_roi = (u_g >= 0.68) & (u_g <= 0.96) & (v_g >= 0.02) & (v_g <= 0.24)
+    cl_luma = 0.2126 * im0[cloud_roi, 0] + 0.7152 * im0[cloud_roi, 1] + 0.0722 * im0[cloud_roi, 2]
+    assert float(np.percentile(cl_luma, 95) - np.percentile(cl_luma, 10)) >= 0.16
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["seamless_neck_collar_no_green_gap"] is True
+        assert amy_3d["wider_warm_peach_neck_bridge"] is True
+        assert len(amy_3d["pigments_rgba"]["r71_neck_warm_peach_lit"]) == 4
+        assert len(amy_3d["pigments_rgba"]["r71_neck_warm_peach_shadow"]) == 4
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    grass_3d = tm.compute_05_03a_foreground_overlap_grass(frame_idx=132)
+    assert grass_3d["richer_lower_right_foreground_grass_framing"] is True
+    assert grass_3d["layered_broad_brush_cumulus_puffs"] is True
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round71_05_04a_feathered_grass_shadow_cohesive_dappled_meadow_and_relaxed_ren():
+    """Verify Round 71 `05-04a`:
+    1) Ren's cast shadow is a soft, feathered painterly olive-moss shadow textured with directional grass
+       brush strokes (softer edge gradient than a crisp paper-doll cutout, zero beaded bumps).
+    2) Surrounding meadow is a warm, cohesive dappled golden-olive gouache carpet (no harsh dark-green zebra
+       streaks against bright lemon-yellow: meadow p95 - p05 bounded cleanly while full-frame DR >= 0.44).
+    3) Relaxed Ren overhead silhouette, bit-exact on-2s, 0 forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(71041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=71041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=71041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Feathered cast shadow edge (no razor-sharp paper-doll cliff jump along shadow torso boundary)
+    shd_edge_roi = (xx >= 0.22 * W) & (xx <= 0.42 * W) & (yy >= 0.30 * H) & (yy <= 0.65 * H)
+    gx_shd = np.abs(np.diff(luma, axis=1))
+    edge_p99 = float(np.percentile(gx_shd[:, :-1][shd_edge_roi[:, :-2]], 99))
+    assert edge_p99 <= 0.14, f"Expected softly feathered cast shadow edge (p99 |dL/dx| <= 0.14), got {edge_p99:.3f}"
+
+    # 2) Cohesive dappled golden-olive meadow without harsh dark-green zebra streaks
+    open_meadow = ((xx <= 0.20 * W) | (xx >= 0.68 * W)) & (yy >= 0.10 * H) & (yy <= 0.90 * H)
+    m_p05 = float(np.percentile(luma[open_meadow], 5))
+    m_p95 = float(np.percentile(luma[open_meadow], 95))
+    assert m_p05 >= 0.34, f"Expected soft organic moss pockets (no dark zebra streaks, p05 >= 0.34), got {m_p05:.3f}"
+    assert m_p95 <= 0.84, f"Expected warm golden-olive meadow (no harsh lemon glare, p95 <= 0.84), got {m_p95:.3f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["feathered_grass_textured_cast_shadow"] is True
+    assert hol_3d["cohesive_dappled_golden_olive_meadow"] is True
+    assert hol_3d["zero_zebra_meadow_streaks"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        boy_3d = bc.compute_05_04a_lying_boy_pose()
+        assert boy_3d["relaxed_natural_arm_splay"] is True
+        assert boy_3d["softer_painterly_hair_brushwork"] is True
+        for rgba in boy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round71_05_01a_sculptural_multitier_cumulus_stacks_and_grounded_olive_umber_reeds():
+    """Verify Round 71 `05-01a` (keeping `05-01b` 100% untouched & distinct):
+    1) Sculptural, multi-tiered broad-brush gouache cumulus stacks curving along BOTH upper-left and
+       upper-right sky bowl (#F8F2E2 sunlit billow crests + #899EB8 cool slate-periwinkle undersides),
+       while keeping Round 68's clean zero-speckle dusty-cerulean sky (`0% cyan_teal`).
+    2) Grounded backlit olive-umber foreground reed bases (#3D4722-#4E582C) transitioning into golden-ochre tips.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (gated on `shot_id == "05-01a"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a_raw = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1a = ppost.enforce_palette_safety(im_1a_raw)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    forb = pal.check_forbidden_colors(im_1a)
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+    assert float(np.mean(np.abs(im_1a - im_1b))) >= 0.08, "05-01a and 05-01b must remain visually distinct"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma = (0.2126 * im_1a[..., 0] + 0.7152 * im_1a[..., 1] + 0.0722 * im_1a[..., 2]).astype(np.float32)
+    is_cloud_cream = (luma >= 0.76) & (im_1a[..., 0] >= 0.74) & (im_1a[..., 2] >= 0.66)
+
+    # 1) Sculptural multi-tiered cumulus stacks on BOTH upper-left and upper-right sky bowl
+    ul_stack = (xx >= 0.14 * W) & (xx <= 0.46 * W) & (yy >= 0.00 * H) & (yy <= 0.48 * H)
+    ur_stack = (xx >= 0.62 * W) & (xx <= 0.94 * W) & (yy >= 0.04 * H) & (yy <= 0.36 * H)
+    assert float((is_cloud_cream & ul_stack).sum()) / float(ul_stack.sum()) >= 0.10
+    assert float((is_cloud_cream & ur_stack).sum()) / float(ur_stack.sum()) >= 0.06
+
+    # 2) Grounded backlit olive-umber reed bases in lower-left & lower-right corners
+    reed_bases = ((xx <= 0.22 * W) | (xx >= 0.78 * W)) & (yy >= 0.76 * H)
+    assert float(np.percentile(luma[reed_bases], 20)) <= 0.34, (
+        f"Expected rich backlit olive-umber reed bases (p20 <= 0.34), got {float(np.percentile(luma[reed_bases], 20)):.3f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA, gated on shot_id == "05-01a")
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=0)
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b", frame_idx=22)
+    assert spec_1a["sculptural_multi_tiered_gouache_cumulus_stacks"] is True
+    assert spec_1a["grounded_olive_umber_reed_bases"] is True
+    assert spec_1b["sculptural_multi_tiered_gouache_cumulus_stacks"] is False
+    assert spec_1b["grounded_olive_umber_reed_bases"] is False
+    for rgba in spec_1a["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

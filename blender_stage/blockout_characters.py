@@ -1410,6 +1410,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "clean_sloped_shoulder_neck_silhouette": True,
         "smooth_rounded_shoulder_scoop_collar": True,
         "zero_blocky_shoulder_step_or_grey_neck_bar": True,
+        "seamless_neck_collar_no_green_gap": True,
+        "wider_warm_peach_neck_bridge": True,
         "pigments": {
             "dress_cream_lit": np.array([0.937, 0.925, 0.894], dtype=np.float32),      # #EFECE4 warm sunlit ivory linen
             "dress_periwinkle_shd": np.array([0.710, 0.741, 0.816], dtype=np.float32), # #B5BDD0 cool periwinkle-lavender crease shadow
@@ -1434,6 +1436,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "hair_rim_warm_umber": _srgb_to_lin((0.542, 0.464, 0.394)),
             "hair_rim_warm_gold": _srgb_to_lin((0.632, 0.556, 0.448)),
             "r70_neck_rose_peach": _srgb_to_lin((0.875, 0.686, 0.576)),
+            "r71_neck_warm_peach_lit": _srgb_to_lin((0.886, 0.706, 0.588)),
+            "r71_neck_warm_peach_shadow": _srgb_to_lin((0.788, 0.592, 0.478)),
         },
     }
 
@@ -1494,6 +1498,8 @@ def compute_05_04a_lying_boy_pose():
         "smooth_pullback_shoulder_sleeve_aa": True,
         "refined_cream_periwinkle_tee_folds": True,
         "muted_slate_denim_trousers": True,
+        "relaxed_natural_arm_splay": True,
+        "softer_painterly_hair_brushwork": True,
         "pigments_rgba": {
             "tee_cream_rim": _srgb_to_lin((0.960, 0.949, 0.900)),        # #FAF4E6 sunlit left-shoulder/collar rim
             "tee_cream_lit": _srgb_to_lin((0.954, 0.939, 0.892)),        # #F3EFE3 sunlit cream-white tee
@@ -1506,5 +1512,7 @@ def compute_05_04a_lying_boy_pose():
             "denim_slate_lit": _srgb_to_lin((0.302, 0.376, 0.455)),      # #4D6074 muted slate-denim blue-grey trousers
             "denim_slate_shd": _srgb_to_lin((0.212, 0.271, 0.337)),      # #364556 slate-denim fold shadow
             "contact_shadow_moss": _srgb_to_lin((0.215, 0.272, 0.112)),  # subtle grounded olive-moss contact shadow
+            "r71_hair_painterly_lit": _srgb_to_lin((0.258, 0.264, 0.358)),
+            "r71_hair_painterly_shd": _srgb_to_lin((0.138, 0.144, 0.214)),
         },
     }

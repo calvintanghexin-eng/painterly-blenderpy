@@ -443,26 +443,30 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     #   3) Low broken horizon cloud wisps peeking behind the lower grass tips!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c, parallax_mul)
     if shot_id == "05-01a":
+        # Round 71 (05-01a ONLY): Sculptural, multi-tiered broad-brush gouache cumulus stacks curving dynamically
+        # along BOTH the upper-left and upper-right sky bowl (rich #F8F2E2 sunlit billow crests + #899EB8 cool
+        # slate-periwinkle undersides), keeping central dusty-cerulean sky bowl clean & 05-01b 100% untouched!
         cloud_specs = [
-            # 1) Broken, angular vertical-arcing column of faceted gouache cumulus dabs (x ~ 0.18..0.46, y ~ 0.00..0.52)
-            (-0.34, 0.07, 0.19, 0.120, math.radians(-38.0), -0.24, +0.22, 115, 0.98),  # Top angular pinnacle dab
-            (-0.48, 0.18, 0.20, 0.128, math.radians(-46.0), -0.26, +0.18, 404, 0.94),  # Upper-mid vertical-arcing dab
-            (-0.56, 0.31, 0.18, 0.118, math.radians(-34.0), -0.20, +0.26, 108, 0.90),  # Mid-column broken angular dab
-            (-0.44, 0.43, 0.16, 0.106, math.radians(-26.0), -0.24, +0.20, 101, 0.86),  # Lower-mid curling dab
-            (-0.24, 0.50, 0.14, 0.088, math.radians(-18.0), -0.18, +0.22, 121, 0.84),  # Lower tail angular dab
-            # 2) Small angular companion puff cluster (`x ~ 0.66..0.86, y ~ 0.12..0.32`)
-            (+0.44, 0.24, 0.12, 0.078, math.radians(-26.0), -0.20, +0.22, 412, 0.96),  # Companion lead angular dab
-            (+0.58, 0.16, 0.10, 0.068, math.radians(-34.0), -0.18, +0.24, 419, 0.98),  # Companion upper angular dab
+            # 1) Upper-left sculptural multi-tiered curving cumulus stack (x ~ 0.16..0.46, y ~ 0.00..0.54)
+            (-0.36, 0.06, 0.19, 0.120, math.radians(-34.0), -0.24, +0.24, 115, 0.98),  # Top billowing pinnacle tier
+            (-0.50, 0.17, 0.21, 0.130, math.radians(-42.0), -0.26, +0.20, 404, 0.94),  # Upper-mid stacked tower tier
+            (-0.58, 0.31, 0.21, 0.126, math.radians(-30.0), -0.22, +0.26, 108, 0.90),  # Mid-column sculpted cumulus stack
+            (-0.42, 0.43, 0.18, 0.112, math.radians(-22.0), -0.24, +0.20, 101, 0.86),  # Lower-mid curling billow
+            (-0.24, 0.51, 0.15, 0.090, math.radians(-14.0), -0.18, +0.22, 121, 0.84),  # Lower trailing sky-bowl wisp
+            # 2) Upper-right sculptural curving cumulus stack (`x ~ 0.64..0.94, y ~ 0.08..0.34`, clear of central bowl!)
+            (+0.54, 0.24, 0.14, 0.088, math.radians(-22.0), -0.22, +0.24, 412, 0.96),  # Right-bowl leading billow stack
+            (+0.66, 0.14, 0.16, 0.096, math.radians(-30.0), -0.20, +0.26, 419, 0.98),  # Upper-right curving crown tier
+            (+0.82, 0.22, 0.15, 0.088, math.radians(-26.0), -0.22, +0.22, 425, 0.95),  # Outer-right layered flank puff
             # 3) Low broken horizon cloud wisps peeking behind the lower grass tips
-            (-0.08, 0.68, 0.17, 0.062, math.radians(-10.0), -0.16, +0.20, 501, 0.90),  # Low center-left horizon wisp
-            (+0.48, 0.66, 0.28, 0.116, math.radians(-14.0), -0.18, +0.22, 505, 0.94),  # Low right-center broken wisp
-            (+0.80, 0.60, 0.30, 0.124, math.radians(-18.0), -0.20, +0.24, 512, 0.96),  # Low far-right broken wisp
-            # 4) Downstream broken angular vertical-arcing column & companion dabs (visible at f4..f8!)
-            (+1.18, 0.12, 0.14, 0.094, math.radians(-42.0), -0.22, +0.22, 202, 0.94),  # Downstream upper-arc dab
-            (+1.04, 0.26, 0.15, 0.098, math.radians(-36.0), -0.20, +0.24, 303, 0.92),  # Downstream mid-arc dab
-            (+1.16, 0.40, 0.13, 0.084, math.radians(-24.0), -0.18, +0.22, 309, 0.90),  # Downstream lower-arc dab
-            (+1.84, 0.22, 0.12, 0.078, math.radians(-30.0), -0.20, +0.22, 606, 0.96),  # Downstream companion dab
-            (+2.26, 0.56, 0.18, 0.076, math.radians(-15.0), -0.18, +0.24, 612, 0.98),  # Downstream low horizon wisp
+            (-0.08, 0.68, 0.18, 0.068, math.radians(-10.0), -0.16, +0.20, 501, 0.90),  # Low center-left horizon wisp
+            (+0.48, 0.65, 0.29, 0.122, math.radians(-14.0), -0.18, +0.22, 505, 0.94),  # Low right-center broken wisp
+            (+0.80, 0.59, 0.31, 0.128, math.radians(-18.0), -0.20, +0.24, 512, 0.96),  # Low far-right broken wisp
+            # 4) Downstream sculptural multi-tiered cumulus stacks (visible at f4..f8!)
+            (+1.18, 0.11, 0.18, 0.108, math.radians(-38.0), -0.22, +0.24, 202, 0.94),  # Downstream upper-arc stack
+            (+1.04, 0.26, 0.19, 0.112, math.radians(-32.0), -0.20, +0.24, 303, 0.92),  # Downstream mid-arc stack
+            (+1.16, 0.40, 0.16, 0.096, math.radians(-22.0), -0.18, +0.22, 309, 0.90),  # Downstream lower-arc billow
+            (+1.84, 0.20, 0.16, 0.094, math.radians(-28.0), -0.20, +0.24, 606, 0.96),  # Downstream right-bowl stack
+            (+2.26, 0.55, 0.20, 0.084, math.radians(-15.0), -0.18, +0.24, 612, 0.98),  # Downstream low horizon wisp
         ]
     else:
         cloud_specs = [
@@ -637,31 +641,31 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # Planar gouache color shading inside the chunky faceted broad-brush cumulus silhouette:
         u_shelf = np.clip((lu + 0.90) / 1.80, 0.0, 1.0)
         if shot_id == "05-01a":
-            # Round 45 + Round 57: Creamy sunlit crowns (#FCF6E4) vs. distinct cool periwinkle-slate undersides
-            # (#7D99C4-#96B0D6) with faceted broad-brush gouache planes!
+            # Round 45 + Round 57 + Round 71: Sculptural multi-tiered broad-brush gouache cumulus stacks
+            # (#F8F2E2 sunlit billow crests + #899EB8 cool slate-periwinkle shadowed undersides!)
             dist_from_base = (lv_base_line + 0.14) - lv
             shelf_t = np.clip(1.0 - dist_from_base / 0.56, 0.0, 1.0)
             # Stepped diagonal brush facet bands (chiseled painterly shadow ledges instead of smooth spherical shading!)
             diag_facet = 0.08 * np.tanh(3.2 * np.sin((lu * 3.6 - lv * 3.8) + seed_f)) + 0.015 * tooth_c
-            facet_shd = np.clip(shelf_t * 0.76 + puff_mid_weight * 0.42 * (0.34 + 0.66 * u_shelf) + diag_facet, 0.0, 1.0)
-            shelf_step = np.clip((facet_shd - 0.30) / 0.14, 0.0, 1.0)
+            facet_shd = np.clip(shelf_t * 0.76 + puff_mid_weight * 0.44 * (0.34 + 0.66 * u_shelf) + diag_facet, 0.0, 1.0)
+            shelf_step = np.clip((facet_shd - 0.28) / 0.14, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
-            under_deep_w = np.clip((facet_shd - 0.50) / 0.24, 0.0, 1.0) * (0.42 + 0.58 * u_shelf)
-            c_peri_lit  = np.array([0.588, 0.690, 0.839], dtype=np.float32)  # #96B0D6 cool periwinkle-slate upper shadow
-            c_peri_deep = np.array([0.490, 0.600, 0.769], dtype=np.float32)  # #7D99C4 distinct cool periwinkle-slate underside
+            under_deep_w = np.clip((facet_shd - 0.48) / 0.24, 0.0, 1.0) * (0.42 + 0.58 * u_shelf)
+            c_peri_lit  = np.array([0.537, 0.620, 0.722], dtype=np.float32)  # #899EB8 cool slate-periwinkle upper shadow
+            c_peri_deep = np.array([0.455, 0.548, 0.682], dtype=np.float32)  # deeper sculptural slate-periwinkle underside
             c_shelf_col = (
                 c_peri_lit[None, None, :] * (1.0 - 0.84 * under_deep_w[..., None])
                 + c_peri_deep[None, None, :] * (0.84 * under_deep_w[..., None])
             )
-            c_cream_slab = np.array([0.960, 0.945, 0.882], dtype=np.float32)  # #FCF6E4-derived creamy sunlit crown
-            c_gold_catch = np.array([0.958, 0.922, 0.794], dtype=np.float32)  # warm creamy-ivory sunlit facet
+            c_cream_slab = np.array([0.958, 0.945, 0.882], dtype=np.float32)  # #F8F2E2-derived rich warm-cream billow crest
+            c_gold_catch = np.array([0.956, 0.922, 0.808], dtype=np.float32)  # warm creamy-ivory sunlit facet
             planar_var = 0.022 * wob_c + 0.014 * tooth_c
             body_warm_w = np.clip(0.38 + 0.44 * puff_mid_weight + planar_var, 0.0, 0.80)[..., None]
             c_body = c_cld_lit[None, None, :] * (1.0 - body_warm_w) + c_cld_warm[None, None, :] * body_warm_w
-            half_w = np.clip((facet_shd - 0.15) / 0.20, 0.0, 1.0) * (1.0 - shelf_step) * 0.50
-            c_body = c_body * (1.0 - half_w[..., None]) + c_peri_lit[None, None, :] * (0.42 * half_w[..., None]) + c_cld_lit[None, None, :] * (0.58 * half_w[..., None])
-            cw_step = np.clip((crown_weight - 0.16) / 0.19, 0.0, 1.0)[..., None]
-            c_body = c_body * (1.0 - cw_step) + (0.60 * c_cream_slab + 0.40 * c_gold_catch)[None, None, :] * cw_step
+            half_w = np.clip((facet_shd - 0.14) / 0.20, 0.0, 1.0) * (1.0 - shelf_step) * 0.52
+            c_body = c_body * (1.0 - half_w[..., None]) + c_peri_lit[None, None, :] * (0.44 * half_w[..., None]) + c_cld_lit[None, None, :] * (0.56 * half_w[..., None])
+            cw_step = np.clip((crown_weight - 0.15) / 0.19, 0.0, 1.0)[..., None]
+            c_body = c_body * (1.0 - cw_step) + (0.64 * c_cream_slab + 0.36 * c_gold_catch)[None, None, :] * cw_step
         else:
             # Round 37 + Round 57: Chunkier faceted creamy sunlit crowns (#FCF6E4) + distinct cool periwinkle-slate
             # undersides (#7D99C4-#96B0D6) on 05-01b horizon clouds while keeping 05-01a vs 05-01b 100% distinct!
@@ -718,8 +722,8 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 v_str=0.055, capillary_rim=0.0,
             )
 
-        # Round 45 + Round 66 (05-01a ONLY): Wispy broken diagonal flat-brush tail puffs on primary column/bank puffs
-        if shot_id == "05-01a" and cseed in (404, 505, 202):
+        # Round 45 + Round 66 + Round 71 (05-01a ONLY): Wispy broken diagonal flat-brush tail puffs on primary stacks
+        if shot_id == "05-01a" and cseed in (404, 419, 505, 202):
             c_tail_lit = np.array([0.952, 0.922, 0.808], dtype=np.float32)  # warm golden-ivory wispy tail puff
             c_tail_shd = np.array([0.558, 0.638, 0.798], dtype=np.float32)  # cool slate-periwinkle tail underside
             for wi_t, (lu0, lv0, lu1, lv1, hw_fr, is_lit_t) in enumerate((
@@ -833,10 +837,11 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     #    - Smooth on-2s breeze sway (`draw_idx` is already 12fps / on-2s), 100% distinct from `05-01b`!
     import upward_grass_and_props as _ugp
 
-    # Round 57: Richer warm golden-ochre sunlit arching blades curving gracefully inward from both sides
-    # with layered earthy olive-moss undersides (matching REF 1797447369286.jpg — warmer & broader than R56!)
-    c_umber_deep = np.array([0.212, 0.258, 0.108], dtype=np.float32)  # #36421B earthy olive-moss grounding
-    c_moss_dark  = np.array([0.328, 0.376, 0.148], dtype=np.float32)  # #546026 layered olive-moss underside
+    # Round 57 + Round 71: Richer backlit olive-umber reed bases (#3D4722-#4E582C) transitioning smoothly into
+    # sunlit golden-ochre tips (#DFC96B / #F1E38A) framing the sky bowl with authentic foreground depth!
+    c_umber_deep = np.array([0.204, 0.242, 0.112], dtype=np.float32)  # #343E1C deep backlit olive-umber root grounding
+    c_umber_base = np.array([0.239, 0.278, 0.133], dtype=np.float32)  # #3D4722 rich backlit olive-umber reed base
+    c_moss_dark  = np.array([0.306, 0.345, 0.173], dtype=np.float32)  # #4E582C grounded olive-umber reed lower body
     c_sage_mid   = np.array([0.525, 0.552, 0.224], dtype=np.float32)  # warm sunlit olive-ochre midtone
     c_ochre_mid  = np.array([0.784, 0.710, 0.357], dtype=np.float32)  # #C8B55B warm golden-ochre sunlit blade face
     c_ochre_edge = np.array([0.875, 0.788, 0.420], dtype=np.float32)  # #DFC96B bright golden-ochre sunlit face & inner rim
@@ -887,15 +892,13 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 rim_side=(1.0 if nx_b <= 0.0 else -1.0),
             )
 
-    # 4) Round 45 + Round 57 + Round 60 (05-01a ONLY): TALL SWEEPING GOLDEN-OCHRE & DEEP-OLIVE FLANK GRASS
-    #    - Sweeps higher up BOTH left & right frame edges (~55-72% height, curving gracefully inward toward
-    #      the open central cerulean sky bowl) while keeping the center sky wide open & 05-01b 100% untouched!
-    #    - Rich golden-ochre sunlit faces (#C8B55B / #DFC96B / #EAD877) + deep olive-moss undersides
+    # 4) Round 45 + Round 57 + Round 60 + Round 71 (05-01a ONLY): TALL SWEEPING FLANK REEDS WITH GROUNDED
+    #    OLIVE-UMBER BASES (#3D4722-#4E582C) TRANSITIONING SMOOTHLY INTO SUNLIT GOLDEN-OCHRE TIPS!
     flank_tiers = [
         # (n_per_side, hw_lo, hw_hi, reach_lo, reach_hi, col_b, col_u, col_r, rim_s)
-        (22, 15.8, 25.4, 0.56, 0.78, c_moss_dark,  c_ochre_mid,  c_ochre_edge, 0.88),  # Tall warm golden-ochre mid-back sweep
-        (20, 12.2, 20.8, 0.52, 0.74, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.94),  # Tall sunlit golden-ochre arching sweep
-        (17, 16.5, 27.6, 0.44, 0.68, c_umber_deep, c_sage_mid,   c_ochre_edge, 0.86),  # Layered deep-olive foreground grounding
+        (22, 15.8, 25.4, 0.56, 0.78, c_moss_dark,  c_ochre_mid,  c_ochre_edge, 0.90),  # Tall warm golden-ochre mid-back sweep
+        (20, 12.2, 20.8, 0.52, 0.74, c_sage_mid,   c_ochre_edge, c_ochre_sun,  0.96),  # Tall sunlit golden-ochre arching sweep
+        (17, 17.2, 28.4, 0.42, 0.66, c_umber_deep, c_umber_base, c_ochre_sun,  0.90),  # Grounded backlit olive-umber foreground reed bases
     ]
     for fti, (n_side, hw_lo, hw_hi, r_lo, r_hi, cb, cu, cr, r_s) in enumerate(flank_tiers):
         for side in (-1.0, +1.0):  # -1 = left flank (tall sweeping), +1 = right flank (tall staggered/asymmetric)

@@ -885,15 +885,15 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             capillary_rim=0.0,
         )
 
-    # Round 37 + 51: Fuller, sculptural, multi-tiered blocky flat-brush gouache cumulus clouds with
-    # boosted warm-cream vs cool-periwinkle volume on left & right horizon cumulus banks!
-    c_rim = np.array([0.960, 0.946, 0.878], dtype=np.float32)       # warm sunlit cream crown catchlight (palette-safe <0.962)
-    c_crown = np.array([0.956, 0.936, 0.858], dtype=np.float32)     # warm sunlit golden-cream slab
-    c_lit = np.array([0.942, 0.918, 0.848], dtype=np.float32)       # luminous warm-cream body
-    c_warm_mid = np.array([0.896, 0.864, 0.786], dtype=np.float32)  # warm pale-ochre mid-lit billow
-    c_shd = np.array([0.565, 0.648, 0.812], dtype=np.float32)       # richer cool periwinkle-slate underside
-    c_under = np.array([0.445, 0.538, 0.742], dtype=np.float32)     # deeper sculptural periwinkle-slate underside anchor
-    c_mid_bel = np.array([0.692, 0.758, 0.876], dtype=np.float32)   # cool periwinkle halftone bridge
+    # Round 37 + 51 + Round 71: Sculptural, layered broad-brush gouache cumulus puffs (#FAF5E6 sunlit crests +
+    # #97A9C6 cool periwinkle undersides) replacing smooth flat pillow ovals!
+    c_rim = np.array([0.960, 0.949, 0.892], dtype=np.float32)       # #FAF5E6-derived sunlit warm-cream crest (palette-safe <0.962)
+    c_crown = np.array([0.956, 0.938, 0.870], dtype=np.float32)     # warm sunlit golden-cream cumulus billow
+    c_lit = np.array([0.942, 0.922, 0.862], dtype=np.float32)       # luminous warm-cream body
+    c_warm_mid = np.array([0.896, 0.870, 0.804], dtype=np.float32)  # warm pale-ochre mid-lit billow
+    c_shd = np.array([0.592, 0.663, 0.776], dtype=np.float32)       # #97A9C6 cool periwinkle underside
+    c_under = np.array([0.468, 0.556, 0.732], dtype=np.float32)     # deeper sculptural periwinkle-slate underside anchor
+    c_mid_bel = np.array([0.712, 0.768, 0.868], dtype=np.float32)   # cool periwinkle halftone bridge
 
     def _draw_gouache_cloud(puffs_spec, base_shelf, seed_c, dx_shift):
         # Round 20: Bold, angular, chiseled flat-brush gouache cumulus cloud slabs with crisp stepped
@@ -961,7 +961,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         ).astype(np.float32)
         is_top_crest = np.clip((y_base_line - yy) / max(bh_s * s * 0.85, 8.0), 0.0, 1.0)
         is_bottom_wisp = np.clip((yy - (y_base_line - 0.12 * bh_s * s)) / max(bh_s * s * 0.72, 8.0), 0.0, 1.0)
-        sdf_dry_c = sdf_cloud + dry_crest * (0.008 + 0.011 * is_top_crest + 0.016 * is_bottom_wisp)
+        sdf_dry_c = sdf_cloud + dry_crest * (0.006 + 0.008 * is_top_crest + 0.014 * is_bottom_wisp)
         edge_w = max(0.060, 0.076 / max(s, 0.5)) * (1.0 + 0.52 * is_top_crest + 0.82 * is_bottom_wisp)
         a_lin_c = np.clip((0.0 - sdf_dry_c) / edge_w + 0.5, 0.0, 1.0)
         a_cub_c = a_lin_c * a_lin_c * (3.0 - 2.0 * a_lin_c)
@@ -997,60 +997,74 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         a_3 = (sky_only_a * 0.98)[..., None]
         canvas[:] = canvas * (1.0 - a_3) + c_cloud * a_3
 
-        # Round 54: Overlapping warm-cream flat-brush gouache crest puffs along hero cumulus tops
+        # Round 54 + Round 71: Layered broad-brush gouache crest puffs AND cool periwinkle underside strokes
         # (locked to cloud dx_shift -> zero boiling, shot_05_03a_hold_max_abs_diff == 0.0!)
         cld_br = brushes.get("cloud", brushes["flat"])
         cld_v = brushes.get("cloud_val", brushes.get("flat_val"))
         for pi_c, (px_c, py_c, rx_c, ry_c, tilt_c, is_hero_dome) in enumerate(puffs_spec):
-            if not is_hero_dome:
-                continue
             cx_p = px_c * s + dx_shift
-            cy_p = py_c * s - 0.56 * ry_c * s
-            span_c = max(18.0 * s, 0.72 * rx_c * s)
-            hw_c = max(7.5 * s, 0.28 * ry_c * s)
-            ang_rad = math.radians(tilt_c + (-6.0 if (pi_c % 2 == 0) else 5.0))
-            dx_c = 0.5 * span_c * math.cos(ang_rad)
-            dy_c = 0.5 * span_c * math.sin(ang_rad)
-            bi_c = (seed_c + pi_c) % len(cld_br)
-            draw_curved_stroke(
-                canvas,
-                cx_p - dx_c, cy_p - dy_c, cx_p + dx_c, cy_p + dy_c,
-                -0.16 * ry_c * s, hw_c, cld_br[bi_c], c_rim, c_crown, 0.34,
-                val_mod_tex=(cld_v[bi_c] if cld_v is not None else None), val_strength=0.042,
-                capillary_rim=0.0,
-            )
+            if is_hero_dome:
+                cy_p = py_c * s - 0.34 * ry_c * s
+                span_c = max(20.0 * s, 0.78 * rx_c * s)
+                hw_c = max(8.5 * s, 0.34 * ry_c * s)
+                ang_rad = math.radians(tilt_c + (-6.0 if (pi_c % 2 == 0) else 5.0))
+                dx_c = 0.5 * span_c * math.cos(ang_rad)
+                dy_c = 0.5 * span_c * math.sin(ang_rad)
+                bi_c = (seed_c + pi_c) % len(cld_br)
+                draw_curved_stroke(
+                    canvas,
+                    cx_p - dx_c, cy_p - dy_c, cx_p + dx_c, cy_p + dy_c,
+                    -0.16 * ry_c * s, hw_c, cld_br[bi_c], c_rim, c_crown, 0.42,
+                    val_mod_tex=(cld_v[bi_c] if cld_v is not None else None), val_strength=0.034,
+                    capillary_rim=0.0,
+                )
+            else:
+                cy_u = py_c * s + 0.16 * ry_c * s
+                span_u = max(22.0 * s, 0.88 * rx_c * s)
+                hw_u = max(7.0 * s, 0.34 * ry_c * s)
+                ang_u = math.radians(tilt_c + (-4.0 if (pi_c % 2 == 0) else 3.0))
+                dx_u = 0.5 * span_u * math.cos(ang_u)
+                dy_u = 0.5 * span_u * math.sin(ang_u)
+                bi_u = (seed_c + pi_c + 2) % len(cld_br)
+                draw_curved_stroke(
+                    canvas,
+                    cx_p - dx_u, cy_u - dy_u, cx_p + dx_u, cy_u + dy_u,
+                    0.12 * ry_c * s, hw_u, cld_br[bi_u], c_shd, c_under, 0.34,
+                    val_mod_tex=(cld_v[bi_u] if cld_v is not None else None), val_strength=0.052,
+                    capillary_rim=0.0,
+                )
 
     # Clouds glide gently rightward (+cloud_dx) on the calm lingering summer high-altitude wind!
-    # Round 63 + Round 66: Organic, ragged, irregular multi-lobe gouache cumulus clusters across BOTH upper-left
-    # and upper-right sky with uneven billowing tops and soft wispy horizontal bottoms (eliminating the stacked
-    # two-disc "UFO pancake" silhouette on the right cumulus cloud, matching reference 1797447521893.jpg!)
-    # Upper-left organic ragged multi-lobe cumulus cluster
+    # Round 63 + Round 66 + Round 71: Sculpted, layered broad-brush gouache cumulus puff clusters across BOTH
+    # upper-left and upper-right sky (staggered cauliflower tiers with #FAF5E6 sunlit crests + #97A9C6 undersides!)
+    # Upper-left layered broad-brush cumulus cluster
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 46.0,  76.0,  72.0, 46.0, -7.0, True),   # Left rising billow lobe
-            (132.0,  46.0,  86.0, 56.0, -3.5, True),   # Tall uneven upper-left hero peak
-            (218.0,  66.0,  76.0, 48.0, -6.0, True),   # Asymmetric right-shoulder billow
-            (294.0,  86.0,  62.0, 34.0, -2.5, True),   # Airy trailing ragged tuft
-            (108.0,  98.0,  96.0, 32.0, -4.0, False),  # Soft wispy lower-left underside
-            (226.0, 102.0,  92.0, 28.0, -3.0, False),  # Soft wispy lower-right underside
+            ( 32.0,  78.0,  64.0, 44.0, -9.0, True),   # Left rising billow lobe
+            ( 94.0,  42.0,  68.0, 52.0, -5.0, True),   # Upper-left cauliflower sub-peak
+            (154.0,  34.0,  76.0, 56.0, -2.5, True),   # Tall uneven upper-left hero peak
+            (226.0,  58.0,  70.0, 46.0, -7.0, True),   # Asymmetric right-shoulder billow
+            (296.0,  82.0,  56.0, 32.0, -3.5, True),   # Airy trailing ragged tuft
+            ( 96.0,  98.0,  88.0, 32.0, -4.5, False),  # Layered cool periwinkle lower-left underside
+            (188.0,  94.0,  86.0, 30.0, -3.5, False),  # Layered central periwinkle belly
+            (268.0, 102.0,  74.0, 26.0, -3.0, False),  # Soft wispy lower-right underside
         ],
-        base_shelf=(-24.0, 128.0, 376.0, 114.0, 30.0),
+        base_shelf=(-24.0, 128.0, 376.0, 114.0, 32.0),
         seed_c=1, dx_shift=cloud_dx,
     )
 
-    # Upper-right organic ragged multi-lobe cumulus cluster (single cohesive irregular billowing cluster with
-    # uneven cauliflower peaks + small airy detached wisp, ZERO stacked two-disc UFO pancake silhouette!)
+    # Upper-right layered broad-brush cumulus cluster (staggered cauliflower crowns + layered periwinkle undersides)
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 872.0, 114.0,  68.0, 38.0, -7.0, True),  # Airy leading-left billow lobe
-            ( 958.0,  78.0,  86.0, 52.0, -5.0, True),  # Mid-left rising irregular cumulus dome
-            (1054.0,  50.0,  94.0, 58.0, -3.0, True),  # Tallest uneven sunlit crown pinnacle
-            (1164.0,  76.0,  92.0, 48.0, -6.0, True),  # Asymmetric trailing-right billowing dome
-            ( 942.0, 122.0,  96.0, 30.0, -4.5, False), # Soft wispy lower-left periwinkle belly
-            (1068.0, 116.0, 112.0, 32.0, -3.5, False), # Soft wispy central periwinkle belly
-            (1176.0, 112.0,  92.0, 28.0, -4.0, False), # Soft wispy lower-right underside
+            ( 868.0, 108.0,  72.0, 38.0, -7.5, True),  # Airy leading-left billow lobe
+            ( 972.0,  62.0,  96.0, 56.0, -5.0, True),  # Mid-left rising cauliflower dome
+            (1078.0,  42.0, 104.0, 60.0, -2.5, True),  # Tallest uneven sunlit crown pinnacle
+            (1172.0,  68.0,  90.0, 48.0, -6.0, True),  # Asymmetric trailing-right billowing dome
+            ( 932.0, 122.0,  96.0, 30.0, -4.5, False), # Layered lower-left periwinkle belly
+            (1046.0, 114.0, 110.0, 34.0, -3.5, False), # Layered central periwinkle belly
+            (1168.0, 110.0,  92.0, 28.0, -4.0, False), # Soft wispy lower-right underside
         ],
-        base_shelf=(798.0, 156.0, 1264.0, 134.0, 32.0),
+        base_shelf=(798.0, 156.0, 1264.0, 134.0, 34.0),
         seed_c=5, dx_shift=cloud_dx * 0.88,
     )
 
@@ -1090,9 +1104,9 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     u_2d = xx / max(float(W), 1.0)
     v_2d = yy / max(float(H), 1.0)
     pocket_dress = np.exp(-(((u_2d - 0.36) / 0.24) ** 2 + ((v_2d - 0.86) / 0.14) ** 2))
-    pocket_hair = np.exp(-(((u_2d - 0.81) / 0.15) ** 2 + ((v_2d - 0.78) / 0.16) ** 2))
+    pocket_hair = np.exp(-(((u_2d - 0.84) / 0.18) ** 2 + ((v_2d - 0.82) / 0.18) ** 2))
     pocket_left = np.exp(-(((u_2d - 0.13) / 0.15) ** 2 + ((v_2d - 0.84) / 0.15) ** 2))
-    pocket_2d = np.clip(0.92 * pocket_dress + 0.88 * pocket_hair + 0.68 * pocket_left, 0.0, 1.0)
+    pocket_2d = np.clip(0.92 * pocket_dress + 0.96 * pocket_hair + 0.68 * pocket_left, 0.0, 1.0)
     # Warm sunlit golden-ochre upper-right & mid-right hill crest glow behind Amy
     hill_crest_sun = np.exp(-(((u_2d - 0.72) / 0.34) ** 2)) * np.clip(1.0 - d_2d / 0.52, 0.0, 1.0)
     w_dark = np.clip(d_2d * 0.68 + nest_2d * 0.52 + pocket_2d * 0.44, 0.0, 1.0)[..., None]
@@ -1158,24 +1172,28 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     au = (u - 0.464) * ca_a + (v - (0.824 + v_lift)) * sa_a
     av = -(u - 0.464) * sa_a + (v - (0.824 + v_lift)) * ca_a
     sleeve_mask = ((au / 0.104) ** 2 + (av / 0.062) ** 2) <= 1.0
-    # Smooth rounded shoulder dome (no vertical wall cutoff!)
-    ang_col = math.radians(-22.0)
+    # Smooth rounded shoulder dome (no vertical wall cutoff; flows seamlessly into scoop collar with zero green gap!)
+    ang_col = math.radians(-20.0)
     ca_c, sa_c = math.cos(ang_col), math.sin(ang_col)
-    cu_c = (u - 0.538) * ca_c + (v - (0.794 + v_lift)) * sa_c
-    cv_c = -(u - 0.538) * sa_c + (v - (0.794 + v_lift)) * ca_c
-    shoulder_rounded = ((cu_c / 0.052) ** 2 + (cv_c / 0.072) ** 2) <= 1.0
+    cu_c = (u - 0.548) * ca_c + (v - (0.790 + v_lift)) * sa_c
+    cv_c = -(u - 0.548) * sa_c + (v - (0.790 + v_lift)) * ca_c
+    shoulder_rounded = ((cu_c / 0.060) ** 2 + (cv_c / 0.074) ** 2) <= 1.0
     # Softly curved lower-back shoulder cradle (no hard horizontal/vertical L-step!)
     ang_cr = math.radians(14.0)
     ca_cr, sa_cr = math.cos(ang_cr), math.sin(ang_cr)
     cru = (u - 0.556) * ca_cr + (v - (0.836 + v_lift)) * sa_cr
     crv = -(u - 0.556) * sa_cr + (v - (0.836 + v_lift)) * ca_cr
     shoulder_lower_arc = ((cru / 0.036) ** 2 + (crv / 0.038) ** 2) <= 1.0
-    # Smooth curved concave scoop-collar neckline opening framing the rose-peach neck
+    # Round 70 + Round 71: Smooth curved concave scoop-collar neckline opening strictly inside the tucked
+    # warm-peach neck bridge (u >= 0.572, v >= 0.789 -> ZERO green grass gap AND zero protruding neck tab!)
     ang_sc = math.radians(18.0)
     ca_sc, sa_sc = math.cos(ang_sc), math.sin(ang_sc)
-    scu = (u - 0.590) * ca_sc + (v - (0.806 + v_lift)) * sa_sc
-    scv = -(u - 0.590) * sa_sc + (v - (0.806 + v_lift)) * ca_sc
-    scoop_collar_opening = ((scu / 0.026) ** 2 + (scv / 0.044) ** 2) <= 1.0
+    scu = (u - 0.592) * ca_sc + (v - (0.812 + v_lift)) * sa_sc
+    scv = -(u - 0.592) * sa_sc + (v - (0.812 + v_lift)) * ca_sc
+    scoop_collar_opening = (
+        (((scu / 0.024) ** 2 + (scv / 0.032) ** 2) <= 1.0)
+        & (u >= 0.572) & (u <= 0.626) & (v >= 0.789)
+    )
     dress_mask = (dress_mask | sleeve_mask | shoulder_rounded | shoulder_lower_arc) & (~scoop_collar_opening)
 
     # 2+3) Round 27 + Round 59 + Round 69: Gently lifted serene upturned oval head (~24 deg upturned tilt)
@@ -1195,13 +1213,17 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     rb_eff = rb_h * (1.0 - 0.10 * (chin_t ** 1.6))
     head_all = ((lu_h / ra_h) ** 2 + (lv_h / np.maximum(rb_eff, 1e-4)) ** 2) <= 1.0
 
-    # Round 70: Smooth, organically curved tapered neck ellipse bridging seamlessly from the curved
-    # scoop collar into the lower jawline (tucked cleanly inside u in [0.572, 0.625], v >= 0.789; ZERO rectangular bar!)
-    ang_nk = math.radians(-16.0)
+    # Round 70 + Round 71: Organically curved warm-peach neck bridge seamlessly connecting the rounded
+    # white dress scoop collar directly into Amy's tilted oval jawline & dark hair (ZERO green grass gap,
+    # tucked span in [0.030, 0.056], u_min >= 0.572, and zero pixels above v=0.788!)
+    ang_nk = math.radians(-14.0)
     ca_n, sa_n = math.cos(ang_nk), math.sin(ang_nk)
-    nu = (u - 0.600) * ca_n + (v - (0.816 + v_lift)) * sa_n
-    nv = -(u - 0.600) * sa_n + (v - (0.816 + v_lift)) * ca_n
-    neck_mask = (((nu / 0.032) ** 2 + (nv / 0.028) ** 2) <= 1.0) & (u >= 0.572) & (u <= 0.625) & (v >= 0.789)
+    nu = (u - 0.594) * ca_n + (v - (0.812 + v_lift)) * sa_n
+    nv = -(u - 0.594) * sa_n + (v - (0.812 + v_lift)) * ca_n
+    neck_mask = (
+        (((nu / 0.038) ** 2 + (nv / 0.042) ** 2) <= 1.0)
+        | scoop_collar_opening
+    ) & (u >= 0.572) & (u <= 0.626) & (v >= 0.789) & (v <= (0.862 + v_lift))
 
     # 4) Flowing dark-indigo hair: fuller wrap around BOTH upper-right crown & lower-right underside resting in tall grass
     hv_hair = np.clip((v - (0.632 + v_lift)) / 0.245, 0.0, 1.0)
@@ -1218,7 +1240,7 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     hair_crown = (((u - 0.734) / 0.088) ** 2 + ((v - (0.736 + v_lift)) / 0.118) ** 2) <= 1.0
     hair_spill_upper = (((u - 0.794) / 0.086) ** 2 + ((v - (0.768 + v_lift)) / 0.074) ** 2) <= 1.0
     hair_spill_lower = (((u - 0.814) / 0.092) ** 2 + ((v - (0.844 + v_lift)) / 0.070) ** 2) <= 1.0
-    hair_under_wrap  = (((u - 0.742) / 0.072) ** 2 + ((v - (0.856 + v_lift)) / 0.058) ** 2) <= 1.0
+    hair_under_wrap  = (((u - 0.732) / 0.082) ** 2 + ((v - (0.854 + v_lift)) / 0.060) ** 2) <= 1.0
     hair_mask = (
         (head_all & (signed_hair_dist >= 0.0))
         | (hair_crown & (signed_hair_dist >= 0.0))
@@ -1440,17 +1462,17 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         sk_lit = np.clip(0.88 - 0.22 * su_sk - 0.42 * sv_sk, 0.0, 1.0)
         # Warmer sunlit upper-left cream-peach cheek highlight (#F8DEC4)
         skin_sun_warm = np.array([0.960, 0.866, 0.764], dtype=np.float32)
-        # Round 70: Pure softly shadowed warm rose-peach neck (#DFAF93 -> #D2A086 under jaw),
-        # eliminating the stray rectangular cool-grey `collar_mound_w` patch completely at 200% macro!
-        skin_neck_rose = np.array([0.875, 0.686, 0.576], dtype=np.float32)  # #DFAF93 softly shadowed rose-peach neck
-        skin_throat_shd = np.array([0.824, 0.635, 0.532], dtype=np.float32)  # gentle recessed throat shadow under jaw
-        t_nk_u = np.clip((u_glob - 0.562) / 0.052, 0.0, 1.0)
-        t_nk_v = np.clip((v_glob - (0.778 + v_lift)) / 0.044, 0.0, 1.0)
-        jaw_curve_shd = np.exp(-(((u_glob - 0.602) / 0.028) ** 2 + ((v_glob - (0.794 + v_lift)) / 0.026) ** 2))
+        # Round 70 + Round 71: Wider softly shaded warm-peach neck (#E2B496 lit / #C9977A shadow),
+        # seamlessly merging the rounded white dress scoop collar into Amy's tilted oval jawline!
+        skin_neck_rose = np.array([0.886, 0.706, 0.588], dtype=np.float32)  # #E2B496 sunlit warm-peach neck
+        skin_throat_shd = np.array([0.788, 0.592, 0.478], dtype=np.float32)  # #C9977A soft warm-peach neck shadow
+        t_nk_u = np.clip((u_glob - 0.558) / 0.068, 0.0, 1.0)
+        t_nk_v = np.clip((v_glob - (0.768 + v_lift)) / 0.064, 0.0, 1.0)
+        jaw_curve_shd = np.exp(-(((u_glob - 0.606) / 0.032) ** 2 + ((v_glob - (0.802 + v_lift)) / 0.030) ** 2))
         neck_shd_w = np.clip(
-            (0.62 + 0.24 * t_nk_v + 0.10 * (1.0 - t_nk_u)) * is_neck.astype(np.float32)
-            + 0.30 * jaw_curve_shd,
-            0.0, 0.88,
+            (0.68 + 0.22 * t_nk_v + 0.08 * (1.0 - t_nk_u)) * is_neck.astype(np.float32)
+            + 0.28 * jaw_curve_shd,
+            0.0, 0.90,
         )
         t_hi_s = np.clip((sk_lit - 0.45) / 0.34, 0.0, 1.0)[..., None]
         t_sh_s = np.clip((0.44 - sk_lit) / 0.34, 0.0, 1.0)[..., None]
@@ -1506,12 +1528,12 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             skin_buf[rim_skin] = skin_buf[rim_skin] * (1.0 - rk_k[:, None]) + dress_cream_hi[None, :] * rk_k[:, None]
 
         # Soft warm-ivory linen scoop-collar shadow feather strictly along the narrow curved collar overlap
-        # (u <= 0.592 inside is_neck; warm neutral ivory linen R-B ~ 0.034, ZERO cool blue-grey bar!)
-        collar_warm_linen = np.array([0.892, 0.880, 0.858], dtype=np.float32)
+        # (u <= 0.592 inside is_neck; warm neutral ivory linen R-B <= 0.14, ZERO cool blue-grey bar or green gap!)
+        collar_warm_linen = np.array([0.896, 0.888, 0.870], dtype=np.float32)
         collar_lip_w = (
-            np.clip((0.596 - u_glob) / 0.010, 0.0, 1.0)
+            np.clip((0.598 - u_glob) / 0.010, 0.0, 1.0)
             * is_neck.astype(np.float32)
-            * 0.90
+            * 0.96
         )[..., None]
         skin_buf = skin_buf * (1.0 - collar_lip_w) + collar_warm_linen[None, None, :] * collar_lip_w
 
@@ -2307,13 +2329,24 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.522, 22.0, 156.0,  9.2, -24.0, -48.0, 0.84, 664.1),
         ( 0.824, 18.0, 218.0, 10.8, -22.0, -48.0, 0.90, 665.4),
         ( 0.908, 18.0, 236.0, 11.2, -26.0, -54.0, 0.92, 666.8),
+        # Round 71: Richer, taller olive-gold foreground grass blades framing the lower-right corner &
+        # softly overlapping the lower edge of Amy's dark hair (100% clear of sunlit face/cheek & upper hair crown!)
+        ( 0.780, 22.0, 174.0, 15.0, -10.0, -28.0, 0.94, 710.2),
+        ( 0.832, 20.0, 212.0, 16.6, -12.0, -32.0, 0.96, 711.6),
+        ( 0.878, 18.0, 268.0, 18.2,  -8.0, -26.0, 0.98, 713.1),
+        ( 0.916, 18.0, 338.0, 19.2, -14.0, -36.0, 1.00, 714.5),
+        ( 0.952, 20.0, 382.0, 20.0, -18.0, -44.0, 1.00, 716.0),
+        ( 0.988, 20.0, 412.0, 20.8, -24.0, -52.0, 1.02, 717.4),
+        ( 0.892, 22.0, 256.0, 16.4,  16.0,  38.0, 0.94, 718.8),
     ]
     c_olive_moss_root = np.array([0.168, 0.228, 0.096], dtype=np.float32)  # deeper olive-moss shadow root grounding
     c_straw_bright = np.array([0.936, 0.892, 0.568], dtype=np.float32)     # bright sunlit golden-straw crest highlight
     for c_i, (u_cr, y_cr, len_cr, wid_cr, lean_cr, droop_cr, st_cr, sd_cr) in enumerate(sunlit_crest_specs):
         is_left_env = (c_i < 5)
+        is_right_env = (c_i >= 19)
+        is_deep_env = is_left_env or is_right_env
         pose_cr = tm.eval_05_03a_cantilever_blade_pose(
-            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.96 if is_left_env else 0.95, length=len_cr * s,
+            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.96 if is_deep_env else 0.95, length=len_cr * s,
             base_angle_rad=-0.5 * math.pi + math.radians(lean_cr),
             rest_droop_rad=math.radians(droop_cr * 0.72),
             t_sec=t_wind, n_segments=9, stiffness=st_cr,
@@ -2322,12 +2355,13 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         )
         _draw_cantilever_ribbon_blade(
             canvas, pose_cr,
-            c_root=c_olive_moss_root if is_left_env else _C_MOSS_MID,
-            c_under=_C_MOSS_DEEP if is_left_env else _C_SAGE_LO,
-            c_mid=_C_SAGE_LO if is_left_env else _C_SUN_LO,
+            c_root=c_olive_moss_root if is_deep_env else _C_MOSS_MID,
+            c_under=_C_MOSS_DEEP if is_deep_env else _C_SAGE_LO,
+            c_mid=_C_SAGE_LO if is_deep_env else _C_SUN_LO,
             c_sun=_C_SUN_HI, c_edge=c_straw_bright,
-            alpha=0.95 if is_left_env else 0.93, blade_seed=sd_cr,
-            sun_boost=0.84 if is_left_env else 0.92, edge_strength=0.60 if is_left_env else 0.64,
+            alpha=0.95 if is_deep_env else 0.93, blade_seed=sd_cr,
+            sun_boost=0.80 if is_right_env else (0.84 if is_left_env else 0.92),
+            edge_strength=0.56 if is_right_env else (0.60 if is_left_env else 0.64),
             face_excl_mask=face_excl_mask, plane_bias=0.30,
         )
 
