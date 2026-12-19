@@ -390,83 +390,87 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.028 if shot_id == "05-01a" else 0.075),
         )
 
-    # 2b) Round 51 + 63 + 66 + 67 + Round 68: Clean, smooth, broad flat-brush curved concentric dusty-cerulean
-    #     gouache strokes sweeping around the open sky bowl on `05-01a` ONLY (`#5381A1`, `#6E97B5`, `#8EB0C8`,
-    #     `#ACC6D7` — all cleanly at hue ~204.5-205.5 deg -> ZERO brown/grey macro pixel speckle, 0% cyan_teal,
-    #     `05-01b` 100% untouched!)
+    # 2b) Round 51 + 63 + 66 + 67 + 68 + Round 72: Organic, varied-sweep directional dusty-cerulean gouache
+    #     brushwork across the ENTIRE open sky bowl on `05-01a` ONLY (dissolves the faint concentric circular
+    #     ring/dome outline caused by fixed-origin minimum-radius arcs, keeps all tones cleanly at hue > 202.5 deg
+    #     -> ZERO brown/grey macro pixel speckle, 0% cyan_teal, `05-01b` 100% untouched!)
     if shot_id == "05-01a":
         rng_arc = np.random.default_rng(70355)
-        cx_arc = 0.52 * W + 0.04 * W * vault_du
-        cy_arc = 0.44 * H + 0.04 * H * vault_dv
         c_cer_deep = np.array([0.304, 0.502, 0.626], dtype=np.float32)  # muted deep dusty cerulean (hue ~203.1 deg)
         c_cer_mid  = np.array([0.412, 0.590, 0.700], dtype=np.float32)  # muted mid dusty cerulean  (hue ~202.9 deg)
         c_cer_sky  = np.array([0.532, 0.684, 0.778], dtype=np.float32)  # light dusty cerulean      (hue ~202.9 deg)
         c_cer_pale = np.array([0.654, 0.770, 0.840], dtype=np.float32)  # airy pale dusty cerulean  (hue ~202.6 deg)
-        for ai_s in range(88):
-            # Broad sweeping concentric flat-brush gouache arcs curving smoothly around the open sky bowl
-            r_a = float(rng_arc.uniform(0.18, 0.98)) * W
-            th_a0 = float(rng_arc.uniform(0.0, 2.0 * math.pi)) + 0.16 * dive_acc
-            arc_sp = float(rng_arc.uniform(0.80, 1.40))
-            p0_a = (cx_arc + r_a * math.cos(th_a0 - 0.5 * arc_sp), cy_arc + r_a * 0.72 * math.sin(th_a0 - 0.5 * arc_sp))
-            pm_a = (cx_arc + r_a * math.cos(th_a0),                cy_arc + r_a * 0.72 * math.sin(th_a0))
-            p1_a = (cx_arc + r_a * math.cos(th_a0 + 0.5 * arc_sp), cy_arc + r_a * 0.72 * math.sin(th_a0 + 0.5 * arc_sp))
+        for ai_s in range(96):
+            # Organic varied-sweep directional cerulean gouache strokes spanning center & flanks (zero ring!)
+            u_sw = ((float(rng_arc.uniform(-0.18, 1.18)) + 0.14 * vault_du) % 1.36) - 0.18
+            v_sw = float(rng_arc.uniform(-0.04, 0.96)) + 0.06 * vault_dv
+            x_sw = u_sw * W
+            y_sw = v_sw * H
+            # Varied organic sweep angle: gentle diagonal wind-current flow with slight sky-bowl curvature
+            bowl_ang = math.radians(-16.0 + 18.0 * (u_sw - 0.50) - 10.0 * (v_sw - 0.45) + float(rng_arc.uniform(-22.0, 22.0)))
+            bowl_ang += 0.08 * dive_acc
+            span_px = float(rng_arc.uniform(0.24, 0.56)) * W
+            ca_sw, sa_sw = math.cos(bowl_ang), math.sin(bowl_ang)
+            arch_lift = float(rng_arc.uniform(-0.045, 0.045)) * H
+            p0_a = (x_sw - 0.5 * span_px * ca_sw, y_sw - 0.5 * span_px * sa_sw)
+            pm_a = (x_sw - arch_lift * sa_sw,     y_sw + arch_lift * ca_sw)
+            p1_a = (x_sw + 0.5 * span_px * ca_sw, y_sw + 0.5 * span_px * sa_sw)
             tone_a = float(rng_arc.uniform(-1.0, 1.0))
+            # Subtle natural zenith-to-horizon luminance drift (darker top, airier lower bowl, zero center ring!)
+            v_cl = float(np.clip(v_sw, 0.0, 1.0))
             mod4 = ai_s % 4
             if mod4 == 0:
-                base_a = c_cer_deep * 0.74 + c_cer_mid * 0.26
+                base_a = c_cer_deep * (0.72 - 0.24 * v_cl) + c_cer_mid * (0.28 + 0.24 * v_cl)
             elif mod4 == 1:
-                base_a = c_cer_mid * 0.68 + c_cer_sky * 0.32
+                base_a = c_cer_mid * (0.68 - 0.18 * v_cl) + c_cer_sky * (0.32 + 0.18 * v_cl)
             elif mod4 == 2:
-                base_a = c_cer_sky * 0.72 + c_cer_mid * 0.28
+                base_a = c_cer_sky * (0.72 - 0.16 * v_cl) + c_cer_mid * (0.28 + 0.16 * v_cl)
             else:
-                base_a = c_cer_sky * 0.56 + c_cer_pale * 0.44
-            # Pure scalar luminance modulation preserves hue ~204.6 deg with ZERO brown/grey speckle!
-            col_a = np.clip(base_a * (1.0 + 0.075 * tone_a), 0.26, 0.89).astype(np.float32)
-            # Clean smooth broad flat-brush gouache strokes (zero grainy dry-brush speckle!)
+                base_a = c_cer_sky * (0.62 - 0.18 * v_cl) + c_cer_pale * (0.38 + 0.18 * v_cl)
+            # Pure scalar luminance modulation preserves hue ~203-204 deg with ZERO brown/grey speckle!
+            col_a = np.clip(base_a * (1.0 + 0.068 * tone_a), 0.26, 0.89).astype(np.float32)
             if ai_s % 2 == 0:
                 b_arr_a, v_arr_a = flat_b, flat_v
             else:
                 b_arr_a, v_arr_a = broad_b, broad_v
             bi_a = (ai_s + draw_idx // 2) % len(b_arr_a)
             _draw_arc_3pt(
-                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.040, 0.074)) * H,
-                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.32, 0.46)),
+                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.044, 0.082)) * H,
+                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.28, 0.42)),
                 draw_curved_stroke_fn, v_tex=(v_arr_a[bi_a] if v_arr_a is not None else None),
-                v_str=0.026, capillary_rim=0.0,
+                v_str=0.024, capillary_rim=0.0,
             )
 
-    # 3) Round 13..66 + Round 67: BROKEN ANGULAR VERTICAL-ARCING CUMULUS COLUMN, COMPANION CLUSTER & HORIZON WISPS
+    # 3) Round 13..71 + Round 72: OPEN SKY-BOWL CUMULUS COMPOSITION
     # On `05-01a` ONLY (keep `05-01b` 100% untouched!):
-    #   1) Broken, angular vertical-arcing column of faceted painterly gouache cumulus dabs curling down from
-    #      upper-left (`x ~ 0.18..0.46, y ~ 0.00..0.52`),
-    #   2) Small angular companion puff cluster (`x ~ 0.66..0.86, y ~ 0.12..0.32`), and
-    #   3) Low broken horizon cloud wisps peeking behind the lower grass tips!
+    #   1) Broken, painterly multi-tiered cumulus columns curving along the upper-left (`x ~ 0.14..0.44, y ~ 0.00..0.50`),
+    #   2) Center of the sky bowl (`x ~ 0.36..0.64, y ~ 0.14..0.72`) stays airy and open (matching 1797447369286.jpg!),
+    #   3) Small trailing companion puffs floating along the upper-right and lower-right horizon!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c, parallax_mul)
     if shot_id == "05-01a":
-        # Round 71 (05-01a ONLY): Sculptural, multi-tiered broad-brush gouache cumulus stacks curving dynamically
-        # along BOTH the upper-left and upper-right sky bowl (rich #F8F2E2 sunlit billow crests + #899EB8 cool
-        # slate-periwinkle undersides), keeping central dusty-cerulean sky bowl clean & 05-01b 100% untouched!
+        # Round 72 (05-01a ONLY): Airy open central sky bowl framed by broken multi-tiered upper-left cumulus
+        # columns and smaller trailing companion puffs along the upper-right & lower-right horizon!
         cloud_specs = [
-            # 1) Upper-left sculptural multi-tiered curving cumulus stack (x ~ 0.16..0.46, y ~ 0.00..0.54)
-            (-0.36, 0.06, 0.19, 0.120, math.radians(-34.0), -0.24, +0.24, 115, 0.98),  # Top billowing pinnacle tier
-            (-0.50, 0.17, 0.21, 0.130, math.radians(-42.0), -0.26, +0.20, 404, 0.94),  # Upper-mid stacked tower tier
-            (-0.58, 0.31, 0.21, 0.126, math.radians(-30.0), -0.22, +0.26, 108, 0.90),  # Mid-column sculpted cumulus stack
-            (-0.42, 0.43, 0.18, 0.112, math.radians(-22.0), -0.24, +0.20, 101, 0.86),  # Lower-mid curling billow
-            (-0.24, 0.51, 0.15, 0.090, math.radians(-14.0), -0.18, +0.22, 121, 0.84),  # Lower trailing sky-bowl wisp
-            # 2) Upper-right sculptural curving cumulus stack (`x ~ 0.64..0.94, y ~ 0.08..0.34`, clear of central bowl!)
-            (+0.54, 0.24, 0.14, 0.088, math.radians(-22.0), -0.22, +0.24, 412, 0.96),  # Right-bowl leading billow stack
-            (+0.66, 0.14, 0.16, 0.096, math.radians(-30.0), -0.20, +0.26, 419, 0.98),  # Upper-right curving crown tier
-            (+0.82, 0.22, 0.15, 0.088, math.radians(-26.0), -0.22, +0.22, 425, 0.95),  # Outer-right layered flank puff
-            # 3) Low broken horizon cloud wisps peeking behind the lower grass tips
-            (-0.08, 0.68, 0.18, 0.068, math.radians(-10.0), -0.16, +0.20, 501, 0.90),  # Low center-left horizon wisp
-            (+0.48, 0.65, 0.29, 0.122, math.radians(-14.0), -0.18, +0.22, 505, 0.94),  # Low right-center broken wisp
-            (+0.80, 0.59, 0.31, 0.128, math.radians(-18.0), -0.20, +0.24, 512, 0.96),  # Low far-right broken wisp
-            # 4) Downstream sculptural multi-tiered cumulus stacks (visible at f4..f8!)
-            (+1.18, 0.11, 0.18, 0.108, math.radians(-38.0), -0.22, +0.24, 202, 0.94),  # Downstream upper-arc stack
-            (+1.04, 0.26, 0.19, 0.112, math.radians(-32.0), -0.20, +0.24, 303, 0.92),  # Downstream mid-arc stack
-            (+1.16, 0.40, 0.16, 0.096, math.radians(-22.0), -0.18, +0.22, 309, 0.90),  # Downstream lower-arc billow
-            (+1.84, 0.20, 0.16, 0.094, math.radians(-28.0), -0.20, +0.24, 606, 0.96),  # Downstream right-bowl stack
-            (+2.26, 0.55, 0.20, 0.084, math.radians(-15.0), -0.18, +0.24, 612, 0.98),  # Downstream low horizon wisp
+            # 1) Upper-left broken painterly multi-tiered curving cumulus column (x ~ 0.14..0.44, y ~ 0.00..0.52)
+            (-0.42, 0.05, 0.18, 0.118, math.radians(-36.0), -0.24, +0.24, 115, 0.98),  # Top billowing pinnacle tier
+            (-0.56, 0.17, 0.20, 0.128, math.radians(-42.0), -0.26, +0.20, 404, 0.94),  # Upper-mid stacked tower tier
+            (-0.62, 0.32, 0.19, 0.120, math.radians(-30.0), -0.22, +0.26, 108, 0.90),  # Mid-column sculpted cumulus stack
+            (-0.48, 0.44, 0.16, 0.104, math.radians(-22.0), -0.24, +0.20, 101, 0.86),  # Lower-mid curling billow
+            (-0.36, 0.54, 0.12, 0.076, math.radians(-14.0), -0.18, +0.22, 121, 0.84),  # Compact lower-left trailing wisp
+            # 2) Upper-right small trailing companion puffs (x ~ 0.66..0.94, y ~ 0.08..0.30, keeping center wide open!)
+            (+0.62, 0.13, 0.13, 0.078, math.radians(-28.0), -0.20, +0.24, 419, 0.98),  # Upper-right trailing crown puff
+            (+0.78, 0.21, 0.14, 0.082, math.radians(-24.0), -0.22, +0.22, 425, 0.95),  # Outer-right companion puff
+            (+0.54, 0.23, 0.10, 0.062, math.radians(-20.0), -0.18, +0.20, 412, 0.96),  # Small delicate leading companion puff
+            # 3) Lower-right horizon trailing companion puffs (center-bottom sky bowl kept airy & open!)
+            (+0.60, 0.58, 0.30, 0.145, math.radians(-14.0), -0.18, +0.22, 505, 0.94),  # Lower-right broken horizon puff
+            (+0.92, 0.54, 0.36, 0.160, math.radians(-18.0), -0.20, +0.24, 512, 0.96),  # Far lower-right companion bank
+            (+0.78, 0.66, 0.28, 0.132, math.radians(-12.0), -0.16, +0.20, 519, 0.95),  # Lower-right horizon trailing base puff
+            # 4) Downstream sculptural multi-tiered cumulus stacks & companion puffs (visible at f4..f8, open bowl!)
+            (+1.26, 0.10, 0.17, 0.104, math.radians(-38.0), -0.22, +0.24, 202, 0.94),  # Downstream upper-left arc stack
+            (+1.14, 0.26, 0.18, 0.108, math.radians(-32.0), -0.20, +0.24, 303, 0.92),  # Downstream mid-arc stack
+            (+1.26, 0.41, 0.14, 0.086, math.radians(-22.0), -0.18, +0.22, 309, 0.90),  # Downstream lower-arc billow
+            (+1.96, 0.18, 0.13, 0.078, math.radians(-28.0), -0.20, +0.24, 606, 0.96),  # Downstream upper-right companion puff
+            (+2.28, 0.56, 0.18, 0.076, math.radians(-15.0), -0.18, +0.24, 612, 0.98),  # Downstream lower-right horizon puff
         ]
     else:
         cloud_specs = [
