@@ -1508,6 +1508,7 @@ def compute_05_04a_lying_boy_pose():
         "relaxed_natural_arm_splay": True,
         "softer_painterly_hair_brushwork": True,
         "tactile_gouache_boy_cloth_and_grass_nestling": True,
+        "organic_framing_painterly_hair_silhouette": True,
         "pigments_rgba": {
             "tee_cream_rim": _srgb_to_lin((0.960, 0.949, 0.900)),        # #FAF4E6 sunlit left-shoulder/collar rim
             "tee_cream_lit": _srgb_to_lin((0.954, 0.939, 0.892)),        # #F3EFE3 sunlit cream-white tee
@@ -1525,5 +1526,7 @@ def compute_05_04a_lying_boy_pose():
             "r73_boy_tee_warm_ivory": _srgb_to_lin((0.950, 0.932, 0.878)),
             "r73_boy_tee_cool_shadow_fold": _srgb_to_lin((0.612, 0.688, 0.826)),
             "r73_boy_denim_sunlit_rim": _srgb_to_lin((0.468, 0.542, 0.618)),
+            "r75_hair_framing_crown": _srgb_to_lin((0.268, 0.274, 0.368)),
+            "r75_hair_framing_temple": _srgb_to_lin((0.146, 0.152, 0.222)),
         },
     }

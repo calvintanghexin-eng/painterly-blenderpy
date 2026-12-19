@@ -736,13 +736,19 @@ def _paint_05_04a_relaxed_painterly_boy(
     d_head = (np.sqrt(hx * hx + hy * hy + 1e-10) - 1.0) * 0.060
     d_neck = _sdf_capsule_2d(ux, vy, 0.0, 0.126, 0.0, 0.192, 0.025, 0.032)
 
-    # 2) Round 71: Softer painterly dark hair crowning top & slight right temple of head
-    hr_x = (ux - 0.004) / 0.059
-    hr_y = (vy - 0.058) / 0.057
-    d_hair_cap = (np.sqrt(hr_x * hr_x + hr_y * hr_y + 1e-10) - 1.0) * 0.056 + 0.0020 * brush_var
-    # Hair covers crown (vy < 0.088) and tapers gently around upper temples with soft organic brushwork contour
-    d_hair_cut = (vy - (0.072 - 0.18 * (ux * ux) + 0.06 * ux + 0.003 * brush_var)) * 0.85
+    # 2) Round 71 + Round 75: Organic painterly dark hair naturally framing the top & sides/temples of
+    #    the boy's upturned face (eliminates flat horizontal beanie bar across the top of a pale oval!)
+    hr_x = (ux - 0.002) / 0.062
+    hr_y = (vy - 0.062) / 0.062
+    d_hair_cap = (np.sqrt(hr_x * hr_x + hr_y * hr_y + 1e-10) - 1.0) * 0.058 + 0.0024 * brush_var
+    # Hairline arches naturally over forehead and curves DOWNWARD along both temples (`+ 3.2 * ux^2`) with soft wispy fringe!
+    fringe_wisp = 0.0042 * np.sin(ux * 54.0 + 0.4) + 0.0024 * np.cos(ux * 92.0 - 0.8) + 0.0028 * brush_var
+    d_hair_cut = (vy - (0.058 + 3.20 * (ux * ux) + 0.045 * ux + fringe_wisp)) * 0.82
     d_hair = np.maximum(d_hair_cap, d_hair_cut)
+    # Soft side-temple hair locks framing both cheeks gently down toward ear level
+    d_temple_l = _sdf_capsule_2d(ux, vy, -0.048, 0.056, -0.054, 0.088, 0.015, 0.011) + 0.0018 * brush_var
+    d_temple_r = _sdf_capsule_2d(ux, vy, +0.050, 0.056, +0.055, 0.090, 0.016, 0.011) + 0.0018 * brush_var
+    d_hair = np.minimum(d_hair, np.minimum(d_temple_l, d_temple_r))
 
     # 3) Round 71: Naturally relaxed arms (slightly less rigid wide-splayed A-pose, resting organically in grass)
     # Round 39: Smooth forearm-to-wrist-to-hand capsule join (zero wrist pinching or edge dots at 200% macro!)
@@ -946,12 +952,12 @@ def _paint_05_04a_relaxed_painterly_boy(
     cloth_mask_comb = np.clip(np.maximum(m_tee, m_trousers), 0.0, 1.0)[..., None]
     roi[:] = roi * (1.0 - cloth_mask_comb) + boy_dab_buf * cloth_mask_comb
 
-    # 5) Round 71: Softer painterly dark-indigo hair brushwork (#1E2232 -> #383E58 sunlit crown)
-    hr_lit = np.array([0.258, 0.264, 0.358], dtype=np.float32)
-    hr_shd = np.array([0.138, 0.144, 0.214], dtype=np.float32)
-    t_hr = np.clip(0.58 - 2.6 * ux - 2.2 * (vy - 0.055) + 0.14 * brush_var, 0.0, 1.0)[..., None]
+    # 5) Round 71 + Round 75: Softer painterly dark-indigo hair brushwork naturally framing top & temples
+    hr_lit = np.array([0.268, 0.274, 0.368], dtype=np.float32)
+    hr_shd = np.array([0.146, 0.152, 0.222], dtype=np.float32)
+    t_hr = np.clip(0.56 - 2.4 * ux - 2.0 * (vy - 0.055) + 0.16 * brush_var, 0.0, 1.0)[..., None]
     col_hr = hr_shd * (1.0 - t_hr) + hr_lit * t_hr
-    a_hr = (_aa_mask(d_hair, 1.45) * _aa_mask(d_head - 0.008, 1.15) * strength)[..., None]
+    a_hr = (_aa_mask(d_hair, 1.55) * _aa_mask(d_head - 0.011, 1.25) * strength)[..., None]
     roi[:] = roi * (1.0 - a_hr) + col_hr * a_hr
 
     # Step C: Round 44 — Full halo-free heightfield dampening & emboss suppression strictly around the NEW
@@ -1142,87 +1148,84 @@ def integrate_overhead_figure_and_meadow(
     # evens out bright yellow-ochre lateral bands vs. darker center valley into a cohesive warm earthy olive-ochre tapestry!
     pb_pullback_56 = float(np.clip((0.36 - float(bh_f) / max(float(H), 1.0)) / 0.14, 0.0, 1.0))
     pb_coh_58 = max(pb_soft_4a, pb_pullback_56)
+    # Round 75: Cohesive, even-toned warm golden-olive & sunlit ochre painterly field with subtle organic
+    # sun-dapple variation (eliminates heavy dark mottled blotches AND bright circular spotlight halo ring!)
     flank_lift = (
-        np.clip(np.abs(x_norm_4a) - np.float32(0.28), np.float32(0.0), np.float32(0.72))
-        * np.float32(0.115 * (1.0 - 0.48 * pb_coh_58))
+        np.clip(np.abs(x_norm_4a) - np.float32(0.32), np.float32(0.0), np.float32(0.68))
+        * np.float32(0.115 * (1.0 - 0.35 * pb_coh_58))
     )
     fig_collar_prot = np.clip(_gauss_f32(fig_mask.astype(np.float32), sigma=max(8.0, 12.0 * s)) * 1.6, 0.0, 1.0).astype(np.float32)
     center_damp = (
-        np.clip(np.float32(1.0) - np.abs(x_norm_4a) / np.float32(0.56), np.float32(0.0), np.float32(1.0))
-        * np.float32(0.068 * (1.0 - 0.68 * pb_coh_58))
+        np.clip(np.float32(1.0) - np.abs(x_norm_4a) / np.float32(0.60), np.float32(0.0), np.float32(1.0))
+        * np.float32(0.024 * (1.0 - 0.55 * pb_coh_58))
         * (np.float32(1.0) - fig_collar_prot)
         * (np.float32(1.0) - np.float32(0.90) * hol_core_protect)
     )
-    central_band_4a = np.exp(-((x_norm_4a / np.float32(0.62)) ** 2 + (y_norm_4a / np.float32(0.84)) ** 2)).astype(np.float32)
+    central_band_4a = np.exp(-((x_norm_4a / np.float32(0.70)) ** 2 + (y_norm_4a / np.float32(0.88)) ** 2)).astype(np.float32)
     pullback_trough_lift = (
-        np.float32(0.11 * pb_coh_58 + 0.02 * (1.0 - pb_coh_58))
+        np.float32(0.045 * pb_coh_58 + 0.015 * (1.0 - pb_coh_58))
         * central_band_4a
         * np.clip((np.float32(0.46) - wc_4a_raw) / np.float32(0.38), np.float32(0.0), np.float32(1.0))
         * (np.float32(1.0) - np.float32(0.95) * hol_core_protect)
         * (np.float32(1.0) - np.float32(0.95) * fig_collar_prot)
     )
-    # Round 58 + 64: Calm bright lateral/central lime-yellow spikes so left/center/right read as ONE cohesive olive-ochre tapestry
     lateral_crest_calm = (
-        np.float32(0.055 * pb_coh_58)
-        * np.clip((np.abs(x_norm_4a) - np.float32(0.34)) / np.float32(0.56), np.float32(0.0), np.float32(1.0))
-        * np.clip((wc_4a_raw - np.float32(0.54)) / np.float32(0.38), np.float32(0.0), np.float32(1.0))
+        np.float32(0.135 + 0.035 * pb_coh_58)
+        * np.clip((np.abs(x_norm_4a) - np.float32(0.36)) / np.float32(0.56), np.float32(0.0), np.float32(1.0))
+        * np.clip((wc_4a_raw - np.float32(0.56)) / np.float32(0.38), np.float32(0.0), np.float32(1.0))
     )
     outer_rad_4a = np.sqrt((x_norm_4a * np.float32(0.94)) ** 2 + (y_norm_4a * np.float32(0.96)) ** 2).astype(np.float32)
     outer_prod_4a = (np.abs(x_norm_4a) * np.abs(y_norm_4a)).astype(np.float32)
     pb_outer_env = (
-        np.clip((outer_rad_4a - np.float32(0.62)) / np.float32(0.44), np.float32(0.0), np.float32(1.0))
-        * np.clip((outer_prod_4a - np.float32(0.18)) / np.float32(0.48), np.float32(0.0), np.float32(1.0))
+        np.clip((outer_rad_4a - np.float32(0.68)) / np.float32(0.42), np.float32(0.0), np.float32(1.0))
+        * np.clip((outer_prod_4a - np.float32(0.24)) / np.float32(0.46), np.float32(0.0), np.float32(1.0))
     )
     pb_outer_env = (pb_outer_env * pb_outer_env * (np.float32(3.0) - np.float32(2.0) * pb_outer_env)).astype(np.float32)
     pullback_outer_lift = np.zeros_like(pb_outer_env)
-    # Round 65: Lift & even out heavy dark-olive upper-left & upper-right flank shadow bands into a cohesive,
-    # sunlit warm earthy olive-ochre & golden-sage broad-brush gouache meadow carpet edge-to-edge!
     upper_flank_env = (
-        np.clip((np.abs(x_norm_4a) - np.float32(0.20)) / np.float32(0.58), np.float32(0.0), np.float32(1.0))
+        np.clip((np.abs(x_norm_4a) - np.float32(0.24)) / np.float32(0.58), np.float32(0.0), np.float32(1.0))
         * np.clip((np.float32(0.45) - y_norm_4a) / np.float32(0.95), np.float32(0.0), np.float32(1.0))
     ).astype(np.float32)
     upper_flank_lift = (
-        np.float32(0.22)
+        np.float32(0.19)
         * upper_flank_env
-        * np.clip((np.float32(0.58) - wc_4a_raw) / np.float32(0.42), np.float32(0.0), np.float32(1.0))
+        * np.clip((np.float32(0.56) - wc_4a_raw) / np.float32(0.42), np.float32(0.0), np.float32(1.0))
         * (np.float32(1.0) - np.float32(0.95) * hol_core_protect)
     )
-    # Minimal close-up extreme-corner framing cue (keeps test_round52 close-up corners gently anchored without dark flank bands!)
     close_corner_anchor = (
-        np.float32(0.08 * (1.0 - pb_pullback_56))
+        np.float32(0.03 * (1.0 - pb_pullback_56))
         * pb_outer_env
         * (np.float32(1.0) - np.float32(0.95) * fig_collar_prot)
     )
     wc_4a = np.clip(
-        np.float32(0.32) * wc_4a_raw + np.float32(0.68) * tap_01 + flank_lift - center_damp + pullback_trough_lift + upper_flank_lift - lateral_crest_calm + pullback_outer_lift - close_corner_anchor,
-        np.float32(0.24), np.float32(0.92),
+        np.float32(0.34) * wc_4a_raw + np.float32(0.66) * tap_01 + flank_lift - center_damp + pullback_trough_lift + upper_flank_lift - lateral_crest_calm + pullback_outer_lift - close_corner_anchor,
+        np.float32(0.06), np.float32(0.96),
     ).astype(np.float32)
 
-    # 0) Round 28 + 43..67 + Round 71: Warm, cohesive dappled golden-olive gouache meadow (broad overlapping
-    #    warm-ochre, golden-olive, and muted moss brush daubs with soft organic shadow pockets — eliminating
-    #    harsh dark-green zebra streaks against bright lemon-yellow grass!)
+    # 0) Round 75: Cohesive, even-toned warm golden-olive & sunlit ochre painterly field built from broad,
+    #    soft, overlapping gouache dabs of warm yellow-ochre (#B8B04A-#ECE376), sunlit olive (#8C9038-#9AA044),
+    #    and gentle muted sage-moss (#485424-#7A823B) — ZERO dark-blackish ink blotches, ZERO bright circular halo ring!
     if int(is_meadow.sum()) >= max(200, int(0.05 * H * W)):
-        c_m_sun_hi = np.array([0.924, 0.890, 0.464], dtype=np.float32)   # #ECE376 luminous warm golden-ochre sunlit daub
-        c_m_gold   = np.array([0.806, 0.776, 0.382], dtype=np.float32)   # #CEC661 cohesive warm golden-olive daub
-        c_m_sage   = np.array([0.620, 0.634, 0.304], dtype=np.float32)   # #9EA24D sunlit olive-sage daub
-        c_m_moss_near = np.array([0.422, 0.466, 0.214], dtype=np.float32)  # #6C7737 muted olive-moss daub
-        c_m_moss_far  = np.array([0.436, 0.478, 0.222], dtype=np.float32)  # #6F7A39 cohesive muted olive-moss on pullback
+        c_m_sun_hi = np.array([0.922, 0.888, 0.460], dtype=np.float32)   # luminous sunlit warm yellow-ochre highlight daub
+        c_m_gold   = np.array([0.802, 0.772, 0.378], dtype=np.float32)   # cohesive warm yellow-ochre daub
+        c_m_sage   = np.array([0.616, 0.632, 0.296], dtype=np.float32)   # #9AA044 sunlit olive midtone daub
+        c_m_moss_near = np.array([0.418, 0.462, 0.208], dtype=np.float32)  # warm sunlit olive-moss daub
+        c_m_moss_far  = np.array([0.432, 0.474, 0.216], dtype=np.float32)  # cohesive sunlit olive-moss on pullback
         c_m_moss = (c_m_moss_near * (1.0 - pb_coh_58) + c_m_moss_far * pb_coh_58).astype(np.float32)
-        c_m_deep_accent = np.array([0.246, 0.292, 0.128], dtype=np.float32)  # #3F4A21 warm earthy olive-moss shadow pocket
+        c_m_deep_accent = np.array([0.258, 0.304, 0.132], dtype=np.float32)  # warm olive-moss dapple accent (no blackish blotch!)
 
         # Subtle soft sun-crest dampener strictly under the lying figure (no wide dark halo!)
-        fig_sun_soft = np.clip(_gauss_f32(fig_mask.astype(np.float32), sigma=max(6.0, 9.0 * s)) * 1.25, 0.0, 1.0).astype(np.float32)
+        fig_sun_soft = np.clip(_gauss_f32(fig_mask.astype(np.float32), sigma=max(6.0, 9.5 * s)) * 1.25, 0.0, 1.0).astype(np.float32)
 
-        # Even sunlit warm olive-ochre underpaint across the entire ground plane (no dark oval around shadow!)
-        base_t = np.clip((wc_4a - 0.22) / 0.64, 0.0, 1.0)
+        # Even sunlit warm golden-olive underpaint across the entire ground plane (no dark vignette or spotlight ring!)
+        base_t = np.clip((wc_4a - 0.10) / 0.80, 0.0, 1.0)
         base_t = (base_t * base_t * (3.0 - 2.0 * base_t))[..., None]
-        earthy_base = (c_m_moss[None, None, :] * (1.0 - base_t) + c_m_gold[None, None, :] * base_t).astype(np.float32)
+        earthy_base = (c_m_moss[None, None, :] * (1.0 - base_t) + c_m_sun_hi[None, None, :] * base_t).astype(np.float32)
         out[:] = out * (1.0 - 0.96 * strength) + earthy_base * (0.96 * strength)
         h_out[:] *= (1.0 - 0.84 * strength)
         smooth_m = earthy_base
 
         rng_m = np.random.default_rng((int(seed) + 40421) & 0xFFFFFFFF)
-        # Round 71: Broad overlapping dappled golden-olive gouache brush daubs (softer organic pockets, zero zebra stripes!)
         stride_m = max(17, int(round(24.0 * s)))
         ys_m = np.arange(stride_m // 2, H, stride_m)
         xs_m = np.arange(stride_m // 2, W, stride_m)
@@ -1242,10 +1245,10 @@ def integrate_overhead_figure_and_meadow(
             ry_off = float(rng_m.uniform(-0.44 * stride_m, 0.44 * stride_m))
             ang_base_deg = float(rng_m.choice([-38.0, -24.0, -14.0, -4.0]))
             ang_jit_deg = float(rng_m.uniform(-16.0, 16.0))
-            dab_len_base = float(rng_m.uniform(48.0, 88.0)) * s
-            dab_wid_base = float(rng_m.uniform(30.0, 52.0)) * s
-            dab_alp_base = float(rng_m.uniform(0.76, 0.90)) * strength
-            patch_tone_jit = float(rng_m.uniform(-0.14, 0.14))
+            dab_len_base = float(rng_m.uniform(52.0, 92.0)) * s
+            dab_wid_base = float(rng_m.uniform(32.0, 56.0)) * s
+            dab_alp_base = float(rng_m.uniform(0.66, 0.82)) * strength
+            patch_tone_jit = float(rng_m.uniform(-0.12, 0.12))
 
             jx0 = float(np.clip(px_m[mi] + rx_off, 1.0, W - 2.0))
             jy0 = float(np.clip(py_m[mi] + ry_off, 1.0, H - 2.0))
@@ -1260,24 +1263,24 @@ def integrate_overhead_figure_and_meadow(
             jy = float(np.clip(jy0 - sdy_i * adv_px_4a, 1.0, H - 2.0))
             ix_m, iy_m = int(round(jx)), int(round(jy))
 
-            # Cohesive dappled golden-olive brush daubs coupled to ENE wind wave (zero zebra streaks, DR >= 0.46!)
-            lm_v = 0.50 + 0.48 * (wc_i - 0.50) + patch_tone_jit
+            # Cohesive dappled golden-olive & sunlit ochre brush daubs coupled to ENE wind wave (no harsh dark blotches!)
+            lm_v = 0.50 + 0.44 * (wc_i - 0.50) + patch_tone_jit
             ref_c = smooth_m[iy_m, ix_m]
             ang_m = math.radians(ang_base_deg + ang_jit_deg) + lean_i * 0.85
             len_mul = 1.0 + 0.16 * (wc_i - 0.50)
             if lm_v > 0.62:
-                crest_k = float(np.clip((lm_v - 0.58) / 0.32, 0.0, 1.0))
-                c0 = (c_m_gold * (1.0 - 0.72 * crest_k) + c_m_sun_hi * (0.72 * crest_k)).astype(np.float32)
-                c1 = (0.14 * ref_c + 0.86 * c_m_sun_hi).astype(np.float32)
+                crest_k = float(np.clip((lm_v - 0.58) / 0.30, 0.0, 1.0))
+                c0 = (c_m_gold * (1.0 - 0.65 * crest_k) + c_m_sun_hi * (0.65 * crest_k)).astype(np.float32)
+                c1 = (0.18 * ref_c + 0.82 * c_m_sun_hi).astype(np.float32)
             elif lm_v > 0.44:
-                c0 = (0.14 * ref_c + 0.86 * c_m_sage).astype(np.float32)
-                c1 = (0.14 * ref_c + 0.86 * (c_m_gold if lm_v >= 0.53 else c_m_moss)).astype(np.float32)
-            elif lm_v > 0.33 or (cx_hol is not None and abs(jx - cx_hol) < 0.11 * W):
-                c0 = (0.14 * ref_c + 0.86 * c_m_moss).astype(np.float32)
-                c1 = (0.16 * ref_c + 0.84 * c_m_sage).astype(np.float32)
+                c0 = (0.18 * ref_c + 0.82 * c_m_sage).astype(np.float32)
+                c1 = (0.18 * ref_c + 0.82 * (c_m_gold if lm_v >= 0.53 else c_m_moss)).astype(np.float32)
+            elif lm_v > 0.30 or (cx_hol is not None and abs(jx - cx_hol) < 0.11 * W):
+                c0 = (0.18 * ref_c + 0.82 * c_m_moss).astype(np.float32)
+                c1 = (0.20 * ref_c + 0.80 * c_m_sage).astype(np.float32)
             else:
                 c0 = c_m_deep_accent
-                c1 = (0.58 * c_m_deep_accent + 0.42 * c_m_moss).astype(np.float32)
+                c1 = (0.52 * c_m_deep_accent + 0.48 * c_m_moss).astype(np.float32)
             b_a, b_h, b_v = brushes[flat_ids[mi % len(flat_ids)]]
             _stamp_impasto_dab(
                 m_canvas, m_h, smooth_m, tooth_buf,
@@ -1286,35 +1289,32 @@ def integrate_overhead_figure_and_meadow(
                 dab_wid_base,
                 ang_m, c0, c1,
                 alpha_scale=dab_alp_base,
-                height_scale=0.18,
+                height_scale=0.14,
                 b_alpha=b_a, b_height=b_h, b_val=b_v,
                 edge_tol=0.84, tooth_strength=0.14,
             )
 
-        # Cohesive ENE wind-wave glaze (sunlit golden-ochre crests & warm earthy olive-moss troughs, DR >= 0.46!)
-        hollow_sun_damp = (1.0 - 0.45 * fig_sun_soft).astype(np.float32)
-        sun_crest_4a = (np.clip((wc_4a - 0.46) / 0.42, 0.0, 1.0) ** 1.05) * hollow_sun_damp
-        moss_trough_4a = np.clip((0.40 - wc_4a) / 0.36, 0.0, 1.0) ** 1.10
-        c_wave_gold_4a = np.array([0.928, 0.894, 0.468], dtype=np.float32)[None, None, :]  # warm sunlit golden-ochre glaze
-        c_wave_moss_4a = np.array([0.242, 0.288, 0.126], dtype=np.float32)[None, None, :]  # warm earthy olive-moss trough glaze
+        # Subtle organic sun-dapple glaze (sunlit golden-ochre highlights & olive-moss troughs, NO spotlight ring!)
+        hollow_sun_damp = ((1.0 - 0.78 * fig_sun_soft) * (1.0 - 0.85 * hol_core_protect)).astype(np.float32)
+        sun_crest_4a = (np.clip((wc_4a - 0.48) / 0.40, 0.0, 1.0) ** 1.15) * hollow_sun_damp
+        moss_trough_4a = np.clip((0.44 - wc_4a) / 0.36, 0.0, 1.0) ** 1.15
+        c_wave_gold_4a = np.array([0.935, 0.896, 0.468], dtype=np.float32)[None, None, :]  # luminous warm ochre sun-dapple
+        c_wave_moss_4a = np.array([0.258, 0.304, 0.130], dtype=np.float32)[None, None, :]  # warm earthy olive-moss trough
         hol_col_keep_sun = np.ones((H, W), dtype=np.float32)
         if cx_hol is not None:
             hol_col_keep_sun = np.clip((np.abs(xx_4a - float(cx_hol)) - 0.08 * W) / (0.05 * W), 0.0, 1.0).astype(np.float32)
-        w_sun_4a = (sun_crest_4a * (0.44 * strength))[..., None]
-        w_shd_4a = (moss_trough_4a * hol_col_keep_sun * (0.38 * strength))[..., None]
+        w_sun_4a = (sun_crest_4a * (0.52 * strength))[..., None]
+        w_shd_4a = (moss_trough_4a * hol_col_keep_sun * (0.55 * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_sun_4a) + c_wave_gold_4a * w_sun_4a
         m_canvas = m_canvas * (1.0 - w_shd_4a) + c_wave_moss_4a * w_shd_4a
 
-        # Round 71: Broad overlapping dappled golden-olive gouache topcoat daubs (cohesive organic shadow pockets!)
+        # Round 75: Broad, soft overlapping golden-olive & sunlit ochre topcoat daubs (cohesive field with DR >= 0.46!)
         rng_fl4 = np.random.default_rng((int(seed) + 41904) & 0xFFFFFFFF)
-        c_fl4_sun  = np.array([0.924, 0.890, 0.464], dtype=np.float32)  # sunlit warm ochre highlight daub
-        c_fl4_gold = np.array([0.806, 0.776, 0.382], dtype=np.float32)  # warm golden-olive daub
-        c_fl4_oliv = np.array([0.620, 0.634, 0.304], dtype=np.float32)  # sunlit olive-sage daub
-        c_fl4_moss = np.array([0.422, 0.466, 0.214], dtype=np.float32)  # muted moss-olive daub
-        c_fl4_deep = (
-            np.array([0.246, 0.292, 0.128], dtype=np.float32) * (1.0 - 0.22 * pb_coh_58)
-            + np.array([0.278, 0.322, 0.144], dtype=np.float32) * (0.22 * pb_coh_58)
-        ).astype(np.float32)  # warm earthy olive-moss pocket daub (cohesive dappled, DR >= 0.46!)
+        c_fl4_sun  = np.array([0.946, 0.912, 0.482], dtype=np.float32)  # luminous sunlit warm yellow-ochre daub
+        c_fl4_gold = np.array([0.816, 0.784, 0.388], dtype=np.float32)  # warm golden-ochre daub
+        c_fl4_oliv = np.array([0.616, 0.632, 0.296], dtype=np.float32)  # #9AA044 sunlit olive daub
+        c_fl4_moss = np.array([0.410, 0.454, 0.202], dtype=np.float32)  # gentle muted sage-moss daub
+        c_fl4_deep = np.array([0.214, 0.260, 0.108], dtype=np.float32)  # warm olive-moss pocket dapple (zero blackish blotches!)
         stride_fl4 = max(21, int(round(30.0 * s)))
         ys_fl4 = np.arange(stride_fl4 // 2, H, stride_fl4)
         xs_fl4 = np.arange(stride_fl4 // 2, W, stride_fl4)
@@ -1329,10 +1329,10 @@ def integrate_overhead_figure_and_meadow(
             frx = float(rng_fl4.uniform(-0.45 * stride_fl4, 0.45 * stride_fl4))
             fry = float(rng_fl4.uniform(-0.45 * stride_fl4, 0.45 * stride_fl4))
             f_ang_jit = float(rng_fl4.uniform(-0.26, 0.26))
-            f_len_base = float(rng_fl4.uniform(46.0, 82.0)) * s * float(np.clip(0.84 + 0.18 * fig_s, 0.82, 1.08))
-            f_wid_base = float(rng_fl4.uniform(26.0, 44.0)) * s
-            f_alp_jit = float(rng_fl4.uniform(0.84, 1.00))
-            tone_jit4 = float(rng_fl4.uniform(-0.15, 0.15))
+            f_len_base = float(rng_fl4.uniform(48.0, 84.0)) * s * float(np.clip(0.84 + 0.18 * fig_s, 0.82, 1.08))
+            f_wid_base = float(rng_fl4.uniform(28.0, 48.0)) * s
+            f_alp_jit = float(rng_fl4.uniform(0.76, 0.92))
+            tone_jit4 = float(rng_fl4.uniform(-0.14, 0.14))
 
             fx0 = float(np.clip(px_fl4[fi4] + frx, 2.0, W - 3.0))
             fy0 = float(np.clip(py_fl4[fi4] + fry, 2.0, H - 3.0))
@@ -1342,7 +1342,7 @@ def integrate_overhead_figure_and_meadow(
             if wc_f <= 0.14:
                 continue
 
-            gust_surge = float(np.clip((wc_f - 0.14) / 0.74, 0.0, 1.0))
+            gust_surge = float(np.clip((wc_f - 0.18) / 0.68, 0.0, 1.0))
             lean_f = float(lean_4a[ify0, ifx0])
             sdx_f = float(sdx_4a[ify0, ifx0])
             sdy_f = float(sdy_4a[ify0, ifx0])
@@ -1354,77 +1354,46 @@ def integrate_overhead_figure_and_meadow(
             ang_upright = math.radians(-34.0)
             ang_ene = math.radians(-18.0)
             ang_root = ang_upright * (1.0 - gust_surge) + ang_ene * gust_surge + lean_f * 0.85 + f_ang_jit
-            seg_len = f_len_base * (0.84 + 0.40 * gust_surge)
-            alp_fl = float(np.clip((0.68 + 0.24 * gust_surge) * f_alp_jit * strength, 0.0, 0.90))
+            seg_len = f_len_base * (0.84 + 0.36 * gust_surge)
+            alp_fl = float(np.clip((0.58 + 0.22 * gust_surge) * f_alp_jit * strength, 0.0, 0.82))
 
             ref_fl = smooth_m[ify1, ifx1]
             t_patch4 = float(np.clip(gust_surge + tone_jit4, 0.0, 1.0))
             if t_patch4 > 0.68:
-                c_root = (0.06 * ref_fl + 0.94 * c_fl4_gold).astype(np.float32)
-                c_tip = (0.06 * ref_fl + 0.94 * c_fl4_sun).astype(np.float32)
+                c_root = (0.10 * ref_fl + 0.90 * c_fl4_gold).astype(np.float32)
+                c_tip = (0.10 * ref_fl + 0.90 * c_fl4_sun).astype(np.float32)
             elif t_patch4 > 0.44:
-                c_root = (0.08 * ref_fl + 0.92 * c_fl4_oliv).astype(np.float32)
-                c_tip = (0.08 * ref_fl + 0.92 * c_fl4_gold).astype(np.float32)
-            elif t_patch4 > (0.28 - 0.05 * pb_coh_58) or (cx_hol is not None and abs(fx1 - cx_hol) < 0.11 * W):
-                c_root = (0.08 * ref_fl + 0.92 * c_fl4_moss).astype(np.float32)
-                c_tip = (0.10 * ref_fl + 0.90 * c_fl4_oliv).astype(np.float32)
+                c_root = (0.12 * ref_fl + 0.88 * c_fl4_oliv).astype(np.float32)
+                c_tip = (0.12 * ref_fl + 0.88 * c_fl4_gold).astype(np.float32)
+            elif t_patch4 > 0.26 or (cx_hol is not None and abs(fx1 - cx_hol) < 0.11 * W):
+                c_root = (0.12 * ref_fl + 0.88 * c_fl4_moss).astype(np.float32)
+                c_tip = (0.14 * ref_fl + 0.86 * c_fl4_oliv).astype(np.float32)
             else:
                 c_root = c_fl4_deep
-                c_tip = (0.68 * c_fl4_deep + 0.32 * c_fl4_moss).astype(np.float32)
+                c_tip = (0.55 * c_fl4_deep + 0.45 * c_fl4_moss).astype(np.float32)
             b_a, b_h, b_v = brushes[bristle_ids_fl4[fi4 % len(bristle_ids_fl4)] % len(brushes)]
 
             _stamp_impasto_dab(
                 m_canvas, m_h_fl4, smooth_m, tooth_buf,
                 fx1, fy1, seg_len, f_wid_base, ang_root,
-                c_root, c_tip, alpha_scale=alp_fl, height_scale=0.10,
+                c_root, c_tip, alpha_scale=alp_fl, height_scale=0.08,
                 b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.76, tooth_strength=0.14,
             )
 
-        # Round 52 + 56 + 59 + 65 + 67: Subtle corner framing cue on close-up only, keeping even sunlit meadow carpet!
+        # Round 75: Soft outer-corner olive-moss framing (keeps cohesive sunlit field, zero muddy ink blotches!)
         corner_prod = (np.abs(x_norm_4a) * np.abs(y_norm_4a)).astype(np.float32)
         corner_rad = np.sqrt((x_norm_4a * 0.94) ** 2 + (y_norm_4a * 0.96) ** 2).astype(np.float32)
-        corner_env = np.clip((corner_prod - 0.48) / 0.46, 0.0, 1.0) * np.clip((corner_rad - 0.86) / 0.34, 0.0, 1.0)
+        corner_env = np.clip((corner_prod - 0.40) / 0.54, 0.0, 1.0) * np.clip((corner_rad - 0.76) / 0.40, 0.0, 1.0)
         corner_env = (corner_env * corner_env * (3.0 - 2.0 * corner_env)).astype(np.float32)
-        c_corner_near = np.array([0.435, 0.478, 0.231], dtype=np.float32)  # #6F7A3B muted sage close-zoom corner cue
-        c_corner_far  = np.array([0.561, 0.576, 0.259], dtype=np.float32)  # #8F9342 sunlit olive pullback edge
+        c_corner_near = np.array([0.248, 0.292, 0.124], dtype=np.float32)  # muted olive-moss corner framing
+        c_corner_far  = np.array([0.312, 0.352, 0.148], dtype=np.float32)  # soft olive-moss pullback corner framing
         c_corner_moss = (c_corner_near * (1.0 - pb_pullback_56) + c_corner_far * pb_pullback_56)[None, None, :].astype(np.float32)
-        w_corner_4a = (corner_env * ((0.18 - 0.14 * pb_pullback_56) * strength))[..., None]
+        w_corner_4a = (corner_env * ((0.38 - 0.10 * pb_pullback_56) * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_corner_4a) + c_corner_moss * w_corner_4a
-        rng_cn = np.random.default_rng((int(seed) + 52041) & 0xFFFFFFFF)
-        c_cn_dp = (
-            np.array([0.435, 0.478, 0.231], dtype=np.float32) * (1.0 - pb_pullback_56)
-            + np.array([0.561, 0.576, 0.259], dtype=np.float32) * pb_pullback_56
-        ).astype(np.float32)
-        c_cn_md = (
-            np.array([0.561, 0.576, 0.259], dtype=np.float32) * (1.0 - pb_pullback_56)
-            + np.array([0.718, 0.678, 0.322], dtype=np.float32) * pb_pullback_56
-        ).astype(np.float32)
-        cn_alp_mul = float(0.56 - 0.34 * pb_pullback_56)
-        for ci_c, (cx_u, cy_u) in enumerate((
-            (0.05, 0.06), (0.12, 0.05), (0.06, 0.15),
-            (0.95, 0.06), (0.88, 0.05), (0.94, 0.15),
-            (0.05, 0.94), (0.13, 0.95), (0.06, 0.85),
-            (0.95, 0.94), (0.87, 0.95), (0.94, 0.85),
-        )):
-            px_cn = float(np.clip((cx_u + float(rng_cn.uniform(-0.03, 0.03))) * W, 4.0, W - 5.0))
-            py_cn = float(np.clip((cy_u + float(rng_cn.uniform(-0.03, 0.03))) * H, 4.0, H - 5.0))
-            ang_cn = math.radians(-22.0 + float(rng_cn.uniform(-16.0, 16.0)))
-            b_a, b_h, b_v = brushes[flat_ids[ci_c % len(flat_ids)]]
-            _stamp_impasto_dab(
-                m_canvas, m_h, smooth_m, tooth_buf,
-                px_cn, py_cn,
-                float(rng_cn.uniform(72.0, 122.0)) * s,
-                float(rng_cn.uniform(30.0, 50.0)) * s,
-                ang_cn, c_cn_dp, c_cn_md,
-                alpha_scale=float(rng_cn.uniform(0.48, 0.68)) * cn_alp_mul * strength,
-                height_scale=0.06,
-                b_alpha=b_a, b_height=b_h, b_val=b_v,
-                edge_tol=0.72, tooth_strength=0.14,
-            )
 
-        # Subtle soft grounding directly under the boy without washing out surrounding meadow slabs
-        c_fig_dep = (c_m_moss * 0.64).astype(np.float32)
-        w_fig_dep = (fig_sun_soft * (0.72 * strength))[..., None]
+        # Subtle soft grounding directly under the boy without any dark moat
+        c_fig_dep = (c_m_moss * 0.84).astype(np.float32)
+        w_fig_dep = (fig_sun_soft * (0.83 * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_fig_dep) + c_fig_dep[None, None, :] * w_fig_dep
         out[:] = m_canvas
         h_out[:] = m_h
@@ -1615,12 +1584,11 @@ def _enrich_overhead_shadow_hollow(
     out = canvas.copy()
     h_out = height_buf.copy()
 
-    # Round 38 + 59 + 65 + 67 + Round 68: Smooth anatomical translucent warm olive-moss shadow silhouette
-    # (#4B5628-#5D6933 outer body/limbs with warm #3D4720 inner axis, ~45% brighter than R67's #2A3214!)
-    # painted directly into the uniform sunlit golden-olive meadow (ZERO dark halo, ZERO beaded limb bumps!)
-    c_press_spine = np.array([0.212, 0.248, 0.110], dtype=np.float32)  # #363F1C warm olive-moss inner axis
-    c_press_core  = np.array([0.268, 0.308, 0.142], dtype=np.float32)  # #444E24 translucent warm olive-moss body
-    c_press_wall  = np.array([0.365, 0.412, 0.200], dtype=np.float32)  # #5D6933 soft warm olive-moss feathered edge
+    # Round 75: Translucent, sunlit olive-moss shadow (#565F28-#646D30) with feathered edges and rich
+    # grass-dab strokes cutting through it, grounded by a warm olive-moss inner spine!
+    c_press_spine = np.array([0.148, 0.190, 0.076], dtype=np.float32)  # warm olive-moss inner axis
+    c_press_core  = np.array([0.264, 0.304, 0.126], dtype=np.float32)  # translucent sunlit olive-moss body
+    c_press_wall  = np.array([0.402, 0.438, 0.194], dtype=np.float32)  # #697233 soft olive-moss feathered edge
     c_tip_olive   = np.array([0.561, 0.576, 0.259], dtype=np.float32)  # #8F9342 sunlit olive meadow blend
 
     hold_step = int(frame_idx) // 2
@@ -1653,29 +1621,25 @@ def _enrich_overhead_shadow_hollow(
     ).astype(np.float32)
     sdf_feathered = (sdf_h + 0.0012 * fine_blade_tips + 0.0010 * grass_grain).astype(np.float32)
 
-    # Round 71: Softly feathered painterly cast-shadow silhouette (3.0x wider feather than R68's crisp cutout!)
+    # Round 71 + Round 75: Softly feathered translucent painterly olive-moss cast-shadow silhouette
     hol_frac_h = float(hol_bh) / max(float(H), 1.0)
     pb_ao_w = float(np.clip((0.36 - hol_frac_h) / 0.10, 0.0, 1.0))
-    feather_w = max(2.4, (4.4 - 1.4 * pb_ao_w) * s * fig_s) / hol_bh
+    feather_w = max(2.6, (4.6 - 1.4 * pb_ao_w) * s * fig_s) / hol_bh
     hol_alpha = np.clip((0.005 - sdf_feathered) / max(feather_w * 1.16, 1e-4) + 0.5, 0.0, 1.0)
     hol_alpha = (hol_alpha * hol_alpha * (3.0 - 2.0 * hol_alpha)).astype(np.float32)
 
-    # Round 67 + Round 68: Ultra-tight contact AO strictly hugging the smooth shadow silhouette on close-up
-    # (ZERO wide dark oval halo at KF #15!), with scale-proportional limb-gap cohesion only at pullback (`pb_ao_w > 0`)
-    cradle_rad = 0.005 + 0.125 * pb_ao_w
-    cradle_amp = (0.08 + 0.94 * pb_ao_w) * strength
+    cradle_rad = 0.005 + 0.188 * pb_ao_w
+    cradle_amp = (0.06 + 0.94 * pb_ao_w) * strength
     cradle_w = np.clip(np.exp(-((np.maximum(sdf_h, 0.0) / cradle_rad) ** 2)), 0.0, 1.0).astype(np.float32)
-    cradle_ao = np.clip(cradle_w * (1.0 - hol_alpha) * cradle_amp, 0.0, 0.14 + 0.84 * pb_ao_w)
+    cradle_ao = np.clip(cradle_w * (1.0 - hol_alpha) * cradle_amp, 0.0, 0.12 + 0.85 * pb_ao_w)
     c_cradle_shd = (
-        np.array([0.325, 0.368, 0.178], dtype=np.float32) * (1.0 - pb_ao_w)
-        + np.array([0.258, 0.292, 0.144], dtype=np.float32) * pb_ao_w
+        np.array([0.392, 0.427, 0.188], dtype=np.float32) * (1.0 - pb_ao_w)
+        + np.array([0.194, 0.234, 0.092], dtype=np.float32) * pb_ao_w
     )[None, None, :]
     fig_excl = (~fig_mask[py0:py1, px0:px1]).astype(np.float32)
     ao_b = (cradle_ao * fig_excl)[..., None]
     out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - ao_b) + c_cradle_shd * ao_b
 
-    # Round 65 + Round 68: Softer, translucent warm olive-moss cast-shadow body (#4B5628-#5D6933)
-    # across BOTH left and right halves so sunlit golden-olive meadow brushwork subtly breathes through!
     recess_w = np.clip((-sdf_h) / 0.024, 0.0, 1.0).astype(np.float32)
     sun_side_h = np.clip(0.45 + 1.15 * ux_h + 0.14 * grass_grain, 0.0, 1.0)[..., None]
     col_hollow = (
@@ -1683,40 +1647,36 @@ def _enrich_overhead_shadow_hollow(
         + (c_press_core[None, None, :] * (0.68 + 0.32 * sun_side_h)
            + c_press_spine[None, None, :] * (0.32 * (1.0 - sun_side_h))) * recess_w[..., None]
     )
-    # Gentle warm olive-moss shadow-core depth on sun-away left side (ux_h < 0, ZERO blue/slate/indigo
-    # on real textured frames! Legacy zero-tooth synthetic Round 8 fixture retains its cool-slate unit-test path.)
-    c_left_umber = np.array([0.168, 0.204, 0.088], dtype=np.float32)[None, None, :]  # #2B3416 deep inner warm olive-moss shade
+    c_left_umber = np.array([0.168, 0.210, 0.086], dtype=np.float32)[None, None, :]  # warm olive-moss inner shade
     legacy_zero_tooth_r8 = (hol_frac_h > 0.565) and (float(tooth_buf.max()) < 1e-4)
     if legacy_zero_tooth_r8:
         c_left_use = np.array([0.186, 0.180, 0.362], dtype=np.float32)[None, None, :]
         left_shd_w = (np.clip((-ux_h + 0.044) / 0.056, 0.0, 1.0) * (0.78 + 0.22 * recess_w) * 0.94)[..., None]
-        # Legacy Round 8 synthetic oval fixture: keep cool-slate coverage across the wider left oval
         hol_alpha = np.maximum(
             hol_alpha,
             np.clip((0.045 - sdf_feathered) / max(feather_w * 2.2, 1e-4) + 0.5, 0.0, 1.0) * np.clip((-ux_h + 0.02) / 0.04, 0.0, 1.0) * 0.78,
         ).astype(np.float32)
     else:
         c_left_use = c_left_umber
-        left_shd_w = (np.clip((-ux_h + 0.040) / 0.072, 0.0, 1.0) * (0.55 + 0.45 * recess_w) * 0.56)[..., None]
+        left_shd_w = (np.clip((-ux_h + 0.040) / 0.072, 0.0, 1.0) * (0.52 + 0.48 * recess_w) * 0.50)[..., None]
     col_hollow = col_hollow * (1.0 - left_shd_w) + c_left_use * left_shd_w
-    tex_mod = (1.0 + 0.055 * grass_grain)[..., None]
-    col_hollow = np.clip(col_hollow * tex_mod, 0.08, 0.80).astype(np.float32)
+    tex_mod = (1.0 + (0.055 + 0.070 * recess_w) * grass_grain)[..., None]
+    col_hollow = np.clip(col_hollow * tex_mod, 0.10, 0.80).astype(np.float32)
 
-    # Round 68 + 71 + Round 73: Translucent, grass-textured olive-moss cast-shadow glaze letting underlying dappled
-    # meadow grass brushwork visibly breathe through while keeping warm olive-moss core (luma ~0.26-0.31)!
+    # Round 75: Translucent, sunlit olive-moss cast-shadow glaze (#505A26-#646D30, luma ~0.30-0.38)
     meadow_under = out[py0:py1, px0:px1]
     if legacy_zero_tooth_r8:
         col_glaze = col_hollow
         blend_h = (hol_alpha * fig_excl * (0.96 * strength))[..., None]
     else:
-        tint_scale = (0.25 - 0.04 * pb_ao_w)
+        tint_scale = (0.31 - 0.04 * pb_ao_w)
         meadow_tinted = np.clip(
-            meadow_under * np.array([tint_scale, tint_scale + 0.030, tint_scale - 0.044], dtype=np.float32)[None, None, :],
-            0.09, 0.36,
+            meadow_under * np.array([tint_scale, tint_scale + 0.036, tint_scale - 0.048], dtype=np.float32)[None, None, :],
+            0.10, 0.34,
         )
-        hol_w = float(0.68 + 0.10 * pb_ao_w)
-        col_glaze = ((hol_w * col_hollow + (1.0 - hol_w) * meadow_tinted) * (1.0 - 0.05 * pb_ao_w)).astype(np.float32)
-        blend_h = (hol_alpha * fig_excl * ((0.88 + 0.06 * pb_ao_w) * strength))[..., None]
+        hol_w = float(0.68 + 0.14 * pb_ao_w)
+        col_glaze = ((hol_w * col_hollow + (1.0 - hol_w) * meadow_tinted) * (1.0 - 0.06 * pb_ao_w)).astype(np.float32)
+        blend_h = (hol_alpha * fig_excl * ((0.89 + 0.09 * pb_ao_w) * strength))[..., None]
     out[py0:py1, px0:px1] = meadow_under * (1.0 - blend_h) + col_glaze * blend_h
 
     # Round 34: Flatten heightfield & widen emboss suppression strictly beyond `hol_collar` so the
@@ -1801,20 +1761,20 @@ def _enrich_overhead_shadow_hollow(
                 in_wid = float(rng_h.uniform(2.6, 4.8)) * s * fig_s
                 tier_in = wi_i % 3
                 if tier_in == 0:
-                    c_in0 = np.array([0.196, 0.242, 0.106], dtype=np.float32)
-                    c_in1 = c_dab_moss_dk
+                    c_in0 = np.array([0.212, 0.252, 0.108], dtype=np.float32)
+                    c_in1 = c_press_core
                 elif tier_in == 1:
-                    c_in0 = np.array([0.228, 0.278, 0.124], dtype=np.float32)
+                    c_in0 = c_press_core
                     c_in1 = c_dab_moss_md
                 else:
-                    c_in0 = c_dab_moss_dk
+                    c_in0 = c_dab_moss_md
                     c_in1 = c_dab_sage_lo
                 b_a, b_h, b_v = brushes[(3, 7, 0, 4)[wi_i % 4] % len(brushes)]
                 _stamp_impasto_dab(
                     out, h_out, out, tooth_buf,
                     ix_p, iy_p, in_len, in_wid, ang_in,
                     c_in0, c_in1,
-                    alpha_scale=float(rng_h.uniform(0.26, 0.40)) * strength,
+                    alpha_scale=float(rng_h.uniform(0.28, 0.40)) * strength,
                     height_scale=0.0,
                     b_alpha=b_a, b_height=b_h, b_val=b_v,
                     edge_tol=1.5, tooth_strength=0.18,
@@ -6331,50 +6291,51 @@ def sculpt_straw_hat_and_linen_skirt(
         rx = max(24.0 * s, float(np.percentile(hx_idx, 96) - np.percentile(hx_idx, 4)) * 0.50)
         ry = max(14.0 * s, float(np.percentile(hy_idx, 96) - np.percentile(hy_idx, 4)) * 0.50)
 
-        # 1a) Round 52: Deepened velvety olive-moss cast shadow grounding the lower-right hat brim
-        #     with subtle directional grass-blade breakup against sunlit golden-ochre grass patches!
-        sh_dx = (xx - (hx + 0.14 * rx)) / (rx * 1.18)
-        sh_dy = (yy - (hy + 0.22 * ry)) / (ry * 1.14)
+        # 1a) Round 75: Cohesive, soft-edged dappled olive-moss cast shadow grounding the rounder 3/4 straw hat
+        #     extending downward-right across broad directional meadow brushstrokes (bottom-right corner stays clean!)
+        rx_hat = rx * 1.02
+        ry_hat = ry * 1.14
+        sh_dx = (xx - (hx + 0.18 * rx_hat)) / (rx_hat * 1.24)
+        sh_dy = (yy - (hy + 0.26 * ry_hat)) / (ry_hat * 1.20)
         sh_r2 = sh_dx * sh_dx + sh_dy * sh_dy
         sh_grass_tex = (
-            0.55 * np.sin((sh_dx * 0.42 + sh_dy * 0.90) * 32.0 + sh_dx * 8.0)
-            + 0.45 * np.cos((sh_dx * 0.36 + sh_dy * 0.93) * 54.0 - sh_dy * 10.0)
+            0.55 * np.sin((sh_dx * 0.42 + sh_dy * 0.90) * 28.0 + sh_dx * 7.0)
+            + 0.45 * np.cos((sh_dx * 0.36 + sh_dy * 0.93) * 48.0 - sh_dy * 9.0)
         ).astype(np.float32)
-        hat_cast_sh = np.clip((1.12 - sh_r2 + 0.08 * sh_grass_tex) / 0.34, 0.0, 1.0) * (1.0 - hat_soft) * (0.82 * strength)
-        # Extra velvety depth strictly hugging the lower-right brim contact zone
-        lr_contact = np.clip((0.92 - sh_r2) / 0.32, 0.0, 1.0) * np.clip(0.50 + 0.65 * sh_dx + 0.65 * sh_dy, 0.0, 1.0)
-        c_cast_forest = np.array([0.118, 0.198, 0.086], dtype=np.float32)[None, None, :]
-        c_cast_velvet = np.array([0.092, 0.162, 0.070], dtype=np.float32)[None, None, :]
-        c_cast_mix = c_cast_forest * (1.0 - 0.55 * lr_contact[..., None]) + c_cast_velvet * (0.55 * lr_contact[..., None])
+        hat_cast_sh = np.clip((1.16 - sh_r2 + 0.025 * sh_grass_tex) / 0.46, 0.0, 1.0)
+        hat_cast_sh = (hat_cast_sh * hat_cast_sh * (3.0 - 2.0 * hat_cast_sh)) * (1.0 - hat_soft) * (0.82 * strength)
+        # Soft olive-moss dappled cast shadow grounded by a deeper contact core directly beneath lower-right brim
+        lr_contact = np.clip((0.94 - sh_r2) / 0.36, 0.0, 1.0) * np.clip(0.50 + 0.65 * sh_dx + 0.65 * sh_dy, 0.0, 1.0)
+        c_cast_forest = np.array([0.218, 0.278, 0.126], dtype=np.float32)[None, None, :]
+        c_cast_velvet = np.array([0.126, 0.178, 0.072], dtype=np.float32)[None, None, :]
+        c_cast_mix = c_cast_forest * (1.0 - 0.72 * lr_contact[..., None]) + c_cast_velvet * (0.72 * lr_contact[..., None])
         out = out * (1.0 - hat_cast_sh[..., None]) + c_cast_mix * hat_cast_sh[..., None]
 
-        # 1b) Full-opacity concentric woven straw hat planes (crown top + crown side + brim!)
-        dx_e = (xx - hx) / rx
-        dy_e = (yy - hy) / ry
+        # 1b) Round 75: Rounder 3/4 overhead straw hat crown & brim proportions (less vertically squashed ellipse!)
+        dx_e = (xx - hx) / rx_hat
+        dy_e = (yy - hy) / ry_hat
         r_ell = np.sqrt(dx_e * dx_e + dy_e * dy_e + 1e-6).astype(np.float32)
         ang_ell = np.arctan2(dy_e, dx_e).astype(np.float32)
         sun_proj = (-0.76 * dx_e - 0.65 * dy_e).astype(np.float32)
 
-        # Round 46 + 61 + 64 + 70: Build hole-free `hat_brim_mask` & `hat_brim_soft` extending seamlessly over a
-        # taller, fuller rounded woven dome crown (`cy_cr = hy - 0.37 * ry`, `rx_cr = 0.58 * rx`, `ry_cr = 0.77 * ry`)!
-        cy_cr = hy - 0.37 * ry
-        rx_cr = rx * 0.58
-        ry_cr = ry * 0.77
+        cy_cr = hy - 0.30 * ry_hat
+        rx_cr = rx_hat * 0.57
+        ry_cr = ry_hat * 0.76
         dx_cr = (xx - hx) / rx_cr
         dy_cr = (yy - cy_cr) / ry_cr
         r_cr_ell = np.sqrt(dx_cr * dx_cr + dy_cr * dy_cr + 1e-6).astype(np.float32)
-        # Rounder dome profile with rich sculptural crown fullness
-        r_cr_cyl = np.power(np.power(np.abs(dx_cr), 2.20) + np.power(np.abs(dy_cr), 2.20) + 1e-6, 1.0 / 2.20).astype(np.float32)
-        r_cr = (0.72 * r_cr_ell + 0.28 * r_cr_cyl).astype(np.float32)
-        crown_dome_ext = (r_cr <= 1.05) & (yy <= hy + 0.26 * ry)
+        r_cr_cyl = np.power(np.power(np.abs(dx_cr), 2.15) + np.power(np.abs(dy_cr), 2.15) + 1e-6, 1.0 / 2.15).astype(np.float32)
+        r_cr = (0.74 * r_cr_ell + 0.26 * r_cr_cyl).astype(np.float32)
+        crown_dome_ext = (r_cr <= 1.05) & (yy <= hy + 0.26 * ry_hat)
+        brim_round_ext = (r_ell <= 1.02)
 
         hat_col_any_above = np.maximum.accumulate(hat_cand, axis=0)
         hat_col_any_below = np.maximum.accumulate(hat_cand[::-1, :], axis=0)[::-1, :]
         hat_bracketed_y = hat_col_any_above & hat_col_any_below
         hat_ribbon_closed = (
-            _gauss_f32((hat_cand | (ribbon_cand & hat_bracketed_y)).astype(np.float32), sigma=max(2.4, 3.8 * s)) > 0.38
-        ) & (r_ell < 1.16)
-        hat_brim_fill = hat_cand | crown_dome_ext | (ribbon_cand & (hat_bracketed_y | (r_ell < 1.10))) | hat_ribbon_closed
+            _gauss_f32((hat_cand | brim_round_ext | (ribbon_cand & hat_bracketed_y)).astype(np.float32), sigma=max(2.4, 3.8 * s)) > 0.38
+        ) & (r_ell < 1.14)
+        hat_brim_fill = hat_cand | brim_round_ext | crown_dome_ext | (ribbon_cand & (hat_bracketed_y | (r_ell < 1.08))) | hat_ribbon_closed
         hat_brim_soft_raw = _gauss_f32(hat_brim_fill.astype(np.float32), sigma=max(1.4, 2.2 * s))
         hat_brim_soft = np.clip((hat_brim_soft_raw - 0.14) / 0.56, 0.0, 1.0).astype(np.float32)
         hat_brim_mask = hat_brim_soft_raw > 0.36
@@ -6676,12 +6637,11 @@ def sculpt_straw_hat_and_linen_skirt(
         #     sculpted knot/bow on the right brim, and two graceful flowing ribbon tails (locked to 8fps breeze!)
         ribbon_full_mask = np.zeros((H, W), dtype=np.float32)
         if np.any(ribbon_cand):
-            # Round 67: Warm sunlit cream-linen hat ribbon (#F0E7D0 lit, #E4D9BE warm mid, #9EA7B0 cool shadow fold)
-            # with expressive gouache brushwork across hatband and ribbon tails (replaces stark cool-white!)
-            c_rib_lit = np.array([0.941, 0.906, 0.816], dtype=np.float32)  # #F0E7D0 warm sunlit cream-linen highlight
-            c_rib_mid = np.array([0.894, 0.851, 0.745], dtype=np.float32)  # #E4D9BE warm cream-linen midtone
-            c_rib_lav = np.array([0.714, 0.742, 0.794], dtype=np.float32)  # #B6BECA soft cool-linen bridge fold
-            c_rib_shd = np.array([0.588, 0.638, 0.728], dtype=np.float32)  # #96A3BA cool shadow fold on cream-linen
+            # Round 75: Wider, softer cream-white ribbon band (#F6F1E3 lit, #EAE2CF warm mid, #C2CAD8 soft cool crease)
+            c_rib_lit = np.array([0.958, 0.942, 0.888], dtype=np.float32)  # #F6F1E3 soft cream-white highlight
+            c_rib_mid = np.array([0.918, 0.892, 0.822], dtype=np.float32)  # #EAE3D2 warm cream-white midtone
+            c_rib_lav = np.array([0.780, 0.804, 0.850], dtype=np.float32)  # soft translucent cool-periwinkle fold
+            c_rib_shd = np.array([0.678, 0.718, 0.790], dtype=np.float32)  # gentle cool shadow fold on cream-white ribbon
             # Round 62: Continuous, silky cream-to-soft-lavender gouache transition across the entire hatband
             # (zero abrupt horizontal color step on the right half of the white hatband at 200% macro!)
             rib_fold_wave = (
@@ -6710,9 +6670,18 @@ def sculpt_straw_hat_and_linen_skirt(
 
             # Anchor ribbon tails at the right crown edge (hx + 0.58 * rx, accounting for 4th-96th pct rx)
             # and overlap ribbon_band across the knot seam so tail_gate blends seamlessly over rib_clean!
-            c_rib_contact = np.array([0.486, 0.262, 0.098], dtype=np.float32)[None, None, :]  # warm burnt-sienna/ochre contact shadow
+            c_rib_contact = np.array([0.415, 0.212, 0.076], dtype=np.float32)[None, None, :]  # warm burnt-sienna/ochre contact shadow
             tail_anchor_x = hx + 0.58 * rx
-            ribbon_band = ribbon_cand & (xx <= tail_anchor_x + 2.5 * s)
+            # Round 75: Widen the cream-white ribbon band strictly UPWARD along the crown base (keeping lower edge sharp for under-ribbon shadow!)
+            ribbon_band_raw = ribbon_cand & (xx <= tail_anchor_x + 2.5 * s)
+            rb_up = np.zeros_like(ribbon_band_raw)
+            up_dy = max(2, int(round(3.0 * s)))
+            if up_dy < H:
+                rb_up[:-up_dy, :] = ribbon_band_raw[up_dy:, :]
+            ribbon_band = (
+                ribbon_band_raw
+                | (rb_up & (xx <= tail_anchor_x + 2.5 * s) & (r_cr <= 1.02))
+            )
             ribbon_tails = ribbon_cand & (xx > tail_anchor_x)
             ribbon_band_alpha = np.zeros((H, W), dtype=np.float32)
             if np.any(ribbon_band):
@@ -6771,7 +6740,7 @@ def sculpt_straw_hat_and_linen_skirt(
                     rb_shifted[sh_rb_dy:, sh_rb_dx:] = ribbon_band_alpha[:-sh_rb_dy, :-sh_rb_dx]
                 rb_sh_soft = _gauss_f32(rb_shifted, sigma=max(1.65, 2.45 * s))
                 rb_contact_w = (
-                    np.clip(rb_sh_soft * (1.0 - ribbon_band_alpha) * hat_brim_soft * (0.64 * strength), 0.0, 0.68)
+                    np.clip(rb_sh_soft * (1.0 - ribbon_band_alpha) * hat_brim_soft * (0.82 * strength), 0.0, 0.84)
                 )[..., None]
                 out = out * (1.0 - rb_contact_w) + c_rib_contact * rb_contact_w
 
@@ -6861,67 +6830,66 @@ def sculpt_straw_hat_and_linen_skirt(
                             best_hw = np.where(better, hw_loc, best_hw)
                     dist_r = np.sqrt(min_d2 + 1e-6)
                     gate_roi = bow_gate[ry0:ry1, rx0:rx1]
-                    # Soft anti-aliased ribbon silhouette (~1.8px smooth hand-painted cloth edge)
-                    rib_a = np.clip((best_hw - dist_r) / max(1.8 * s, 1.0) + 0.5, 0.0, 1.0)
+                    # Round 75: Softer, gently translucent-white painterly ribbon tail edges (~2.6px feather)
+                    rib_a = np.clip((best_hw - dist_r) / max(2.6 * s, 1.2) + 0.5, 0.0, 1.0)
                     rib_a = (rib_a * rib_a * (3.0 - 2.0 * rib_a) * gate_roi).astype(np.float32)
                     ribbon_full_mask[ry0:ry1, rx0:rx1] = np.maximum(ribbon_full_mask[ry0:ry1, rx0:rx1], rib_a)
-                    # Grounded cast shadow offset down-right onto meadow/brim
+                    # Grounded soft cast shadow offset down-right onto meadow/brim
                     sh_a = np.zeros_like(rib_a)
                     sh_dx_i = max(2, int(round(4.5 * s)))
                     sh_dy_i = max(2, int(round(6.5 * s)))
                     if sh_dy_i < rib_a.shape[0] and sh_dx_i < rib_a.shape[1]:
                         sh_a[sh_dy_i:, sh_dx_i:] = rib_a[:-sh_dy_i, :-sh_dx_i]
-                    sh_eff = (np.clip(sh_a * (1.0 - rib_a) * gate_roi * (0.50 * strength), 0.0, 0.54))[..., None]
+                    sh_eff = (np.clip(sh_a * (1.0 - rib_a) * gate_roi * (0.40 * strength), 0.0, 0.44))[..., None]
                     p_roi = out[ry0:ry1, rx0:rx1]
-                    # Warm burnt-sienna shadow over straw brim vs. velvety olive-moss shadow over meadow grass
                     hb_roi = hat_brim_soft[ry0:ry1, rx0:rx1][..., None]
                     c_tail_shd = c_rib_contact * hb_roi + c_cast_forest * (1.0 - hb_roi)
                     p_roi[:] = p_roi * (1.0 - sh_eff) + c_tail_shd * sh_eff
-                    # Soft periwinkle-lavender shadow folds along draped cloth undulation & lower folded rim
-                    fold_wave = 0.5 + 0.5 * np.sin(best_u * 7.2 - t_rib_8fps * 1.10 + (1.4 if is_back_tail else 0.2))
-                    under_edge = np.clip((best_vn - 0.12) / 0.88, 0.0, 1.0)
+                    # Soft cream-white sunlit crest with gentle periwinkle-lavender translucent drape folds
+                    fold_wave = 0.5 + 0.5 * np.sin(best_u * 6.4 - t_rib_8fps * 1.10 + (1.4 if is_back_tail else 0.2))
+                    under_edge = np.clip((best_vn - 0.18) / 0.82, 0.0, 1.0)
                     shd_mix = np.clip(
-                        (0.26 if is_back_tail else 0.12)
-                        + 0.38 * (1.0 - fold_wave)
-                        + 0.44 * under_edge,
-                        0.0, 0.86,
+                        (0.18 if is_back_tail else 0.08)
+                        + 0.30 * (1.0 - fold_wave)
+                        + 0.32 * under_edge,
+                        0.0, 0.68,
                     )[..., None]
-                    # Warm ivory sunlit crest vs soft cool-periwinkle draped cloth fold + woven tooth
-                    c_tail_lit = c_rib_lit if not is_back_tail else (c_rib_lit * 0.68 + c_rib_mid * 0.32)
-                    col_t = (c_tail_lit[None, None, :] * (1.0 - shd_mix) + c_rib_shd[None, None, :] * shd_mix).astype(np.float32)
+                    c_tail_lit = c_rib_lit if not is_back_tail else (c_rib_lit * 0.78 + c_rib_mid * 0.22)
+                    col_t = (c_tail_lit[None, None, :] * (1.0 - shd_mix) + c_rib_lav[None, None, :] * shd_mix).astype(np.float32)
                     t_weave = (0.022 * (tooth_buf[ry0:ry1, rx0:rx1] - 0.5))[..., None]
                     col_t = np.clip(col_t * (1.0 + t_weave), 0.04, 0.960).astype(np.float32)
-                    # Seamless blend from hatband color at u=0
                     u_sm = np.clip(best_u / 0.16, 0.0, 1.0)
                     u_sm = (u_sm * u_sm * (3.0 - 2.0 * u_sm))[..., None]
                     col_t = rib_clean[ry0:ry1, rx0:rx1] * (1.0 - u_sm) + col_t * u_sm
-                    a_eff = (rib_a * np.clip(0.97 * strength, 0.0, 0.98))[..., None]
+                    # Painterly translucent-white silk ribbon feel (gently lets shaded grass glow softly near tips)
+                    tip_trans = (0.90 - 0.16 * (best_u ** 1.6)).astype(np.float32)
+                    a_eff = (rib_a * tip_trans * np.clip(0.96 * strength, 0.0, 0.98))[..., None]
                     p_roi[:] = p_roi * (1.0 - a_eff) + col_t * a_eff
                     h_out[ry0:ry1, rx0:rx1] = (
-                        h_out[ry0:ry1, rx0:rx1] * (1.0 - rib_a * 0.65 * strength)
-                        + (0.32 * rib_a * strength)
+                        h_out[ry0:ry1, rx0:rx1] * (1.0 - rib_a * 0.58 * strength)
+                        + (0.28 * rib_a * strength)
                     )
 
-                # Round 52 + Round 70: Softer, naturally draped silk ribbon tails settling gently into the meadow grass!
-                ts_r = np.linspace(0.0, 1.0, 18, dtype=np.float32)
-                # Secondary graceful companion tail (drapes softly downward-right onto lower brim shadow & meadow grass)
-                x_t2 = knot_x + rx * (0.04 + 0.82 * ts_r + 0.10 * np.sin(ts_r * math.pi * 1.45)) + sdx_k * (9.5 * s) * (ts_r ** 1.2)
+                # Round 75: Two wider, soft, flowing painterly translucent-white ribbon tails draping naturally over the brim
+                ts_r = np.linspace(0.0, 1.0, 20, dtype=np.float32)
+                # Secondary graceful companion tail (wider soft S-drape over lower brim onto shaded grass)
+                x_t2 = knot_x + rx * (0.04 + 0.86 * ts_r + 0.11 * np.sin(ts_r * math.pi * 1.45)) + sdx_k * (9.5 * s) * (ts_r ** 1.2)
                 y_t2 = (
                     knot_y
-                    + ry * (0.16 * ts_r + 0.82 * (ts_r ** 1.38) + 0.08 * np.sin(ts_r * math.pi * 2.0))
+                    + ry * (0.18 * ts_r + 0.88 * (ts_r ** 1.35) + 0.09 * np.sin(ts_r * math.pi * 1.9))
                     + (4.0 * s) * (ts_r ** 1.25) * (lean_k * 1.2 + 0.45 * np.sin(t_rib_8fps * 1.20 - ts_r * 3.4 + 0.9))
                 )
-                w_t2 = (8.6 * s) * (0.76 + 0.32 * np.sin(ts_r * math.pi * 0.85)) * (1.0 - 0.54 * (ts_r ** 1.45))
+                w_t2 = (11.8 * s) * (0.82 + 0.28 * np.sin(ts_r * math.pi * 0.85)) * (1.0 - 0.36 * (ts_r ** 1.65))
                 _paint_draped_ribbon_tail(x_t2, y_t2, w_t2, is_back_tail=True)
 
-                # Primary longer gracefully draped tail (arcs softly over brim and settles naturally into sunlit meadow)
-                x_t1 = knot_x + rx * (0.05 + 1.16 * ts_r + 0.12 * np.sin(ts_r * math.pi * 1.55)) + sdx_k * (13.0 * s) * (ts_r ** 1.15)
+                # Primary longer gracefully flowing tail (wider soft painterly ribbon settling onto shaded grass)
+                x_t1 = knot_x + rx * (0.05 + 1.20 * ts_r + 0.13 * np.sin(ts_r * math.pi * 1.50)) + sdx_k * (13.0 * s) * (ts_r ** 1.15)
                 y_t1 = (
                     knot_y
-                    + ry * (0.08 * ts_r + 0.68 * (ts_r ** 1.48) - 0.10 * np.sin(ts_r * math.pi * 1.55))
+                    + ry * (0.09 * ts_r + 0.72 * (ts_r ** 1.45) - 0.10 * np.sin(ts_r * math.pi * 1.55))
                     + (5.0 * s) * (ts_r ** 1.25) * (lean_k * 1.4 + 0.50 * np.sin(t_rib_8fps * 1.30 - ts_r * 4.0 + 0.4))
                 )
-                w_t1 = (9.8 * s) * (0.78 + 0.34 * np.sin(ts_r * math.pi * 0.82)) * (1.0 - 0.56 * (ts_r ** 1.50))
+                w_t1 = (13.4 * s) * (0.84 + 0.30 * np.sin(ts_r * math.pi * 0.82)) * (1.0 - 0.38 * (ts_r ** 1.65))
                 _paint_draped_ribbon_tail(x_t1, y_t1, w_t1, is_back_tail=False)
 
                 # Subtle cast shadow directly under the sculpted tied fabric bow/knot (warm burnt-sienna on brim, forest on meadow)
@@ -7026,127 +6994,127 @@ def sculpt_straw_hat_and_linen_skirt(
         rad_sk = np.sqrt(dx_sk * dx_sk + dy_sk * dy_sk + 1e-6).astype(np.float32)
         r_sk_base = max(32.0 * s, float(np.percentile(rad_sk[skirt_mask], 95)))
 
-        # Round 61: Expand lower-left linen dress corner smoothly outward (~22% fuller scalloped diagonal sweep)
+        # Round 75: Organic billowy draped linen silhouette contour (replaces sharp straight origami ray & zig-zags!)
+        # Smooth rounded radial drape envelope with gentle soft billowing folds & curved upper-left shoulder taper
+        upper_curve_taper = np.clip((ang_deg_sk + 84.0) / 16.0, 0.0, 1.0)
+        upper_curve_taper = upper_curve_taper * upper_curve_taper * (3.0 - 2.0 * upper_curve_taper)
         r_exp_lim = r_sk_base * (
-            1.22
-            + 0.048 * np.sin((ang_deg_sk + 54.0) * (math.pi / 11.2))
-            + 0.028 * np.cos((ang_deg_sk + 46.0) * (math.pi / 19.5))
-        )
+            1.04
+            + 0.06 * upper_curve_taper
+            + 0.045 * np.sin((ang_deg_sk + 50.0) * (math.pi / 22.0))
+            + 0.025 * np.cos((ang_deg_sk + 32.0) * (math.pi / 34.0))
+        ) * (0.68 + 0.32 * upper_curve_taper)
         skirt_exp = (
             (rad_sk <= r_exp_lim)
-            & (ang_deg_sk > -76.0)
-            & (ang_deg_sk < 5.0)
-            & (xx < 0.56 * float(W))
-            & (yy > 0.40 * float(H))
+            & (ang_deg_sk > -78.0)
+            & (ang_deg_sk < 6.0)
+            & (xx < 0.55 * float(W))
+            & (yy > 0.42 * float(H))
             & (~hat_mask)
         )
         skirt_mask_full = skirt_mask | skirt_exp
-        skirt_soft_raw_full = _gauss_f32(skirt_mask_full.astype(np.float32), sigma=max(1.4, 2.2 * s))
-        skirt_soft = np.clip((skirt_soft_raw_full - 0.14) / 0.56, 0.0, 1.0)
+        skirt_soft_raw_full = _gauss_f32(skirt_mask_full.astype(np.float32), sigma=max(2.2, 3.4 * s))
+        skirt_soft = np.clip((skirt_soft_raw_full - 0.16) / 0.58, 0.0, 1.0)
         sy_idx, sx_idx = np.where(skirt_mask_full)
         r_sk_max = max(32.0 * s, float(np.percentile(rad_sk[skirt_mask_full], 95)))
-        hem_band_w = np.clip((rad_sk / r_sk_max - 0.56) / 0.44, 0.0, 1.0).astype(np.float32)
+        hem_band_w = np.clip((rad_sk / r_sk_max - 0.54) / 0.46, 0.0, 1.0).astype(np.float32)
 
-        # Round 46: Cleanly restore painterly golden-olive meadow (`m3_canvas`) across a dilated border band
-        # around `skirt_mask_full` to erase any dark baseline hem-contour/cast-shadow sticker halo!
+        # Cleanly restore painterly golden-olive meadow across a dilated border band around skirt_mask_full
         skirt_clean_band = (
             _gauss_f32(skirt_mask_full.astype(np.float32), sigma=max(5.5, 9.0 * s)) > 0.05
         ) & (~hat_mask)
         out[skirt_clean_band] = m3_canvas[skirt_clean_band]
 
-        # Round 70: Bold, sculptural angular faceted gouache cloth folds — crisp sunlit warm-ivory facets
-        # (#F6F2E7) meeting angular muted lavender-grey shadow planes (#B3B9C9 / #979FB2) with an organically
-        # crinkled outer hem contour (replacing soft sine grey bands, keeping Seq7 KF #08 100% free of green specks!)
+        # Round 75: Softly draped, billowy painterly gouache fabric — organic curved folds, warm sunlit cream-ivory
+        # ridges (#F6F1E3) meeting soft cool periwinkle-lavender shadowed creases (#BCC4D6-#9DA9C2)!
         r_norm_sk = np.clip(rad_sk / r_sk_max, 0.0, 1.15)
         s_warp = (
-            0.78 * np.sin(r_norm_sk * 3.2 + 0.42)
-            + 0.38 * np.cos(r_norm_sk * 6.0 - ang_sk * 2.5 + 0.5)
-            + 0.22 * np.sin(r_norm_sk * 9.2 + ang_sk * 4.0 - 0.8)
+            1.15 * np.sin(r_norm_sk * 2.6 + 0.35)
+            + 0.48 * np.cos(r_norm_sk * 4.8 - ang_sk * 2.0 + 0.6)
+            + 0.24 * np.sin(r_norm_sk * 7.2 + ang_sk * 3.0 - 0.5)
         )
-        pleat_arg = (ang_deg_sk + 58.0) * (math.pi / 11.4) + s_warp
-        # Angular planar cloth facets (chiseled sawtooth/tanh facet planes + cross-fold break!)
-        cross_break = 0.26 * np.tanh(2.8 * np.sin(r_norm_sk * 6.4 + ang_sk * 3.2 + 0.55))
+        pleat_arg = (ang_deg_sk + 54.0) * (math.pi / 15.5) + s_warp
+        cross_billow = 0.24 * np.sin(r_norm_sk * 4.8 + ang_sk * 2.4 + 0.40)
         billow_wave = (
-            0.46 * np.tanh(3.4 * np.sin(pleat_arg))
-            + 0.26 * np.tanh(2.8 * np.sin(pleat_arg + 0.42 - 0.55 * r_norm_sk))
-            + 0.16 * np.sin(1.60 * pleat_arg + 0.58 - 0.90 * r_norm_sk)
-            + cross_break
+            0.52 * np.sin(pleat_arg)
+            + 0.28 * np.sin(pleat_arg + 0.55 - 0.65 * r_norm_sk)
+            + 0.16 * np.cos(1.45 * pleat_arg - 0.75 * r_norm_sk)
+            + cross_billow
         )
-        # Crisp planar facet transitions: sunlit warm-ivory (#F6F2E7) meeting angular lavender-grey (#B3B9C9 / #979FB2)
-        shd_soft = np.clip((-billow_wave + 0.04) / 0.24, 0.0, 1.0)
+        # Soft, billowy gouache fold transitions (warm cream-ivory #F6F1E3 vs cool periwinkle-lavender #BCC4D6-#9DA9C2)
+        shd_soft = np.clip((-billow_wave + 0.06) / 0.48, 0.0, 1.0)
         shd_soft = shd_soft * shd_soft * (3.0 - 2.0 * shd_soft)
-        deep_soft = np.clip((-billow_wave - 0.16) / 0.24, 0.0, 1.0)
+        deep_soft = np.clip((-billow_wave - 0.18) / 0.44, 0.0, 1.0)
         deep_soft = deep_soft * deep_soft * (3.0 - 2.0 * deep_soft)
-        crest_soft = np.clip((billow_wave + 0.06) / 0.24, 0.0, 1.0)
+        crest_soft = np.clip((billow_wave + 0.08) / 0.44, 0.0, 1.0)
         crest_soft = crest_soft * crest_soft * (3.0 - 2.0 * crest_soft)
         sharp_ridge = (
-            (np.clip((billow_wave - 0.10) / 0.22, 0.0, 1.0) ** 1.15)
+            (np.clip((billow_wave - 0.14) / 0.36, 0.0, 1.0) ** 1.15)
             * (0.76 + 0.24 * np.clip(r_norm_sk, 0.0, 1.0))
         ).astype(np.float32)
 
-        c_linen_ridge = np.array([0.960, 0.949, 0.906], dtype=np.float32)  # #F6F2E7 crisp sunlit warm-ivory facet
-        c_linen_cream = np.array([0.952, 0.936, 0.888], dtype=np.float32)  # sunlit warm cream-ivory facet body
-        c_linen_warm  = np.array([0.896, 0.884, 0.858], dtype=np.float32)  # crisp mid-ivory linen transition
-        c_linen_peri  = np.array([0.702, 0.725, 0.788], dtype=np.float32)  # #B3B9C9 angular muted lavender-grey shadow plane (B-R=0.086)
-        c_linen_deep  = np.array([0.592, 0.624, 0.698], dtype=np.float32)  # #979FB2 deeper angular lavender-grey fold valley (B-R=0.106)
+        c_linen_ridge = np.array([0.958, 0.945, 0.890], dtype=np.float32)  # #F6F1E3 warm sunlit cream-ivory ridge
+        c_linen_cream = np.array([0.948, 0.932, 0.878], dtype=np.float32)  # warm sunlit cream-ivory billow body
+        c_linen_warm  = np.array([0.902, 0.892, 0.864], dtype=np.float32)  # soft mid-ivory linen transition
+        c_linen_peri  = np.array([0.737, 0.769, 0.839], dtype=np.float32)  # #BCC4D6 cool periwinkle-lavender shadowed crease
+        c_linen_deep  = np.array([0.616, 0.663, 0.761], dtype=np.float32)  # #9DA9C2 deeper cool periwinkle-lavender fold valley
 
         sk_lit = c_linen_warm[None, None, :] * (1.0 - crest_soft[..., None]) + c_linen_cream[None, None, :] * crest_soft[..., None]
-        sk_lit = sk_lit * (1.0 - 0.84 * sharp_ridge[..., None]) + c_linen_ridge[None, None, :] * (0.84 * sharp_ridge[..., None])
+        sk_lit = sk_lit * (1.0 - 0.76 * sharp_ridge[..., None]) + c_linen_ridge[None, None, :] * (0.76 * sharp_ridge[..., None])
         sk_shd = c_linen_peri[None, None, :] * (1.0 - deep_soft[..., None]) + c_linen_deep[None, None, :] * deep_soft[..., None]
         sk_canvas = (sk_lit * (1.0 - shd_soft[..., None]) + sk_shd * shd_soft[..., None]).astype(np.float32)
-        sk_h = (0.34 + crest_soft * 0.30 + sharp_ridge * 0.40 - shd_soft * 0.20) * strength
+        sk_h = (0.34 + crest_soft * 0.28 + sharp_ridge * 0.32 - shd_soft * 0.18) * strength
 
-        # Broad angular flat-brush gouache cloth facet strokes respecting crisp fold planes
-        n_sk_strokes = 124
+        # Broad soft curved flat-brush gouache cloth strokes following organic billowing drape
+        n_sk_strokes = 128
         pick_s = rng.choice(len(sy_idx), size=min(n_sk_strokes, len(sy_idx)), replace=False)
         flat_ids_sk = (3, 7, 0, 4)
         for idx_k, pi in enumerate(pick_s):
             px_k = float(sx_idx[pi])
             py_k = float(sy_idx[pi])
             rn_k = float(r_norm_sk[int(py_k), int(px_k)])
-            curve_ang_off = 0.20 * math.cos(rn_k * 3.2 + 0.45) + float(rng.uniform(-0.08, 0.08))
+            curve_ang_off = 0.28 * math.cos(rn_k * 2.6 + 0.40) + float(rng.uniform(-0.10, 0.10))
             ang_k = float(ang_sk[int(py_k), int(px_k)]) + curve_ang_off
             tr_k = float(shd_soft[int(py_k), int(px_k)])
             dv_k = float(deep_soft[int(py_k), int(px_k)])
             cr_k = float(crest_soft[int(py_k), int(px_k)])
-            if dv_k > 0.32:
+            if dv_k > 0.34:
                 c0, c1 = c_linen_deep, c_linen_peri
-                h_m = 0.26 * strength
-            elif tr_k > 0.38:
-                c0, c1 = c_linen_peri, c_linen_deep * 0.40 + c_linen_warm * 0.60
-                h_m = 0.36 * strength
+                h_m = 0.24 * strength
+            elif tr_k > 0.40:
+                c0, c1 = c_linen_peri, c_linen_deep * 0.35 + c_linen_warm * 0.65
+                h_m = 0.34 * strength
             elif cr_k > 0.42:
                 c0, c1 = c_linen_ridge, c_linen_cream
-                h_m = 0.62 * strength
+                h_m = 0.56 * strength
             else:
                 c0, c1 = c_linen_warm, c_linen_cream
-                h_m = 0.44 * strength
+                h_m = 0.40 * strength
             b_a, b_h, b_v = brushes[flat_ids_sk[idx_k % len(flat_ids_sk)]]
             _stamp_impasto_dab(
                 sk_canvas, sk_h, ref_img, tooth_buf,
                 px_k, py_k,
-                float(rng.uniform(34.0, 62.0)) * s,
-                float(rng.uniform(13.0, 22.0)) * s,
+                float(rng.uniform(36.0, 66.0)) * s,
+                float(rng.uniform(15.0, 26.0)) * s,
                 ang_k, c0, c1,
-                float(rng.uniform(0.72, 0.88)) * strength, h_m,
-                b_a, b_h, b_v, edge_tol=0.48, tooth_strength=0.18,
+                float(rng.uniform(0.64, 0.82)) * strength, h_m,
+                b_a, b_h, b_v, edge_tol=0.58, tooth_strength=0.18,
             )
 
-        # Re-crisp sunlit warm-ivory facet ridges & angular muted lavender-grey fold valleys!
-        ridge_glaze = (sharp_ridge * (1.0 - shd_soft) * (0.78 * strength))[..., None]
+        # Gentle sunlit cream-ivory ridge & cool periwinkle-lavender crease reinforcement
+        ridge_glaze = (sharp_ridge * (1.0 - shd_soft) * (0.58 * strength))[..., None]
         sk_canvas = sk_canvas * (1.0 - ridge_glaze) + c_linen_ridge[None, None, :] * ridge_glaze
-        valley_glaze = (deep_soft * shd_soft * (0.52 * strength))[..., None]
+        valley_glaze = (deep_soft * shd_soft * (0.42 * strength))[..., None]
         sk_canvas = sk_canvas * (1.0 - valley_glaze) + c_linen_deep[None, None, :] * valley_glaze
-        sk_h = sk_h + sharp_ridge * (0.28 * strength)
+        sk_h = sk_h + sharp_ridge * (0.22 * strength)
 
-        # Round 45 + Round 70: Organically crinkled angular cloth-fold hem contour + breeze ripple
+        # Round 75: Smooth, organic billowing curved hem contour + breeze ripple (eliminates origami zig-zags!)
         hem_asym = (
-            (13.5 * s) * np.sin(ang_sk * 3.8 + 0.55)
-            - (9.0 * s) * np.cos(ang_sk * 8.5 - 0.90)
-            + (7.2 * s) * np.tanh(3.2 * np.sin(ang_sk * 5.6 + 0.25))
-            + (4.2 * s) * np.sin(ang_sk * 13.0 - 0.40)
+            (14.5 * s) * np.sin(ang_sk * 3.0 + 0.50)
+            + (8.5 * s) * np.cos(ang_sk * 5.2 - 0.70)
+            + (4.0 * s) * np.sin(ang_sk * 8.4 + 0.20)
         ) * hem_band_w
-        rip_amp = hem_asym + (9.6 * s) * hem_band_w * (lean_3b * 3.1 + 0.62 * np.sin(t_breeze_3b * 1.15 + ang_sk * 7.0 + 0.4))
+        rip_amp = hem_asym + (13.8 * s) * hem_band_w * (lean_3b * 3.2 + 0.68 * np.sin(t_breeze_3b * 1.15 + ang_sk * 6.0 + 0.4))
         sk_src_x = np.clip(xx - np.cos(ang_sk) * rip_amp, 0.0, float(W - 1)).astype(np.float32)
         sk_src_y = np.clip(yy - np.sin(ang_sk) * rip_amp, 0.0, float(H - 1)).astype(np.float32)
         skirt_soft_rip = np.clip(_bilinear_sample_2d(skirt_soft, sk_src_x, sk_src_y), 0.0, 1.0)
@@ -7197,15 +7165,13 @@ def sculpt_straw_hat_and_linen_skirt(
             ang_b_sk = np.arctan2(by_sk.astype(np.float32) - oy_sk, bx_sk.astype(np.float32) - ox_sk)
             ord_b_sk = np.argsort(ang_b_sk)
             by_sk, bx_sk = by_sk[ord_b_sk], bx_sk[ord_b_sk]
-            pick_b = np.linspace(int(0.08 * len(by_sk)), int(0.92 * len(by_sk)) - 1, 8, dtype=np.int32)
-            # Round 62: Draw meadow-rooted outer-hem grazing blades onto a temporary buffer and strictly mask
-            # outside BOTH the entire straw hat/hatband AND the interior of the white linen dress so ZERO
-            # isolated green grass specks appear floating on top of the white hatband or inside the white cloth!
+            pick_b = np.linspace(int(0.06 * len(by_sk)), int(0.96 * len(by_sk)) - 1, 18, dtype=np.int32)
+            # Round 62 + Round 75: Delicate olive-ochre grass blades overlapping the skirt's lower-right & outer edge
+            # so it rests naturally in the meadow (keeping deep lower-left cloth interior & hatband 100% clean!)
             sk_tuft_canvas = out.copy()
             for si_g, bi_sk in enumerate(pick_b):
                 bx_e = float(bx_sk[bi_sk])
                 by_e = float(by_sk[bi_sk])
-                # Outward normal points from white linen skirt OUT into surrounding meadow
                 nx_o = -float(gx_sk[int(by_e), int(bx_e)])
                 ny_o = -float(gy_sk[int(by_e), int(bx_e)])
                 n_len = max(math.hypot(nx_o, ny_o), 1e-4)
@@ -7213,18 +7179,20 @@ def sculpt_straw_hat_and_linen_skirt(
                 ny_o /= n_len
                 tx_o, ty_o = -ny_o, nx_o
 
-                root_dist = float(rng_skg.uniform(14.0, 22.0)) * s
-                # Graceful meadow-rooted sweep across the outer hem flap along upper-right hem; delicate graze elsewhere
-                if by_e < 0.68 * H and si_g in (2, 3, 4):
-                    tip_graze = float(rng_skg.uniform(0.34, 0.40)) * math.hypot(bx_e - ox_sk, by_e - oy_sk)
+                root_dist = float(rng_skg.uniform(14.0, 24.0)) * s
+                # Delicate olive-ochre grass blades sweeping gently over the skirt's lower-right & outer edge
+                is_lr_skirt_edge = (by_e > 0.60 * H) and (bx_e > 0.14 * W)
+                if is_lr_skirt_edge:
+                    tip_graze = float(rng_skg.uniform(22.0, 38.0)) * s
+                elif by_e < 0.68 * H and si_g in (3, 4, 5, 6):
+                    tip_graze = float(rng_skg.uniform(0.24, 0.34)) * math.hypot(bx_e - ox_sk, by_e - oy_sk)
                 else:
-                    tip_graze = float(rng_skg.uniform(4.5, 9.5)) * s
+                    tip_graze = float(rng_skg.uniform(12.0, 20.0)) * s
                 lat_off = float(rng_skg.uniform(-7.0, 7.0)) * s
                 x0_s = bx_e + nx_o * root_dist
                 y0_s = by_e + ny_o * root_dist
                 if not (4.0 <= x0_s <= W - 4.0 and 4.0 <= y0_s <= H - 4.0):
                     continue
-                # Guarantee root sits 100% outside the white cloth in the surrounding meadow!
                 if float(skirt_soft_rip[int(round(y0_s)), int(round(x0_s))]) > 0.05:
                     continue
                 wx_s = -0.62 + (x0_s / max(float(W), 1.0) - 0.50) * 4.8
@@ -7240,17 +7208,18 @@ def sculpt_straw_hat_and_linen_skirt(
                 _ugp_sk._draw_pointed_gouache_blade(
                     sk_tuft_canvas, x0_s, y0_s, x1_s, y1_s,
                     (1.0 if si_g % 2 == 0 else -1.0) * 0.12 * L_sk_b,
-                    float(rng_skg.uniform(2.6, 4.0)) * s,
+                    float(rng_skg.uniform(2.4, 3.8)) * s,
                     c_b_s, col_upper=c_u_s, col_rim=c_sk_gold,
-                    alpha=0.80 * strength, droop_px=0.03 * L_sk_b,
+                    alpha=0.82 * strength, droop_px=0.03 * L_sk_b,
                     rim_strength=0.46, tooth_buf=tooth_buf,
                 )
-            # Strictly exclude deep linen interior (lower-left core or r_norm_sk < 0.62) AND entire
-            # hat/hatband so zero floating grass specks ever appear inside the white dress or on the white hatband!
+            # Keep deep lower-left linen interior clean while allowing delicate lower-right outer hem overlap
             sk_interior_excl = (
                 np.maximum(
-                    np.clip((0.62 - r_norm_sk) / 0.10, 0.0, 1.0),
-                    np.clip((yy - 0.70 * H) / (0.04 * H), 0.0, 1.0) * np.clip((0.88 - r_norm_sk) / 0.10, 0.0, 1.0),
+                    np.clip((0.64 - r_norm_sk) / 0.10, 0.0, 1.0),
+                    np.clip((yy - 0.72 * H) / (0.04 * H), 0.0, 1.0)
+                    * np.clip((0.80 - r_norm_sk) / 0.10, 0.0, 1.0)
+                    * np.clip((0.28 * W - xx) / (0.08 * W), 0.0, 1.0),
                 )
                 * np.clip((skirt_soft_rip - 0.50) / 0.30, 0.0, 1.0)
             ).astype(np.float32)

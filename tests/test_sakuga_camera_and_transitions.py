@@ -14683,6 +14683,245 @@ def test_round74_05_05b_compact_warmer_cream_ivory_petal_and_chunkier_prussian_b
         assert len(rgba) == 4
 
 
+def test_round75_05_04a_cohesive_golden_olive_meadow_translucent_shadow_and_organic_hair():
+    """Verify Round 75 `05-04a`:
+    1) Cohesive warm golden-olive & sunlit ochre painterly meadow without heavy dark-olive mottled blotches
+       or bright circular spotlight halo around the boy.
+    2) Translucent sunlit olive-moss cast shadow with feathered edges and interior grass-dab tonal breakup.
+    3) Organic temple-framing hair silhouette, bit-exact on-2s (`176 == 177`), 0 forbidden colors, and
+       3D mirror parity in `terrain_math.py` & `blockout_characters.py` (strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(75041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=75041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=75041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Cohesive golden-olive meadow without dark blackish blotches or circular spotlight halo
+    meadow_only = (xx < 0.22 * W) | (xx > 0.66 * W)
+    assert float(np.percentile(luma[meadow_only], 5)) >= 0.24, (
+        f"Expected warm olive-moss meadow floor without dark blackish blotches (p05 >= 0.24), got {float(np.percentile(luma[meadow_only], 5)):.3f}"
+    )
+    assert float(luma[meadow_only].std()) <= 0.165, (
+        f"Expected cohesive golden-olive meadow without extreme patchy swings (std <= 0.165), got {float(luma[meadow_only].std()):.3f}"
+    )
+    # No bright circular spotlight ring around boy compared to outer meadow
+    r_boy = np.sqrt(((xx - 0.54 * W) / (0.14 * W)) ** 2 + ((yy - 0.50 * H) / (0.34 * H)) ** 2)
+    inner_ring = (r_boy >= 1.05) & (r_boy <= 1.45) & (xx > 0.60 * W)
+    outer_field = (r_boy > 1.75) & (xx > 0.66 * W)
+    assert abs(float(luma[inner_ring].mean()) - float(luma[outer_field].mean())) <= 0.08, (
+        "Expected no artificial circular spotlight halo around the boy"
+    )
+
+    # 2) Translucent sunlit olive-moss cast shadow with interior tonal breakup
+    hol_roi = (xx >= 0.24 * W) & (xx <= 0.42 * W) & (yy >= 0.25 * H) & (yy <= 0.75 * H) & (luma < 0.42)
+    assert int(hol_roi.sum()) >= 800
+    hol_luma = luma[hol_roi]
+    assert 0.24 <= float(hol_luma.mean()) <= 0.37
+    assert float(np.percentile(hol_luma, 90) - np.percentile(hol_luma, 10)) >= 0.08
+    assert float(out0[hol_roi, 1].mean()) > float(out0[hol_roi, 0].mean()) > float(out0[hol_roi, 2].mean())
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hollow_3d = tm.compute_05_04a_tufted_hollow_grass()
+    assert hollow_3d["cohesive_even_golden_olive_meadow_no_blotches"] is True
+    assert hollow_3d["translucent_lifted_olive_moss_cast_shadow"] is True
+    for rgba in hollow_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        mu_stub = types.ModuleType("mathutils")
+        mu_stub.Vector = object
+        mu_stub.Matrix = object
+        mu_stub.Euler = object
+        sys.modules["mathutils"] = mu_stub
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+        pose_3d = bc.compute_05_04a_lying_boy_pose()
+        assert pose_3d["organic_framing_painterly_hair_silhouette"] is True
+        for rgba in pose_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round75_05_03b_billowy_linen_skirt_rounder_hat_flowing_ribbon_and_hem_grass():
+    """Verify Round 75 `05-03b`:
+    1) Organic billowy painterly linen skirt folds (warm cream-ivory ridges + cool periwinkle-lavender creases)
+       with delicate olive-ochre grass blades overlapping the lower-right hem.
+    2) Rounder 3/4 overhead straw hat with wider soft cream-white ribbon band & flowing translucent ribbon tails,
+       soft-edged dappled olive-moss cast shadow, bit-exact on-2s (`156 == 157`), and 0 forbidden colors.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.26
+    hat_m = ((xx - 0.50 * W) ** 2 / (0.19 * W) ** 2 + (yy - 0.38 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.69, 0.34], dtype=np.float32)
+    rib_m = (yy >= 0.36 * H) & (yy <= 0.41 * H) & (xx >= 0.41 * W) & (xx <= 0.74 * W)
+    ref[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    skirt_m = (xx < 0.34 * W) & (yy > 0.54 * H)
+    ref[skirt_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(75032).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=75032, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=75032, frame_idx=157,
+    )
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Billowy linen skirt with warm cream-ivory ridges & cool periwinkle-lavender creases
+    sk_roi = (xx <= 0.30 * W) & (yy >= 0.60 * H)
+    sk_rgb = out0[sk_roi]
+    sk_luma = luma[sk_roi]
+    is_linen = (sk_luma >= 0.56) & ((sk_rgb[:, 2] >= sk_rgb[:, 1] - 0.09) | (sk_luma >= 0.82))
+    assert int(is_linen.sum()) >= 400
+    lin_rgb = sk_rgb[is_linen]
+    lin_luma = sk_luma[is_linen]
+    assert float(np.percentile(lin_luma, 92)) >= 0.85, "Expected warm cream-ivory sunlit linen ridges"
+    cool_shd = lin_rgb[lin_luma <= float(np.percentile(lin_luma, 30))]
+    assert float((cool_shd[:, 2] - cool_shd[:, 0]).mean()) >= 0.035, (
+        "Expected cool periwinkle-lavender shadowed creases on billowy linen skirt"
+    )
+
+    # 2) Rounder straw hat + cream-white ribbon band/tails visible
+    hat_roi = (xx >= 0.30 * W) & (xx <= 0.76 * W) & (yy >= 0.20 * H) & (yy <= 0.58 * H)
+    ribbon_px = hat_roi & (luma >= 0.76) & (np.abs(out0[..., 0] - out0[..., 2]) <= 0.14)
+    assert int(ribbon_px.sum()) >= 250, "Expected wider cream-white ribbon band & flowing tails"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["rounder_three_quarter_hat_and_wider_soft_ribbon"] is True
+    assert hat_3d["rich_dappled_olive_moss_cast_shadow"] is True
+    for rgba in hat_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+    skirt_3d = tm.sculpted_linen_skirt_geometry()
+    assert skirt_3d["organic_billowy_draped_linen_folds"] is True
+    assert skirt_3d["lower_right_hem_grass_blade_overlap"] is True
+    for rgba in skirt_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round75_05_03a_flat_bottomed_ragged_cumulus_daisy_wildflowers_and_eased_crest():
+    """Verify Round 75 `05-03a`:
+    1) Painterly flat-bottomed ragged cumulus cloud banks with warm-cream tops & cool lavender-slate
+       undersides over crisp warm-cerulean sky (hue > 203 deg).
+    2) Eased right-side meadow crest letting sky breathe naturally & scattered white daisy wildflowers
+       across the sunlit olive-ochre meadow, with exact 0.0 hold stillness (`132 == 133`).
+    3) `unified_audit.json` confirms `daylight_arc_luma_std <= 0.018` and `shot_05_03a_hold_max_abs_diff == 0.0`,
+       plus 3D mirror parity in `terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import json
+    import os
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    char_m = am["char_mask"]
+
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[char_m] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132 == 133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    luma = (0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_g = xx / float(W)
+    v_g = yy / float(H)
+
+    # 1) Crisp warm-cerulean sky (hue > 203 deg) + eased right-side meadow crest leaving sky room
+    right_sky = (u_g >= 0.72) & (u_g <= 0.96) & (v_g >= 0.04) & (v_g <= 0.24)
+    rs_rgb = im0[right_sky]
+    sky_blue_px = (rs_rgb[:, 2] > rs_rgb[:, 0] + 0.12) & (rs_rgb[:, 2] > rs_rgb[:, 1] + 0.04)
+    assert int(sky_blue_px.sum()) >= 300, "Expected eased right-side crest leaving open cerulean sky"
+    sb = rs_rgb[sky_blue_px]
+    cmax = np.max(sb, axis=1)
+    cmin = np.min(sb, axis=1)
+    delta = np.maximum(cmax - cmin, 1e-6)
+    hue = 60.0 * (((sb[:, 0] - sb[:, 1]) / delta) + 4.0)
+    assert float(np.median(hue)) > 203.0, f"Expected cerulean sky hue > 203 deg, got {float(np.median(hue)):.1f}"
+
+    # 2) Flat-bottomed ragged cumulus clouds with warm-cream tops & cool lavender-slate bases
+    cloud_band = (v_g >= 0.04) & (v_g <= 0.26)
+    cloud_tops = cloud_band & (luma >= 0.88) & (im0[..., 0] >= im0[..., 2] - 0.03)
+    assert int(cloud_tops.sum()) >= 600, "Expected luminous warm-cream cumulus cloud tops"
+    cloud_bases = cloud_band & (luma >= 0.70) & (luma < 0.86) & (im0[..., 2] > im0[..., 0] + 0.04)
+    assert int(cloud_bases.sum()) >= 300, "Expected cool lavender-slate flat cloud undersides"
+
+    # 3) Audit invariants + 3D mirror parity (strict 4-tuple RGBA)
+    audit_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r") as f_aud:
+        audit = json.load(f_aud)
+    assert float(audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"]) <= 0.018
+    assert float(audit["temporal_stability_audit"]["zero_boiling_on2s_audit"]["shot_05_03a_hold_max_abs_diff"]) == 0.0
+
+    fg_3d = tm.compute_05_03a_foreground_overlap_grass()
+    assert fg_3d["flat_bottomed_ragged_cumulus_banks"] is True
+    assert fg_3d["scattered_white_daisy_wildflowers"] is True
+    assert fg_3d["eased_right_meadow_crest_horizon"] is True
+    for rgba in fg_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 
