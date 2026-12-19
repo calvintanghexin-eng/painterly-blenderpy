@@ -15936,6 +15936,216 @@ def test_round80_05_05b_compact_s_fold_petal_and_matte_hog_bristle_prussian_back
         assert len(rgba) == 4
 
 
+def test_round81_05_03a_misty_horizon_wispy_streaks_and_far_left_grass_framing():
+    """Round 81: 05-03a misty sky-blue / warm-cream atmospheric horizon band
+    behind the meadow ridge (hue > 202.5 deg, 0% cyan_teal), layered horizontal-
+    diagonal wispy cumulus streaks across left and right sky, lush far-left
+    foreground golden-olive stalks (x ~ 0.0..0.26) backed by deeper olive-moss
+    shadow pockets with unobstructed sunlit face, bit-exact hold (132==133),
+    and coupled 3D terrain_math parity (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    char_m = am["char_mask"]
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[char_m] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+
+    f0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    f1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(f0, f1), "05-03a hold pair (132==133) must remain bit-exact"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(f0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * f0[..., 0] + 0.7152 * f0[..., 1] + 0.0722 * f0[..., 2]).astype(np.float32)
+
+    # 1) Paler misty sky-blue / warm-cream atmospheric horizon band (y ~ 0.14..0.28) brighter than zenith, hue > 202.5 deg
+    zenith_sky = f0[int(0.02 * H):int(0.10 * H), int(0.38 * W):int(0.56 * W)]
+    mist_band = f0[int(0.18 * H):int(0.30 * H), int(0.38 * W):int(0.56 * W)]
+    z_luma = float((0.2126 * zenith_sky[..., 0] + 0.7152 * zenith_sky[..., 1] + 0.0722 * zenith_sky[..., 2]).mean())
+    m_luma = float((0.2126 * mist_band[..., 0] + 0.7152 * mist_band[..., 1] + 0.0722 * mist_band[..., 2]).mean())
+    assert m_luma >= 0.72 and m_luma > z_luma + 0.08, (
+        f"Expected paler misty horizon band ({m_luma:.3f}) clearly brighter than zenith ({z_luma:.3f})"
+    )
+    blue_px = zenith_sky[(zenith_sky[..., 2] > zenith_sky[..., 0] + 0.10)]
+    assert len(blue_px) >= 40
+    r_s, g_s, b_s = float(blue_px[:, 0].mean()), float(blue_px[:, 1].mean()), float(blue_px[:, 2].mean())
+    hue_deg = 60.0 * (((r_s - g_s) / max(max(r_s, g_s, b_s) - min(r_s, g_s, b_s), 1e-6)) + 4.0)
+    assert hue_deg > 202.5, f"Expected sky hue > 202.5 deg, got {hue_deg:.2f}"
+
+    # 2) Layered horizontal-diagonal wispy cumulus streaks across both left and right sky
+    left_mid_streak = luma[int(0.12 * H):int(0.24 * H), int(0.08 * W):int(0.34 * W)]
+    right_mid_streak = luma[int(0.14 * H):int(0.26 * H), int(0.54 * W):int(0.92 * W)]
+    assert float(np.percentile(left_mid_streak, 94)) >= 0.85
+    assert float(np.percentile(right_mid_streak, 94)) >= 0.85
+
+    # 3) Lush far-left foreground framing grass (x ~ 0.0..0.26) rising past horizon + olive-moss pocket + clear face
+    far_left_upper = f0[int(0.14 * H):int(0.38 * H), int(0.00 * W):int(0.26 * W)]
+    far_left_grass = (far_left_upper[..., 1] - far_left_upper[..., 2]) > 0.04
+    assert float(far_left_grass.mean()) >= 0.07, (
+        f"Expected lush far-left stalks rising past horizon (>=7%), got {float(far_left_grass.mean()):.4f}"
+    )
+    face_roi = f0[int(0.72 * H):int(0.80 * H), int(0.61 * W):int(0.67 * W)]
+    assert float((face_roi[..., 0] - face_roi[..., 2]).mean()) >= 0.10, "Amy's sunlit face must stay unobstructed"
+
+    # 4) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_foreground_overlap_grass(frame_idx=132)
+    assert g3d["r81_misty_atmospheric_sky_horizon_band"] is True
+    assert g3d["r81_layered_horizontal_diagonal_wispy_cumulus"] is True
+    assert g3d["r81_lush_far_left_foreground_grass_framing"] is True
+    assert g3d["r81_far_left_framing_u_range"] == (0.00, 0.26)
+    for rgba in g3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round81_05_03b_circular_brim_nested_crown_and_expanded_pleated_skirt_fan():
+    """Round 81: 05-03b higher-angle circular straw hat brim with crisply
+    modeled smaller nested crown, warm ochre-sienna right-front crown crescent,
+    bolder concentric braided-straw weave rings, expanded lower-left pleated
+    linen skirt fan (x ~ 0.0..0.48, y ~ 0.56..1.0) with #B8C2D6 lavender-slate
+    shadow pleats vs #FAF6EA ivory ridges, bit-exact on-2s, and 3D parity.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.26
+    hat_m = ((xx - 0.50 * W) ** 2 / (0.19 * W) ** 2 + (yy - 0.38 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.69, 0.34], dtype=np.float32)
+    rib_m = (yy >= 0.36 * H) & (yy <= 0.41 * H) & (xx >= 0.41 * W) & (xx <= 0.74 * W)
+    ref[rib_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    skirt_m = (xx < 0.34 * W) & (yy > 0.54 * H)
+    ref[skirt_m] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(81032).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=81032, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=81032, frame_idx=157,
+    )
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Higher-angle circular brim (less horizontally squashed: aspect <= 1.42)
+    hat_zone = (xx >= 0.28 * W) & (xx <= 0.72 * W) & (yy >= 0.08 * H) & (yy <= 0.68 * H)
+    straw_px = hat_zone & (out0[..., 0] > out0[..., 1] + 0.06) & (out0[..., 1] > out0[..., 2] + 0.14)
+    ys_h, xs_h = np.where(straw_px)
+    assert len(ys_h) >= 400
+    hat_aspect = float(np.percentile(xs_h, 97) - np.percentile(xs_h, 3)) / max(
+        float(np.percentile(ys_h, 97) - np.percentile(ys_h, 3)), 1.0
+    )
+    assert 1.08 <= hat_aspect <= 1.42, f"Expected higher-angle circular straw hat aspect <= 1.42, got {hat_aspect:.2f}"
+
+    # 2) Expanded lower-left white pleated linen skirt fan (x ~ 0.0..0.48, y ~ 0.56..1.0)
+    skirt_fan = out0[int(0.56 * H):int(0.99 * H), int(0.00 * W):int(0.48 * W)]
+    sk_luma = 0.2126 * skirt_fan[..., 0] + 0.7152 * skirt_fan[..., 1] + 0.0722 * skirt_fan[..., 2]
+    linen_px = (sk_luma > 0.56) & (skirt_fan[..., 2] > 0.58)
+    assert float(linen_px.mean()) >= 0.36, (
+        f"Expected fuller expanded lower-left linen skirt fan (>=36% of 0.48x0.43 box), got {float(linen_px.mean()):.3f}"
+    )
+    assert float(np.percentile(sk_luma[linen_px], 92) - np.percentile(sk_luma[linen_px], 12)) >= 0.14
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert 1.15 <= float(hat_3d["r81_higher_angle_circular_brim_aspect_target"]) <= 1.25
+    assert hat_3d["r81_smaller_crisply_modeled_nested_crown"] is True
+    assert hat_3d["r81_crown_right_front_ochre_sienna_crescent"] is True
+    assert hat_3d["r81_bolder_concentric_braided_straw_weave_rings"] is True
+    assert hat_3d["r81_broader_flat_brush_diagonal_grass_strokes"] is True
+    for rgba in hat_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    skirt_3d = tm.sculpted_linen_skirt_geometry()
+    assert skirt_3d["r81_expanded_lower_left_pleated_skirt_fan"] is True
+    assert skirt_3d["r81_skirt_fan_u_range"] == (0.00, 0.48)
+    assert skirt_3d["r81_skirt_fan_v_range"] == (0.56, 1.00)
+    for rgba in skirt_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round81_05_04a_cohesive_golden_olive_carpet_and_warm_olive_umber_shadow():
+    """Round 81: 05-04a cohesive, evenly sunlit warm golden-olive impasto grass
+    carpet (eliminating diagonal spotlight band & dark outer corner pinch) with
+    softer, warmer olive-umber grass-integrated boy cast shadow (#5C642E-#6E7538,
+    non-charcoal G > R > B), DR >= 0.44, bit-exact on-2s, and 3D parity.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(81041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=81041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=81041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Cohesive evenly sunlit golden-olive carpet without dark outer corner pinch
+    ul_corner = luma[int(0.02 * H):int(0.22 * H), int(0.02 * W):int(0.22 * W)]
+    ur_corner = luma[int(0.02 * H):int(0.22 * H), int(0.78 * W):int(0.98 * W)]
+    ll_corner = luma[int(0.78 * H):int(0.98 * H), int(0.02 * W):int(0.22 * W)]
+    lr_corner = luma[int(0.78 * H):int(0.98 * H), int(0.78 * W):int(0.98 * W)]
+    assert min(float(ul_corner.mean()), float(ur_corner.mean()), float(ll_corner.mean()), float(lr_corner.mean())) >= 0.44, (
+        "All 4 outer corners must stay lifted without dark corner pinch (>=0.44)"
+    )
+
+    # 2) Softer, warmer olive-umber boy cast shadow (#5C642E-#6E7538 range, non-charcoal G > R > B)
+    hol_roi = (xx >= 0.24 * W) & (xx <= 0.42 * W) & (yy >= 0.25 * H) & (yy <= 0.75 * H) & (luma < 0.42)
+    assert int(hol_roi.sum()) >= 800
+    sh_rgb = out0[hol_roi]
+    assert float(sh_rgb[:, 1].mean()) > float(sh_rgb[:, 0].mean()) > float(sh_rgb[:, 2].mean())
+    assert 0.28 <= float(luma[hol_roi].mean()) <= 0.37, (
+        f"Expected warmer olive-umber cast shadow in [0.28, 0.37], got {float(luma[hol_roi].mean()):.3f}"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert g3d["r81_cohesive_dappled_golden_olive_impasto_carpet"] is True
+    assert g3d["r81_diagonal_spotlight_and_corner_pinch_eliminated"] is True
+    assert g3d["r81_multi_directional_flat_gouache_grass_dabs"] is True
+    assert g3d["r81_warm_olive_umber_grass_integrated_shadow"] is True
+    for rgba in g3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
 
 
 

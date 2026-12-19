@@ -870,24 +870,27 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ry_row = _ridge_y(np.arange(W, dtype=np.float32), W, H)
     ry_2d = ry_row[None, :]
 
-    # Round 79: Soft horizon-to-zenith dusty-cerulean gradient — pale luminous horizon haze (#B8D2E8, hue ~207.5 deg)
-    # rising smoothly to #5E92C4 (hue ~209.4 deg) zenith; all sky hues safely > 202.5 deg for 0% cyan_teal!
+    # Round 79 + Round 81: Smooth upper cerulean sky transitioning into a paler, misty sky-blue / warm-cream
+    # atmospheric horizon band behind the meadow ridge (y ~ 0.14..0.28; all sky hues cleanly > 202.5 deg for 0% cyan_teal!)
     c_zen = (sky["zenith"].astype(np.float32) * 0.24 + np.array([0.369, 0.573, 0.769], dtype=np.float32) * 0.76).astype(np.float32)  # #5E92C4 zenith
-    c_mid = (sky["mid_sky"].astype(np.float32) * 0.24 + np.array([0.525, 0.694, 0.846], dtype=np.float32) * 0.76).astype(np.float32)  # dusty-cerulean mid-sky
-    c_hor = (sky["horizon"].astype(np.float32) * 0.20 + np.array([0.722, 0.824, 0.910], dtype=np.float32) * 0.80).astype(np.float32)  # #B8D2E8 luminous horizon haze
-    c_sun_glow = np.array([0.946, 0.928, 0.858], dtype=np.float32)
+    c_mid = (sky["mid_sky"].astype(np.float32) * 0.20 + np.array([0.576, 0.732, 0.870], dtype=np.float32) * 0.80).astype(np.float32)  # airy dusty-cerulean mid-sky
+    c_hor = (sky["horizon"].astype(np.float32) * 0.16 + np.array([0.796, 0.874, 0.936], dtype=np.float32) * 0.84).astype(np.float32)  # #CBE0EF pale misty sky-blue horizon
+    c_sun_glow = np.array([0.950, 0.934, 0.872], dtype=np.float32)
     sky_t = np.clip(yy / np.maximum(ry_2d + 22.0 * s, 1.0), 0.0, 1.0)
-    t1 = np.clip(sky_t / 0.50, 0.0, 1.0)[..., None]
-    t2 = np.clip((sky_t - 0.50) / 0.50, 0.0, 1.0)[..., None]
-    canvas[:] = np.where(sky_t[..., None] < 0.50, c_zen * (1.0 - t1) + c_mid * t1, c_mid * (1.0 - t2) + c_hor * t2)
-    # Soft luminous pale horizon haze band (#B8D2E8 -> #D4E4F2) kissing the meadow ridge
-    haze_band = np.exp(-(((ry_2d - yy) / max(74.0 * s, 1.0)) ** 2)) * np.clip((ry_2d + 8.0 * s - yy) / max(12.0 * s, 1.0), 0.0, 1.0)
-    c_hor_haze = np.array([0.792, 0.868, 0.934], dtype=np.float32)  # hue ~208 deg, soft luminous horizon haze
-    canvas[:] = canvas * (1.0 - 0.40 * haze_band[..., None]) + c_hor_haze[None, None, :] * (0.40 * haze_band[..., None])
+    t1 = np.clip(sky_t / 0.46, 0.0, 1.0)[..., None]
+    t2 = np.clip((sky_t - 0.46) / 0.54, 0.0, 1.0)[..., None]
+    canvas[:] = np.where(sky_t[..., None] < 0.46, c_zen * (1.0 - t1) + c_mid * t1, c_mid * (1.0 - t2) + c_hor * t2)
+    # Round 81: Paler, misty sky-blue / warm-cream atmospheric horizon band behind the meadow ridge (y ~ 0.14..0.28)
+    haze_band = np.exp(-(((ry_2d - yy) / max(108.0 * s, 1.0)) ** 2)) * np.clip((ry_2d + 10.0 * s - yy) / max(12.0 * s, 1.0), 0.0, 1.0)
+    warm_mist_band = np.exp(-(((ry_2d - 10.0 * s - yy) / max(58.0 * s, 1.0)) ** 2)) * np.clip((ry_2d + 10.0 * s - yy) / max(10.0 * s, 1.0), 0.0, 1.0)
+    c_hor_haze = np.array([0.848, 0.902, 0.946], dtype=np.float32)       # #D8E6F1 pale misty sky-blue (hue ~206.9 deg > 202.5)
+    c_hor_warm_mist = np.array([0.922, 0.924, 0.902], dtype=np.float32)  # #EBECE6 warm-cream atmospheric horizon mist kiss
+    canvas[:] = canvas * (1.0 - 0.58 * haze_band[..., None]) + c_hor_haze[None, None, :] * (0.58 * haze_band[..., None])
+    canvas[:] = canvas * (1.0 - 0.34 * warm_mist_band[..., None]) + c_hor_warm_mist[None, None, :] * (0.34 * warm_mist_band[..., None])
     # Subtle warm upper-left Swedish summer sunlit atmospheric glow in open sky
     u_nx = (xx / max(float(W), 1.0)) * 2.0 - 1.0
     v_ny = yy / max(float(H), 1.0)
-    sun_w = (0.12 * np.exp(-(((u_nx + 0.56) * 0.88) ** 2 + ((v_ny - 0.16) * 1.25) ** 2) / 0.48))[..., None].astype(np.float32)
+    sun_w = (0.14 * np.exp(-(((u_nx + 0.52) * 0.85) ** 2 + ((v_ny - 0.18) * 1.15) ** 2) / 0.52))[..., None].astype(np.float32)
     canvas[:] = canvas * (1.0 - sun_w) + c_sun_glow[None, None, :] * sun_w
 
     cld_b = brushes["cloud"]
@@ -902,36 +905,37 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         sy = float(rng_s.uniform(-14.0, 330.0)) * s
         sx0 = float(rng_s.uniform(-120.0 * s, W * 0.74))
         sl = float(rng_s.uniform(300.0, 600.0)) * s
-        st = float(np.clip(sy / (330.0 * s), 0.0, 1.0))
-        scol = c_zen * (1.0 - st) + c_hor * st
-        scol = np.clip(scol * float(rng_s.uniform(0.955, 1.050)), 0.05, 0.955).astype(np.float32)
+        st = float(np.clip(sy / (310.0 * s), 0.0, 1.0))
+        mist_k = float(np.clip((st - 0.42) / 0.58, 0.0, 1.0))
+        scol = (c_zen * (1.0 - st) + c_hor * st) * (1.0 - 0.52 * mist_k) + c_hor_haze * (0.52 * mist_k)
+        scol = np.clip(scol * float(rng_s.uniform(0.960, 1.045)), 0.05, 0.955).astype(np.float32)
         bi = si % len(flt_b)
         draw_curved_stroke(
             canvas, sx0, sy, sx0 + sl, sy - float(rng_s.uniform(-6.0, 14.0)) * s,
             float(rng_s.uniform(-8.0, 8.0)) * s, float(rng_s.uniform(28.0, 56.0)) * s,
-            flt_b[bi] if (si % 2 == 0) else cld_b[bi % len(cld_b)], scol, None, 0.34,
-            val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.050,
+            flt_b[bi] if (si % 2 == 0) else cld_b[bi % len(cld_b)], scol, None, 0.32,
+            val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.048,
         )
 
-    # Round 20 + Round 66 + Round 79: Visible broad horizontal dusty-cerulean gouache brushwork above the meadow ridge
-    c_cerulean_hi = np.array([0.722, 0.824, 0.910], dtype=np.float32)  # #B8D2E8 horizon haze
+    # Round 20 + Round 66 + Round 79 + Round 81: Visible broad horizontal dusty-cerulean -> misty horizon gouache wash
+    c_cerulean_hi = np.array([0.842, 0.898, 0.942], dtype=np.float32)  # pale misty sky-blue horizon haze
     c_cerulean_dp = np.array([0.369, 0.573, 0.769], dtype=np.float32)  # #5E92C4 zenith
     for di in range(40):
         dy_s = float(rng_s.uniform(-6.0, 315.0)) * s
         dx0 = float(rng_s.uniform(-110.0 * s, W * 0.80))
         dlen = float(rng_s.uniform(280.0, 620.0)) * s
-        dt = float(np.clip(dy_s / (315.0 * s), 0.0, 1.0))
-        d_base = c_zen * (1.0 - dt) + c_hor * dt
+        dt = float(np.clip(dy_s / (295.0 * s), 0.0, 1.0))
+        d_base = c_zen * (1.0 - dt) + c_hor_haze * dt
         d_tint = c_cerulean_dp * (1.0 - dt) + c_cerulean_hi * dt
         d_col0 = np.clip(0.46 * d_base + 0.54 * d_tint, 0.05, 0.948).astype(np.float32)
-        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.92, 1.08)), 0.05, 0.948).astype(np.float32)
+        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.94, 1.06)), 0.05, 0.948).astype(np.float32)
         bi_d = di % len(brd_b)
         draw_curved_stroke(
             canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(-6.0, 12.0)) * s,
             float(rng_s.uniform(-10.0, 10.0)) * s, float(rng_s.uniform(24.0, 48.0)) * s,
             brd_b[bi_d] if (di % 2 == 0) else flt_b[di % len(flt_b)],
-            d_col0, d_col1, float(rng_s.uniform(0.24, 0.36)),
-            val_mod_tex=(brd_v[bi_d] if brd_v is not None else None), val_strength=0.070,
+            d_col0, d_col1, float(rng_s.uniform(0.22, 0.34)),
+            val_mod_tex=(brd_v[bi_d] if brd_v is not None else None), val_strength=0.064,
             capillary_rim=0.0,
         )
 
@@ -1087,39 +1091,64 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
                     capillary_rim=0.0,
                 )
 
-    # Round 79: Replace the 4 smooth oval lozenges with 2 bold, angular, wind-sheared gouache cumulus mass clusters
-    # (upper-left & upper-right clusters) framing an airy dusty-cerulean sky corridor!
-    # Cluster 1: Upper-left wind-sheared angular cumulus mass sweeping dynamically upward-right
+    # Round 79 + Round 81: Layered, horizontal-diagonal wispy cumulus streaks across the left and right sky
+    # (breaking chunky blocks into airy tiered wind-sheared gouache streaks above the misty horizon band!)
+    # Streak 1A: Upper-left layered horizontal-diagonal sunlit cumulus streak
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 44.0,  84.0,  72.0, 48.0, -16.0, True),
-            (138.0,  38.0,  86.0, 62.0, -14.0, True),
-            (234.0,  54.0,  80.0, 50.0, -12.0, True),
-            (322.0,  88.0,  64.0, 32.0, -10.0, True),
-            (398.0, 108.0,  46.0, 20.0,  -8.0, True),   # wind-sheared trailing crest wisp
-            ( 88.0, 118.0,  84.0, 34.0,  -9.0, False),
-            (204.0, 112.0,  96.0, 36.0,  -8.0, False),
-            (308.0, 118.0,  76.0, 26.0,  -7.0, False),
+            ( 32.0,  58.0,  84.0, 32.0, -10.0, True),
+            (132.0,  34.0,  96.0, 38.0, -11.0, True),
+            (238.0,  46.0,  86.0, 28.0,  -9.0, True),
+            (342.0,  64.0,  68.0, 18.0,  -8.0, True),   # wispy trailing diagonal tail
+            ( 88.0,  78.0,  92.0, 20.0,  -8.0, False),
+            (204.0,  74.0,  96.0, 20.0,  -7.0, False),
+            (308.0,  78.0,  72.0, 15.0,  -6.0, False),
         ],
-        base_shelf=(-18.0, 142.0, 446.0, 124.0, 44.0),
-        seed_c=1, dx_shift=cloud_dx, shear_k=0.42,
+        base_shelf=(-24.0, 96.0, 420.0, 82.0, 26.0),
+        seed_c=1, dx_shift=cloud_dx, shear_k=0.48,
     )
 
-    # Cluster 2: Upper-right bold angular wind-sheared cumulus massif (stepped sunlit ivory towers + faceted periwinkle undersides)
+    # Streak 1B: Mid-left lower staggered wispy horizontal-diagonal cloud streak drifting above the horizon mist
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 768.0, 116.0,  72.0, 30.0, -12.0, True),   # wind-sheared leading spur
-            ( 872.0,  78.0,  98.0, 48.0, -14.0, True),
-            ( 986.0,  44.0, 118.0, 60.0, -12.0, True),   # hero angular sunlit tower peak
-            (1118.0,  52.0, 122.0, 58.0, -10.0, True),
-            (1236.0,  76.0,  98.0, 46.0,  -8.0, True),
-            ( 826.0, 134.0,  88.0, 26.0,  -8.0, False),
-            ( 948.0, 128.0, 112.0, 34.0,  -7.0, False),
-            (1084.0, 124.0, 120.0, 34.0,  -6.0, False),
-            (1210.0, 126.0, 104.0, 30.0,  -6.0, False),
+            ( 96.0, 134.0,  88.0, 19.0,  -8.0, True),
+            (218.0, 122.0, 102.0, 22.0,  -8.0, True),
+            (348.0, 118.0,  82.0, 16.0,  -7.0, True),
+            (162.0, 146.0,  94.0, 13.0,  -6.0, False),
+            (286.0, 136.0,  92.0, 13.0,  -6.0, False),
         ],
-        base_shelf=(702.0, 152.0, 1330.0, 136.0, 42.0),
-        seed_c=5, dx_shift=cloud_dx * 0.88, shear_k=0.38,
+        base_shelf=(12.0, 158.0, 442.0, 138.0, 18.0),
+        seed_c=3, dx_shift=cloud_dx * 0.94, shear_k=0.52,
+    )
+
+    # Streak 2A: Upper-right layered horizontal-diagonal cumulus streak (sunlit ivory crest + periwinkle underside)
+    _draw_gouache_cloud(
+        puffs_spec=[
+            ( 784.0,  82.0,  86.0, 22.0, -10.0, True),   # leading wispy diagonal spur
+            ( 902.0,  56.0, 114.0, 34.0, -11.0, True),
+            (1038.0,  38.0, 126.0, 40.0,  -9.0, True),   # hero sunlit streak crest
+            (1182.0,  46.0, 118.0, 36.0,  -8.0, True),
+            ( 854.0,  96.0,  98.0, 18.0,  -8.0, False),
+            ( 996.0,  88.0, 118.0, 22.0,  -7.0, False),
+            (1148.0,  86.0, 116.0, 20.0,  -6.0, False),
+        ],
+        base_shelf=(698.0, 112.0, 1336.0, 96.0, 26.0),
+        seed_c=5, dx_shift=cloud_dx * 0.88, shear_k=0.46,
+    )
+
+    # Streak 2B: Mid-right staggered wispy horizontal-diagonal cumulus streak sweeping toward center-right sky
+    _draw_gouache_cloud(
+        puffs_spec=[
+            ( 654.0, 148.0,  78.0, 16.0,  -8.0, True),
+            ( 778.0, 136.0, 102.0, 20.0,  -9.0, True),
+            ( 916.0, 128.0, 110.0, 21.0,  -8.0, True),
+            (1056.0, 126.0,  94.0, 18.0,  -7.0, True),
+            ( 736.0, 156.0,  96.0, 13.0,  -6.0, False),
+            ( 878.0, 146.0, 108.0, 14.0,  -6.0, False),
+            (1018.0, 142.0,  92.0, 13.0,  -5.0, False),
+        ],
+        base_shelf=(582.0, 168.0, 1164.0, 146.0, 18.0),
+        seed_c=7, dx_shift=cloud_dx * 0.82, shear_k=0.50,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes
@@ -1137,8 +1166,8 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     v_2d = yy / max(float(H), 1.0)
     pocket_dress = np.exp(-(((u_2d - 0.36) / 0.24) ** 2 + ((v_2d - 0.86) / 0.14) ** 2))
     pocket_hair = np.exp(-(((u_2d - 0.84) / 0.18) ** 2 + ((v_2d - 0.82) / 0.18) ** 2))
-    pocket_left = np.exp(-(((u_2d - 0.13) / 0.15) ** 2 + ((v_2d - 0.84) / 0.15) ** 2))
-    pocket_2d = np.clip(0.92 * pocket_dress + 0.96 * pocket_hair + 0.68 * pocket_left, 0.0, 1.0)
+    pocket_left = np.exp(-(((u_2d - 0.12) / 0.16) ** 2 + ((v_2d - 0.78) / 0.22) ** 2))
+    pocket_2d = np.clip(0.92 * pocket_dress + 0.96 * pocket_hair + 0.94 * pocket_left, 0.0, 1.0)
     # Warm sunlit golden-ochre upper-right & mid-right hill crest glow behind Amy
     hill_crest_sun = np.exp(-(((u_2d - 0.72) / 0.34) ** 2)) * np.clip(1.0 - d_2d / 0.52, 0.0, 1.0)
     # Warm sunlit bounce under Amy's chin/cheek gap (u~0.59, v~0.85) so the cheek-to-meadow transition never turns muddy
@@ -2403,32 +2432,63 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.442, 22.0, 224.0, 14.2,  22.0,  46.0, 0.88, 734.1),
         ( 0.836, 20.0, 262.0, 16.2,  14.0,  32.0, 0.94, 735.4),
         ( 0.934, 18.0, 438.0, 19.8, -14.0, -34.0, 1.00, 736.8),
+        # Round 81: Lush far-left foreground framing grass (x ~ 0.0..0.26) — deeper olive-moss shadow-pocket
+        # backing blades + taller sunlit golden-olive gouache stalks rising gracefully past the meadow horizon
+        # and gently veiling Amy's lower dress (face/cheek/profile 100% unobstructed, exact hold preserved!)
+        ( 0.014, 22.0, 412.0, 21.0,  16.0,  36.0, 1.00, 810.1),  # deep olive-moss shadow-pocket backing
+        ( 0.068, 22.0, 378.0, 19.8,  20.0,  42.0, 0.98, 810.4),  # deep olive-moss shadow-pocket backing
+        ( 0.128, 22.0, 344.0, 18.8,  18.0,  38.0, 0.96, 810.7),  # deep olive-moss shadow-pocket backing
+        ( 0.192, 22.0, 312.0, 17.6, -14.0, -34.0, 0.94, 811.0),  # deep olive-moss shadow-pocket backing
+        ( 0.008, 20.0, 612.0, 20.4,  15.0,  34.0, 1.06, 811.4),  # tall sunlit golden-olive stalk rising past horizon
+        ( 0.054, 18.0, 584.0, 19.6,  21.0,  42.0, 1.04, 811.8),  # tall sunlit golden-olive stalk rising past horizon
+        ( 0.106, 20.0, 556.0, 18.8,  24.0,  46.0, 1.02, 812.2),  # tall sunlit golden-olive stalk rising past horizon
+        ( 0.164, 20.0, 526.0, 18.0,  19.0,  40.0, 1.00, 812.6),  # tall sunlit golden-olive stalk rising past horizon
+        ( 0.222, 20.0, 492.0, 17.2,  16.0,  36.0, 0.98, 813.0),  # tall sunlit golden-olive stalk rising past horizon
+        ( 0.254, 22.0, 464.0, 16.4, -14.0, -32.0, 0.96, 813.4),  # tall sunlit golden-olive stalk arching left
+        ( 0.118, 20.0, 294.0, 14.8,  28.0,  54.0, 0.92, 813.8),  # gentle golden-olive veil over lower dress
+        ( 0.184, 20.0, 268.0, 13.8,  30.0,  56.0, 0.90, 814.2),  # gentle golden-olive veil over lower dress
+        ( 0.246, 20.0, 248.0, 13.0,  24.0,  48.0, 0.90, 814.6),  # gentle golden-olive veil over lower dress
     ]
-    c_olive_moss_root = np.array([0.152, 0.208, 0.088], dtype=np.float32)  # deeper olive-moss shadow root grounding
+    c_olive_moss_root = np.array([0.144, 0.220, 0.086], dtype=np.float32)  # deeper olive-moss shadow root grounding
     c_straw_bright = np.array([0.904, 0.854, 0.518], dtype=np.float32)     # warm sunlit olive-ochre crest highlight
+    c_r81_shadow_mid = np.array([0.204, 0.304, 0.118], dtype=np.float32)   # Round 81 deeper olive-moss pocket body
     for c_i, (u_cr, y_cr, len_cr, wid_cr, lean_cr, droop_cr, st_cr, sd_cr) in enumerate(sunlit_crest_specs):
         is_left_env = (c_i < 6)
-        is_right_env = (c_i >= 20)
-        is_deep_env = is_left_env or is_right_env
+        is_right_env = (20 <= c_i < 32)
+        is_r81_shd_pocket = (32 <= c_i < 36)
+        is_r81_left_sunlit = (c_i >= 36)
+        is_deep_env = is_left_env or is_right_env or is_r81_shd_pocket or is_r81_left_sunlit
         pose_cr = tm.eval_05_03a_cantilever_blade_pose(
-            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.96 if is_deep_env else 0.95, length=len_cr * s,
+            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.97 if is_r81_left_sunlit else (0.96 if is_deep_env else 0.95), length=len_cr * s,
             base_angle_rad=-0.5 * math.pi + math.radians(lean_cr),
             rest_droop_rad=math.radians(droop_cr * 0.72),
             t_sec=t_wind, n_segments=9, stiffness=st_cr,
             gust_settle=gust_settle, width_base=wid_cr * s, blade_seed=sd_cr,
             x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.86,
         )
-        _draw_cantilever_ribbon_blade(
-            canvas, pose_cr,
-            c_root=c_olive_moss_root if is_deep_env else _C_MOSS_MID,
-            c_under=_C_MOSS_DEEP if is_deep_env else _C_SAGE_LO,
-            c_mid=_C_SAGE_LO if is_deep_env else _C_SUN_LO,
-            c_sun=_C_SUN_HI, c_edge=c_straw_bright,
-            alpha=0.95 if is_deep_env else 0.93, blade_seed=sd_cr,
-            sun_boost=0.84 if is_right_env else (0.88 if is_left_env else 0.92),
-            edge_strength=0.58 if is_right_env else (0.62 if is_left_env else 0.64),
-            face_excl_mask=face_excl_mask, plane_bias=0.30,
-        )
+        if is_r81_shd_pocket:
+            _draw_cantilever_ribbon_blade(
+                canvas, pose_cr,
+                c_root=c_olive_moss_root,
+                c_under=c_olive_moss_root,
+                c_mid=c_r81_shadow_mid,
+                c_sun=_C_MOSS_MID, c_edge=_C_SAGE_LO,
+                alpha=0.95, blade_seed=sd_cr,
+                sun_boost=0.38, edge_strength=0.22,
+                face_excl_mask=face_excl_mask, plane_bias=-0.20,
+            )
+        else:
+            _draw_cantilever_ribbon_blade(
+                canvas, pose_cr,
+                c_root=c_olive_moss_root if is_deep_env else _C_MOSS_MID,
+                c_under=_C_MOSS_DEEP if is_deep_env else _C_SAGE_LO,
+                c_mid=(_C_SUN_LO if is_r81_left_sunlit else (_C_SAGE_LO if is_deep_env else _C_SUN_LO)),
+                c_sun=_C_SUN_HI, c_edge=c_straw_bright,
+                alpha=0.95 if is_deep_env else 0.93, blade_seed=sd_cr,
+                sun_boost=0.94 if is_r81_left_sunlit else (0.84 if is_right_env else (0.88 if is_left_env else 0.92)),
+                edge_strength=0.68 if is_r81_left_sunlit else (0.58 if is_right_env else (0.62 if is_left_env else 0.64)),
+                face_excl_mask=face_excl_mask, plane_bias=0.32 if is_r81_left_sunlit else 0.30,
+            )
 
     # Layer 4b (Round 63 + Round 66 + Round 73): Subtle tiny warm-cream meadow wildflowers nestled naturally in the
     #   foreground grass framing Amy's dress & dark hair (locked to cantilever wind phase -> 0.0 hold drift, 0% face!)
