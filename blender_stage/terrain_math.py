@@ -1020,6 +1020,11 @@ def sculpted_straw_hat_geometry(
         "rich_dappled_olive_moss_cast_shadow": True,
         "fuller_three_quarter_brim_chunky_gouache_weave": True,
         "deepened_right_olive_moss_shadow_pocket": True,
+        "rounder_three_quarter_hat_aspect_target": 1.32,
+        "articulated_golden_wheat_crown_ring": True,
+        "radiating_chunky_weave_brim_brushwork": True,
+        "warm_ivory_taupe_hatband_and_ribbon": True,
+        "richer_diagonal_sun_to_shadow_grass_split": True,
         "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
@@ -1076,6 +1081,12 @@ def sculpted_straw_hat_geometry(
             "r77_hat_chunky_burnt_sienna": (0.602, 0.342, 0.122, 1.0),
             "r77_meadow_right_olive_shadow_pocket": (0.218, 0.278, 0.132, 1.0),
             "r77_meadow_ul_golden_wheat": (0.858, 0.812, 0.382, 1.0),
+            "r79_straw_sunlit_ridge": (0.902, 0.761, 0.431, 1.0),
+            "r79_straw_burnt_ochre_shadow": (0.620, 0.431, 0.188, 1.0),
+            "r79_ribbon_warm_ivory_lit": (0.937, 0.910, 0.847, 1.0),
+            "r79_ribbon_warm_taupe_shadow": (0.722, 0.659, 0.580, 1.0),
+            "r79_grass_ul_sunlit_golden_wheat": (0.839, 0.761, 0.353, 1.0),
+            "r79_grass_lr_deep_olive_moss": (0.243, 0.322, 0.157, 1.0),
         },
     }
 
@@ -3335,6 +3346,12 @@ def compute_05_03a_foreground_overlap_grass(
         "tall_framing_foreground_grass_clusters_lr": True,
         "chunky_faceted_gouache_clouds_richer_sky": True,
         "clean_cohesive_rounded_hair_nesting": True,
+        "wind_sheared_faceted_gouache_cumulus": True,
+        "horizon_to_zenith_dusty_cerulean_haze": True,
+        "higher_sunlit_meadow_plumes_ul_ur": True,
+        "r79_ul_plume_y_range": (0.16, 0.38),
+        "r79_ur_plume_y_range": (0.18, 0.36),
+        "r79_wildflower_dab_count": 8,
         "pigments": {
             "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
             "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
@@ -3361,6 +3378,11 @@ def compute_05_03a_foreground_overlap_grass(
             "r77_cloud_periwinkle_slate_under": (0.557, 0.635, 0.769, 1.0),
             "r77_sky_dusty_cerulean_deep": (0.352, 0.542, 0.778, 1.0),
             "r77_fg_grass_golden_olive": (0.842, 0.788, 0.382, 1.0),
+            "r79_cumulus_periwinkle_slate_under": (0.608, 0.690, 0.800, 1.0),
+            "r79_cumulus_warm_ivory_top": (0.958, 0.941, 0.878, 1.0),
+            "r79_sky_horizon_haze": (0.722, 0.824, 0.910, 1.0),
+            "r79_sky_zenith_cerulean": (0.369, 0.573, 0.769, 1.0),
+            "r79_wildflower_warm_ivory": (0.958, 0.942, 0.882, 1.0),
         },
     }
 
@@ -3589,6 +3611,11 @@ def compute_05_04a_tufted_hollow_grass(
         "translucent_lifted_olive_moss_cast_shadow": True,
         "organic_diagonal_sunlit_meadow_swath": True,
         "lifted_feathered_olive_moss_textured_shadow": True,
+        "unified_edge_to_edge_impasto_meadow_carpet": True,
+        "outer_edge_dark_blotches_eliminated": True,
+        "feathery_directional_grass_clump_strokes": True,
+        "softer_grass_broken_olive_charcoal_shadow": True,
+        "single_cohesive_cast_shadow_no_double_echo": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3652,6 +3679,11 @@ def compute_05_04a_tufted_hollow_grass(
             "r77_cast_shadow_feathered_moss_core": (0.353, 0.376, 0.149, 1.0),
             "r77_cast_shadow_feathered_moss_edge": (0.431, 0.447, 0.188, 1.0),
             "r77_boy_shirt_warm_ivory_cream": (0.957, 0.937, 0.886, 1.0),
+            "r79_meadow_ul_mossy_olive_hi": (0.478, 0.510, 0.220, 1.0),
+            "r79_meadow_ul_mossy_olive_lo": (0.388, 0.420, 0.173, 1.0),
+            "r79_meadow_sunlit_golden_ochre_lo": (0.749, 0.663, 0.290, 1.0),
+            "r79_meadow_sunlit_golden_ochre_hi": (0.796, 0.722, 0.345, 1.0),
+            "r79_cast_shadow_olive_charcoal": (0.243, 0.275, 0.133, 1.0),
         },
     }
 
