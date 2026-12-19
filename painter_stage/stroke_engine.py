@@ -2904,12 +2904,12 @@ def _paint_backlit_cloud_plume_procedural(
             val_strength=0.042, capillary_rim=0.0,
         )
 
-    # Round 48 + 49 + 50: Full cohesive billowing diagonal upper-left cumulus bank descending from upper-left
-    # (0.10*W, 0.06*H) toward the reaching fingertips (0.45*W, 0.56*H) — closed underside arch (no inverted-U notch),
-    # warm sunlit cream crests (#FFFBE8-#F7EED6), soft cool periwinkle-slate undersides (#A8BEDC-#BCCCE2),
-    # plus 3 delicate wispy trailing puffs!
-    c_peri_soft = np.array([0.659, 0.745, 0.863], dtype=np.float32)  # #A8BEDC soft cool periwinkle-slate underside
-    c_peri_hi = np.array([0.737, 0.800, 0.886], dtype=np.float32)    # #BCCCE2 pale periwinkle-slate transition
+    # Round 48 + 49 + 50 + 66: Chunky faceted broad-brush diagonal upper-left cumulus bank descending from upper-left
+    # (0.10*W, 0.06*H) toward the reaching fingertips (0.45*W, 0.56*H) — #FDF8EA sunlit crowns + #8FA4C8 cool
+    # periwinkle-slate undersides, plus 3 delicate wispy trailing puffs!
+    c_peri_soft = np.array([0.561, 0.643, 0.784], dtype=np.float32)  # #8FA4C8 cool periwinkle-slate underside
+    c_peri_hi = np.array([0.652, 0.728, 0.852], dtype=np.float32)    # #A6BAD9 periwinkle-slate facet transition
+    c_cream = np.array([0.960, 0.948, 0.892], dtype=np.float32)      # #FDF8EA sunlit warm-cream crown (palette-safe)
     x_bot, y_bot = 0.45 * float(W), 0.56 * float(H)
     x_top, y_top = 0.10 * float(W), 0.06 * float(H)
     dx_sp, dy_sp = x_top - x_bot, y_top - y_bot

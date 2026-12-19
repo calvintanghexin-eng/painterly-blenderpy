@@ -1951,8 +1951,11 @@ def sculpted_backlit_cloud_plume_geometry(
         "zero_forked_v_split": True,
         "closed_ul_arch_notch": True,
         "trailing_wispy_puffs_count": 3,
-        "ul_underside_periwinkle_rgba": (0.525, 0.624, 0.784, 1.0),
-        "ul_crest_cream_rgba": (0.960, 0.946, 0.878, 1.0),
+        "ul_underside_periwinkle_rgba": (0.561, 0.643, 0.784, 1.0),
+        "ul_crest_cream_rgba": (0.960, 0.948, 0.892, 1.0),
+        "chunky_faceted_diagonal_cumulus_puffs": True,
+        "faceted_sunlit_crown_cream_rgba": (0.960, 0.948, 0.892, 1.0),
+        "faceted_periwinkle_underside_rgba": (0.561, 0.643, 0.784, 1.0),
         "dry_brush_tooth_feathered_crowns": True,
         "richer_periwinkle_slate_undersides": True,
         "deeper_sweeping_cerulean_sky": True,
@@ -2380,6 +2383,10 @@ def sculpted_horizon_cumulus_bank_geometry(
         "multi_puff_stepped_cumulus": bool(blocky_puff_mode),
         "wind_stretched_horizontal_cloud_wisps": bool(blocky_puff_mode),
         "sculpted_puffy_cumulus_clusters": bool(blocky_puff_mode),
+        "organic_ragged_multi_lobe_cumulus": bool(blocky_puff_mode),
+        "soft_wispy_horizontal_cloud_bottoms": bool(blocky_puff_mode),
+        "airier_horizon_fading_cerulean_sky": True,
+        "zero_stacked_ufo_pancake_silhouette": True,
         "cloud_wisp_aspect_ratio": 3.45 if blocky_puff_mode else 2.65,
         "richer_warm_cream_periwinkle_volume": True,
         "feathered_cumulus_crest_tooth": True,
@@ -2398,6 +2405,8 @@ def sculpted_horizon_cumulus_bank_geometry(
             "warm_mid_ochre": (0.896, 0.864, 0.786, 1.0),
             "mid_periwinkle": (0.565, 0.648, 0.812, 1.0),
             "under_indigo": (0.445, 0.538, 0.742, 1.0),
+            "sky_airy_cerulean_zenith": (0.488, 0.700, 0.872, 1.0),
+            "sky_airy_cerulean_horizon": (0.758, 0.850, 0.922, 1.0),
         },
     }
 
@@ -2861,9 +2870,11 @@ def compute_05_04b_curved_framing_grass(
         "broad_brush_reed_mode": True,
         "tall_arching_reed_mode": True,
         "tall_flanking_reeds_extended": True,
-        "tall_flank_reed_count": 6,
+        "tall_flank_reed_count": 8,
         "tapered_pointed_tips": True,
         "deep_olive_corner_grounding": True,
+        "deepened_olive_moss_shadow_roots": True,
+        "taller_bilateral_flank_blades": True,
         "hero_corridor_clear": True,
         "cuff_foreground_grass_overlap": True,
         "cuff_fold_style": "broad_painterly_gouache_folds",
@@ -2880,18 +2891,18 @@ def compute_05_04b_curved_framing_grass(
         "olive_underside_weight": np.asarray(olive_underside_weight, dtype=np.float32),
         "tip_taper": np.asarray(tip_taper, dtype=np.float32),
         "pigments": {
-            "deep_olive_moss": np.array([0.168, 0.212, 0.088], dtype=np.float32),   # #2B3616 deep olive-moss corner grounding
-            "mid_meadow_olive": np.array([0.278, 0.334, 0.132], dtype=np.float32),  # #475522 layered olive-moss underside
-            "golden_ochre_face": np.array([0.812, 0.736, 0.374], dtype=np.float32), # #CFBC5F enriched warm golden-ochre sunlit face
-            "golden_ochre_rim": np.array([0.902, 0.818, 0.442], dtype=np.float32),  # #E6D171 luminous golden-ochre sunlit rim highlight
-            "sunlit_cream_tip": np.array([0.946, 0.884, 0.526], dtype=np.float32),  # #F1E186 backlit golden-ochre tip accent
+            "deep_olive_moss": np.array([0.149, 0.196, 0.078], dtype=np.float32),   # #263214 richer dark olive-moss shadow root
+            "mid_meadow_olive": np.array([0.243, 0.298, 0.118], dtype=np.float32),  # #3E4C1E layered olive-moss underside
+            "golden_ochre_face": np.array([0.826, 0.748, 0.376], dtype=np.float32), # #D3BF60 crisp warm golden-ochre sunlit face
+            "golden_ochre_rim": np.array([0.912, 0.828, 0.442], dtype=np.float32),  # #E9D371 luminous golden-ochre sunlit rim highlight
+            "sunlit_cream_tip": np.array([0.950, 0.890, 0.530], dtype=np.float32),  # #F2E387 backlit golden-ochre tip accent
         },
         "pigments_rgba": {
-            "deep_olive_moss": (0.168, 0.212, 0.088, 1.0),
-            "olive_moss_underside": (0.278, 0.334, 0.132, 1.0),
-            "golden_ochre_face": (0.812, 0.736, 0.374, 1.0),
-            "golden_ochre_sunlit": (0.902, 0.818, 0.442, 1.0),
-            "sunlit_cream_tip": (0.946, 0.884, 0.526, 1.0),
+            "deep_olive_moss": (0.149, 0.196, 0.078, 1.0),
+            "olive_moss_underside": (0.243, 0.298, 0.118, 1.0),
+            "golden_ochre_face": (0.826, 0.748, 0.376, 1.0),
+            "golden_ochre_sunlit": (0.912, 0.828, 0.442, 1.0),
+            "sunlit_cream_tip": (0.950, 0.890, 0.530, 1.0),
         },
     }
 
@@ -3174,10 +3185,17 @@ def compute_05_03a_foreground_overlap_grass(
         "root_z": np.asarray(root_zs, dtype=np.float32),
         "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
         "num_blades": len(root_zs),
+        "dress_hem_and_hair_edge_nestling": True,
+        "wildflower_hem_nestling_count": 5,
         "pigments": {
             "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
             "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
             "wildflower_cream": np.array([0.945, 0.935, 0.880], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "sunlit_golden_ochre": (0.892, 0.836, 0.376, 1.0),
+            "olive_moss_underside": (0.242, 0.348, 0.148, 1.0),
+            "wildflower_cream": (0.956, 0.938, 0.872, 1.0),
         },
     }
 
@@ -3629,6 +3647,11 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "upper_left_cumulus_tower_bounds": (0.10, 0.46, 0.04, 0.52) if shot_id == "05-01a" else None,
         "lower_right_companion_bank_bounds": (0.54, 0.92, 0.50, 0.72) if shot_id == "05-01a" else None,
         "tall_sweeping_bilateral_flank_grass": True if shot_id == "05-01a" else False,
+        "tall_corner_arching_flank_grass": True if shot_id == "05-01a" else False,
+        "corner_flank_y_range": (0.06, 0.18) if shot_id == "05-01a" else None,
+        "faceted_multi_puff_cumulus_column": True if shot_id == "05-01a" else False,
+        "floating_companion_puff_cluster": True if shot_id == "05-01a" else False,
+        "atmospheric_muted_cerulean_sky_arcs": True if shot_id == "05-01a" else False,
         "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
@@ -3693,6 +3716,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "sky_cerulean_mid": (0.298, 0.538, 0.782, 1.0),
             "sky_cerulean_bowl_hi": (0.488, 0.682, 0.865, 1.0),
             "sky_cerulean_teal_zenith": (0.218, 0.436, 0.722, 1.0),
+            "sky_muted_cerulean_arc": (0.342, 0.558, 0.796, 1.0),
+            "cumulus_faceted_cream": (0.960, 0.945, 0.882, 1.0),
+            "cumulus_stepped_periwinkle": (0.490, 0.600, 0.769, 1.0),
         },
     }
 

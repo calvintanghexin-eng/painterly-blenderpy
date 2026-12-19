@@ -12621,6 +12621,262 @@ def test_round65_05_05b_expressive_hog_bristle_vortex_and_organic_petal_rim():
         assert len(rgba) == 4
 
 
+def test_round66_05_01a_tall_corner_arching_flank_grass_and_faceted_cumulus_column():
+    """Verify Round 66 `05-01a` (keeping `05-01b` 100% untouched & distinct):
+    1) Tall corner-arching outer-left & outer-right framing grass blades reach into upper-left and upper-right
+       corners (`y -> 0.06..0.18`), framing an open muted-cerulean central sky bowl (`0` forbidden colors).
+    2) Faceted multi-puff curving upper-left cumulus column + compact floating companion puff cluster to its right
+       + lower-right horizon bank, while `05-01b` remains distinct.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im_1a))["ok"]
+    assert float(np.mean(np.abs(im_1a - im_1b))) >= 0.08, "05-01a and 05-01b must remain visually distinct"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # 1) Tall corner-arching flank grass presence in upper-left & upper-right corners (y in 0.06..0.22)
+    is_grass = (im_1a[..., 1] > im_1a[..., 2] + 0.04) & (im_1a[..., 0] > im_1a[..., 2] + 0.02)
+    ul_corner = (xx <= 0.24 * W) & (yy >= 0.06 * H) & (yy <= 0.24 * H)
+    ur_corner = (xx >= 0.76 * W) & (yy >= 0.06 * H) & (yy <= 0.24 * H)
+    ul_grass_frac = float((is_grass & ul_corner).sum()) / float(ul_corner.sum())
+    ur_grass_frac = float((is_grass & ur_corner).sum()) / float(ur_corner.sum())
+    assert ul_grass_frac >= 0.035, f"Expected tall corner-arching grass in upper-left corner (>=0.035), got {ul_grass_frac:.4f}"
+    assert ur_grass_frac >= 0.035, f"Expected tall corner-arching grass in upper-right corner (>=0.035), got {ur_grass_frac:.4f}"
+
+    # 2) Faceted multi-puff upper-left cumulus column + compact floating companion puff cluster to its right
+    luma = (0.2126 * im_1a[..., 0] + 0.7152 * im_1a[..., 1] + 0.0722 * im_1a[..., 2]).astype(np.float32)
+    is_cloud_cream = (luma >= 0.78) & (im_1a[..., 0] >= 0.76) & (im_1a[..., 2] >= 0.68)
+    ul_col = (xx >= 0.06 * W) & (xx <= 0.46 * W) & (yy >= 0.02 * H) & (yy <= 0.42 * H)
+    comp_roi = (xx >= 0.66 * W) & (xx <= 0.88 * W) & (yy >= 0.10 * H) & (yy <= 0.36 * H)
+    assert float((is_cloud_cream & ul_col).sum()) / float(ul_col.sum()) >= 0.12
+    assert float((is_cloud_cream & comp_roi).sum()) / float(comp_roi.sum()) >= 0.05
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=0)
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b", frame_idx=22)
+    assert spec_1a["tall_corner_arching_flank_grass"] is True
+    assert spec_1a["corner_flank_y_range"] == (0.06, 0.18)
+    assert spec_1a["faceted_multi_puff_cumulus_column"] is True
+    assert spec_1a["floating_companion_puff_cluster"] is True
+    assert spec_1a["atmospheric_muted_cerulean_sky_arcs"] is True
+    assert spec_1b["tall_corner_arching_flank_grass"] is False
+    for rgba in spec_1a["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round66_05_03a_organic_multilobe_cumulus_airier_sky_and_meadow_nestling():
+    """Verify Round 66 `05-03a`:
+    1) Organic irregular multi-lobe upper-right cumulus cluster (warm-cream billowing crowns + soft wispy undersides)
+       and airier horizon-fading cerulean sky gradient (`horizon_luma > zenith_luma`, 0 forbidden colors).
+    2) Preserves unobstructed sunlit face oval and exact on-3s hold (`shot_05_03a_hold_max_abs_diff == 0.0`).
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import json
+    import os
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    depth = np.ones((H, W), dtype=np.float32) * 10.0
+
+    im_f0 = s3a.render_05_03a_canvas(
+        W, H, base_rgb, obj_id, depth, sky1, brush_lib, 0,
+        se.draw_curved_stroke, se.draw_stamp,
+    )
+    im_f1 = s3a.render_05_03a_canvas(
+        W, H, base_rgb, obj_id, depth, sky1, brush_lib, 1,
+        se.draw_curved_stroke, se.draw_stamp,
+    )
+    assert np.array_equal(im_f0, im_f1), "05-03a on-3s hold pair must remain bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im_f0))["ok"]
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma = (0.2126 * im_f0[..., 0] + 0.7152 * im_f0[..., 1] + 0.0722 * im_f0[..., 2]).astype(np.float32)
+
+    # 1) Airier horizon-fading cerulean wash in open mid-sky corridor (x in 0.34..0.56)
+    zen_roi = (xx >= 0.34 * W) & (xx <= 0.56 * W) & (yy >= 0.02 * H) & (yy <= 0.12 * H)
+    hor_roi = (xx >= 0.34 * W) & (xx <= 0.56 * W) & (yy >= 0.24 * H) & (yy <= 0.34 * H)
+    zen_luma = float(luma[zen_roi].mean())
+    hor_luma = float(luma[hor_roi].mean())
+    assert hor_luma > zen_luma + 0.05, (
+        f"Expected airier horizon-fading cerulean sky gradient (hor > zen + 0.05), got zen={zen_luma:.4f}, hor={hor_luma:.4f}"
+    )
+    assert hor_luma >= 0.70, f"Expected airy horizon cerulean luma >= 0.70, got {hor_luma:.4f}"
+
+    # 2) Organic multi-lobe upper-right cumulus cluster (warm-cream crown + cool periwinkle underside)
+    ur_cld = (xx >= 0.64 * W) & (xx <= 0.96 * W) & (yy >= 0.02 * H) & (yy <= 0.24 * H)
+    ur_cream = (luma >= 0.84) & (im_f0[..., 0] >= 0.82) & ur_cld
+    assert float(ur_cream.sum()) / float(ur_cld.sum()) >= 0.25
+
+    # 3) Face oval remains warm sunlit & unobstructed
+    face_roi = (xx >= 0.59 * W) & (xx <= 0.68 * W) & (yy >= 0.66 * H) & (yy <= 0.80 * H)
+    face_r = float(im_f0[face_roi, 0].mean())
+    face_g = float(im_f0[face_roi, 1].mean())
+    face_b = float(im_f0[face_roi, 2].mean())
+    assert face_r > face_g > face_b and face_r >= 0.82, (
+        f"Expected unobstructed sunlit face oval (R>G>B, R>=0.82), got ({face_r:.3f}, {face_g:.3f}, {face_b:.3f})"
+    )
+
+    # Audit check: shot_05_03a_hold_max_abs_diff == 0.0
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    assert audit["temporal_stability_audit"]["zero_boiling_on2s_audit"]["shot_05_03a_hold_max_abs_diff"] == 0.0
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    hor_3d = tm.sculpted_horizon_cumulus_bank_geometry(blocky_puff_mode=True)
+    assert hor_3d["organic_ragged_multi_lobe_cumulus"] is True
+    assert hor_3d["soft_wispy_horizontal_cloud_bottoms"] is True
+    assert hor_3d["airier_horizon_fading_cerulean_sky"] is True
+    assert hor_3d["zero_stacked_ufo_pancake_silhouette"] is True
+    for rgba in hor_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    fg_3d = tm.compute_05_03a_foreground_overlap_grass(frame_idx=132)
+    assert fg_3d["dress_hem_and_hair_edge_nestling"] is True
+    assert fg_3d["wildflower_hem_nestling_count"] >= 5
+    for rgba in fg_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round66_05_04b_faceted_cumulus_plume_deepened_grass_and_backlit_hand():
+    """Verify Round 66 `05-04b` (keeping `05-06a..e` untouched):
+    1) Chunkier faceted diagonal upper-left cumulus plume contrast (`#FDF8EA` sunlit crowns vs `#8FA4C8` cool
+       periwinkle-slate undersides) & deepened olive-moss corner grass framing (`#263214`-`#3E4C1E` dark roots vs
+       warm golden-ochre sunlit highlights).
+    2) Preserves zero vertical sky seam (`x ~ 0.67`), clean `hand_mask`/`is_cuff_zone`, 0 forbidden colors,
+       and `shot_05_06e_exact_stillness_ok: true` (`0.0` diff).
+    3) 3D mirror parity in `blender_stage/terrain_math.py` & `blender_stage/blockout_characters.py` (4-tuple RGBA).
+    """
+    import json
+    import os
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.57, 0.85
+
+    # Diagonal upper-left cumulus plume seed
+    dx_p = (xx / W - 0.24) * 0.85 - (yy / H - 0.24) * 0.55
+    dy_p = (xx / W - 0.24) * 0.55 + (yy / H - 0.24) * 0.85
+    plume_m = ((dx_p / 0.14) ** 2 + (dy_p / 0.28) ** 2) <= 1.0
+    ref[plume_m] = np.array([0.93, 0.92, 0.88], dtype=np.float32)
+
+    # Lower-left & lower-right framing grass seeds
+    ll_grass = (xx < 0.26 * W) & (yy > 0.58 * H)
+    lr_grass = (xx > 0.74 * W) & (yy > 0.58 * H)
+    ref[ll_grass | lr_grass] = np.array([0.34, 0.44, 0.16], dtype=np.float32)
+
+    # Reaching hand + white shirt cuff seed
+    palm_m = ((xx - 0.56 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.68 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    thumb_m = ((xx - 0.47 * W) ** 2 / (0.045 * W) ** 2 + (yy - 0.72 * H) ** 2 / (0.025 * H) ** 2) <= 1.0
+    hand_m = palm_m | thumb_m
+    cuff_m = (xx >= 0.54 * W) & (xx <= 0.64 * W) & (yy >= 0.79 * H)
+    ref[hand_m] = np.array([0.82, 0.66, 0.54], dtype=np.float32)
+    ref[cuff_m] = np.array([0.92, 0.92, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(66048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=66048, frame_idx=296,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+
+    # 1) Chunky faceted diagonal cumulus plume contrast (sunlit warm-cream crowns vs periwinkle-slate undersides)
+    ul_plume_roi = (xx >= 0.10 * W) & (xx <= 0.42 * W) & (yy >= 0.06 * H) & (yy <= 0.46 * H)
+    plume_p95 = float(np.percentile(luma[ul_plume_roi], 95))
+    plume_p15 = float(np.percentile(luma[ul_plume_roi], 15))
+    assert plume_p95 >= 0.88 and (plume_p95 - plume_p15) >= 0.18, (
+        f"Expected faceted cumulus crown-vs-underside contrast (>=0.18, p95>=0.88), got p95={plume_p95:.3f}, p15={plume_p15:.3f}"
+    )
+
+    # 2) Deepened olive-moss shadow roots in lower corners contrasted against warm golden-ochre highlights
+    corner_grass_roi = ((xx <= 0.22 * W) | (xx >= 0.78 * W)) & (yy >= 0.74 * H)
+    grass_p10 = float(np.percentile(luma[corner_grass_roi], 10))
+    grass_p90 = float(np.percentile(luma[corner_grass_roi], 90))
+    assert grass_p10 <= 0.24, f"Expected deepened dark olive-moss corner grass roots (p10<=0.24), got {grass_p10:.4f}"
+    assert (grass_p90 - grass_p10) >= 0.30, f"Expected strong golden-ochre vs dark olive-moss contrast (>=0.30), got {grass_p90 - grass_p10:.4f}"
+
+    # 3) Zero vertical sky seam around x ~ 0.67
+    seam_y = slice(int(0.18 * H), int(0.46 * H))
+    x_seam = int(0.67 * W)
+    col_diff = float(np.mean(np.abs(out[seam_y, x_seam, :] - out[seam_y, x_seam - 2, :])))
+    assert col_diff <= 0.04, f"Expected seamless sky around x~0.67 (col_diff<=0.04), got {col_diff:.4f}"
+
+    # Audit gates: daylight_arc_luma_std <= 0.022 & shot_05_06e_exact_stillness_ok == True
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    assert audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"] <= 0.022
+    assert audit["cross_shot_continuity_audit"]["shot_05_06e_exact_stillness_ok"] is True
+    assert audit["temporal_stability_audit"]["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["chunky_faceted_diagonal_cumulus_puffs"] is True
+    assert len(plume_3d["faceted_sunlit_crown_cream_rgba"]) == 4
+    assert len(plume_3d["faceted_periwinkle_underside_rgba"]) == 4
+    grass_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=292)
+    assert grass_3d["deepened_olive_moss_shadow_roots"] is True
+    assert grass_3d["taller_bilateral_flank_blades"] is True
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = object
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        hand_3d = bc.compute_05_04b_backlit_hand_spec()
+        assert hand_3d["enriched_umber_terracotta_palm_and_knuckle_planes"] is True
+        assert hand_3d["silky_thumb_to_palm_interior"] is True
+        for rgba in hand_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 

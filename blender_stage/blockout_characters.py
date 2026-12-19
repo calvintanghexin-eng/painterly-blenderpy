@@ -712,14 +712,16 @@ def compute_05_04b_backlit_hand_spec():
         "diagonal_reach_angle_deg": 12.0,
         "slimmer_curved_closer_fingers": True,
         "warmer_terracotta_umber_palm_hollow": True,
+        "enriched_umber_terracotta_palm_and_knuckle_planes": True,
+        "silky_thumb_to_palm_interior": True,
         "subtle_knuckle_planes": True,
         "seamless_palm_to_thumb_gradient": True,
         "seamless_sky_inpaint_feather": True,
         "pigments_rgba": {
-            "skin_peach_lit": _srgb_to_lin((0.958, 0.820, 0.670)),        # #F4D1AB luminous peach-cream dorsal/knuckle plane
-            "skin_peach_terracotta_mid": _srgb_to_lin((0.912, 0.658, 0.486)), # #E8A87C rich warm peach-terracotta midtone
-            "skin_rose_terracotta": _srgb_to_lin((0.722, 0.408, 0.286)),  # #B86849 warmer terracotta shaded palm hollow
-            "skin_rose_umber": _srgb_to_lin((0.572, 0.298, 0.208)),       # #924C35 warmer terracotta-umber hollow/crease shadow
+            "skin_peach_lit": _srgb_to_lin((0.958, 0.822, 0.672)),        # #F4D2AB luminous peach-cream dorsal/knuckle plane
+            "skin_peach_terracotta_mid": _srgb_to_lin((0.906, 0.644, 0.472)), # #E7A478 rich warm peach-terracotta midtone
+            "skin_rose_terracotta": _srgb_to_lin((0.728, 0.412, 0.286)),  # #BA6949 enriched warm umber-terracotta palm & knuckle plane
+            "skin_rose_umber": _srgb_to_lin((0.578, 0.304, 0.212)),       # #934D36 deeper warm umber-terracotta hollow/crease shadow
             "rim_golden_cream": _srgb_to_lin((0.960, 0.948, 0.822)),      # #FFF6D2 crisp directional backlit golden-cream rim
             "finger_web_sss_amber": _srgb_to_lin((0.958, 0.682, 0.368)),  # warm-amber translucent finger-web SSS glow
             "finger_web_sss_apricot": _srgb_to_lin((0.960, 0.768, 0.462)),# apricot-gold translucent finger-web SSS glow

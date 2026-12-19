@@ -384,63 +384,68 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.055 if shot_id == "05-01a" else 0.075),
         )
 
-    # 2b) Round 51 + Round 63: Expressive feathered continuous broad-brush cerulean-teal gouache sweeping arcs
-    #     framing the open curved sky bowl on `05-01a` ONLY (hue ~204-213 deg > 198 deg -> 0% cyan-teal,
+    # 2b) Round 51 + Round 63 + Round 66: Expressive feathered continuous broad-brush muted cerulean gouache
+    #     sweeping arcs framing the open curved sky bowl on `05-01a` ONLY (hue ~209-216 deg > 198 deg -> 0% cyan-teal,
     #     ZERO isolated short boxy rectangular stamp blocks, 05-01b 100% untouched!)
     if shot_id == "05-01a":
         rng_arc = np.random.default_rng(70355)
         cx_arc = 0.55 * W + 0.04 * W * vault_du
         cy_arc = 0.42 * H + 0.04 * H * vault_dv
-        c_cer_deep = np.array([0.182, 0.402, 0.688], dtype=np.float32)  # rich deep cerulean-teal gouache sweep (hue ~212 deg)
-        c_cer_mid  = np.array([0.298, 0.538, 0.782], dtype=np.float32)  # luminous mid cerulean-teal gouache sweep (hue ~210 deg)
-        c_cer_sky  = np.array([0.488, 0.682, 0.865], dtype=np.float32)  # airy sunlit sky-cerulean dry-brush arc (hue ~209 deg)
-        for ai_s in range(72):
-            # Longer continuous sweeping arc radii & spans curving rhythmically around the open sky bowl
-            r_a = float(rng_arc.uniform(0.24, 0.96)) * W
+        c_cer_deep = np.array([0.195, 0.415, 0.698], dtype=np.float32)  # atmospheric muted deep cerulean sweep (hue ~212 deg)
+        c_cer_mid  = np.array([0.312, 0.548, 0.790], dtype=np.float32)  # luminous muted mid cerulean sweep (hue ~210 deg)
+        c_cer_sky  = np.array([0.495, 0.688, 0.868], dtype=np.float32)  # airy atmospheric sunlit cerulean dry-brush arc (hue ~209 deg)
+        for ai_s in range(84):
+            # Broader, longer continuous sweeping arc radii & spans curving rhythmically around the open sky bowl
+            r_a = float(rng_arc.uniform(0.22, 1.00)) * W
             th_a0 = float(rng_arc.uniform(0.0, 2.0 * math.pi)) + 0.16 * dive_acc
-            arc_sp = float(rng_arc.uniform(0.76, 1.30))
+            arc_sp = float(rng_arc.uniform(0.84, 1.42))
             p0_a = (cx_arc + r_a * math.cos(th_a0 - 0.5 * arc_sp), cy_arc + r_a * 0.72 * math.sin(th_a0 - 0.5 * arc_sp))
             pm_a = (cx_arc + r_a * math.cos(th_a0),                cy_arc + r_a * 0.72 * math.sin(th_a0))
             p1_a = (cx_arc + r_a * math.cos(th_a0 + 0.5 * arc_sp), cy_arc + r_a * 0.72 * math.sin(th_a0 + 0.5 * arc_sp))
             tone_a = float(rng_arc.uniform(-1.0, 1.0))
             if ai_s % 3 == 0:
-                base_a = c_cer_deep * 0.66 + c_cer_mid * 0.34
+                base_a = c_cer_deep * 0.62 + c_cer_mid * 0.38
             elif ai_s % 3 == 1:
-                base_a = c_cer_mid * 0.56 + c_cer_sky * 0.44
+                base_a = c_cer_mid * 0.52 + c_cer_sky * 0.48
             else:
-                base_a = c_cer_deep * 0.34 + c_cer_sky * 0.66
-            col_a = np.clip(base_a * (1.0 + 0.095 * tone_a), 0.14, 0.935).astype(np.float32)
+                base_a = c_cer_deep * 0.30 + c_cer_sky * 0.70
+            col_a = np.clip(base_a * (1.0 + 0.095 * tone_a), 0.15, 0.935).astype(np.float32)
             # Softly feathered dry-brush tips (broad_drag + cloud brushes) eliminate blocky rectangular stamp ends
             use_cloud_b = (ai_s % 3 == 2)
             b_arr_a = cloud_b if use_cloud_b else broad_b
             v_arr_a = cloud_v if use_cloud_b else broad_v
             bi_a = (ai_s + draw_idx // 2) % len(b_arr_a)
             _draw_arc_3pt(
-                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.032, 0.060)) * H,
-                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.24, 0.38)),
+                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.038, 0.070)) * H,
+                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.26, 0.40)),
                 draw_curved_stroke_fn, v_tex=(v_arr_a[bi_a] if v_arr_a is not None else None),
-                v_str=0.062, capillary_rim=0.0,
+                v_str=0.068, capillary_rim=0.0,
             )
 
-    # 3) Round 13 + Round 51 + Round 60 + Round 63: SCULPTURAL CURVING CUMULUS COLUMN & COMPANION CLUSTER
-    # On `05-01a` ONLY (keep `05-01b` 100% untouched!): replace any flat horizontal cloud bar stretching across
-    # the upper frame with a sculpted curving upper-left cumulus column/tower (billowing warm-ivory sunlit
-    # crowns + cool slate-periwinkle shadowed undersides) plus a compact mid-right trailing companion cluster!
+    # 3) Round 13 + Round 51 + Round 60 + Round 63 + Round 66: FACETED MULTI-PUFF CUMULUS COLUMN & COMPANION CLUSTER
+    # On `05-01a` ONLY (keep `05-01b` 100% untouched!): break up the single smooth oval cloud mass into:
+    #   1) A faceted, multi-tiered curving upper-left cumulus column (5 irregular chunky warm-cream gouache puffs
+    #      with stepped cool periwinkle-slate undersides),
+    #   2) A compact floating companion puff cluster to its right, and
+    #   3) A soft sunlit lower-right horizon bank peeking behind the right grass tips!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c, parallax_mul)
     if shot_id == "05-01a":
         cloud_specs = [
-            # 1) Sculpted curving upper-left cumulus column/tower (`x ~ 0.08..0.46, y ~ 0.04..0.54`)
-            (-0.66, 0.52, 0.30, 0.188, math.radians(-18.0), -0.22, +0.20, 101, 0.88),  # Base pedestal leaning right
-            (-0.50, 0.37, 0.34, 0.204, math.radians(-20.0), -0.20, +0.24, 108, 0.92),  # Curving mid-column billow
-            (-0.36, 0.21, 0.30, 0.194, math.radians(-22.0), -0.24, +0.22, 404, 0.96),  # Tall sunlit curving crown pinnacle
-            (-0.74, 0.32, 0.26, 0.172, math.radians(-14.0), -0.18, +0.22, 115, 0.86),  # Left-flank billowing buttress
-            # 2) Compact mid-right trailing companion cloud cluster (`x ~ 0.58..0.94, y ~ 0.46..0.68`, NO horizontal bar!)
-            (+0.52, 0.62, 0.26, 0.168, math.radians(-14.0), -0.18, +0.22, 412, 0.96),  # Lead sculpted companion billow
-            (+0.78, 0.54, 0.28, 0.176, math.radians(-16.0), -0.20, +0.24, 505, 0.98),  # Upper-right trailing companion dome
-            # 3) Downstream discrete sculpted cumulus clusters (generous open cerulean-teal sky channels between them!)
-            (+1.58, 0.38, 0.30, 0.182, math.radians(-18.5), -0.20, +0.24, 202, 0.94),
-            (+1.74, 0.24, 0.26, 0.172, math.radians(-20.0), -0.22, +0.22, 303, 0.96),
-            (+2.52, 0.54, 0.28, 0.174, math.radians(-15.0), -0.18, +0.24, 606, 0.98),
+            # 1) Faceted, multi-tiered curving upper-left cumulus column (4 distinct chunky irregular gouache puffs!)
+            (-0.76, 0.46, 0.22, 0.132, math.radians(-16.0), -0.24, +0.18, 101, 0.86),  # Tier 1: Lower-left chunky pedestal puff
+            (-0.58, 0.34, 0.24, 0.142, math.radians(-20.0), -0.18, +0.26, 108, 0.90),  # Tier 2: Mid-left stepping gouache puff
+            (-0.42, 0.22, 0.24, 0.144, math.radians(-22.0), -0.26, +0.20, 404, 0.94),  # Tier 3: Main curving mid-column puff
+            (-0.24, 0.12, 0.20, 0.124, math.radians(-18.0), -0.22, +0.24, 115, 0.98),  # Tier 4: Sunlit upper-center-left pinnacle puff
+            # 2) Compact floating companion puff cluster to the right of the open central sky bowl (`x ~ 0.66..0.82, y ~ 0.14..0.28`)
+            (+0.44, 0.25, 0.13, 0.080, math.radians(-14.0), -0.20, +0.22, 412, 0.96),  # Floating companion lead puff
+            (+0.56, 0.18, 0.11, 0.072, math.radians(-17.0), -0.18, +0.24, 419, 0.98),  # Floating companion upper pufflet
+            # 3) Soft sunlit lower-right horizon bank peeking behind the right grass tips (`x ~ 0.54..0.96, y ~ 0.44..0.74`)
+            (+0.48, 0.66, 0.28, 0.150, math.radians(-12.0), -0.18, +0.22, 505, 0.94),  # Lower-right horizon bank lead
+            (+0.78, 0.60, 0.30, 0.158, math.radians(-15.0), -0.20, +0.24, 512, 0.96),  # Lower-right horizon bank dome
+            # 4) Downstream discrete sculpted cumulus clusters (generous open cerulean sky channels between them!)
+            (+1.58, 0.36, 0.24, 0.142, math.radians(-18.5), -0.20, +0.24, 202, 0.94),
+            (+1.78, 0.22, 0.21, 0.132, math.radians(-20.0), -0.22, +0.22, 303, 0.96),
+            (+2.52, 0.54, 0.24, 0.140, math.radians(-15.0), -0.18, +0.24, 606, 0.98),
         ]
     else:
         cloud_specs = [
@@ -552,12 +557,13 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         for (pu_c, pv_c, ru_c, rv_c, is_hero) in puffs_local:
             ux_p = (lu - pu_c) / ru_c
             uy_p = (lv - pv_c) / rv_c
-            # Round 45 + Round 57: Chunkier faceted broad-brush cumulus puffs with dry-brush tooth-feathered edges
+            # Round 45 + Round 57 + Round 66: Chunkier faceted broad-brush cumulus puffs (crisper p=2.85 facets &
+            # tighter k_sm=0.038 so individual irregular puffs stay distinct rather than melting into a smooth oval!)
             if shot_id == "05-01a":
-                ux_sh = ux_p - 0.14 * uy_p
-                d_se = (np.abs(ux_sh) ** 2.65 + np.abs(uy_p) ** 2.65) ** (1.0 / 2.65) - 1.0
-                d_se = d_se + (wob_c * 0.052 + tooth_c * 0.036)
-                k_sm = 0.075
+                ux_sh = ux_p - 0.15 * uy_p
+                d_se = (np.abs(ux_sh) ** 2.85 + np.abs(uy_p) ** 2.85) ** (1.0 / 2.85) - 1.0
+                d_se = d_se + (wob_c * 0.044 + tooth_c * 0.024)
+                k_sm = 0.045
                 h_sm = np.clip(0.5 + 0.5 * (d_se - sdf_union) / k_sm, 0.0, 1.0)
                 sdf_union = d_se * (1.0 - h_sm) + sdf_union * h_sm - k_sm * h_sm * (1.0 - h_sm)
             else:
@@ -606,7 +612,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             edge_w_arr = edge_w * (1.0 + 1.45 * bot_feath)
             cloud_alpha = np.clip((0.0 - sdf_cloud + dry_tooth_e) / edge_w_arr + 0.5, 0.0, 1.0)
         else:
-            cloud_alpha = np.clip((0.0 - sdf_cloud + dry_tooth_e * 1.15) / edge_w + 0.5, 0.0, 1.0)
+            cloud_alpha = np.clip((0.0 - sdf_cloud + dry_tooth_e * 0.82) / edge_w + 0.5, 0.0, 1.0)
         cloud_alpha = (cloud_alpha * cloud_alpha * (3.0 - 2.0 * cloud_alpha)).astype(np.float32)
         if not np.any(cloud_alpha > 0.01):
             continue
@@ -619,7 +625,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             dist_from_base = (lv_base_line + 0.14) - lv
             shelf_t = np.clip(1.0 - dist_from_base / 0.56, 0.0, 1.0)
             # Stepped diagonal brush facet bands (chiseled painterly shadow ledges instead of smooth spherical shading!)
-            diag_facet = 0.10 * np.tanh(3.2 * np.sin((lu * 4.2 - lv * 4.6) + seed_f)) + 0.03 * tooth_c
+            diag_facet = 0.08 * np.tanh(3.2 * np.sin((lu * 3.6 - lv * 3.8) + seed_f)) + 0.015 * tooth_c
             facet_shd = np.clip(shelf_t * 0.76 + puff_mid_weight * 0.42 * (0.34 + 0.66 * u_shelf) + diag_facet, 0.0, 1.0)
             shelf_step = np.clip((facet_shd - 0.30) / 0.14, 0.0, 1.0)
             shelf_step = shelf_step * shelf_step * (3.0 - 2.0 * shelf_step)
@@ -632,11 +638,11 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             )
             c_cream_slab = np.array([0.960, 0.945, 0.882], dtype=np.float32)  # #FCF6E4-derived creamy sunlit crown
             c_gold_catch = np.array([0.958, 0.922, 0.794], dtype=np.float32)  # warm creamy-ivory sunlit facet
-            planar_var = 0.034 * wob_c + 0.028 * tooth_c
+            planar_var = 0.022 * wob_c + 0.014 * tooth_c
             body_warm_w = np.clip(0.38 + 0.44 * puff_mid_weight + planar_var, 0.0, 0.80)[..., None]
             c_body = c_cld_lit[None, None, :] * (1.0 - body_warm_w) + c_cld_warm[None, None, :] * body_warm_w
-            half_w = np.clip((facet_shd - 0.15) / 0.20, 0.0, 1.0) * (1.0 - shelf_step) * 0.62
-            c_body = c_body * (1.0 - half_w[..., None]) + c_peri_lit[None, None, :] * (0.52 * half_w[..., None]) + c_cld_lit[None, None, :] * (0.48 * half_w[..., None])
+            half_w = np.clip((facet_shd - 0.15) / 0.20, 0.0, 1.0) * (1.0 - shelf_step) * 0.50
+            c_body = c_body * (1.0 - half_w[..., None]) + c_peri_lit[None, None, :] * (0.42 * half_w[..., None]) + c_cld_lit[None, None, :] * (0.58 * half_w[..., None])
             cw_step = np.clip((crown_weight - 0.16) / 0.19, 0.0, 1.0)[..., None]
             c_body = c_body * (1.0 - cw_step) + (0.60 * c_cream_slab + 0.40 * c_gold_catch)[None, None, :] * cw_step
         else:
@@ -678,7 +684,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # Round 57: Broad-brush dry-brush gouache crown & underside facet dabs giving tactile brushwork at 200% macro!
         c_dab_crown = np.array([0.960, 0.945, 0.882], dtype=np.float32)  # #FCF6E4 creamy sunlit crown dab
         c_dab_under = np.array([0.525, 0.632, 0.796], dtype=np.float32)  # #86A1CB cool periwinkle-slate underside dab
-        n_facet_dabs = 5 if shot_id == "05-01a" else 3
+        n_facet_dabs = 3
         for di_c in range(n_facet_dabs):
             lu_d = -0.64 + (1.28 * di_c) / max(n_facet_dabs - 1, 1) + float(rng_skel.uniform(-0.08, 0.08))
             is_crn_d = (di_c % 2 == 0)
@@ -690,13 +696,13 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             _draw_arc_3pt(
                 canvas, p0_d, pm_d, p1_d, (0.022 if shot_id == "05-01a" else 0.017) * H,
                 cloud_b[bi_d], c_dab_crown if is_crn_d else c_dab_under,
-                None, 0.44 if is_crn_d else 0.36, draw_curved_stroke_fn,
+                None, 0.40 if is_crn_d else 0.34, draw_curved_stroke_fn,
                 v_tex=(cloud_v[bi_d] if cloud_v is not None else None),
-                v_str=0.065, capillary_rim=0.0,
+                v_str=0.055, capillary_rim=0.0,
             )
 
-        # Round 45 (05-01a ONLY): Wispy broken diagonal flat-brush tail puffs trailing off the cumulus banks!
-        if shot_id == "05-01a":
+        # Round 45 + Round 66 (05-01a ONLY): Wispy broken diagonal flat-brush tail puffs on primary column/bank puffs
+        if shot_id == "05-01a" and cseed in (404, 505, 202):
             c_tail_lit = np.array([0.952, 0.922, 0.808], dtype=np.float32)  # warm golden-ivory wispy tail puff
             c_tail_shd = np.array([0.558, 0.638, 0.798], dtype=np.float32)  # cool slate-periwinkle tail underside
             for wi_t, (lu0, lv0, lu1, lv1, hw_fr, is_lit_t) in enumerate((
@@ -919,9 +925,9 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 xt = xr + in_sgn * inward_dx + sway_f * dy_span - 0.08 * dive_acc * dy_span
                 # Keep central-upper cerulean sky channel open with asymmetric left/right bounds
                 if side < 0:
-                    xt = min(xt, W * (0.40 + 0.06 * u_f))
+                    xt = min(xt, W * (0.38 + 0.06 * u_f))
                 else:
-                    xt = max(xt, W * (0.62 - 0.05 * u_f))
+                    xt = max(xt, W * (0.64 - 0.05 * u_f))
 
                 sag_px = sag_sgn * dy_span * float(rng_fl.uniform(0.15, 0.30))
                 droop_px = in_sgn * dy_span * float(rng_fl.uniform(0.06, 0.15))
@@ -934,6 +940,40 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                     tip_accent_strength=(0.88 if fti == 1 else (0.80 if fti == 0 else 0.72)),
                     rim_side=in_sgn,
                 )
+
+    # 4b) Round 66 (05-01a ONLY): Tall corner-arching outer-left & outer-right framing grass blades reaching into
+    #     the upper-left & upper-right corners (`y -> 0.06..0.18`), arching gracefully inward in lush outline-free
+    #     golden-ochre & deep olive-moss gouache curves to create an enveloping botanical frame around the sky bowl!
+    corner_arch_specs = [
+        # (side, xr_frac, yr_frac, xt_frac, yt_frac, hw_px, sag_f, col_b, col_u, col_r, rim_s)
+        # Upper-left enveloping botanical corner-arching blades
+        (-1.0, -0.030, 0.72, 0.195, 0.065, 22.0, 0.24, c_umber_deep, c_moss_dark, c_ochre_mid,  0.84),
+        (-1.0, -0.022, 0.60, 0.155, 0.095, 19.5, 0.25, c_moss_dark,  c_ochre_mid, c_ochre_edge, 0.86),
+        (-1.0, -0.018, 0.84, 0.245, 0.140, 20.0, 0.24, c_sage_mid,   c_ochre_mid, c_ochre_edge, 0.86),
+        (-1.0, -0.024, 0.46, 0.110, 0.082, 17.5, 0.22, c_umber_deep, c_sage_mid,  c_ochre_mid,  0.82),
+        # Upper-right enveloping botanical corner-arching blades
+        (+1.0,  1.030, 0.74, 0.805, 0.070, 21.5, 0.24, c_umber_deep, c_moss_dark, c_ochre_mid,  0.84),
+        (+1.0,  1.022, 0.62, 0.845, 0.098, 19.0, 0.25, c_moss_dark,  c_ochre_mid, c_ochre_edge, 0.86),
+        (+1.0,  1.018, 0.86, 0.765, 0.145, 19.5, 0.24, c_sage_mid,   c_ochre_mid, c_ochre_edge, 0.86),
+        (+1.0,  1.024, 0.48, 0.890, 0.086, 17.0, 0.22, c_umber_deep, c_sage_mid,  c_ochre_mid,  0.82),
+    ]
+    for ci_a, (c_side, xrf, yrf, xtf, ytf, hwc, sagf, cb_c, cu_c, cr_c, rs_c) in enumerate(corner_arch_specs):
+        in_sgn_c = -c_side
+        xr_c = xrf * float(W)
+        yr_c = yrf * float(H)
+        sway_c = 0.036 * math.sin(s_g * 0.76 + ci_a * 0.92) + 0.018 * math.cos(s_g * 1.18 - ci_a * 0.61)
+        xt_c = xtf * float(W) + sway_c * float(W) * 0.14 - 0.03 * dive_acc * float(W)
+        yt_c = max(0.045 * float(H), (ytf - 0.035 * dive_acc) * float(H))
+        dy_c = max(48.0 * s, yr_c - yt_c)
+        sag_c = -in_sgn_c * dy_c * sagf
+        droop_c = in_sgn_c * dy_c * 0.11
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_c, yr_c, xt_c, yt_c, sag_c, hwc * (0.90 + 0.16 * dive_acc) * s,
+            col_body=cb_c, col_upper=cu_c, col_rim=cr_c,
+            alpha=0.98, droop_px=droop_c, rim_strength=rs_c,
+            col_tip_accent=c_ochre_edge, tip_accent_strength=0.45,
+            rim_side=in_sgn_c,
+        )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
     rng_pet = np.random.default_rng(82907)

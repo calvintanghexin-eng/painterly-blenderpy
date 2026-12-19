@@ -825,19 +825,19 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ry_row = _ridge_y(np.arange(W, dtype=np.float32), W, H)
     ry_2d = ry_row[None, :]
 
-    # Soft sunlit cerulean sky matching 1797447521893.jpg (#7CB0DA -> #A6CBE4)
-    c_zen = (sky["zenith"].astype(np.float32) * 0.50 + np.array([0.486, 0.690, 0.855], dtype=np.float32) * 0.50).astype(np.float32)
-    c_mid = (sky["mid_sky"].astype(np.float32) * 0.50 + np.array([0.568, 0.745, 0.878], dtype=np.float32) * 0.50).astype(np.float32)
-    c_hor = (sky["horizon"].astype(np.float32) * 0.45 + np.array([0.651, 0.796, 0.894], dtype=np.float32) * 0.55).astype(np.float32)
-    c_sun_glow = np.array([0.952, 0.928, 0.835], dtype=np.float32)
+    # Round 66: Lighter, airier horizon-fading cerulean wash matching 1797447521893.jpg with broad horizontal brushwork
+    c_zen = (sky["zenith"].astype(np.float32) * 0.42 + np.array([0.488, 0.700, 0.872], dtype=np.float32) * 0.58).astype(np.float32)
+    c_mid = (sky["mid_sky"].astype(np.float32) * 0.42 + np.array([0.606, 0.778, 0.902], dtype=np.float32) * 0.58).astype(np.float32)
+    c_hor = (sky["horizon"].astype(np.float32) * 0.38 + np.array([0.758, 0.850, 0.922], dtype=np.float32) * 0.62).astype(np.float32)
+    c_sun_glow = np.array([0.954, 0.934, 0.855], dtype=np.float32)
     sky_t = np.clip(yy / np.maximum(ry_2d + 22.0 * s, 1.0), 0.0, 1.0)
-    t1 = np.clip(sky_t / 0.54, 0.0, 1.0)[..., None]
-    t2 = np.clip((sky_t - 0.54) / 0.46, 0.0, 1.0)[..., None]
-    canvas[:] = np.where(sky_t[..., None] < 0.54, c_zen * (1.0 - t1) + c_mid * t1, c_mid * (1.0 - t2) + c_hor * t2)
+    t1 = np.clip(sky_t / 0.50, 0.0, 1.0)[..., None]
+    t2 = np.clip((sky_t - 0.50) / 0.50, 0.0, 1.0)[..., None]
+    canvas[:] = np.where(sky_t[..., None] < 0.50, c_zen * (1.0 - t1) + c_mid * t1, c_mid * (1.0 - t2) + c_hor * t2)
     # Subtle warm upper-left Swedish summer sunlit atmospheric glow in open sky
     u_nx = (xx / max(float(W), 1.0)) * 2.0 - 1.0
     v_ny = yy / max(float(H), 1.0)
-    sun_w = (0.24 * np.exp(-(((u_nx + 0.58) * 0.88) ** 2 + ((v_ny - 0.14) * 1.25) ** 2) / 0.46))[..., None].astype(np.float32)
+    sun_w = (0.22 * np.exp(-(((u_nx + 0.56) * 0.88) ** 2 + ((v_ny - 0.16) * 1.25) ** 2) / 0.48))[..., None].astype(np.float32)
     canvas[:] = canvas * (1.0 - sun_w) + c_sun_glow[None, None, :] * sun_w
 
     cld_b = brushes["cloud"]
@@ -848,40 +848,40 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     brd_v = brushes.get("broad_drag_val", cld_v)
 
     rng_s = np.random.default_rng(3050388)
-    for si in range(36):
-        sy = float(rng_s.uniform(-16.0, 330.0)) * s
-        sx0 = float(rng_s.uniform(-120.0 * s, W * 0.72))
-        sl = float(rng_s.uniform(280.0, 560.0)) * s
+    for si in range(42):
+        sy = float(rng_s.uniform(-14.0, 330.0)) * s
+        sx0 = float(rng_s.uniform(-120.0 * s, W * 0.74))
+        sl = float(rng_s.uniform(300.0, 600.0)) * s
         st = float(np.clip(sy / (330.0 * s), 0.0, 1.0))
         scol = c_zen * (1.0 - st) + c_hor * st
-        scol = np.clip(scol * float(rng_s.uniform(0.955, 1.045)), 0.05, 0.95).astype(np.float32)
+        scol = np.clip(scol * float(rng_s.uniform(0.955, 1.050)), 0.05, 0.955).astype(np.float32)
         bi = si % len(flt_b)
         draw_curved_stroke(
-            canvas, sx0, sy, sx0 + sl, sy - float(rng_s.uniform(10.0, 34.0)) * s,
-            float(rng_s.uniform(-12.0, 12.0)) * s, float(rng_s.uniform(26.0, 54.0)) * s,
-            flt_b[bi] if (si % 2 == 0) else cld_b[bi % len(cld_b)], scol, None, 0.34,
-            val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.042,
+            canvas, sx0, sy, sx0 + sl, sy - float(rng_s.uniform(-6.0, 14.0)) * s,
+            float(rng_s.uniform(-8.0, 8.0)) * s, float(rng_s.uniform(28.0, 56.0)) * s,
+            flt_b[bi] if (si % 2 == 0) else cld_b[bi % len(cld_b)], scol, None, 0.36,
+            val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.052,
         )
 
-    # Round 20: Bold sweeping cerulean dry-brush sky brushwork (unmistakable directional hog-bristle gouache sky!)
-    c_cerulean_hi = np.array([0.558, 0.742, 0.918], dtype=np.float32)
-    c_cerulean_dp = np.array([0.285, 0.510, 0.798], dtype=np.float32)
-    for di in range(38):
-        dy_s = float(rng_s.uniform(-8.0, 310.0)) * s
+    # Round 20 + Round 66: Visible broad horizontal cerulean gouache brushwork above the meadow ridge
+    c_cerulean_hi = np.array([0.695, 0.822, 0.930], dtype=np.float32)
+    c_cerulean_dp = np.array([0.358, 0.576, 0.832], dtype=np.float32)
+    for di in range(40):
+        dy_s = float(rng_s.uniform(-6.0, 315.0)) * s
         dx0 = float(rng_s.uniform(-110.0 * s, W * 0.80))
-        dlen = float(rng_s.uniform(260.0, 580.0)) * s
+        dlen = float(rng_s.uniform(280.0, 620.0)) * s
         dt = float(np.clip(dy_s / (315.0 * s), 0.0, 1.0))
         d_base = c_zen * (1.0 - dt) + c_hor * dt
         d_tint = c_cerulean_dp * (1.0 - dt) + c_cerulean_hi * dt
-        d_col0 = np.clip(0.42 * d_base + 0.58 * d_tint, 0.05, 0.945).astype(np.float32)
-        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.91, 1.09)), 0.05, 0.945).astype(np.float32)
+        d_col0 = np.clip(0.46 * d_base + 0.54 * d_tint, 0.05, 0.948).astype(np.float32)
+        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.92, 1.08)), 0.05, 0.948).astype(np.float32)
         bi_d = di % len(brd_b)
         draw_curved_stroke(
-            canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(8.0, 34.0)) * s,
-            float(rng_s.uniform(-16.0, 16.0)) * s, float(rng_s.uniform(22.0, 48.0)) * s,
+            canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(-6.0, 12.0)) * s,
+            float(rng_s.uniform(-10.0, 10.0)) * s, float(rng_s.uniform(24.0, 48.0)) * s,
             brd_b[bi_d] if (di % 2 == 0) else flt_b[di % len(flt_b)],
             d_col0, d_col1, float(rng_s.uniform(0.24, 0.36)),
-            val_mod_tex=(brd_v[bi_d] if brd_v is not None else None), val_strength=0.075,
+            val_mod_tex=(brd_v[bi_d] if brd_v is not None else None), val_strength=0.072,
             capillary_rim=0.0,
         )
 
@@ -918,9 +918,14 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         y0_p = by0_s * s
         y1_p = by1_s * s
         u_shelf = np.clip((xx - x0_p) / max(x1_p - x0_p, 1.0), 0.0, 1.0)
-        y_base_line = y0_p * (1.0 - u_shelf) + y1_p * u_shelf + wob_c * (0.6 * s)
+        # Round 66: Soft organically undulating base line (kills stiff flat UFO-pancake shelf!)
+        base_undul = (
+            2.0 * np.sin(u_shelf * math.pi * 2.2 + seed_c * 1.1)
+            - 1.0 * np.cos(u_shelf * math.pi * 4.0 - seed_c * 0.7)
+        ) * s
+        y_base_line = y0_p * (1.0 - u_shelf) + y1_p * u_shelf + base_undul + wob_c * (0.8 * s)
 
-        # Build union SDF of chiseled angular superellipse cumulus slabs (p=3.6 -> sculptural flat-brush slabs!)
+        # Build union SDF of irregular billowing multi-lobe gouache cumulus puffs
         sdf_union = np.full((H, W), 1e3, dtype=np.float32)
         crown_weight = np.zeros((H, W), dtype=np.float32)
         puff_mid_weight = np.zeros((H, W), dtype=np.float32)
@@ -934,31 +939,30 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             dy_p = yy - cy_p
             ux_p = (dx_p * ct_p + dy_p * st_p) / rx_p
             uy_p = (-dx_p * st_p + dy_p * ct_p) / ry_p
-            # Superellipse p=2.6 gives sculptural rounded-blocky gouache cloud slabs without vertical wall edges!
-            d_se = (np.abs(ux_p) ** 2.6 + np.abs(uy_p) ** 2.6) ** (1.0 / 2.6) - 1.0
-            d_se = d_se + (wob_c * 0.012 + tooth_c * 0.003)
+            # Round 66: Organic p=2.25 billowing cumulus puffs with smooth gouache contour modulation
+            d_se = (np.abs(ux_p) ** 2.25 + np.abs(uy_p) ** 2.25) ** (1.0 / 2.25) - 1.0
+            d_se = d_se + (wob_c * 0.018 + tooth_c * 0.004)
             sdf_union = np.minimum(sdf_union, d_se)
-            in_dome = np.clip((0.04 - d_se) / 0.14, 0.0, 1.0)
+            in_dome = np.clip((0.04 - d_se) / 0.16, 0.0, 1.0)
             sun_face = np.clip(0.62 - 0.56 * ux_p - 0.68 * uy_p, 0.0, 1.0)
             if is_hero_dome:
                 crown_weight = np.maximum(crown_weight, in_dome * (sun_face ** 1.15))
             puff_mid_weight = np.maximum(puff_mid_weight, in_dome * np.clip(0.55 + 0.48 * uy_p + 0.30 * ux_p, 0.0, 1.0))
 
-        # Clean flat underside clip plane: flattens the bottom of the cumulus bank into a crisp chiseled shelf
-        # without introducing harsh vertical left/right walls!
-        d_bottom = (yy - (y_base_line + 0.36 * bh_s * s)) / max(22.0 * s, 1.0)
+        # Soft wispy horizontal bottom envelope (replaces rigid flat pancake cut!)
+        d_bottom = (yy - (y_base_line + 0.38 * bh_s * s)) / max(28.0 * s, 1.0)
         sdf_cloud = np.maximum(sdf_union, d_bottom)
 
-        # Round 54: Dry-brush gouache tooth feathering along outer cumulus crest (matching 05-02's Round 52
-        # feathered gouache puff edges — zero comb-tooth artifacts, zero cyan-teal, crisp stepped base!)
+        # Round 54 + Round 66: Dry-brush gouache tooth feathering along billowing tops AND soft wispy bottoms
         dry_crest = (
             0.46 * np.sin(lx_t * 0.24 + ly_t * 0.19 + seed_c * 1.4)
             + 0.34 * np.cos(lx_t * 0.46 - ly_t * 0.38 - seed_c * 0.7)
             + 0.20 * tooth_c
         ).astype(np.float32)
         is_top_crest = np.clip((y_base_line - yy) / max(bh_s * s * 0.85, 8.0), 0.0, 1.0)
-        sdf_dry_c = sdf_cloud + dry_crest * (0.008 + 0.012 * is_top_crest)
-        edge_w = max(0.056, 0.072 / max(s, 0.5)) * (1.0 + 0.52 * is_top_crest)
+        is_bottom_wisp = np.clip((yy - (y_base_line - 0.12 * bh_s * s)) / max(bh_s * s * 0.72, 8.0), 0.0, 1.0)
+        sdf_dry_c = sdf_cloud + dry_crest * (0.008 + 0.011 * is_top_crest + 0.016 * is_bottom_wisp)
+        edge_w = max(0.060, 0.076 / max(s, 0.5)) * (1.0 + 0.52 * is_top_crest + 0.82 * is_bottom_wisp)
         a_lin_c = np.clip((0.0 - sdf_dry_c) / edge_w + 0.5, 0.0, 1.0)
         a_cub_c = a_lin_c * a_lin_c * (3.0 - 2.0 * a_lin_c)
         cloud_alpha = (0.30 * a_lin_c + 0.70 * a_cub_c).astype(np.float32)
@@ -1017,45 +1021,48 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             )
 
     # Clouds glide gently rightward (+cloud_dx) on the calm lingering summer high-altitude wind!
-    # Round 63: Sculpted puffy multi-tiered gouache cumulus clusters across BOTH upper-left and upper-right sky
-    # (replacing flat horizontal ovals with billowing warm-ivory crowns & cool slate-periwinkle shadowed undersides!)
-    # Upper-left sculpted puffy cumulus cluster
+    # Round 63 + Round 66: Organic, ragged, irregular multi-lobe gouache cumulus clusters across BOTH upper-left
+    # and upper-right sky with uneven billowing tops and soft wispy horizontal bottoms (eliminating the stacked
+    # two-disc "UFO pancake" silhouette on the right cumulus cloud, matching reference 1797447521893.jpg!)
+    # Upper-left organic ragged multi-lobe cumulus cluster
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 58.0,  78.0,  92.0, 44.0, -5.5, True),   # Left billowing dome
-            (156.0,  56.0, 108.0, 52.0, -4.5, True),   # Tall sunlit upper-left hero crown
-            (256.0,  74.0,  96.0, 46.0, -4.0, True),   # Right-side billowing shoulder dome
-            (342.0,  96.0,  78.0, 34.0, -3.5, True),   # Trailing puffy cheek
-            (126.0, 106.0, 134.0, 36.0, -4.0, False),  # Cool slate-periwinkle shadowed underside
-            (248.0, 110.0, 128.0, 34.0, -3.5, False),  # Lower-right shadowed underside shelf
+            ( 46.0,  76.0,  72.0, 46.0, -7.0, True),   # Left rising billow lobe
+            (132.0,  46.0,  86.0, 56.0, -3.5, True),   # Tall uneven upper-left hero peak
+            (218.0,  66.0,  76.0, 48.0, -6.0, True),   # Asymmetric right-shoulder billow
+            (294.0,  86.0,  62.0, 34.0, -2.5, True),   # Airy trailing ragged tuft
+            (108.0,  98.0,  96.0, 32.0, -4.0, False),  # Soft wispy lower-left underside
+            (226.0, 102.0,  92.0, 28.0, -3.0, False),  # Soft wispy lower-right underside
         ],
-        base_shelf=(-28.0, 134.0, 428.0, 120.0, 34.0),
+        base_shelf=(-24.0, 128.0, 376.0, 114.0, 30.0),
         seed_c=1, dx_shift=cloud_dx,
     )
 
-    # Upper-right sculpted puffy cumulus cluster (3 staggered billowing gouache domes with airy sky separation!)
-    # Cluster 1 (mid-right leading puff): sculpted warm-ivory billow + cool periwinkle underside
+    # Upper-right organic ragged multi-lobe cumulus cluster (single cohesive irregular billowing cluster with
+    # uneven cauliflower peaks + small airy detached wisp, ZERO stacked two-disc UFO pancake silhouette!)
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 778.0, 152.0,  66.0, 32.0, -5.5, True),
-            ( 846.0, 136.0,  74.0, 38.0, -4.5, True),
-            ( 822.0, 162.0,  86.0, 26.0, -4.0, False),
+            ( 872.0, 114.0,  68.0, 38.0, -7.0, True),  # Airy leading-left billow lobe
+            ( 958.0,  78.0,  86.0, 52.0, -5.0, True),  # Mid-left rising irregular cumulus dome
+            (1054.0,  50.0,  94.0, 58.0, -3.0, True),  # Tallest uneven sunlit crown pinnacle
+            (1164.0,  76.0,  92.0, 48.0, -6.0, True),  # Asymmetric trailing-right billowing dome
+            ( 942.0, 122.0,  96.0, 30.0, -4.5, False), # Soft wispy lower-left periwinkle belly
+            (1068.0, 116.0, 112.0, 32.0, -3.5, False), # Soft wispy central periwinkle belly
+            (1176.0, 112.0,  92.0, 28.0, -4.0, False), # Soft wispy lower-right underside
         ],
-        base_shelf=(712.0, 182.0, 922.0, 170.0, 26.0),
-        seed_c=4, dx_shift=cloud_dx * 0.82,
+        base_shelf=(798.0, 156.0, 1264.0, 134.0, 32.0),
+        seed_c=5, dx_shift=cloud_dx * 0.88,
     )
 
-    # Cluster 2 (hero upper-right puffy cumulus tower — inspected at 200% macro in Seq 5!)
+    # Delicate airy companion cumulus wisp drifting gently in the upper mid-right sky (adds atmospheric depth!)
     _draw_gouache_cloud(
         puffs_spec=[
-            (1032.0,  58.0, 102.0, 48.0, -4.5, True),  # Tall sunlit puffy crown dome
-            ( 948.0,  80.0,  98.0, 42.0, -5.5, True),  # Left billowing cauliflower puff
-            (1118.0,  76.0, 100.0, 44.0, -4.0, True),  # Right billowing cauliflower puff
-            ( 888.0, 100.0,  76.0, 32.0, -5.0, True),  # Soft leading cheek puff
-            (1030.0, 118.0, 148.0, 34.0, -4.5, False), # Sculpted cool slate-periwinkle shadowed base
+            ( 736.0, 148.0,  46.0, 22.0, -4.0, True),
+            ( 784.0, 142.0,  42.0, 20.0, -6.0, True),
+            ( 760.0, 156.0,  52.0, 16.0, -3.5, False),
         ],
-        base_shelf=(824.0, 146.0, 1212.0, 124.0, 34.0),
-        seed_c=5, dx_shift=cloud_dx * 0.88,
+        base_shelf=(686.0, 170.0, 834.0, 162.0, 18.0),
+        seed_c=7, dx_shift=cloud_dx * 0.80,
     )
 
     # Cluster 3 (far upper-right companion puff near frame edge)
@@ -2245,6 +2252,14 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.765, 20.0, 232.0, 14.0, -26.0, -56.0, 0.90, 427.5),
         ( 0.868, 18.0, 286.0, 15.2, -18.0, -48.0, 0.94, 429.1),
         ( 0.955, 20.0, 260.0, 14.6, -28.0, -58.0, 0.92, 431.4),
+        # Round 66: Delicate golden-olive foreground nestling blades softly overlapping Amy's lower white dress hem
+        # and the outer edge of her dark hair (100% clear of her sunlit face oval & Round 65 curved collar join!)
+        ( 0.242, 20.0, 198.0, 10.6,  24.0,  50.0, 0.86, 660.2),
+        ( 0.352, 22.0, 182.0,  9.8, -22.0, -46.0, 0.84, 661.5),
+        ( 0.456, 20.0, 174.0,  9.6,  20.0,  44.0, 0.86, 662.9),
+        ( 0.522, 22.0, 156.0,  9.2, -24.0, -48.0, 0.84, 664.1),
+        ( 0.824, 18.0, 218.0, 10.8, -22.0, -48.0, 0.90, 665.4),
+        ( 0.908, 18.0, 236.0, 11.2, -26.0, -54.0, 0.92, 666.8),
     ]
     c_olive_moss_root = np.array([0.168, 0.228, 0.096], dtype=np.float32)  # deeper olive-moss shadow root grounding
     c_straw_bright = np.array([0.936, 0.892, 0.568], dtype=np.float32)     # bright sunlit golden-straw crest highlight
@@ -2282,6 +2297,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.882, 0.672, 5.0, 44.0, -0.24, -0.20),
         (0.848, 0.845, 5.6, 46.0,  0.20,  0.18),
         (0.926, 0.768, 5.4, 48.0, -0.18, -0.18),
+        # Round 66: Delicate tiny white wildflowers nestled over Amy's lower white dress hem & outer dark hair edge
+        (0.278, 0.856, 4.6, 38.0,  0.20,  0.18),
+        (0.386, 0.884, 4.4, 34.0, -0.18, -0.16),
+        (0.478, 0.872, 4.2, 34.0,  0.16,  0.14),
+        (0.862, 0.812, 4.6, 40.0, -0.22, -0.18),
+        (0.912, 0.868, 4.8, 38.0, -0.16, -0.16),
     ]
     fl_cream_bright = np.array([0.956, 0.938, 0.872], dtype=np.float32)  # subtle warm-ivory meadow wildflower dab (<0.962)
     fl_shadow_cup = np.array([0.365, 0.412, 0.215], dtype=np.float32)    # subtle calyx shadow for crisp pop

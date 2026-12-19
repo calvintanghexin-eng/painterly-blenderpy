@@ -2507,7 +2507,10 @@ def build_05_03a_foreground_overlap_grass(sky, center=(0.0, 0.0), n_blades=36, f
         "material": mat,
         "num_blades": spec["num_blades"],
         "hold_step": spec["hold_step"],
+        "dress_hem_and_hair_edge_nestling": bool(spec.get("dress_hem_and_hair_edge_nestling", False)),
+        "wildflower_hem_nestling_count": int(spec.get("wildflower_hem_nestling_count", 0)),
         "pigments": spec["pigments"],
+        "pigments_rgba": spec.get("pigments_rgba", {}),
     }
 
 
@@ -2814,6 +2817,11 @@ def build_05_01a_05_02_curved_framing_grass(sky, shot_id="05-01a", n_blades=36, 
         "upper_left_cumulus_tower_bounds": spec.get("upper_left_cumulus_tower_bounds"),
         "lower_right_companion_bank_bounds": spec.get("lower_right_companion_bank_bounds"),
         "tall_sweeping_bilateral_flank_grass": bool(spec.get("tall_sweeping_bilateral_flank_grass", False)),
+        "tall_corner_arching_flank_grass": bool(spec.get("tall_corner_arching_flank_grass", False)),
+        "corner_flank_y_range": spec.get("corner_flank_y_range"),
+        "faceted_multi_puff_cumulus_column": bool(spec.get("faceted_multi_puff_cumulus_column", False)),
+        "floating_companion_puff_cluster": bool(spec.get("floating_companion_puff_cluster", False)),
+        "atmospheric_muted_cerulean_sky_arcs": bool(spec.get("atmospheric_muted_cerulean_sky_arcs", False)),
         "tapered_pointed_tips": spec["tapered_pointed_tips"],
         "corner_fan_mode": "bilateral_arched" if spec["shot_id"] == "05-01a" else "ring_vortex",
         "pigments": spec["pigments"],
