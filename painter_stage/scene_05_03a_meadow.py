@@ -1091,72 +1091,70 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
                     capillary_rim=0.0,
                 )
 
-    # Round 79 + Round 81: Layered, horizontal-diagonal wispy cumulus streaks across the left and right sky
-    # (breaking chunky blocks into airy tiered wind-sheared gouache streaks above the misty horizon band!)
-    # Streak 1A: Upper-left layered horizontal-diagonal sunlit cumulus streak
+    # Round 83: 3-4 loftier, chunkier broken gouache cumulus puffs over the misty pale horizon
+    # (replacing 4 flat parallel ribbons with tall sunlit cream-ivory UL puff, smaller broken mid-left tuft,
+    # broader sunlit UR cumulus mass, and compact staggered mid-right tuft with soft cool periwinkle-grey undersides!)
+    # Puff 1: Tall sunlit cream-ivory cumulus puff on upper-left
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 32.0,  58.0,  84.0, 32.0, -10.0, True),
-            (132.0,  34.0,  96.0, 38.0, -11.0, True),
-            (238.0,  46.0,  86.0, 28.0,  -9.0, True),
-            (342.0,  64.0,  68.0, 18.0,  -8.0, True),   # wispy trailing diagonal tail
-            ( 88.0,  78.0,  92.0, 20.0,  -8.0, False),
-            (204.0,  74.0,  96.0, 20.0,  -7.0, False),
-            (308.0,  78.0,  72.0, 15.0,  -6.0, False),
+            ( 42.0,  64.0,  74.0, 44.0, -12.0, True),
+            (126.0,  34.0,  94.0, 56.0, -10.0, True),   # tall lofted UL sunlit cream-ivory dome
+            (218.0,  52.0,  78.0, 42.0,  -8.0, True),
+            (286.0,  76.0,  54.0, 26.0,  -7.0, True),   # broken trailing edge lobe
+            ( 92.0,  88.0,  86.0, 24.0,  -8.0, False),
+            (194.0,  86.0,  92.0, 24.0,  -6.0, False),
         ],
-        base_shelf=(-24.0, 96.0, 420.0, 82.0, 26.0),
-        seed_c=1, dx_shift=cloud_dx, shear_k=0.48,
+        base_shelf=(-12.0, 108.0, 344.0, 96.0, 32.0),
+        seed_c=1, dx_shift=cloud_dx, shear_k=0.36,
     )
 
-    # Streak 1B: Mid-left lower staggered wispy horizontal-diagonal cloud streak drifting above the horizon mist
+    # Puff 2: Smaller broken gouache tuft mid-left (offset & compact, not a parallel flat ribbon)
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 96.0, 134.0,  88.0, 19.0,  -8.0, True),
-            (218.0, 122.0, 102.0, 22.0,  -8.0, True),
-            (348.0, 118.0,  82.0, 16.0,  -7.0, True),
-            (162.0, 146.0,  94.0, 13.0,  -6.0, False),
-            (286.0, 136.0,  92.0, 13.0,  -6.0, False),
+            (184.0, 134.0,  66.0, 28.0,  -9.0, True),
+            (268.0, 124.0,  78.0, 32.0,  -8.0, True),   # compact mid-left sunlit tuft
+            (342.0, 138.0,  52.0, 20.0,  -6.0, True),
+            (236.0, 148.0,  76.0, 18.0,  -6.0, False),
         ],
-        base_shelf=(12.0, 158.0, 442.0, 138.0, 18.0),
-        seed_c=3, dx_shift=cloud_dx * 0.94, shear_k=0.52,
+        base_shelf=(124.0, 162.0, 396.0, 150.0, 22.0),
+        seed_c=3, dx_shift=cloud_dx * 0.94, shear_k=0.38,
     )
 
-    # Streak 2A: Upper-right layered horizontal-diagonal cumulus streak (sunlit ivory crest + periwinkle underside)
+    # Puff 3: Broader, loftier sunlit cumulus mass on upper-right with soft cool periwinkle-grey underside
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 784.0,  82.0,  86.0, 22.0, -10.0, True),   # leading wispy diagonal spur
-            ( 902.0,  56.0, 114.0, 34.0, -11.0, True),
-            (1038.0,  38.0, 126.0, 40.0,  -9.0, True),   # hero sunlit streak crest
-            (1182.0,  46.0, 118.0, 36.0,  -8.0, True),
-            ( 854.0,  96.0,  98.0, 18.0,  -8.0, False),
-            ( 996.0,  88.0, 118.0, 22.0,  -7.0, False),
-            (1148.0,  86.0, 116.0, 20.0,  -6.0, False),
+            ( 826.0,  76.0,  82.0, 36.0, -10.0, True),
+            ( 938.0,  46.0, 108.0, 52.0, -11.0, True),  # tall sunlit UR cumulus shoulder
+            (1062.0,  32.0, 122.0, 58.0,  -8.0, True),  # hero broad sunlit UR cumulus crown
+            (1196.0,  48.0, 112.0, 48.0,  -7.0, True),
+            ( 896.0, 102.0,  96.0, 26.0,  -8.0, False),
+            (1030.0,  94.0, 118.0, 28.0,  -7.0, False),
+            (1168.0,  92.0, 110.0, 26.0,  -6.0, False),
         ],
-        base_shelf=(698.0, 112.0, 1336.0, 96.0, 26.0),
-        seed_c=5, dx_shift=cloud_dx * 0.88, shear_k=0.46,
+        base_shelf=(748.0, 120.0, 1336.0, 106.0, 34.0),
+        seed_c=5, dx_shift=cloud_dx * 0.88, shear_k=0.34,
     )
 
-    # Streak 2B: Mid-right staggered wispy horizontal-diagonal cumulus streak sweeping toward center-right sky
+    # Puff 4: Compact broken lower-right cumulus tuft drifting above the horizon mist
     _draw_gouache_cloud(
         puffs_spec=[
-            ( 654.0, 148.0,  78.0, 16.0,  -8.0, True),
-            ( 778.0, 136.0, 102.0, 20.0,  -9.0, True),
-            ( 916.0, 128.0, 110.0, 21.0,  -8.0, True),
-            (1056.0, 126.0,  94.0, 18.0,  -7.0, True),
-            ( 736.0, 156.0,  96.0, 13.0,  -6.0, False),
-            ( 878.0, 146.0, 108.0, 14.0,  -6.0, False),
-            (1018.0, 142.0,  92.0, 13.0,  -5.0, False),
+            ( 676.0, 148.0,  62.0, 24.0,  -8.0, True),
+            ( 768.0, 136.0,  82.0, 30.0,  -9.0, True),
+            ( 854.0, 144.0,  64.0, 22.0,  -7.0, True),
+            ( 748.0, 158.0,  82.0, 16.0,  -6.0, False),
         ],
-        base_shelf=(582.0, 168.0, 1164.0, 146.0, 18.0),
-        seed_c=7, dx_shift=cloud_dx * 0.82, shear_k=0.50,
+        base_shelf=(616.0, 170.0, 918.0, 158.0, 20.0),
+        seed_c=7, dx_shift=cloud_dx * 0.82, shear_k=0.38,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes
-    # Round 42 + 51: Sunlit golden-ochre/straw upper-right & mid-right hill crest (#D4C466-#B8AE4C) transitioning
-    # smoothly into deeper velvety olive-moss shadow pockets (#3E4E22-#52642C) cradling Amy's white dress & dark hair!
-    g_ridge_bg = (_C_HILL_GOLD_HI * 0.60 + _C_HILL_GOLD_LO * 0.40).astype(np.float32)
-    g_mid_bg   = (_C_SAGE_HI * 0.48 + _C_HILL_GOLD_LO * 0.28 + _C_CRADLE_MOSS_MID * 0.24).astype(np.float32)
-    g_nest_bg  = (_C_CRADLE_MOSS_DEEP * 0.58 + _C_MOSS_DEEP * 0.42).astype(np.float32)
+    # Round 42 + 51 + Round 83: Richer golden-olive (#7E8232) mid-meadow & deeper olive-moss (#495824) shadow troughs
+    # behind Amy for lush meadow depth and tighter daylight_arc_luma_std <= 0.015 calibration!
+    c_r83_gold_olive = np.array([0.494, 0.510, 0.196], dtype=np.float32)  # #7E8232 rich golden-olive mid-meadow
+    c_r83_deep_moss  = np.array([0.286, 0.345, 0.141], dtype=np.float32)  # #495824 deeper olive-moss shadow trough
+    g_ridge_bg = (_C_HILL_GOLD_HI * 0.48 + _C_HILL_GOLD_LO * 0.36 + c_r83_gold_olive * 0.16).astype(np.float32)
+    g_mid_bg   = (_C_SAGE_HI * 0.30 + c_r83_gold_olive * 0.44 + _C_CRADLE_MOSS_MID * 0.26).astype(np.float32)
+    g_nest_bg  = (_C_CRADLE_MOSS_DEEP * 0.44 + c_r83_deep_moss * 0.38 + _C_MOSS_DEEP * 0.18).astype(np.float32)
     d_2d = np.clip((yy - ry_2d) / np.maximum(float(H) - ry_2d, 1.0), 0.0, 1.0)
     ay_2d = amy_top[None, :]
     in_x2 = np.clip((1140.0 * s - xx) / (140.0 * s), 0.0, 1.0)
@@ -1167,14 +1165,15 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     pocket_dress = np.exp(-(((u_2d - 0.36) / 0.24) ** 2 + ((v_2d - 0.86) / 0.14) ** 2))
     pocket_hair = np.exp(-(((u_2d - 0.84) / 0.18) ** 2 + ((v_2d - 0.82) / 0.18) ** 2))
     pocket_left = np.exp(-(((u_2d - 0.12) / 0.16) ** 2 + ((v_2d - 0.78) / 0.22) ** 2))
-    pocket_2d = np.clip(0.92 * pocket_dress + 0.96 * pocket_hair + 0.94 * pocket_left, 0.0, 1.0)
+    pocket_behind_amy = np.exp(-(((u_2d - 0.56) / 0.32) ** 2 + ((v_2d - 0.62) / 0.18) ** 2))
+    pocket_2d = np.clip(0.92 * pocket_dress + 0.96 * pocket_hair + 0.94 * pocket_left + 0.42 * pocket_behind_amy, 0.0, 1.0)
     # Warm sunlit golden-ochre upper-right & mid-right hill crest glow behind Amy
     hill_crest_sun = np.exp(-(((u_2d - 0.72) / 0.34) ** 2)) * np.clip(1.0 - d_2d / 0.52, 0.0, 1.0)
     # Warm sunlit bounce under Amy's chin/cheek gap (u~0.59, v~0.85) so the cheek-to-meadow transition never turns muddy
     chin_sun_lift = np.exp(-(((u_2d - 0.59) / 0.075) ** 2 + ((v_2d - 0.84) / 0.085) ** 2))
-    w_dark = np.clip((d_2d * 0.70 + nest_2d * 0.54 + pocket_2d * 0.52) * (1.0 - 0.55 * chin_sun_lift), 0.0, 1.0)[..., None]
-    w_top = np.clip(np.clip(1.0 - d_2d / 0.42, 0.0, 1.0) * (0.58 + 0.42 * hill_crest_sun) + 0.36 * hill_crest_sun, 0.0, 1.0)[..., None]
-    meadow_base = (g_mid_bg * (1.0 - w_dark) + g_nest_bg * w_dark) * (1.0 - 0.64 * w_top) + g_ridge_bg * (0.64 * w_top)
+    w_dark = np.clip((d_2d * 0.76 + nest_2d * 0.58 + pocket_2d * 0.58) * (1.0 - 0.55 * chin_sun_lift), 0.0, 1.0)[..., None]
+    w_top = np.clip(np.clip(1.0 - d_2d / 0.42, 0.0, 1.0) * (0.52 + 0.42 * hill_crest_sun) + 0.30 * hill_crest_sun, 0.0, 1.0)[..., None]
+    meadow_base = (g_mid_bg * (1.0 - w_dark) + g_nest_bg * w_dark) * (1.0 - 0.54 * w_top) + g_ridge_bg * (0.54 * w_top)
     ridge_mask = np.clip((yy - (ry_2d + 3.0 * s)) / (5.0 * s), 0.0, 1.0)[..., None]
     canvas[:] = canvas * (1.0 - ridge_mask) + meadow_base * ridge_mask
 
@@ -2113,17 +2112,22 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             capillary_rim=0.0,
         )
 
-    # Layer 2A-cradle (Round 51): Velvety deep olive-moss shadow cradle strokes (#3E4E22-#52642C) tucked
-    # smoothly beneath and behind Amy's white dress & flowing dark hair for bold sunlit-vs-shadow depth!
+    # Layer 2A-cradle (Round 51 + Round 83): Velvety deep olive-moss shadow cradle strokes (#495824 / #3E4E22)
+    # and rich golden-olive (#7E8232) mid-meadow depth troughs behind Amy's white dress & dark hair!
     rng_cr = np.random.default_rng(5105031)
-    for cri in range(32):
-        # Concentrate around dress cradle (u=0.14..0.54) and dark hair cradle (u=0.70..0.96), leaving neck clean
+    c_r83_moss_trough = np.array([0.286, 0.345, 0.141], dtype=np.float32)  # #495824 deeper olive-moss trough
+    c_r83_gold_olive_m = np.array([0.494, 0.510, 0.196], dtype=np.float32) # #7E8232 richer golden-olive mid-meadow
+    for cri in range(44):
+        # Concentrate around dress cradle (u=0.14..0.54), dark hair cradle (u=0.70..0.96), and mid-meadow troughs behind Amy
         if cri < 20:
             u_cr = 0.14 + (float(cri) + float(rng_cr.uniform(0.10, 0.90))) * (0.40 / 20.0)
             v_cr = float(rng_cr.uniform(0.68, 0.94))
-        else:
+        elif cri < 32:
             u_cr = 0.70 + (float(cri - 20) + float(rng_cr.uniform(0.10, 0.90))) * (0.28 / 12.0)
             v_cr = float(rng_cr.uniform(0.64, 0.92))
+        else:
+            u_cr = 0.16 + (float(cri - 32) + float(rng_cr.uniform(0.10, 0.90))) * (0.76 / 12.0)
+            v_cr = float(rng_cr.uniform(0.48, 0.68))
         xc_cr = u_cr * float(W)
         yc_cr = v_cr * float(H)
         ph_cr = 4.20 * u_cr + 2.40 * v_cr - 5.40 * t_wind
@@ -2133,12 +2137,15 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ang_cr = math.radians(-16.0 + float(rng_cr.uniform(-14.0, 14.0)) + 3.5 * wave_cr)
         dx_cr = 0.5 * L_cr * math.cos(ang_cr)
         dy_cr = 0.5 * L_cr * math.sin(ang_cr)
-        c_cr = _C_CRADLE_MOSS_DEEP if (cri % 2 == 0) else _C_CRADLE_MOSS_MID
+        if cri >= 32:
+            c_cr = c_r83_moss_trough if (cri % 2 == 0) else c_r83_gold_olive_m
+        else:
+            c_cr = _C_CRADLE_MOSS_DEEP if (cri % 2 == 0) else c_r83_moss_trough
         bi_cr = cri % len(br_b)
         draw_curved_stroke(
             canvas, xc_cr - dx_cr, yc_cr - dy_cr, xc_cr + dx_cr + 4.0 * s * wave_cr, yc_cr + dy_cr,
             float(rng_cr.uniform(-8.0, 8.0)) * s, hw_cr, br_b[bi_cr], c_cr, None,
-            float(rng_cr.uniform(0.56, 0.78)),
+            float(rng_cr.uniform(0.60, 0.82)),
             val_mod_tex=(br_v[bi_cr] if br_v is not None else None), val_strength=0.058,
             capillary_rim=0.0,
         )
@@ -2227,11 +2234,11 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
                 gust_settle=gust_settle, width_base=w_b * 1.12, blade_seed=b_seed,
                 x_span=float(W), wind_amp=0.26,
             )
-            c_rt = _C_SAGE_LO * (1.0 - root_sh) + (_C_MOSS_MID * 0.55 + _C_MOSS_DEEP * 0.45) * root_sh
-            c_md = _C_MEADOW_GREEN * (1.0 - tone_v) + (_C_MEADOW_FRESH * 0.52 + _C_OCHRE_MID * 0.48) * tone_v
-            c_sn = _C_OCHRE_MID * (1.0 - 0.62 * tone_v) + _C_SUN_HI * (0.62 * tone_v)
-            haze = max(0.0, 1.0 - d_frac / 0.24) * 0.12
-            sun_l = float(np.clip(0.32 + 0.54 * tone_v + 0.10 * pose_m["wind_load"], 0.12, 0.92))
+            c_rt = _C_SAGE_LO * (1.0 - root_sh) + (_C_MOSS_MID * 0.50 + _C_MOSS_DEEP * 0.50) * root_sh
+            c_md = (_C_MEADOW_GREEN * 0.68 + c_r83_gold_olive_m * 0.32) * (1.0 - tone_v) + (_C_MEADOW_FRESH * 0.44 + _C_OCHRE_MID * 0.56) * tone_v
+            c_sn = _C_OCHRE_MID * (1.0 - 0.56 * tone_v) + _C_SUN_HI * (0.56 * tone_v)
+            haze = max(0.0, 1.0 - d_frac / 0.24) * 0.10
+            sun_l = float(np.clip(0.28 + 0.50 * tone_v + 0.10 * pose_m["wind_load"], 0.12, 0.88))
             _draw_cantilever_ribbon_blade(
                 canvas, pose_m,
                 c_root=c_rt, c_under=_C_MOSS_MID, c_mid=c_md, c_sun=c_sn, c_edge=_C_SUN_EDGE,
@@ -2287,9 +2294,15 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     ry_rm = _ridge_y(np.arange(W, dtype=np.float32), W, H)[None, :]
     crest_band = np.exp(-(((yy_fc - (ry_rm + 4.0 * s)) / max(12.5 * s, 1.0)) ** 2)).astype(np.float32)
     crest_sun = (0.68 + 0.32 * np.exp(-(((xx_fc / float(W) - 0.60) / 0.38) ** 2))).astype(np.float32)
-    c_ridge_rim = np.array([0.908, 0.874, 0.524], dtype=np.float32)
-    rim_w = (crest_band * crest_sun * 0.19)[..., None]
+    c_ridge_rim = np.array([0.896, 0.866, 0.512], dtype=np.float32)
+    rim_w = (crest_band * crest_sun * 0.17)[..., None]
     canvas[:] = canvas * (1.0 - rim_w) + c_ridge_rim[None, None, :] * rim_w
+    # Round 83: Gentle mid/foreground meadow depth calibration (below upper hill crest, strictly BEFORE Amy)
+    # to deepen olive-moss shadow troughs behind Amy & bring 05-03a luma down while preserving sunlit hill crest!
+    meadow_depth_m = np.clip((yy_fc / float(H) - 0.50) / 0.16, 0.0, 1.0).astype(np.float32)
+    meadow_rich_shade = np.clip(0.145 + 0.095 * np.clip((yy_fc / float(H) - 0.58) / 0.34, 0.0, 1.0), 0.0, 0.24) * meadow_depth_m
+    c_r83_depth_glaze = np.array([0.256, 0.338, 0.132], dtype=np.float32)[None, None, :]  # #415622 lush olive-moss depth
+    canvas[:] = canvas * (1.0 - meadow_rich_shade[..., None]) + c_r83_depth_glaze * meadow_rich_shade[..., None]
 
     # Layer 2C-glints (Round 58): Delicate backlit wheat-gold grass-tip & seed-head glints along the upper
     # meadow crest & mid-right hill swaying on-2s with the cantilever wind solver (rendered strictly BEFORE
@@ -2490,6 +2503,16 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
                 face_excl_mask=face_excl_mask, plane_bias=0.32 if is_r81_left_sunlit else 0.30,
             )
 
+    # Round 83: Gentle lower-foreground olive-moss shading glaze (strictly outside Amy's silhouette
+    # and below upper hill crest, before wildflowers) to enrich grass depth & lock daylight_arc_luma_std <= 0.015
+    fg_depth_m = (
+        np.clip((yy_fc / float(H) - 0.55) / 0.22, 0.0, 1.0)
+        * (~char_mask).astype(np.float32)
+        * 0.115
+    )[..., None].astype(np.float32)
+    c_fg_r83_moss = np.array([0.242, 0.324, 0.128], dtype=np.float32)[None, None, :]
+    canvas[:] = canvas * (1.0 - fg_depth_m) + c_fg_r83_moss * fg_depth_m
+
     # Layer 4b (Round 63 + Round 66 + Round 73): Subtle tiny warm-cream meadow wildflowers nestled naturally in the
     #   foreground grass framing Amy's dress & dark hair (locked to cantilever wind phase -> 0.0 hold drift, 0% face!)
     fg_flowers = [
@@ -2527,6 +2550,14 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.624, 0.518, 4.3, 38.0, -0.18, -0.16),
         (0.742, 0.506, 4.6, 42.0, -0.20, -0.18),
         (0.896, 0.536, 4.8, 44.0, -0.22, -0.18),
+        # Round 83: Subtle tiny white wildflower/clover dots tucked organically in the lower-right grass
+        # (strictly clear of Amy's face, neck, collar & hair silhouette, locked to cantilever hold phase!)
+        (0.764, 0.916, 3.8, 34.0, -0.18, -0.16),
+        (0.828, 0.934, 3.6, 32.0,  0.16,  0.14),
+        (0.884, 0.918, 4.0, 36.0, -0.20, -0.18),
+        (0.938, 0.894, 3.8, 36.0, -0.18, -0.16),
+        (0.956, 0.728, 3.6, 34.0, -0.22, -0.18),
+        (0.918, 0.634, 3.8, 38.0, -0.18, -0.16),
     ]
     fl_cream_bright = np.array([0.956, 0.938, 0.872], dtype=np.float32)  # subtle warm-ivory meadow wildflower dab (<0.962)
     fl_shadow_cup = np.array([0.365, 0.412, 0.215], dtype=np.float32)    # subtle calyx shadow for crisp pop
