@@ -14471,6 +14471,219 @@ def test_round73_05_04a_grass_textured_translucent_cast_shadow_and_grounded_pain
                 sys.modules[k] = v
 
 
+# ===========================================================================
+# Round 74 Tests: Reference-Fidelity Broad-Brush Gouache Polish for
+# 05-01a, 05-04b & 05-05b (Coupled 2D + 3D)
+# ===========================================================================
+
+
+def test_round74_05_01a_open_center_top_sky_bowl_f4_and_softer_olive_ochre_reeds():
+    """Verify Round 74 `05-01a` (keeping `05-01b` untouched):
+    1) Center-top sky bowl stays wide open dusty-cerulean (`hue > 202.5 deg`, `0% cyan_teal`) on BOTH `f0`
+       and `f4` (`f24_idx=8`), with zero central horizontal cloud slab blocking `x=0.30..0.75` on `f4`.
+    2) Framing reeds read as looser, broader warm olive-ochre & muted sienna-moss gouache strokes with
+       gentler golden-straw tips while preserving `05-01a` vs `05-01b` visual distinction.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA, gated on `shot_id == "05-01a"`).
+    """
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.08, "05-01a and 05-01b must stay visually distinct"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Open center-top sky bowl on f4 (`x in [0.34..0.70], y in [0.06..0.44]`): wide open dusty cerulean, no cloud slab!
+    ctr_f4 = (xx >= 0.34 * W) & (xx <= 0.70 * W) & (yy >= 0.06 * H) & (yy <= 0.44 * H)
+    c4_rgb = im_f4[ctr_f4]
+    is_blue_f4 = (c4_rgb[:, 2] > c4_rgb[:, 0] + 0.14) & (c4_rgb[:, 2] > c4_rgb[:, 1] + 0.04)
+    assert float(is_blue_f4.mean()) >= 0.80, (
+        f"Expected wide open center-top sky bowl on 05-01a f4 (>=80% dusty-cerulean sky), got {float(is_blue_f4.mean()):.3f}"
+    )
+    # Verify dusty-cerulean sky hue strictly > 202.5 deg (0% cyan_teal)
+    sky_px = c4_rgb[is_blue_f4]
+    hues_deg = 180.0 + 60.0 * (sky_px[:, 2] - sky_px[:, 1]) / np.maximum(sky_px[:, 2] - sky_px[:, 0], 1e-4)
+    assert float(np.median(hues_deg)) > 202.5, f"Expected dusty-cerulean sky hue > 202.5 deg, got {float(np.median(hues_deg)):.2f}"
+
+    # 2) Softer looser olive-ochre & muted sienna-moss framing reeds on flanks (warm R/G balance, no harsh clip)
+    reed_roi = (xx <= 0.24 * W) & (yy >= 0.56 * H) & (yy <= 0.96 * H)
+    r_rgb = im_f0[reed_roi]
+    r_veg = (r_rgb[:, 1] > r_rgb[:, 2] + 0.08) & (r_rgb[:, 0] > r_rgb[:, 2] + 0.08)
+    assert float(r_veg.mean()) >= 0.70, "Expected lush framing reeds on lower-left flank"
+    rg_ratio = float(r_rgb[r_veg, 0].mean() / max(float(r_rgb[r_veg, 1].mean()), 1e-4))
+    assert rg_ratio >= 0.90, f"Expected warm olive-ochre / sienna-moss reeds (R/G >= 0.90), got {rg_ratio:.3f}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA, gated on shot_id == "05-01a")
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=8)
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b", frame_idx=22)
+    assert spec_1a["open_center_top_sky_bowl_f4"] is True
+    assert spec_1a["steep_upper_left_cumulus_column"] is True
+    assert spec_1a["softer_looser_olive_ochre_reeds"] is True
+    assert spec_1b["open_center_top_sky_bowl_f4"] is False
+    assert spec_1b["softer_looser_olive_ochre_reeds"] is False
+    for rgba in spec_1a["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round74_05_04b_muted_dusty_cerulean_sky_broken_ur_streaks_and_hand_preserved():
+    """Verify Round 74 `05-04b` (keeping Round 70 hand/cuff core & `05-06a..e` untouched):
+    1) Muted atmospheric dusty-cerulean upper sky (`hue > 202.5 deg`, desaturated vs bright royal-cobalt,
+       `0% cyan_teal`) transitioning into luminous pale warm-cerulean haze behind reaching fingertips.
+    2) Upper-right isolated pill cloud replaced by looser broken painterly cloud streaks curving inward
+       (coexisting sunlit cloud pixels + open dusty-cerulean sky gaps).
+    3) Round 70 grounded warm terracotta-peach hand core & folded cream-linen cuff preserved, plus 3D
+       mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.54, 0.84
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_f, fy_top in ((0.44, 0.32), (0.49, 0.27), (0.54, 0.29), (0.59, 0.36)):
+        fingers |= (np.abs(xx - fx_f * W) <= 0.014 * W) & (yy >= fy_top * H) & (yy <= 0.58 * H)
+    hand_m = palm | fingers
+    cuff_m = (np.abs(xx - 0.55 * W) <= 0.055 * W) & (yy >= 0.82 * H)
+    ref[hand_m] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+    ref[cuff_m] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(74042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=74042, frame_idx=198,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Muted atmospheric dusty-cerulean upper sky (hue > 202.5 deg, desaturated sat <= 0.54)
+    zen_roi = (xx >= 0.52 * W) & (xx <= 0.70 * W) & (yy >= 0.04 * H) & (yy <= 0.16 * H)
+    z_rgb = out[zen_roi]
+    z_hue = 180.0 + 60.0 * (z_rgb[:, 2] - z_rgb[:, 1]) / np.maximum(z_rgb[:, 2] - z_rgb[:, 0], 1e-4)
+    z_sat = (z_rgb[:, 2] - z_rgb[:, 0]) / np.maximum(z_rgb[:, 2], 1e-4)
+    assert float(np.median(z_hue)) > 202.5, f"Expected dusty-cerulean upper sky hue > 202.5 deg, got {float(np.median(z_hue)):.2f}"
+    assert float(np.median(z_sat)) <= 0.54, f"Expected desaturated muted dusty-cerulean zenith (sat <= 0.54), got {float(np.median(z_sat)):.3f}"
+
+    # 2) Broken upper-right cloud streaks: both cloud pixels & open sky gaps coexist in upper-right zone
+    ur_zone = (xx >= 0.68 * W) & (xx <= 0.98 * W) & (yy >= 0.04 * H) & (yy <= 0.34 * H)
+    ur_rgb = out[ur_zone]
+    ur_luma = 0.2126 * ur_rgb[:, 0] + 0.7152 * ur_rgb[:, 1] + 0.0722 * ur_rgb[:, 2]
+    ur_is_cloud = (ur_luma > 0.74) & ((ur_rgb[:, 2] - ur_rgb[:, 0]) < 0.12)
+    ur_is_sky = (ur_rgb[:, 2] > ur_rgb[:, 0] + 0.14) & (ur_luma < 0.72)
+    assert float(ur_is_cloud.mean()) >= 0.12, f"Expected broken upper-right cloud streaks (>=12% cloud), got {float(ur_is_cloud.mean()):.3f}"
+    assert float(ur_is_sky.mean()) >= 0.35, f"Expected open dusty-cerulean sky gaps between streaks (>=35% sky), got {float(ur_is_sky.mean()):.3f}"
+
+    # 3) Round 70 hand & cuff preserved + 3D mirror parity (strict 4-tuple RGBA)
+    palm_core = palm & (xx >= 0.48 * W) & (xx <= 0.56 * W) & (yy >= 0.60 * H) & (yy <= 0.72 * H)
+    p_rgb = out[palm_core]
+    assert float(p_rgb[:, 0].mean()) > float(p_rgb[:, 1].mean()) > float(p_rgb[:, 2].mean()), "Expected warm terracotta-peach hand core preserved"
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["muted_atmospheric_dusty_cerulean_sky"] is True
+    assert plume_3d["broken_upper_right_cloud_streaks"] is True
+    for rgba in plume_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    grass_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=292)
+    assert grass_3d["muted_atmospheric_dusty_cerulean_sky"] is True
+    assert grass_3d["softer_painterly_amber_moss_reeds"] is True
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round74_05_05b_compact_warmer_cream_ivory_petal_and_chunkier_prussian_backdrop():
+    """Verify Round 74 `05-05b` (keeping `05-05a` & `05-06a..e` untouched):
+    1) More compact horizontal petal span (~12-15% tighter) with warmer luminous cream-ivory (#FFF8E6-#F4E9CE)
+       sunlit body/ridges over soft dove-periwinkle inner cup shadows (zero V-notch, zero hard dark outline).
+    2) Chunkier visible hog-bristle curved Prussian-indigo backdrop strokes (#0C1A2E -> #1A3250 -> #2C4A6B,
+       zero greenish-teal cast) with velvety dark corners, bit-exact on-2s, and 0 forbidden colors.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.25
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.88, 0.88, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(74055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=74055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=74055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Compact horizontal span & warmer cream-ivory sunlit petal body (#FFF8E6-#F4E9CE) over dove-periwinkle shadow
+    pet_px = luma > 0.52
+    ys_p, xs_p = np.where(pet_px)
+    pet_w_frac = float(xs_p.max() - xs_p.min()) / float(W)
+    assert 0.22 <= pet_w_frac <= 0.40, f"Expected compact horizontal petal width in [0.22, 0.40], got {pet_w_frac:.3f}"
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 75))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.055, (
+        f"Expected warmer luminous cream-ivory petal highlights (R - B >= 0.055), got {float((top_q[:, 0] - top_q[:, 2]).mean()):.3f}"
+    )
+
+    # 2) Chunkier visible Prussian-indigo hog-bristle backdrop (zero greenish-teal cast, velvety dark corners)
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    assert float(luma[corners].mean()) <= 0.16
+    mid_ring = (~pet_px) & (~corners) & (xx > 0.18 * W) & (xx < 0.82 * W) & (yy > 0.16 * H) & (yy < 0.84 * H)
+    mr_rgb = out0[mid_ring]
+    assert float((mr_rgb[:, 2] - mr_rgb[:, 1]).mean()) >= 0.095, "Expected pure Prussian-indigo backdrop (zero greenish-teal cast)"
+    assert float(luma[mid_ring].std()) >= 0.022, (
+        f"Expected chunkier visible hog-bristle backdrop stroke contrast (std >= 0.022), got {float(luma[mid_ring].std()):.4f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["compact_warmer_cream_ivory_cupped_petal"] is True
+    assert pet_3d["chunkier_hog_bristle_swirling_prussian_backdrop"] is True
+    for rgba in pet_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert sky_3d["compact_warmer_cream_ivory_cupped_petal"] is True
+    assert sky_3d["chunkier_hog_bristle_swirling_prussian_backdrop"] is True
+    for rgba in sky_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

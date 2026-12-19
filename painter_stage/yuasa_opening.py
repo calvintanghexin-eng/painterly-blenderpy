@@ -448,29 +448,28 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     #   3) Small trailing companion puffs floating along the upper-right and lower-right horizon!
     # Spec: (u0, v0, half_w_u, thick_v, tilt_cloud_rad, peak1_u, peak2_u, seed_c, parallax_mul)
     if shot_id == "05-01a":
-        # Round 72 (05-01a ONLY): Airy open central sky bowl framed by broken multi-tiered upper-left cumulus
-        # columns and smaller trailing companion puffs along the upper-right & lower-right horizon!
+        # Round 74 (05-01a ONLY): Wide-open center-top dusty-cerulean sky bowl across f0..f8 (ZERO horizontal
+        # cloud slab crossing x=0.30..0.75 on f4!), framed by a steeply arcing upper-left column of broken faceted
+        # puffy cumulus clouds (x=0.15..0.48, curving down-right) and a smaller low broken cumulus bank near the
+        # lower-right horizon (x=0.58..0.88, y=0.58..0.80) using distant-sky parallax so the center bowl stays open!
         cloud_specs = [
-            # 1) Upper-left broken painterly multi-tiered curving cumulus column (x ~ 0.14..0.44, y ~ 0.00..0.52)
-            (-0.42, 0.05, 0.18, 0.118, math.radians(-36.0), -0.24, +0.24, 115, 0.98),  # Top billowing pinnacle tier
-            (-0.56, 0.17, 0.20, 0.128, math.radians(-42.0), -0.26, +0.20, 404, 0.94),  # Upper-mid stacked tower tier
-            (-0.62, 0.32, 0.19, 0.120, math.radians(-30.0), -0.22, +0.26, 108, 0.90),  # Mid-column sculpted cumulus stack
-            (-0.48, 0.44, 0.16, 0.104, math.radians(-22.0), -0.24, +0.20, 101, 0.86),  # Lower-mid curling billow
-            (-0.36, 0.54, 0.12, 0.076, math.radians(-14.0), -0.18, +0.22, 121, 0.84),  # Compact lower-left trailing wisp
-            # 2) Upper-right small trailing companion puffs (x ~ 0.66..0.94, y ~ 0.08..0.30, keeping center wide open!)
-            (+0.62, 0.13, 0.13, 0.078, math.radians(-28.0), -0.20, +0.24, 419, 0.98),  # Upper-right trailing crown puff
-            (+0.78, 0.21, 0.14, 0.082, math.radians(-24.0), -0.22, +0.22, 425, 0.95),  # Outer-right companion puff
-            (+0.54, 0.23, 0.10, 0.062, math.radians(-20.0), -0.18, +0.20, 412, 0.96),  # Small delicate leading companion puff
-            # 3) Lower-right horizon trailing companion puffs (center-bottom sky bowl kept airy & open!)
-            (+0.60, 0.58, 0.30, 0.145, math.radians(-14.0), -0.18, +0.22, 505, 0.94),  # Lower-right broken horizon puff
-            (+0.92, 0.54, 0.36, 0.160, math.radians(-18.0), -0.20, +0.24, 512, 0.96),  # Far lower-right companion bank
-            (+0.78, 0.66, 0.28, 0.132, math.radians(-12.0), -0.16, +0.20, 519, 0.95),  # Lower-right horizon trailing base puff
-            # 4) Downstream sculptural multi-tiered cumulus stacks & companion puffs (visible at f4..f8, open bowl!)
-            (+1.26, 0.10, 0.17, 0.104, math.radians(-38.0), -0.22, +0.24, 202, 0.94),  # Downstream upper-left arc stack
-            (+1.14, 0.26, 0.18, 0.108, math.radians(-32.0), -0.20, +0.24, 303, 0.92),  # Downstream mid-arc stack
-            (+1.26, 0.41, 0.14, 0.086, math.radians(-22.0), -0.18, +0.22, 309, 0.90),  # Downstream lower-arc billow
-            (+1.96, 0.18, 0.13, 0.078, math.radians(-28.0), -0.20, +0.24, 606, 0.96),  # Downstream upper-right companion puff
-            (+2.28, 0.56, 0.18, 0.076, math.radians(-15.0), -0.18, +0.24, 612, 0.98),  # Downstream lower-right horizon puff
+            # 1) Steeply arcing upper-left column of broken faceted puffy cumulus clouds (x ~ 0.15..0.46, curving down-right)
+            (-0.48, 0.06, 0.20, 0.132, math.radians(-38.0), -0.24, +0.24, 115, 0.36),  # Top billowing pinnacle puff
+            (-0.60, 0.19, 0.21, 0.138, math.radians(-42.0), -0.26, +0.20, 404, 0.35),  # Upper-mid stacked tower puff
+            (-0.60, 0.33, 0.20, 0.128, math.radians(-30.0), -0.22, +0.26, 108, 0.34),  # Mid-column curving cumulus puff
+            (-0.48, 0.45, 0.16, 0.106, math.radians(-22.0), -0.24, +0.20, 101, 0.33),  # Lower-mid curving down-right billow
+            (-0.38, 0.55, 0.12, 0.072, math.radians(-16.0), -0.18, +0.22, 121, 0.32),  # Trailing down-right broken puff
+            # 2) Subtle far upper-right trailing puffs (kept far right so x=0.30..0.75 center-top bowl stays wide open on f0 & f4!)
+            (+0.76, 0.15, 0.13, 0.078, math.radians(-26.0), -0.20, +0.24, 419, 0.28),  # Far upper-right delicate crown puff
+            (+0.88, 0.23, 0.13, 0.078, math.radians(-22.0), -0.22, +0.22, 425, 0.28),  # Outer-right trailing puff
+            # 3) Smaller low broken cumulus bank near the lower-right horizon (distant-horizon parallax 0.14 so it
+            #    anchors the lower-right horizon cleanly on f0..f6 without ever crossing the center-top sky bowl on f4!)
+            (+0.72, 0.54, 0.26, 0.146, math.radians(-18.0), -0.20, +0.24, 512, 0.14),  # Far lower-right companion puff
+            (+0.48, 0.59, 0.23, 0.132, math.radians(-14.0), -0.18, +0.22, 505, 0.14),  # Lower-right broken horizon puff
+            (+0.58, 0.64, 0.22, 0.122, math.radians(-15.0), -0.20, +0.22, 515, 0.14),  # Sunlit lower-right cumulus crest puff
+            (+0.80, 0.65, 0.24, 0.128, math.radians(-12.0), -0.16, +0.20, 519, 0.14),  # Low horizon trailing puff
+            # 4) Downstream far-right horizon puff (visible at f6..f8 near lower-right horizon, never crossing center-top bowl!)
+            (+1.56, 0.70, 0.17, 0.088, math.radians(-16.0), -0.18, +0.24, 612, 0.94),  # Downstream lower-right horizon bank
         ]
     else:
         cloud_specs = [
@@ -841,23 +840,24 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     #    - Smooth on-2s breeze sway (`draw_idx` is already 12fps / on-2s), 100% distinct from `05-01b`!
     import upward_grass_and_props as _ugp
 
-    # Round 57 + Round 71: Richer backlit olive-umber reed bases (#3D4722-#4E582C) transitioning smoothly into
-    # sunlit golden-ochre tips (#DFC96B / #F1E38A) framing the sky bowl with authentic foreground depth!
-    c_umber_deep = np.array([0.204, 0.242, 0.112], dtype=np.float32)  # #343E1C deep backlit olive-umber root grounding
-    c_umber_base = np.array([0.239, 0.278, 0.133], dtype=np.float32)  # #3D4722 rich backlit olive-umber reed base
-    c_moss_dark  = np.array([0.306, 0.345, 0.173], dtype=np.float32)  # #4E582C grounded olive-umber reed lower body
-    c_sage_mid   = np.array([0.525, 0.552, 0.224], dtype=np.float32)  # warm sunlit olive-ochre midtone
-    c_ochre_mid  = np.array([0.784, 0.710, 0.357], dtype=np.float32)  # #C8B55B warm golden-ochre sunlit blade face
-    c_ochre_edge = np.array([0.875, 0.788, 0.420], dtype=np.float32)  # #DFC96B bright golden-ochre sunlit face & inner rim
-    c_ochre_sun  = np.array([0.916, 0.848, 0.468], dtype=np.float32)  # #EAD877 luminous golden-ochre highlight
-    c_ochre_tip  = np.array([0.946, 0.892, 0.542], dtype=np.float32)  # #F1E38A warm golden-ochre backlit rim tip accent
+    # Round 57 + 71 + Round 74: Softer, looser, broader painterly warm olive-ochre (#A69F4E-#C8BE64) & muted
+    # sienna-moss (#3D4620-#58612C) gouache reed strokes with gentler sunlit golden-straw tips that blend
+    # organically against the dusty cerulean sky (preserving Seq 1 KF #00 zero grey-tan macro smudge!).
+    c_umber_deep = np.array([0.239, 0.275, 0.125], dtype=np.float32)  # #3D4620 muted sienna-moss root grounding
+    c_umber_base = np.array([0.290, 0.325, 0.153], dtype=np.float32)  # #4A5327 softer muted sienna-moss reed base
+    c_moss_dark  = np.array([0.345, 0.380, 0.173], dtype=np.float32)  # #58612C warm sienna-moss reed lower body
+    c_sage_mid   = np.array([0.624, 0.608, 0.294], dtype=np.float32)  # broad painterly warm olive-ochre transition
+    c_ochre_mid  = np.array([0.678, 0.648, 0.318], dtype=np.float32)  # #ADA551 warm olive-ochre painterly blade face
+    c_ochre_edge = np.array([0.788, 0.748, 0.394], dtype=np.float32)  # #C9BF64 sunlit warm olive-ochre face & rim
+    c_ochre_sun  = np.array([0.858, 0.808, 0.452], dtype=np.float32)  # gentler sunlit golden-straw highlight
+    c_ochre_tip  = np.array([0.902, 0.852, 0.518], dtype=np.float32)  # gentle sunlit golden-straw tip blending organically
 
     # 3a) Broader 3-tier tapered pointed bottom & lower-meadow arching blades (rises naturally with dive_acc!)
     bottom_tiers = [
         # (n_blades, hw_lo, hw_hi, h_base_fr, col_b, col_u, col_r, rim_s)
-        (26, 11.2, 18.6, 0.25, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.76),
-        (24,  9.2, 15.6, 0.28, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.86),
-        (20,  6.8, 12.2, 0.23, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.74),
+        (26, 12.2, 20.0, 0.25, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.58),
+        (24, 10.0, 16.8, 0.28, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.64),
+        (20,  7.6, 13.4, 0.23, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.56),
     ]
     for ti, (n_bl, hw_lo, hw_hi, h_fr, cb, cu, cr, r_s) in enumerate(bottom_tiers):
         rng_bt = np.random.default_rng(83200 + ti * 419)
@@ -890,19 +890,20 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             _ugp._draw_pointed_gouache_blade(
                 canvas, xr, yr, xt, yt, sag_px, hw_r,
                 col_body=cb, col_upper=cu, col_rim=cr,
-                alpha=0.97, droop_px=droop_px, rim_strength=r_s,
+                alpha=0.94, droop_px=droop_px, rim_strength=r_s,
                 col_tip_accent=c_ochre_tip,
-                tip_accent_strength=0.72,
+                tip_accent_strength=0.52,
                 rim_side=(1.0 if nx_b <= 0.0 else -1.0),
+                aa_feather_px=2.05,
             )
 
-    # 4) Round 45 + Round 57 + Round 60 + Round 71 (05-01a ONLY): TALL SWEEPING FLANK REEDS WITH GROUNDED
-    #    OLIVE-UMBER BASES (#3D4722-#4E582C) TRANSITIONING SMOOTHLY INTO SUNLIT GOLDEN-OCHRE TIPS!
+    # 4) Round 45 + 57 + 60 + 71 + Round 74 (05-01a ONLY): SOFTER, LOOSER, BROADER PAINTERLY OLIVE-OCHRE
+    #    (#A69F4E-#C8BE64) & MUTED SIENNA-MOSS (#3D4620-#58612C) GOUACHE FRAMING REEDS WITH GENTLE GOLDEN-STRAW TIPS!
     flank_tiers = [
         # (n_per_side, hw_lo, hw_hi, reach_lo, reach_hi, col_b, col_u, col_r, rim_s)
-        (22, 15.8, 25.4, 0.56, 0.78, c_moss_dark,  c_ochre_mid,  c_ochre_edge, 0.90),  # Tall warm golden-ochre mid-back sweep
-        (20, 12.2, 20.8, 0.52, 0.74, c_sage_mid,   c_ochre_edge, c_ochre_sun,  0.96),  # Tall sunlit golden-ochre arching sweep
-        (17, 17.2, 28.4, 0.42, 0.66, c_umber_deep, c_umber_base, c_ochre_sun,  0.90),  # Grounded backlit olive-umber foreground reed bases
+        (22, 17.2, 27.6, 0.56, 0.78, c_moss_dark,  c_ochre_mid,  c_ochre_edge, 0.62),  # Broad warm olive-ochre mid-back sweep
+        (20, 13.4, 22.4, 0.52, 0.74, c_sage_mid,   c_ochre_edge, c_ochre_sun,  0.68),  # Looser sunlit golden-straw arching sweep
+        (17, 18.4, 30.2, 0.42, 0.66, c_umber_deep, c_umber_base, c_ochre_edge, 0.60),  # Softer muted sienna-moss foreground bases
     ]
     for fti, (n_side, hw_lo, hw_hi, r_lo, r_hi, cb, cu, cr, r_s) in enumerate(flank_tiers):
         for side in (-1.0, +1.0):  # -1 = left flank (tall sweeping), +1 = right flank (tall staggered/asymmetric)
@@ -951,7 +952,7 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 if side < 0:
                     xt = min(xt, W * (0.38 + 0.06 * u_f))
                 else:
-                    xt = max(xt, W * (0.64 - 0.05 * u_f))
+                    xt = max(xt, W * (0.65 - 0.03 * u_f))
 
                 sag_px = sag_sgn * dy_span * float(rng_fl.uniform(0.15, 0.30))
                 droop_px = in_sgn * dy_span * float(rng_fl.uniform(0.06, 0.15))
@@ -959,10 +960,11 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 _ugp._draw_pointed_gouache_blade(
                     canvas, xr, yr, xt, yt, sag_px, hw_r,
                     col_body=cb, col_upper=cu, col_rim=cr,
-                    alpha=0.98, droop_px=droop_px, rim_strength=r_s,
+                    alpha=0.94, droop_px=droop_px, rim_strength=r_s,
                     col_tip_accent=c_ochre_tip,
-                    tip_accent_strength=(0.88 if fti == 1 else (0.80 if fti == 0 else 0.72)),
+                    tip_accent_strength=(0.62 if fti == 1 else (0.56 if fti == 0 else 0.50)),
                     rim_side=in_sgn,
+                    aa_feather_px=1.75,
                 )
 
     # 4b) Round 66 (05-01a ONLY): Tall corner-arching outer-left & outer-right framing grass blades reaching into
@@ -992,11 +994,12 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
         sag_c = -in_sgn_c * dy_c * sagf
         droop_c = in_sgn_c * dy_c * 0.11
         _ugp._draw_pointed_gouache_blade(
-            canvas, xr_c, yr_c, xt_c, yt_c, sag_c, hwc * (0.90 + 0.16 * dive_acc) * s,
+            canvas, xr_c, yr_c, xt_c, yt_c, sag_c, hwc * (0.94 + 0.16 * dive_acc) * s,
             col_body=cb_c, col_upper=cu_c, col_rim=cr_c,
-            alpha=0.98, droop_px=droop_c, rim_strength=rs_c,
-            col_tip_accent=c_ochre_edge, tip_accent_strength=0.45,
+            alpha=0.94, droop_px=droop_c, rim_strength=rs_c * 0.74,
+            col_tip_accent=c_ochre_edge, tip_accent_strength=0.40,
             rim_side=in_sgn_c,
+            aa_feather_px=2.15,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
