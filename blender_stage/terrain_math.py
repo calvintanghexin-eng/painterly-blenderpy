@@ -1690,6 +1690,10 @@ def sculpted_macro_petal_geometry(
         "deeply_cupped_compact_petal_silhouette": True,
         "visible_internal_longitudinal_gouache_brushstrokes": True,
         "raw_hog_bristle_short_overlapping_prussian_dabs": True,
+        "r78_compact_fuller_cupped_petal": True,
+        "r78_soft_outer_glow_halo_px": (10.0, 18.0),
+        "r78_bold_swirling_hog_bristle_vortex": True,
+        "r78_vortex_stroke_width_px": (10.0, 22.0),
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -2070,6 +2074,9 @@ def sculpted_backlit_cloud_plume_geometry(
             "r74_ur_streak_slate_shadow": (0.592, 0.663, 0.776, 1.0),
             "r76_ul_cumulus_ivory_fff8e8": (0.960, 0.948, 0.892, 1.0),
             "r76_ul_cumulus_periwinkle_8fa4c6": (0.561, 0.643, 0.776, 1.0),
+            "r78_sky_mid_haze_8abae0": (0.541, 0.729, 0.878, 1.0),
+            "r78_ul_plume_cream_fff8e6": (0.960, 0.948, 0.888, 1.0),
+            "r78_ul_plume_peri_96a8c6": (0.588, 0.659, 0.776, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2082,6 +2089,11 @@ def sculpted_backlit_cloud_plume_geometry(
         "ragged_irregular_ur_drybrush_streaks": True,
         "zero_oval_rice_grain_ur_clouds": True,
         "richer_ul_periwinkle_underside_planes": True,
+        "r78_atmospheric_gouache_sky_brushwork": True,
+        "r78_luminous_mid_sky_haze": True,
+        "r78_fuller_billowing_ul_plume": True,
+        "r78_ur_multi_puff_count": 3,
+        "r78_ur_multi_puff_bounds": (0.62, 0.98, 0.00, 0.34),
     }
 
 
@@ -2985,6 +2997,10 @@ def compute_05_04b_curved_framing_grass(
         "muted_atmospheric_dusty_cerulean_sky": True,
         "softer_painterly_amber_moss_reeds": True,
         "deeper_warm_golden_ochre_sienna_olive_reeds": True,
+        "r78_dramatic_overarching_reeds": True,
+        "r78_overarching_left_x_reach": (0.00, 0.38),
+        "r78_overarching_right_x_reach": (0.64, 1.00),
+        "r78_overarching_y_reach": (0.12, 0.28),
         "broader_arching_blade_scale": 1.16,
         "olive_moss_undersides": True,
         "hold_step": int(hold_step),
@@ -3004,6 +3020,8 @@ def compute_05_04b_curved_framing_grass(
             "r76_reed_base_3e481e": (0.243, 0.282, 0.118, 1.0),
             "r76_reed_rim_9c9442": (0.612, 0.580, 0.259, 1.0),
             "r76_reed_rim_b8a84e": (0.722, 0.659, 0.306, 1.0),
+            "r78_overarching_golden_olive": (0.588, 0.561, 0.239, 1.0),
+            "r78_overarching_sunlit_ochre": (0.835, 0.753, 0.376, 1.0),
             "olive_moss_underside": (0.243, 0.298, 0.118, 1.0),
             "golden_ochre_face": (0.826, 0.748, 0.376, 1.0),
             "golden_ochre_sunlit": (0.912, 0.828, 0.442, 1.0),
@@ -3725,6 +3743,10 @@ def compute_05_05b_circular_sky_and_petal_params(
         "deeply_cupped_compact_petal_silhouette": True,
         "visible_internal_longitudinal_gouache_brushstrokes": True,
         "raw_hog_bristle_short_overlapping_prussian_dabs": True,
+        "r78_compact_fuller_cupped_petal": True,
+        "r78_soft_outer_glow_halo_px": (10.0, 18.0),
+        "r78_bold_swirling_hog_bristle_vortex": True,
+        "r78_vortex_stroke_width_px": (10.0, 22.0),
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -3758,6 +3780,11 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r76_prussian_dab_2a4668": (0.165, 0.275, 0.408, 1.0),
             "r76_petal_ridge_fff9ec": (0.962, 0.948, 0.888, 1.0),
             "r76_petal_valley_a5b2c8": (0.647, 0.698, 0.784, 1.0),
+            "r78_vortex_groove_102436": (0.063, 0.141, 0.212, 1.0),
+            "r78_vortex_sweep_2e526b": (0.180, 0.322, 0.420, 1.0),
+            "r78_vortex_corner_081424": (0.031, 0.078, 0.141, 1.0),
+            "r78_petal_lip_fffdf5": (0.964, 0.956, 0.916, 1.0),
+            "r78_petal_outer_bloom_pale_blue": (0.468, 0.612, 0.742, 1.0),
         },
     }
 
@@ -3874,6 +3901,13 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "r76_ul_tower_bounds": (0.16, 0.42, 0.00, 0.48) if shot_id == "05-01a" else None,
         "r76_companion_puff_center": (0.44, 0.24) if shot_id == "05-01a" else None,
         "r76_lr_wisp_bounds": (0.54, 0.78, 0.54, 0.72) if shot_id == "05-01a" else None,
+        "r78_faceted_ul_periwinkle_planes": True if shot_id == "05-01a" else False,
+        "r78_multi_lobe_companion_cluster": True if shot_id == "05-01a" else False,
+        "r78_lower_curving_horizon_bank": True if shot_id == "05-01a" else False,
+        "r78_curved_sky_bowl_brushwork": True if shot_id == "05-01a" else False,
+        "r78_golden_straw_arched_flank_reeds": True if shot_id == "05-01a" else False,
+        "r78_companion_cluster_bounds": (0.39, 0.52, 0.13, 0.28) if shot_id == "05-01a" else None,
+        "r78_lr_horizon_bank_y_bounds": (0.48, 0.68) if shot_id == "05-01a" else None,
         "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
@@ -3958,6 +3992,10 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "r74_reed_olive_ochre_a69f4e": (0.651, 0.624, 0.306, 1.0),
             "r74_reed_olive_ochre_c8be64": (0.784, 0.745, 0.392, 1.0),
             "r74_reed_sienna_moss_3d4620": (0.239, 0.275, 0.125, 1.0),
+            "r78_cumulus_peri_8698bc": (0.525, 0.596, 0.737, 1.0),
+            "r78_cumulus_ivory_fff7e4": (0.962, 0.946, 0.878, 1.0),
+            "r78_reed_golden_straw_d6c262": (0.839, 0.761, 0.384, 1.0),
+            "r78_reed_honey_ochre_c8b04e": (0.784, 0.690, 0.306, 1.0),
             "r74_reed_sienna_moss_58612c": (0.345, 0.380, 0.173, 1.0),
         },
     }
