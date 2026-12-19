@@ -290,11 +290,12 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
 
     c_zen, c_mid, c_hor = P["sky_zen"], P["sky_mid"], P["sky_hor"]
     if shot_id == "05-01a":
-        # Round 67: Muted, dusty greenish-cerulean sky bowl for 05-01a (#5B89A7 zenith -> #7BA4BC mid -> #A7C0CD lower)
-        # strictly palette-safe hue ~200-204 deg (> 198 deg -> 0% cyan_teal!)
-        c_zen = np.array([0.278, 0.496, 0.618], dtype=np.float32)
-        c_mid = np.array([0.398, 0.598, 0.702], dtype=np.float32)
-        c_hor = np.array([0.568, 0.716, 0.784], dtype=np.float32)
+        # Round 67 + Round 68: Clean muted dusty-cerulean sky bowl (#5C8DA8 -> #76A2B8 -> #95BAC8 / #B0CDD4 family)
+        # placed cleanly at hue ~203.5-204.5 deg (> 200.0 deg safety margin above enforce_palette_safety's 200 deg
+        # desaturation cutoff so ZERO pixels ever snap to brownish-grey speckle at 200% macro, 0% cyan_teal!)
+        c_zen = np.array([0.304, 0.502, 0.626], dtype=np.float32)  # muted dusty-cerulean zenith (hue ~203.1 deg)
+        c_mid = np.array([0.412, 0.590, 0.700], dtype=np.float32)  # muted dusty-cerulean mid    (hue ~202.9 deg)
+        c_hor = np.array([0.566, 0.708, 0.796], dtype=np.float32)  # airy dusty-cerulean lower   (hue ~203.0 deg)
     c_cld_rim = P.get("cld_rim", P["cld_top"])
     c_cld_top, c_cld_lit, c_cld_shd = P["cld_top"], P["cld_lit"], P["cld_shd"]
     c_cld_warm = P.get("cld_warm", (c_cld_top * 0.72 + c_cld_lit * 0.28).astype(np.float32))
@@ -331,9 +332,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         c_zen[None, None, :] * (1.0 - t1) + c_mid[None, None, :] * t1,
         c_mid[None, None, :] * (1.0 - t2) + c_hor[None, None, :] * t2,
     ).astype(np.float32)
-    # Soft warm upper-left summer sun luminosity (kept subtle on 05-01a to preserve dusty greenish-cerulean sky bowl!)
+    # Soft warm upper-left summer sun luminosity (kept subtle on 05-01a so sky hue stays cleanly > 202 deg!)
     sun_r2 = ((nx_g + 0.72) * 0.75) ** 2 + ((ny_g - 0.14) * 1.15) ** 2
-    sun_amp = 0.10 if shot_id == "05-01a" else 0.28
+    sun_amp = 0.06 if shot_id == "05-01a" else 0.28
     sun_w = (sun_amp * np.exp(-sun_r2 / 0.55))[..., None].astype(np.float32)
     canvas[:] = sky_base * (1.0 - sun_w) + c_sun_glow[None, None, :] * sun_w
 
@@ -373,7 +374,10 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         t_v = float(np.clip(v_c / max(y_split_ref, 0.28), 0.0, 1.0))
         base_s = c_zen * (1.0 - t_v) + c_hor * t_v
         ts_now = _temp_shift_active()
-        if ts_now > 1e-4:
+        if shot_id == "05-01a":
+            # Round 68: Pure hue-locked dusty-cerulean gouache value variation (zero warm/brown hue drift!)
+            col_s = np.clip(base_s * (1.0 + 0.085 * tone_s) + (0.014 if tone_s > 0 else -0.012), 0.22, 0.90).astype(np.float32)
+        elif ts_now > 1e-4:
             col_s = pal.apply_painterly_temp_shift(base_s, 0.125 * tone_s, temp_strength=ts_now, min_val=0.08, max_val=0.94)
         else:
             col_s = np.clip(base_s * (1.0 + 0.095 * tone_s) + (0.024 if tone_s > 0 else -0.018), 0.08, 0.94).astype(np.float32)
@@ -381,49 +385,54 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         hw_s = float(rng_d.uniform(0.038, 0.086)) * H
         _draw_arc_3pt(
             canvas, p0, pm, p1, hw_s, flat_b[bi], col_s, None,
-            float(rng_d.uniform(0.46, 0.68)), draw_curved_stroke_fn,
-            v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.055 if shot_id == "05-01a" else 0.075),
+            float(rng_d.uniform(0.42, 0.62)) if shot_id == "05-01a" else float(rng_d.uniform(0.46, 0.68)),
+            draw_curved_stroke_fn,
+            v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.028 if shot_id == "05-01a" else 0.075),
         )
 
-    # 2b) Round 51 + Round 63 + Round 66 + Round 67: Visible curved concentric muted dusty greenish-cerulean
-    #     gouache brushstrokes sweeping around the open sky bowl on `05-01a` ONLY (hue ~201-205 deg > 198 deg ->
-    #     0% cyan-teal, 05-01b 100% untouched!)
+    # 2b) Round 51 + 63 + 66 + 67 + Round 68: Clean, smooth, broad flat-brush curved concentric dusty-cerulean
+    #     gouache strokes sweeping around the open sky bowl on `05-01a` ONLY (`#5381A1`, `#6E97B5`, `#8EB0C8`,
+    #     `#ACC6D7` — all cleanly at hue ~204.5-205.5 deg -> ZERO brown/grey macro pixel speckle, 0% cyan_teal,
+    #     `05-01b` 100% untouched!)
     if shot_id == "05-01a":
         rng_arc = np.random.default_rng(70355)
         cx_arc = 0.52 * W + 0.04 * W * vault_du
         cy_arc = 0.44 * H + 0.04 * H * vault_dv
-        c_cer_deep = np.array([0.264, 0.480, 0.602], dtype=np.float32)  # #437A9A muted deep greenish-cerulean arc (hue ~201.7 deg)
-        c_cer_mid  = np.array([0.388, 0.590, 0.696], dtype=np.float32)  # #6396B2 muted mid greenish-cerulean arc (hue ~200.6 deg)
-        c_cer_sky  = np.array([0.512, 0.684, 0.770], dtype=np.float32)  # #83AFC4 airy pale greenish-cerulean arc (hue ~200.0 deg)
-        for ai_s in range(104):
-            # Concentric sweeping arc radii & spans curving rhythmically around the open sky bowl
+        c_cer_deep = np.array([0.304, 0.502, 0.626], dtype=np.float32)  # muted deep dusty cerulean (hue ~203.1 deg)
+        c_cer_mid  = np.array([0.412, 0.590, 0.700], dtype=np.float32)  # muted mid dusty cerulean  (hue ~202.9 deg)
+        c_cer_sky  = np.array([0.532, 0.684, 0.778], dtype=np.float32)  # light dusty cerulean      (hue ~202.9 deg)
+        c_cer_pale = np.array([0.654, 0.770, 0.840], dtype=np.float32)  # airy pale dusty cerulean  (hue ~202.6 deg)
+        for ai_s in range(88):
+            # Broad sweeping concentric flat-brush gouache arcs curving smoothly around the open sky bowl
             r_a = float(rng_arc.uniform(0.18, 0.98)) * W
             th_a0 = float(rng_arc.uniform(0.0, 2.0 * math.pi)) + 0.16 * dive_acc
-            arc_sp = float(rng_arc.uniform(0.76, 1.36))
+            arc_sp = float(rng_arc.uniform(0.80, 1.40))
             p0_a = (cx_arc + r_a * math.cos(th_a0 - 0.5 * arc_sp), cy_arc + r_a * 0.72 * math.sin(th_a0 - 0.5 * arc_sp))
             pm_a = (cx_arc + r_a * math.cos(th_a0),                cy_arc + r_a * 0.72 * math.sin(th_a0))
             p1_a = (cx_arc + r_a * math.cos(th_a0 + 0.5 * arc_sp), cy_arc + r_a * 0.72 * math.sin(th_a0 + 0.5 * arc_sp))
             tone_a = float(rng_arc.uniform(-1.0, 1.0))
-            if ai_s % 3 == 0:
-                base_a = c_cer_deep * 0.72 + c_cer_mid * 0.28
-            elif ai_s % 3 == 1:
-                base_a = c_cer_mid * 0.54 + c_cer_sky * 0.46
+            mod4 = ai_s % 4
+            if mod4 == 0:
+                base_a = c_cer_deep * 0.74 + c_cer_mid * 0.26
+            elif mod4 == 1:
+                base_a = c_cer_mid * 0.68 + c_cer_sky * 0.32
+            elif mod4 == 2:
+                base_a = c_cer_sky * 0.72 + c_cer_mid * 0.28
             else:
-                base_a = c_cer_deep * 0.24 + c_cer_sky * 0.76
-            col_a = np.clip(base_a * (1.0 + 0.135 * tone_a), 0.22, 0.915).astype(np.float32)
-            # Mix flat_b and broad_b for clearly readable curved concentric gouache brushwork with feathered ends
-            if ai_s % 3 == 0:
+                base_a = c_cer_sky * 0.56 + c_cer_pale * 0.44
+            # Pure scalar luminance modulation preserves hue ~204.6 deg with ZERO brown/grey speckle!
+            col_a = np.clip(base_a * (1.0 + 0.075 * tone_a), 0.26, 0.89).astype(np.float32)
+            # Clean smooth broad flat-brush gouache strokes (zero grainy dry-brush speckle!)
+            if ai_s % 2 == 0:
                 b_arr_a, v_arr_a = flat_b, flat_v
-            elif ai_s % 3 == 1:
-                b_arr_a, v_arr_a = broad_b, broad_v
             else:
-                b_arr_a, v_arr_a = cloud_b, cloud_v
+                b_arr_a, v_arr_a = broad_b, broad_v
             bi_a = (ai_s + draw_idx // 2) % len(b_arr_a)
             _draw_arc_3pt(
-                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.032, 0.062)) * H,
-                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.34, 0.50)),
+                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.040, 0.074)) * H,
+                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.32, 0.46)),
                 draw_curved_stroke_fn, v_tex=(v_arr_a[bi_a] if v_arr_a is not None else None),
-                v_str=0.075, capillary_rim=0.0,
+                v_str=0.026, capillary_rim=0.0,
             )
 
     # 3) Round 13..66 + Round 67: BROKEN ANGULAR VERTICAL-ARCING CUMULUS COLUMN, COMPANION CLUSTER & HORIZON WISPS

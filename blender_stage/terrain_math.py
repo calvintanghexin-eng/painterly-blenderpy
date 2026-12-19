@@ -1010,6 +1010,7 @@ def sculpted_straw_hat_geometry(
         "varied_olive_moss_upper_right_slabs": True,
         "bold_chunky_diagonal_gouache_meadow_slabs": True,
         "warm_sunlit_cream_linen_hat_ribbon": True,
+        "lighter_right_lower_right_chunky_gouache_slabs": True,
         "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
@@ -1049,6 +1050,9 @@ def sculpted_straw_hat_geometry(
             "meadow_r67_deep_moss_slab": (0.282, 0.341, 0.196, 1.0),
             "ribbon_r67_warm_cream_linen_lit": (0.941, 0.906, 0.816, 1.0),
             "ribbon_r67_cool_shadow_fold": (0.620, 0.655, 0.690, 1.0),
+            "meadow_r68_warm_khaki_ochre_slab": (0.710, 0.682, 0.369, 1.0),
+            "meadow_r68_sunlit_olive_sage_slab": (0.510, 0.545, 0.306, 1.0),
+            "meadow_r68_medium_moss_slab": (0.337, 0.396, 0.231, 1.0),
         },
     }
 
@@ -3420,6 +3424,8 @@ def compute_05_04a_tufted_hollow_grass(
         "oversized_shadow_halo_eliminated": True,
         "chunky_directional_gouache_meadow_slabs": True,
         "grass_clump_normal_variation": True,
+        "smooth_anatomical_shadow_limbs_no_beaded_bumps": True,
+        "translucent_warm_olive_moss_shadow_core": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3464,6 +3470,8 @@ def compute_05_04a_tufted_hollow_grass(
             "meadow_r67_muted_sage_slab": (0.435, 0.478, 0.231, 1.0),
             "hollow_r67_crisp_dark_olive": (0.231, 0.263, 0.137, 1.0),
             "hollow_r67_warm_olive_edge": (0.306, 0.337, 0.180, 1.0),
+            "hollow_r68_translucent_olive_moss_core": (0.294, 0.337, 0.157, 1.0),
+            "hollow_r68_translucent_olive_moss_edge": (0.365, 0.412, 0.200, 1.0),
         },
     }
 
@@ -3670,6 +3678,7 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "atmospheric_muted_cerulean_sky_arcs": True if shot_id == "05-01a" else False,
         "muted_dusty_greenish_cerulean_sky_bowl": True if shot_id == "05-01a" else False,
         "broken_angular_vertical_arcing_cumulus_column": True if shot_id == "05-01a" else False,
+        "clean_smooth_broad_flat_brush_sky_zero_speckle": True if shot_id == "05-01a" else False,
         "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
@@ -3740,6 +3749,10 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "sky_r67_dusty_cerulean_zenith": (0.358, 0.538, 0.655, 1.0),
             "sky_r67_dusty_cerulean_mid": (0.484, 0.642, 0.736, 1.0),
             "sky_r67_dusty_cerulean_lower": (0.654, 0.754, 0.804, 1.0),
+            "sky_r68_clean_dusty_cerulean_deep": (0.326, 0.506, 0.632, 1.0),
+            "sky_r68_clean_dusty_cerulean_mid": (0.436, 0.596, 0.708, 1.0),
+            "sky_r68_clean_dusty_cerulean_light": (0.556, 0.692, 0.786, 1.0),
+            "sky_r68_clean_dusty_cerulean_pale": (0.676, 0.776, 0.844, 1.0),
         },
     }
 

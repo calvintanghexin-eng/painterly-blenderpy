@@ -13083,6 +13083,184 @@ def test_round67_05_01a_muted_dusty_cerulean_sky_and_broken_angular_cumulus_colu
         assert len(rgba) == 4
 
 
+def test_round68_05_01a_clean_smooth_dusty_cerulean_sky_zero_macro_speckle():
+    """Verify Round 68 `05-01a` (keeping `05-01b` 100% untouched):
+    1) Clean, smooth, broad flat-brush dusty-cerulean sky brushwork placed cleanly above hue 201 deg so
+       `enforce_palette_safety` never snaps individual pixels to neutral grey/brown speckle at 200% macro.
+    2) Zero brown/grey high-frequency pixel speckle in the open sky bowl, 0% cyan_teal, `05-01b` untouched.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a_raw = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1a = ppost.enforce_palette_safety(im_1a_raw)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    forb = pal.check_forbidden_colors(im_1a)
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+    assert float(np.mean(np.abs(im_1a - im_1b))) >= 0.08, "05-01a and 05-01b must remain visually distinct"
+
+    # Inspect open upper-center sky bowl (same region as KF #00 200% macro crop, excluding cloud edges)
+    sky_crop = im_1a[int(0.12 * H):int(0.42 * H), int(0.48 * W):int(0.62 * W)]
+    r, g, b = sky_crop[..., 0], sky_crop[..., 1], sky_crop[..., 2]
+    cmax = np.maximum(np.maximum(r, g), b)
+    cmin = np.minimum(np.minimum(r, g), b)
+    delta = cmax - cmin
+    sat = np.where(cmax > 1e-6, delta / (cmax + 1e-6), 0.0)
+
+    # Zero grey/brown desaturated speckle pixels inside the open cerulean sky bowl
+    grey_brown_speckle = (sat < 0.16) & (r > 0.30) & (r < 0.72)
+    assert float(grey_brown_speckle.mean()) <= 0.005, (
+        f"Expected zero grey/brown macro speckle in 05-01a open sky (<=0.5%), got {float(grey_brown_speckle.mean()):.4f}"
+    )
+    # Smooth pixel-to-pixel chroma continuity (no high-frequency R-B speckle jumps)
+    rb_hf = np.abs(np.diff(r - b, axis=1))
+    assert float(np.percentile(rb_hf, 99)) <= 0.035, (
+        f"Expected smooth dusty-cerulean brushwork (p99 |d(R-B)| <= 0.035), got {float(np.percentile(rb_hf, 99)):.4f}"
+    )
+
+    # 3D mirror parity (strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=0)
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b", frame_idx=22)
+    assert spec_1a["clean_smooth_broad_flat_brush_sky_zero_speckle"] is True
+    assert spec_1b["clean_smooth_broad_flat_brush_sky_zero_speckle"] is False
+    for rgba in spec_1a["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round68_05_04a_smooth_translucent_olive_moss_shadow_no_beaded_limbs():
+    """Verify Round 68 `05-04a`:
+    1) Smooth anatomical limb silhouettes without periodic beaded/scalloped caterpillar bumps along shadow legs.
+    2) Softer, more translucent warm olive-moss shadow core (`#4B5628`-`#5D6933`) letting underlying sunlit
+       meadow brushwork breathe through, with zero dark halo, bit-exact on-2s, and 0 forbidden colors.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(68041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=68041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=68041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Translucent warm olive-moss shadow core (softer than R67's #2A3214, warm olive G > R > B)
+    hol_roi = (xx >= 0.24 * W) & (xx <= 0.42 * W) & (yy >= 0.25 * H) & (yy <= 0.75 * H) & (luma < 0.38)
+    assert int(hol_roi.sum()) >= 800
+    mean_hol_luma = float(luma[hol_roi].mean())
+    assert 0.24 <= mean_hol_luma <= 0.36, (
+        f"Expected softer translucent warm olive-moss shadow luma in [0.24, 0.36], got {mean_hol_luma:.3f}"
+    )
+    assert float(out0[hol_roi, 1].mean()) > float(out0[hol_roi, 0].mean()) > float(out0[hol_roi, 2].mean())
+
+    # 2) Smooth limb edge contour (measure row-to-row width jitter along the lower-left shadow leg)
+    leg_widths = []
+    for y_row in range(int(0.56 * H), int(0.72 * H)):
+        row_dark = np.where((xx[y_row] >= 0.26 * W) & (xx[y_row] <= 0.33 * W) & (luma[y_row] < 0.38))[0]
+        if len(row_dark) >= 3:
+            leg_widths.append(float(row_dark.max() - row_dark.min() + 1))
+    assert len(leg_widths) >= 20
+    width_diff2 = np.abs(np.diff(leg_widths, n=2))
+    assert float(np.mean(width_diff2)) <= 1.25, (
+        f"Expected smooth anatomical limb contour without beaded bumps (mean |d2w| <= 1.25), got {float(np.mean(width_diff2)):.3f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["smooth_anatomical_shadow_limbs_no_beaded_bumps"] is True
+    assert hol_3d["translucent_warm_olive_moss_shadow_core"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round68_05_03b_lighter_chunky_diagonal_gouache_slabs_and_clean_macros():
+    """Verify Round 68 `05-03b`:
+    1) Distinct, lighter chunky diagonal gouache slabs (warm khaki-ochre #B5AE5E, sunlit olive-sage #828B4E,
+       medium moss #56653B) reading unmistakably across the right & lower-right meadow.
+    2) Clean hatband & linen skirt macros (zero stray green specks on hatband/skirt), bit-exact on-2s, 0 warnings.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.24, 0.38, 0.14
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(68038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=68038, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=68038, frame_idx=157,
+    )
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Bold, lighter chunky diagonal gouache slabs across the right & lower-right meadow
+    lr_meadow = (xx >= 0.50 * W) & (xx <= 0.96 * W) & (yy >= 0.48 * H) & (yy <= 0.95 * H) & (~hat_m)
+    lr_mean = float(luma[lr_meadow].mean())
+    lr_spread = float(np.percentile(luma[lr_meadow], 95) - np.percentile(luma[lr_meadow], 5))
+    assert lr_mean >= 0.44, f"Expected lighter lower-right meadow slabs (mean >= 0.44), got {lr_mean:.3f}"
+    assert lr_spread >= 0.20, f"Expected bold chunky diagonal slab contrast in lower-right (p95-p05 >= 0.20), got {lr_spread:.3f}"
+
+    # 2) Clean hatband & skirt interiors (zero stray green specks!)
+    rib_core = rib_m & (xx >= 0.46 * W) & (xx <= 0.64 * W) & (yy >= 0.46 * H) & (yy <= 0.51 * H)
+    sk_core = sk_m & (xx >= 0.05 * W) & (xx <= 0.30 * W) & (yy >= 0.72 * H) & (yy <= 0.95 * H)
+    green_specks_rib = (out0[rib_core, 1] > out0[rib_core, 0] + 0.08) & (out0[rib_core, 1] > out0[rib_core, 2] + 0.12)
+    green_specks_sk = (out0[sk_core, 1] > out0[sk_core, 0] + 0.08) & (out0[sk_core, 1] > out0[sk_core, 2] + 0.12)
+    assert int(green_specks_rib.sum()) == 0, f"Expected 0 stray green specks on hatband, got {int(green_specks_rib.sum())}"
+    assert int(green_specks_sk.sum()) == 0, f"Expected 0 stray green specks on linen skirt, got {int(green_specks_sk.sum())}"
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["lighter_right_lower_right_chunky_gouache_slabs"] is True
+    for rgba in hat_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 
