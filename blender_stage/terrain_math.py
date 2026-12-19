@@ -1018,6 +1018,8 @@ def sculpted_straw_hat_geometry(
         "warm_burnt_sienna_lower_brim_and_golden_rim": True,
         "rounder_three_quarter_hat_and_wider_soft_ribbon": True,
         "rich_dappled_olive_moss_cast_shadow": True,
+        "fuller_three_quarter_brim_chunky_gouache_weave": True,
+        "deepened_right_olive_moss_shadow_pocket": True,
         "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
@@ -1070,6 +1072,10 @@ def sculpted_straw_hat_geometry(
             "r75_ribbon_soft_cream_white": (0.958, 0.942, 0.888, 1.0),
             "r75_ribbon_translucent_tail": (0.918, 0.892, 0.822, 1.0),
             "r75_hat_dappled_olive_shadow": (0.228, 0.288, 0.132, 1.0),
+            "r77_hat_chunky_golden_ochre": (0.922, 0.758, 0.328, 1.0),
+            "r77_hat_chunky_burnt_sienna": (0.602, 0.342, 0.122, 1.0),
+            "r77_meadow_right_olive_shadow_pocket": (0.218, 0.278, 0.132, 1.0),
+            "r77_meadow_ul_golden_wheat": (0.858, 0.812, 0.382, 1.0),
         },
     }
 
@@ -1171,6 +1177,7 @@ def sculpted_linen_skirt_geometry(
         "organically_crinkled_hem_contour": True,
         "organic_billowy_draped_linen_folds": True,
         "lower_right_hem_grass_blade_overlap": True,
+        "expanded_bottom_left_sculpted_fan_fold_skirt": True,
         "pigments": {
             "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
             "ivory_crest": np.array([0.956, 0.944, 0.892], dtype=np.float32),       # #F4F1E4 sunlit warm cream-ivory facet
@@ -1196,6 +1203,8 @@ def sculpted_linen_skirt_geometry(
             "r75_linen_cream_ivory_ridge": (0.958, 0.945, 0.890, 1.0),
             "r75_linen_periwinkle_lavender_crease": (0.737, 0.769, 0.839, 1.0),
             "r75_linen_periwinkle_deep_valley": (0.616, 0.663, 0.761, 1.0),
+            "r77_linen_warm_ivory_crest": (0.960, 0.946, 0.896, 1.0),
+            "r77_linen_slate_periwinkle_trough": (0.588, 0.651, 0.753, 1.0),
         },
     }
 
@@ -3305,6 +3314,9 @@ def compute_05_03a_foreground_overlap_grass(
         "flat_bottomed_ragged_cumulus_banks": True,
         "scattered_white_daisy_wildflowers": True,
         "eased_right_meadow_crest_horizon": True,
+        "tall_framing_foreground_grass_clusters_lr": True,
+        "chunky_faceted_gouache_clouds_richer_sky": True,
+        "clean_cohesive_rounded_hair_nesting": True,
         "pigments": {
             "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
             "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
@@ -3327,6 +3339,10 @@ def compute_05_03a_foreground_overlap_grass(
             "r75_cumulus_lavender_slate_under": (0.710, 0.765, 0.847, 1.0),
             "r75_daisy_wildflower_petal": (0.958, 0.952, 0.918, 1.0),
             "r75_daisy_wildflower_ochre_center": (0.885, 0.735, 0.285, 1.0),
+            "r77_cloud_warm_cream_ivory": (0.958, 0.944, 0.886, 1.0),
+            "r77_cloud_periwinkle_slate_under": (0.557, 0.635, 0.769, 1.0),
+            "r77_sky_dusty_cerulean_deep": (0.352, 0.542, 0.778, 1.0),
+            "r77_fg_grass_golden_olive": (0.842, 0.788, 0.382, 1.0),
         },
     }
 
@@ -3553,6 +3569,8 @@ def compute_05_04a_tufted_hollow_grass(
         "grounded_boy_ankle_and_fingertip_grass_overlap": True,
         "cohesive_even_golden_olive_meadow_no_blotches": True,
         "translucent_lifted_olive_moss_cast_shadow": True,
+        "organic_diagonal_sunlit_meadow_swath": True,
+        "lifted_feathered_olive_moss_textured_shadow": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3611,6 +3629,11 @@ def compute_05_04a_tufted_hollow_grass(
             "r75_meadow_muted_sage": (0.420, 0.455, 0.196, 1.0),
             "r75_cast_shadow_olive_moss_core": (0.337, 0.373, 0.157, 1.0),
             "r75_cast_shadow_olive_moss_edge": (0.392, 0.427, 0.188, 1.0),
+            "r77_meadow_diagonal_sunlit_olive": (0.745, 0.686, 0.318, 1.0),
+            "r77_meadow_ul_shaded_olive": (0.431, 0.455, 0.180, 1.0),
+            "r77_cast_shadow_feathered_moss_core": (0.353, 0.376, 0.149, 1.0),
+            "r77_cast_shadow_feathered_moss_edge": (0.431, 0.447, 0.188, 1.0),
+            "r77_boy_shirt_warm_ivory_cream": (0.957, 0.937, 0.886, 1.0),
         },
     }
 
