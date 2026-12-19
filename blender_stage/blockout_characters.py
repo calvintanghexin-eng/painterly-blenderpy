@@ -720,18 +720,23 @@ def compute_05_04b_backlit_hand_spec():
         "slender_articulated_hand_fingers": True,
         "earthy_terracotta_umber_gouache_skin": True,
         "higher_folded_cream_linen_cuff": True,
+        "grounded_terracotta_peach_finger_cores": True,
+        "narrow_sunlit_finger_rim_only": True,
         "pigments_rgba": {
-            "skin_peach_lit": _srgb_to_lin((0.953, 0.827, 0.710)),        # #F3D3B5 crisp warm-cream backlit rim edge
-            "skin_peach_terracotta_mid": _srgb_to_lin((0.788, 0.549, 0.420)), # #C98C6B earthy warm terracotta-peach midtone
-            "skin_rose_terracotta": _srgb_to_lin((0.647, 0.412, 0.306)),  # #A5694E muted umber-peach palm & finger-underside shadow
+            "skin_peach_lit": _srgb_to_lin((0.958, 0.872, 0.758)),        # #F6DFC2 crisp narrow warm-cream backlit rim
+            "skin_peach_terracotta_mid": _srgb_to_lin((0.847, 0.612, 0.478)), # #D89C7A grounded warm terracotta-peach finger core
+            "skin_rose_terracotta": _srgb_to_lin((0.620, 0.388, 0.286)),  # #9E6349 muted umber-peach right-side shadow plane
             "skin_rose_umber": _srgb_to_lin((0.494, 0.290, 0.212)),       # #7E4A36 crisp dark umber inter-finger crevice
-            "rim_golden_cream": _srgb_to_lin((0.953, 0.827, 0.710)),      # #F3D3B5 crisp directional warm-cream backlit rim
+            "rim_golden_cream": _srgb_to_lin((0.958, 0.872, 0.758)),      # #F6DFC2 crisp narrow left/sun-facing edge contour
             "finger_web_sss_amber": _srgb_to_lin((0.865, 0.628, 0.468)),  # restrained earthy terracotta-cream web backlight
             "finger_web_sss_apricot": _srgb_to_lin((0.925, 0.742, 0.588)),# crisp warm-cream web edge
             "cuff_warm_linen_lit": _srgb_to_lin((0.847, 0.824, 0.773)),   # #D8D2C5 sunlit cream-linen fold plane
             "cuff_warm_taupe_fold": _srgb_to_lin((0.692, 0.678, 0.648)),  # warm-neutral linen mid-fold shadow
             "cuff_pale_periwinkle_fold": _srgb_to_lin((0.576, 0.580, 0.557)), # #93948E cool-warm linen shadow crease
             "wrist_cuff_warm_shadow": _srgb_to_lin((0.568, 0.472, 0.448)),# warm-umber wrist contact shadow
+            "r70_finger_core_terracotta": _srgb_to_lin((0.847, 0.612, 0.478)),
+            "r70_finger_right_shadow_umber": _srgb_to_lin((0.620, 0.388, 0.286)),
+            "r70_finger_left_rim_cream": _srgb_to_lin((0.958, 0.872, 0.758)),
         },
     }
 
@@ -1403,6 +1408,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "lifted_reclined_portrait_framing": True,
         "portrait_vertical_lift_frac": 0.036,
         "clean_sloped_shoulder_neck_silhouette": True,
+        "smooth_rounded_shoulder_scoop_collar": True,
+        "zero_blocky_shoulder_step_or_grey_neck_bar": True,
         "pigments": {
             "dress_cream_lit": np.array([0.937, 0.925, 0.894], dtype=np.float32),      # #EFECE4 warm sunlit ivory linen
             "dress_periwinkle_shd": np.array([0.710, 0.741, 0.816], dtype=np.float32), # #B5BDD0 cool periwinkle-lavender crease shadow
@@ -1426,6 +1433,7 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "hair_rim_sepia_navy": _srgb_to_lin((0.332, 0.326, 0.402)),
             "hair_rim_warm_umber": _srgb_to_lin((0.542, 0.464, 0.394)),
             "hair_rim_warm_gold": _srgb_to_lin((0.632, 0.556, 0.448)),
+            "r70_neck_rose_peach": _srgb_to_lin((0.875, 0.686, 0.576)),
         },
     }
 

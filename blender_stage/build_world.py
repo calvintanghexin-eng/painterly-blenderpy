@@ -159,7 +159,7 @@ def build_sculpted_meadow_props(sky1):
     """
     props = {}
 
-    # 1. Sculpted 3D Straw Hat with fluttering ribbon
+    # 1. Sculpted 3D Straw Hat with fuller rounded woven dome crown & draped ribbon bow (Round 70)
     hat_geom = tm.sculpted_straw_hat_geometry(center=(-0.62, 0.14, 0.0))
     m_hat = bpy.data.meshes.new("Elma_StrawHat_Mesh")
     m_hat.from_pydata([tuple(v) for v in hat_geom["verts"]], [], hat_geom["faces"])
@@ -170,8 +170,8 @@ def build_sculpted_meadow_props(sky1):
     mat_hat = make_3tier_material(
         "Mat_Elma_StrawHat_Impasto",
         np.array([0.935, 0.820, 0.440], dtype=np.float32),
-        np.array([0.810, 0.618, 0.280], dtype=np.float32),
-        np.array([0.485, 0.295, 0.142], dtype=np.float32),
+        np.array([0.816, 0.576, 0.214], dtype=np.float32),
+        np.array([0.456, 0.248, 0.094], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.18, t_bright=0.52,
@@ -187,12 +187,12 @@ def build_sculpted_meadow_props(sky1):
         wave_h.inputs["Scale"].default_value = 18.0
         wave_h.inputs["Detail"].default_value = 3.5
         nt_h.links.new(tc_h.outputs["Generated"], wave_h.inputs["Vector"])
-    # Round 36: Smooth curved hatband cream (#FAF6EA) to cool periwinkle (#B6C4DC) shading
+    # Round 36 + Round 70: Crisp warm-cream folded ribbon bow & smooth hatband shading
     hb_pig = hat_geom["hatband_pigments"]
     mat_rib = make_3tier_material(
         "Mat_Elma_HatRibbon_Impasto",
         hb_pig["sunlit_cream"],
-        np.array([0.892, 0.898, 0.900], dtype=np.float32),
+        np.array([0.894, 0.851, 0.745], dtype=np.float32),
         hb_pig["cool_periwinkle"],
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
@@ -207,7 +207,7 @@ def build_sculpted_meadow_props(sky1):
     bpy.context.collection.objects.link(obj_hat)
     props["Elma_StrawHat"] = obj_hat
 
-    # 2. Sculpted 3D Pleated Linen Skirt
+    # 2. Sculpted 3D Angular Faceted Pleated Linen Skirt (Round 70)
     skirt_geom = tm.sculpted_linen_skirt_geometry(origin=(-0.92, -0.22, 0.0))
     m_sk = bpy.data.meshes.new("Elma_LinenSkirt_Mesh")
     m_sk.from_pydata([tuple(v) for v in skirt_geom["verts"]], [], skirt_geom["faces"])
@@ -219,12 +219,12 @@ def build_sculpted_meadow_props(sky1):
     mat_sk = make_3tier_material(
         "Mat_Elma_LinenSkirt_Impasto",
         sk_pig["ivory_ridge"],
-        sk_pig["ivory_crest"],
-        sk_pig["periwinkle_shadow"],
+        np.array([0.702, 0.725, 0.788], dtype=np.float32),
+        np.array([0.592, 0.624, 0.698], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.26, t_bright=0.58,
-        normal_perturb_strength=0.16, normal_noise_scale=7.5,
+        normal_perturb_strength=0.18, normal_noise_scale=7.5,
         warm_sun_tint=0.12, cool_shadow_tint=0.18, shadow_mode="indigo",
     )
     # Round 12: Add directional linen-crease ShaderNodeTexWave ('BANDS') modulation to Mat_Elma_LinenSkirt_Impasto

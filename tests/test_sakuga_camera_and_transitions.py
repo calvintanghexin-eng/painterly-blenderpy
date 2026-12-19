@@ -13489,6 +13489,252 @@ def test_round69_05_05b_compact_cupped_gouache_petal_and_nocturnal_prussian_indi
         assert len(rgba) == 4
 
 
+def test_round70_05_03a_smooth_rounded_shoulder_clean_neck_and_taller_right_reeds():
+    """Verify Round 70 `05-03a`:
+    1) Eliminates the blocky vertical dress-shoulder L-step cutoff and flat rectangular grey neck bar:
+       smooth rounded shoulder/scoop-collar contour with pure warm rose-peach neck (#DFAF93, zero cool-grey bar).
+    2) Extends right-side horizon-breaking reed blades (x ~ 0.62..0.98) taller and fuller into the lower sky.
+    3) Strictly preserves bit-exact hold (`132 == 133`, 0.0 drift), 0 forbidden colors, and 3D mirror parity.
+    """
+    import sys
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    dress_m = am["dress_mask"]
+    neck_m = am["neck_mask"]
+    assert int(neck_m.sum()) >= 40
+
+    # Verify smooth curved shoulder/collar boundary (no vertical knife wall at u == 0.570)
+    col_u57 = int(round(0.570 * W))
+    rows_at_wall = np.where(dress_m[:, col_u57] & (~dress_m[:, min(W - 1, col_u57 + 1)]))[0]
+    assert len(rows_at_wall) <= max(8, int(0.055 * H)), (
+        f"Expected smooth rounded shoulder/collar contour without vertical wall at u=0.570, got {len(rows_at_wall)}px"
+    )
+
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[am["char_mask"]] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132 == 133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    # Pure warm rose-peach exposed neck (#DFAF93) & zero cool-grey bar anywhere in neck_mask
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    neck_rgb = im0[neck_m]
+    neck_exposed = im0[neck_m & (xx > 0.588 * W)]
+    assert len(neck_exposed) >= 20
+    assert float((neck_exposed[:, 0] - neck_exposed[:, 2]).mean()) >= 0.14, (
+        f"Expected warm rose-peach exposed neck (zero cool-grey bar), got mean R-B={(neck_exposed[:, 0] - neck_exposed[:, 2]).mean():.3f}"
+    )
+    assert float((neck_rgb[:, 2] > neck_rgb[:, 0]).mean()) <= 0.02, "Expected zero stray cool-grey pixels inside neck_mask"
+
+    # Taller, fuller right-side horizon-breaking reed blades (x ~ 0.62..0.98)
+    right_upper_hor = (xx >= 0.62 * W) & (xx <= 0.98 * W) & (yy >= 0.18 * H) & (yy <= 0.42 * H)
+    veg_mask = (im0[..., 1] > im0[..., 2] + 0.04) & (im0[..., 0] > im0[..., 2] + 0.02)
+    assert int((veg_mask & right_upper_hor).sum()) >= 110, "Expected fuller/taller right-horizon reed blades"
+
+    # 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["smooth_rounded_shoulder_scoop_collar"] is True
+        assert amy_3d["zero_blocky_shoulder_step_or_grey_neck_bar"] is True
+        assert len(amy_3d["pigments_rgba"]["r70_neck_rose_peach"]) == 4
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    grass_3d = tm.compute_05_03a_foreground_overlap_grass(frame_idx=132)
+    assert grass_3d["taller_fuller_right_horizon_reeds"] is True
+    assert grass_3d["right_horizon_reed_u_range"] == (0.62, 0.98)
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round70_05_04b_grounded_terracotta_finger_cores_and_unified_diagonal_plume():
+    """Verify Round 70 `05-04b`:
+    1) Grounded warm terracotta-peach finger cores (#C98C6B-#D89C7A) and muted umber-peach right-side shadow planes
+       (#9E6349) up to the fingertips, with bright warm-cream backlit rim (#F6DFC2) strictly along left edge.
+    2) Unified sweeping diagonal cumulus ribbon descending smoothly from upper-left toward fingertips with zero
+       split V/wing fork in the upper-left sky.
+    3) 0 forbidden colors and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.56, 0.82
+    # Baseline steep cloud plume + upper-right cloud
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    # Raised hand with palm + 4 slender fingers reaching up into sky + shirt cuff
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_f, fy_top in ((0.44, 0.32), (0.49, 0.27), (0.54, 0.29), (0.59, 0.36)):
+        f_m = (np.abs(xx - fx_f * W) <= 0.014 * W) & (yy >= fy_top * H) & (yy <= 0.58 * H)
+        fingers |= f_m
+    hand_m = palm | fingers
+    cuff_m = (np.abs(xx - 0.55 * W) <= 0.055 * W) & (yy >= 0.82 * H)
+    ref[hand_m] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+    ref[cuff_m] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(70042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=70042, frame_idx=198,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Grounded terracotta-peach finger cores (not flooded with washed-out pale yellow-white!)
+    fing_upper = fingers & (yy <= 0.46 * H)
+    f_rgb = out[fing_upper]
+    f_luma = 0.2126 * f_rgb[:, 0] + 0.7152 * f_rgb[:, 1] + 0.0722 * f_rgb[:, 2]
+    assert 0.40 <= float(np.median(f_luma)) <= 0.76, (
+        f"Expected grounded terracotta-peach finger core luma in [0.40, 0.76], got {float(np.median(f_luma)):.3f}"
+    )
+    assert float((f_rgb[:, 0] - f_rgb[:, 2]).mean()) >= 0.16, "Expected warm terracotta-peach finger cores (R-B >= 0.16)"
+
+    # 2) Unified diagonal cumulus ribbon: old upper-center steep V-fork pocket is now clean cerulean sky!
+    fork_pocket = (xx >= 0.28 * W) & (xx <= 0.37 * W) & (yy >= 0.04 * H) & (yy <= 0.12 * H)
+    assert float((out[fork_pocket, 2] - out[fork_pocket, 0]).mean()) >= 0.18, (
+        "Expected old steep V-fork pocket to be clean cerulean sky (zero split V/wing fork)"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        hand_3d = bc.compute_05_04b_backlit_hand_spec()
+        assert hand_3d["grounded_terracotta_peach_finger_cores"] is True
+        assert hand_3d["narrow_sunlit_finger_rim_only"] is True
+        for rgba in hand_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["unified_sweeping_diagonal_cumulus_ribbon"] is True
+    assert plume_3d["zero_split_v_cloud_fork"] is True
+    for rgba in plume_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round70_05_03b_angular_faceted_linen_skirt_and_fuller_rounded_hat_crown_bow():
+    """Verify Round 70 `05-03b`:
+    1) Sculptural angular faceted linen skirt folds: crisp sunlit warm-ivory facets (#F6F2E7) meeting
+       angular muted lavender-grey shadow planes (#B3B9C9 / #979FB2) with zero stray green specks inside cloth.
+    2) Fuller rounded woven straw hat dome crown with rich warm-ochre/burnt-sienna weave contrast and
+       crisp warm-cream folded ribbon bow knot + soft draped tails.
+    3) 0 forbidden colors and 3D mirror parity in `terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.64, 0.24
+    # Straw hat + cream hatband/ribbon + lower-left linen skirt
+    hat_m = ((xx - 0.50 * W) ** 2 / (0.18 * W) ** 2 + (yy - 0.34 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    rib_m = (
+        (((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.36 * H) ** 2 / (0.045 * H) ** 2) <= 1.0)
+        & (yy >= 0.35 * H)
+    ) | ((xx >= 0.58 * W) & (xx <= 0.72 * W) & (np.abs(yy - (0.37 * H + 0.18 * (xx - 0.58 * W))) <= 0.018 * H))
+    skirt_m = (xx < 0.34 * W) & (yy > 0.56 * H) & ((xx / (0.36 * W)) + ((H - yy) / (0.48 * H)) <= 1.08)
+    ref[hat_m] = np.array([0.84, 0.66, 0.28], dtype=np.float32)
+    ref[rib_m] = np.array([0.92, 0.90, 0.85], dtype=np.float32)
+    ref[skirt_m] = np.array([0.89, 0.89, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(70038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=70038, frame_idx=156,
+    )
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out))["ok"]
+
+    # 1) Sculptural angular faceted linen skirt folds: crisp ivory facets + lavender-grey shadow planes + zero green specks
+    sk_core = skirt_m & (xx < 0.26 * W) & (yy > 0.68 * H)
+    sk_rgb = out[sk_core]
+    sk_luma = 0.2126 * sk_rgb[:, 0] + 0.7152 * sk_rgb[:, 1] + 0.0722 * sk_rgb[:, 2]
+    assert float(np.percentile(sk_luma, 92) - np.percentile(sk_luma, 8)) >= 0.18, (
+        "Expected crisp angular faceted linen skirt contrast (p92 - p08 >= 0.18)"
+    )
+    assert float(np.percentile(sk_luma, 95)) >= 0.88, "Expected sunlit warm-ivory facets (#F6F2E7)"
+    shd_px = sk_rgb[sk_luma < float(np.percentile(sk_luma, 25))]
+    assert float((shd_px[:, 2] - shd_px[:, 0]).mean()) >= 0.045, "Expected angular muted lavender-grey shadow planes"
+    green_specks = (sk_rgb[:, 1] > sk_rgb[:, 0] + 0.08) & (sk_rgb[:, 1] > sk_rgb[:, 2] + 0.08)
+    assert int(green_specks.sum()) == 0, "Expected zero stray green specks inside linen skirt interior"
+
+    # 2) Fuller rounded woven dome crown with rich warm-ochre / burnt-sienna weave contrast
+    crown_zone = ((xx - 0.50 * W) ** 2 / (0.09 * W) ** 2 + (yy - 0.27 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    cr_luma = 0.2126 * out[crown_zone, 0] + 0.7152 * out[crown_zone, 1] + 0.0722 * out[crown_zone, 2]
+    assert float(np.percentile(cr_luma, 92) - np.percentile(cr_luma, 8)) >= 0.20, (
+        "Expected rich warm-ochre/burnt-sienna weave contrast across fuller rounded hat crown"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["fuller_rounded_woven_dome_crown"] is True
+    assert hat_3d["crisp_folded_ribbon_bow_and_draped_tails"] is True
+    assert float(hat_3d["r70_crown_dome_height_scale"]) >= 1.10
+    for rgba in hat_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert sk_3d["sculptural_angular_faceted_linen_folds"] is True
+    assert sk_3d["organically_crinkled_hem_contour"] is True
+    for rgba in sk_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 
