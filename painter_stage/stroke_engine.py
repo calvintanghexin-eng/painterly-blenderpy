@@ -1119,16 +1119,18 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
                 is_cuff = local_mask & (yy_h >= cuff_y_line) & (yy_h >= y_cuff_min)
         is_hand = local_mask & (~is_cuff)
 
-        # Warm, luminous backlit slim young male hand palette (authentic Yorushika sunlit summer skin!)
-        hand_deep = np.array([0.688, 0.610, 0.582], dtype=np.float32)  # soft cool backlit dorsal shadow hollow
-        hand_shd  = np.array([0.790, 0.708, 0.660], dtype=np.float32)  # warm backlit dorsal plane
-        hand_mid  = np.array([0.896, 0.818, 0.752], dtype=np.float32)  # luminous sunlit pale skin on finger shafts & ridges
-        hand_rim  = np.array([0.968, 0.912, 0.812], dtype=np.float32)  # warm golden-ivory backlit translucent finger rim!
-        hand_line = np.array([0.525, 0.456, 0.432], dtype=np.float32)  # delicate Moebius contour line
-        cuff_lit  = np.array([0.955, 0.942, 0.908], dtype=np.float32)  # sunlit crisp white cotton cuff
-        cuff_mid  = np.array([0.885, 0.890, 0.908], dtype=np.float32)  # mid white cotton linen
-        cuff_shd  = np.array([0.728, 0.762, 0.838], dtype=np.float32)  # soft backlit periwinkle-slate linen drapery shadow
-        cuff_line = np.array([0.520, 0.558, 0.655], dtype=np.float32)  # crisp Moebius cuff edge seam
+        # Round 21 + 54: Sculptural backlit gouache hand (#F4C49C sunlit peach-apricot knuckle/metacarpal planes
+        # vs #BD7052-#964F3A warm rose-terracotta palm hollow, tight directional #FFF4CC sunlit finger rim!)
+        # + chiseled cream-white (#FAF6EC) & cool periwinkle-slate (#7E90B8-#9AAAD0) wrinkled shirt cuff!
+        hand_deep = np.array([0.588, 0.310, 0.227], dtype=np.float32)  # #964F3A deep rose-sienna dorsal shadow hollow
+        hand_shd  = np.array([0.741, 0.439, 0.322], dtype=np.float32)  # #BD7052 warm rose-terracotta palm hollow
+        hand_mid  = np.array([0.957, 0.769, 0.612], dtype=np.float32)  # #F4C49C sunlit peach-apricot knuckle/metacarpal plane
+        hand_rim  = np.array([0.960, 0.932, 0.784], dtype=np.float32)  # #FFF4CC crisp directional golden-cream sunlit rim
+        hand_line = np.array([0.525, 0.340, 0.275], dtype=np.float32)  # delicate warm sienna contour line
+        cuff_lit  = np.array([0.958, 0.946, 0.910], dtype=np.float32)  # #FAF6EC chiseled sunlit cream-white linen
+        cuff_mid  = np.array([0.848, 0.870, 0.920], dtype=np.float32)  # mid white cotton linen
+        cuff_shd  = np.array([0.545, 0.612, 0.768], dtype=np.float32)  # #7E90B8-#9AAAD0 deep periwinkle-slate linen fold
+        cuff_line = np.array([0.465, 0.522, 0.668], dtype=np.float32)  # crisp Moebius cuff edge seam
 
         if np.any(is_hand):
             # Anatomical backlit hand model (100% locked to 3D silhouette -> ZERO swimming, ZERO stipple noise!):
@@ -1145,12 +1147,12 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
             q78 = float(np.percentile(lh_vals, 78))
             lum_n = np.clip((lum_sm - q18) / max(q78 - q18, 0.05), 0.0, 1.0)
             thin_w = np.clip((16.0 * s - dist_in) / (15.0 * s), 0.0, 1.0)
-            core_sh = np.clip(1.0 - d_palm, 0.0, 1.0) * 0.48
+            core_sh = np.clip(1.0 - d_palm, 0.0, 1.0) * 0.52
             dir_l = np.clip(0.56 - 0.50 * (fx_h - 0.48) - 0.38 * (fy_h - 0.46), 0.0, 1.0)
-            shade_v = 0.26 * lum_n + 0.40 * thin_w + 0.28 * dir_l + tendon_ridge - core_sh
+            shade_v = 0.26 * lum_n + 0.38 * thin_w + 0.32 * dir_l + tendon_ridge - core_sh
 
-            # Crisp, noise-free 3-plane Moebius hand shading with gentle 2-px soft transition across Cel bands
-            t_hi = np.clip((shade_v - 0.47) / 0.06, 0.0, 1.0)
+            # Crisp, noise-free 3-plane Moebius hand shading with sculpted peach-apricot vs rose-terracotta contrast
+            t_hi = np.clip((shade_v - 0.46) / 0.06, 0.0, 1.0)
             t_lo = np.clip((shade_v - 0.25) / 0.07, 0.0, 1.0)
             base_hand_c = (
                 hand_deep[None, None, :] * (1.0 - t_lo[..., None])
@@ -1159,12 +1161,12 @@ def _paint_cel_character_pass(canvas, base_rgb, char_mask, brushes, sky, shot, i
             )
             char_buf[is_hand] = base_hand_c[is_hand]
 
-            # Round 11: Refined warm backlit translucent sunlight rim along spread fingers, finger-webs & thumb
-            # with slightly richer golden-ivory translucency near upper backlit fingertips + preserved silhouette crispness!
-            rim_reach = np.where(fy_h < 0.62, 12.2 * s, 8.0 * s)
-            rim_k = np.clip((rim_reach - dist_in) / rim_reach, 0.0, 1.0) ** 1.55
-            sky_bias = np.clip(0.76 + 0.26 * (0.65 - fy_h) - 0.14 * (fx_h - 0.45), 0.44, 1.0)
-            rk = np.clip(rim_k * sky_bias * 0.86, 0.0, 0.88)
+            # Round 54: Tight directional sunlit golden-cream rim (brightest along sun-facing upper-left
+            # finger & thumb ridges, tapering smoothly off along the lower shaded thumb underside!)
+            rim_reach = np.where(fy_h < 0.58, 7.6 * s, 4.2 * s)
+            rim_k = np.clip((rim_reach - dist_in) / np.maximum(rim_reach, 1.0), 0.0, 1.0) ** 1.75
+            sky_bias = np.clip(0.84 + 0.32 * (0.58 - fy_h) - 0.22 * (fx_h - 0.42), 0.18, 1.0)
+            rk = np.clip(rim_k * sky_bias * 0.80, 0.0, 0.84)
             char_buf[is_hand] = char_buf[is_hand] * (1.0 - rk[is_hand, None]) + hand_rim[None, :] * rk[is_hand, None]
 
             # Subtle cast shadow of crisp shirt cuff onto wrist skin (2..5*s px directly above cuff seam)
@@ -2869,21 +2871,47 @@ def _paint_backlit_cloud_plume_procedural(
     """
     s = float(H) / 720.0
     rng = np.random.default_rng((int(seed) + int(b_state) * 31) & 0xFFFFFFFF)
-    cloud_b = brushes.get("cloud", brushes["flat"])
-    cloud_v = brushes.get("cloud_val", brushes.get("flat_val"))
-    sweep_b = brushes.get("sweep", brushes["flat"])
-    sweep_v = brushes.get("sweep_val", brushes.get("flat_val"))
+    flat_b = brushes.get("flat", brushes.get("cloud"))
+    flat_v = brushes.get("flat_val", brushes.get("cloud_val"))
+    sweep_b = brushes.get("sweep", flat_b)
+    sweep_v = brushes.get("sweep_val", flat_v)
 
-    c_slate = np.array([0.428, 0.498, 0.696], dtype=np.float32)
-    c_peri = np.array([0.556, 0.626, 0.794], dtype=np.float32)
-    c_half = np.array([0.752, 0.796, 0.882], dtype=np.float32)
-    c_cream = np.array([0.928, 0.902, 0.822], dtype=np.float32)
-    c_ochre = np.array([0.916, 0.868, 0.724], dtype=np.float32)
-    c_rim = np.array([0.952, 0.916, 0.768], dtype=np.float32)
+    # Round 2 (Sakuga R2): Bold, blocky warm-cream gouache cumulus mass with subtle flat periwinkle shadow planes
+    c_slate = np.array([0.468, 0.532, 0.722], dtype=np.float32)
+    c_peri = np.array([0.592, 0.654, 0.812], dtype=np.float32)
+    c_half = np.array([0.798, 0.822, 0.884], dtype=np.float32)
+    c_cream = np.array([0.940, 0.916, 0.836], dtype=np.float32)
+    c_ochre = np.array([0.928, 0.884, 0.742], dtype=np.float32)
+    c_rim = np.array([0.958, 0.926, 0.784], dtype=np.float32)
 
-    # Natural diagonal-vertical ascending plume spine from lower-mid (0.50*W, 0.74*H) up to upper-left (0.33*W, 0.05*H)
-    x_bot, y_bot = 0.50 * float(W), 0.74 * float(H)
-    x_top, y_top = 0.33 * float(W), 0.05 * float(H)
+    # Round 51: Mirror deeper sweeping cerulean-azure dry-brush sky strokes behind the diagonal cumulus plume
+    c_sky_cer_dp = np.array([0.238, 0.452, 0.798], dtype=np.float32)
+    c_sky_cer_md = np.array([0.332, 0.556, 0.862], dtype=np.float32)
+    for si_sky in range(12):
+        su0 = float(rng.uniform(-0.08, 0.72)) * float(W)
+        sv0 = float(rng.uniform(0.06, 0.82)) * float(H)
+        slen = float(rng.uniform(0.28, 0.52)) * float(W)
+        sang = math.radians(-18.0 + float(rng.uniform(-14.0, 14.0)))
+        bi_sk = si_sky % len(flat_b)
+        draw_curved_stroke(
+            sky_canvas,
+            su0, sv0,
+            su0 + slen * math.cos(sang), sv0 + slen * math.sin(sang),
+            float(rng.uniform(-0.03, 0.03)) * float(W),
+            float(rng.uniform(0.030, 0.056)) * float(H),
+            flat_b[bi_sk], c_sky_cer_dp if (si_sky % 2 == 0) else c_sky_cer_md, None, 0.28,
+            val_mod_tex=(flat_v[bi_sk] if flat_v is not None else None),
+            val_strength=0.042, capillary_rim=0.0,
+        )
+
+    # Round 48 + 49 + 50 + 66: Chunky faceted broad-brush diagonal upper-left cumulus bank descending from upper-left
+    # (0.10*W, 0.06*H) toward the reaching fingertips (0.45*W, 0.56*H) — #FDF8EA sunlit crowns + #8FA4C8 cool
+    # periwinkle-slate undersides, plus 3 delicate wispy trailing puffs!
+    c_peri_soft = np.array([0.561, 0.643, 0.784], dtype=np.float32)  # #8FA4C8 cool periwinkle-slate underside
+    c_peri_hi = np.array([0.652, 0.728, 0.852], dtype=np.float32)    # #A6BAD9 periwinkle-slate facet transition
+    c_cream = np.array([0.960, 0.948, 0.892], dtype=np.float32)      # #FDF8EA sunlit warm-cream crown (palette-safe)
+    x_bot, y_bot = 0.45 * float(W), 0.56 * float(H)
+    x_top, y_top = 0.10 * float(W), 0.06 * float(H)
     dx_sp, dy_sp = x_top - x_bot, y_top - y_bot
     L_sp = max(math.hypot(dx_sp, dy_sp), 1.0)
     ux_sp, uy_sp = dx_sp / L_sp, dy_sp / L_sp
@@ -2892,67 +2920,91 @@ def _paint_backlit_cloud_plume_procedural(
     if nx_sp < 0.0:
         nx_sp, ny_sp = -nx_sp, -ny_sp
 
-    n_lobes = 11
+    n_lobes = 18
     for li in range(n_lobes):
         u = float(li) / float(max(n_lobes - 1, 1))
-        # Organic billowing width envelope (fuller in mid-plume, tapered at base & summit)
-        env_w = (0.55 + 0.55 * math.sin(math.pi * (0.12 + 0.78 * u))) * (0.048 * float(W))
-        wob = float(rng.uniform(-0.18, 0.18)) * env_w
+        # Round 50: Full billowing diagonal cumulus bank with closed upper-left underside arch
+        tail_taper = float(np.clip(u / 0.24, 0.30, 1.0))
+        ul_taper = float(np.clip((1.28 - u) / 0.48, 0.70, 1.0)) if u > 0.76 else 1.0
+        env_w = (1.02 + 0.58 * math.sin(math.pi * (0.14 + 0.78 * u))) * (0.084 * float(W)) * tail_taper * ul_taper
+        wob = float(rng.uniform(-0.10, 0.10)) * env_w
         cx = x_bot + u * dx_sp + wob * nx_sp
         cy = y_bot + u * dy_sp + wob * ny_sp
-        seg_l = (0.125 + 0.05 * math.sin(u * math.pi)) * L_sp
-        sag = float(rng.uniform(-0.14, 0.14)) * seg_l
-        bi = li % len(cloud_b)
-        b_tex = cloud_b[bi]
-        v_tex = cloud_v[bi] if cloud_v is not None else None
+        seg_l = (0.135 + 0.035 * math.sin(u * math.pi)) * L_sp * (0.65 + 0.35 * ul_taper)
+        sag = float(rng.uniform(-0.05, 0.05)) * seg_l
+        bi = li % len(flat_b)
+        b_tex = flat_b[bi]
+        v_tex = flat_v[bi] if flat_v is not None else None
+        tail_alp = float(np.clip((0.30 + 0.70 * tail_taper) * (0.62 + 0.38 * ul_taper), 0.30, 1.0))
 
-        # 1) Cool slate-periwinkle volumetric billow shadow shifted toward anti-sun right/lower belly
-        sh_x = cx + nx_sp * (0.38 * env_w)
-        sh_y = cy + ny_sp * (0.38 * env_w) + 4.0 * s
-        c_sh = c_slate if (li % 3 == 0) else c_peri
+        # 1) Soft cool periwinkle-slate underside shadow plane (#A8BEDC-#BCCCE2) closing the upper-left belly
+        sh_x = cx + nx_sp * (0.34 * env_w)
+        sh_y = cy + ny_sp * (0.34 * env_w) + 3.0 * s
+        c_sh = c_peri_soft if (li % 3 != 0) else c_peri_hi
         draw_curved_stroke(
             sky_canvas,
             sh_x - 0.50 * seg_l * ux_sp, sh_y - 0.50 * seg_l * uy_sp,
             sh_x + 0.50 * seg_l * ux_sp, sh_y + 0.50 * seg_l * uy_sp,
-            sag, env_w * 0.92, b_tex, c_sh, None, 0.76,
-            val_mod_tex=v_tex, val_strength=0.042, capillary_rim=0.0,
+            sag, env_w * 0.92, b_tex, c_sh, None, 0.84 * tail_alp,
+            val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0,
         )
 
-        # 2) Soft pearlescent periwinkle-cream mid-billow
+        # 2) Bold cohesive warm-cream gouache mid-body plane
         draw_curved_stroke(
             sky_canvas,
-            cx - 0.48 * seg_l * ux_sp, cy - 0.48 * seg_l * uy_sp,
-            cx + 0.48 * seg_l * ux_sp, cy + 0.48 * seg_l * uy_sp,
-            sag * 0.8, env_w * 0.84, b_tex, c_half if (li % 2 == 0) else c_cream, None, 0.74,
-            val_mod_tex=v_tex, val_strength=0.038, capillary_rim=0.0,
+            cx - 0.50 * seg_l * ux_sp, cy - 0.50 * seg_l * uy_sp,
+            cx + 0.50 * seg_l * ux_sp, cy + 0.50 * seg_l * uy_sp,
+            sag * 0.4, env_w * 0.96, b_tex, c_cream if (li % 3 != 2) else c_half, None, 0.90 * tail_alp,
+            val_mod_tex=v_tex, val_strength=0.026, capillary_rim=0.0,
         )
 
-        # 3) Warm-cream / pale-ochre sunlit cloud crown along sunward upper-left edge
-        cr_x = cx - nx_sp * (0.28 * env_w)
-        cr_y = cy - ny_sp * (0.28 * env_w) - 3.0 * s
+        # 3) Rounded-blocky warm-cream sunlit cumulus crown block along sunward upper-left edge
+        cr_x = cx - nx_sp * (0.24 * env_w)
+        cr_y = cy - ny_sp * (0.24 * env_w) - 2.0 * s
         c_cr = c_ochre if (li % 2 == 1) else c_cream
         draw_curved_stroke(
             sky_canvas,
             cr_x - 0.46 * seg_l * ux_sp, cr_y - 0.46 * seg_l * uy_sp,
             cr_x + 0.46 * seg_l * ux_sp, cr_y + 0.46 * seg_l * uy_sp,
-            -sag * 0.6, env_w * 0.66, b_tex, c_cr, None, 0.82,
-            val_mod_tex=v_tex, val_strength=0.044, capillary_rim=0.0,
+            -sag * 0.35, env_w * 0.78, b_tex, c_cr, None, 0.92 * tail_alp,
+            val_mod_tex=v_tex, val_strength=0.028, capillary_rim=0.0,
         )
 
-        # 4) Sweeping upward hog-bristle / palette-knife sunlit golden-cream rim catchlight
-        if li % 2 == 0 or u > 0.45:
-            si = (li * 2 + 1) % len(sweep_b)
-            rm_x = cx - nx_sp * (0.46 * env_w)
-            rm_y = cy - ny_sp * (0.46 * env_w) - 4.0 * s
+        # 4) Rounded sunlit cream-gold rim catchlight plane (no upward-spiking wisps at top tip!)
+        if li % 2 == 0 or u > 0.42:
+            rm_x = cx - nx_sp * (0.38 * env_w)
+            rm_y = cy - ny_sp * (0.38 * env_w) - 2.5 * s
             draw_curved_stroke(
                 sky_canvas,
-                rm_x - 0.42 * seg_l * ux_sp, rm_y - 0.42 * seg_l * uy_sp,
-                rm_x + 0.52 * seg_l * ux_sp, rm_y + 0.52 * seg_l * uy_sp,
-                sag * 0.5, max(5.0 * s, env_w * 0.34),
-                sweep_b[si], c_rim, None, 0.78,
-                val_mod_tex=(sweep_v[si] if sweep_v is not None else None),
-                val_strength=0.048, capillary_rim=0.0,
+                rm_x - 0.38 * seg_l * ux_sp, rm_y - 0.38 * seg_l * uy_sp,
+                rm_x + 0.40 * seg_l * ux_sp, rm_y + 0.40 * seg_l * uy_sp,
+                sag * 0.25, max(6.5 * s, env_w * 0.46),
+                b_tex, c_rim, None, 0.86,
+                val_mod_tex=v_tex,
+                val_strength=0.028, capillary_rim=0.0,
             )
+
+    # Round 47: Organic asymmetrical billowing upper-right cumulus cluster matching REF 1797447375823.jpg
+    # (1 primary irregular multi-lobed sunlit warm-cream puff + 2 smaller varied companion wisps, zero parallel bars!)
+    ur_cluster_specs = [
+        # (u0, v0, u1, v1, sag_f, hw_f, c_col, alpha)
+        (0.79, 0.19, 0.96, 0.17,  0.035, 0.032, c_peri,  0.58),  # Primary soft periwinkle-slate cloud base
+        (0.77, 0.16, 0.95, 0.12, -0.045, 0.036, c_cream, 0.84),  # Primary billowing warm-cream cumulus dome
+        (0.82, 0.12, 0.93, 0.10, -0.030, 0.026, c_rim,   0.78),  # Sunlit asymmetrical upper-crown puff
+        (0.70, 0.09, 0.77, 0.07,  0.018, 0.012, c_rim,   0.56),  # Detached airy upper-left feathered wisp
+        (0.86, 0.26, 0.96, 0.25, -0.012, 0.010, c_half,  0.48),  # Small trailing lower-right companion tuft
+    ]
+    for si_u, (u0_s, v0_s, u1_s, v1_s, sag_f, hw_f, c_us, alp_us) in enumerate(ur_cluster_specs):
+        bi_u = si_u % len(flat_b)
+        draw_curved_stroke(
+            sky_canvas,
+            u0_s * float(W), v0_s * float(H),
+            u1_s * float(W), v1_s * float(H),
+            sag_f * float(W), hw_f * float(W),
+            flat_b[bi_u], c_us, None, alp_us,
+            val_mod_tex=(flat_v[bi_u] if flat_v is not None else None),
+            val_strength=0.028, capillary_rim=0.0,
+        )
 
 
 def _paint_macro_white_petal_procedural(
@@ -2994,13 +3046,17 @@ def _paint_macro_white_petal_procedural(
     pyy, pxx = np.mgrid[py0:py1, px0:px1].astype(np.float32)
     dxp = pxx - fx
     dyp = pyy - fy
-    u_r = (dxp * ca_m + dyp * sa_m) / L_mp
+    # Round 56: Wider, gentler floating-boat cupped wildflower petal arch (~14% broader span,
+    # gracefully pinched/upturned left tip, softly scalloped luminous upper-right crest)
+    L_boat_mp = L_mp * 1.14
+    u_r = (dxp * ca_m + dyp * sa_m) / L_boat_mp
     v_r = (-dxp * sa_m + dyp * ca_m) / W_mp
-    # Graceful slender cupped wildflower petal arch (soft natural tapered/rounded outer tip)
-    v_c = v_r - (0.34 * (u_r * u_r - 0.34) + 0.06 * u_r)
+    v_c = v_r - (0.28 * (u_r * u_r - 0.32) + 0.04 * u_r)
     u01 = (u_r + 1.0) * 0.5
     u_s = np.clip(u01, 0.0, 1.0)
-    asym = 1.0 + 0.14 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)
+    left_pinch_p = 1.0 - 0.22 * np.exp(-(((u_s - 0.10) / 0.14) ** 2))
+    ur_scallop_p = 1.0 + 0.055 * np.sin((u_s - 0.40) * 5.8) * np.clip((u_s - 0.36) / 0.34, 0.0, 1.0)
+    asym = (1.0 + 0.14 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)) * left_pinch_p * np.where(v_c < 0, ur_scallop_p, 1.0)
     hw_p = (np.maximum(u_s, 0.0) ** 0.66) * (np.maximum(1.0 - u_s, 0.0) ** 0.46) * 2.42 * asym
     paper_pt = get_paper_texture(H, W, state=b_state)[py0:py1, px0:px1]
     in_p = (u01 > 0.0) & (u01 < 1.0)
@@ -3009,40 +3065,45 @@ def _paint_macro_white_petal_procedural(
     a_p = np.where(in_p, np.clip((1.15 * s - sdf_p) / (2.85 * s), 0.0, 1.0), 0.0).astype(np.float32)
     a_p *= np.clip(u01 / 0.032, 0.0, 1.0) * np.clip((1.0 - u01) / 0.036, 0.0, 1.0)
 
-    # Palette-safe botanical gouache pigments (zero pure white/black, zero pink/magenta or cyan/teal!)
-    p_lit   = np.array([0.930, 0.906, 0.818], dtype=np.float32)  # warm luminous cream
-    p_ochre = np.array([0.858, 0.790, 0.625], dtype=np.float32)  # warm pale-ochre botanical base & primary vein
-    p_mid   = np.array([0.842, 0.854, 0.886], dtype=np.float32)  # cool pearlescent ivory body
-    p_cup   = np.array([0.652, 0.714, 0.854], dtype=np.float32)  # cool periwinkle-indigo vein & cup shadow
-    p_under = np.array([0.455, 0.532, 0.745], dtype=np.float32)  # cool moonlit-indigo underside rim
+    # Round 48 + Round 53: Luminous warm cream-ivory sunlit cup (#FFF8E6-#F5EBD2) vs. richer cupped
+    # silver-periwinkle fold shadows (#7E93C4 / #667CAE) matching REF 1797447251436.jpg
+    p_lit   = np.array([0.960, 0.934, 0.846], dtype=np.float32)  # #FFF8E6-derived warm cream-ivory curled crest
+    p_ochre = np.array([0.922, 0.863, 0.729], dtype=np.float32)  # warm sunlit cream-ivory base & primary rib
+    p_mid   = np.array([0.896, 0.878, 0.844], dtype=np.float32)  # warm pearlescent ivory halftone
+    p_cup   = np.array([0.494, 0.576, 0.769], dtype=np.float32)  # #7E93C4 richer cupped silver-periwinkle fold
+    p_under = np.array([0.400, 0.486, 0.682], dtype=np.float32)  # #667CAE deep cupped silver-periwinkle underside
 
-    # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper cup, +1 = lower curved edge)
+    # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper rim, +1 = lower curved underside)
     v_n = np.clip(v_c / np.maximum(hw_p, 0.12), -1.2, 1.2)
-    # Translucent gouache thickness gradient & velvety moonlit-indigo underside lip
-    mid_ridge = np.exp(-(((v_n - 0.14) / 0.56) ** 2)) * (0.48 + 0.52 * np.maximum(np.sin(math.pi * u_s), 0.0) ** 0.75)
-    upper_cup = np.clip((-v_n - 0.14) / 0.80, 0.0, 1.0) ** 1.20
-    lower_under = np.clip((v_n - 0.58) / 0.42, 0.0, 1.0) ** 1.45 * (0.65 + 0.35 * u_s)
-    bt = (np.clip(1.0 - u_s / 0.34, 0.0, 1.0) ** 1.55 * 0.34)[..., None]
+    # Round 3: Sculpted curved botanical petal modeling (warm cream crown + crisp periwinkle-lavender underside)
+    crown_arch = np.exp(-(((v_n + 0.08) / 0.52) ** 2)) * (0.45 + 0.55 * np.maximum(np.sin(math.pi * u_s), 0.0) ** 0.72)
+    upper_cup = np.clip((-v_n - 0.40) / 0.58, 0.0, 1.0) ** 1.35
+    lower_under = np.clip((v_n - 0.36) / 0.54, 0.0, 1.0) ** 1.25 * (0.68 + 0.32 * u_s)
+    bt = (np.clip(1.0 - u_s / 0.32, 0.0, 1.0) ** 1.60 * 0.30)[..., None]
 
-    pet_buf = (p_mid * (1.0 - 0.54 * mid_ridge[..., None]) + p_lit * (0.54 * mid_ridge[..., None])).astype(np.float32)
+    pet_buf = (p_mid * (1.0 - 0.66 * crown_arch[..., None]) + p_lit * (0.66 * crown_arch[..., None])).astype(np.float32)
     pet_buf = (pet_buf * (1.0 - bt) + p_ochre * bt).astype(np.float32)
-    pet_buf = (pet_buf * (1.0 - (0.44 * upper_cup)[..., None]) + p_cup * (0.44 * upper_cup)[..., None]).astype(np.float32)
-    pet_buf = (pet_buf * (1.0 - (0.46 * lower_under)[..., None]) + p_under * (0.46 * lower_under)[..., None]).astype(np.float32)
+    pet_buf = (pet_buf * (1.0 - (0.32 * upper_cup)[..., None]) + p_cup * (0.32 * upper_cup)[..., None]).astype(np.float32)
+    pet_buf = (pet_buf * (1.0 - (0.58 * lower_under)[..., None]) + p_under * (0.58 * lower_under)[..., None]).astype(np.float32)
 
-    # Delicate organic curved radiating botanical petal veins modulated by cold-press paper tooth
-    fan_coord = v_n / (0.40 + 0.72 * (u_s ** 0.68))
-    org_w = 0.28 * np.sin(u_s * 4.8 + v_n * 2.6) + 0.16 * np.cos(u_s * 8.4 - v_n * 3.8)
-    vw1 = np.cos(fan_coord * math.pi * 4.4 + org_w)
-    vw2 = np.cos(fan_coord * math.pi * 8.2 - org_w * 1.15)
-    vein_p = np.clip((vw1 - 0.56) / 0.44, 0.0, 1.0) ** 1.85
-    vein_f = np.clip((vw2 - 0.62) / 0.38, 0.0, 1.0) ** 1.75
-    t_mod = np.clip(0.70 + 0.42 * paper_pt, 0.32, 1.22)
-    v_env = np.clip(u_s / 0.12, 0.0, 1.0) * np.clip((1.0 - u_s) / 0.10, 0.0, 1.0)
-    w_warm = np.clip(vein_p * v_env * t_mod * 0.20, 0.0, 0.24)[..., None]
-    w_cool = np.clip(vein_f * v_env * t_mod * 0.17, 0.0, 0.21)[..., None]
-    vein_warm = p_ochre * (0.52 - 0.22 * u_s[..., None]) + p_lit * (0.48 + 0.22 * u_s[..., None])
+    # Round 3 + Round 57: 4 graceful sweeping curved parabolic botanical rib/vein ridges + longitudinal silk crease folds
+    arch_u = np.sin(math.pi * u_s)
+    rib_0 = np.exp(-(((v_n - (-0.04 + 0.10 * arch_u)) / 0.13) ** 2))
+    rib_u1 = np.exp(-(((v_n - (-0.10 - 0.34 * (u_s ** 0.72) * (1.0 - 0.18 * u_s))) / 0.11) ** 2))
+    rib_l1 = np.exp(-(((v_n - ( 0.06 + 0.32 * (u_s ** 0.76) * (1.0 - 0.15 * u_s))) / 0.11) ** 2))
+    rib_l2 = np.exp(-(((v_n - ( 0.18 + 0.48 * (u_s ** 0.80))) / 0.12) ** 2))
+    silk_fan_p = (v_n + 0.08 * np.sin(u_s * 3.8 - 0.35)) / (0.44 + 0.56 * (u_s ** 0.70))
+    silk_w_p = np.sin(silk_fan_p * 9.8 + 0.80 * np.sin(u_s * 3.2 + 0.4))
+    vein_p = np.clip(np.maximum(np.maximum(rib_0, 0.78 * np.maximum(rib_u1, rib_l1)), 0.72 * np.clip(silk_w_p, 0.0, 1.0)), 0.0, 1.0)
+    vein_f = np.clip(np.maximum(np.maximum(rib_l2, 0.55 * rib_u1 * upper_cup), 0.68 * np.clip(-silk_w_p, 0.0, 1.0)), 0.0, 1.0)
+    t_mod = np.clip(0.74 + 0.36 * paper_pt, 0.36, 1.18)
+    v_env = np.clip(u_s / 0.10, 0.0, 1.0) * np.clip((1.0 - u_s) / 0.09, 0.0, 1.0)
+    w_warm = np.clip(vein_p * v_env * t_mod * 0.30, 0.0, 0.32)[..., None]
+    w_cool = np.clip(vein_f * v_env * t_mod * 0.26, 0.0, 0.28)[..., None]
+    p_dove_p = np.array([0.632, 0.694, 0.834], dtype=np.float32)
+    vein_warm = p_ochre * (0.48 - 0.20 * u_s[..., None]) + p_lit * (0.52 + 0.20 * u_s[..., None])
     pet_buf = pet_buf * (1.0 - w_warm) + vein_warm * w_warm
-    pet_buf = pet_buf * (1.0 - w_cool) + p_cup * w_cool
+    pet_buf = pet_buf * (1.0 - w_cool) + (0.55 * p_dove_p + 0.45 * p_cup)[None, None, :] * w_cool
 
     # Overlay 11 directional dry-brush gouache vein & thickness strokes following the petal curvature!
     def _pt_local(u_loc, v_loc):
@@ -4242,13 +4303,18 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
             W, H, eff_frame, wind_state, char_mask=(char_mask if has_char else None), down_amt=down_amt,
         )
 
-    # Round S8: On 05-04b (subjective lying-down upward POV matching 05-05a!), draw lush backlit meadow framing grass
-    # strictly BEHIND Amy's raised hand so his hand & white shirt cuff rise cleanly in front of both grass and sky!
+    # Round S8 + Round 5 (Cut 3): On 05-04b (subjective lying-down upward POV matching 05-05a!), draw lush backlit
+    # meadow framing grass strictly BEHIND Amy's raised hand, with a crisp arrival foreground grass-parting gust
+    # across the opening 6 frames (strictly on-2s locked) carrying 05-04a's upward ascent momentum!
     if override_info is None and sid_curr == "05-04b":
+        lf_4b = int(info.get("local_f24", 99))
+        hold_4b = lf_4b // 2
+        parting_gust = 0.96 if hold_4b == 0 else (0.56 if hold_4b == 1 else (0.22 if hold_4b == 2 else 0.0))
         draw_upward_framing_grass(
             canvas, W, H, sky, brushes, int(info.get("content_f12", frame_idx)), "F4",
             roll_deg=0.0, cam_field=m_prof, abstraction=0.0,
             b_state=b_state, b_pos_px=b_pos_px, sample_bilinear_fn=_sample_bilinear,
+            sakuga_tension=parting_gust,
         )
 
     # ==================================================================
@@ -4609,11 +4675,18 @@ def render_painterly_frame(cache_npz_path, anchors, brushes, params=None,
                                val_tex=v_t, val_strength=(0.40 if is_mac else 0.34))
             else:
                 if is_mac and info.get("special_mode") == "f5_petal_macro":
-                    # Round 9: Sculpted botanical gouache macro white wildflower petal on 05-05b
-                    L_mp = 0.255 * H  # ~184*s px half-length -> graceful delicate floating wildflower petal
-                    W_mp = L_mp * 0.38
+                    # Round 9 + Round 45 (Cut 4): Sculpted botanical gouache macro white wildflower petal on 05-05b
+                    # oriented as a broader graceful floating boat (~21.5 deg upward-right tilt, ~26% wider span)
+                    # with gentle, hypnotic on-2s rotational drift + subtle macro push leading into 05-06a!
+                    lf_5b = int(info.get("local_f24", 0))
+                    hold_5b = float(lf_5b // 2)
+                    push_5b = 1.0 + 0.028 * min(3.0, hold_5b)
+                    drift_rot_5b = 0.032 * min(3.0, hold_5b)
+                    L_mp = 0.320 * H * push_5b  # ~26% broader horizontal floating-boat span
+                    W_mp = L_mp * 0.34
+                    boat_ang_5b = math.radians(-21.5) + drift_rot_5b
                     _paint_macro_white_petal_procedural(
-                        canvas, fx, fy, L_mp, W_mp, fl["rot_rad"], brushes, s, b_state=b_state
+                        canvas, fx, fy, L_mp, W_mp, boat_ang_5b, brushes, s, b_state=b_state
                     )
                     continue
 

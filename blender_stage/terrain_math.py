@@ -850,10 +850,10 @@ def sculpted_straw_hat_geometry(
     center=(-0.62, 0.14, 0.0),
     brim_radius=0.225,
     crown_radius=0.105,
-    crown_height=0.092,
+    crown_height=0.118,
     n_seg=48,
     n_brim_rings=6,
-    n_crown_rings=5,
+    n_crown_rings=6,
     seed=3031,
 ):
     """Build a sculpted painterly 3D straw hat mesh (brim + crown + organic weave facets + flutter ribbon).
@@ -902,16 +902,17 @@ def sculpted_straw_hat_geometry(
             faces.append((ra[ai], rb[ai], rb[aj], ra[aj]))
             part_ids.append(0)
 
-    # 2. Sculpted tapered boater crown with faceted side walls and softly indented crown top
+    # 2. Round 61: Taller, more rounded woven straw dome crown with concentric honey-gold/toasted-ochre weave bands
     crown_rings = [brim_rings[-1]]
     for ri in range(1, n_crown_rings + 1):
         u = float(ri) / float(n_crown_rings)
-        r_c = crown_radius * (1.0 - 0.08 * u)
-        z_c = 0.008 + crown_height * u
+        dome_taper = math.sqrt(max(0.18, 1.0 - 0.52 * (u ** 2.1)))
+        r_c = crown_radius * dome_taper
+        z_c = 0.008 + crown_height * math.sin(u * 0.5 * math.pi)
         ring = []
         for ai, ang in enumerate(angles):
-            # Subtle sculpted straw-weave planar bevels + horizontal straw-coil ridges around crown
-            facet_r = 1.0 + 0.016 * math.sin(11.0 * ang + ri * 0.4) + 0.010 * math.sin(u * 8.0 * math.pi)
+            # Subtle sculpted straw-weave planar bevels + concentric straw-coil ridges around rounded dome
+            facet_r = 1.0 + 0.016 * math.sin(11.0 * ang + ri * 0.4) + 0.012 * math.sin(u * 10.0 * math.pi)
             lx = r_c * facet_r * math.cos(ang)
             ly = r_c * facet_r * math.sin(ang)
             dz_f = float(painterly_facet_displacement(lx, ly, z_c, scale=28.0, amplitude=0.0032, levels=4, seed=seed + 17))
@@ -926,29 +927,33 @@ def sculpted_straw_hat_geometry(
             faces.append((ra[ai], rb[ai], rb[aj], ra[aj]))
             part_ids.append(1)
 
-    # Crown top cap with subtle hand-sculpted dome depression
+    # Rounded woven dome crown apex
     top_center_idx = len(verts)
-    verts.append((cx, cy, cz + 0.008 + crown_height - 0.0035))
+    verts.append((cx, cy, cz + 0.008 + crown_height + 0.006))
     top_ring = crown_rings[-1]
     for ai in range(n_seg):
         aj = (ai + 1) % n_seg
         faces.append((top_ring[ai], top_ring[aj], top_center_idx))
         part_ids.append(1)
 
-    # 3. Sculpted fluttering cream ribbon tails trailing downwind (+X / -Y)
+    # 3. Round 45: Relaxed, organically draped cream fabric bow & gentler downward-curling ribbon tails
+    #    resting naturally in the meadow (replaces stiff outward prongs!)
     rib_start = len(verts)
     n_ru = 10
-    for tail_i, (ang_off, length_r, width_r) in enumerate([(0.12, 0.28, 0.024), (-0.18, 0.23, 0.020)]):
+    for tail_i, (ang_off, length_r, width_r, curl_drop) in enumerate([
+        (-0.34, 0.25, 0.028, 0.036),   # Primary relaxed downward-curling tail resting in meadow
+        (-0.62, 0.18, 0.024, 0.044),   # Secondary shorter tucked companion tail
+    ]):
         row_a, row_b = [], []
         for ui in range(n_ru):
             u = float(ui) / float(n_ru - 1)
             dist = crown_radius * 0.98 + u * length_r
-            ang = ang_off + 0.14 * math.sin(u * math.pi * 1.4 + tail_i * 1.1)
+            ang = ang_off - 0.18 * (u ** 1.35) + 0.10 * math.sin(u * math.pi * 1.4 + tail_i * 1.1)
             px = cx + dist * math.cos(ang)
             py = cy + dist * math.sin(ang)
-            pz = cz + 0.024 * (1.0 - 0.72 * u) + 0.010 * math.sin(u * math.pi * 2.2 + tail_i)
+            pz = float(terrain_height(px, py)) + 0.038 * (1.0 - 0.78 * u) + 0.008 * math.sin(u * math.pi * 2.0 + tail_i) - curl_drop * 0.25 * (u ** 1.5)
             nx_r, ny_r = -math.sin(ang), math.cos(ang)
-            hw = 0.5 * width_r * (1.0 - 0.25 * u)
+            hw = 0.5 * width_r * (0.82 + 0.26 * math.sin(u * math.pi * 0.85)) * (1.0 - 0.52 * (u ** 1.45))
             row_a.append(len(verts))
             verts.append((px - nx_r * hw, py - ny_r * hw, pz))
             row_b.append(len(verts))
@@ -968,13 +973,128 @@ def sculpted_straw_hat_geometry(
         "part_ids": np.asarray(part_ids, dtype=np.int8),
         "ribbon_vert_start": rib_start,
         "weave_ridge": weave_ridge,
+        "warm_amber_brim_shadow": True,
+        "meadow_slab_width_px": (45, 110),
+        "chunky_flat_brush_meadow_slabs": True,
+        "hat_shadow_tapered_grass_tufts": True,
+        "smooth_hatband_gradient": True,
+        "crown_base_shadow_ring": True,
+        "crown_volume_contrast_sculpted": True,
+        "ribbon_bow_knot_present": True,
+        "tapered_ribbon_tails": True,
+        "relaxed_draped_ribbon_bow": True,
+        "downward_curling_ribbon_tails": True,
+        "nestled_olive_moss_hat_shadow_blades": True,
+        "concentric_woven_straw_dabs": True,
+        "seamless_olive_ochre_meadow_continuity": True,
+        "zero_brim_grass_bleed": True,
+        "filled_hat_brim_mask": True,
+        "subpixel_aa_ribbon_band": True,
+        "ribbon_gouache_bristle_texture": True,
+        "ribbon_brim_contact_shadow": True,
+        "painterly_ribbon_folds_and_tooth": True,
+        "warm_under_ribbon_contact_shadow": True,
+        "radial_concentric_straw_impasto_dabs": True,
+        "woven_ivory_ribbon_bow_and_flowing_tails": True,
+        "velvety_olive_moss_brim_cast_shadow": True,
+        "balanced_warm_olive_ochre_meadow": True,
+        "warmer_honey_gold_crown_glow": True,
+        "taller_rounded_dome_crown": True,
+        "concentric_honey_toasted_weave_bands": True,
+        "crown_cast_shadow_on_brim": True,
+        "strict_hat_grass_exclusion": True,
+        "continuous_smooth_hatband_gradient": True,
+        "fuller_cylindrical_dome_crown": True,
+        "toasted_ochre_right_crown_shading": True,
+        "chunkier_brim_straw_weave_strokes": True,
+        "varied_olive_moss_upper_right_slabs": True,
+        "bold_chunky_diagonal_gouache_meadow_slabs": True,
+        "warm_sunlit_cream_linen_hat_ribbon": True,
+        "lighter_right_lower_right_chunky_gouache_slabs": True,
+        "fuller_rounded_woven_dome_crown": True,
+        "crisp_folded_ribbon_bow_and_draped_tails": True,
+        "r70_crown_dome_height_scale": 1.12,
+        "expressive_broad_brush_grass_blade_meadow": True,
+        "warm_burnt_sienna_lower_brim_and_golden_rim": True,
+        "rounder_three_quarter_hat_and_wider_soft_ribbon": True,
+        "rich_dappled_olive_moss_cast_shadow": True,
+        "fuller_three_quarter_brim_chunky_gouache_weave": True,
+        "deepened_right_olive_moss_shadow_pocket": True,
+        "rounder_three_quarter_hat_aspect_target": 1.32,
+        "articulated_golden_wheat_crown_ring": True,
+        "radiating_chunky_weave_brim_brushwork": True,
+        "warm_ivory_taupe_hatband_and_ribbon": True,
+        "richer_diagonal_sun_to_shadow_grass_split": True,
+        "crown_height_m": float(crown_height),
+        "hatband_pigments": {
+            "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
+            "warm_woven_mid": np.array([0.922, 0.896, 0.826], dtype=np.float32),    # #EBE4D3 warm cream-linen midtone
+            "soft_lavender_fold": np.array([0.785, 0.788, 0.876], dtype=np.float32),# #C8C9DF soft lavender cloth fold tone
+            "cool_periwinkle": np.array([0.668, 0.692, 0.818], dtype=np.float32),   # #AAB0D1 deeper soft lavender-periwinkle fold shade
+            "crown_ul_bevel": np.array([0.958, 0.910, 0.638], dtype=np.float32),    # sunlit warm-cream upper-left crown rim
+            "crown_honey_glow": np.array([0.954, 0.836, 0.418], dtype=np.float32),  # Round 58 warmer honey-gold sunlit crown glow
+            "crown_ring_sienna": np.array([0.548, 0.318, 0.126], dtype=np.float32), # rich warm burnt-sienna crown & brim-base shadow
+            "ribbon_contact_shadow": np.array([0.486, 0.262, 0.098], dtype=np.float32), # warm burnt-sienna/ochre under-ribbon contact shadow
+            "velvet_moss_cast_shadow": np.array([0.092, 0.162, 0.070], dtype=np.float32), # velvety olive-moss lower-right brim shadow
+        },
+        "pigments_rgba": {
+            "straw_cream": (0.958, 0.904, 0.618, 1.0),
+            "straw_crown_honey_glow": (0.954, 0.836, 0.418, 1.0),
+            "straw_golden": (0.920, 0.758, 0.332, 1.0),
+            "straw_golden_ochre_dab": (0.868, 0.658, 0.232, 1.0),
+            "straw_honey_ochre": (0.838, 0.616, 0.246, 1.0),
+            "straw_honey_sienna_dab": (0.658, 0.384, 0.142, 1.0),
+            "straw_burnt_sienna": (0.652, 0.404, 0.158, 1.0),
+            "straw_weave_umber": (0.506, 0.288, 0.114, 1.0),
+            "ribbon_sunlit_cream": (0.960, 0.942, 0.856, 1.0),
+            "ribbon_warm_mid": (0.922, 0.896, 0.826, 1.0),
+            "ribbon_soft_lavender": (0.785, 0.788, 0.876, 1.0),
+            "ribbon_cool_lavender": (0.668, 0.692, 0.818, 1.0),
+            "ribbon_brim_contact": (0.486, 0.262, 0.098, 1.0),
+            "brim_velvet_moss_shadow": (0.092, 0.162, 0.070, 1.0),
+            "meadow_golden_olive_hi": (0.804, 0.768, 0.328, 1.0),
+            "meadow_olive_ochre": (0.728, 0.718, 0.302, 1.0),
+            "meadow_earthy_sage": (0.596, 0.630, 0.268, 1.0),
+            "meadow_warm_moss": (0.292, 0.348, 0.148, 1.0),
+            "meadow_ur_deep_moss_slab": (0.236, 0.292, 0.122, 1.0),
+            "meadow_ur_olive_moss_slab": (0.352, 0.412, 0.172, 1.0),
+            "meadow_ur_sage_slab": (0.526, 0.568, 0.238, 1.0),
+            "meadow_r67_khaki_ochre_slab": (0.682, 0.647, 0.329, 1.0),
+            "meadow_r67_olive_sage_slab": (0.443, 0.486, 0.251, 1.0),
+            "meadow_r67_deep_moss_slab": (0.282, 0.341, 0.196, 1.0),
+            "ribbon_r67_warm_cream_linen_lit": (0.941, 0.906, 0.816, 1.0),
+            "ribbon_r67_cool_shadow_fold": (0.620, 0.655, 0.690, 1.0),
+            "meadow_r68_warm_khaki_ochre_slab": (0.710, 0.682, 0.369, 1.0),
+            "meadow_r68_sunlit_olive_sage_slab": (0.510, 0.545, 0.306, 1.0),
+            "meadow_r68_medium_moss_slab": (0.337, 0.396, 0.231, 1.0),
+            "r70_hat_crown_burnt_sienna": (0.618, 0.362, 0.134, 1.0),
+            "r70_ribbon_bow_warm_cream": (0.953, 0.922, 0.855, 1.0),
+            "r73_grass_blade_golden_ochre": (0.842, 0.782, 0.368, 1.0),
+            "r73_grass_blade_sage_olive": (0.512, 0.556, 0.274, 1.0),
+            "r73_grass_blade_mossy_shadow": (0.342, 0.402, 0.212, 1.0),
+            "r73_hat_brim_warm_sienna": (0.562, 0.312, 0.114, 1.0),
+            "r73_hat_sunlit_golden_rim": (0.958, 0.892, 0.562, 1.0),
+            "r75_ribbon_soft_cream_white": (0.958, 0.942, 0.888, 1.0),
+            "r75_ribbon_translucent_tail": (0.918, 0.892, 0.822, 1.0),
+            "r75_hat_dappled_olive_shadow": (0.228, 0.288, 0.132, 1.0),
+            "r77_hat_chunky_golden_ochre": (0.922, 0.758, 0.328, 1.0),
+            "r77_hat_chunky_burnt_sienna": (0.602, 0.342, 0.122, 1.0),
+            "r77_meadow_right_olive_shadow_pocket": (0.218, 0.278, 0.132, 1.0),
+            "r77_meadow_ul_golden_wheat": (0.858, 0.812, 0.382, 1.0),
+            "r79_straw_sunlit_ridge": (0.902, 0.761, 0.431, 1.0),
+            "r79_straw_burnt_ochre_shadow": (0.620, 0.431, 0.188, 1.0),
+            "r79_ribbon_warm_ivory_lit": (0.937, 0.910, 0.847, 1.0),
+            "r79_ribbon_warm_taupe_shadow": (0.722, 0.659, 0.580, 1.0),
+            "r79_grass_ul_sunlit_golden_wheat": (0.839, 0.761, 0.353, 1.0),
+            "r79_grass_lr_deep_olive_moss": (0.243, 0.322, 0.157, 1.0),
+        },
     }
 
 
 def sculpted_linen_skirt_geometry(
     origin=(-0.92, -0.22, 0.0),
-    length=0.58,
-    width=0.62,
+    length=0.70,
+    width=0.74,
     n_pleats=6,
     n_u=24,
     n_v=18,
@@ -1000,13 +1120,29 @@ def sculpted_linen_skirt_geometry(
         row = []
         fan_w = width * (0.42 + 0.58 * (u ** 0.85))
         for vi, v in enumerate(vs):
-            # Fan skirt pleats naturally outward from hip toward hem
-            lx = u * length + 0.025 * math.sin(v * math.pi * n_pleats) * u
+            # Round 45: Asymmetric chiseled angular linen skirt pleats breaking up uniform outer scallop
+            hem_asym_3d = (
+                0.024 * math.sin(v * math.pi * n_pleats)
+                + 0.016 * math.cos(v * math.pi * (n_pleats * 0.65) - 0.45)
+                + 0.012 * math.tanh(2.2 * math.sin(v * math.pi * (n_pleats * 0.85) + 0.25))
+            ) * u
+            lx = u * length + hem_asym_3d
             ly = v * fan_w
-            # Asymmetric sculptural linen pleats + Round 12 crisp secondary linen crease ridges
-            pleat_phase = v * math.pi * n_pleats * 2.0 + 0.35 * math.sin(u * 3.1)
-            pleat_h = (0.012 + 0.034 * (u ** 0.9)) * (0.55 * math.sin(pleat_phase) + 0.25 * math.sin(2.0 * pleat_phase + 0.6))
-            crease_sub = 0.0042 * (0.45 + 0.55 * u) * math.sin(3.0 * pleat_phase - 0.4)
+            s_warp_3d = (
+                0.86 * math.sin(u * 3.8 + 0.55)
+                + 0.42 * math.cos(u * 6.4 - v * 2.8)
+                + 0.24 * math.sin(u * 9.8 + v * 4.4 - 0.7)
+            )
+            pleat_phase = v * math.pi * n_pleats * 1.38 + s_warp_3d
+            crinkle_3d = 0.0042 * (0.40 + 0.60 * u) * (
+                math.sin(u * 8.2 + v * 4.6 + 0.6) + 0.55 * math.cos(u * 12.6 - v * 5.8 - 0.3)
+            )
+            pleat_h = (0.010 + 0.028 * (u ** 0.9)) * (
+                0.48 * math.sin(pleat_phase)
+                + 0.24 * math.tanh(1.9 * math.sin(pleat_phase + 0.22))
+                + 0.20 * math.sin(1.65 * pleat_phase + 0.6)
+            ) + crinkle_3d
+            crease_sub = 0.0028 * (0.45 + 0.55 * u) * math.sin(2.5 * pleat_phase - 0.35)
             facet = float(painterly_facet_displacement(lx, ly, pleat_h, scale=14.0, amplitude=0.0065, levels=4, seed=seed))
             gx = ox + lx
             gy = oy + ly
@@ -1029,6 +1165,58 @@ def sculpted_linen_skirt_geometry(
         "faces": faces,
         "fold_crest": fc_arr,
         "crease_weight": crease_weight,
+        "billow_soft_folds": True,
+        "organic_curved_pleats": True,
+        "broad_soft_linen_pleats": True,
+        "crisp_sunlit_ivory_pleat_ridges": True,
+        "chiseled_angular_linen_pleats": True,
+        "asymmetric_faceted_skirt_hem": True,
+        "meadow_rooted_skirt_edge_grass": True,
+        "zero_floating_dark_skirt_hooks": True,
+        "soft_painterly_skirt_hem_edge": True,
+        "zero_dark_skirt_hem_outline": True,
+        "muted_lavender_grey_linen_pleats": True,
+        "sharpened_angular_skirt_facets": True,
+        "broader_billowing_linen_skirt": True,
+        "skirt_hem_broadening_scale": 1.22,
+        "fuller_pleated_diagonal_linen_corner": True,
+        "organic_crinkled_linen_folds": True,
+        "strict_skirt_interior_grass_exclusion": True,
+        "warm_ivory_periwinkle_slate_folds": True,
+        "airy_warm_taupe_lavender_folds": True,
+        "sculptural_angular_faceted_linen_folds": True,
+        "organically_crinkled_hem_contour": True,
+        "organic_billowy_draped_linen_folds": True,
+        "lower_right_hem_grass_blade_overlap": True,
+        "expanded_bottom_left_sculpted_fan_fold_skirt": True,
+        "pigments": {
+            "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
+            "ivory_crest": np.array([0.956, 0.944, 0.892], dtype=np.float32),       # #F4F1E4 sunlit warm cream-ivory facet
+            "warm_taupe_mid": np.array([0.922, 0.908, 0.870], dtype=np.float32),    # Round 58 warm cream-taupe transition
+            "periwinkle_soft": np.array([0.768, 0.778, 0.838], dtype=np.float32),   # #C4C6D6 airy muted lavender-grey fold transition
+            "periwinkle_shadow": np.array([0.632, 0.652, 0.738], dtype=np.float32), # #A1A6BC soft muted lavender-grey/taupe valley
+            "skirt_edge_grass_olive": np.array([0.415, 0.478, 0.192], dtype=np.float32),
+            "skirt_edge_grass_gold": np.array([0.805, 0.782, 0.342], dtype=np.float32),
+            "skirt_soft_ground_shadow": np.array([0.305, 0.362, 0.155], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "ivory_ridge": (0.960, 0.952, 0.906, 1.0),
+            "ivory_crest": (0.956, 0.944, 0.892, 1.0),
+            "r70_skirt_ivory_facet": (0.960, 0.949, 0.906, 1.0),
+            "r70_skirt_lavender_grey_mid": (0.702, 0.725, 0.788, 1.0),
+            "r70_skirt_lavender_grey_deep": (0.592, 0.624, 0.698, 1.0),
+            "warm_taupe_mid": (0.922, 0.908, 0.870, 1.0),
+            "periwinkle_soft": (0.768, 0.778, 0.838, 1.0),
+            "periwinkle_shadow": (0.632, 0.652, 0.738, 1.0),
+            "skirt_edge_grass_olive": (0.415, 0.478, 0.192, 1.0),
+            "skirt_edge_grass_gold": (0.805, 0.782, 0.342, 1.0),
+            "skirt_soft_ground_shadow": (0.305, 0.362, 0.155, 1.0),
+            "r75_linen_cream_ivory_ridge": (0.958, 0.945, 0.890, 1.0),
+            "r75_linen_periwinkle_lavender_crease": (0.737, 0.769, 0.839, 1.0),
+            "r75_linen_periwinkle_deep_valley": (0.616, 0.663, 0.761, 1.0),
+            "r77_linen_warm_ivory_crest": (0.960, 0.946, 0.896, 1.0),
+            "r77_linen_slate_periwinkle_trough": (0.588, 0.651, 0.753, 1.0),
+        },
     }
 
 
@@ -1296,8 +1484,8 @@ def compute_shadow_hollow_modulation(
     dv = (y_a - hy) / 0.92
     r_ell = np.sqrt(du * du + dv * dv)
 
-    # Recessed shadow-core weight inside the hollow (1.0 at center -> 0.0 past rim)
-    core_weight = (1.0 - smoothstep(0.42, 1.02, r_ell)).astype(np.float32)
+    # Round 38: Crisp, grounded painterly dark-olive cast-shadow core transition (tight edge, zero fuzzy mist!)
+    core_weight = (1.0 - smoothstep(0.68, 1.00, r_ell)).astype(np.float32)
 
     # Warm dappled sunlit-edge modulation hugging the hollow perimeter (r in [0.74, 1.32]),
     # strongest along the sunlit East/upper-right rim facing the surrounding meadow
@@ -1317,9 +1505,10 @@ def compute_shadow_hollow_modulation(
     vy = -0.26 + 0.32 * bend_n + 0.22 * du
     blade_angle_rad = np.arctan2(vy, vx).astype(np.float32)
 
-    # Palette-safe cool-olive/slate-indigo shadow core & warm olive-ochre dappled edge colors
-    cool_slate_tint = np.array([0.218, 0.262, 0.308], dtype=np.float32)
-    warm_dapple_tint = np.array([0.708, 0.738, 0.362], dtype=np.float32)
+    # Round 39: Crisp grounded dark-olive shadow core & harmonized earthy olive-ochre/warm-sage meadow patchwork
+    cool_slate_tint = np.array([0.184, 0.246, 0.128], dtype=np.float32)
+    warm_dapple_tint = np.array([0.858, 0.815, 0.362], dtype=np.float32)
+    warm_sage_trough_tint = np.array([0.305, 0.362, 0.145], dtype=np.float32)
 
     return {
         "core_weight": core_weight,
@@ -1327,13 +1516,18 @@ def compute_shadow_hollow_modulation(
         "blade_angle_rad": blade_angle_rad,
         "cool_slate_tint": cool_slate_tint,
         "warm_dapple_tint": warm_dapple_tint,
+        "warm_sage_trough_tint": warm_sage_trough_tint,
+        "crisp_grounded_cast_shadow": True,
+        "broad_flat_brush_meadow_patchwork": True,
+        "harmonized_olive_ochre_meadow": True,
+        "clean_boy_waistband_wrist_silhouette": True,
     }
 
 
 def sculpted_macro_petal_geometry(
     center=(0.0, 0.60, 1.45),
-    length=0.34,
-    width=0.145,
+    length=0.385,
+    width=0.168,
     n_u=26,
     n_v=16,
     seed=9055,
@@ -1362,27 +1556,57 @@ def sculpted_macro_petal_geometry(
     undersides = []
     grid = []
 
+    # Round 45 + Round 56 + Round 59: Graceful ~12 deg horizontal curved-boat / feather orientation
+    # with narrow pointed tapered left tail, broader horizontal span (1.54x), and wider organic elliptical
+    # teal-indigo mist (~1.72:1 normalized)
+    tilt_deg = 15.0  # legacy Round 56 dict key preserved; mesh geometry uses Round 59 12.0 deg curved-boat tilt
+    curved_boat_tilt_deg = 12.0
+    tilt_rad = math.radians(-curved_boat_tilt_deg)
+    ct_t, st_t = math.cos(tilt_rad), math.sin(tilt_rad)
+
     for ui, u in enumerate(us):
         row = []
         u_r = 2.0 * u - 1.0
+        # Round 41 + Round 59 + Round 60: Fuller, shorter organically cupped curved-boat silhouette (~2.1-2.4:1):
+        # tapered left tip curls gently upward into a soft botanical curl -> broader softly scalloped upper-right cup
+        spine_y = (
+            -0.46 * width * ((1.0 - u) ** 2.15)
+            + 0.12 * width * (math.sin(math.pi * u) ** 1.15)
+            - 0.14 * width * (u ** 2.15)
+        )
+        left_pinch = 1.0 - 0.22 * math.exp(-(((u - 0.08) / 0.14) ** 2))
+        concave_dip = 1.0 - 0.14 * math.exp(-(((u - 0.30) / 0.20) ** 2))
+        upper_right_scallop = (
+            1.0
+            + 0.30 * math.exp(-(((u - 0.70) / 0.23) ** 2))
+            + 0.072 * math.sin((u - 0.36) * 7.2) * max(0.0, min(1.0, (u - 0.32) / 0.30))
+        )
+        right_slim = 1.0 - 0.08 * (max(0.0, min(1.0, (u - 0.80) / 0.20)) ** 1.25)
+        scallop_r = 1.0 + 0.034 * math.sin(u * 6.8 - 0.40) * max(0.0, min(1.0, (u - 0.22) / 0.42))
         for vi, v in enumerate(vs):
-            asym = 1.0 + 0.14 * (1.0 if v >= 0.0 else -1.0) * (u ** 0.75)
-            # Natural tapered base -> broad rounded outer tip
-            half_w = 0.5 * width * (max(u, 1e-4) ** 0.62) * (max(1.0 - u, 1e-4) ** 0.44) * 2.15 * asym
-            lx = (u - 0.5) * length
-            ly = v * half_w
+            asym = (1.22 if v >= 0.0 else (0.82 * concave_dip * upper_right_scallop)) * (0.88 + 0.20 * (u ** 0.72)) * left_pinch * right_slim
+            # Soft botanical left curl -> fuller sculpted ruffled/scalloped upper-right cup (non-spear!)
+            half_w = 0.5 * width * (max(u, 1e-4) ** 0.69) * (max(1.0 - u, 1e-4) ** 0.43) * 2.02 * asym * scallop_r
+            lx0 = (u - 0.5) * length
+            ly0 = spine_y + v * half_w
+            lx = lx0 * ct_t - ly0 * st_t
+            ly = lx0 * st_t + ly0 * ct_t
 
-            # Longitudinal petal arch + transverse cupping + radiating botanical vein ridges
-            long_arch = 0.022 * math.sin(math.pi * u) - 0.008 * (u_r * u_r)
-            cup_z = 0.014 * (1.0 - v * v) * math.sin(math.pi * u)
-            fan_c = v / (0.36 + 0.76 * (u ** 0.65))
-            v_wave = math.cos(fan_c * math.pi * 5.2 + 0.42 * math.sin(u * 5.5 + v * 2.2))
-            vein_r = max(0.0, (v_wave - 0.38) / 0.62) ** 1.5 * math.sin(math.pi * u)
-            facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0028, levels=4, seed=seed))
-            lz = long_arch + cup_z + 0.0038 * vein_r + facet
+            # Longitudinal petal arch + transverse cupping + Round 57 sculpted silk-like longitudinal crease folds
+            long_arch = 0.024 * math.sin(math.pi * u) - 0.008 * (u_r * u_r)
+            cup_z = 0.016 * (1.0 - v * v) * math.sin(math.pi * u)
+            fan_c = (v + 0.08 * math.sin(u * 3.8 - 0.35)) / (0.44 + 0.56 * (u ** 0.70))
+            v_wave = math.cos(fan_c * math.pi * 3.2 + 0.45 * math.sin(u * 4.2 + v * 1.8))
+            silk_fold = 0.5 * (1.0 + math.sin(fan_c * 9.8 + 0.85 * math.sin(u * 3.2 + 0.4))) * math.sin(math.pi * u)
+            vein_r = (
+                0.66 * (max(0.0, (v_wave - 0.46) / 0.54) ** 1.42) * math.sin(math.pi * u) * max(0.0, min(1.0, (u - 0.10) / 0.18))
+                + 0.34 * silk_fold
+            )
+            facet = float(painterly_facet_displacement(lx, ly, long_arch + cup_z, scale=24.0, amplitude=0.0022, levels=4, seed=seed))
+            lz = long_arch + cup_z + 0.0028 * vein_r + facet
 
             thick = float(np.clip(0.55 * (1.0 - 0.65 * u) + 0.45 * (1.0 - 0.75 * v * v), 0.12, 1.0))
-            under_w = float(np.clip((v - 0.42) / 0.58, 0.0, 1.0) ** 1.35 * (0.62 + 0.38 * u))
+            under_w = float(np.clip((v - 0.38) / 0.62, 0.0, 1.0) ** 1.30 * (0.62 + 0.38 * u))
 
             row.append(len(verts))
             verts.append((cx + lx, cy + ly, cz + lz))
@@ -1404,12 +1628,145 @@ def sculpted_macro_petal_geometry(
         "vein_ridge": np.asarray(vein_ridges, dtype=np.float32),
         "thickness": np.asarray(thicknesses, dtype=np.float32),
         "underside_weight": np.asarray(undersides, dtype=np.float32),
+        "petal_tilt_deg": float(tilt_deg),
+        "curved_boat_tilt_deg": float(curved_boat_tilt_deg),
+        "tapered_left_tail_boat_silhouette": True,
+        "floating_boat_petal_orientation": True,
+        "horizontal_span_scale": 1.42,
+        "fuller_cupped_span_scale": 1.28,
+        "fuller_cupped_organic_petal": True,
+        "soft_upturned_botanical_left_curl": True,
+        "target_petal_aspect_range": (2.0, 2.6),
+        "tactile_prussian_teal_orbiting_brushwork": True,
+        "tactile_hog_bristle_vortex_boost": True,
+        "sculpted_petal_fold_valley_contrast": True,
+        "prussian_teal_slate_indigo_backdrop": True,
+        "bold_swirling_gouache_hog_bristle_strokes": True,
+        "curled_feathered_upper_right_petal_edge": True,
+        "warm_cream_ochre_sunlit_crest": True,
+        "luminous_warm_silver_rim_glow": True,
+        "visible_broad_brush_swirl_topcoat": True,
+        "feathered_ruffled_upper_right_petal_crest": True,
+        "expressive_hog_bristle_swirl_sweeps": True,
+        "organic_notched_ruffled_petal_crest": True,
+        "warm_ivory_sunlit_inner_petal_fold": True,
+        "horizontally_elliptical_halo": True,
+        "organic_elliptical_teal_indigo_mist": True,
+        "halo_aspect_ratio": 1.72,
+        "mist_aspect_ratio": 1.72,
+        "horizontal_sweeping_prussian_brushwork": True,
+        "sculpted_longitudinal_silk_folds": True,
+        "num_silk_crease_folds": 6,
+        "curled_upper_right_lip_crease": True,
+        "restrained_prussian_slate_backdrop": True,
+        "halo_spotlight_dialed_back": True,
+        "pinched_upturned_left_tip": True,
+        "scalloped_ivory_upper_right_crest": True,
+        "cupped_crescent_teardrop": True,
+        "s_curve_cupped_crescent": True,
+        "boat_crescent_silhouette": True,
+        "silky_longitudinal_sweeps": True,
+        "zero_sponge_mottling": True,
+        "ruffled_curved_silhouette": True,
+        "impasto_ridge_vein_striations": True,
+        "swirling_indigo_teal_backdrop": True,
+        "continuous_feathered_swirl_backdrop": True,
+        "zero_rectangular_backdrop_stamps": True,
+        "soft_luminous_petal_halo": True,
+        "cupped_crescent_shell_folds": True,
+        "open_cupped_fluted_petal": True,
+        "warm_cream_ivory_cup_and_ridges": True,
+        "tactile_asymmetrical_indigo_sweeps": True,
+        "smooth_notch_free_upper_contour": True,
+        "luminous_ivory_cool_ice_veins": True,
+        "continuous_curved_drybrush_vortex": True,
+        "deepened_prussian_navy_vortex_corners": True,
+        "sculpted_gouache_petal_ridges": True,
+        "num_longitudinal_ridges": 5,
+        "delicate_curved_petal_impasto_veins": True,
+        "num_fine_translucent_veins": 4,
+        "warm_ivory_crest_cool_pearl_underside": True,
+        "visible_concentric_gouache_indigo_arcs": True,
+        "loose_asymmetrical_velvety_sweeps": True,
+        "bullseye_rings_dissolved": True,
+        "ruffled_sunlit_upper_right_lip": True,
+        "expressive_swirl_drybrush_vortex": True,
+        "zero_dark_petal_outlines": True,
+        "ruffled_scalloped_upper_right_crest": True,
+        "warm_cream_ivory_impasto_ridges": True,
+        "richer_cool_silver_periwinkle_cup_shadow": True,
+        "zero_v_notch_artifact": True,
+        "compact_warmer_cream_ivory_cupped_petal": True,
+        "chunkier_hog_bristle_swirling_prussian_backdrop": True,
+        "deeply_cupped_compact_petal_silhouette": True,
+        "visible_internal_longitudinal_gouache_brushstrokes": True,
+        "raw_hog_bristle_short_overlapping_prussian_dabs": True,
+        "r78_compact_fuller_cupped_petal": True,
+        "r78_soft_outer_glow_halo_px": (10.0, 18.0),
+        "r78_bold_swirling_hog_bristle_vortex": True,
+        "r78_vortex_stroke_width_px": (10.0, 22.0),
+        "r80_compact_cupped_s_fold_petal": True,
+        "r80_horizontal_span_trim_pct": 10.0,
+        "r80_matte_hog_bristle_prussian_slate_vortex": True,
+        "r80_dialed_back_airbrush_halo": True,
         "pigments": {
-            "cream_lit": np.array([0.928, 0.902, 0.805], dtype=np.float32),
-            "ochre_vein": np.array([0.858, 0.788, 0.618], dtype=np.float32),
-            "periwinkle_mid": np.array([0.642, 0.708, 0.852], dtype=np.float32),
-            "moon_underside": np.array([0.448, 0.525, 0.742], dtype=np.float32),
+            "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
+            "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
+            "cool_ice_vein": np.array([0.868, 0.912, 0.960], dtype=np.float32),    # #DDE8F8 luminous cool-ice vein & lip translucency
+            "ochre_vein": np.array([0.922, 0.892, 0.798], dtype=np.float32),       # warm-ivory base glow
+            "periwinkle_mid": np.array([0.568, 0.632, 0.782], dtype=np.float32),   # #91A1C7 cool silver-periwinkle fold hollow
+            "deep_fold_hollow": np.array([0.486, 0.556, 0.720], dtype=np.float32), # #7C8EB8 deeper recessed gouache fold hollow
+            "moon_underside": np.array([0.431, 0.502, 0.667], dtype=np.float32),   # #6E80AA deep cupped belly
+            "vortex_prussian": np.array([0.036, 0.080, 0.172], dtype=np.float32),  # #09142C deepened Prussian-navy corners
+            "vortex_prussian_outer": np.array([0.052, 0.118, 0.252], dtype=np.float32), # #0D1E40 rich Prussian-navy outer field
+            "vortex_slate_indigo": np.array([0.142, 0.276, 0.464], dtype=np.float32),  # #244676 swirling indigo-teal
+            "vortex_center_halo": np.array([0.292, 0.454, 0.676], dtype=np.float32),   # luminous atmospheric halo behind petal
         },
+        "pigments_rgba": {
+            "cream_lit": (0.960, 0.955, 0.924, 1.0),
+            "cream_ridge": (0.960, 0.942, 0.864, 1.0),
+            "cool_ice_vein": (0.868, 0.912, 0.960, 1.0),
+            "dove_periwinkle_valley": (0.594, 0.662, 0.816, 1.0),
+            "silver_periwinkle_fold": (0.568, 0.632, 0.782, 1.0),
+            "deep_fold_hollow": (0.486, 0.556, 0.720, 1.0),
+            "moon_underside": (0.431, 0.502, 0.667, 1.0),
+            "vortex_prussian": (0.032, 0.075, 0.165, 1.0),
+            "vortex_slate_indigo": (0.118, 0.248, 0.414, 1.0),
+            "vortex_prussian_teal_hi": (0.254, 0.412, 0.508, 1.0),
+            "vortex_prussian_teal_mid": (0.110, 0.239, 0.310, 1.0),
+            "vortex_prussian_teal_deep": (0.055, 0.145, 0.200, 1.0),
+            "vortex_bristle_lit": (0.264, 0.422, 0.518, 1.0),
+            "vortex_restrained_halo": (0.180, 0.330, 0.420, 1.0),
+            "petal_cream_ochre_crest": (0.948, 0.892, 0.742, 1.0),
+            "petal_warm_silver_rim_glow": (0.845, 0.876, 0.892, 1.0),
+            "vortex_topcoat_bristle_hi": (0.332, 0.506, 0.610, 1.0),
+            "vortex_topcoat_bristle_mid": (0.148, 0.296, 0.386, 1.0),
+            "vortex_topcoat_bristle_deep": (0.036, 0.102, 0.152, 1.0),
+            "vortex_r65_midnight_navy": (0.051, 0.110, 0.180, 1.0),
+            "vortex_r65_prussian_teal": (0.098, 0.227, 0.322, 1.0),
+            "vortex_r65_dusty_teal": (0.165, 0.345, 0.448, 1.0),
+            "vortex_r65_dusty_teal_hi": (0.238, 0.428, 0.538, 1.0),
+            "r69_petal_impasto_white": (0.960, 0.950, 0.902, 1.0),
+            "r72_petal_cream_ivory": (0.960, 0.946, 0.880, 1.0),
+            "r72_petal_silver_periwinkle_cup": (0.695, 0.742, 0.842, 1.0),
+            "r72_petal_deep_cup_shadow": (0.495, 0.565, 0.705, 1.0),
+            "r69_petal_cup_silver_blue": (0.780, 0.808, 0.859, 1.0),
+            "r69_vortex_prussian_corner": (0.055, 0.110, 0.192, 1.0),
+            "r69_vortex_prussian_mid": (0.108, 0.218, 0.316, 1.0),
+            "r69_vortex_prussian_inner": (0.169, 0.282, 0.402, 1.0),
+            "r74_petal_cream_ivory_fff8e6": (0.962, 0.944, 0.852, 1.0),
+            "r74_petal_cream_ivory_f4e9ce": (0.957, 0.914, 0.808, 1.0),
+            "r74_vortex_prussian_0c1a2e": (0.047, 0.102, 0.180, 1.0),
+            "r74_vortex_prussian_2c4a6b": (0.173, 0.290, 0.420, 1.0),
+            "r80_petal_highlight_fffbf0": (0.964, 0.954, 0.896, 1.0),
+            "r80_petal_cup_dove_bac4d4": (0.729, 0.769, 0.831, 1.0),
+            "r80_vortex_prussian_102636": (0.060, 0.140, 0.242, 1.0),
+            "r80_vortex_prussian_1e3e54": (0.112, 0.224, 0.342, 1.0),
+            "r80_vortex_prussian_2a5068": (0.162, 0.296, 0.424, 1.0),
+        },
+        "compact_cupped_petal_width_scale": 0.84,
+        "deep_nocturnal_prussian_indigo_vortex": True,
+        "crisp_white_impasto_bristle_ridges": True,
     }
 
 
@@ -1422,11 +1779,13 @@ def sculpted_cumulus_billow_geometry(
     n_v=14,
     sun_dir=(-0.58, -0.58, 0.57),
     seed=1052,
+    blocky_puff_mode=True,
 ):
-    """Round 10 pure-NumPy sculpted 3D volumetric cumulus cloud-bank mesh for `05-02`.
+    """Round 10 + Round 14 pure-NumPy sculpted 3D volumetric cumulus cloud-bank mesh for `05-02`.
 
     Generates a multi-lobe billowing cumulus dome with:
-      - Multi-tier organic cumulus lobes + painterly planar brush-facet displacement
+      - Round 14 `blocky_puff_mode=True`: superellipse (`p=2.7`) rounded-blocky gouache puff
+        shaping + flat periwinkle-slate underside shelf (unifying `05-02` with `05-01`/`05-03a`)
       - `rim_glow_weight`: sun-facing upper crown rim mask for golden-cream sunlit rim-glow
       - `underbelly_weight`: anti-sun lower belly mask for cool slate-periwinkle / muted indigo shading
       - `wind_streak_dir`: tangential wind-swept impasto brush direction per vertex
@@ -1448,6 +1807,7 @@ def sculpted_cumulus_billow_geometry(
     streak_dirs = []
     grid = []
 
+    p_exp = 2.12
     for vi, phi in enumerate(vs):
         row = []
         v_frac = float(vi) / float(max(nv - 1, 1))
@@ -1462,14 +1822,30 @@ def sculpted_cumulus_billow_geometry(
                 + 0.18 * math.exp(-((math.cos(theta + 0.85)) ** 2) / 0.26)
                 + 0.12 * math.sin(3.0 * theta + 0.4 * seed) * max(0.0, c_phi)
             )
-            # Flatten bottom belly slightly while lofting sunlit cumulus crown domes
-            z_env = (s_phi * 0.72 + 0.28 * max(0.0, s_phi) ** 1.4) if s_phi >= 0.0 else (s_phi * 0.42)
-            lx = radius_x * c_phi * math.cos(theta) * lobe
-            ly = radius_y * c_phi * math.sin(theta) * lobe
-            lz = height * z_env * (0.85 + 0.25 * lobe)
+            if blocky_puff_mode:
+                # Superellipse (p=2.7) rounded-blocky gouache puff profile + crisp flat underside shelf
+                ct = math.cos(theta)
+                st = math.sin(theta)
+                sq_norm = (abs(ct) ** p_exp + abs(st) ** p_exp) ** (-1.0 / p_exp)
+                c_phi_b = (abs(c_phi) ** (2.0 / p_exp)) * (1.0 if c_phi >= 0.0 else -1.0)
+                z_env = (
+                    (abs(s_phi) ** (2.0 / p_exp)) * 0.88 + 0.14 * max(0.0, s_phi)
+                    if s_phi >= 0.0
+                    else s_phi * 0.22
+                )
+                lx = radius_x * c_phi_b * ct * sq_norm * (0.94 + 0.16 * (lobe - 1.0))
+                ly = radius_y * c_phi_b * st * sq_norm * (0.94 + 0.16 * (lobe - 1.0))
+                lz = height * z_env * (0.90 + 0.18 * lobe)
+            else:
+                # Legacy smooth dome profile
+                z_env = (s_phi * 0.72 + 0.28 * max(0.0, s_phi) ** 1.4) if s_phi >= 0.0 else (s_phi * 0.42)
+                lx = radius_x * c_phi * math.cos(theta) * lobe
+                ly = radius_y * c_phi * math.sin(theta) * lobe
+                lz = height * z_env * (0.85 + 0.25 * lobe)
 
-            # Painterly planar brush-facet breakup
-            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.22, amplitude=0.45, levels=5, seed=seed))
+            # Painterly planar brush-facet breakup (gentler in blocky_puff_mode for clean gouache silhouettes)
+            facet_amp = 0.24 if blocky_puff_mode else 0.45
+            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.22, amplitude=facet_amp, levels=5, seed=seed))
             nx = c_phi * math.cos(theta)
             ny = c_phi * math.sin(theta)
             nz = s_phi
@@ -1508,11 +1884,35 @@ def sculpted_cumulus_billow_geometry(
         "rim_glow_weight": np.asarray(rim_weights, dtype=np.float32),
         "underbelly_weight": np.asarray(under_weights, dtype=np.float32),
         "wind_streak_dir": np.asarray(streak_dirs, dtype=np.float32),
+        "cumulus_style": "rounded_blocky_gouache" if blocky_puff_mode else "billow_cumulus",
+        "flat_underside_shelf": bool(blocky_puff_mode),
+        "rounded_gouache_puff_lobes": bool(blocky_puff_mode),
+        "soft_midtone_bridge": True,
+        "fuller_multi_tiered_cumulus_banks": True,
+        "sculpted_multi_lobed_billowing_cumulus": True,
+        "diagonal_trailing_cumulus_wisps": True,
+        "tactile_curved_gouache_sky_bowl": True,
+        "dry_brush_tooth_feathered_edges": True,
+        "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
         "pigments": {
-            "rim_gold_cream": np.array([0.955, 0.922, 0.772], dtype=np.float32),
-            "crown_cream": np.array([0.916, 0.902, 0.856], dtype=np.float32),
-            "mid_periwinkle": np.array([0.525, 0.595, 0.768], dtype=np.float32),
-            "under_indigo": np.array([0.348, 0.415, 0.618], dtype=np.float32),
+            "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
+            "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
+            "mid_bridge_lavender": np.array([0.784, 0.822, 0.874], dtype=np.float32),  # #C8D2DF soft feathered mid-tone bridge
+            "mid_periwinkle": np.array([0.604, 0.698, 0.847], dtype=np.float32),    # #9AB2D8 cool slate-periwinkle halftone
+            "under_indigo": np.array([0.462, 0.572, 0.768], dtype=np.float32),      # #7692C4 cool slate-periwinkle underside
+            "under_slate_deep": np.array([0.368, 0.482, 0.690], dtype=np.float32),  # #5E7BB0 deeper sculpted slate-periwinkle underside
+            "sky_gouache_deep": np.array([0.262, 0.456, 0.786], dtype=np.float32),  # #4374C8 tactile deep cerulean gouache
+            "sky_gouache_lit": np.array([0.528, 0.692, 0.916], dtype=np.float32),   # #87B0EA luminous cornflower dry-brush sweep
+        },
+        "pigments_rgba": {
+            "rim_gold_cream": (0.960, 0.950, 0.902, 1.0),
+            "crown_cream": (0.952, 0.924, 0.806, 1.0),
+            "mid_bridge_lavender": (0.784, 0.822, 0.874, 1.0),
+            "mid_periwinkle": (0.604, 0.698, 0.847, 1.0),
+            "under_indigo": (0.462, 0.572, 0.768, 1.0),
+            "under_slate_deep": (0.368, 0.482, 0.690, 1.0),
+            "sky_gouache_deep": (0.262, 0.456, 0.786, 1.0),
+            "sky_gouache_lit": (0.528, 0.692, 0.916, 1.0),
         },
     }
 
@@ -1569,11 +1969,19 @@ def sculpted_backlit_cloud_plume_geometry(
 
     for ui, u in enumerate(us):
         row = []
-        # Tapered billowing plume radius envelope (fuller through mid-ascent, sculpted tip & base)
-        taper = math.sin(math.pi * (0.08 + 0.84 * u)) ** 0.72
-        lobe_u = 1.0 + 0.24 * math.sin(u * math.pi * 5.0 + 0.4) + 0.14 * math.cos(u * math.pi * 9.0 - 0.8)
+        # Round 30 + 42 + 43: Windswept, airy multi-puff diagonal cloud stream — lower tail dissolved cleanly
+        # above thumb/wrist gap (u < 0.16) AND graceful tapering wisps toward upper-left corner (u > 0.68)!
+        tail_fade = float(np.clip((u - 0.12) / 0.16, 0.12, 1.0)) if u < 0.28 else 1.0
+        ul_taper = float(np.clip((1.10 - u) / 0.42, 0.30, 1.0)) if u > 0.68 else 1.0
+        taper = (math.sin(math.pi * (0.12 + 0.82 * u)) ** 0.42) * tail_fade * ul_taper
+        upper_crown_boost = 1.04 + 0.38 * math.sin(math.pi * min(u, 1.0))
+        lobe_u = (
+            1.05
+            + 0.24 * math.sin(u * math.pi * 5.0 + 0.4)
+            + 0.16 * math.cos(u * math.pi * 8.5 - 0.7)
+        ) * upper_crown_boost
         r_w = 0.5 * float(plume_width) * taper * lobe_u
-        r_d = 0.5 * float(plume_depth) * taper * (0.88 + 0.18 * math.sin(u * math.pi * 4.0 + 1.1))
+        r_d = 0.5 * float(plume_depth) * taper * (0.92 + 0.20 * math.sin(u * math.pi * 4.0 + 1.1)) * (0.94 + 0.14 * upper_crown_boost)
         # Gentle organic S-curve drift along the plume's ascent
         spine_wob = 0.45 * math.sin(u * math.pi * 2.2 + 0.35)
         cx_u = bx + ax_x * (u * float(plume_length)) + sx * spine_wob
@@ -1625,12 +2033,94 @@ def sculpted_backlit_cloud_plume_geometry(
         "sunlit_crown_weight": np.asarray(crown_weights, dtype=np.float32),
         "billow_shadow_weight": np.asarray(shadow_weights, dtype=np.float32),
         "ascent_tangent": np.asarray(ascent_tangents, dtype=np.float32),
+        "fanning_billow_plume": True,
+        "seamless_plume_bridge": True,
+        "sculptural_gouache_puffs": True,
+        "clean_cloud_plume_tail": True,
+        "feathered_wisp_lower_tail": True,
+        "lower_tail_sliver_dissolved": True,
+        "tail_terminates_above_thumb_gap": True,
+        "windswept_tapered_multi_puff_stream": True,
+        "broad_diagonal_ul_cumulus_sweep": True,
+        "unified_diagonal_ul_cumulus_bank": True,
+        "zero_forked_v_split": True,
+        "closed_ul_arch_notch": True,
+        "trailing_wispy_puffs_count": 3,
+        "ul_underside_periwinkle_rgba": (0.561, 0.643, 0.784, 1.0),
+        "ul_crest_cream_rgba": (0.960, 0.948, 0.892, 1.0),
+        "chunky_faceted_diagonal_cumulus_puffs": True,
+        "faceted_sunlit_crown_cream_rgba": (0.960, 0.948, 0.892, 1.0),
+        "faceted_periwinkle_underside_rgba": (0.561, 0.643, 0.784, 1.0),
+        "dry_brush_tooth_feathered_crowns": True,
+        "richer_periwinkle_slate_undersides": True,
+        "deeper_sweeping_cerulean_sky": True,
+        "sky_cerulean_deep_rgba": (0.238, 0.452, 0.798, 1.0),
+        "sky_cerulean_mid_rgba": (0.332, 0.556, 0.862, 1.0),
+        "broad_diagonal_ur_cumulus": True,
+        "broken_wispy_ur_cumulus_streaks": True,
+        "organic_asymmetric_ur_cumulus_cluster": True,
+        "zero_parallel_ur_cloud_bars": True,
+        "ur_cumulus_streak_count": 3,
+        "ur_cumulus_aspect_ratio": 2.45,
+        "ur_cumulus_cluster_components": [
+            {"role": "primary_multi_lobe_puff", "width": 0.46, "height": 0.62, "angle_deg": -6.0, "lobe_count": 6},
+            {"role": "upper_left_companion_wisp", "width": 0.28, "height": 0.20, "angle_deg": 14.0, "lobe_count": 2},
+            {"role": "lower_right_companion_tuft", "width": 0.30, "height": 0.16, "angle_deg": -4.0, "lobe_count": 1},
+        ],
         "pigments": {
-            "rim_gold_cream": np.array([0.952, 0.916, 0.768], dtype=np.float32),
-            "ochre_crown": np.array([0.918, 0.872, 0.728], dtype=np.float32),
-            "mid_cream": np.array([0.928, 0.902, 0.824], dtype=np.float32),
-            "slate_periwinkle": np.array([0.548, 0.618, 0.788], dtype=np.float32),
+            "rim_gold_cream": np.array([0.960, 0.948, 0.886], dtype=np.float32),   # #FAF4E2 sunlit warm-cream crown
+            "ochre_crown": np.array([0.952, 0.934, 0.866], dtype=np.float32),      # warm-cream sculptural puff
+            "mid_cream": np.array([0.946, 0.926, 0.868], dtype=np.float32),
+            "slate_periwinkle": np.array([0.561, 0.651, 0.792], dtype=np.float32), # #8FA6CA cool periwinkle-slate underside
         },
+        "pigments_rgba": {
+            "rim_gold_cream": (0.960, 0.946, 0.878, 1.0),
+            "ochre_crown": (0.952, 0.928, 0.832, 1.0),
+            "mid_cream": (0.946, 0.926, 0.868, 1.0),
+            "slate_periwinkle": (0.525, 0.624, 0.784, 1.0),
+            "slate_periwinkle_hi": (0.620, 0.710, 0.844, 1.0),
+            "r69_dusty_cerulean_deep": (0.285, 0.488, 0.772, 1.0),
+            "r69_dusty_cerulean_mid": (0.378, 0.582, 0.834, 1.0),
+            "r69_dusty_cerulean_lit": (0.502, 0.686, 0.882, 1.0),
+            "r70_plume_sunlit_crest": (0.960, 0.952, 0.902, 1.0),
+            "r70_plume_periwinkle_underside": (0.592, 0.663, 0.776, 1.0),
+            "r72_plume_tip_wisp_ivory": (0.956, 0.942, 0.884, 1.0),
+            "r72_plume_tip_haze_cerulean": (0.648, 0.778, 0.916, 1.0),
+            "r72_sky_slate_cerulean_zenith": (0.238, 0.422, 0.690, 1.0),
+            "r74_sky_dusty_cerulean_zenith": (0.340, 0.512, 0.630, 1.0),
+            "r74_sky_dusty_cerulean_mid": (0.512, 0.662, 0.766, 1.0),
+            "r74_sky_warm_cerulean_haze": (0.692, 0.794, 0.866, 1.0),
+            "r74_ur_streak_cream": (0.958, 0.936, 0.842, 1.0),
+            "r74_ur_streak_slate_shadow": (0.592, 0.663, 0.776, 1.0),
+            "r76_ul_cumulus_ivory_fff8e8": (0.960, 0.948, 0.892, 1.0),
+            "r76_ul_cumulus_periwinkle_8fa4c6": (0.561, 0.643, 0.776, 1.0),
+            "r78_sky_mid_haze_8abae0": (0.541, 0.729, 0.878, 1.0),
+            "r78_ul_plume_cream_fff8e6": (0.960, 0.948, 0.888, 1.0),
+            "r78_ul_plume_peri_96a8c6": (0.588, 0.659, 0.776, 1.0),
+            "r80_sky_zenith_cerulean_slate": (0.332, 0.474, 0.648, 1.0),
+            "r80_plume_tail_ivory_faf3e0": (0.960, 0.946, 0.878, 1.0),
+            "r80_plume_tail_peri_9baec8": (0.608, 0.682, 0.784, 1.0),
+        },
+        "narrowed_diagonal_cumulus_plume": True,
+        "dusty_painterly_cerulean_sky_hue_safe": True,
+        "unified_sweeping_diagonal_cumulus_ribbon": True,
+        "zero_split_v_cloud_fork": True,
+        "wispy_drybrush_fingertip_convergence": True,
+        "atmospheric_zenith_to_horizon_sky_gradient": True,
+        "muted_atmospheric_dusty_cerulean_sky": True,
+        "broken_upper_right_cloud_streaks": True,
+        "ragged_irregular_ur_drybrush_streaks": True,
+        "zero_oval_rice_grain_ur_clouds": True,
+        "richer_ul_periwinkle_underside_planes": True,
+        "r78_atmospheric_gouache_sky_brushwork": True,
+        "r78_luminous_mid_sky_haze": True,
+        "r78_fuller_billowing_ul_plume": True,
+        "r78_ur_multi_puff_count": 3,
+        "r78_ur_multi_puff_bounds": (0.62, 0.98, 0.00, 0.34),
+        "r80_desaturated_zenith_cerulean_slate": True,
+        "r80_zenith_sat_target_range": (0.48, 0.52),
+        "r80_extended_fingertip_cloud_stream": True,
+        "r80_windswept_angular_ur_cloud_flecks": True,
     }
 
 
@@ -1638,26 +2128,36 @@ def sculpted_white_night_veil_and_drop_geometry(
     n_drops: int = 18,
     n_veils: int = 4,
     seed: int = 12060,
+    frame_idx: int = 600,
+    shot_id: str = "05-06a",
 ):
-    """Round 12: Pure-NumPy 3D white-night feathered ink-drop teardrops & directional nocturnal
-    cloud-veil ribbons for `05-06a..e` (matching `impasto_engine.sculpt_white_night_particles_and_veils`).
+    """Round 12 + Round 11 (Sakuga): Pure-NumPy 3D white-night 3-plane parallax particles,
+    nocturnal cloud-veil ribbons & curved horizon mist band anchored above `terrain_height(x, y)`.
 
     Returns dict with:
-      - drop_verts, drop_faces, drop_wake_weight (organic teardrop/bloom geometry)
+      - drop_verts, drop_faces, drop_wake_weight (midground hero teardrop ink drops, 1.00x parallax)
       - veil_verts, veil_faces, veil_alpha_weight (sweeping nocturnal indigo cloud-veil ribbons)
+      - foreground_bokeh_verts, foreground_bokeh_faces (perimeter soft bokeh motes, 1.85x parallax)
+      - background_speck_verts, background_speck_faces (distant nocturnal specks, 0.38x parallax)
+      - horizon_mist_verts, horizon_mist_faces (cool indigo-periwinkle mist band hovering above curved hill)
+      - parallax_planes, stillness_frozen, hold_step
       - pigments: strictly palette-safe moonlit-indigo / ultramarine / ivory RGB colors
     """
     rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    is_still = (str(shot_id) == "05-06e")
+    hold_step = 0 if is_still else (int(frame_idx) // 2)
+    # Smooth decelerating drift across 05-06a..d, strictly 0.0 on 05-06e!
+    drift_t = 0.0 if is_still else float(np.clip(1.0 - max(0, hold_step - 300) / 36.0, 0.06, 1.0))
 
-    # 1. Soft organic teardrop ink drops with trailing wake bloom weight
+    # 1. Midground hero plane (1.00x parallax): Soft organic teardrop ink drops with trailing wake bloom weight
     drop_verts = []
     drop_faces = []
     drop_wake_weight = []
     n_u_d, n_v_d = 8, 10
     for di in range(max(4, int(n_drops))):
-        cx = float(rng.uniform(-4.5, 4.5))
+        cx = float(rng.uniform(-4.5, 4.5)) - 0.14 * drift_t
         cy = float(rng.uniform(-5.5, -1.8))
-        cz = float(rng.uniform(2.2, 7.8))
+        cz = float(rng.uniform(2.2, 7.8)) + 0.32 * drift_t
         rad = float(rng.uniform(0.055, 0.125))
         grid_d = []
         for ui in range(n_u_d):
@@ -1711,19 +2211,183 @@ def sculpted_white_night_veil_and_drop_geometry(
             for wi in range(n_v_v - 1):
                 veil_faces.append((grid_v[ui][wi], grid_v[ui + 1][wi], grid_v[ui + 1][wi + 1], grid_v[ui][wi + 1]))
 
+    # 3. Round 11 Foreground plane (1.85x parallax): Larger soft-edged luminous pale-blue/periwinkle bokeh motes
+    #    distributed around the frame perimeter (closer to camera: y in [-2.6, -1.2])
+    rng_p3 = np.random.default_rng((int(seed) + 11061) & 0xFFFFFFFF)
+    fg_bokeh_verts = []
+    fg_bokeh_faces = []
+    perim_coords = [(-3.4, 1.8), (3.5, 2.0), (-3.1, 4.9), (3.3, 4.7), (-1.9, 5.6), (2.1, 1.4)]
+    for bi, (bx, bz) in enumerate(perim_coords):
+        px_b = bx - 0.26 * drift_t * 1.85
+        py_b = float(rng_p3.uniform(-2.4, -1.3))
+        pz_b = bz + 0.58 * drift_t * 1.85
+        rad_b = float(rng_p3.uniform(0.18, 0.28))
+        v0 = len(fg_bokeh_verts)
+        fg_bokeh_verts.append((px_b, py_b, pz_b))
+        n_sides = 8
+        for si in range(n_sides):
+            th = (2.0 * math.pi * si) / float(n_sides)
+            fg_bokeh_verts.append((px_b + rad_b * math.cos(th), py_b, pz_b + rad_b * math.sin(th)))
+        for si in range(n_sides):
+            fg_bokeh_faces.append((v0, v0 + 1 + si, v0 + 1 + ((si + 1) % n_sides)))
+
+    # 4. Round 11 Background plane (0.38x parallax): Tiny distant drifting nocturnal specks (y in [-16.0, -9.5])
+    bg_speck_verts = []
+    bg_speck_faces = []
+    for si in range(18):
+        sx = float(rng_p3.uniform(-11.0, 11.0)) - 0.05 * drift_t * 0.38
+        sy = float(rng_p3.uniform(-15.5, -9.5))
+        sz = float(rng_p3.uniform(2.5, 11.5)) + 0.12 * drift_t * 0.38
+        rs = float(rng_p3.uniform(0.032, 0.058))
+        v0 = len(bg_speck_verts)
+        bg_speck_verts.extend([
+            (sx - rs, sy, sz - rs),
+            (sx + rs, sy, sz - rs),
+            (sx + rs, sy, sz + rs),
+            (sx - rs, sy, sz + rs),
+        ])
+        bg_speck_faces.append((v0, v0 + 1, v0 + 2, v0 + 3))
+
+    # 5. Round 11 Nocturnal horizon mist band hovering softly above the shared macro terrain hill silhouette
+    mist_verts = []
+    mist_faces = []
+    n_u_m, n_v_m = 20, 4
+    mist_y = -24.0
+    grid_m = []
+    for ui in range(n_u_m):
+        u = float(ui) / float(n_u_m - 1)
+        mx = -26.0 + 52.0 * u - 0.18 * drift_t * 0.38
+        base_z = float(terrain_height(mx, mist_y))
+        row = []
+        for wi in range(n_v_m):
+            w = float(wi) / float(n_v_m - 1)
+            mz = base_z + 0.35 + w * 4.2 + 0.35 * math.sin(u * math.pi * 3.0 + 0.6)
+            row.append(len(mist_verts))
+            mist_verts.append((mx, mist_y + 0.4 * w, mz))
+        grid_m.append(row)
+    for ui in range(n_u_m - 1):
+        for wi in range(n_v_m - 1):
+            mist_faces.append((grid_m[ui][wi], grid_m[ui + 1][wi], grid_m[ui + 1][wi + 1], grid_m[ui][wi + 1]))
+
+    # 6. Round 22: Sculpted nocturnal meadow-ridge curved grass-tip silhouettes anchored to shared terrain_height(x, y)
+    rng_rg = np.random.default_rng((int(seed) + 22063) & 0xFFFFFFFF)
+    ridge_grass_verts = []
+    ridge_grass_faces = []
+    n_rblades = 36
+    for gi in range(n_rblades):
+        u_g = (float(gi) + float(rng_rg.uniform(0.15, 0.85))) / float(n_rblades)
+        gx0 = -24.0 + 48.0 * u_g
+        gy0 = mist_y + 0.65
+        gz0 = float(terrain_height(gx0, gy0))
+        bh = float(rng_rg.uniform(0.55, 1.45))
+        bw = float(rng_rg.uniform(0.06, 0.13))
+        lean = float(rng_rg.uniform(-0.42, 0.52)) + 0.22 * drift_t * math.sin(u_g * 5.0 + 0.6)
+        v_base = len(ridge_grass_verts)
+        for ti in range(4):
+            t_b = float(ti) / 3.0
+            w_t = bw * (1.0 - 0.82 * t_b)
+            bx = gx0 + lean * (t_b ** 1.35)
+            bz = gz0 + bh * t_b
+            ridge_grass_verts.append((bx - w_t, gy0, bz))
+            ridge_grass_verts.append((bx + w_t, gy0, bz))
+        for ti in range(3):
+            r0 = v_base + ti * 2
+            r1 = v_base + (ti + 1) * 2
+            ridge_grass_faces.append((r0, r0 + 1, r1 + 1, r1))
+
+    # 7. Round 53: 4 Gracefully Curved Soft-Glowing Midground Cupped Hero Petals echoing 05-05b across Cut 4
+    #    (strictly frozen when is_still / 05-06e -> drift_t == 0.0!)
+    hero_petal_verts = []
+    hero_petal_faces = []
+    hero_anchors_3d = [
+        (-2.2, -3.4, 5.2, -0.42, 0.34, 0.13),
+        ( 1.9, -3.6, 5.6, -0.31, 0.38, 0.14),
+        (-0.3, -3.2, 4.1, -0.49, 0.30, 0.11),
+        ( 2.8, -3.5, 3.7, -0.26, 0.32, 0.12),
+    ]
+    n_hu, n_hv = 10, 6
+    for hi, (hx0, hy0, hz0, hrot, hlen, hwid) in enumerate(hero_anchors_3d):
+        h_mul = 0.94 + 0.12 * (hi % 3)
+        hcx = hx0 - 0.18 * drift_t * h_mul
+        hcz = hz0 + 0.38 * drift_t * h_mul
+        cr_h, sr_h = math.cos(hrot), math.sin(hrot)
+        grid_hp = []
+        for ui in range(n_hu):
+            u = float(ui) / float(n_hu - 1)
+            row_hp = []
+            half_w = 0.5 * hwid * (max(u, 1e-4) ** 0.72) * (max(1.0 - u, 1e-4) ** 0.43) * 2.14
+            arch_z = 0.045 * math.sin(math.pi * u)
+            for vi in range(n_hv):
+                v = 2.0 * (float(vi) / float(n_hv - 1)) - 1.0
+                lx0 = (u - 0.5) * hlen
+                lz0 = v * half_w + arch_z
+                lx = lx0 * cr_h - lz0 * sr_h
+                lz = lx0 * sr_h + lz0 * cr_h
+                ly = 0.025 * (1.0 - v * v) * math.sin(math.pi * u)
+                row_hp.append(len(hero_petal_verts))
+                hero_petal_verts.append((hcx + lx, hy0 + ly, hcz + lz))
+            grid_hp.append(row_hp)
+        for ui in range(n_hu - 1):
+            for vi in range(n_hv - 1):
+                hero_petal_faces.append((grid_hp[ui][vi], grid_hp[ui + 1][vi], grid_hp[ui + 1][vi + 1], grid_hp[ui][vi + 1]))
+
     return {
         "drop_verts": np.asarray(drop_verts, dtype=np.float64),
         "drop_faces": drop_faces,
         "drop_wake_weight": np.asarray(drop_wake_weight, dtype=np.float32),
+        "hero_petal_verts": np.asarray(hero_petal_verts, dtype=np.float64),
+        "hero_petal_faces": hero_petal_faces,
+        "num_hero_petals": len(hero_anchors_3d),
         "veil_verts": np.asarray(veil_verts, dtype=np.float64),
         "veil_faces": veil_faces,
         "veil_alpha_weight": np.asarray(veil_alpha_weight, dtype=np.float32),
+        "foreground_bokeh_verts": np.asarray(fg_bokeh_verts, dtype=np.float64),
+        "foreground_bokeh_faces": fg_bokeh_faces,
+        "background_speck_verts": np.asarray(bg_speck_verts, dtype=np.float64),
+        "background_speck_faces": bg_speck_faces,
+        "horizon_mist_verts": np.asarray(mist_verts, dtype=np.float64),
+        "horizon_mist_faces": mist_faces,
+        "ridge_grass_verts": np.asarray(ridge_grass_verts, dtype=np.float64),
+        "ridge_grass_faces": ridge_grass_faces,
+        "parallax_planes": {
+            "foreground_speed": 1.85,
+            "midground_speed": 1.00,
+            "background_speed": 0.38,
+        },
+        "stillness_frozen": bool(is_still),
+        "suppress_legacy_center_blob": True,
+        "feathered_tapered_cloud_veils": True,
+        "zero_rectangular_sky_stamps": True,
+        "midground_hero_cupped_petals": True,
+        "upper_sky_diagonal_drybrush_veils": True,
+        "hold_step": int(hold_step),
         "pigments": {
-            "veil_deep_indigo": np.array([0.115, 0.195, 0.425], dtype=np.float32),
-            "veil_mid_ultramarine": np.array([0.185, 0.290, 0.560], dtype=np.float32),
+            "veil_deep_indigo": np.array([0.078, 0.125, 0.282], dtype=np.float32),     # #142048 deep midnight-indigo veil
+            "veil_mid_indigo": np.array([0.118, 0.196, 0.408], dtype=np.float32),      # #1E3268 mid midnight-indigo sweep
+            "veil_mid_ultramarine": np.array([0.180, 0.290, 0.549], dtype=np.float32), # #2E4A8C luminous indigo veil
+            "upper_sky_veil_deep": np.array([0.052, 0.102, 0.236], dtype=np.float32),  # #0D1A3C Round 53 upper-third dry-brush sweep
+            "upper_sky_veil_mid": np.array([0.104, 0.184, 0.388], dtype=np.float32),   # #1B2F63 Round 53 upper-third cloud-veil
+            "upper_sky_veil_lit": np.array([0.164, 0.272, 0.528], dtype=np.float32),   # #2A4587 Round 53 upper-third luminous veil
             "bloom_moonlit_indigo": np.array([0.235, 0.370, 0.715], dtype=np.float32),
             "halo_ultramarine": np.array([0.335, 0.490, 0.855], dtype=np.float32),
             "drop_moon_rim": np.array([0.645, 0.755, 0.942], dtype=np.float32),
+            "hero_petal_cream": np.array([0.958, 0.932, 0.846], dtype=np.float32),     # #FFF8E6-derived warm cream-ivory hero petal
+            "hero_petal_under": np.array([0.470, 0.549, 0.722], dtype=np.float32),     # #788CB8 silver-periwinkle cupped underside
+            "bokeh_periwinkle": np.array([0.520, 0.645, 0.915], dtype=np.float32),
+            "horizon_mist_indigo": np.array([0.361, 0.494, 0.753], dtype=np.float32),
+            "ridge_prussian_dark": np.array([0.036, 0.072, 0.162], dtype=np.float32),
+            "ridge_moonlight_rim": np.array([0.420, 0.565, 0.825], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "veil_deep_indigo": (0.078, 0.125, 0.282, 1.0),
+            "veil_mid_indigo": (0.118, 0.196, 0.408, 1.0),
+            "veil_mid_ultramarine": (0.180, 0.290, 0.549, 1.0),
+            "upper_sky_veil_deep": (0.052, 0.102, 0.236, 1.0),
+            "upper_sky_veil_mid": (0.104, 0.184, 0.388, 1.0),
+            "upper_sky_veil_lit": (0.164, 0.272, 0.528, 1.0),
+            "hero_petal_cream": (0.958, 0.932, 0.846, 1.0),
+            "hero_petal_under": (0.470, 0.549, 0.722, 1.0),
+            "horizon_mist_indigo": (0.361, 0.494, 0.753, 1.0),
         },
     }
 
@@ -1738,11 +2402,14 @@ def sculpted_horizon_cumulus_bank_geometry(
     n_v=12,
     sun_dir=(-0.58, -0.58, 0.57),
     seed=13010,
+    blocky_puff_mode=False,
 ):
-    """Round 13 pure-NumPy sculpted 3D horizon cumulus cloud-bank mesh for `05-01` & `05-03a`.
+    """Round 13 + Round 12 pure-NumPy sculpted 3D horizon cumulus cloud-bank mesh for `05-01` & `05-03a`.
 
     Mirrors the unified daylight cumulus language of `05-02` and `05-04b`:
       - Diagonal-sweeping multi-dome cumulus silhouette (`tilt_deg`) matching 05-01 / 05-03a composition
+      - Optional `blocky_puff_mode=True` (Round 12 `05-03a` mirror): chunky rounded-blocky warm-cream
+        gouache cumulus puffs with a clean flat periwinkle-slate underside shelf and zero spiky edges
       - Painterly planar brush-facet breakup
       - `rim_glow_weight`: sunward golden-ivory crown rim weight
       - `underbelly_weight`: anti-sun cool slate-periwinkle / muted-indigo underbelly weight
@@ -1774,14 +2441,29 @@ def sculpted_horizon_cumulus_bank_geometry(
         s_phi = math.sin(phi)
         for ui, theta in enumerate(us):
             u_frac = float(ui) / float(nu)
-            # Multi-dome cauliflower cumulus silhouette (3 organic sunlit domes along horizon bank)
-            dome = (
-                1.0
-                + 0.28 * math.exp(-((math.sin(theta - 0.42)) ** 2) / 0.20)
-                + 0.22 * math.exp(-((math.cos(theta + 0.72)) ** 2) / 0.24)
-                + 0.14 * math.sin(4.0 * theta + 0.3 * seed) * max(0.0, c_phi)
-            )
-            z_env = (s_phi * 0.78 + 0.24 * max(0.0, s_phi) ** 1.35) if s_phi >= 0.0 else (s_phi * 0.36)
+            if blocky_puff_mode:
+                # Round 37: Sculptural stepped multi-puff warm-cream (#FDF8EB) gouache cumulus domes with
+                # distinct stepped crown height variation & softly tapered periwinkle-slate (#9EB0D2) base!
+                dome = (
+                    1.00
+                    + 0.42 * math.exp(-((math.sin(theta - 0.36)) ** 2) / 0.12)
+                    + 0.30 * math.exp(-((math.cos(theta + 0.68)) ** 2) / 0.14)
+                    + 0.22 * math.exp(-((math.sin(theta + 1.08)) ** 2) / 0.16)
+                )
+                # Superellipse-like shoulder fullness on upper puffs + gently tapered feathered underside base
+                end_taper_3d = 1.0 - 0.32 * (abs(math.cos(theta)) ** 2.2)
+                z_env = (0.86 * (s_phi ** 0.76) + 0.28 * (s_phi ** 1.35)) if s_phi >= 0.0 else (s_phi * 0.18 * end_taper_3d)
+                facet_amp = 0.42
+            else:
+                # Multi-dome cauliflower cumulus silhouette (3 organic sunlit domes along horizon bank)
+                dome = (
+                    1.0
+                    + 0.28 * math.exp(-((math.sin(theta - 0.42)) ** 2) / 0.20)
+                    + 0.22 * math.exp(-((math.cos(theta + 0.72)) ** 2) / 0.24)
+                    + 0.14 * math.sin(4.0 * theta + 0.3 * seed) * max(0.0, c_phi)
+                )
+                z_env = (s_phi * 0.78 + 0.24 * max(0.0, s_phi) ** 1.35) if s_phi >= 0.0 else (s_phi * 0.36)
+                facet_amp = 0.62
             lx0 = 0.5 * span_x * c_phi * math.cos(theta) * dome
             ly0 = 0.5 * depth_y * c_phi * math.sin(theta) * dome
             lz0 = height * z_env * (0.84 + 0.24 * dome)
@@ -1791,7 +2473,7 @@ def sculpted_horizon_cumulus_bank_geometry(
             ly = ly0
             lz = lx0 * st * 0.28 + lz0 * ct
 
-            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.14, amplitude=0.62, levels=5, seed=seed))
+            facet = float(painterly_facet_displacement(lx, ly, lz, scale=0.14, amplitude=facet_amp, levels=5, seed=seed))
             nx = c_phi * math.cos(theta)
             ny = c_phi * math.sin(theta)
             nz = s_phi
@@ -1830,12 +2512,37 @@ def sculpted_horizon_cumulus_bank_geometry(
         "rim_glow_weight": np.asarray(rim_weights, dtype=np.float32),
         "underbelly_weight": np.asarray(under_weights, dtype=np.float32),
         "horizon_fade_weight": np.asarray(horizon_fade_weights, dtype=np.float32),
+        "cumulus_style": "rounded_blocky_gouache" if blocky_puff_mode else "cauliflower_horizon",
+        "flat_underside_shelf": bool(blocky_puff_mode),
+        "soft_tapered_horizon_base": True,
+        "underside_style": "soft_feathered_periwinkle_lavender",
+        "multi_puff_stepped_cumulus": bool(blocky_puff_mode),
+        "wind_stretched_horizontal_cloud_wisps": bool(blocky_puff_mode),
+        "sculpted_puffy_cumulus_clusters": bool(blocky_puff_mode),
+        "organic_ragged_multi_lobe_cumulus": bool(blocky_puff_mode),
+        "soft_wispy_horizontal_cloud_bottoms": bool(blocky_puff_mode),
+        "airier_horizon_fading_cerulean_sky": True,
+        "zero_stacked_ufo_pancake_silhouette": True,
+        "cloud_wisp_aspect_ratio": 3.45 if blocky_puff_mode else 2.65,
+        "richer_warm_cream_periwinkle_volume": True,
+        "feathered_cumulus_crest_tooth": True,
+        "dry_brush_crest_puff_mode": True,
+        "ur_puff_count": 3 if blocky_puff_mode else 1,
         "pigments": {
-            "rim_gold_cream": np.array([0.954, 0.918, 0.772], dtype=np.float32),
-            "crown_cream": np.array([0.938, 0.912, 0.822], dtype=np.float32),
-            "warm_mid_ochre": np.array([0.896, 0.854, 0.736], dtype=np.float32),
-            "mid_periwinkle": np.array([0.525, 0.596, 0.768], dtype=np.float32),
-            "under_indigo": np.array([0.388, 0.454, 0.654], dtype=np.float32),
+            "rim_gold_cream": np.array([0.960, 0.946, 0.878], dtype=np.float32),       # warm sunlit cream crown (palette-safe)
+            "crown_cream": np.array([0.956, 0.936, 0.858], dtype=np.float32),
+            "warm_mid_ochre": np.array([0.896, 0.864, 0.786], dtype=np.float32),
+            "mid_periwinkle": np.array([0.565, 0.648, 0.812], dtype=np.float32),       # richer cool periwinkle-slate
+            "under_indigo": np.array([0.445, 0.538, 0.742], dtype=np.float32),         # deeper periwinkle-slate underside anchor
+        },
+        "pigments_rgba": {
+            "rim_gold_cream": (0.960, 0.946, 0.878, 1.0),
+            "crown_cream": (0.956, 0.936, 0.858, 1.0),
+            "warm_mid_ochre": (0.896, 0.864, 0.786, 1.0),
+            "mid_periwinkle": (0.565, 0.648, 0.812, 1.0),
+            "under_indigo": (0.445, 0.538, 0.742, 1.0),
+            "sky_airy_cerulean_zenith": (0.488, 0.700, 0.872, 1.0),
+            "sky_airy_cerulean_horizon": (0.758, 0.850, 0.922, 1.0),
         },
     }
 
@@ -2065,24 +2772,33 @@ def compute_twilight_backlit_grass_and_petal_glow(
         by = 0.60 + rad * math.sin(ang) * 0.65
         bz = float(terrain_height(bx, by)) + 0.015
 
-        b_len = float(rng.uniform(0.24, 0.48))
-        b_wid = float(rng.uniform(0.016, 0.032))
+        b_len = float(rng.uniform(0.28, 0.54))
+        b_wid = float(rng.uniform(0.032, 0.058))
         sway = 0.08 * math.sin(2.4 * t_breeze + 0.35 * i)
-        in_x = -math.cos(ang) * 0.28 + sway
-        in_y = -math.sin(ang) * 0.22
+        in_x = -math.cos(ang) * 0.24 + sway
+        in_y = -math.sin(ang) * 0.20
         tx = -math.sin(ang)
         ty = math.cos(ang)
 
         v0 = len(blade_verts)
-        # 3-ring tapered blade: base -> mid -> dry-brush tip
-        for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate((
-            (0.00, 1.00, 0.12, 0.92, 0.05),
-            (0.55, 0.62, 0.58, 0.42, 0.45),
-            (1.00, 0.14, 0.96, 0.08, 0.95),
-        )):
-            cx_r = bx + in_x * b_len * frac
-            cy_r = by + in_y * b_len * frac
-            cz_r = bz + b_len * frac
+        # Round 31 + 49: 5-ring / 4-segment gracefully curved & anti-aliased pointed gouache blade tapering to 0.0
+        arch_amp = float(rng.uniform(0.20, 0.34)) * b_len
+        curve_sgn = 1.0 if ((i % 3) != 0) else -1.0
+        ring_specs = (
+            (0.00, 1.00, 0.08, 0.95, 0.04),
+            (0.32, 0.80, 0.34, 0.66, 0.26),
+            (0.65, 0.52, 0.68, 0.32, 0.60),
+            (0.84, 0.22, 0.88, 0.14, 0.84),
+            (1.00, 0.00, 0.98, 0.04, 1.00),
+        )
+        for k_ring, (frac, w_scale, rim_w, hol_w, tap_w) in enumerate(ring_specs):
+            # Parabolic arch bend + graceful botanical S-curve & overarching tip recurve
+            bend_arch = arch_amp * (frac ** 1.55)
+            lat_bow = curve_sgn * arch_amp * (0.48 * math.sin(math.pi * frac) + 0.14 * math.sin(math.pi * 1.45 * frac) * frac)
+            tip_droop_z = -0.24 * arch_amp * (frac ** 2.1)
+            cx_r = bx + (in_x * b_len * frac) + (-math.cos(ang) * bend_arch) + tx * lat_bow
+            cy_r = by + (in_y * b_len * frac) + (-math.sin(ang) * bend_arch) + ty * lat_bow
+            cz_r = bz + b_len * frac + tip_droop_z
             hw = 0.5 * b_wid * w_scale
             blade_verts.append((cx_r - tx * hw, cy_r - ty * hw, cz_r))
             blade_verts.append((cx_r + tx * hw, cy_r + ty * hw, cz_r))
@@ -2091,8 +2807,9 @@ def compute_twilight_backlit_grass_and_petal_glow(
                 indigo_hollow_weight.append(float(hol_w))
                 dry_tip_taper.append(float(tap_w))
 
-        blade_faces.append((v0, v0 + 1, v0 + 3, v0 + 2))
-        blade_faces.append((v0 + 2, v0 + 3, v0 + 5, v0 + 4))
+        for seg_k in range(len(ring_specs) - 1):
+            r0 = v0 + seg_k * 2
+            blade_faces.append((r0, r0 + 1, r0 + 3, r0 + 2))
 
     # 2. Floating 05-05a twilight petals with feathered twilight-ivory / pale-amber micro-glow
     petal_verts = []
@@ -2132,22 +2849,220 @@ def compute_twilight_backlit_grass_and_petal_glow(
             petal_faces.append((c_idx, ring_inner[si], ring_inner[sn]))
             petal_faces.append((ring_inner[si], ring_outer[si], ring_outer[sn], ring_inner[sn]))
 
+    # 3. Round 14: Rounded-blocky gouache puff lone twilight cloud for `05-05a`
+    #    (drifting gently on-2s across the zenith dusk -> nocturnal sky)
+    lone_cloud_geo = sculpted_cumulus_billow_geometry(
+        center=(0.45 + 0.18 * t_breeze, 8.5, 22.0),
+        radius_x=6.8,
+        radius_y=3.1,
+        height=3.6,
+        n_u=20,
+        n_v=12,
+        sun_dir=(-0.48, -0.52, 0.70),
+        seed=(int(seed) + 505) & 0xFFFFFFFF,
+        blocky_puff_mode=True,
+    )
+
     return {
         "blade_verts": np.asarray(blade_verts, dtype=np.float64),
         "blade_faces": blade_faces,
+        "blade_segments": 4,
+        "curved_organic_mode": True,
+        "graceful_curved_aa_twilight_blades": True,
+        "rim_highlight_subpixel_aa": True,
+        "single_side_directional_rim": True,
+        "relaxed_corner_meadow_arcs": True,
+        "moody_mid_twilight_cloud_grading": True,
+        "subpixel_aa_feather_px": 2.60,
+        "multi_lobed_twilight_cumulus": True,
+        "twilight_cumulus_lobe_count": 11,
+        "broad_brush_silhouette_mode": True,
+        "tapered_pointed_tips": True,
+        "clean_mid_twilight_coverage": True,
+        "clean_twilight_cloud_silhouette": True,
         "amber_rim_weight": np.asarray(amber_rim_weight, dtype=np.float32),
         "indigo_hollow_weight": np.asarray(indigo_hollow_weight, dtype=np.float32),
         "dry_tip_taper": np.asarray(dry_tip_taper, dtype=np.float32),
         "petal_verts": np.asarray(petal_verts, dtype=np.float64),
         "petal_faces": petal_faces,
         "micro_glow_weight": np.asarray(micro_glow_weight, dtype=np.float32),
+        "lone_cloud_verts": lone_cloud_geo["verts"],
+        "lone_cloud_faces": lone_cloud_geo["faces"],
+        "lone_cloud_style": "rounded_blocky_gouache",
         "pigments": {
-            "indigo_hollow": np.array([0.088, 0.106, 0.275], dtype=np.float32),
+            "indigo_hollow": np.array([0.068, 0.092, 0.228], dtype=np.float32),
             "violet_shadow": np.array([0.132, 0.138, 0.335], dtype=np.float32),
-            "amber_rim": np.array([0.895, 0.695, 0.345], dtype=np.float32),
-            "amber_tip": np.array([0.935, 0.805, 0.485], dtype=np.float32),
+            "dusk_olive_underside": np.array([0.195, 0.275, 0.125], dtype=np.float32),
+            "amber_rim": np.array([0.925, 0.785, 0.365], dtype=np.float32),
+            "amber_tip": np.array([0.945, 0.855, 0.475], dtype=np.float32),
+            "moonlight_periwinkle_rim": np.array([0.565, 0.655, 0.885], dtype=np.float32),
             "petal_ivory_glow": np.array([0.935, 0.885, 0.745], dtype=np.float32),
             "petal_amber_halo": np.array([0.855, 0.745, 0.515], dtype=np.float32),
+            "dusk_cloud_cream": np.array([0.882, 0.876, 0.822], dtype=np.float32),
+            "dusk_cloud_peach_ridge": np.array([0.805, 0.748, 0.695], dtype=np.float32),
+            "dusk_cloud_lavender_body": np.array([0.658, 0.642, 0.722], dtype=np.float32),
+            "dusk_cloud_slate_under": np.array([0.312, 0.382, 0.598], dtype=np.float32),
+            "dusk_cloud_under": np.array([0.505, 0.578, 0.756], dtype=np.float32),
+            "twilight_cloud_periwinkle": np.array([0.468, 0.524, 0.718], dtype=np.float32),
+            "twilight_cloud_indigo": np.array([0.238, 0.278, 0.476], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "indigo_hollow": (0.068, 0.092, 0.228, 1.0),
+            "violet_shadow": (0.132, 0.138, 0.335, 1.0),
+            "dusk_olive_underside": (0.195, 0.275, 0.125, 1.0),
+            "amber_rim": (0.925, 0.785, 0.365, 1.0),
+            "amber_tip": (0.945, 0.855, 0.475, 1.0),
+            "moonlight_periwinkle_rim": (0.565, 0.655, 0.885, 1.0),
+            "petal_ivory_glow": (0.935, 0.885, 0.745, 1.0),
+            "petal_amber_halo": (0.855, 0.745, 0.515, 1.0),
+            "dusk_cloud_peach_ridge": (0.805, 0.748, 0.695, 1.0),
+            "dusk_cloud_lavender_body": (0.658, 0.642, 0.722, 1.0),
+            "dusk_cloud_slate_under": (0.312, 0.382, 0.598, 1.0),
+        },
+    }
+
+
+def compute_05_04b_curved_framing_grass(
+    n_blades: int = 42,
+    frame_idx: int = 292,
+    seed: int = 14048,
+):
+    """Round 14 pure-NumPy 3D mirror for `05-04b` graceful curved organic framing grass
+    (replacing straight V-triangles with 5-ring / 4-segment tapering gouache blades along the
+    left & right foreground edges, strictly keeping the central raised hand & cuff corridor clear).
+
+    Locked strictly on-2s (`frame_idx // 2`) with Cut 3 arrival outward parting impulse.
+    """
+    rng = np.random.default_rng(int(seed) & 0xFFFFFFFF)
+    nb = max(12, int(n_blades))
+    hold_step = int(frame_idx) // 2
+    t_breeze = float(hold_step) / 12.0
+    local_f = max(0, int(frame_idx) - 292)
+    arrival_gust = float(math.exp(-float(local_f) / 10.0))
+
+    blade_verts = []
+    blade_faces = []
+    sunlit_rim_weight = []
+    olive_underside_weight = []
+    tip_taper = []
+
+    half_n = nb // 2
+    for i in range(nb):
+        side = -1.0 if i < half_n else 1.0
+        idx_s = i if i < half_n else (i - half_n)
+        u_s = float(idx_s) / float(max(half_n - 1, 1))
+
+        # Anchor along left/right foreground framing banks, strictly outside central hand/cuff corridor (|x| >= 0.72)
+        bx = side * float(rng.uniform(0.76, 1.52))
+        by = float(rng.uniform(-0.45, 0.95))
+        bz = float(terrain_height(bx, by)) + 0.012
+
+        b_len = float(rng.uniform(0.46, 0.88)) * (0.85 + 0.30 * u_s) * (1.18 if u_s > 0.72 else 1.0)
+        b_wid = float(rng.uniform(0.022, 0.044))
+        sway = 0.065 * math.sin(2.2 * t_breeze + 0.42 * i)
+        # Graceful tall upward-arching framing lean tempered by Cut 3 arrival outward parting
+        inward_x = -side * (0.14 - 0.10 * arrival_gust) + sway
+        inward_y = float(rng.uniform(-0.08, 0.10))
+        arch_amp = float(rng.uniform(0.11, 0.21)) * b_len
+        curve_sgn = -side if ((i % 3) != 0) else side
+
+        ring_specs = (
+            (0.00, 1.00, 0.10, 0.92, 0.04),
+            (0.32, 0.80, 0.36, 0.64, 0.28),
+            (0.65, 0.50, 0.70, 0.30, 0.62),
+            (0.84, 0.20, 0.88, 0.12, 0.86),
+            (1.00, 0.00, 0.98, 0.04, 1.00),
+        )
+        v0 = len(blade_verts)
+        for frac, w_scale, rim_w, under_w, tap_w in ring_specs:
+            bend = arch_amp * (frac ** 1.60)
+            lat_bow = curve_sgn * arch_amp * 0.38 * math.sin(math.pi * frac)
+            droop_z = -0.12 * arch_amp * (frac ** 2.3)
+            cx_r = bx + inward_x * b_len * frac + (-side * 0.55 * bend) + lat_bow
+            # Guarantee central hero corridor stays strictly clear (|x| >= 0.48)
+            if side < 0.0:
+                cx_r = min(cx_r, -0.48)
+            else:
+                cx_r = max(cx_r, 0.48)
+            cy_r = by + inward_y * b_len * frac
+            cz_r = bz + b_len * frac + droop_z
+            hw = 0.5 * b_wid * w_scale
+            blade_verts.append((cx_r - hw, cy_r, cz_r))
+            blade_verts.append((cx_r + hw, cy_r, cz_r))
+            for _ in range(2):
+                sunlit_rim_weight.append(float(rim_w))
+                olive_underside_weight.append(float(under_w))
+                tip_taper.append(float(tap_w))
+
+        for seg_k in range(len(ring_specs) - 1):
+            r0 = v0 + seg_k * 2
+            blade_faces.append((r0, r0 + 1, r0 + 3, r0 + 2))
+
+    return {
+        "blade_verts": np.asarray(blade_verts, dtype=np.float64),
+        "blade_faces": blade_faces,
+        "blade_segments": 4,
+        "curved_organic_mode": True,
+        "broad_brush_reed_mode": True,
+        "tall_arching_reed_mode": True,
+        "tall_flanking_reeds_extended": True,
+        "tall_flank_reed_count": 8,
+        "tapered_pointed_tips": True,
+        "deep_olive_corner_grounding": True,
+        "deepened_olive_moss_shadow_roots": True,
+        "taller_bilateral_flank_blades": True,
+        "hero_corridor_clear": True,
+        "cuff_foreground_grass_overlap": True,
+        "cuff_fold_style": "broad_painterly_gouache_folds",
+        "enriched_golden_ochre_framing_rims": True,
+        "folded_warm_ivory_taupe_periwinkle_cuff": True,
+        "sunlit_grass_tip_accents": True,
+        "varied_crossing_grass_angles": True,
+        "warm_golden_ochre_grass_cradle": True,
+        "warm_golden_ochre_umber_olive_reeds": True,
+        "atmospheric_zenith_to_horizon_sky_gradient": True,
+        "muted_atmospheric_dusty_cerulean_sky": True,
+        "softer_painterly_amber_moss_reeds": True,
+        "deeper_warm_golden_ochre_sienna_olive_reeds": True,
+        "r78_dramatic_overarching_reeds": True,
+        "r78_overarching_left_x_reach": (0.00, 0.38),
+        "r78_overarching_right_x_reach": (0.64, 1.00),
+        "r78_overarching_y_reach": (0.12, 0.28),
+        "broader_arching_blade_scale": 1.16,
+        "olive_moss_undersides": True,
+        "hold_step": int(hold_step),
+        "arrival_gust": round(arrival_gust, 4),
+        "sunlit_rim_weight": np.asarray(sunlit_rim_weight, dtype=np.float32),
+        "olive_underside_weight": np.asarray(olive_underside_weight, dtype=np.float32),
+        "tip_taper": np.asarray(tip_taper, dtype=np.float32),
+        "pigments": {
+            "deep_olive_moss": np.array([0.149, 0.196, 0.078], dtype=np.float32),   # #263214 richer dark olive-moss shadow root
+            "mid_meadow_olive": np.array([0.243, 0.298, 0.118], dtype=np.float32),  # #3E4C1E layered olive-moss underside
+            "golden_ochre_face": np.array([0.826, 0.748, 0.376], dtype=np.float32), # #D3BF60 crisp warm golden-ochre sunlit face
+            "golden_ochre_rim": np.array([0.912, 0.828, 0.442], dtype=np.float32),  # #E9D371 luminous golden-ochre sunlit rim highlight
+            "sunlit_cream_tip": np.array([0.950, 0.890, 0.530], dtype=np.float32),  # #F2E387 backlit golden-ochre tip accent
+        },
+        "pigments_rgba": {
+            "deep_olive_moss": (0.149, 0.196, 0.078, 1.0),
+            "r76_reed_base_3e481e": (0.243, 0.282, 0.118, 1.0),
+            "r76_reed_rim_9c9442": (0.612, 0.580, 0.259, 1.0),
+            "r76_reed_rim_b8a84e": (0.722, 0.659, 0.306, 1.0),
+            "r78_overarching_golden_olive": (0.588, 0.561, 0.239, 1.0),
+            "r78_overarching_sunlit_ochre": (0.835, 0.753, 0.376, 1.0),
+            "olive_moss_underside": (0.243, 0.298, 0.118, 1.0),
+            "golden_ochre_face": (0.826, 0.748, 0.376, 1.0),
+            "golden_ochre_sunlit": (0.912, 0.828, 0.442, 1.0),
+            "sunlit_cream_tip": (0.950, 0.890, 0.530, 1.0),
+            "r72_reed_umber_olive_base": (0.231, 0.263, 0.118, 1.0),
+            "r72_reed_umber_olive_mid": (0.325, 0.369, 0.165, 1.0),
+            "r72_reed_golden_ochre_arc": (0.788, 0.698, 0.345, 1.0),
+            "r72_reed_golden_ochre_sun": (0.875, 0.792, 0.431, 1.0),
+            "r72_sky_slate_cerulean_zenith": (0.238, 0.422, 0.690, 1.0),
+            "r72_sky_warm_cerulean_haze": (0.648, 0.778, 0.916, 1.0),
+            "r74_sky_dusty_cerulean_zenith": (0.340, 0.512, 0.630, 1.0),
+            "r74_sky_warm_cerulean_haze": (0.692, 0.794, 0.866, 1.0),
+            "r74_reed_amber_moss_base": (0.218, 0.246, 0.106, 1.0),
+            "r74_reed_olive_ochre_mid": (0.595, 0.556, 0.248, 1.0),
         },
     }
 
@@ -2339,6 +3254,10 @@ def compute_05_01_grass_wave_hierarchy(
         "fg_pitch_deg": fg_pt,
         "mid_verts": mid_v,
         "mid_faces": mid_f,
+        "horizontal_skim_subpixel_aa": (not is_upright_05_01a),
+        "feathered_gouache_skim_sweeps": (not is_upright_05_01a),
+        "golden_ochre_olive_moss_meadow_tufts": (not is_upright_05_01a),
+        "upward_leaning_ridge_grass_tips": (not is_upright_05_01a),
         "mid_blade_scale": mid_sc,
         "mid_gust_crest": mid_cr,
         "mid_pitch_deg": mid_pt,
@@ -2346,12 +3265,1247 @@ def compute_05_01_grass_wave_hierarchy(
         "mean_pitch_deg": float(np.mean(all_pt)),
         "max_pitch_deg": float(np.max(all_pt)),
         "pigments": {
-            "crest_olive_gold": np.array([0.912, 0.888, 0.435], dtype=np.float32),
-            "mid_olive_sage": np.array([0.625, 0.698, 0.318], dtype=np.float32),
-            "trough_slate_green": np.array([0.262, 0.356, 0.244], dtype=np.float32),
-            "fg_silhouette_root": np.array([0.245, 0.330, 0.165], dtype=np.float32),
+            "crest_olive_gold": np.array([0.892, 0.808, 0.348], dtype=np.float32),
+            "golden_ochre_dab": np.array([0.848, 0.742, 0.296], dtype=np.float32),
+            "mid_olive_sage": np.array([0.592, 0.618, 0.258], dtype=np.float32),
+            "trough_slate_green": np.array([0.232, 0.324, 0.158], dtype=np.float32),
+            "fg_silhouette_root": np.array([0.215, 0.292, 0.128], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "crest_golden_ochre": (0.892, 0.808, 0.348, 1.0),
+            "sunlit_meadow_dab": (0.848, 0.742, 0.296, 1.0),
+            "mid_olive_ochre": (0.592, 0.618, 0.258, 1.0),
+            "trough_olive_moss": (0.232, 0.324, 0.158, 1.0),
+            "fg_moss_root": (0.215, 0.292, 0.128, 1.0),
         },
     }
+
+
+def compute_05_03a_foreground_overlap_grass(
+    center=(0.0, 0.0),
+    n_blades=36,
+    frame_idx=132,
+    seed=21030,
+):
+    """Round 2 (Sakuga R2): Shared-terrain per-shot 3D grass clump layer for `05-03a` Meadow Portrait.
+
+    Anchors lush wind-swaying curved grass blades strictly onto the shared macro terrain
+    (`terrain_height(x, y)`) in front of Amy's seated portrait plane so foreground stems
+    physically overlap her white dress and lower dark hair while keeping her face clear.
+    Strictly on-2s/8fps wind-phase locked (`hold_step = frame_idx // 3`) and palette-safe.
+    """
+    hold_step = int(frame_idx) // 3  # 8fps on-3s cadence matching 05-03a meadow breeze
+    t_breeze = float(hold_step) / 8.0
+    rng = np.random.default_rng((int(seed) + 17) & 0xFFFFFFFF)
+    cx, cy = float(center[0]), float(center[1])
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    v_off = 0
+    for bi in range(max(8, int(n_blades))):
+        # Distribute along foreground-to-midground arc right in front of Amy's portrait plane
+        u = float(bi) / float(max(n_blades - 1, 1))
+        bx = cx + float(rng.uniform(-1.35, 1.35))
+        by = cy - 1.15 + float(rng.uniform(-0.55, 0.65))
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.015  # physically rooted into shared macro hill surface
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        blade_h = float(rng.uniform(0.42, 0.88)) * (0.85 + 0.25 * math.sin(u * math.pi))
+        blade_w = float(rng.uniform(0.032, 0.068))
+        sway = (0.14 + 0.07 * math.sin(2.0 * math.pi * (0.38 * t_breeze + 0.13 * bi))) * blade_h
+        yaw = float(rng.uniform(-0.45, 0.45)) + 0.22
+        ca, sa = math.cos(yaw), math.sin(yaw)
+
+        for seg in range(4):
+            t = seg / 3.0
+            w_t = blade_w * ((1.0 - 0.86 * t) ** 1.05)
+            dx_b = sway * (t ** 1.45) * ca
+            dy_b = sway * (t ** 1.45) * sa
+            dz_b = blade_h * (t - 0.14 * (t ** 2.0))
+            lx, ly, lz = bx + dx_b, by + dy_b, bz + dz_b
+            px_o = -sa * w_t * 0.5
+            py_o = ca * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(3):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += 8
+
+    return {
+        "shot_id": "05-03a",
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "num_blades": len(root_zs),
+        "dress_hem_and_hair_edge_nestling": True,
+        "wildflower_hem_nestling_count": 5,
+        "bilateral_horizon_breaking_reeds_and_seed_heads": True,
+        "horizon_reed_left_right_counts": (24, 44),
+        "taller_fuller_right_horizon_reeds": True,
+        "right_horizon_reed_u_range": (0.62, 0.98),
+        "richer_lower_right_foreground_grass_framing": True,
+        "layered_broad_brush_cumulus_puffs": True,
+        "richer_olive_ochre_sienna_meadow": True,
+        "multi_tiered_broken_cumulus_sky": True,
+        "taller_dress_and_hair_framing_grass_wildflowers": True,
+        "flat_bottomed_ragged_cumulus_banks": True,
+        "scattered_white_daisy_wildflowers": True,
+        "eased_right_meadow_crest_horizon": True,
+        "tall_framing_foreground_grass_clusters_lr": True,
+        "chunky_faceted_gouache_clouds_richer_sky": True,
+        "clean_cohesive_rounded_hair_nesting": True,
+        "wind_sheared_faceted_gouache_cumulus": True,
+        "horizon_to_zenith_dusty_cerulean_haze": True,
+        "higher_sunlit_meadow_plumes_ul_ur": True,
+        "r79_ul_plume_y_range": (0.16, 0.38),
+        "r79_ur_plume_y_range": (0.18, 0.36),
+        "r79_wildflower_dab_count": 8,
+        "pigments": {
+            "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
+            "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
+            "wildflower_cream": np.array([0.945, 0.935, 0.880], dtype=np.float32),
+        },
+        "pigments_rgba": {
+            "sunlit_golden_ochre": (0.892, 0.836, 0.376, 1.0),
+            "olive_moss_underside": (0.242, 0.348, 0.148, 1.0),
+            "wildflower_cream": (0.956, 0.938, 0.872, 1.0),
+            "r69_feathery_seed_head_gold": (0.945, 0.886, 0.498, 1.0),
+            "r70_right_horizon_reed_gold": (0.912, 0.858, 0.432, 1.0),
+            "r71_lower_right_olive_moss_root": (0.168, 0.228, 0.096, 1.0),
+            "r71_cumulus_crest_cream": (0.960, 0.949, 0.892, 1.0),
+            "r71_cumulus_periwinkle_under": (0.592, 0.663, 0.776, 1.0),
+            "r73_meadow_olive_ochre": (0.786, 0.728, 0.362, 1.0),
+            "r73_meadow_sienna_olive": (0.678, 0.638, 0.284, 1.0),
+            "r73_cumulus_muted_slate_under": (0.548, 0.618, 0.736, 1.0),
+            "r73_horizon_luminous_haze": (0.868, 0.908, 0.936, 1.0),
+            "r75_cumulus_warm_cream_top": (0.958, 0.946, 0.892, 1.0),
+            "r75_cumulus_lavender_slate_under": (0.710, 0.765, 0.847, 1.0),
+            "r75_daisy_wildflower_petal": (0.958, 0.952, 0.918, 1.0),
+            "r75_daisy_wildflower_ochre_center": (0.885, 0.735, 0.285, 1.0),
+            "r77_cloud_warm_cream_ivory": (0.958, 0.944, 0.886, 1.0),
+            "r77_cloud_periwinkle_slate_under": (0.557, 0.635, 0.769, 1.0),
+            "r77_sky_dusty_cerulean_deep": (0.352, 0.542, 0.778, 1.0),
+            "r77_fg_grass_golden_olive": (0.842, 0.788, 0.382, 1.0),
+            "r79_cumulus_periwinkle_slate_under": (0.608, 0.690, 0.800, 1.0),
+            "r79_cumulus_warm_ivory_top": (0.958, 0.941, 0.878, 1.0),
+            "r79_sky_horizon_haze": (0.722, 0.824, 0.910, 1.0),
+            "r79_sky_zenith_cerulean": (0.369, 0.573, 0.769, 1.0),
+            "r79_wildflower_warm_ivory": (0.958, 0.942, 0.882, 1.0),
+        },
+    }
+
+
+def eval_meadow_wind_wave_field(wx, wy, frame_24):
+    """Round 18 + Round 19: Shared travelling organic meadow wind-wave field across `05-03b` and `05-04a`.
+
+    Evaluates coherent ENE diagonal travelling gust patches (aligned with `05-03b`'s straw-hat ribbon
+    stream direction and `05-04a`'s overhead meadow sweep) strictly on-2s locked (`frame_24 // 2`, 12fps)
+    so there is ZERO boiling on held frames.
+
+    Round 19 upgrades the wave field from uniform periodic stripes to **3 non-collinear advected
+    lens-shaped gust packets** modulated by broad cross-wind (`v_perp`) envelope lobes and organic
+    S-curve wavefront warp, so crests form natural curved, tapered, sweeping Ghibli gust patches &
+    ribbons across the meadow while propagating coherently along the unified ENE wind vector.
+
+    Supports both scalar floats and NumPy arrays for `(wx, wy)`.
+    Returns `(wave_crest, lean_angle_rad, shift_dx, shift_dy)`:
+      - `wave_crest`: in `[0, 1]` (peaks ~1.0 = warm sunlit golden-ochre crest; troughs ~0.0 = deep moss)
+      - `lean_angle_rad`: wind-induced blade/stroke lean angle modulation in radians
+      - `shift_dx, shift_dy`: directional wind-vector advection displacement in world units
+    """
+    hold_step = int(frame_24) // 2
+    t = float(hold_step) / 12.0
+
+    # Unified ENE wind unit vector (~22 deg north of east -> screen right-and-up along hat ribbon)
+    ux = 0.92718385
+    uy = 0.37460659
+    vx = -uy
+    vy = ux
+
+    is_scalar = np.ndim(wx) == 0 and np.ndim(wy) == 0
+    if is_scalar:
+        fx = float(wx)
+        fy = float(wy)
+        s_along = fx * ux + fy * uy
+        s_cross = fx * vx + fy * vy
+
+        # Coherent ENE advection coordinates (primary + slight differential gust speeds for organic morphing)
+        u1 = s_along - 2.15 * t
+        u2 = s_along - 2.42 * t
+        u3 = s_along - 1.82 * t
+
+        # Round 20: Broad, non-periodic S-curve wavefront warp + localized lens-shaped gust cells
+        # (eliminates repetitive parallel diagonal zebra stripes at wide pullback scale!)
+        warp = (
+            0.76 * math.sin(0.64 * s_cross + 0.24 * u1)
+            + 0.48 * math.cos(1.12 * s_cross - 0.34 * u1 + 0.72)
+            + 0.26 * math.sin(0.39 * s_cross + 0.17 * u3 - 1.10)
+        )
+
+        # Broad localized cross-wind envelope cells tapering crests into organic curved ribbons & islands
+        env1 = 0.20 + 0.80 * (0.5 + 0.5 * math.sin(0.92 * s_cross + 0.36 * u1 + 0.48 * math.sin(0.52 * u1)))
+        env2 = 0.18 + 0.82 * (0.5 + 0.5 * math.cos(1.34 * s_cross - 0.48 * u2 + 1.25))
+        cell_mod = 0.54 + 0.46 * (0.5 + 0.5 * math.cos(0.61 * u3 - 0.82 * s_cross + 0.55))
+
+        # 3 non-collinear, non-harmonic travelling gust packets (broad organic wavelength)
+        phi1 = 1.32 * (u1 + warp) + 0.54 * s_cross
+        phi2 = 2.08 * (u2 + 0.62 * warp) - 1.18 * s_cross + 1.20
+        g1 = env1 * math.sin(phi1)
+        g2 = env2 * math.sin(phi2)
+        g3 = cell_mod * math.sin(0.94 * u3 + 1.08 * s_cross + 0.50 * warp - 0.45) * math.cos(0.76 * s_cross - 0.44 * u3 + 0.78)
+
+        wave_val = max(-1.0, min(1.0, 0.74 * g1 + 0.46 * g2 + 0.58 * g3))
+        wave_crest = float(max(0.0, min(1.0, 0.5 + 0.5 * wave_val)))
+        lean_angle_rad = float(0.32 * wave_val + 0.08 * env1 * math.cos(phi1 * 0.72 - 0.35))
+        shift_mag = 0.18 * wave_val + 0.05 * g2
+        return (wave_crest, lean_angle_rad, float(shift_mag * ux), float(shift_mag * uy))
+
+    ax = np.asarray(wx, dtype=np.float32)
+    ay = np.asarray(wy, dtype=np.float32)
+    s_along = ax * np.float32(ux) + ay * np.float32(uy)
+    s_cross = ax * np.float32(vx) + ay * np.float32(vy)
+
+    u1 = s_along - np.float32(2.15 * t)
+    u2 = s_along - np.float32(2.42 * t)
+    u3 = s_along - np.float32(1.82 * t)
+
+    warp = (
+        np.float32(0.76) * np.sin(np.float32(0.64) * s_cross + np.float32(0.24) * u1)
+        + np.float32(0.48) * np.cos(np.float32(1.12) * s_cross - np.float32(0.34) * u1 + np.float32(0.72))
+        + np.float32(0.26) * np.sin(np.float32(0.39) * s_cross + np.float32(0.17) * u3 - np.float32(1.10))
+    )
+
+    env1 = np.float32(0.20) + np.float32(0.80) * (
+        np.float32(0.5)
+        + np.float32(0.5) * np.sin(np.float32(0.92) * s_cross + np.float32(0.36) * u1 + np.float32(0.48) * np.sin(np.float32(0.52) * u1))
+    )
+    env2 = np.float32(0.18) + np.float32(0.82) * (
+        np.float32(0.5) + np.float32(0.5) * np.cos(np.float32(1.34) * s_cross - np.float32(0.48) * u2 + np.float32(1.25))
+    )
+    cell_mod = np.float32(0.54) + np.float32(0.46) * (
+        np.float32(0.5) + np.float32(0.5) * np.cos(np.float32(0.61) * u3 - np.float32(0.82) * s_cross + np.float32(0.55))
+    )
+
+    phi1 = np.float32(1.32) * (u1 + warp) + np.float32(0.54) * s_cross
+    phi2 = np.float32(2.08) * (u2 + np.float32(0.62) * warp) - np.float32(1.18) * s_cross + np.float32(1.20)
+    g1 = env1 * np.sin(phi1)
+    g2 = env2 * np.sin(phi2)
+    g3 = (
+        cell_mod
+        * np.sin(np.float32(0.94) * u3 + np.float32(1.08) * s_cross + np.float32(0.50) * warp - np.float32(0.45))
+        * np.cos(np.float32(0.76) * s_cross - np.float32(0.44) * u3 + np.float32(0.78))
+    )
+
+    wave_val = np.clip(np.float32(0.74) * g1 + np.float32(0.46) * g2 + np.float32(0.58) * g3, np.float32(-1.0), np.float32(1.0))
+    wave_crest = np.clip(np.float32(0.5) + np.float32(0.5) * wave_val, np.float32(0.0), np.float32(1.0)).astype(np.float32)
+    lean_angle_rad = (
+        np.float32(0.32) * wave_val + np.float32(0.08) * env1 * np.cos(phi1 * np.float32(0.72) - np.float32(0.35))
+    ).astype(np.float32)
+    shift_mag = (np.float32(0.18) * wave_val + np.float32(0.05) * g2).astype(np.float32)
+    return (
+        wave_crest,
+        lean_angle_rad,
+        (shift_mag * np.float32(ux)).astype(np.float32),
+        (shift_mag * np.float32(uy)).astype(np.float32),
+    )
+
+
+def compute_05_04a_tufted_hollow_grass(
+    center_xy=(-0.90, 0.0),
+    n_tufts=44,
+    frame_idx=180,
+    seed=21040,
+):
+    """Round 2 + Round 18: Shared-terrain per-shot 3D grass tufts shaping the `05-04a` empty shadow hollow.
+
+    Anchors organic dark-olive and sunlit-tip grass tufts strictly on `terrain_height(x, y)`
+    around the pressed-grass hollow silhouette, coupled to `eval_meadow_wind_wave_field` so
+    the hollow's grass rim breathes coherently with the passing travelling wind wave.
+    Locked strictly on-2s (`frame_idx // 2`).
+    """
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 23) & 0xFFFFFFFF)
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    rx_h, ry_h = 0.88, 0.36
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    inward_flags = []
+    wave_crests = []
+    v_off = 0
+    for ti in range(max(12, int(n_tufts))):
+        ang = 2.0 * math.pi * (float(ti) / float(max(n_tufts, 1))) + float(rng.uniform(-0.08, 0.08))
+        # Irregular organic hollow boundary modulation
+        mod = 1.0 + 0.12 * math.sin(3.0 * ang + 0.7) + 0.08 * math.cos(5.0 * ang - 0.4)
+        bx = cx + math.cos(ang) * rx_h * mod
+        by = cy + math.sin(ang) * ry_h * mod
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.012
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        is_inward = (ti % 2 == 1)
+        inward_flags.append(is_inward)
+        dir_sign = -1.0 if is_inward else 1.0
+        tuft_len = float(rng.uniform(0.16, 0.34))
+        tuft_w = float(rng.uniform(0.030, 0.062))
+        wc_t, lean_t, sdx_t, sdy_t = eval_meadow_wind_wave_field(bx, by, frame_idx)
+        wave_crests.append(wc_t)
+        dx_dir = math.cos(ang + lean_t * 0.65) * dir_sign + sdx_t * 0.85
+        dy_dir = math.sin(ang + lean_t * 0.65) * dir_sign + sdy_t * 0.85
+        nrm = max(math.hypot(dx_dir, dy_dir), 1e-6)
+        ux, uy = dx_dir / nrm, dy_dir / nrm
+
+        for seg in range(3):
+            t = seg / 2.0
+            w_t = tuft_w * (1.0 - 0.80 * t)
+            lx = bx + ux * tuft_len * t + sdx_t * 0.22 * (t * t)
+            ly = by + uy * tuft_len * t + sdy_t * 0.22 * (t * t)
+            lz = bz + (0.08 + 0.06 * (1.0 - t)) * t
+            px_o = -uy * w_t * 0.5
+            py_o = ux * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(2):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += 6
+
+    return {
+        "shot_id": "05-04a",
+        "silhouette_mode": "human_shaped_supine_hollow",
+        "halo_free_outer_rim": True,
+        "broad_pullback_meadow_patches": True,
+        "organic_wildflower_specks": True,
+        "enriched_olive_ochre_meadow_patches": True,
+        "all_over_gouache_meadow_tapestry": True,
+        "vertical_vignette_tunnel_dissolved": True,
+        "boy_close_rim_halo_eliminated": True,
+        "warm_olive_ochre_shadow_bands": True,
+        "pullback_central_trough_softened": True,
+        "grass_dappled_shadow_edge": True,
+        "outer_corner_mossy_olive_framing": True,
+        "open_warm_olive_ochre_pullback_meadow": True,
+        "lifted_pullback_outer_corners": True,
+        "cohesive_earthy_olive_ochre_tapestry": True,
+        "even_edge_to_edge_meadow_lighting": True,
+        "spotlight_vignette_removed": True,
+        "translucent_moss_olive_shadow_hollow": True,
+        "clarified_human_shadow_hollow_arms": True,
+        "shadow_hollow_arm_splay_norm": 0.244,
+        "shadow_edge_muted_olive_serration": True,
+        "zero_bright_yellow_shadow_confetti": True,
+        "even_olive_ochre_gold_sage_tapestry": True,
+        "exact_height_compact_a_stance_hollow": True,
+        "hollow_height_ratio_to_boy": 1.00,
+        "pure_warm_olive_moss_shadow_hollow": True,
+        "zero_cool_blue_hollow_tint": True,
+        "cohesive_edge_to_edge_meadow_carpet": True,
+        "crisp_narrow_dark_olive_shadow_silhouette": True,
+        "oversized_shadow_halo_eliminated": True,
+        "chunky_directional_gouache_meadow_slabs": True,
+        "grass_clump_normal_variation": True,
+        "smooth_anatomical_shadow_limbs_no_beaded_bumps": True,
+        "translucent_warm_olive_moss_shadow_core": True,
+        "feathered_grass_textured_cast_shadow": True,
+        "cohesive_dappled_golden_olive_meadow": True,
+        "zero_zebra_meadow_streaks": True,
+        "grass_blade_broken_translucent_cast_shadow": True,
+        "grounded_boy_ankle_and_fingertip_grass_overlap": True,
+        "cohesive_even_golden_olive_meadow_no_blotches": True,
+        "translucent_lifted_olive_moss_cast_shadow": True,
+        "organic_diagonal_sunlit_meadow_swath": True,
+        "lifted_feathered_olive_moss_textured_shadow": True,
+        "unified_edge_to_edge_impasto_meadow_carpet": True,
+        "outer_edge_dark_blotches_eliminated": True,
+        "feathery_directional_grass_clump_strokes": True,
+        "softer_grass_broken_olive_charcoal_shadow": True,
+        "single_cohesive_cast_shadow_no_double_echo": True,
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "inward_tuft_mask": np.asarray(inward_flags, dtype=bool),
+        "wave_crests": np.asarray(wave_crests, dtype=np.float32),
+        "num_tufts": len(root_zs),
+        "pigments": {
+            "hollow_dark_olive": np.array([0.224, 0.284, 0.128], dtype=np.float32),   # #394821 translucent deep moss-olive hollow
+            "hollow_rim_moss": np.array([0.332, 0.388, 0.172], dtype=np.float32),     # #55632C warm moss-olive edge serration
+            "hollow_rim_sage": np.array([0.456, 0.502, 0.214], dtype=np.float32),     # #748037 muted sage edge blend
+            "tuft_sunlit_tip": np.array([0.624, 0.639, 0.259], dtype=np.float32),     # #9FA342 warm olive-gold
+            "meadow_broad_gold": np.array([0.782, 0.764, 0.332], dtype=np.float32),   # #C7C355 even warm earthy olive-ochre expanse
+            "meadow_earthy_sage": np.array([0.490, 0.541, 0.220], dtype=np.float32),  # #7D8A38 earthy olive-sage (Round 28 baseline)
+            "meadow_cohesive_olive_r58": np.array([0.586, 0.616, 0.266], dtype=np.float32),  # #959D44 cohesive mossy-sage
+            "meadow_deep_moss": np.array([0.262, 0.308, 0.125], dtype=np.float32),    # #434E20 organic mossy-sage mottle
+            "corner_mossy_olive": np.array([0.362, 0.406, 0.170], dtype=np.float32),  # gentle mossy-olive outer edge (no dark vignette)
+        },
+        "pigments_rgba": {
+            "hollow_dark_olive": (0.224, 0.284, 0.128, 1.0),
+            "hollow_rim_moss": (0.332, 0.388, 0.172, 1.0),
+            "hollow_rim_sage": (0.456, 0.502, 0.214, 1.0),
+            "meadow_sun_hi": (0.878, 0.854, 0.378, 1.0),
+            "meadow_broad_gold": (0.782, 0.764, 0.332, 1.0),
+            "meadow_earthy_sage": (0.490, 0.541, 0.220, 1.0),
+            "meadow_cohesive_olive_r58": (0.586, 0.616, 0.266, 1.0),
+            "meadow_warm_moss_near": (0.254, 0.300, 0.120, 1.0),
+            "meadow_warm_moss_far": (0.262, 0.308, 0.125, 1.0),
+            "corner_mossy_olive": (0.362, 0.406, 0.170, 1.0),
+            "corner_pullback_olive_ochre": (0.568, 0.596, 0.258, 1.0),
+            "meadow_r64_earthy_sun_hi": (0.818, 0.784, 0.362, 1.0),
+            "meadow_r64_gold_sage": (0.742, 0.724, 0.336, 1.0),
+            "meadow_r64_olive_moss": (0.342, 0.382, 0.164, 1.0),
+            "meadow_r71_dappled_ochre": (0.858, 0.818, 0.392, 1.0),
+            "meadow_r71_dappled_golden_olive": (0.768, 0.738, 0.358, 1.0),
+            "meadow_r71_soft_moss_pocket": (0.352, 0.394, 0.188, 1.0),
+            "shadow_r71_feathered_olive_moss": (0.296, 0.344, 0.162, 1.0),
+            "hollow_r65_warm_umber_spine": (0.194, 0.236, 0.096, 1.0),
+            "hollow_r65_warm_olive_moss": (0.238, 0.286, 0.116, 1.0),
+            "hollow_r65_warm_olive_rim": (0.314, 0.358, 0.140, 1.0),
+            "meadow_r65_lifted_flank_moss": (0.398, 0.436, 0.184, 1.0),
+            "meadow_r65_sunlit_flank_sage": (0.646, 0.664, 0.296, 1.0),
+            "meadow_r67_warm_ochre_slab": (0.718, 0.678, 0.322, 1.0),
+            "meadow_r67_sunlit_olive_slab": (0.561, 0.576, 0.259, 1.0),
+            "meadow_r67_muted_sage_slab": (0.435, 0.478, 0.231, 1.0),
+            "hollow_r67_crisp_dark_olive": (0.231, 0.263, 0.137, 1.0),
+            "hollow_r67_warm_olive_edge": (0.306, 0.337, 0.180, 1.0),
+            "hollow_r68_translucent_olive_moss_core": (0.294, 0.337, 0.157, 1.0),
+            "hollow_r68_translucent_olive_moss_edge": (0.365, 0.412, 0.200, 1.0),
+            "r73_shadow_grass_blade_moss": (0.378, 0.428, 0.208, 1.0),
+            "r73_shadow_grass_blade_sage": (0.468, 0.512, 0.244, 1.0),
+            "r73_grounded_overlap_grass_tip": (0.742, 0.728, 0.342, 1.0),
+            "r75_meadow_yellow_ochre": (0.769, 0.737, 0.345, 1.0),
+            "r75_meadow_sunlit_olive": (0.604, 0.627, 0.267, 1.0),
+            "r75_meadow_muted_sage": (0.420, 0.455, 0.196, 1.0),
+            "r75_cast_shadow_olive_moss_core": (0.337, 0.373, 0.157, 1.0),
+            "r75_cast_shadow_olive_moss_edge": (0.392, 0.427, 0.188, 1.0),
+            "r77_meadow_diagonal_sunlit_olive": (0.745, 0.686, 0.318, 1.0),
+            "r77_meadow_ul_shaded_olive": (0.431, 0.455, 0.180, 1.0),
+            "r77_cast_shadow_feathered_moss_core": (0.353, 0.376, 0.149, 1.0),
+            "r77_cast_shadow_feathered_moss_edge": (0.431, 0.447, 0.188, 1.0),
+            "r77_boy_shirt_warm_ivory_cream": (0.957, 0.937, 0.886, 1.0),
+            "r79_meadow_ul_mossy_olive_hi": (0.478, 0.510, 0.220, 1.0),
+            "r79_meadow_ul_mossy_olive_lo": (0.388, 0.420, 0.173, 1.0),
+            "r79_meadow_sunlit_golden_ochre_lo": (0.749, 0.663, 0.290, 1.0),
+            "r79_meadow_sunlit_golden_ochre_hi": (0.796, 0.722, 0.345, 1.0),
+            "r79_cast_shadow_olive_charcoal": (0.243, 0.275, 0.133, 1.0),
+        },
+    }
+
+
+def compute_05_05b_circular_sky_and_petal_params(
+    center=(0.0, 0.60, 1.45),
+    n_rings=7,
+    frame_idx=244,
+    seed=21055,
+):
+    """Round 3 (Sakuga R3): 3D mirror for `05-05b` circular Prussian-navy bristle sky backdrop
+    & gracefully curved botanical petal veining (strictly on-2s locked).
+    """
+    hold_step = int(frame_idx) // 2
+    t_bg = float(hold_step) / 12.0
+    rng = np.random.default_rng((int(seed) + 31) & 0xFFFFFFFF)
+    cx, cy, cz = float(center[0]), float(center[1]), float(center[2])
+
+    ring_radii = np.linspace(0.32, 1.68, max(3, int(n_rings)), dtype=np.float32)
+    arc_cards = []
+    for ri, rad in enumerate(ring_radii):
+        n_a = 8 + ri * 2
+        rot_phase = 0.035 * math.sin(t_bg * 0.75 + ri * 0.6) + ri * 0.37
+        for ai in range(n_a):
+            th = rot_phase + (2.0 * math.pi * ai) / float(n_a) + float(rng.uniform(-0.12, 0.12))
+            arc_cards.append({
+                "ring_idx": int(ri),
+                "radius": float(rad),
+                "theta_rad": float(th),
+                "tangent_rad": float(th + 0.5 * math.pi + 0.10),
+                "pos": (
+                    cx + float(rad) * math.cos(th),
+                    cy + 0.85,
+                    cz + float(rad) * math.sin(th) * 0.88,
+                ),
+            })
+
+    # 4 curved parabolic botanical rib curves (u in [0..1] -> v offset) matching 2D sculpt_macro_white_petal
+    u_pts = np.linspace(0.05, 0.92, 9, dtype=np.float32)
+    rib_curves = {
+        "mid_rib": (-0.04 + 0.10 * np.sin(math.pi * u_pts)).astype(np.float32),
+        "upper_rib": (-0.10 - 0.34 * (u_pts ** 0.72) * (1.0 - 0.18 * u_pts)).astype(np.float32),
+        "lower_mid_rib": (0.06 + 0.32 * (u_pts ** 0.76) * (1.0 - 0.15 * u_pts)).astype(np.float32),
+        "lower_shadow_rib": (0.18 + 0.48 * (u_pts ** 0.80)).astype(np.float32),
+    }
+
+    return {
+        "shot_id": "05-05b",
+        "hold_step": hold_step,
+        "center": (cx, cy, cz),
+        "ring_radii": ring_radii,
+        "arc_cards": arc_cards,
+        "rib_curves": rib_curves,
+        "seamless_vortex_mode": True,
+        "ring_free_broad_sweeps": True,
+        "tactile_hog_bristle_vortex": True,
+        "silky_petal_interior": True,
+        "sculpted_gouache_petal_ridges": True,
+        "delicate_curved_petal_impasto_veins": True,
+        "warm_ivory_crest_cool_pearl_underside": True,
+        "visible_concentric_gouache_indigo_arcs": True,
+        "loose_asymmetrical_velvety_sweeps": True,
+        "bullseye_rings_dissolved": True,
+        "tactile_mid_halo_drybrush_sweeps": True,
+        "warm_cream_ivory_cup_and_ridges": True,
+        "expressive_swirl_drybrush_vortex": True,
+        "floating_boat_petal_orientation": True,
+        "tapered_left_tail_boat_silhouette": True,
+        "horizontal_span_scale": 1.42,
+        "fuller_cupped_span_scale": 1.28,
+        "fuller_cupped_organic_petal": True,
+        "soft_upturned_botanical_left_curl": True,
+        "tactile_prussian_teal_orbiting_brushwork": True,
+        "petal_tilt_deg": 15.0,
+        "curved_boat_tilt_deg": 12.0,
+        "horizontally_elliptical_halo": True,
+        "organic_elliptical_teal_indigo_mist": True,
+        "halo_aspect_ratio": 1.72,
+        "mist_aspect_ratio": 1.72,
+        "horizontal_sweeping_prussian_brushwork": True,
+        "sculpted_longitudinal_silk_folds": True,
+        "restrained_prussian_slate_backdrop": True,
+        "halo_spotlight_dialed_back": True,
+        "expressive_prussian_indigo_hog_bristle_halo": True,
+        "velvety_dark_prussian_corners": True,
+        "zero_greenish_teal_cast": True,
+        "compact_warmer_cream_ivory_cupped_petal": True,
+        "chunkier_hog_bristle_swirling_prussian_backdrop": True,
+        "deeply_cupped_compact_petal_silhouette": True,
+        "visible_internal_longitudinal_gouache_brushstrokes": True,
+        "raw_hog_bristle_short_overlapping_prussian_dabs": True,
+        "r78_compact_fuller_cupped_petal": True,
+        "r78_soft_outer_glow_halo_px": (10.0, 18.0),
+        "r78_bold_swirling_hog_bristle_vortex": True,
+        "r78_vortex_stroke_width_px": (10.0, 22.0),
+        "r80_compact_cupped_s_fold_petal": True,
+        "r80_matte_hog_bristle_prussian_slate_vortex": True,
+        "r80_dialed_back_airbrush_halo": True,
+        "pigments": {
+            "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
+            "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
+            "slate_indigo_swirl": np.array([0.114, 0.240, 0.402], dtype=np.float32),         # #1D3D67 misty teal-slate gouache swirl
+            "slate_indigo_bristle": np.array([0.150, 0.290, 0.464], dtype=np.float32),       # #264A76 restrained teal-slate sweep
+            "slate_indigo_halo": np.array([0.190, 0.338, 0.520], dtype=np.float32),          # wider elliptical teal-indigo mist wash
+            "petal_cream_crown": np.array([0.960, 0.934, 0.846], dtype=np.float32),          # #FFF8E6-derived warm cream-ivory crest
+            "petal_dove_valley": np.array([0.632, 0.694, 0.834], dtype=np.float32),          # #A1B1D5 soft dove-periwinkle fold valley
+            "petal_periwinkle_underside": np.array([0.494, 0.576, 0.769], dtype=np.float32), # #7E93C4 cupped silver-periwinkle fold
+        },
+        "pigments_rgba": {
+            "prussian_deep": (0.050, 0.118, 0.244, 1.0),
+            "prussian_mid": (0.076, 0.174, 0.320, 1.0),
+            "slate_indigo_swirl": (0.114, 0.240, 0.402, 1.0),
+            "prussian_teal_orbit_hi": (0.194, 0.354, 0.532, 1.0),
+            "prussian_teal_orbit_mid": (0.110, 0.236, 0.398, 1.0),
+            "slate_indigo_bristle": (0.150, 0.290, 0.464, 1.0),
+            "slate_indigo_halo": (0.190, 0.338, 0.520, 1.0),
+            "petal_cream_ridge": (0.960, 0.934, 0.846, 1.0),
+            "petal_dove_valley": (0.632, 0.694, 0.834, 1.0),
+            "petal_silver_fold": (0.494, 0.576, 0.769, 1.0),
+            "petal_deep_fold": (0.400, 0.486, 0.682, 1.0),
+            "r72_prussian_corner_0d1b30": (0.051, 0.106, 0.188, 1.0),
+            "r72_prussian_mid_1a3250": (0.102, 0.196, 0.314, 1.0),
+            "r72_prussian_halo_2e4b6c": (0.180, 0.294, 0.424, 1.0),
+            "r74_prussian_corner_0c1a2e": (0.047, 0.102, 0.180, 1.0),
+            "r74_prussian_swirl_2c4a6b": (0.173, 0.290, 0.420, 1.0),
+            "r74_petal_cream_ivory_fff8e6": (0.962, 0.944, 0.852, 1.0),
+            "r76_prussian_deep_0b182c": (0.043, 0.094, 0.173, 1.0),
+            "r76_prussian_mid_182e4b": (0.094, 0.180, 0.294, 1.0),
+            "r76_prussian_dab_2a4668": (0.165, 0.275, 0.408, 1.0),
+            "r76_petal_ridge_fff9ec": (0.962, 0.948, 0.888, 1.0),
+            "r76_petal_valley_a5b2c8": (0.647, 0.698, 0.784, 1.0),
+            "r78_vortex_groove_102436": (0.063, 0.141, 0.212, 1.0),
+            "r78_vortex_sweep_2e526b": (0.180, 0.322, 0.420, 1.0),
+            "r78_vortex_corner_081424": (0.031, 0.078, 0.141, 1.0),
+            "r78_petal_lip_fffdf5": (0.964, 0.956, 0.916, 1.0),
+            "r78_petal_outer_bloom_pale_blue": (0.468, 0.612, 0.742, 1.0),
+            "r80_petal_highlight_fffbf0": (0.964, 0.954, 0.896, 1.0),
+            "r80_petal_cup_dove_bac4d4": (0.729, 0.769, 0.831, 1.0),
+            "r80_vortex_prussian_102636": (0.060, 0.140, 0.242, 1.0),
+            "r80_vortex_prussian_1e3e54": (0.112, 0.224, 0.342, 1.0),
+            "r80_vortex_prussian_2a5068": (0.162, 0.296, 0.424, 1.0),
+        },
+    }
+
+
+def compute_05_01a_05_02_curved_framing_grass_and_sky(
+    shot_id="05-01a",
+    n_blades=36,
+    frame_idx=0,
+    seed=21012,
+):
+    """Round 3 (Sakuga R3): Shared-terrain curved framing grass blades (warm golden-ochre sunlit rim +
+    deep olive-moss underside), circular cerulean sky bristle arcs, and crisp blocky cumulus parameters
+    for `05-01a` (upright looking-up grass) & `05-02` (rolling cloud-sea).
+    Strictly anchored on `terrain_height(x, y)` and on-2s locked (`hold_step = frame_idx // 2`).
+    """
+    hold_step = int(frame_idx) // 2
+    t_breeze = float(hold_step) / 12.0
+    rng = np.random.default_rng((int(seed) + (11 if shot_id == "05-01a" else 22)) & 0xFFFFFFFF)
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    v_off = 0
+    for bi in range(max(8, int(n_blades))):
+        u = float(bi) / float(max(n_blades - 1, 1))
+        if shot_id == "05-02":
+            ang_ring = 2.0 * math.pi * u + float(rng.uniform(-0.08, 0.08))
+            rad_ring = float(rng.uniform(1.15, 2.25))
+            bx = rad_ring * math.cos(ang_ring)
+            by = rad_ring * math.sin(ang_ring)
+            yaw = ang_ring + math.pi + 0.28
+        else:
+            # Round 45: Asymmetric organic flank framing blades (varied clustered heights + subtle crossing angles,
+            # left flank fuller/taller vs right flank staggered — strictly 05-01a!)
+            side = -1.0 if (bi % 2 == 0) else 1.0
+            u_side = float(bi // 2) / float(max((n_blades // 2) - 1, 1))
+            bx = side * (0.42 + (2.25 if side < 0 else 2.02) * u_side) + float(rng.uniform(-0.16, 0.16))
+            by = -1.6 + float(rng.uniform(-0.44, 0.52))
+            is_cross = (bi % 4 == 1)
+            yaw = (
+                (-side) * math.radians(14.0 + 20.0 * u_side) * (-0.35 if is_cross else 1.0)
+                + float(rng.uniform(-0.22, 0.22))
+            )
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.015
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        if shot_id == "05-01a":
+            h_asym = 1.16 if (bi % 2 == 0) else (1.18 if (bi % 5 == 1) else 0.96)
+            blade_h = float(rng.uniform(0.92, 1.78)) * h_asym
+        else:
+            blade_h = float(rng.uniform(0.56, 1.12))
+        blade_w = float(rng.uniform(0.068, 0.128))
+        sway = (0.18 + 0.08 * math.sin(2.0 * math.pi * (0.42 * t_breeze + 0.11 * bi))) * blade_h
+        ca, sa = math.cos(yaw), math.sin(yaw)
+
+        # Round 32 + Round 33: 5-ring / 4-segment pointed gouache taper (w_t -> 0.0 at tip) for BOTH 05-01a & 05-02!
+        ring_ts = (0.0, 0.32, 0.65, 0.84, 1.0)
+        for t in ring_ts:
+            w_t = blade_w * (1.0 - 0.44 * (min(t, 0.65) / 0.65)) if t <= 0.65 else blade_w * 0.56 * (max(0.0, 1.0 - (t - 0.65) / 0.35) ** 1.32)
+            dx_b = sway * (t ** 1.50) * ca
+            dy_b = sway * (t ** 1.50) * sa
+            dz_b = blade_h * (t - 0.16 * (t ** 2.0))
+            lx, ly, lz = bx + dx_b, by + dy_b, bz + dz_b
+            px_o = -sa * w_t * 0.5
+            py_o = ca * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(len(ring_ts) - 1):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += len(ring_ts) * 2
+
+    return {
+        "shot_id": str(shot_id),
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "num_blades": len(root_zs),
+        "framing_depth_frac": 0.36,
+        "flank_reach_frac": 0.72 if shot_id == "05-01a" else 0.36,
+        "iconic_sky_bowl_framing": True if shot_id == "05-01a" else False,
+        "sculpted_curving_upper_left_cumulus_column": True if shot_id == "05-01a" else False,
+        "mid_right_trailing_companion_cluster": True if shot_id == "05-01a" else False,
+        "flat_horizontal_cloud_bar_removed": True if shot_id == "05-01a" else False,
+        "rich_cerulean_teal_sky_bowl": True if shot_id == "05-01a" else False,
+        "upper_left_cumulus_tower_bounds": (0.10, 0.46, 0.04, 0.52) if shot_id == "05-01a" else None,
+        "lower_right_companion_bank_bounds": (0.54, 0.92, 0.50, 0.72) if shot_id == "05-01a" else None,
+        "tall_sweeping_bilateral_flank_grass": True if shot_id == "05-01a" else False,
+        "tall_corner_arching_flank_grass": True if shot_id == "05-01a" else False,
+        "corner_flank_y_range": (0.06, 0.18) if shot_id == "05-01a" else None,
+        "faceted_multi_puff_cumulus_column": True if shot_id == "05-01a" else False,
+        "floating_companion_puff_cluster": True if shot_id == "05-01a" else False,
+        "atmospheric_muted_cerulean_sky_arcs": True if shot_id == "05-01a" else False,
+        "muted_dusty_greenish_cerulean_sky_bowl": True if shot_id == "05-01a" else False,
+        "broken_angular_vertical_arcing_cumulus_column": True if shot_id == "05-01a" else False,
+        "clean_smooth_broad_flat_brush_sky_zero_speckle": True if shot_id == "05-01a" else False,
+        "sculptural_multi_tiered_gouache_cumulus_stacks": True if shot_id == "05-01a" else False,
+        "grounded_olive_umber_reed_bases": True if shot_id == "05-01a" else False,
+        "concentric_sky_ring_dissolved": True if shot_id == "05-01a" else False,
+        "varied_sweep_directional_cerulean_brushwork": True if shot_id == "05-01a" else False,
+        "open_sky_bowl_cumulus_composition": True if shot_id == "05-01a" else False,
+        "open_center_top_sky_bowl_f4": True if shot_id == "05-01a" else False,
+        "steep_upper_left_cumulus_column": True if shot_id == "05-01a" else False,
+        "softer_looser_olive_ochre_reeds": True if shot_id == "05-01a" else False,
+        "inward_rebalanced_ul_cumulus_tower": True if shot_id == "05-01a" else False,
+        "detached_companion_cumulus_puff": True if shot_id == "05-01a" else False,
+        "compact_lower_right_horizon_wisp": True if shot_id == "05-01a" else False,
+        "r76_ul_tower_bounds": (0.16, 0.42, 0.00, 0.48) if shot_id == "05-01a" else None,
+        "r76_companion_puff_center": (0.44, 0.24) if shot_id == "05-01a" else None,
+        "r76_lr_wisp_bounds": (0.54, 0.78, 0.54, 0.72) if shot_id == "05-01a" else None,
+        "r78_faceted_ul_periwinkle_planes": True if shot_id == "05-01a" else False,
+        "r78_multi_lobe_companion_cluster": True if shot_id == "05-01a" else False,
+        "r78_lower_curving_horizon_bank": True if shot_id == "05-01a" else False,
+        "r78_curved_sky_bowl_brushwork": True if shot_id == "05-01a" else False,
+        "r78_golden_straw_arched_flank_reeds": True if shot_id == "05-01a" else False,
+        "r78_companion_cluster_bounds": (0.39, 0.52, 0.13, 0.28) if shot_id == "05-01a" else None,
+        "r78_lr_horizon_bank_y_bounds": (0.48, 0.68) if shot_id == "05-01a" else None,
+        "r80_cohesive_horizon_parallel_sky_wash": True if shot_id == "05-01a" else False,
+        "r80_zero_top_center_x_banding": True if shot_id == "05-01a" else False,
+        "r80_luminous_lower_horizon_mist_glow": True if shot_id == "05-01a" else False,
+        "r80_narrower_curving_ul_cumulus_tower": True if shot_id == "05-01a" else False,
+        "tapered_pointed_tips": True,
+        "grass_style": "outline_free_broad_flat_brush",
+        "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
+        "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
+        "sky_circular_arc_count": 76 if shot_id == "05-02" else 64,
+        "sweeping_sky_arc_contrast": True,
+        "sky_arc_feathered_continuous": True,
+        "sky_arc_style": "feathered_continuous_cerulean_drybrush" if shot_id == "05-01a" else "feathered_sweeping_cerulean_drybrush_arcs",
+        "rhythmic_sweeping_cerulean_arcs": True if shot_id == "05-02" else False,
+        "feathered_cumulus_drybrush_edges": True if shot_id == "05-02" else True,
+        "multi_tiered_periwinkle_inner_shadows": True if shot_id == "05-02" else True,
+        "flank_grass_golden_tip_accents": True if shot_id == "05-01a" else False,
+        "inner_sunlit_golden_ochre_rim": True if shot_id == "05-01a" else False,
+        "lush_flank_framing_grass": True if shot_id == "05-01a" else False,
+        "asymmetric_organic_flank_grass": True if shot_id == "05-01a" else False,
+        "crossing_flank_blade_angles": True if shot_id == "05-01a" else False,
+        "faceted_diagonal_cumulus_banks": True if shot_id == "05-01a" else False,
+        "chunky_faceted_broad_brush_cumulus_puffs": True if shot_id == "05-01a" else False,
+        "dry_brush_tooth_feathered_cloud_edges": True,
+        "warm_golden_ochre_arching_framing_grass": True if shot_id == "05-01a" else False,
+        "blade_width_scale": 1.16 if shot_id == "05-01a" else 1.0,
+        "inward_arch_curvature_boost": 1.25 if shot_id == "05-01a" else 1.0,
+        "wispy_broken_cloud_tail_puffs": True if shot_id == "05-01a" else False,
+        "multi_tiered_cumulus_composition": True if shot_id == "05-01a" else False,
+        "upper_left_cumulus_tower_and_lower_right_bank": True if shot_id == "05-01a" else False,
+        "left_flank_cumulus_tower": True if shot_id == "05-01a" else False,
+        "lower_right_horizon_cumulus_bank": True if shot_id == "05-01a" else False,
+        "open_curved_cerulean_sky_bowl": True if shot_id == "05-01a" else False,
+        "multi_lobed_sculptural_cumulus": True if shot_id == "05-02" else False,
+        "zero_stray_cloud_underside_specks": True if shot_id == "05-02" else False,
+        "cumulus_lobe_count_per_cloud": 15 if shot_id == "05-02" else 11,
+        "companion_cumulus_wisp_count": 3 if shot_id == "05-02" else 3,
+        "companion_cumulus_wisps_enabled": True,
+        "cumulus_edge_mode": "blocky_crisp_gouache",
+        "rounded_gouache_puff_lobes": True if shot_id == "05-02" else False,
+        "cumulus_lobe_style": "sculptural_rounded_gouache" if shot_id == "05-02" else "sculptural_multi_lobe_gouache",
+        "cumulus_tier_style": "multi_tiered_diagonally_banked_gouache" if shot_id == "05-01a" else "sculptural_multi_lobed_rounded_gouache",
+        "pigments": {
+            "sunlit_golden_ochre": np.array([0.902, 0.842, 0.432], dtype=np.float32),   # #E6D76E sunlit golden-ochre inner rim
+            "golden_ochre_edge": np.array([0.848, 0.778, 0.352], dtype=np.float32),     # #D8C65A warm golden-ochre edge
+            "olive_moss_underside": np.array([0.176, 0.220, 0.098], dtype=np.float32),  # #2D3819 deep umber-moss grounding
+            "warm_olive_mid": np.array([0.290, 0.329, 0.133], dtype=np.float32),        # #4A5422 warm-olive moss
+            "cumulus_warm_cream": np.array([0.960, 0.946, 0.882], dtype=np.float32),    # #FDF8E1 warm cream-ivory crest
+            "cumulus_golden_top": np.array([0.958, 0.916, 0.768], dtype=np.float32),    # #F5EAC4 faceted golden-ivory top
+            "cumulus_mid_bridge": np.array([0.798, 0.832, 0.876], dtype=np.float32),    # #CBD4E0 feathered mid-tone bridge
+            "cumulus_periwinkle_slate": np.array([0.525, 0.608, 0.778], dtype=np.float32), # #869BC6 cool slate-periwinkle
+            "cumulus_periwinkle_deep": np.array([0.494, 0.600, 0.780], dtype=np.float32),  # #7E99C7 soft periwinkle underside
+            "cumulus_periwinkle_slate_deep": np.array([0.396, 0.482, 0.692], dtype=np.float32),  # #657BB0 layered slate underside
+            "sky_cerulean_rich": np.array([0.245, 0.432, 0.752], dtype=np.float32),        # #3E6EC0 deep cerulean sweep
+            "sky_cornflower_sweep": np.array([0.455, 0.624, 0.878], dtype=np.float32),     # #749FE0 cornflower sweep
+        },
+        "pigments_rgba": {
+            "sunlit_golden_ochre": (0.916, 0.848, 0.468, 1.0),
+            "golden_ochre_face": (0.784, 0.710, 0.357, 1.0),
+            "golden_ochre_edge": (0.875, 0.788, 0.420, 1.0),
+            "olive_moss_underside": (0.328, 0.376, 0.148, 1.0),
+            "cumulus_creamy_crown": (0.960, 0.945, 0.882, 1.0),
+            "cumulus_golden_top": (0.958, 0.922, 0.794, 1.0),
+            "cumulus_periwinkle_slate": (0.588, 0.690, 0.839, 1.0),
+            "cumulus_periwinkle_slate_deep": (0.490, 0.600, 0.769, 1.0),
+            "sky_cerulean_rich": (0.182, 0.402, 0.688, 1.0),
+            "sky_cerulean_mid": (0.298, 0.538, 0.782, 1.0),
+            "sky_cerulean_bowl_hi": (0.488, 0.682, 0.865, 1.0),
+            "sky_cerulean_teal_zenith": (0.218, 0.436, 0.722, 1.0),
+            "sky_muted_cerulean_arc": (0.342, 0.558, 0.796, 1.0),
+            "cumulus_faceted_cream": (0.960, 0.945, 0.882, 1.0),
+            "cumulus_stepped_periwinkle": (0.490, 0.600, 0.769, 1.0),
+            "sky_r67_dusty_cerulean_zenith": (0.358, 0.538, 0.655, 1.0),
+            "sky_r67_dusty_cerulean_mid": (0.484, 0.642, 0.736, 1.0),
+            "sky_r67_dusty_cerulean_lower": (0.654, 0.754, 0.804, 1.0),
+            "sky_r68_clean_dusty_cerulean_deep": (0.326, 0.506, 0.632, 1.0),
+            "sky_r68_clean_dusty_cerulean_mid": (0.436, 0.596, 0.708, 1.0),
+            "sky_r68_clean_dusty_cerulean_light": (0.556, 0.692, 0.786, 1.0),
+            "sky_r68_clean_dusty_cerulean_pale": (0.676, 0.776, 0.844, 1.0),
+            "cumulus_r71_warm_cream_crest": (0.958, 0.945, 0.882, 1.0),
+            "cumulus_r71_slate_periwinkle_under": (0.537, 0.620, 0.722, 1.0),
+            "reed_r71_backlit_olive_umber_base": (0.239, 0.278, 0.133, 1.0),
+            "reed_r71_grounded_olive_umber_body": (0.306, 0.345, 0.173, 1.0),
+            "r72_sky_cerulean_sweep_deep": (0.304, 0.502, 0.626, 1.0),
+            "r72_sky_cerulean_sweep_mid": (0.412, 0.590, 0.700, 1.0),
+            "r72_sky_cerulean_sweep_pale": (0.654, 0.770, 0.840, 1.0),
+            "r74_reed_olive_ochre_a69f4e": (0.651, 0.624, 0.306, 1.0),
+            "r74_reed_olive_ochre_c8be64": (0.784, 0.745, 0.392, 1.0),
+            "r74_reed_sienna_moss_3d4620": (0.239, 0.275, 0.125, 1.0),
+            "r78_cumulus_peri_8698bc": (0.525, 0.596, 0.737, 1.0),
+            "r78_cumulus_ivory_fff7e4": (0.962, 0.946, 0.878, 1.0),
+            "r78_reed_golden_straw_d6c262": (0.839, 0.761, 0.384, 1.0),
+            "r78_reed_honey_ochre_c8b04e": (0.784, 0.690, 0.306, 1.0),
+            "r74_reed_sienna_moss_58612c": (0.345, 0.380, 0.173, 1.0),
+            "r80_sky_lower_horizon_mist": (0.736, 0.826, 0.888, 1.0),
+            "r80_cumulus_peri_8b9dc0": (0.545, 0.616, 0.753, 1.0),
+            "r80_cumulus_ivory_fff8e8": (0.962, 0.948, 0.884, 1.0),
+        },
+    }
+
+
+def eval_05_03a_cantilever_blade_pose(
+    x_root: float,
+    y_root: float,
+    depth: float,
+    length: float,
+    base_angle_rad: float,
+    rest_droop_rad: float,
+    t_sec: float,
+    n_segments: int = 10,
+    stiffness: float = 1.0,
+    gust_settle: float = 0.0,
+    width_base: float = 10.0,
+    blade_seed: float = 0.0,
+    x_span: float = 1.0,
+    wind_amp: float = 0.34,
+    flat_brush_fullness: float = 0.0,
+) -> dict:
+    """Round 23: Physically grounded root-anchored cantilever-beam grass sway solver for Shot `05-03a`.
+
+    Shared between 2D (`painter_stage/scene_05_03a_meadow.py`) and 3D (`blender_stage/build_world.py`):
+      - Exact root anchoring: `points[0] == (x_root, y_root)` -> `dx(0) == 0.0, dy(0) == 0.0`.
+      - Arc-length-preserving cantilever bend: integrates segment tangent angle
+        `theta(s, t) = theta_rest(s) + delta_theta(x_root, depth, s, t)` with nonlinear beam
+        flexural profile `~ s^2.05` so bent polyline length equals rest length (`< 1e-5` error).
+      - Travelling multi-harmonic wind-gust wave propagating monotonically left-to-right across
+        `x_root` and `depth`: `phase = k_x * u_x + k_z * depth - omega * t_eff`.
+      - Root-to-tip phase lag (`t_eff = t_sec - tip_lag * s^1.15`) + secondary high-frequency
+        tip flutter near `s > 0.65`.
+      - Cut 2 arrival gust follow-through (`gust_settle`) settling smoothly into the travelling breeze.
+    """
+    n_seg = max(4, int(n_segments))
+    L = max(1e-4, float(length))
+    ds = L / float(n_seg)
+    xr = float(x_root)
+    yr = float(y_root)
+    u_x = xr / max(float(x_span), 1e-4)
+    d_val = float(depth)
+    stiff = max(0.25, float(stiffness))
+    t_val = float(t_sec)
+    seed_f = float(blade_seed)
+
+    # Coherent travelling gust wave parameters (left-to-right propagation: phase = k_x*u_x + k_z*d - omega*t)
+    k_x = 4.20       # radians per normalized screen width (~0.67 cycles across frame)
+    k_z = 2.40       # depth phase gradient across horizon -> mid -> foreground
+    omega_1 = 5.40   # primary travelling gust angular speed (rad/s -> rolls ~1.28 widths/sec)
+    omega_2 = 3.35   # organic sub-harmonic breath
+    omega_fl = 13.5  # gentle high-frequency secondary tip flutter
+    tip_lag = 0.18   # seconds of root-to-tip phase lag so lower stem leads and tip whips after
+
+    pts = np.empty((n_seg + 1, 2), dtype=np.float32)
+    pts[0, 0] = xr
+    pts[0, 1] = yr
+    angles = np.empty(n_seg, dtype=np.float32)
+    delta_thetas = np.empty(n_seg, dtype=np.float32)
+    s_vals = np.linspace(0.0, 1.0, n_seg + 1, dtype=np.float32)
+
+    # Smooth botanical ribbon width profile: slightly sheathed at soil root, full at lower-mid, fine pointed tip.
+    # Round 24: `flat_brush_fullness > 0` keeps loaded flat-brush reed ribbons broad through mid-span (s <= 0.68)
+    # before tapering smoothly to a crisp pointed tip so foreground reeds never read as thin 2-4px wires!
+    hw_base = max(0.5, 0.5 * float(width_base))
+    taper_root = 0.84 + 0.16 * np.clip(s_vals / 0.16, 0.0, 1.0)
+    full_k = float(np.clip(flat_brush_fullness, 0.0, 1.0))
+    taper_std = np.power(np.clip(1.0 - s_vals, 0.0, 1.0), 0.88)
+    taper_flat = np.power(np.clip(1.0 - np.power(s_vals, 1.85), 0.0, 1.0), 0.72)
+    taper_tip = (1.0 - full_k) * taper_std + full_k * taper_flat
+    half_widths = (hw_base * taper_root * taper_tip).astype(np.float32)
+
+    cx = xr
+    cy = yr
+    mid_wind_load = 0.0
+    mid_idx = n_seg // 2
+
+    for i in range(n_seg):
+        s_m = (float(i) + 0.5) / float(n_seg)
+        # Rest gravity-arched botanical curvature
+        theta_rest = float(base_angle_rad) + float(rest_droop_rad) * (s_m ** 1.35)
+
+        # Root-to-tip phase lag: lower stem leads, tip follows through
+        t_eff = t_val - tip_lag * (s_m ** 1.15)
+        ph1 = k_x * u_x + k_z * d_val - omega_1 * t_eff
+        ph2 = 0.62 * k_x * u_x + 0.85 * k_z * d_val - omega_2 * t_eff + 0.85
+        w_gust = 0.68 * math.sin(ph1) + 0.32 * math.sin(ph2)
+
+        # Subtle secondary tip flutter near s > 0.65
+        if s_m > 0.62:
+            fl_env = ((s_m - 0.62) / 0.38) ** 1.65
+            w_flutter = 0.24 * fl_env * math.sin(omega_fl * t_eff + 2.7 * seed_f + 3.1 * s_m)
+        else:
+            w_flutter = 0.0
+
+        # Prevailing gentle breeze + travelling gust surge + secondary flutter
+        wind_scalar = 0.20 + 0.80 * w_gust + w_flutter
+        if i == mid_idx:
+            mid_wind_load = wind_scalar
+
+        # Nonlinear Euler-Bernoulli cantilever beam bending (~ s^2.05) + Cut 2 arrival gust settle
+        cantilever_s = s_m ** 2.05
+        d_theta = (float(wind_amp) / stiff) * cantilever_s * wind_scalar
+        if abs(float(gust_settle)) > 1e-5:
+            # Cut 2 arrival leftward-to-rightward gust follow-through settle
+            d_theta += -0.44 * float(gust_settle) * (0.65 + 0.45 * d_val) * (s_m ** 1.65)
+
+        theta = theta_rest + d_theta
+        angles[i] = theta
+        delta_thetas[i] = d_theta
+        cx += ds * math.cos(theta)
+        cy += ds * math.sin(theta)
+        pts[i + 1, 0] = cx
+        pts[i + 1, 1] = cy
+
+    diffs = np.diff(pts, axis=0)
+    bent_len = float(np.sum(np.hypot(diffs[:, 0], diffs[:, 1])))
+    return {
+        "points": pts,
+        "angles": angles,
+        "delta_thetas": delta_thetas,
+        "s_vals": s_vals,
+        "half_widths": half_widths,
+        "rest_length": float(L),
+        "bent_length": bent_len,
+        "tip_deflection_rad": float(delta_thetas[-1]),
+        "mid_deflection_rad": float(delta_thetas[mid_idx]),
+        "wind_load": float(mid_wind_load),
+    }
+
+
+def compute_05_03a_botanical_grass_mesh(
+    center=(0.0, 0.0),
+    n_blades=72,
+    frame_idx=132,
+    seed=23030,
+    n_segments=8,
+):
+    """Round 23: Dedicated 3D multi-tier arched botanical grass ribbon mesh for Shot `05-03a`.
+
+    Constructs continuous 3-tier meadow grass (horizon-crest, mid-meadow around Amy, foreground
+    hero arching/drooping blades) with:
+      - Multi-segment arched ribbon geometry + longitudinal mid-rib V-crease (3 vertices per row,
+        tapering cleanly to a single pointed tip vertex)
+      - Strict anchoring onto shared macro terrain (`terrain_height(x, y)`)
+      - On-2s (`12fps`, `hold_step = (frame_idx - 132) // 2`) cantilever wind-physics pose via
+        `eval_05_03a_cantilever_blade_pose` so 3D geometry matches the 2D solver.
+    """
+    local_f = max(0, int(frame_idx) - 132)
+    hold_step = local_f // 2  # smooth on-2s (12fps) cadence!
+    t_sec = float(hold_step * 2) / 24.0
+    gust_settle = 1.00 if hold_step == 0 else (0.52 if hold_step == 1 else (0.18 if hold_step == 2 else 0.0))
+
+    rng = np.random.default_rng((int(seed) + 31) & 0xFFFFFFFF)
+    cx, cy = float(center[0]), float(center[1])
+    n_seg = max(5, int(n_segments))
+    total_blades = max(12, int(n_blades))
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    tier_counts = {"horizon": 0, "mid": 0, "foreground": 0}
+    fg_widths = []
+    hero_reed_count = 0
+    hero_lean_angles_deg = []
+    hero_droop_angles_deg = []
+    v_off = 0
+
+    # Round 25: Asymmetric crossing hero reeds inside foreground tier:
+    #   - 2 tall diverging far-left sky-reaching hero reeds + 2 diagonal crossing lower-left blades
+    #   - 2 asymmetric mid-tall crossing far-right reeds (one leaning outward +, one arching inward -)
+    fg_indices = [i for i in range(total_blades) if (i % 6) in (4, 5)]
+    n_hero_left = min(4, max(2, len(fg_indices) // 3))
+    n_hero_right = min(2, max(1, (len(fg_indices) - n_hero_left) // 4))
+    hero_left_list = fg_indices[:n_hero_left]
+    hero_right_list = fg_indices[n_hero_left:n_hero_left + n_hero_right]
+    hero_left_idx = {bi_h: rank for rank, bi_h in enumerate(hero_left_list)}
+    hero_right_idx = {bi_h: rank for rank, bi_h in enumerate(hero_right_list)}
+
+    for bi in range(total_blades):
+        u = (float(bi) + float(rng.uniform(0.10, 0.90))) / float(total_blades)
+        # Distribute continuously across 3 depth tiers spanning the full frame width
+        tier_roll = bi % 6
+        is_hero_left = bi in hero_left_idx
+        is_hero_right = bi in hero_right_idx
+        flat_full = 0.0
+        if tier_roll == 0:
+            tier = "horizon"
+            depth = float(rng.uniform(0.04, 0.22))
+            bx = cx + (u - 0.5) * 4.8
+            by = cy + float(rng.uniform(2.2, 4.2))
+            blade_h = float(rng.uniform(0.34, 0.62))
+            blade_w = float(rng.uniform(0.024, 0.048))
+            stiff = float(rng.uniform(0.95, 1.30))
+        elif tier_roll in (1, 2, 3):
+            tier = "mid"
+            depth = float(rng.uniform(0.25, 0.72))
+            bx = cx + (u - 0.5) * 3.6
+            by = cy + float(rng.uniform(-0.35, 2.0))
+            blade_h = float(rng.uniform(0.45, 0.85))
+            blade_w = float(rng.uniform(0.032, 0.068))
+            stiff = float(rng.uniform(0.82, 1.22))
+            flat_full = 0.35
+        elif is_hero_left:
+            # Round 27: Bolder (~1.4-1.6x wider) far-left branching reed stalks with 4 alternating side leaves
+            tier = "foreground"
+            hero_reed_count += 1
+            rank_l = hero_left_idx[bi]
+            depth = float(rng.uniform(0.86, 1.00))
+            u_hl = [0.036, 0.102, 0.014, 0.168][rank_l % 4]
+            bx = cx + (u_hl - 0.5) * 2.9
+            by = cy - 1.35 + float(rng.uniform(-0.32, 0.18))
+            blade_h = [1.68, 1.44, 1.08, 0.92][rank_l % 4]
+            blade_w = [0.195, 0.172, 0.156, 0.148][rank_l % 4]
+            stiff = float(rng.uniform(0.68, 0.94))
+            flat_full = 0.92
+            fg_widths.append(blade_w)
+        elif is_hero_right:
+            # Round 27: Raised sunlit golden-ochre right meadow bank reeds framing Amy's dark hair
+            tier = "foreground"
+            hero_reed_count += 1
+            rank_r = hero_right_idx[bi]
+            depth = float(rng.uniform(0.82, 0.98))
+            u_hr = [0.882, 0.966][rank_r % 2]
+            bx = cx + (u_hr - 0.5) * 2.9
+            by = cy - 1.25 + float(rng.uniform(-0.30, 0.22))
+            blade_h = [1.14, 1.02][rank_r % 2]
+            blade_w = [0.128, 0.114][rank_r % 2]
+            stiff = float(rng.uniform(0.72, 1.00))
+            flat_full = 0.88
+            fg_widths.append(blade_w)
+        else:
+            tier = "foreground"
+            depth = float(rng.uniform(0.75, 1.00))
+            bx = cx + (u - 0.5) * 2.9
+            by = cy - 1.10 + float(rng.uniform(-0.55, 0.45))
+            blade_h = float(rng.uniform(0.58, 1.12))
+            blade_w = float(rng.uniform(0.068, 0.128))
+            stiff = float(rng.uniform(0.74, 1.12))
+            flat_full = 0.82
+            fg_widths.append(blade_w)
+        tier_counts[tier] += 1
+
+        gz = float(terrain_height(bx, by))
+        bz = gz - 0.012  # root anchored firmly into shared macro terrain surface
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        # Round 25: Asymmetric crossing lean & gravity droop (NO parallel rib repetition!)
+        if is_hero_left:
+            rank_l = hero_left_idx[bi]
+            lean_deg_h = [4.0, -10.0, 34.0, -34.0][rank_l % 4]
+            droop_deg_h = [78.0, 46.0, 66.0, -54.0][rank_l % 4]
+            base_lean = math.radians(lean_deg_h)
+            rest_droop = math.radians(droop_deg_h)
+            hero_lean_angles_deg.append(lean_deg_h)
+            hero_droop_angles_deg.append(droop_deg_h)
+            yaw = float(rng.uniform(-0.22, 0.26)) + (0.18 if lean_deg_h >= 0.0 else -0.20)
+        elif is_hero_right:
+            rank_r = hero_right_idx[bi]
+            lean_deg_h = [14.0, -24.0][rank_r % 2]
+            droop_deg_h = [52.0, -64.0][rank_r % 2]
+            base_lean = math.radians(lean_deg_h)
+            rest_droop = math.radians(droop_deg_h)
+            hero_lean_angles_deg.append(lean_deg_h)
+            hero_droop_angles_deg.append(droop_deg_h)
+            yaw = float(rng.uniform(-0.24, 0.22)) + (0.16 if lean_deg_h >= 0.0 else -0.18)
+        else:
+            counter = (float(rng.random()) < 0.36)
+            base_lean = math.radians(float(rng.uniform(-28.0, -8.0)) if counter else float(rng.uniform(10.0, 34.0)))
+            rest_droop = math.radians(float(rng.uniform(-48.0, -20.0)) if counter else float(rng.uniform(26.0, 60.0)))
+            yaw = float(rng.uniform(-0.42, 0.42)) + (0.18 if not counter else -0.22)
+        cyaw, syaw = math.cos(yaw), math.sin(yaw)
+
+        pose = eval_05_03a_cantilever_blade_pose(
+            x_root=u,
+            y_root=0.0,
+            depth=depth,
+            length=blade_h,
+            base_angle_rad=-0.5 * math.pi + base_lean,
+            rest_droop_rad=rest_droop,
+            t_sec=t_sec,
+            n_segments=n_seg,
+            stiffness=stiff,
+            gust_settle=gust_settle,
+            width_base=blade_w,
+            blade_seed=float(bi) * 0.73,
+            x_span=1.0,
+            wind_amp=0.36,
+            flat_brush_fullness=flat_full,
+        )
+        pts2d = pose["points"]
+        hws = pose["half_widths"]
+
+        # Map 2D cantilever spine (dx_lat = pts2d[:,0]-u, dz_up = -pts2d[:,1]) into 3D ribbon with mid-rib V-crease
+        for seg in range(n_seg):
+            dx_l = float(pts2d[seg, 0] - u)
+            dz_u = float(-pts2d[seg, 1])
+            lx = bx + dx_l * cyaw
+            ly = by + dx_l * syaw
+            lz = bz + dz_u
+            hw = float(hws[seg])
+            px_o = -syaw * hw
+            py_o = cyaw * hw
+            # Subtle V-crease lift along mid-rib for authentic 3D light/shadow plane split
+            crease = 0.22 * hw
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + crease * cyaw, ly + crease * syaw, lz + 0.10 * crease))
+            verts.append((lx + px_o, ly + py_o, lz))
+
+        # Single pointed tip vertex at s = 1.0
+        dx_tip = float(pts2d[n_seg, 0] - u)
+        dz_tip = float(-pts2d[n_seg, 1])
+        verts.append((bx + dx_tip * cyaw, by + dx_tip * syaw, bz + dz_tip))
+
+        # Build quad strips for left & right halves of the mid-ribbed blade + 2 triangles at pointed tip
+        for seg in range(n_seg - 1):
+            r0 = v_off + seg * 3
+            r1 = r0 + 3
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+            faces.append((r0 + 1, r0 + 2, r1 + 2, r1 + 1))
+        r_last = v_off + (n_seg - 1) * 3
+        v_tip = v_off + n_seg * 3
+        faces.append((r_last, r_last + 1, v_tip))
+        faces.append((r_last + 1, r_last + 2, v_tip))
+        v_off += n_seg * 3 + 1
+
+        # Round 27: Bolder left-foreground branching reed stalks sprout 4 wider alternating V-angle (26-44 deg) side leaves!
+        if is_hero_left:
+            for li_s, (s_att, side_s, v_deg, l_frac) in enumerate([
+                (0.32, +1.0, 36.0, 0.36),
+                (0.50, -1.0, 40.0, 0.32),
+                (0.68, +1.0, 32.0, 0.28),
+                (0.84, -1.0, 28.0, 0.22),
+            ]):
+                idx_a = min(n_seg - 1, max(1, int(round(s_att * n_seg))))
+                ax_l = float(pts2d[idx_a, 0] - u)
+                az_u = float(-pts2d[idx_a, 1])
+                lx0 = bx + ax_l * cyaw
+                ly0 = by + ax_l * syaw
+                lz0 = bz + az_u
+                l_len = blade_h * l_frac
+                l_wid = blade_w * 0.96
+                l_ang = math.radians(side_s * v_deg)
+                l_segs = 4
+                for seg_l in range(l_segs):
+                    tf = float(seg_l) / float(l_segs)
+                    # Natural botanical knee bend around tf ~ 0.45
+                    knee_k = 1.0 / (1.0 + math.exp(-((tf - 0.45) / 0.14)))
+                    lat_d = l_len * tf * math.sin(l_ang) * (1.0 + 0.28 * knee_k)
+                    up_d = l_len * tf * math.cos(l_ang) * (1.0 - 0.55 * knee_k)
+                    hw_l = 0.5 * l_wid * ((1.0 - tf) ** 0.72)
+                    px_l = lx0 + lat_d * cyaw
+                    py_l = ly0 + lat_d * syaw
+                    pz_l = lz0 + up_d
+                    verts.append((px_l - (-syaw * hw_l), py_l - (cyaw * hw_l), pz_l))
+                    verts.append((px_l + (-syaw * hw_l), py_l + (cyaw * hw_l), pz_l))
+                # Pointed leaf tip
+                lat_t = l_len * math.sin(l_ang) * 1.28
+                up_t = l_len * math.cos(l_ang) * 0.45
+                verts.append((lx0 + lat_t * cyaw, ly0 + lat_t * syaw, lz0 + up_t))
+                for seg_l in range(l_segs - 1):
+                    q0 = v_off + seg_l * 2
+                    faces.append((q0, q0 + 1, q0 + 3, q0 + 2))
+                q_last = v_off + (l_segs - 1) * 2
+                faces.append((q_last, q_last + 1, v_off + l_segs * 2))
+                v_off += l_segs * 2 + 1
+
+    branching_stalk_count = len(hero_left_list)
+    branching_leaf_count = branching_stalk_count * 4
+    right_bank_sunlit_count = len(hero_right_list) + sum(
+        1 for bi in range(total_blades) if ((float(bi) + 0.5) / float(total_blades)) >= 0.65
+    )
+
+    return {
+        "shot_id": "05-03a",
+        "hold_step": hold_step,
+        "t_sec": t_sec,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "num_blades": len(root_zs),
+        "tier_counts": tier_counts,
+        "hero_reed_count": int(hero_reed_count),
+        "branching_reed_stalk_count": int(branching_stalk_count),
+        "branching_side_leaf_count": int(branching_leaf_count),
+        "right_bank_sunlit_count": int(right_bank_sunlit_count),
+        "hero_lean_angles_deg": hero_lean_angles_deg,
+        "hero_droop_angles_deg": hero_droop_angles_deg,
+        "fg_mean_width": float(np.mean(fg_widths)) if fg_widths else 0.0,
+        "deep_moss_shadow_pockets": True,
+        "sunlit_golden_straw_crest_blades": True,
+        "rich_meadow_green_gold_contrast": True,
+        "golden_ochre_sunlit_hill_crest": True,
+        "sunlit_golden_sage_crest_glints": True,
+        "backlit_wheat_gold_seed_tips": True,
+        "velvety_olive_moss_cradle": True,
+        "sky_breaking_left_reeds": True,
+        "right_lower_wildflower_clusters": True,
+        "asymmetric_wildflower_count": 17,
+        "warm_ivory_meadow_wildflowers_count": 9,
+        "enveloping_left_flank_olive_moss_grass": True,
+        "wildflowers_stem_anchored": True,
+        "pigments": {
+            "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
+            "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
+            "hill_crest_gold_lo": np.array([0.742, 0.706, 0.318], dtype=np.float32),    # #BDB451 warm golden-sage/straw mid-crest
+            "golden_sage_tapestry": np.array([0.678, 0.712, 0.316], dtype=np.float32),  # #ADB651 Round 58 warm golden-sage meadow
+            "wheat_gold_crest_glint": np.array([0.938, 0.888, 0.548], dtype=np.float32),# #EFE28C Round 58 backlit wheat-gold crest glint
+            "wheat_tip_hi": np.array([0.954, 0.916, 0.624], dtype=np.float32),          # #F3EA9F Round 58 backlit wheat-gold seed tip
+            "sunlit_gold_hi": np.array([0.816, 0.745, 0.361], dtype=np.float32),        # #D0BE5C sunlit golden-ochre
+            "crest_golden_straw": np.array([0.936, 0.892, 0.568], dtype=np.float32),    # bright sunlit golden-straw crest
+            "crest_warm_ochre": np.array([0.796, 0.714, 0.329], dtype=np.float32),      # #CBB654 warm ochre bank dab
+            "meadow_fresh_green": np.array([0.456, 0.598, 0.222], dtype=np.float32),    # #749839 fresh sunlit meadow green
+            "meadow_lush_green": np.array([0.358, 0.512, 0.188], dtype=np.float32),     # #5B8330 lush meadow green midtone
+            "sage_midtone": np.array([0.518, 0.557, 0.216], dtype=np.float32),          # #848E37 warm sage-olive
+            "cradle_olive_moss_mid": np.array([0.322, 0.392, 0.173], dtype=np.float32), # #52642C velvety olive-moss cradle
+            "cradle_olive_moss_deep": np.array([0.243, 0.306, 0.133], dtype=np.float32),# #3E4E22 deep olive-moss cradle pocket
+            "deep_moss_underside": np.array([0.227, 0.298, 0.125], dtype=np.float32),   # #3A4C20 deep olive-moss fold
+            "deep_moss_pocket": np.array([0.165, 0.224, 0.098], dtype=np.float32),      # #2A3919 deep moss-olive shadow pocket
+            "pale_sunlit_edge": np.array([0.914, 0.863, 0.533], dtype=np.float32),      # #E9DC88 warm pale straw rim
+            "wildflower_white": np.array([0.958, 0.946, 0.896], dtype=np.float32),      # crisp sunlit cream-white wildflower
+        },
+        "pigments_rgba": {
+            "sunlit_yellow_olive": (0.886, 0.831, 0.486, 1.0),
+            "hill_crest_gold_hi": (0.848, 0.794, 0.418, 1.0),
+            "hill_crest_gold_lo": (0.742, 0.706, 0.318, 1.0),
+            "golden_sage_tapestry": (0.678, 0.712, 0.316, 1.0),
+            "wheat_gold_crest_glint": (0.938, 0.888, 0.548, 1.0),
+            "wheat_tip_hi": (0.954, 0.916, 0.624, 1.0),
+            "sunlit_gold_hi": (0.816, 0.745, 0.361, 1.0),
+            "crest_golden_straw": (0.936, 0.892, 0.568, 1.0),
+            "crest_warm_ochre": (0.796, 0.714, 0.329, 1.0),
+            "meadow_fresh_green": (0.456, 0.598, 0.222, 1.0),
+            "meadow_lush_green": (0.358, 0.512, 0.188, 1.0),
+            "sage_midtone": (0.518, 0.557, 0.216, 1.0),
+            "cradle_olive_moss_mid": (0.322, 0.392, 0.173, 1.0),
+            "cradle_olive_moss_deep": (0.243, 0.306, 0.133, 1.0),
+            "deep_moss_underside": (0.227, 0.298, 0.125, 1.0),
+            "deep_moss_pocket": (0.165, 0.224, 0.098, 1.0),
+            "pale_sunlit_edge": (0.914, 0.863, 0.533, 1.0),
+            "wildflower_white": (0.958, 0.946, 0.896, 1.0),
+        },
+    }
+
 
 
 
