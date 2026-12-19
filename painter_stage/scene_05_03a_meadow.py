@@ -1142,21 +1142,21 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     v_half_d = 0.5 * np.maximum(0.01, v_bot_dress - v_top_dress) * np.sqrt(np.minimum(cap_l, cap_r))
     dress_mask = in_dress_u & (np.abs(v - v_mid_d) <= v_half_d)
 
-    # Round 58 + 59 + 64: Smooth continuous cream-white draped sleeve/arm & curved shoulder/scoop-collar cradle
-    # resting organically into the grass and meeting Amy's jawline/neck cleanly (eliminates thin stick-neck gap!)
+    # Round 58 + 59 + 64 + 65: Continuous, smoothly curved white linen shoulder/scoop-collar mound meeting
+    # Amy's lower cheek/jawline naturally (removes narrow straight horizontal tan/peach neck-bar gap!)
     ang_arm = math.radians(-8.0)
     ca_a, sa_a = math.cos(ang_arm), math.sin(ang_arm)
     au = (u - 0.464) * ca_a + (v - 0.824) * sa_a
     av = -(u - 0.464) * sa_a + (v - 0.824) * ca_a
     sleeve_mask = ((au / 0.100) ** 2 + (av / 0.060) ** 2) <= 1.0
-    # Curved lower-shoulder / scoop-collar linen cradle tucking beneath the neck & jawline (u in [0.545, 0.598])
+    # Smooth continuous curved white linen shoulder/scoop-collar mound (single organic arc cradling jaw & collarbone)
     collar_lower_cradle = (
-        (((u - 0.576) / 0.032) ** 2 + ((v - 0.844) / 0.032) ** 2 <= 1.0)
-        & (v >= 0.818 - 0.014 * np.clip((u - 0.571) / 0.035, 0.0, 1.0))
+        (((u - 0.578) / 0.036) ** 2 + ((v - 0.838) / 0.038) ** 2 <= 1.0)
+        & (v >= 0.810 - 0.012 * np.clip((u - 0.570) / 0.036, 0.0, 1.0))
     )
     collar_upper_shoulder = (
-        (((u - 0.562) / 0.024) ** 2 + ((v - 0.768) / 0.032) ** 2 <= 1.0)
-        & (u <= 0.574)
+        (((u - 0.560) / 0.032) ** 2 + ((v - 0.776) / 0.044) ** 2 <= 1.0)
+        & (u <= 0.579 - 0.008 * np.clip((v - 0.788) / 0.012, 0.0, 1.0))
     )
     dress_mask = dress_mask | sleeve_mask | collar_lower_cradle | collar_upper_shoulder
 
@@ -1434,34 +1434,46 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         # Gentle rose-peach jawline/throat shadow (#DFB296 -> #D2A086) curving organically across chin-to-neck
         skin_neck_rose = np.array([0.875, 0.706, 0.598], dtype=np.float32)  # #DFB498 soft warm rose-peach
         skin_throat_shd = np.array([0.824, 0.635, 0.532], dtype=np.float32)  # gentle recessed throat shadow under jaw
-        # Smooth continuous spatial gradient across the neck & lower-left jawline (eliminates flat rigid horizontal bar!)
-        t_nk_u = np.clip((u_glob - 0.570) / 0.048, 0.0, 1.0)
-        t_nk_v = np.clip((v_glob - 0.778) / 0.048, 0.0, 1.0)
-        jaw_curve_shd = np.exp(-(((u_glob - 0.602) / 0.032) ** 2 + ((v_glob - 0.790) / 0.028) ** 2))
+        # Round 65: Soft curved white-linen scoop-collar mound sweeping right up to meet the lower cheek/jawline tuck
+        # (replaces narrow horizontal tan/peach neck-bar with a seamless curved linen shoulder & soft warm shadow tuck!)
+        t_nk_u = np.clip((u_glob - 0.570) / 0.044, 0.0, 1.0)
+        t_nk_v = np.clip((v_glob - 0.784) / 0.044, 0.0, 1.0)
+        jaw_curve_shd = np.exp(-(((u_glob - 0.602) / 0.028) ** 2 + ((v_glob - 0.794) / 0.026) ** 2))
         neck_shd_w = np.clip(
             (0.46 + 0.34 * t_nk_v + 0.14 * (1.0 - t_nk_u)) * is_neck.astype(np.float32)
-            + 0.36 * jaw_curve_shd,
-            0.0, 0.88,
+            + 0.34 * jaw_curve_shd,
+            0.0, 0.86,
         )
         t_hi_s = np.clip((sk_lit - 0.45) / 0.34, 0.0, 1.0)[..., None]
         t_sh_s = np.clip((0.44 - sk_lit) / 0.34, 0.0, 1.0)[..., None]
         skin_buf = skin_cheek[None, None, :] * (1.0 - t_hi_s) + skin_sun_warm[None, None, :] * t_hi_s
         skin_buf = skin_buf * (1.0 - 0.50 * t_sh_s) + skin_rose_shd[None, None, :] * (0.50 * t_sh_s)
-        throat_t = np.clip(0.35 * t_nk_v + 0.45 * jaw_curve_shd, 0.0, 1.0)[..., None]
+        throat_t = np.clip(0.38 * t_nk_v + 0.48 * jaw_curve_shd, 0.0, 1.0)[..., None]
         neck_col_grad = skin_neck_rose[None, None, :] * (1.0 - throat_t) + skin_throat_shd[None, None, :] * throat_t
         skin_buf = skin_buf * (1.0 - neck_shd_w[..., None]) + neck_col_grad * neck_shd_w[..., None]
+        # Seamless curved white-linen collar mound tuck wrapping across the left/lower neck-to-collar join
+        # (soft shadowed linen-periwinkle/cream collar tuck curving seamlessly under Amy's jawline!)
+        collar_mound_w = (
+            is_neck.astype(np.float32)
+            * np.clip((0.598 - u_glob) / 0.026, 0.0, 1.0) ** 1.15
+            * (0.68 + 0.28 * np.clip((v_glob - 0.794) / 0.026, 0.0, 1.0))
+        )
+        linen_tuck_col = (
+            dress_peri_shd[None, None, :] * (0.64 - 0.18 * t_nk_v[..., None])
+            + dress_peri_dp[None, None, :] * (0.36 + 0.18 * t_nk_v[..., None])
+        ).astype(np.float32)
+        skin_buf = skin_buf * (1.0 - collar_mound_w[..., None]) + linen_tuck_col * collar_mound_w[..., None]
 
         # Delicate warm peach-rose cheek blush right on the sunlit apple of the enlarged cheek
         blush_w = (0.22 * np.exp(-(((u_glob - 0.650) / 0.028) ** 2 + ((v_glob - 0.742) / 0.026) ** 2)))[..., None].astype(np.float32)
         skin_buf = skin_buf * (1.0 - blush_w) + skin_blush[None, None, :] * blush_w
 
-        # Broad flat-brush gouache skin planes on enlarged upturned oval brow, cheek & curved throat/neck
+        # Broad flat-brush gouache skin planes on enlarged upturned oval brow, cheek & soft curved jaw shadow tuck
         for si, (u0_k, v0_k, u1_k, v1_k, sag_k, hw_k, col_k, alp_k) in enumerate([
             (0.606, 0.694, 0.692, 0.680, -2.5, 13.5, skin_sun_warm,  0.76),
             (0.604, 0.734, 0.690, 0.724, -2.0, 14.5, skin_cheek,     0.80),
             (0.612, 0.774, 0.692, 0.764,  2.0, 11.5, skin_cheek,     0.66),
-            (0.562, 0.774, 0.610, 0.762,  3.2,  8.0, skin_neck_rose, 0.72),
-            (0.566, 0.796, 0.614, 0.786,  3.6,  7.5, skin_throat_shd,0.68),
+            (0.588, 0.786, 0.616, 0.772,  2.6,  6.2, skin_neck_rose, 0.44),
             (0.626, 0.806, 0.690, 0.788,  4.2,  8.5, skin_rose_shd,  0.30),
         ]):
             bi = (si + 2) % len(flat_b)
@@ -1499,8 +1511,8 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
 
         char_buf[is_skin] = np.clip(skin_buf[is_skin], 0.04, 0.958)
 
-        # Round 54: Softly feather the scoop-collar linen edge into the tucked neck/collarbone join
-        # (normalized 3-pass AA strictly at the internal dress-to-neck seam -> zero meadow bleed!)
+        # Round 54 + 65: Softly feather the curved white-linen scoop-collar mound into the jawline shadow tuck
+        # (normalized 3-pass AA strictly at the internal dress-to-neck seam -> zero meadow bleed, zero straight bar!)
         if np.any(is_shirt) and np.any(is_neck):
             sh_aa = is_shirt.astype(np.float32)
             nk_aa = is_neck.astype(np.float32)

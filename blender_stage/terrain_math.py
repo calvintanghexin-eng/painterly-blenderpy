@@ -1589,6 +1589,9 @@ def sculpted_macro_petal_geometry(
         "luminous_warm_silver_rim_glow": True,
         "visible_broad_brush_swirl_topcoat": True,
         "feathered_ruffled_upper_right_petal_crest": True,
+        "expressive_hog_bristle_swirl_sweeps": True,
+        "organic_notched_ruffled_petal_crest": True,
+        "warm_ivory_sunlit_inner_petal_fold": True,
         "horizontally_elliptical_halo": True,
         "organic_elliptical_teal_indigo_mist": True,
         "halo_aspect_ratio": 1.72,
@@ -1664,6 +1667,10 @@ def sculpted_macro_petal_geometry(
             "vortex_topcoat_bristle_hi": (0.332, 0.506, 0.610, 1.0),
             "vortex_topcoat_bristle_mid": (0.148, 0.296, 0.386, 1.0),
             "vortex_topcoat_bristle_deep": (0.036, 0.102, 0.152, 1.0),
+            "vortex_r65_midnight_navy": (0.051, 0.110, 0.180, 1.0),
+            "vortex_r65_prussian_teal": (0.098, 0.227, 0.322, 1.0),
+            "vortex_r65_dusty_teal": (0.165, 0.345, 0.448, 1.0),
+            "vortex_r65_dusty_teal_hi": (0.238, 0.428, 0.538, 1.0),
         },
     }
 
@@ -3381,6 +3388,9 @@ def compute_05_04a_tufted_hollow_grass(
         "even_olive_ochre_gold_sage_tapestry": True,
         "exact_height_compact_a_stance_hollow": True,
         "hollow_height_ratio_to_boy": 1.00,
+        "pure_warm_olive_moss_shadow_hollow": True,
+        "zero_cool_blue_hollow_tint": True,
+        "cohesive_edge_to_edge_meadow_carpet": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3415,6 +3425,11 @@ def compute_05_04a_tufted_hollow_grass(
             "meadow_r64_earthy_sun_hi": (0.818, 0.784, 0.362, 1.0),
             "meadow_r64_gold_sage": (0.742, 0.724, 0.336, 1.0),
             "meadow_r64_olive_moss": (0.342, 0.382, 0.164, 1.0),
+            "hollow_r65_warm_umber_spine": (0.194, 0.236, 0.096, 1.0),
+            "hollow_r65_warm_olive_moss": (0.238, 0.286, 0.116, 1.0),
+            "hollow_r65_warm_olive_rim": (0.314, 0.358, 0.140, 1.0),
+            "meadow_r65_lifted_flank_moss": (0.398, 0.436, 0.184, 1.0),
+            "meadow_r65_sunlit_flank_sage": (0.646, 0.664, 0.296, 1.0),
         },
     }
 

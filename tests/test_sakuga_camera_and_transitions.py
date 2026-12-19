@@ -12391,6 +12391,236 @@ def test_round64_05_03a_curved_collar_join_and_05_05b_visible_swirl_topcoat_feat
                 sys.modules[k] = v
 
 
+def test_round65_05_04a_warm_olive_moss_hollow_and_balanced_flanks():
+    """Verify Round 65 `05-04a`:
+    1) Cast-shadow hollow is pure warm earthy dark olive-moss / umber-green across BOTH left and right halves
+       even at close-up KF #15 scale (hol_frac_h > 0.57 -> zero cool slate-blue/indigo tint on left half!).
+    2) Upper-left & upper-right flank shadow bands are lifted and evened into a cohesive sunlit olive-ochre &
+       golden-sage broad-brush gouache meadow carpet edge-to-edge (preserving DR >= 0.44, bit-exact on-2s, 0 warnings).
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    # Close-up KF #15 scale boy (~0.59 H) + left shadow hollow to test former close_slate_w indigo-tint zone!
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(65041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=65041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=65041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Pure warm olive-moss chroma across BOTH left and right halves of the human cast-shadow hollow
+    hol_px = (xx >= 0.22 * W) & (xx <= 0.44 * W) & (yy >= 0.22 * H) & (yy <= 0.78 * H) & (luma < 0.27)
+    assert int(hol_px.sum()) >= 200, f"Expected dark cast-shadow hollow pixels (>=200), got {int(hol_px.sum())}"
+    hol_xs = np.where(hol_px)[1]
+    x_mid = float(np.median(hol_xs))
+    left_hol = hol_px & (xx <= x_mid)
+    right_hol = hol_px & (xx > x_mid)
+    for side_name, side_m in (("left", left_hol), ("right", right_hol)):
+        assert int(side_m.sum()) >= 60
+        rm = float(out0[side_m, 0].mean())
+        gm = float(out0[side_m, 1].mean())
+        bm = float(out0[side_m, 2].mean())
+        assert gm > rm > bm + 0.07, (
+            f"Expected pure warm olive-moss on {side_name} hollow half (G > R > B + 0.07), "
+            f"got R={rm:.3f}, G={gm:.3f}, B={bm:.3f}"
+        )
+        cool_blue_frac = float((out0[side_m, 2] > out0[side_m, 0]).mean())
+        assert cool_blue_frac == 0.0, (
+            f"Expected zero cool blue/indigo pixels on {side_name} hollow half, got {cool_blue_frac:.3f}"
+        )
+
+    # 2) Balanced upper-left & upper-right flanks vs. center meadow exposure
+    ul_flank = (xx < 0.22 * W) & (yy < 0.35 * H)
+    ur_flank = (xx > 0.78 * W) & (yy < 0.35 * H)
+    center_m = (xx >= 0.40 * W) & (xx <= 0.60 * W) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    ul_l = float(luma[ul_flank].mean())
+    ur_l = float(luma[ur_flank].mean())
+    cen_l = float(luma[center_m].mean())
+    assert ul_l >= 0.45 and ur_l >= 0.45, (
+        f"Expected lifted upper-left/right meadow flanks (>=0.45), got UL={ul_l:.3f}, UR={ur_l:.3f}"
+    )
+    assert abs(cen_l - 0.5 * (ul_l + ur_l)) <= 0.12, (
+        f"Expected cohesive flank-to-center meadow exposure, got center={cen_l:.3f}, UL={ul_l:.3f}, UR={ur_l:.3f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["pure_warm_olive_moss_shadow_hollow"] is True
+    assert hol_3d["zero_cool_blue_hollow_tint"] is True
+    assert hol_3d["cohesive_edge_to_edge_meadow_carpet"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round65_05_03a_seamless_curved_shoulder_collar_join():
+    """Verify Round 65 `05-03a`:
+    1) Continuous, smoothly curved white linen shoulder/scoop-collar mound replaces the narrow straight horizontal
+       tan/peach neck-bar bridging Amy's chin and dress (unobstructed warm sunlit cheek, zero forbidden colors,
+       exact bit-exact hold `132 == 133`, `shot_05_03a_hold_max_abs_diff == 0.0` in `unified_audit.json`).
+    2) 3D mirror parity in `blender_stage/blockout_characters.py` (strict 4-tuple RGBA).
+    """
+    import json
+    import os
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    # Continuous curved shoulder/collar mound must fill the shoulder-to-collar arc (u in [0.555, 0.585], v in [0.760, 0.855])
+    shoulder_mound = am["dress_mask"][int(0.760 * H):int(0.855 * H), int(0.555 * W):int(0.585 * W)]
+    assert int(shoulder_mound.sum()) >= 140, (
+        f"Expected continuous curved white linen shoulder/collar mound (>=140 px), got {int(shoulder_mound.sum())}"
+    )
+
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[am["char_mask"]] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132 == 133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    # Left half of collar join (u in [0.570, 0.588]) must NOT read as a stark warm tan/orange horizontal bar (R - B < 0.14)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    join_left = am["neck_mask"] & (xx <= 0.588 * W)
+    assert int(join_left.sum()) >= 10
+    tan_excess = float((im0[join_left, 0] - im0[join_left, 2]).mean())
+    assert tan_excess <= 0.14, (
+        f"Expected seamless curved linen collar tuck (no tan horizontal neck-bar, R-B <= 0.14), got {tan_excess:.3f}"
+    )
+
+    # Audit check: shot_05_03a_hold_max_abs_diff == 0.0
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    assert audit["temporal_stability_audit"]["zero_boiling_on2s_audit"]["shot_05_03a_hold_max_abs_diff"] == 0.0
+
+    # 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["seamless_curved_linen_shoulder_mound"] is True
+        assert amy_3d["soft_warm_jawline_shadow_tuck"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round65_05_05b_expressive_hog_bristle_vortex_and_organic_petal_rim():
+    """Verify Round 65 `05-05b`:
+    1) Expressive, visible broad hog-bristle curved gouache brush sweeps in the mid-ring backdrop around the
+       floating petal (both tonal contrast spread & local bristle-stroke gradient texture), preserving velvety
+       dark midnight-navy outer corners, bit-exact on-2s lock, and 0 forbidden colors.
+    2) Audit invariants: `daylight_arc_luma_std <= 0.022`, `shot_05_06e_exact_stillness_ok == True` (0.0 diff).
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import json
+    import os
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.05, 0.11, 0.25
+    pet_m = ((xx - 0.49 * W) ** 2 / (0.145 * W) ** 2 + (yy - 0.56 * H) ** 2 / (0.072 * H) ** 2) <= 1.0
+    ref[pet_m] = np.array([0.89, 0.89, 0.86], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(65055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=65055, frame_idx=230,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=65055, frame_idx=231,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    r_ell = np.sqrt(((xx - 0.50 * W) / (0.38 * W)) ** 2 + ((yy - 0.55 * H) / (0.32 * H)) ** 2)
+    bg_ring = (r_ell >= 0.48) & (r_ell <= 0.94) & (~pet_m)
+    vortex_spread = float(np.percentile(luma[bg_ring], 95) - np.percentile(luma[bg_ring], 5))
+    assert vortex_spread >= 0.095, (
+        f"Expected expressive swirling gouache tonal variation in mid-ring (>=0.095), got {vortex_spread:.4f}"
+    )
+
+    # Local hog-bristle stroke texture gradient energy in mid-ring backdrop
+    gx = np.abs(luma[:, 1:] - luma[:, :-1])
+    gy = np.abs(luma[1:, :] - luma[:-1, :])
+    grad_mag = np.sqrt(gx[:-1, :] ** 2 + gy[:, :-1] ** 2)
+    mean_grad = float(grad_mag[bg_ring[:-1, :-1]].mean())
+    assert mean_grad >= 0.0045, (
+        f"Expected visible hog-bristle stroke texture gradient in mid-ring (>=0.0045), got {mean_grad:.5f}"
+    )
+
+    # Preserve velvety dark midnight-navy outer corners
+    corners = ((xx < 0.12 * W) | (xx > 0.88 * W)) & ((yy < 0.14 * H) | (yy > 0.86 * H))
+    corner_luma = float(luma[corners].mean())
+    assert corner_luma <= 0.16, f"Expected velvety dark midnight-navy corners (<=0.16), got {corner_luma:.4f}"
+
+    # Audit gates: daylight_arc_luma_std <= 0.022 & shot_05_06e_exact_stillness_ok == True
+    audit_path = os.path.join(os.path.dirname(__file__), "..", "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r", encoding="utf-8") as f:
+        audit = json.load(f)
+    assert audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"] <= 0.022
+    assert audit["cross_shot_continuity_audit"]["shot_05_06e_exact_stillness_ok"] is True
+    assert audit["temporal_stability_audit"]["shot_05_06e_stillness"]["max_abs_diff"] == 0.0
+
+    # 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["expressive_hog_bristle_swirl_sweeps"] is True
+    assert pet_3d["organic_notched_ruffled_petal_crest"] is True
+    assert pet_3d["warm_ivory_sunlit_inner_petal_fold"] is True
+    for rgba in pet_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
 
 
 
