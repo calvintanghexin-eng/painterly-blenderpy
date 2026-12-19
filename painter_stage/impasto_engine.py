@@ -2476,19 +2476,20 @@ def sculpt_macro_white_petal(
     glow_kiss = (inner_aura_w * (1.0 - td_alpha_full) * (0.09 + 0.02 * ls) * strength)[..., None]
     bg_arc_canvas = bg_arc_canvas * (1.0 - glow_kiss) + c_inner_aura[None, None, :] * glow_kiss
 
-    # Layer A5 (Round 64..78 + Round 80): Broader, looser, tactile matte hog-bristle swirling Prussian-slate
-    # gouache brushstrokes (#102636 -> #1E3E54 -> #2A5068 family, hue 209-215 deg, B-G >= 0.10, 0% cyan_teal)
-    # pulled closer around the compact petal so swirling canvas texture reads richly at 100% & 200% macro!
+    # Layer A5 (Round 64..80 + Round 82): Boosted tactile hog-bristle gouache swirl contrast in the matte
+    # Prussian-slate backdrop (#244058 / #2E4E68 swirling matte strokes against #0B1828 / #13263A deep Prussian-navy
+    # troughs, keeping B-G >= 0.10, zero circular airbrush halo ring, 0% cyan_teal) right around the petal silhouette!
     rng_tc = np.random.default_rng((int(seed) + 65552) & 0xFFFFFFFF)
-    c_tc_navy = np.array([0.060, 0.148, 0.238], dtype=np.float32)  # #102636-derived matte Prussian-slate groove (hue 210 deg)
-    c_tc_prus = np.array([0.110, 0.236, 0.340], dtype=np.float32)  # #1E3E54-derived matte Prussian-slate mid-vortex (hue 207 deg)
-    c_tc_dust = np.array([0.162, 0.310, 0.422], dtype=np.float32)  # #2A5068-derived matte hog-bristle sweep (hue 206 deg)
-    c_tc_hi   = np.array([0.234, 0.388, 0.512], dtype=np.float32)  # tactile matte Prussian-slate highlight bristle (hue 207 deg)
+    c_tc_trough = np.array([0.043, 0.094, 0.188], dtype=np.float32)  # #0B1828-harmonized deep Prussian-navy trough (hue 216 deg)
+    c_tc_navy   = np.array([0.075, 0.149, 0.256], dtype=np.float32)  # #13263A-harmonized deep Prussian-navy groove (hue 215 deg)
+    c_tc_prus   = np.array([0.141, 0.246, 0.356], dtype=np.float32)  # #244058-harmonized matte Prussian-slate swirl (hue 211 deg)
+    c_tc_dust   = np.array([0.180, 0.302, 0.418], dtype=np.float32)  # #2E4E68-harmonized matte hog-bristle stroke (hue 209 deg)
+    c_tc_hi     = np.array([0.236, 0.368, 0.492], dtype=np.float32)  # luminous matte Prussian-slate bristle catch (hue 209 deg)
     r_vortex_span = 0.55 * float(H)
-    n_r76_dabs = 132
+    n_r76_dabs = 156
     for tc_i in range(n_r76_dabs):
-        # Pull broader matte hog-bristle sweeps closer around the petal (rf_t from 0.12) & across outer vortex!
-        rf_t = float(rng_tc.uniform(0.12, 1.18))
+        # Pull tactile matte hog-bristle sweeps right around the petal silhouette (rf_t from 0.10) & across mid-field!
+        rf_t = float(rng_tc.uniform(0.10, 1.16))
         ox_t = float(cx_p) + float(rng_tc.uniform(-0.24, 0.24)) * float(W)
         oy_t = float(cy_p) + float(rng_tc.uniform(-0.17, 0.17)) * float(H)
         ex_t_s = float(rng_tc.uniform(1.18, 1.78))
@@ -2551,19 +2552,19 @@ def sculpt_macro_white_petal(
         if tc_i % 4 == 0:
             ct_in0, ct_in1 = c_tc_hi, c_tc_dust
             ct_out0, ct_out1 = c_tc_dust, c_tc_navy
-            alp_tc = float(rng_tc.uniform(0.78, 0.94)) * strength
+            alp_tc = float(rng_tc.uniform(0.82, 0.96)) * strength
         elif tc_i % 4 == 1:
-            ct_in0, ct_in1 = c_tc_navy, c_pruss_velvet
-            ct_out0, ct_out1 = c_pruss_velvet, c_tc_navy
-            alp_tc = float(rng_tc.uniform(0.80, 0.95)) * strength
+            ct_in0, ct_in1 = c_tc_trough, c_tc_navy
+            ct_out0, ct_out1 = c_pruss_velvet, c_tc_trough
+            alp_tc = float(rng_tc.uniform(0.84, 0.96)) * strength
         elif tc_i % 4 == 2:
             ct_in0, ct_in1 = c_tc_dust, c_tc_hi
-            ct_out0, ct_out1 = c_tc_prus, c_tc_navy
-            alp_tc = float(rng_tc.uniform(0.76, 0.92)) * strength
+            ct_out0, ct_out1 = c_tc_prus, c_tc_trough
+            alp_tc = float(rng_tc.uniform(0.80, 0.94)) * strength
         else:
-            ct_in0, ct_in1 = c_tc_prus, c_tc_navy
+            ct_in0, ct_in1 = c_tc_prus, c_tc_trough
             ct_out0, ct_out1 = c_tc_navy, c_pruss_velvet
-            alp_tc = float(rng_tc.uniform(0.78, 0.92)) * strength
+            alp_tc = float(rng_tc.uniform(0.82, 0.94)) * strength
 
         rib_atc = np.where(
             in_arc_tc,
@@ -2597,14 +2598,15 @@ def sculpt_macro_white_petal(
     out = out * (1.0 - bg_weight[..., None]) + bg_arc_canvas * bg_weight[..., None]
     h_out = h_out * (1.0 - bg_weight) + bg_arc_h * bg_weight
 
-    # Round 69..80: Crisp #FFFBF0 warm-ivory impasto bristle highlights on the curled S-fold upper-right crest
-    # over #BAC4D4 soft dove-grey inner cup folds (zero hard outlines, zero V-notch)!
-    p_cream_hi   = np.array([0.964, 0.954, 0.896], dtype=np.float32)  # #FFFBF0-derived crisp warm-ivory impasto highlight
-    p_cream_lit  = np.array([0.962, 0.946, 0.868], dtype=np.float32)  # #FFF8E6-derived warm ivory sunlit body
-    p_ochre_vein = np.array([0.948, 0.902, 0.784], dtype=np.float32)  # warm cream-ivory sunlit crest accent
-    p_mid_ivory  = np.array([0.928, 0.908, 0.858], dtype=np.float32)  # warmer luminous cream-ivory mid body
-    p_periwinkle = np.array([0.652, 0.700, 0.802], dtype=np.float32)  # #BAC4D4-harmonized soft dove-grey inner cup fold
-    p_moon_under = np.array([0.432, 0.502, 0.654], dtype=np.float32)  # sculpted dove-slate cupped underside shadow
+    # Round 69..80 + Round 82: Richer luminous warm cream-ivory impasto strokes (#FFF9EC / #F5ECD8) sweeping
+    # along the curved longitudinal ridges from the pinched upturned left tip into the ruffled upper-right cup,
+    # contrasted against softer warm dove-grey / muted slate-taupe inner cup fold shadows (#C2C6CE / #A8B0BE)!
+    p_cream_hi   = np.array([0.964, 0.948, 0.872], dtype=np.float32)  # #FFF9EC-derived luminous warm cream-ivory highlight
+    p_cream_lit  = np.array([0.958, 0.930, 0.836], dtype=np.float32)  # #F5ECD8-derived rich warm cream-ivory body
+    p_ochre_vein = np.array([0.948, 0.904, 0.788], dtype=np.float32)  # warm cream-ivory sunlit crest accent
+    p_mid_ivory  = np.array([0.936, 0.908, 0.840], dtype=np.float32)  # luminous warm cream-ivory mid body
+    p_periwinkle = np.array([0.695, 0.722, 0.782], dtype=np.float32)  # #C2C6CE-harmonized soft warm dove-grey inner cup fold
+    p_moon_under = np.array([0.462, 0.502, 0.592], dtype=np.float32)  # muted slate-taupe cupped underside shadow (zero harsh blue!)
 
     # 1) Round 32 + Round 53: Silky, smooth longitudinal curved hog-bristle gouache sweeps following the petal's
     #    natural length from its right cupped base to its delicate subtly upturned-left crescent tip.
@@ -2630,15 +2632,14 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - (0.74 * deep_cup_under)[..., None]) + p_moon_under[None, None, :] * (0.74 * deep_cup_under[..., None])
     pet_col = pet_col * (1.0 - tip_trans[..., None]) + p_periwinkle[None, None, :] * (0.28 * tip_trans[..., None]) + p_mid_ivory[None, None, :] * (0.72 * tip_trans[..., None])
 
-    # 2) Round 69 + 72 + 74 + Round 76: Crisp, visible curved longitudinal gouache brushstroke streaks inside the
-    #    petal — warm ivory-cream (#FFF9EC) ridges alternating with soft dove-periwinkle/cool-grey fold valleys
-    #    (#C4CEDD-#A5B2C8) sweeping from the pinched left tip into the deeper cupped bowl!
+    # 2) Round 69..76 + Round 82: Richer luminous warm cream-ivory impasto strokes (#FFF9EC / #F5ECD8)
+    #    alternating with softer warm dove-grey / muted slate-taupe inner cup fold valleys (#C2C6CE / #A8B0BE)!
     vein_env = np.clip((u_p - 0.02) / 0.08, 0.0, 1.0) * np.clip((0.99 - u_p) / 0.07, 0.0, 1.0)
-    p_cream_hi_r44 = np.array([0.964, 0.946, 0.864], dtype=np.float32)  # #FFF9EC-derived warm ivory-cream brushstroke ridge
-    p_cream_warm   = np.array([0.958, 0.918, 0.812], dtype=np.float32)  # warm ivory-cream sunlit gouache ridge crest
-    p_cool_ice     = np.array([0.898, 0.910, 0.934], dtype=np.float32)  # soft pearlescent rim brushstroke
-    p_silver_fold  = np.array([0.769, 0.808, 0.867], dtype=np.float32)  # #C4CEDD soft dove-periwinkle/cool-grey fold valley
-    p_deep_fold    = np.array([0.542, 0.602, 0.734], dtype=np.float32)  # deeper cool dove-periwinkle lower cup valley
+    p_cream_hi_r44 = np.array([0.964, 0.946, 0.864], dtype=np.float32)  # #FFF9EC-derived warm cream-ivory brushstroke ridge
+    p_cream_warm   = np.array([0.956, 0.920, 0.816], dtype=np.float32)  # #F5ECD8-derived warm cream-ivory ridge crest
+    p_cool_ice     = np.array([0.858, 0.884, 0.926], dtype=np.float32)  # soft pearlescent dove-grey rim brushstroke
+    p_silver_fold  = np.array([0.742, 0.764, 0.808], dtype=np.float32)  # #C2C6CE soft warm dove-grey inner cup fold valley
+    p_deep_fold    = np.array([0.562, 0.598, 0.678], dtype=np.float32)  # #A8B0BE-harmonized muted slate-taupe lower cup valley
 
     # Crisp curved longitudinal hog-bristle gouache striations following the petal's cup (tactile, zero mottling!)
     fan_coord = (v_curve + 0.06 * np.sin(u_p * 5.2)) / (0.50 + 0.50 * (u_p ** 0.72))
@@ -2673,10 +2674,9 @@ def sculpt_macro_white_petal(
         pet_col = pet_col * (1.0 - wr) + c_rdg_use[None, None, :] * wr
         ridge_height_acc += (0.22 * g_rdg - 0.11 * g_hol).astype(np.float32)
 
-    # Round 48 + 57 + 62 + Round 76: Crisp visible curved longitudinal gouache brushstroke streaks alternating
-    # warm ivory-cream (#FFF9EC) ridges with soft dove-periwinkle/cool-grey fold valleys (#C4CEDD-#A5B2C8)!
-    p_dove_valley = np.array([0.647, 0.698, 0.784], dtype=np.float32)  # #A5B2C8 dove-periwinkle/cool-grey brushstroke valley
-    p_lip_crease  = np.array([0.526, 0.602, 0.778], dtype=np.float32)  # enriched recessed inner shadow under curled upper-right lip
+    # Round 48 + 57 + 62 + 76 + Round 82: Soft warm dove-grey / muted slate-taupe inner cup fold valleys (#A8B0BE)
+    p_dove_valley = np.array([0.659, 0.690, 0.745], dtype=np.float32)  # #A8B0BE muted slate-taupe inner cup brushstroke valley
+    p_lip_crease  = np.array([0.620, 0.654, 0.722], dtype=np.float32)  # soft muted slate-taupe shadow under curled upper-right lip
     silk_env = np.clip((u_p - 0.04) / 0.14, 0.0, 1.0) * np.clip((0.98 - u_p) / 0.07, 0.0, 1.0)
     silk_fan = (v_curve + 0.085 * np.sin(u_p * 3.8 - 0.35)) / (0.44 + 0.56 * (u_p ** 0.70))
     silk_wave = np.sin(silk_fan * 7.8 + 0.75 * np.sin(u_p * 3.0 + 0.4))
@@ -3926,10 +3926,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         # Round 51..78 + Round 80: Softly desaturated atmospheric cerulean-slate upper zenith (sat ~ 0.48-0.52 <= 0.54,
         # hue > 202.5 deg, 0% cyan_teal) transitioning into a luminous pale warm-cerulean haze behind the reaching fingertips!
         c_cer_zen  = np.array([0.332, 0.464, 0.654], dtype=np.float32)  # desaturated atmospheric cerulean-slate zenith (sat 0.492, hue 215 deg)
-        c_cer_deep = np.array([0.390, 0.526, 0.718], dtype=np.float32)  # softly desaturated dusty-cerulean upper-mid (sat 0.457, hue 215 deg)
-        c_cer_mid  = np.array([0.492, 0.636, 0.828], dtype=np.float32)  # painterly mid-cerulean (sat 0.406, hue 214 deg)
-        c_cer_haze_mid = np.array([0.540, 0.716, 0.884], dtype=np.float32)  # luminous pale warm-cerulean mid-sky haze (hue 209 deg)
-        c_cer_haze = np.array([0.696, 0.808, 0.900], dtype=np.float32)  # luminous pale warm-cerulean convergence haze (hue 207 deg)
+        c_cer_deep = np.array([0.392, 0.530, 0.722], dtype=np.float32)  # softly desaturated dusty-cerulean upper-mid (sat 0.457, hue 214 deg)
+        c_cer_mid  = np.array([0.494, 0.638, 0.830], dtype=np.float32)  # painterly mid-cerulean (sat 0.405, hue 214 deg)
+        c_cer_haze_mid = np.array([0.544, 0.720, 0.888], dtype=np.float32)  # luminous pale warm-cerulean mid-sky haze (hue 209 deg)
+        c_cer_haze = np.array([0.706, 0.816, 0.906], dtype=np.float32)  # luminous pale warm-cerulean convergence haze (hue 207 deg)
         u_sky4 = np.clip(xx / max(float(W), 1.0), 0.0, 1.0)
         v_sky4 = np.clip(yy / max(float(H), 1.0), 0.0, 1.0)
         # Smooth zenith-to-horizon atmospheric gradient + slightly deepened upper corners
@@ -3944,11 +3944,15 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             + c_cer_mid[None, None, :] * t_zh_s
         ).astype(np.float32)
         sky_grad_base = sky_grad_base * (1.0 - 0.34 * corner_zen_w) + c_cer_zen[None, None, :] * (0.34 * corner_zen_w)
-        # Soft luminous pale warm-cerulean haze (#8ABAE0 -> luminous convergence) behind reaching fingertips
+        # Soft luminous pale warm-cerulean haze (#8ABAE0 -> luminous convergence) + Round 82 delicate warm
+        # atmospheric backlighting behind the reaching fingertips (strictly masked by sky_only_soft!)
         tip_r2 = ((u_sky4 - 0.48) / 0.38) ** 2 + ((v_sky4 - 0.46) / 0.34) ** 2
         tip_haze_w = (0.76 * np.exp(-tip_r2))[..., None].astype(np.float32)
         conv_r2 = ((u_sky4 - 0.46) / 0.36) ** 2 + ((v_sky4 - 0.58) / 0.34) ** 2
         conv_haze_w = (0.68 * np.exp(-conv_r2) + 0.32 * np.clip((v_sky4 - 0.42) / 0.48, 0.0, 1.0))[..., None].astype(np.float32)
+        fingertip_glow_r2 = ((u_sky4 - 0.48) / 0.16) ** 2 + ((v_sky4 - 0.39) / 0.14) ** 2
+        fingertip_glow_w = (0.34 * np.exp(-fingertip_glow_r2))[..., None].astype(np.float32)
+        c_tip_backlit = np.array([0.924, 0.908, 0.838], dtype=np.float32)  # delicate warm atmospheric backlighting behind fingertips
         sky_deep_target = (
             sky_grad_base * (1.0 - 0.56 * tip_haze_w)
             + c_cer_haze_mid[None, None, :] * (0.56 * tip_haze_w)
@@ -3956,6 +3960,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         sky_deep_target = (
             sky_deep_target * (1.0 - 0.62 * conv_haze_w)
             + c_cer_haze[None, None, :] * (0.62 * conv_haze_w)
+        ).astype(np.float32)
+        sky_deep_target = (
+            sky_deep_target * (1.0 - fingertip_glow_w)
+            + c_tip_backlit[None, None, :] * fingertip_glow_w
         ).astype(np.float32)
         sky_deep_w = (0.82 * strength * sky_only_soft * (1.0 - 0.44 * ur_zone_soft))[..., None]
         sky_brush_c = sky_brush_c * (1.0 - sky_deep_w) + sky_deep_target * sky_deep_w
@@ -4071,11 +4079,11 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     #     toward the reaching fingertips (#FAF5E6 sunlit crests + #97A9C6 cool periwinkle undersides),
     #     closing the split V/wing fork completely by replacing steep baseline prong lobes with one cohesive
     #     diagonal stream and letting `raw_tail_fringe` inpaint any stray baseline prong cleanly into sky!
-    c_plume_ivory = np.array([0.960, 0.946, 0.878], dtype=np.float32)  # #FAF3E0 warm-ivory sunlit crest (palette-safe <=0.960)
-    c_plume_cream = np.array([0.952, 0.928, 0.842], dtype=np.float32)  # warm-cream sculptural cumulus body
-    c_plume_peri  = np.array([0.608, 0.682, 0.784], dtype=np.float32)  # #9BAEC8 soft periwinkle underside
-    c_plume_peri_deep = np.array([0.494, 0.578, 0.734], dtype=np.float32)  # deeper faceted periwinkle shadow
-    c_plume_peri_hi = np.array([0.686, 0.750, 0.848], dtype=np.float32)  # soft periwinkle transition
+    c_plume_ivory = np.array([0.962, 0.948, 0.874], dtype=np.float32)  # #FFF7E2-derived glowing warm-ivory backlit crest (palette-safe <=0.962)
+    c_plume_cream = np.array([0.954, 0.930, 0.838], dtype=np.float32)  # warm golden-cream sculptural cumulus body
+    c_plume_peri  = np.array([0.588, 0.663, 0.776], dtype=np.float32)  # #96A9C6 soft cool periwinkle underside
+    c_plume_peri_deep = np.array([0.488, 0.574, 0.730], dtype=np.float32)  # deeper faceted periwinkle shadow
+    c_plume_peri_hi = np.array([0.678, 0.744, 0.844], dtype=np.float32)  # soft periwinkle transition
 
     billow_canvas = out.copy()
     billow_h = h_out.copy()
@@ -4129,13 +4137,16 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         (0.16, 0.27, 58.0, 28.0, +1.0, 0.70, 0.34, 0.78),  # Mid-diagonal cool periwinkle-slate underside plane
         (0.25, 0.36, 54.0, 26.0, +1.0, 0.54, 0.36, 0.74),  # Lower-diagonal periwinkle-slate underside plane
         (0.34, 0.44, 46.0, 22.0, +1.0, 0.42, 0.40, 0.62),  # Sweeping fingertip-side periwinkle underside plane
-        # Round 80: Feathered sunlit wispy tail extending diagonally right up behind the upper reaching fingertips
-        # (#FAF3E0 warm-ivory sunlit crest + #9BAEC8 soft periwinkle underside; sky_guard_soft keeps hand/cuff 100% clean!)
-        (0.44, 0.33, 46.0, 20.0, -1.0, 0.40, 0.44, 0.72),  # Upper reaching-fingertip sunlit wispy crest
-        (0.49, 0.38, 44.0, 18.0, -1.0, 0.36, 0.46, 0.66),  # Diagonal stream sweeping directly behind index/middle tips
-        (0.54, 0.42, 40.0, 16.0, -1.0, 0.32, 0.48, 0.56),  # Feathered sunlit wisp tail behind ring/middle fingertips
-        (0.46, 0.42, 42.0, 17.0, +1.0, 0.34, 0.48, 0.52),  # Soft #9BAEC8 periwinkle underside behind reaching fingertips
-        (0.51, 0.47, 38.0, 15.0, +1.0, 0.28, 0.52, 0.42),  # Trailing periwinkle wisp behind upper palm/knuckles
+        # Round 80 + Round 82: Strengthened continuous diagonal sunlit cumulus stream sweeping boldly from
+        # upper-left (0.14, 0.00) down-right right behind the reaching fingertips (0.48, 0.42) with glowing
+        # warm-ivory/golden-cream backlit crests (#FFF7E2) & soft cool periwinkle undersides (#96A9C6)!
+        (0.14, 0.03, 66.0, 36.0, -1.0, 0.94, 0.25, 0.95),  # Upper-left anchor crest (x ~ 0.14, y ~ 0.00)
+        (0.38, 0.29, 52.0, 26.0, -1.0, 0.50, 0.34, 0.86),  # Cohesive mid-diagonal bridge into reaching fingertips
+        (0.44, 0.34, 48.0, 22.0, -1.0, 0.42, 0.38, 0.84),  # Bold sunlit #FFF7E2 crest behind upper index/middle tips
+        (0.48, 0.40, 46.0, 20.0, -1.0, 0.38, 0.42, 0.80),  # Continuous diagonal stream right behind reaching fingertips (0.48, 0.42)
+        (0.53, 0.43, 42.0, 17.0, -1.0, 0.32, 0.46, 0.66),  # Feathered golden-cream backlit wisp behind ring/middle fingertips
+        (0.45, 0.43, 44.0, 19.0, +1.0, 0.36, 0.44, 0.64),  # Soft #96A9C6 periwinkle underside behind reaching fingertips
+        (0.50, 0.47, 38.0, 16.0, +1.0, 0.28, 0.48, 0.50),  # Trailing periwinkle wisp behind upper palm/knuckles
     )
     for uf_d, vf_d, rxd, ryd, sd_d, ud_d, soft_d, alp_d in unified_ribbon_lobes:
         bx_d = (uf_d + drift_u70) * float(W)
@@ -4457,14 +4468,14 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         out = out * (1.0 - inp_a4) + sky_fill_4 * inp_a4
         h_out = h_out * (1.0 - inpaint_full_4 * 0.78 * strength)
 
-        # Step 2 (Round 36 + 57 + 60 + 66 + 72 + 74 + Round 76): Deeper warm golden-ochre (#9C9442-#B8A84E sunlit rims)
-        # & sienna-olive framing reeds over #3E481E deep olive-moss bases (keeping Round 70 hand/cuff 100% untouched!)
-        c_g_deep  = np.array([0.165, 0.196, 0.082], dtype=np.float32)  # deep sienna-olive shaded corner root
-        c_g_moss  = np.array([0.243, 0.282, 0.118], dtype=np.float32)  # #3E481E deep olive-moss layered lower body
-        c_g_mid   = np.array([0.522, 0.494, 0.214], dtype=np.float32)  # rich warm sienna-olive blade body
-        c_g_lit   = np.array([0.722, 0.659, 0.306], dtype=np.float32)  # #B8A84E warm golden-ochre sunlit blade face
-        c_g_ochre = np.array([0.848, 0.768, 0.392], dtype=np.float32)  # warm golden-ochre sunlit rim highlight
-        c_g_tip   = np.array([0.896, 0.824, 0.468], dtype=np.float32)  # backlit golden-ochre tip accent
+        # Step 2 (Round 36..76 + Round 82): Deeper warm olive-umber bases (#3A441C) & crisp golden-wheat backlit rim
+        # edges arching naturally into the upper-right & lower-left frame (keeping Round 70 hand/cuff 100% untouched!)
+        c_g_deep  = np.array([0.160, 0.192, 0.078], dtype=np.float32)  # deep warm olive-umber corner root
+        c_g_moss  = np.array([0.227, 0.267, 0.110], dtype=np.float32)  # #3A441C deeper warm olive-umber layered base
+        c_g_mid   = np.array([0.542, 0.512, 0.220], dtype=np.float32)  # rich warm olive-ochre blade body
+        c_g_lit   = np.array([0.764, 0.698, 0.332], dtype=np.float32)  # sunlit golden-wheat blade face
+        c_g_ochre = np.array([0.882, 0.808, 0.432], dtype=np.float32)  # crisp golden-wheat backlit rim highlight
+        c_g_tip   = np.array([0.924, 0.858, 0.504], dtype=np.float32)  # luminous backlit golden-wheat tip accent
 
         t_breeze_4 = float(hold_step) / 12.0
         ag = float(np.clip(arrival_gust, 0.0, 1.0))
@@ -4593,27 +4604,29 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         # Round 42 + 57 + 66 + Round 78: Taller left & right flank grass blades + 3 dramatic overarching
         # golden-olive & sunlit ochre reed blades per side curving gracefully inward (x ~ 0.00..0.38 & 0.64..1.00,
         # reaching y ~ 0.12..0.28), strictly protected by allow_grass (100% clean hand_mask & is_cuff_zone!)
-        c_arch_lit = np.array([0.708, 0.676, 0.296], dtype=np.float32)  # sunlit golden-olive arching blade face
-        c_arch_rim = np.array([0.818, 0.784, 0.382], dtype=np.float32)  # luminous golden-straw arching rim
-        c_arch_tip = np.array([0.865, 0.832, 0.452], dtype=np.float32)  # backlit golden-straw arching tip
+        c_arch_lit = np.array([0.728, 0.690, 0.312], dtype=np.float32)  # sunlit golden-olive arching blade face
+        c_arch_rim = np.array([0.864, 0.806, 0.416], dtype=np.float32)  # crisp golden-wheat backlit arching rim
+        c_arch_tip = np.array([0.908, 0.856, 0.486], dtype=np.float32)  # luminous backlit golden-wheat arching tip
         tall_flank_specs = [
             # (u_root, v_root, u_tip, v_tip, hw_f, sag_sgn, sag_f, c_base, c_up, c_rim)
             (-0.032, 0.82, 0.165, 0.10, 0.0152, +1.0, 0.24, c_g_deep, c_g_moss,  c_g_ochre),
             (-0.025, 0.88, 0.190, 0.17, 0.0142, +1.0, 0.23, c_g_moss, c_g_lit,   c_g_ochre),
             (-0.015, 0.96, 0.138, 0.11, 0.0118, +1.0, 0.21, c_g_mid,  c_g_ochre, c_g_tip),
             ( 0.045, 1.03, 0.235, 0.26, 0.0128, +1.0, 0.24, c_g_deep, c_g_lit,   c_g_ochre),
-            # Round 78: 3 dramatic overarching left framing reeds curving inward to x ~ 0.29..0.37, y ~ 0.14..0.24
-            (-0.025, 0.72, 0.345, 0.145, 0.0138, +1.0, 0.28, c_g_mid,    c_arch_lit, c_arch_rim),
-            (-0.018, 0.84, 0.372, 0.235, 0.0128, +1.0, 0.26, c_arch_lit, c_arch_rim, c_arch_tip),
-            ( 0.010, 0.94, 0.295, 0.185, 0.0120, +1.0, 0.25, c_g_mid,    c_arch_lit, c_arch_rim),
+            # Round 78 + Round 82: Dramatic overarching left framing reeds with #3A441C bases & crisp golden-wheat rims
+            (-0.025, 0.72, 0.345, 0.145, 0.0138, +1.0, 0.28, c_g_moss,   c_arch_lit, c_arch_rim),
+            (-0.018, 0.84, 0.372, 0.235, 0.0128, +1.0, 0.26, c_g_mid,    c_arch_rim, c_arch_tip),
+            ( 0.010, 0.94, 0.295, 0.185, 0.0120, +1.0, 0.25, c_g_moss,   c_arch_lit, c_arch_rim),
+            ( 0.055, 1.02, 0.275, 0.390, 0.0118, +1.0, 0.24, c_g_moss,   c_arch_lit, c_arch_rim),
             ( 1.032, 0.80, 0.865, 0.11, 0.0148, -1.0, 0.23, c_g_deep, c_g_moss,  c_g_ochre),
             ( 1.025, 0.86, 0.880, 0.18, 0.0136, -1.0, 0.22, c_g_moss, c_g_mid,   c_g_ochre),
             ( 1.015, 0.95, 0.916, 0.12, 0.0112, -1.0, 0.20, c_g_deep, c_g_mid,   c_g_tip),
             ( 0.975, 1.03, 0.858, 0.28, 0.0124, -1.0, 0.22, c_g_moss, c_g_lit,   c_g_ochre),
-            # Round 78: 3 dramatic overarching right framing reeds curving gracefully upward & inward to x ~ 0.64..0.72, y ~ 0.14..0.25
-            ( 1.025, 0.72, 0.655, 0.148, 0.0108, +1.0, 0.20, c_g_mid,    c_arch_lit, c_arch_rim),
-            ( 1.018, 0.84, 0.640, 0.235, 0.0104, +1.0, 0.18, c_arch_lit, c_arch_rim, c_arch_tip),
-            ( 0.990, 0.92, 0.705, 0.185, 0.0100, +1.0, 0.18, c_g_mid,    c_arch_lit, c_arch_rim),
+            # Round 78 + Round 82: Dramatic overarching right framing reeds with #3A441C bases & crisp golden-wheat rims
+            ( 1.025, 0.72, 0.655, 0.148, 0.0108, +1.0, 0.20, c_g_moss,   c_arch_lit, c_arch_rim),
+            ( 1.018, 0.84, 0.640, 0.235, 0.0104, +1.0, 0.18, c_g_mid,    c_arch_rim, c_arch_tip),
+            ( 0.990, 0.92, 0.705, 0.185, 0.0100, +1.0, 0.18, c_g_moss,   c_arch_lit, c_arch_rim),
+            ( 0.960, 0.98, 0.742, 0.275, 0.0102, +1.0, 0.19, c_g_moss,   c_arch_lit, c_arch_rim),
         ]
         for tfi, (ur_f, vr_f, ut_f, vt_f, hwf_t, ssgn_t, sf_t, cb_t, cu_t, cr_t) in enumerate(tall_flank_specs):
             x0_t = ur_f * float(W)
@@ -4627,14 +4640,14 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             L_t = math.hypot(x1_t - x0_t, y1_t - y0_t)
             if L_t < 12.0:
                 continue
-            is_r78_arch = tfi in (4, 5, 6, 11, 12, 13)
+            is_r78_arch = tfi in (4, 5, 6, 7, 12, 13, 14, 15)
             _ugp._draw_pointed_gouache_blade(
                 blade_canvas_4, x0_t, y0_t, x1_t, y1_t,
                 ssgn_t * sf_t * L_t, hwf_t * float(W),
                 cb_t, col_upper=cu_t, col_rim=cr_t,
                 alpha=0.95, droop_px=ssgn_t * 0.055 * L_t,
-                rim_strength=0.72, tooth_buf=tooth_buf,
-                col_tip_accent=(c_arch_tip if is_r78_arch else c_g_tip), tip_accent_strength=0.66,
+                rim_strength=(0.82 if is_r78_arch else 0.76), tooth_buf=tooth_buf,
+                col_tip_accent=(c_arch_tip if is_r78_arch else c_g_tip), tip_accent_strength=0.72,
                 aa_feather_px=2.15,
             )
 

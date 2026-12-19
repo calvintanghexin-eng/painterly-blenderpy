@@ -16146,6 +16146,227 @@ def test_round81_05_04a_cohesive_golden_olive_carpet_and_warm_olive_umber_shadow
         assert len(rgba) == 4
 
 
+def test_round82_05_01a_inward_crescent_cumulus_faceted_periwinkle_sky_brushwork_and_golden_grass():
+    """Verify Round 82 `05-01a` (strictly gated on `shot_id == '05-01a'`, `05-01b` 100% untouched):
+    1) Upper-left cumulus column sculpted into a graceful inward-curving crescent arc sweeping from
+       `(0.16, 0.00)` down toward `(0.42, 0.44)` with chunky faceted cool periwinkle-lavender shadow planes
+       (`#8C9EC2`-`#9BAEC8`) contrasting against warm-ivory (`#FFF7E4`) sunlit facets.
+    2) Open center sky bowl enriched with subtle sweeping curved gouache brushstrokes in muted cerulean
+       (`hue > 203.0 deg`, `0% cyan_teal`, zero dark X-banding, zero macro speckle).
+    3) Warmer sunlit golden-ochre highlight strokes (`#D8C464` / `#C4AE4A`) catching overarching flank grass
+       blades + coupled 3D mirror parity (strict 4-tuple RGBA, gated on `shot_id == '05-01a'`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.08
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma_f0 = (0.2126 * im_f0[..., 0] + 0.7152 * im_f0[..., 1] + 0.0722 * im_f0[..., 2]).astype(np.float32)
+
+    # 1) Upper-left crescent cumulus column has both warm-ivory sunlit facets & chunky cool periwinkle undersides
+    ul_col = (xx >= 0.14 * W) & (xx <= 0.44 * W) & (yy >= 0.00 * H) & (yy <= 0.46 * H)
+    ul_rgb = im_f0[ul_col]
+    ul_luma = luma_f0[ul_col]
+    ul_ivory = (ul_luma >= 0.78) & (ul_rgb[:, 0] >= ul_rgb[:, 2] + 0.02)
+    ul_peri = (ul_luma >= 0.50) & (ul_luma <= 0.78) & (ul_rgb[:, 2] >= ul_rgb[:, 0] + 0.07) & (ul_rgb[:, 0] >= 0.44)
+    assert float(ul_ivory.mean()) >= 0.14, f"Expected warm-ivory UL cumulus facets (>=14%), got {float(ul_ivory.mean()):.3f}"
+    assert float(ul_peri.mean()) >= 0.04, f"Expected chunky faceted periwinkle-lavender undersides (>=4%), got {float(ul_peri.mean()):.3f}"
+
+    # 2) Open center sky bowl with muted cerulean curved brushwork (hue > 203.0 deg, cohesive std <= 0.042)
+    ctr_sky = (xx >= 0.48 * W) & (xx <= 0.70 * W) & (yy >= 0.08 * H) & (yy <= 0.36 * H)
+    cs_rgb = im_f0[ctr_sky]
+    cs_blue = (cs_rgb[:, 2] > cs_rgb[:, 0] + 0.12) & (cs_rgb[:, 2] > cs_rgb[:, 1] + 0.03)
+    assert float(cs_blue.mean()) >= 0.85
+    cs_px = cs_rgb[cs_blue]
+    cs_hues = 180.0 + 60.0 * (cs_px[:, 2] - cs_px[:, 1]) / np.maximum(cs_px[:, 2] - cs_px[:, 0], 1e-4)
+    assert float(np.median(cs_hues)) > 203.0
+    assert float(luma_f0[ctr_sky][cs_blue].std()) <= 0.042
+
+    # 3) Warmer sunlit golden-ochre highlights catching left & right overarching flank grass
+    flank_roi = ((xx <= 0.28 * W) | (xx >= 0.72 * W)) & (yy >= 0.32 * H) & (yy <= 0.92 * H)
+    fl_rgb = im_f0[flank_roi]
+    fl_gold = (fl_rgb[:, 0] >= 0.62) & (fl_rgb[:, 1] >= 0.56) & (fl_rgb[:, 0] > fl_rgb[:, 2] + 0.20)
+    assert float(fl_gold.mean()) >= 0.07, f"Expected airy sunlit golden-ochre flank grass highlights (>=7%), got {float(fl_gold.mean()):.3f}"
+
+    # 4) Coupled 3D mirror parity strictly gated on shot_id == "05-01a" (strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=0)
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b", frame_idx=22)
+    assert spec_1a["r82_inward_crescent_ul_cumulus_arc"] is True
+    assert spec_1a["r82_faceted_periwinkle_lavender_cloud_planes"] is True
+    assert spec_1a["r82_curved_cerulean_sky_bowl_brushwork"] is True
+    assert spec_1a["r82_sunlit_golden_ochre_flank_highlights"] is True
+    assert spec_1b["r82_inward_crescent_ul_cumulus_arc"] is False
+    assert spec_1b["r82_sunlit_golden_ochre_flank_highlights"] is False
+    for rgba in spec_1a["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round82_05_04b_continuous_fingertip_cumulus_stream_calibrated_cerulean_and_olive_wheat_reeds():
+    """Verify Round 82 `05-04b` (keeping Round 70 hand/rim/cuff & `05-06a..e` 100% untouched):
+    1) Strengthened continuous diagonal sunlit cumulus stream sweeping from upper-left (`x~0.14, y~0.00`)
+       down-right right behind the reaching fingertips (`x~0.48, y~0.42`) with `#FFF7E2` backlit crests,
+       `#96A9C6` periwinkle undersides, and warm atmospheric backlighting behind fingertips.
+    2) Upper-right sky remains clean calibrated cerulean (`hue > 203.0 deg`, zenith `sat <= 0.52`, `0% cyan_teal`).
+    3) Foreground framing reeds enriched with deeper `#3A441C` olive-umber bases & crisp golden-wheat backlit rims
+       while keeping `hand_mask` and `is_cuff_zone` 100% unobstructed + coupled 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.54, 0.84
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_f, fy_top in ((0.44, 0.32), (0.49, 0.27), (0.54, 0.29), (0.59, 0.36)):
+        fingers |= (np.abs(xx - fx_f * W) <= 0.014 * W) & (yy >= fy_top * H) & (yy <= 0.58 * H)
+    ref[palm | fingers] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+    cuff = (np.abs(xx - 0.55 * W) <= 0.055 * W) & (yy >= 0.82 * H)
+    ref[cuff] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(82042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=82042, frame_idx=198,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Calibrated cerulean zenith (hue > 203.0 deg, sat <= 0.52)
+    zen_roi = (xx >= 0.52 * W) & (xx <= 0.70 * W) & (yy >= 0.04 * H) & (yy <= 0.16 * H)
+    z_rgb = out[zen_roi]
+    z_hue = 180.0 + 60.0 * (z_rgb[:, 2] - z_rgb[:, 1]) / np.maximum(z_rgb[:, 2] - z_rgb[:, 0], 1e-4)
+    z_sat = (z_rgb[:, 2] - z_rgb[:, 0]) / np.maximum(z_rgb[:, 2], 1e-4)
+    assert float(np.median(z_hue)) > 203.0
+    assert float(np.median(z_sat)) <= 0.525, f"Expected calibrated zenith sat <= 0.525, got {float(np.median(z_sat)):.3f}"
+
+    # 2) Strengthened continuous diagonal sunlit cumulus stream behind reaching fingertips
+    luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    tip_stream = (xx >= 0.40 * W) & (xx <= 0.54 * W) & (yy >= 0.30 * H) & (yy <= 0.46 * H) & (~palm) & (~fingers)
+    assert float(luma[tip_stream].mean()) >= 0.72, (
+        f"Expected bold luminous cumulus stream behind fingertips (>=0.72), got {float(luma[tip_stream].mean()):.3f}"
+    )
+
+    # 3) Deep olive-umber reed bases + crisp golden-wheat rims with 100% unobstructed hand & cuff
+    is_reed = (out[..., 1] > out[..., 2] + 0.08) & (out[..., 0] > out[..., 2] + 0.06) & (out[..., 1] >= out[..., 0] - 0.06)
+    assert float(is_reed[palm].mean()) == 0.0
+    assert float(is_reed[fingers].mean()) == 0.0
+    assert float((out[palm, 0] > out[palm, 1]).mean()) >= 0.95
+    assert float((luma[cuff & (yy <= 0.88 * H)] > 0.65).mean()) >= 0.72
+    flank_reeds = is_reed & ((xx <= 0.28 * W) | (xx >= 0.72 * W))
+    fr_rgb = out[flank_reeds]
+    assert float(((fr_rgb[:, 0] >= 0.64) & (fr_rgb[:, 1] >= 0.58)).mean()) >= 0.08
+
+    # 4) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    grass_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=198)
+    assert plume_3d["r82_continuous_diagonal_fingertip_stream"] is True
+    assert plume_3d["r82_warm_fingertip_atmospheric_backlight"] is True
+    assert plume_3d["r82_calibrated_cerulean_zenith_sat_le_052"] is True
+    assert grass_3d["r82_olive_umber_bases_golden_wheat_rims"] is True
+    for rgba in plume_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round82_05_05b_warm_cream_ivory_petal_dove_taupe_folds_and_high_contrast_matte_prussian_swirl():
+    """Verify Round 82 `05-05b` (keeping `05-05a` & `05-06a..e` 100% untouched):
+    1) Petal internal shading shifted toward richer luminous warm cream-ivory impasto strokes (`#FFF9EC` / `#F5ECD8`)
+       over softer warm dove-grey / muted slate-taupe inner cup fold shadows (`#C2C6CE` / `#A8B0BE`), zero hard
+       outlines, zero V-notch, bit-exact on-2s, `0% cyan_teal`.
+    2) Boosted tactile hog-bristle gouache swirl contrast in the matte Prussian-slate backdrop (`#244058`/`#2E4E68`
+       vs `#0B1828`/`#13263A` troughs, zero circular airbrush halo ring) + coupled 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.25
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.88, 0.88, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(82055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=82055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=82055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+
+    # 1) Richer luminous warm cream-ivory sunlit ridges & softer warm dove-grey / slate-taupe cup folds (not harsh blue!)
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068, (
+        f"Expected richer warm cream-ivory petal ridges (R - B >= 0.068), got {float((top_q[:, 0] - top_q[:, 2]).mean()):.3f}"
+    )
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115, (
+        f"Expected softer warm dove-grey/slate-taupe inner cup folds (B - R <= 0.115), got {float((low_q[:, 2] - low_q[:, 0]).mean()):.3f}"
+    )
+
+    # 2) Boosted tactile hog-bristle matte Prussian-slate swirl contrast + velvety dark corners
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    mid_ring = (~pet_px) & (~corners) & (xx > 0.18 * W) & (xx < 0.82 * W) & (yy > 0.16 * H) & (yy < 0.84 * H)
+    assert float(luma[corners].mean()) <= 0.13
+    assert float(np.percentile(luma[mid_ring], 92) - np.percentile(luma[mid_ring], 8)) >= 0.125, (
+        "Expected boosted tactile hog-bristle swirl contrast in matte Prussian-slate backdrop (>=0.125)"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    cir_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["r82_warm_cream_ivory_impasto_petal"] is True
+    assert pet_3d["r82_warm_dove_slate_taupe_cup_folds"] is True
+    assert pet_3d["r82_high_contrast_matte_prussian_swirl_backdrop"] is True
+    assert cir_3d["r82_warm_cream_ivory_impasto_petal"] is True
+    assert cir_3d["r82_warm_dove_slate_taupe_cup_folds"] is True
+    assert cir_3d["r82_high_contrast_matte_prussian_swirl_backdrop"] is True
+    for rgba in pet_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    for rgba in cir_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 
