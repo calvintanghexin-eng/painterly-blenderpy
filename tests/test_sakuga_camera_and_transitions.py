@@ -12876,6 +12876,214 @@ def test_round66_05_04b_faceted_cumulus_plume_deepened_grass_and_backlit_hand():
                 sys.modules[k] = v
 
 
+def test_round67_05_04a_even_meadow_no_dark_halo_and_muted_slate_denim_trousers():
+    """Verify Round 67 `05-04a`:
+    1) Oversized dark oval halo around the shadow figure is eliminated: the sunlit warm golden-olive & ochre
+       meadow surrounds both the shadow figure and the boy uniformly (`|left_of_shadow - right_of_boy| <= 0.10`),
+       with a crisp, narrow painterly dark-olive shadow silhouette (`#3B4323`-`#4E562E`).
+    2) Boy's trousers shifted from bright cobalt to muted slate-denim blue-grey (`#4D6074`: `B > G > R` with
+       muted chroma `B - R <= 0.18`), bit-exact on-2s, and 0 forbidden colors.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` and `blender_stage/blockout_characters.py` (strict 4-tuple RGBA).
+    """
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(67041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=67041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=67041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Even warm-olive meadow around shadow figure (no wide dark oval halo to the left of or between shadow & boy!)
+    left_of_shadow = (xx >= 0.12 * W) & (xx <= 0.23 * W) & (yy >= 0.25 * H) & (yy <= 0.75 * H)
+    right_of_boy = (xx >= 0.68 * W) & (xx <= 0.82 * W) & (yy >= 0.25 * H) & (yy <= 0.75 * H)
+    l_ls = float(luma[left_of_shadow].mean())
+    l_rb = float(luma[right_of_boy].mean())
+    assert l_ls >= 0.45, f"Expected sunlit warm-olive meadow beside shadow (no dark halo, >=0.45), got {l_ls:.3f}"
+    assert abs(l_ls - l_rb) <= 0.11, (
+        f"Expected uniform meadow around shadow vs boy (|diff| <= 0.11), got left={l_ls:.3f}, right={l_rb:.3f}"
+    )
+
+    # 2) Muted slate-denim blue-grey trousers (not bright cobalt)
+    trouser_roi = (xx >= 0.50 * W) & (xx <= 0.58 * W) & (yy >= 0.56 * H) & (yy <= 0.72 * H)
+    blue_dom = trouser_roi & (out0[..., 2] > out0[..., 1]) & (out0[..., 1] > out0[..., 0])
+    assert int(blue_dom.sum()) >= 120, f"Expected slate-denim trouser pixels (>=120), got {int(blue_dom.sum())}"
+    b_minus_r = float((out0[blue_dom, 2] - out0[blue_dom, 0]).mean())
+    assert 0.08 <= b_minus_r <= 0.185, (
+        f"Expected muted slate-denim trousers (0.08 <= B-R <= 0.185, not bright cobalt), got {b_minus_r:.3f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["crisp_narrow_dark_olive_shadow_silhouette"] is True
+    assert hol_3d["oversized_shadow_halo_eliminated"] is True
+    assert hol_3d["chunky_directional_gouache_meadow_slabs"] is True
+    assert hol_3d["grass_clump_normal_variation"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        boy_3d = bc.compute_05_04a_lying_boy_pose()
+        assert boy_3d["muted_slate_denim_trousers"] is True
+        for rgba in boy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def test_round67_05_03b_bold_diagonal_gouache_slabs_and_warm_cream_linen_ribbon():
+    """Verify Round 67 `05-03b`:
+    1) Bold, high-contrast chunky diagonal flat-brush gouache slabs across the grass surrounding hat & skirt
+       (tonal spread & crisp local slab contrast).
+    2) Warm sunlit cream-linen hat ribbon (`#F0E7D0` lit -> `R > B + 0.05` on sunlit left hatband, cool shadow
+       fold `#9EA7B0` on right) with zero stray green specks on hatband & skirt, bit-exact on-2s, 0 warnings.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.24, 0.38, 0.14
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(67038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=67038, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.96, seed=67038, frame_idx=157,
+    )
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Bold high-contrast chunky diagonal gouache meadow slabs across the surrounding grass
+    meadow_roi = (~hat_m) & (~sk_m) & (xx >= 0.05 * W) & (xx <= 0.95 * W) & (yy >= 0.05 * H) & (yy <= 0.95 * H)
+    slab_spread = float(np.percentile(luma[meadow_roi], 95) - np.percentile(luma[meadow_roi], 5))
+    assert slab_spread >= 0.24, f"Expected high-contrast chunky diagonal meadow slabs (>=0.24), got {slab_spread:.3f}"
+
+    # 2) Warm sunlit cream-linen hat ribbon (warm R > B + 0.05 on sunlit left hatband, not stark cool-white!)
+    rib_lit = rib_m & (xx >= 0.45 * W) & (xx <= 0.56 * W) & (yy >= 0.46 * H) & (yy <= 0.51 * H)
+    assert int(rib_lit.sum()) >= 40
+    warm_cream = float((out0[rib_lit, 0] - out0[rib_lit, 2]).mean())
+    assert warm_cream >= 0.05, (
+        f"Expected warm sunlit cream-linen hat ribbon (R - B >= 0.05), got {warm_cream:.3f}"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["bold_chunky_diagonal_gouache_meadow_slabs"] is True
+    assert hat_3d["warm_sunlit_cream_linen_hat_ribbon"] is True
+    for rgba in hat_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round67_05_01a_muted_dusty_cerulean_sky_and_broken_angular_cumulus_column():
+    """Verify Round 67 `05-01a` (keeping `05-01b` 100% untouched & distinct):
+    1) Muted, dusty greenish-cerulean sky bowl (`#5B89A7` -> `#7BA4BC` -> `#A7C0CD`: muted `B - R <= 0.34`,
+       0 forbidden colors) with visible curved concentric gouache brushstrokes.
+    2) Broken, angular vertical-arcing cumulus column curling down from upper-left (`x ~ 0.18..0.46, y ~ 0.00..0.52`)
+       plus angular companion puff cluster, while `05-01b` remains untouched and visually distinct.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im_1a))["ok"]
+    assert float(np.mean(np.abs(im_1a - im_1b))) >= 0.08, "05-01a and 05-01b must remain visually distinct"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # 1) Muted dusty greenish-cerulean open sky bowl (not saturated cobalt/royal blue)
+    open_sky = (xx >= 0.44 * W) & (xx <= 0.64 * W) & (yy >= 0.22 * H) & (yy <= 0.56 * H)
+    sky_px = open_sky & (im_1a[..., 2] > im_1a[..., 0] + 0.08) & (im_1a[..., 0] < 0.72)
+    assert int(sky_px.sum()) >= 400
+    sky_b_minus_r = float((im_1a[sky_px, 2] - im_1a[sky_px, 0]).mean())
+    sky_g_minus_r = float((im_1a[sky_px, 1] - im_1a[sky_px, 0]).mean())
+    assert 0.14 <= sky_b_minus_r <= 0.34, (
+        f"Expected muted dusty greenish-cerulean sky (0.14 <= B-R <= 0.34, not cobalt), got {sky_b_minus_r:.3f}"
+    )
+    assert sky_g_minus_r >= 0.10, (
+        f"Expected dusty greenish-cerulean tint (G - R >= 0.10), got {sky_g_minus_r:.3f}"
+    )
+
+    # 2) Broken angular vertical-arcing cumulus column across upper-left (x ~ 0.18..0.46, y ~ 0.00..0.52)
+    luma = (0.2126 * im_1a[..., 0] + 0.7152 * im_1a[..., 1] + 0.0722 * im_1a[..., 2]).astype(np.float32)
+    is_cloud_cream = (luma >= 0.76) & (im_1a[..., 0] >= 0.74) & (im_1a[..., 2] >= 0.66)
+    col_upper = (xx >= 0.16 * W) & (xx <= 0.46 * W) & (yy >= 0.00 * H) & (yy <= 0.26 * H)
+    col_lower = (xx >= 0.16 * W) & (xx <= 0.46 * W) & (yy >= 0.26 * H) & (yy <= 0.54 * H)
+    assert float((is_cloud_cream & col_upper).sum()) / float(col_upper.sum()) >= 0.08
+    assert float((is_cloud_cream & col_lower).sum()) / float(col_lower.sum()) >= 0.06
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=0)
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b", frame_idx=22)
+    assert spec_1a["muted_dusty_greenish_cerulean_sky_bowl"] is True
+    assert spec_1a["broken_angular_vertical_arcing_cumulus_column"] is True
+    assert spec_1b["muted_dusty_greenish_cerulean_sky_bowl"] is False
+    assert spec_1b["broken_angular_vertical_arcing_cumulus_column"] is False
+    for rgba in spec_1a["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

@@ -1479,6 +1479,7 @@ def compute_05_04a_lying_boy_pose():
         "crisp_sunlit_shoulder_shirt_modeling": True,
         "smooth_pullback_shoulder_sleeve_aa": True,
         "refined_cream_periwinkle_tee_folds": True,
+        "muted_slate_denim_trousers": True,
         "pigments_rgba": {
             "tee_cream_rim": _srgb_to_lin((0.960, 0.949, 0.900)),        # #FAF4E6 sunlit left-shoulder/collar rim
             "tee_cream_lit": _srgb_to_lin((0.954, 0.939, 0.892)),        # #F3EFE3 sunlit cream-white tee
@@ -1487,9 +1488,9 @@ def compute_05_04a_lying_boy_pose():
             "skin_peach_rim": _srgb_to_lin((0.942, 0.748, 0.596)),       # #F0BE96 sunlit shoulder catchlight
             "skin_peach_sun": _srgb_to_lin((0.910, 0.698, 0.557)),       # #E8B28E warm sunlit peach skin
             "skin_rose_ochre_shd": _srgb_to_lin((0.768, 0.526, 0.412)),  # #C48669 soft rose-ochre shadow
-            "denim_slate_hi": _srgb_to_lin((0.318, 0.422, 0.580)),       # #516C94 sunlit denim thigh plane
-            "denim_slate_lit": _srgb_to_lin((0.239, 0.329, 0.471)),      # #3D5478 natural slate-indigo trousers
-            "denim_slate_shd": _srgb_to_lin((0.142, 0.208, 0.335)),      # #243554 deep denim fold shadow
+            "denim_slate_hi": _srgb_to_lin((0.369, 0.443, 0.522)),       # #5E7185 sunlit muted slate-denim thigh
+            "denim_slate_lit": _srgb_to_lin((0.302, 0.376, 0.455)),      # #4D6074 muted slate-denim blue-grey trousers
+            "denim_slate_shd": _srgb_to_lin((0.212, 0.271, 0.337)),      # #364556 slate-denim fold shadow
             "contact_shadow_moss": _srgb_to_lin((0.215, 0.272, 0.112)),  # subtle grounded olive-moss contact shadow
         },
     }
