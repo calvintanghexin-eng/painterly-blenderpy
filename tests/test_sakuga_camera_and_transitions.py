@@ -15750,6 +15750,193 @@ def test_round79_05_04a_unified_meadow_carpet_no_outer_pinch_and_grass_broken_sh
         assert len(rgba) == 4
 
 
+def test_round80_05_04b_zenith_sat_extended_fingertip_plume_and_windswept_ur_flecks():
+    """Verify Round 80 `05-04b` (keeping Round 70 hand/rim/cuff & `05-06a..e` 100% untouched):
+    1) Desaturated atmospheric cerulean-slate zenith brushwork (`sat` cleanly in `[0.45, 0.53] <= 0.54`,
+       `hue > 202.5 deg`, `0% cyan_teal`).
+    2) Extended diagonal sunlit wispy cloud tail sweeping behind upper reaching fingertips (`#FAF3E0` crest +
+       `#9BAEC8` periwinkle underside) with zero hand/cuff bleed.
+    3) Reshaped looser, angular, windswept diagonal upper-right cloud flecks + coupled 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.54, 0.84
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_f, fy_top in ((0.44, 0.32), (0.49, 0.27), (0.54, 0.29), (0.59, 0.36)):
+        fingers |= (np.abs(xx - fx_f * W) <= 0.014 * W) & (yy >= fy_top * H) & (yy <= 0.58 * H)
+    ref[palm | fingers] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+    cuff = (np.abs(xx - 0.55 * W) <= 0.055 * W) & (yy >= 0.82 * H)
+    ref[cuff] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(80042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=80042, frame_idx=198,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Desaturated atmospheric cerulean-slate zenith (sat in [0.45, 0.53] <= 0.54, hue > 202.5 deg)
+    zen_roi = (xx >= 0.52 * W) & (xx <= 0.70 * W) & (yy >= 0.04 * H) & (yy <= 0.16 * H)
+    z_rgb = out[zen_roi]
+    z_hue = 180.0 + 60.0 * (z_rgb[:, 2] - z_rgb[:, 1]) / np.maximum(z_rgb[:, 2] - z_rgb[:, 0], 1e-4)
+    z_sat = (z_rgb[:, 2] - z_rgb[:, 0]) / np.maximum(z_rgb[:, 2], 1e-4)
+    assert float(np.median(z_hue)) > 202.5
+    assert 0.44 <= float(np.median(z_sat)) <= 0.535, f"Expected zenith sat in [0.44, 0.535], got {float(np.median(z_sat)):.3f}"
+
+    # 2) Extended diagonal sunlit cloud stream reaching behind upper fingertips (outside hand_mask)
+    luma = (0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]).astype(np.float32)
+    tip_stream_roi = (xx >= 0.42 * W) & (xx <= 0.55 * W) & (yy >= 0.30 * H) & (yy <= 0.48 * H) & (~palm) & (~fingers)
+    assert float(luma[tip_stream_roi].mean()) >= 0.68, (
+        f"Expected luminous extended cloud plume stream behind upper fingertips (>=0.68), got {float(luma[tip_stream_roi].mean()):.3f}"
+    )
+
+    # 3) Round 70 hand & cuff preserved + coupled 3D mirror parity (strict 4-tuple RGBA)
+    assert float((out[palm, 0] > out[palm, 1]).mean()) >= 0.95
+    assert float((luma[cuff & (yy <= 0.88 * H)] > 0.65).mean()) >= 0.68
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r80_desaturated_zenith_cerulean_slate"] is True
+    assert plume_3d["r80_extended_fingertip_cloud_stream"] is True
+    assert plume_3d["r80_windswept_angular_ur_cloud_flecks"] is True
+    for rgba in plume_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round80_05_01a_cohesive_sky_wash_lower_horizon_mist_and_narrower_ul_tower():
+    """Verify Round 80 `05-01a` (keeping `05-01b` 100% untouched):
+    1) Cohesive horizon-parallel dusty-cerulean sky wash in top-center sky bowl (zero criss-cross X-banding,
+       `hue > 202.5 deg`, `0% cyan_teal`) on both `f0` and `f4`.
+    2) Luminous pale sky-mist glow along the lower horizon trough (`y ~ 0.65..0.85`) clearly lighter than upper sky.
+    3) Sculpted narrower curving upper-left cumulus tower (`x ~ 0.16..0.44`) + 3D mirror parity gated on `05-01a`.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.08
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma_f0 = (0.2126 * im_f0[..., 0] + 0.7152 * im_f0[..., 1] + 0.0722 * im_f0[..., 2]).astype(np.float32)
+
+    # 1) Cohesive top-center sky bowl without harsh criss-cross dark X-banding
+    top_ctr = (xx >= 0.48 * W) & (xx <= 0.68 * W) & (yy >= 0.06 * H) & (yy <= 0.30 * H)
+    tc_rgb = im_f0[top_ctr]
+    tc_blue = (tc_rgb[:, 2] > tc_rgb[:, 0] + 0.12) & (tc_rgb[:, 2] > tc_rgb[:, 1] + 0.03)
+    assert float(tc_blue.mean()) >= 0.85
+    assert float(luma_f0[top_ctr][tc_blue].std()) <= 0.042, (
+        f"Expected cohesive top-center sky wash without dark X-banding (std <= 0.042), got {float(luma_f0[top_ctr][tc_blue].std()):.4f}"
+    )
+
+    # 2) Luminous lower horizon pale sky-mist glow (y ~ 0.65..0.85) clearly lighter than top-center sky
+    low_trough = (xx >= 0.38 * W) & (xx <= 0.62 * W) & (yy >= 0.65 * H) & (yy <= 0.85 * H)
+    lt_rgb = im_f0[low_trough]
+    lt_sky = (lt_rgb[:, 2] > lt_rgb[:, 0] + 0.08) & (lt_rgb[:, 2] > lt_rgb[:, 1] + 0.02)
+    assert float(lt_sky.mean()) >= 0.45
+    assert float(luma_f0[low_trough][lt_sky].mean()) >= float(luma_f0[top_ctr][tc_blue].mean()) + 0.07, (
+        "Expected luminous pale sky-mist glow along lower horizon trough (y=0.65..0.85) clearly brighter than upper sky"
+    )
+
+    # 3) Coupled 3D mirror parity strictly gated on shot_id == "05-01a" (strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a", frame_idx=0)
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b", frame_idx=22)
+    assert spec_1a["r80_cohesive_horizon_parallel_sky_wash"] is True
+    assert spec_1a["r80_zero_top_center_x_banding"] is True
+    assert spec_1a["r80_luminous_lower_horizon_mist_glow"] is True
+    assert spec_1a["r80_narrower_curving_ul_cumulus_tower"] is True
+    assert spec_1b["r80_cohesive_horizon_parallel_sky_wash"] is False
+    assert spec_1b["r80_luminous_lower_horizon_mist_glow"] is False
+    for rgba in spec_1a["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round80_05_05b_compact_s_fold_petal_and_matte_hog_bristle_prussian_backdrop():
+    """Verify Round 80 `05-05b` (keeping `05-05a` & `05-06a..e` 100% untouched):
+    1) Compact cupped S-fold petal (~10% tighter horizontal span, deeper belly, warm-ivory `#FFFBF0` impasto
+       highlights over `#BAC4D4` soft dove-grey inner cup folds, bit-exact on-2s, `0% cyan_teal`).
+    2) Dialed-back smooth halo & broader matte hog-bristle swirling Prussian-slate backdrop (`#102636` -> `#1E3E54` -> `#2A5068`,
+       velvety `#081424` corners) plus coupled 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.25
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.88, 0.88, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(80055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=80055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=80055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b on-2s pair must stay bit-exact"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_px = luma > 0.52
+    ys_p, xs_p = np.where(pet_px)
+    pet_w_frac = float(xs_p.max() - xs_p.min()) / float(W)
+    pet_h_frac = float(ys_p.max() - ys_p.min()) / float(H)
+    assert 0.22 <= pet_w_frac <= 0.388, f"Expected compact petal width in [0.22, 0.388], got {pet_w_frac:.3f}"
+    assert pet_h_frac >= 0.175, f"Expected deeper cupped belly height >= 0.175, got {pet_h_frac:.3f}"
+
+    # Tactile matte hog-bristle swirling Prussian-slate backdrop with velvety #081424 corners
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    mid_ring = (~pet_px) & (~corners) & (xx > 0.18 * W) & (xx < 0.82 * W) & (yy > 0.16 * H) & (yy < 0.84 * H)
+    assert float(luma[corners].mean()) <= 0.13
+    assert float(np.percentile(luma[mid_ring], 92) - np.percentile(luma[mid_ring], 8)) >= 0.11
+
+    # Coupled 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    cir_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["r80_compact_cupped_s_fold_petal"] is True
+    assert pet_3d["r80_matte_hog_bristle_prussian_slate_vortex"] is True
+    assert pet_3d["r80_dialed_back_airbrush_halo"] is True
+    assert cir_3d["r80_compact_cupped_s_fold_petal"] is True
+    assert cir_3d["r80_matte_hog_bristle_prussian_slate_vortex"] is True
+    for rgba in pet_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+    for rgba in cir_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

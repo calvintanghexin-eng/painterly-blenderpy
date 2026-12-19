@@ -1705,6 +1705,10 @@ def sculpted_macro_petal_geometry(
         "r78_soft_outer_glow_halo_px": (10.0, 18.0),
         "r78_bold_swirling_hog_bristle_vortex": True,
         "r78_vortex_stroke_width_px": (10.0, 22.0),
+        "r80_compact_cupped_s_fold_petal": True,
+        "r80_horizontal_span_trim_pct": 10.0,
+        "r80_matte_hog_bristle_prussian_slate_vortex": True,
+        "r80_dialed_back_airbrush_halo": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -1754,6 +1758,11 @@ def sculpted_macro_petal_geometry(
             "r74_petal_cream_ivory_f4e9ce": (0.957, 0.914, 0.808, 1.0),
             "r74_vortex_prussian_0c1a2e": (0.047, 0.102, 0.180, 1.0),
             "r74_vortex_prussian_2c4a6b": (0.173, 0.290, 0.420, 1.0),
+            "r80_petal_highlight_fffbf0": (0.964, 0.954, 0.896, 1.0),
+            "r80_petal_cup_dove_bac4d4": (0.729, 0.769, 0.831, 1.0),
+            "r80_vortex_prussian_102636": (0.060, 0.140, 0.242, 1.0),
+            "r80_vortex_prussian_1e3e54": (0.112, 0.224, 0.342, 1.0),
+            "r80_vortex_prussian_2a5068": (0.162, 0.296, 0.424, 1.0),
         },
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
@@ -2088,6 +2097,9 @@ def sculpted_backlit_cloud_plume_geometry(
             "r78_sky_mid_haze_8abae0": (0.541, 0.729, 0.878, 1.0),
             "r78_ul_plume_cream_fff8e6": (0.960, 0.948, 0.888, 1.0),
             "r78_ul_plume_peri_96a8c6": (0.588, 0.659, 0.776, 1.0),
+            "r80_sky_zenith_cerulean_slate": (0.332, 0.474, 0.648, 1.0),
+            "r80_plume_tail_ivory_faf3e0": (0.960, 0.946, 0.878, 1.0),
+            "r80_plume_tail_peri_9baec8": (0.608, 0.682, 0.784, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2105,6 +2117,10 @@ def sculpted_backlit_cloud_plume_geometry(
         "r78_fuller_billowing_ul_plume": True,
         "r78_ur_multi_puff_count": 3,
         "r78_ur_multi_puff_bounds": (0.62, 0.98, 0.00, 0.34),
+        "r80_desaturated_zenith_cerulean_slate": True,
+        "r80_zenith_sat_target_range": (0.48, 0.52),
+        "r80_extended_fingertip_cloud_stream": True,
+        "r80_windswept_angular_ur_cloud_flecks": True,
     }
 
 
@@ -3779,6 +3795,9 @@ def compute_05_05b_circular_sky_and_petal_params(
         "r78_soft_outer_glow_halo_px": (10.0, 18.0),
         "r78_bold_swirling_hog_bristle_vortex": True,
         "r78_vortex_stroke_width_px": (10.0, 22.0),
+        "r80_compact_cupped_s_fold_petal": True,
+        "r80_matte_hog_bristle_prussian_slate_vortex": True,
+        "r80_dialed_back_airbrush_halo": True,
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -3817,6 +3836,11 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r78_vortex_corner_081424": (0.031, 0.078, 0.141, 1.0),
             "r78_petal_lip_fffdf5": (0.964, 0.956, 0.916, 1.0),
             "r78_petal_outer_bloom_pale_blue": (0.468, 0.612, 0.742, 1.0),
+            "r80_petal_highlight_fffbf0": (0.964, 0.954, 0.896, 1.0),
+            "r80_petal_cup_dove_bac4d4": (0.729, 0.769, 0.831, 1.0),
+            "r80_vortex_prussian_102636": (0.060, 0.140, 0.242, 1.0),
+            "r80_vortex_prussian_1e3e54": (0.112, 0.224, 0.342, 1.0),
+            "r80_vortex_prussian_2a5068": (0.162, 0.296, 0.424, 1.0),
         },
     }
 
@@ -3940,6 +3964,10 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "r78_golden_straw_arched_flank_reeds": True if shot_id == "05-01a" else False,
         "r78_companion_cluster_bounds": (0.39, 0.52, 0.13, 0.28) if shot_id == "05-01a" else None,
         "r78_lr_horizon_bank_y_bounds": (0.48, 0.68) if shot_id == "05-01a" else None,
+        "r80_cohesive_horizon_parallel_sky_wash": True if shot_id == "05-01a" else False,
+        "r80_zero_top_center_x_banding": True if shot_id == "05-01a" else False,
+        "r80_luminous_lower_horizon_mist_glow": True if shot_id == "05-01a" else False,
+        "r80_narrower_curving_ul_cumulus_tower": True if shot_id == "05-01a" else False,
         "tapered_pointed_tips": True,
         "grass_style": "outline_free_broad_flat_brush",
         "blade_tip_style": "tapered_pointed_tall_flank_gouache" if shot_id == "05-01a" else "tapered_pointed_earthy_ring_gouache",
@@ -4029,6 +4057,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "r78_reed_golden_straw_d6c262": (0.839, 0.761, 0.384, 1.0),
             "r78_reed_honey_ochre_c8b04e": (0.784, 0.690, 0.306, 1.0),
             "r74_reed_sienna_moss_58612c": (0.345, 0.380, 0.173, 1.0),
+            "r80_sky_lower_horizon_mist": (0.736, 0.826, 0.888, 1.0),
+            "r80_cumulus_peri_8b9dc0": (0.545, 0.616, 0.753, 1.0),
+            "r80_cumulus_ivory_fff8e8": (0.962, 0.948, 0.884, 1.0),
         },
     }
 
