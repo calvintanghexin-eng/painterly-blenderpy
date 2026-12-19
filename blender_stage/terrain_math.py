@@ -1014,6 +1014,8 @@ def sculpted_straw_hat_geometry(
         "fuller_rounded_woven_dome_crown": True,
         "crisp_folded_ribbon_bow_and_draped_tails": True,
         "r70_crown_dome_height_scale": 1.12,
+        "expressive_broad_brush_grass_blade_meadow": True,
+        "warm_burnt_sienna_lower_brim_and_golden_rim": True,
         "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
@@ -1058,6 +1060,11 @@ def sculpted_straw_hat_geometry(
             "meadow_r68_medium_moss_slab": (0.337, 0.396, 0.231, 1.0),
             "r70_hat_crown_burnt_sienna": (0.618, 0.362, 0.134, 1.0),
             "r70_ribbon_bow_warm_cream": (0.953, 0.922, 0.855, 1.0),
+            "r73_grass_blade_golden_ochre": (0.842, 0.782, 0.368, 1.0),
+            "r73_grass_blade_sage_olive": (0.512, 0.556, 0.274, 1.0),
+            "r73_grass_blade_mossy_shadow": (0.342, 0.402, 0.212, 1.0),
+            "r73_hat_brim_warm_sienna": (0.562, 0.312, 0.114, 1.0),
+            "r73_hat_sunlit_golden_rim": (0.958, 0.892, 0.562, 1.0),
         },
     }
 
@@ -3251,6 +3258,9 @@ def compute_05_03a_foreground_overlap_grass(
         "right_horizon_reed_u_range": (0.62, 0.98),
         "richer_lower_right_foreground_grass_framing": True,
         "layered_broad_brush_cumulus_puffs": True,
+        "richer_olive_ochre_sienna_meadow": True,
+        "multi_tiered_broken_cumulus_sky": True,
+        "taller_dress_and_hair_framing_grass_wildflowers": True,
         "pigments": {
             "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
             "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
@@ -3265,6 +3275,10 @@ def compute_05_03a_foreground_overlap_grass(
             "r71_lower_right_olive_moss_root": (0.168, 0.228, 0.096, 1.0),
             "r71_cumulus_crest_cream": (0.960, 0.949, 0.892, 1.0),
             "r71_cumulus_periwinkle_under": (0.592, 0.663, 0.776, 1.0),
+            "r73_meadow_olive_ochre": (0.786, 0.728, 0.362, 1.0),
+            "r73_meadow_sienna_olive": (0.678, 0.638, 0.284, 1.0),
+            "r73_cumulus_muted_slate_under": (0.548, 0.618, 0.736, 1.0),
+            "r73_horizon_luminous_haze": (0.868, 0.908, 0.936, 1.0),
         },
     }
 
@@ -3487,6 +3501,8 @@ def compute_05_04a_tufted_hollow_grass(
         "feathered_grass_textured_cast_shadow": True,
         "cohesive_dappled_golden_olive_meadow": True,
         "zero_zebra_meadow_streaks": True,
+        "grass_blade_broken_translucent_cast_shadow": True,
+        "grounded_boy_ankle_and_fingertip_grass_overlap": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3537,6 +3553,9 @@ def compute_05_04a_tufted_hollow_grass(
             "hollow_r67_warm_olive_edge": (0.306, 0.337, 0.180, 1.0),
             "hollow_r68_translucent_olive_moss_core": (0.294, 0.337, 0.157, 1.0),
             "hollow_r68_translucent_olive_moss_edge": (0.365, 0.412, 0.200, 1.0),
+            "r73_shadow_grass_blade_moss": (0.378, 0.428, 0.208, 1.0),
+            "r73_shadow_grass_blade_sage": (0.468, 0.512, 0.244, 1.0),
+            "r73_grounded_overlap_grass_tip": (0.742, 0.728, 0.342, 1.0),
         },
     }
 

@@ -1416,6 +1416,7 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "zero_blocky_shoulder_step_or_grey_neck_bar": True,
         "seamless_neck_collar_no_green_gap": True,
         "wider_warm_peach_neck_bridge": True,
+        "sculptural_dress_periwinkle_shadow_folds": True,
         "pigments": {
             "dress_cream_lit": np.array([0.937, 0.925, 0.894], dtype=np.float32),      # #EFECE4 warm sunlit ivory linen
             "dress_periwinkle_shd": np.array([0.710, 0.741, 0.816], dtype=np.float32), # #B5BDD0 cool periwinkle-lavender crease shadow
@@ -1442,6 +1443,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "r70_neck_rose_peach": _srgb_to_lin((0.875, 0.686, 0.576)),
             "r71_neck_warm_peach_lit": _srgb_to_lin((0.886, 0.706, 0.588)),
             "r71_neck_warm_peach_shadow": _srgb_to_lin((0.788, 0.592, 0.478)),
+            "r73_dress_sculptural_periwinkle_fold": _srgb_to_lin((0.710, 0.741, 0.816)),
+            "r73_dress_sculptural_valley_fold": _srgb_to_lin((0.556, 0.608, 0.738)),
         },
     }
 
@@ -1504,6 +1507,7 @@ def compute_05_04a_lying_boy_pose():
         "muted_slate_denim_trousers": True,
         "relaxed_natural_arm_splay": True,
         "softer_painterly_hair_brushwork": True,
+        "tactile_gouache_boy_cloth_and_grass_nestling": True,
         "pigments_rgba": {
             "tee_cream_rim": _srgb_to_lin((0.960, 0.949, 0.900)),        # #FAF4E6 sunlit left-shoulder/collar rim
             "tee_cream_lit": _srgb_to_lin((0.954, 0.939, 0.892)),        # #F3EFE3 sunlit cream-white tee
@@ -1518,5 +1522,8 @@ def compute_05_04a_lying_boy_pose():
             "contact_shadow_moss": _srgb_to_lin((0.215, 0.272, 0.112)),  # subtle grounded olive-moss contact shadow
             "r71_hair_painterly_lit": _srgb_to_lin((0.258, 0.264, 0.358)),
             "r71_hair_painterly_shd": _srgb_to_lin((0.138, 0.144, 0.214)),
+            "r73_boy_tee_warm_ivory": _srgb_to_lin((0.950, 0.932, 0.878)),
+            "r73_boy_tee_cool_shadow_fold": _srgb_to_lin((0.612, 0.688, 0.826)),
+            "r73_boy_denim_sunlit_rim": _srgb_to_lin((0.468, 0.542, 0.618)),
         },
     }

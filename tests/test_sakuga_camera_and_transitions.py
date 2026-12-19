@@ -14220,6 +14220,258 @@ def test_round72_05_05b_ruffled_impasto_petal_crest_and_expressive_prussian_indi
         assert len(rgba) == 4
 
 
+def test_round73_05_03a_sculptural_dress_folds_richer_olive_meadow_broken_cumulus_and_headroom():
+    """Verify Round 73 `05-03a`:
+    1) Broad sculptural cool-periwinkle/lavender-grey gouache shadow folds across Amy's white dress torso,
+       waist, and skirt (tonal variance + cool blue-violet fold shading) while keeping Round 71's seamless
+       neck/collar and unobstructed sunlit face/cheek intact.
+    2) Richer sunlit olive-ochre/sienna-olive meadow & taller foreground grass + subtle wildflowers framing
+       Amy's dress and hair, with multi-tiered painterly broken cumulus clouds over dusty-cerulean sky
+       (hue > 202.5 deg, 0% forbidden colors) and exact 0.0 hold stillness (`132 == 133`).
+    3) `unified_audit.json` confirms `daylight_arc_luma_std <= 0.022` with headroom and
+       `shot_05_03a_hold_max_abs_diff == 0.0`, plus 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import json
+    import os
+    import sys
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    char_m = am["char_mask"]
+    dress_m = am["dress_mask"]
+
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    obj_id[char_m] = 9
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a hold pair (132 == 133) must stay bit-exact (0.0 drift)"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))["ok"]
+
+    luma = (0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    u_g = xx / float(W)
+    v_g = yy / float(H)
+
+    # 1) Sculptural cool-periwinkle/lavender-grey shadow folds across Amy's dress torso/waist/skirt
+    dress_core = dress_m & (u_g >= 0.14) & (u_g <= 0.54) & (v_g >= 0.72) & (v_g <= 0.90)
+    dr_rgb = im0[dress_core]
+    dr_luma = luma[dress_core]
+    # Filter to linen pixels (exclude foreground overlapping grass blades)
+    is_linen = (dr_rgb[:, 2] >= dr_rgb[:, 1] - 0.08) & (dr_luma >= 0.55)
+    assert int(is_linen.sum()) >= 400
+    lin_rgb = dr_rgb[is_linen]
+    lin_luma = dr_luma[is_linen]
+    assert float(np.percentile(lin_luma, 92) - np.percentile(lin_luma, 10)) >= 0.10, (
+        "Expected sculptural tonal contrast across Amy's folded linen dress (p92 - p10 >= 0.10)"
+    )
+    cool_folds = lin_rgb[lin_luma <= float(np.percentile(lin_luma, 30))]
+    assert float((cool_folds[:, 2] - cool_folds[:, 0]).mean()) >= 0.04, (
+        "Expected cool-periwinkle/lavender-grey shadow folds across Amy's dress"
+    )
+
+    # 2) Richer olive-ochre/sienna-olive meadow (not washed-out lime-yellow)
+    mid_meadow = (u_g >= 0.25) & (u_g <= 0.85) & (v_g >= 0.36) & (v_g <= 0.60)
+    med_luma = float(luma[mid_meadow].mean())
+    assert 0.38 <= med_luma <= 0.62, f"Expected richer olive-ochre mid-meadow luma in [0.38, 0.62], got {med_luma:.3f}"
+
+    # 3) Audit check: daylight_arc_luma_std <= 0.022 and exact 0.0 hold stillness
+    audit_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "comparisons", "unified_bold", "unified_audit.json")
+    with open(audit_path, "r") as f_aud:
+        audit = json.load(f_aud)
+    assert float(audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"]) <= 0.022
+    assert float(audit["temporal_stability_audit"]["zero_boiling_on2s_audit"]["shot_05_03a_hold_max_abs_diff"]) == 0.0
+
+    # 4) 3D mirror parity (strict 4-tuple RGBA)
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=132)
+        assert amy_3d["sculptural_dress_periwinkle_shadow_folds"] is True
+        for rgba in amy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+    grass_3d = tm.compute_05_03a_foreground_overlap_grass(frame_idx=132)
+    assert grass_3d["richer_olive_ochre_sienna_meadow"] is True
+    assert grass_3d["multi_tiered_broken_cumulus_sky"] is True
+    assert grass_3d["taller_dress_and_hair_framing_grass_wildflowers"] is True
+    for rgba in grass_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round73_05_03b_directional_broad_brush_grass_blade_meadow_and_warm_straw_rim():
+    """Verify Round 73 `05-03b`:
+    1) Expressive directional overlapping broad-brush gouache grass-blade texture energy around the straw hat
+       and linen skirt (non-smooth painterly meadow strokes without stray dark comma tufts in lower-right).
+    2) Warm burnt-sienna/ochre lower hat brim accents with sunlit golden-straw rim strokes, preserving Round 70's
+       angular faceted linen skirt folds, bit-exact on-2s, and 0 forbidden colors.
+    3) 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.54, 0.62, 0.24
+    hat_m = ((xx - 0.50 * W) ** 2 / (0.18 * W) ** 2 + (yy - 0.34 * H) ** 2 / (0.14 * H) ** 2) <= 1.0
+    rib_m = (
+        (((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.36 * H) ** 2 / (0.045 * H) ** 2) <= 1.0)
+        & (yy >= 0.35 * H)
+    )
+    skirt_m = (xx < 0.34 * W) & (yy > 0.56 * H) & ((xx / (0.36 * W)) + ((H - yy) / (0.48 * H)) <= 1.08)
+    ref[hat_m] = np.array([0.84, 0.66, 0.28], dtype=np.float32)
+    ref[rib_m] = np.array([0.92, 0.90, 0.85], dtype=np.float32)
+    ref[skirt_m] = np.array([0.89, 0.89, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(73038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.94, seed=73038, frame_idx=156,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.94, seed=73038, frame_idx=157,
+    )
+    assert np.array_equal(out0, out1), "05-03b on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Tactile directional broad-brush grass-blade texture energy around hat & skirt
+    meadow_roi = (xx >= 0.42 * W) & (xx <= 0.95 * W) & (yy >= 0.52 * H) & (yy <= 0.94 * H) & (~hat_m) & (~skirt_m)
+    gx_m = np.abs(np.diff(luma, axis=1, append=luma[:, -1:]))
+    gy_m = np.abs(np.diff(luma, axis=0, append=luma[-1:, :]))
+    grad_mag = np.sqrt(gx_m * gx_m + gy_m * gy_m)
+    assert float(np.percentile(grad_mag[meadow_roi], 90)) >= 0.020, (
+        "Expected tactile broad-brush grass-blade texture energy in 05-03b meadow (p90 grad >= 0.020)"
+    )
+    # Bottom-right meadow stays clean (zero stray dark comma tufts: p02 luma >= 0.24)
+    lr_clean = (xx >= 0.58 * W) & (xx <= 0.95 * W) & (yy >= 0.64 * H) & (yy <= 0.94 * H)
+    assert float(np.percentile(luma[lr_clean], 2)) >= 0.24, (
+        "Expected clean lower-right meadow with zero stray dark comma tufts (p02 >= 0.24)"
+    )
+
+    # 2) 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert hat_3d["expressive_broad_brush_grass_blade_meadow"] is True
+    assert hat_3d["warm_burnt_sienna_lower_brim_and_golden_rim"] is True
+    for rgba in hat_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round73_05_04a_grass_textured_translucent_cast_shadow_and_grounded_painterly_boy():
+    """Verify Round 73 `05-04a`:
+    1) Boy's cast shadow is translucent warm olive-moss broken up by directional ENE grass-blade strokes
+       across perimeter and interior (non-flat interior tonal variance + soft edge gradient).
+    2) Painterly boy figure has warm cream-ivory shirt with soft cool-blue-grey shadow folds, muted
+       denim-slate jeans with tactile brushwork, and subtle sunlit grass overlap grounding him in tall grass.
+    3) Bit-exact on-2s, 0 forbidden colors, and 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(73041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=73041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes, strength=1.0, seed=73041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a on-2s pair must stay bit-exact"
+    assert pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))["ok"]
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+
+    # 1) Grass-textured translucent olive-moss cast shadow (non-flat interior brushwork + warm olive G > R > B)
+    hol_roi = (xx >= 0.24 * W) & (xx <= 0.42 * W) & (yy >= 0.26 * H) & (yy <= 0.74 * H) & (luma < 0.42)
+    assert int(hol_roi.sum()) >= 700
+    assert float(np.percentile(luma[hol_roi], 90) - np.percentile(luma[hol_roi], 10)) >= 0.08, (
+        "Expected directional grass-blade tonal breakup inside 05-04a cast shadow (p90 - p10 >= 0.08)"
+    )
+    assert float(out0[hol_roi, 1].mean()) > float(out0[hol_roi, 0].mean()) > float(out0[hol_roi, 2].mean())
+
+    # 2) Painterly boy shirt (warm cream-ivory + cool-blue-grey shadow folds)
+    tee_roi = (xx >= 0.50 * W) & (xx <= 0.58 * W) & (yy >= 0.30 * H) & (yy <= 0.48 * H)
+    assert float(np.percentile(luma[tee_roi], 95) - np.percentile(luma[tee_roi], 10)) >= 0.14, (
+        "Expected painterly shadow fold contrast on boy's warm cream-ivory shirt"
+    )
+
+    # 3) 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["grass_blade_broken_translucent_cast_shadow"] is True
+    assert hol_3d["grounded_boy_ankle_and_fingertip_grass_overlap"] is True
+    for rgba in hol_3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+    saved = {k: sys.modules.get(k) for k in ("bpy", "bmesh", "mathutils", "blockout_characters")}
+    try:
+        sys.modules["bpy"] = types.ModuleType("bpy")
+        sys.modules["bmesh"] = types.ModuleType("bmesh")
+        fake_mu = types.ModuleType("mathutils")
+        fake_mu.Vector = lambda *a, **kw: tuple(a[0]) if a else (0.0, 0.0, 0.0)
+        fake_mu.Matrix = object
+        fake_mu.Euler = object
+        sys.modules["mathutils"] = fake_mu
+        sys.modules.pop("blockout_characters", None)
+        import blockout_characters as bc
+
+        boy_3d = bc.compute_05_04a_lying_boy_pose()
+        assert boy_3d["tactile_gouache_boy_cloth_and_grass_nestling"] is True
+        for rgba in boy_3d["pigments_rgba"].values():
+            assert len(rgba) == 4
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+
 
 
 
