@@ -18280,6 +18280,253 @@ def test_round91_05_04b_graceful_closer_fingers_golden_peach_rim_and_sky_hue():
             assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
 
 
+def test_round92_05_05b_chunky_flat_bristle_vortex_and_curled_petal_ridges():
+    """Verify Round 92 `05-05b`:
+      1) Unmistakable chunky flat-bristle swirling Prussian-navy & slate-indigo vortex contrast around the halo
+         (without thin scratchy high-freq rings), deep midnight corners, 0% cyan_teal, and bit-exact on-2s hold.
+      2) Pronounced curled upper-right petal lip & higher-contrast curved warm-ivory (#FFFBF0) vs cool
+         dove-periwinkle (#B6C4DC) fanning gouache brushstroke ridges with crisp thick-paint edge.
+      3) Coupled additive 3D mirror parity in `terrain_math.sculpted_macro_petal_geometry` (strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(92055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, h_out0 = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=92055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=92055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b must remain bit-exact on-2s locked (f0==f1)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"], f"05-05b Round 92 failed forbidden color check: {chk}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Chunky flat-bristle swirling vortex contrast around halo & deep midnight corners
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    pet_m = luma > 0.45
+    mid_halo = (r_ell >= 0.42) & (r_ell <= 0.88) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    assert int(mid_halo.sum()) >= 4000 and int(corners.sum()) >= 1500
+    halo_contrast = float(np.percentile(luma[mid_halo], 95) - np.percentile(luma[mid_halo], 5))
+    assert halo_contrast >= 0.09, f"Expected unmistakable chunky vortex tonal contrast (>=0.09), got {halo_contrast:.4f}"
+    corner_luma = float(luma[corners].mean())
+    assert corner_luma < 0.14, f"Expected deep midnight outer corners (<0.14), got {corner_luma:.4f}"
+    # Guard against thin high-frequency scratchy concentric rings (pixel-to-pixel radial derivative stays low)
+    gy, gx = np.gradient(luma)
+    grad_mag = np.sqrt(gx * gx + gy * gy)
+    assert float(np.percentile(grad_mag[mid_halo], 95)) < 0.055, (
+        f"05-05b mid-halo gradient spiked like thin scratchy rings: p95={float(np.percentile(grad_mag[mid_halo], 95)):.4f}"
+    )
+
+    # 2) Curled upper-right petal lip & expressive fanning warm-ivory vs cool dove-periwinkle ridges
+    assert int(pet_m.sum()) >= 2500
+    pet_contrast = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_contrast >= 0.18, f"Expected expressive fanning petal ridge/valley contrast (>=0.18), got {pet_contrast:.4f}"
+    # Warm-ivory crest pixels (R > B) vs cool dove-periwinkle valley pixels (B > R) both present inside petal
+    warm_crest = pet_m & ((out0[..., 0] - out0[..., 2]) > 0.03) & (luma > 0.82)
+    cool_valley = pet_m & ((out0[..., 2] - out0[..., 0]) > 0.04) & (luma < 0.82)
+    assert int(warm_crest.sum()) >= 200 and int(cool_valley.sum()) >= 200, (
+        f"Expected both warm-ivory crests ({int(warm_crest.sum())}) and cool dove-periwinkle valleys ({int(cool_valley.sum())})"
+    )
+    assert float(h_out0[pet_m].std()) >= 0.025, "Expected tactile impasto ridge heightfield variance inside petal"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["r92_chunky_flat_bristle_swirling_vortex_strokes"] is True
+    assert pet_3d["r92_pronounced_curled_upper_right_petal_lip"] is True
+    assert pet_3d["r92_expressive_fanning_ivory_periwinkle_ridges"] is True
+    r92_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r92_")]
+    assert len(r92_keys) >= 4
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"sculpted_macro_petal_geometry.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round92_05_03a_feathered_horizon_crest_dress_tuck_and_exact_hold():
+    """Verify Round 92 `05-03a`:
+      1) Airy feathered mid-frame horizon grass crest blending organically into the pale cerulean sky.
+      2) Delicate foreground olive-gold grass & tiny crisp white wildflower tuck across Amy's lower dress
+         waist/hem & outer dark hair edge while keeping her sunlit face/cheek 100% unobstructed.
+      3) Enriched horizon cumulus warm-ivory crests vs cool periwinkle undersides (`hue > 203 deg`, 0 forbidden colors)
+         and exact `0.0` hold stillness (`f132 == f133`).
+      4) Coupled additive 3D mirror parity in `terrain_math.compute_05_03a_botanical_grass_mesh` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    depth = np.ones((H, W), dtype=np.float32) * 10.0
+
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["dress_mask"] | am["head_skin_mask"] | am["hair_mask"] | am["neck_mask"]] = 9
+
+    c132 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 92 must keep exact 0.0 hold stillness (f132==f133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"], f"05-03a Round 92 failed forbidden color check: {chk}"
+
+    # 1) Feathered mid-frame horizon crest: olive-gold grass tips breaking above _ridge_y into pale cerulean sky
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ry_row = s3a._ridge_y(np.arange(W, dtype=np.float32), W, H)[None, :]
+    mid_crest_band = (
+        (xx >= 0.28 * W) & (xx <= 0.64 * W)
+        & (yy >= ry_row - 24.0 * (H / 720.0))
+        & (yy <= ry_row - 2.0 * (H / 720.0))
+    )
+    grass_tip_px = mid_crest_band & (c132[..., 1] > c132[..., 2] + 0.05) & (c132[..., 0] > c132[..., 2] + 0.03)
+    assert int(grass_tip_px.sum()) >= 60, (
+        f"Expected airy feathered golden-olive grass tips breaking above mid-frame horizon ridge, got {int(grass_tip_px.sum())} px"
+    )
+
+    # 2) Sunlit face/cheek 100% unobstructed (warm peach skin, zero green grass intrusion inside eroded face core)
+    face_m = am["head_skin_mask"]
+    face_core = face_m.copy()
+    face_core[1:, :] &= face_m[:-1, :]
+    face_core[:-1, :] &= face_m[1:, :]
+    face_core[:, 1:] &= face_m[:, :-1]
+    face_core[:, :-1] &= face_m[:, 1:]
+    assert int(face_core.sum()) >= 180
+    face_green_intrusion = face_core & (c132[..., 1] > c132[..., 0] + 0.01) & (c132[..., 1] > c132[..., 2] + 0.05)
+    assert int(face_green_intrusion.sum()) == 0, (
+        f"Amy's sunlit face/cheek must be 100% unobstructed, found {int(face_green_intrusion.sum())} green pixels"
+    )
+    # Foreground dress-hem olive-gold grass tuck present over lower dress band
+    lower_dress = am["dress_mask"] & (yy >= 0.78 * H) & (xx >= 0.18 * W) & (xx <= 0.52 * W)
+    dress_tuck_px = lower_dress & (c132[..., 1] > c132[..., 2] + 0.06)
+    assert int(dress_tuck_px.sum()) >= 80, (
+        f"Expected foreground olive-gold grass tuck across lower dress hem, got {int(dress_tuck_px.sum())} px"
+    )
+
+    # 3) Sky hue safety (> 203 deg) & cumulus warm-ivory vs cool-periwinkle contrast
+    sky_patch = c132[int(0.06 * H):int(0.24 * H), int(0.38 * W):int(0.58 * W)]
+    r_s, g_s, b_s = sky_patch[..., 0], sky_patch[..., 1], sky_patch[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & ((delta_s / np.maximum(cmax_s, 1e-5)) > 0.14)
+    assert int(sky_px.sum()) >= 120
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.0
+
+    # 4) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh(frame_idx=132)
+    assert g3d["r92_airy_feathered_horizon_grass_crest"] is True
+    assert g3d["r92_foreground_dress_hem_and_hair_edge_tuck"] is True
+    assert g3d["r92_face_cheek_100pct_unobstructed"] is True
+    assert g3d["r92_enriched_horizon_cumulus_ivory_periwinkle_facets"] is True
+    r92_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r92_")]
+    assert len(r92_keys) >= 4
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"compute_05_03a_botanical_grass_mesh.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round92_05_01a_taller_right_grass_sculpted_right_cumulus_and_05_01b_distinct():
+    """Verify Round 92 `05-01a` (`05-01b` 100% untouched):
+      1) Taller overarching right-flank framing grass (`y ~ 0.08..0.85`) with golden-ochre sunlit rims
+         over deep olive-moss undersides, keeping the central dusty-cerulean sky bowl wide open (`hue > 203 deg`).
+      2) Tightened, sculpted lower-right cumulus bank hugging behind the right grass arch with bold cool
+         periwinkle-slate shadow facets (`#7D92B6`) contrasting warm-ivory crests.
+      3) Bit-exact on-2s lock (`f0 == f1`), `0` forbidden colors, `05-01b` distinctness, and coupled additive
+         3D mirror parity in `terrain_math.compute_05_01a_05_02_curved_framing_grass_and_sky` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    c1a_0 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    c1a_1 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    c1b_44 = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 44, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(c1a_0, c1a_1), "05-01a Round 92 must remain bit-exact on-2s locked (f0==f1)"
+    assert float(np.abs(c1a_0 - c1b_44).mean()) >= 0.14, "05-01a and 05-01b must remain visually distinct"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c1a_0))
+    assert chk["ok"], f"05-01a Round 92 failed forbidden color check: {chk}"
+
+    # 1) Taller overarching right-flank framing grass in upper-right outer frame (x in 0.80..1.00, y in 0.10..0.52)
+    ur_grass_roi = c1a_0[int(0.10 * H):int(0.52 * H), int(0.80 * W):W]
+    grass_px = (ur_grass_roi[..., 1] > ur_grass_roi[..., 2] + 0.08) & (ur_grass_roi[..., 0] > ur_grass_roi[..., 2] + 0.06)
+    assert int(grass_px.sum()) >= 500, (
+        f"Expected lush overarching right-flank framing grass in upper-right frame, got {int(grass_px.sum())} px"
+    )
+    # Sunlit golden-ochre rims & deep olive-moss undersides both present on right flank
+    ur_luma = 0.2126 * ur_grass_roi[..., 0] + 0.7152 * ur_grass_roi[..., 1] + 0.0722 * ur_grass_roi[..., 2]
+    assert int((grass_px & (ur_luma > 0.62)).sum()) >= 60 and int((grass_px & (ur_luma < 0.40)).sum()) >= 60
+
+    # 2) Sculpted lower-right cumulus bank behind right grass arch: both warm-ivory crests & cool periwinkle facets
+    lr_cloud_roi = c1a_0[int(0.44 * H):int(0.72 * H), int(0.58 * W):int(0.92 * W)]
+    lr_luma = 0.2126 * lr_cloud_roi[..., 0] + 0.7152 * lr_cloud_roi[..., 1] + 0.0722 * lr_cloud_roi[..., 2]
+    warm_crest = (lr_luma > 0.82) & (lr_cloud_roi[..., 0] >= lr_cloud_roi[..., 2])
+    cool_facet = (lr_luma >= 0.48) & (lr_luma <= 0.78) & ((lr_cloud_roi[..., 2] - lr_cloud_roi[..., 0]) > 0.07)
+    assert int(warm_crest.sum()) >= 120 and int(cool_facet.sum()) >= 120, (
+        f"Expected sculpted lower-right cumulus warm crests ({int(warm_crest.sum())}) & periwinkle shadow facets ({int(cool_facet.sum())})"
+    )
+
+    # 3) Central dusty-cerulean sky bowl wide open with hue > 203 deg
+    sky_bowl = c1a_0[int(0.22 * H):int(0.48 * H), int(0.46 * W):int(0.62 * W)]
+    r_s, g_s, b_s = sky_bowl[..., 0], sky_bowl[..., 1], sky_bowl[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & ((delta_s / np.maximum(cmax_s, 1e-5)) > 0.16)
+    assert float(sky_px.mean()) >= 0.75, f"Expected central sky bowl wide open (>=75% sky), got {float(sky_px.mean()):.3f}"
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.0
+
+    # 4) Coupled 3D mirror parity (strictly gated on shot_id == "05-01a", strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    assert spec_1a["r92_05_01a_taller_overarching_right_flank_grass"] is True
+    assert spec_1a["r92_05_01a_sculpted_right_cumulus_periwinkle_facets"] is True
+    assert spec_1a["r92_05_01a_right_flank_y_span"] == (0.08, 0.85)
+    assert spec_02["r92_05_01a_taller_overarching_right_flank_grass"] is False
+    r92_keys = [k for k in spec_1a["pigments_rgba"] if k.startswith("r92_")]
+    assert len(r92_keys) >= 3
+    for k, rgba in spec_1a["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"spec_1a.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

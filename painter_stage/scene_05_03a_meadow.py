@@ -603,8 +603,8 @@ def _build_painterly_meadow_data(W: int, H: int, amy_top: np.ndarray):
         counter = (float(rng.random()) < 0.24)
         base_lean = math.radians(float(rng.uniform(-24.0, -6.0)) if counter else float(rng.uniform(14.0, 44.0)))
         rest_droop = math.radians(float(rng.uniform(-34.0, -14.0)) if counter else float(rng.uniform(16.0, 46.0)))
-        len_b = float(rng.uniform(28.0, 72.0)) * s
-        wid_b = float(rng.uniform(3.2, 7.0)) * s
+        len_b = float(rng.uniform(36.0, 86.0)) * s
+        wid_b = float(rng.uniform(3.0, 6.8)) * s
         stiff_b = float(rng.uniform(0.90, 1.28))
         sun_hi = math.exp(-(((u_h - 0.62) / 0.34) ** 2))
         tone_v = float(np.clip(0.56 + 0.24 * sun_hi + float(rng.uniform(-0.14, 0.14)), 0.18, 0.96))
@@ -952,11 +952,12 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     import stroke_engine as _se_cloud
 
-    # Round 85 + Round 89: 4-tier volumetric summer cumulus palette with cohesive cool-slate shadow belly
-    c_r85_shd_deep = np.array([0.490, 0.573, 0.714], dtype=np.float32)  # #7D92B6 deep cool periwinkle-slate underside
-    c_r85_halftone = np.array([0.735, 0.788, 0.868], dtype=np.float32)  # #BBC9DD mid cool lavender-grey halftone bridge
-    c_r85_cream    = np.array([0.945, 0.928, 0.876], dtype=np.float32)  # #F1EDE0 warm pale-cream gouache midtone
-    c_r85_rim      = np.array([0.962, 0.952, 0.888], dtype=np.float32)  # #F5F3E2 sunlit warm ivory-gold crest
+    # Round 85 + Round 89 + Round 92: 4-tier volumetric summer cumulus palette with enriched warm-ivory upper-dome
+    # crests vs cohesive cool periwinkle undersides (hue > 203 deg, 0 forbidden colors!)
+    c_r85_shd_deep = np.array([0.478, 0.562, 0.718], dtype=np.float32)  # #7A8FB7 cool periwinkle-slate underside
+    c_r85_halftone = np.array([0.718, 0.776, 0.866], dtype=np.float32)  # #B7C6DD mid cool periwinkle halftone bridge
+    c_r85_cream    = np.array([0.952, 0.934, 0.878], dtype=np.float32)  # #F3EEE0 luminous warm-ivory gouache midtone
+    c_r85_rim      = np.array([0.964, 0.950, 0.872], dtype=np.float32)  # #F6F2DE sunlit warm-ivory upper-dome crest
 
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
     aa_c = max(0.58, min(0.78, 0.72 * s))
@@ -989,6 +990,8 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         seed=85301,
         mask=sky_only_mask,
         base_tangent_dabs=True,
+        shadow_facet_contrast=1.10,
+        shadow_bias=0.012,
     )
 
     # Cloud 1b: Compact sunlit lower-left companion cumulus puff nestled above the misty pale horizon
@@ -1018,6 +1021,8 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         seed=85304,
         mask=sky_only_mask,
         base_tangent_dabs=True,
+        shadow_facet_contrast=1.10,
+        shadow_bias=0.010,
     )
 
     # Cloud 2: Grand asymmetric double-crowned summer cumulus mass on upper-right (vs 1797447521893.jpg)
@@ -1079,6 +1084,8 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         seed=85303,
         mask=sky_only_mask,
         base_tangent_dabs=True,
+        shadow_facet_contrast=1.10,
+        shadow_bias=0.012,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes
@@ -2109,14 +2116,14 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             plane_bias=0.14 if tone_h > 0.55 else -0.14,
         )
 
-    # Layer 2B-1b (Round 69 + Round 70): Lush, wind-swaying tall horizon-breaking curved grass blades &
-    # golden-ochre feathery seed-head stalks rising across BOTH left (u in 0.00..0.34) and fuller/taller right
-    # (u in 0.56..0.99, extra tall across 0.62..0.98) horizon ridges into the lower sky, dissolving both sides
-    # of the meadow ridge naturally while keeping the central sky corridor airy and 0.0 hold drift!
+    # Layer 2B-1b (Round 69 + Round 70 + Round 92): Lush, wind-swaying tall horizon-breaking curved grass blades &
+    # golden-ochre feathery seed-head stalks spanning left, airy mid-frame horizon crest (u in 0.28..0.68), and
+    # fuller/taller right horizon ridges so the meadow silhouette blends organically into the pale cerulean horizon sky!
     rng_hb = np.random.default_rng(6905031)
     hb_zones = (
         (0.01, 0.34, 24),   # Left horizon ridge reed & seed-head bank
         (0.56, 0.99, 44),   # Round 70: Fuller right horizon ridge reed & seed-head bank (behind Amy's upper torso & hair)
+        (0.27, 0.66, 26),   # Round 92: Airy, varied-angle mid-frame sunlit golden-olive & warm-sage horizon grass tips
     )
     hb_idx = 0
     for u_lo_hb, u_hi_hb, n_hb in hb_zones:
@@ -2397,6 +2404,14 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.118, 20.0, 294.0, 14.8,  28.0,  54.0, 0.92, 813.8),  # gentle golden-olive veil over lower dress
         ( 0.184, 20.0, 268.0, 13.8,  30.0,  56.0, 0.90, 814.2),  # gentle golden-olive veil over lower dress
         ( 0.246, 20.0, 248.0, 13.0,  24.0,  48.0, 0.90, 814.6),  # gentle golden-olive veil over lower dress
+        # Round 92: 6 delicate foreground sunlit olive-gold grass blades gently tucked across Amy's lower dress
+        # waist/hem (u ~ 0.21..0.49) and outer dark hair edge (u ~ 0.88..0.92), 100% clear of face_excl_mask!
+        ( 0.215, 22.0, 188.0,  8.6,  26.0,  52.0, 0.86, 920.1),  # delicate sunlit olive-gold tuck over lower dress hem
+        ( 0.318, 22.0, 176.0,  8.2, -20.0, -44.0, 0.84, 920.5),  # delicate sunlit olive-gold tuck over mid-dress waist
+        ( 0.405, 22.0, 168.0,  8.0,  22.0,  46.0, 0.85, 920.9),  # delicate sunlit olive-gold tuck over upper-waist hem
+        ( 0.482, 22.0, 152.0,  7.6, -24.0, -48.0, 0.84, 921.3),  # delicate sunlit olive-gold tuck left of collarbone
+        ( 0.876, 20.0, 212.0,  9.2,  14.0,  32.0, 0.88, 921.7),  # delicate sunlit olive-gold tuck across outer dark hair edge
+        ( 0.916, 20.0, 238.0,  9.6, -18.0, -38.0, 0.90, 922.1),  # delicate sunlit olive-gold tuck framing far outer hair edge
     ]
     c_olive_moss_root = np.array([0.132, 0.204, 0.078], dtype=np.float32)  # Round 88 enriched deep olive-moss shadow root
     c_straw_bright = np.array([0.918, 0.846, 0.478], dtype=np.float32)     # Round 88 richer warm-ochre sunlit reed crest
@@ -2497,6 +2512,13 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         # Round 88: 14 crisp, tiny painterly white 4-5 dab meadow wildflowers nestled naturally in the grass
         # around Amy (especially to the right of her dark hair and in the lower-left/lower-right foreground,
         # strictly locked to on-2s cantilever breeze sway and 100% clear of face_excl_mask!)
+        # Round 92: 6 delicate tiny crisp white wildflowers gently tucked along Amy's lower dress waist/hem & outer hair edge
+        (0.246, 0.872, 4.4, 34.0,  0.20,  0.18),
+        (0.352, 0.862, 4.2, 32.0, -0.18, -0.16),
+        (0.448, 0.880, 4.0, 32.0,  0.18,  0.16),
+        (0.506, 0.892, 3.8, 30.0, -0.20, -0.18),
+        (0.878, 0.798, 4.4, 36.0, -0.18, -0.16),
+        (0.908, 0.842, 4.6, 36.0, -0.20, -0.18),
         (0.858, 0.618, 6.2, 42.0, -0.18, -0.16),
         (0.892, 0.722, 6.6, 46.0, -0.20, -0.18),
         (0.936, 0.664, 6.0, 44.0, -0.22, -0.18),

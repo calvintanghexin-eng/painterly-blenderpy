@@ -623,23 +623,26 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             crevice_ao_strength=0.14,
             shadow_facet_contrast=1.36,
             shadow_bias=0.09,
+            shadow_safe_contour_dabs=True,
         )
 
-        # Group 4: Lower-right sweeping multi-dome cumulus bank tucked behind arched right grass
+        # Group 4 (Round 92): Tightened lower-right sweeping multi-dome cumulus bank hugging cleanly behind the
+        # arched right grass with bold cool periwinkle-slate shadow facets (#7D92B6) contrasting warm-ivory crests!
         lr_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.36, 0.59, 0.078, 0.080, -16.0, +0.20),
-            (+0.48, 0.55, 0.094, 0.096, -12.0, +0.24),
-            (+0.62, 0.53, 0.102, 0.104,  -8.0, +0.24),
-            (+0.76, 0.51, 0.100, 0.102, -14.0, +0.22),
-            (+0.88, 0.49, 0.094, 0.096, -18.0, +0.18),
-            (+0.58, 0.64, 0.080, 0.056,  -6.0, -0.16),
-            (+0.76, 0.63, 0.082, 0.058, -10.0, -0.16),
+            (+0.34, 0.56, 0.088, 0.090, -16.0, +0.36),
+            (+0.46, 0.52, 0.106, 0.106, -12.0, +0.40),
+            (+0.60, 0.50, 0.114, 0.114,  -8.0, +0.40),
+            (+0.74, 0.48, 0.112, 0.112, -14.0, +0.38),
+            (+0.86, 0.47, 0.104, 0.106, -18.0, +0.34),
+            (+0.46, 0.65, 0.080, 0.056, -10.0, -0.34),  # Cool periwinkle-slate lower-left underside facet
+            (+0.62, 0.64, 0.086, 0.058,  -6.0, -0.36),  # Cool periwinkle-slate core underside facet
+            (+0.78, 0.62, 0.086, 0.060, -10.0, -0.36),  # Cool periwinkle-slate outer-right underside facet
         ):
             px, py = _pt_1a(lu, lv, 0.10)
             lr_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_lr0 = _pt_1a(+0.30, 0.63, 0.10)
-        w_lr1 = _pt_1a(+0.23, 0.68, 0.10)
+        w_lr0 = _pt_1a(+0.30, 0.62, 0.10)
+        w_lr1 = _pt_1a(+0.23, 0.67, 0.10)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             lr_lobes,
@@ -650,11 +653,11 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
             alpha=0.96,
-            wisp_tails=[(w_lr0[0], w_lr0[1], w_lr1[0], w_lr1[1], 9.5 * s, True, 0.74)],
+            wisp_tails=[(w_lr0[0], w_lr0[1], w_lr1[0], w_lr1[1], 9.0 * s, True, 0.74)],
             seed=85014,
-            crevice_ao_strength=0.12,
-            shadow_facet_contrast=1.0,
-            shadow_bias=0.0,
+            crevice_ao_strength=0.14,
+            shadow_facet_contrast=1.18,
+            shadow_bias=0.01,
         )
 
         # Group 5: Downstream subtle far-right horizon puff (visible at f6..f8)
@@ -925,11 +928,12 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 u_f = (fi + float(rng_fl.uniform(0.06, 0.94))) / float(n_side_eff)
                 # Irregular clustered height modulation breaks uniform fan arc into organic meadow tufts
                 h_cluster = 0.78 + 0.34 * (0.5 + 0.5 * math.sin(fi * 2.15 + fti * 1.4 + (0.0 if side < 0 else 1.8)))
-                # Asymmetric left vs right flank envelope (both reach ~55-70% height along frame edges!)
+                # Asymmetric left vs right flank envelope (Round 92: extend right-flank framing grass taller along
+                # outer right frame y ~ 0.08..0.85 while keeping the central dusty-cerulean sky bowl wide open!)
                 if side < 0:
                     side_h_mul = 1.12 if (fi % 3 != 0) else 0.84
                 else:
-                    side_h_mul = 1.16 if (fi % 5 == 2) else (0.82 if (fi % 3 == 0) else 1.00)
+                    side_h_mul = 1.24 if (fi % 4 in (1, 2)) else (0.94 if (fi % 3 == 0) else 1.10)
 
                 if u_f < 0.52:
                     t_c = u_f / 0.52
@@ -939,15 +943,15 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 else:
                     t_e = (u_f - 0.52) / 0.48
                     xr = (-float(rng_fl.uniform(14.0, 38.0)) * s) if side < 0 else (W + float(rng_fl.uniform(14.0, 38.0)) * s)
-                    yr = H * (0.98 - (0.48 if side < 0 else 0.44) * t_e)
-                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (1.00 + 0.12 * t_e) * h_cluster * side_h_mul
+                    yr = H * (0.98 - (0.48 if side < 0 else 0.54) * t_e)
+                    reach_f = float(rng_fl.uniform(r_lo, r_hi)) * (1.00 + (0.12 if side < 0 else 0.18) * t_e) * h_cluster * side_h_mul
 
-                reach_f = float(np.clip(reach_f, 0.34, 0.80))
+                reach_f = float(np.clip(reach_f, 0.34, 0.80 if side < 0 else 0.88))
                 # Smooth on-2s breeze sway
                 sway_f = (0.045 * math.sin(s_g * 0.78 + fi * 0.85 + fti * 0.9)
                           + 0.022 * math.cos(s_g * 1.25 - fi * 0.55))
                 in_sgn = -side  # left flank arches inward-right (+1), right flank arches inward-left (-1)
-                yt = max(H * (0.18 - 0.05 * dive_acc), H * (1.0 - reach_f - 0.08 * dive_acc))
+                yt = max(H * ((0.18 if side < 0 else 0.10) - 0.05 * dive_acc), H * (1.0 - reach_f - 0.08 * dive_acc))
                 dy_span = max(40.0 * s, yr - yt)
 
                 # Subtle crossing blade angles (~25% of blades cross at steeper or counter-leaning angles!)
@@ -964,7 +968,7 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                 if side < 0:
                     xt = min(xt, W * (0.38 + 0.06 * u_f))
                 else:
-                    xt = max(xt, W * (0.65 - 0.03 * u_f))
+                    xt = max(xt, W * (0.69 - 0.02 * u_f))
 
                 sag_px = sag_sgn * dy_span * float(rng_fl.uniform(0.15, 0.30))
                 droop_px = in_sgn * dy_span * float(rng_fl.uniform(0.06, 0.15))
@@ -998,6 +1002,12 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
         (+1.0,  1.024, 0.48, 0.880, 0.082, 17.0, 0.23, c_umber_deep, c_ochre_mid,  c_ochre_sun,  0.88),
         (+1.0,  0.970, 0.92, 0.785, 0.225, 15.5, 0.26, c_ochre_mid,  c_ochre_edge, c_ochre_sun,  0.92),
         (+1.0,  0.945, 0.96, 0.760, 0.365, 14.0, 0.24, c_ochre_mid,  c_ochre_sun,  c_ochre_tip,  0.90),
+        # Round 92: Extra lush overarching right-flank framing grass blades (y ~ 0.08..0.85) with crisp
+        # golden-ochre sunlit rims over deep olive-moss undersides, keeping central sky bowl (0.34..0.66) wide open!
+        (+1.0,  1.028, 0.82, 0.775, 0.095, 20.5, 0.24, c_umber_deep, c_moss_dark,  c_ochre_sun,  0.94),
+        (+1.0,  1.018, 0.70, 0.805, 0.165, 19.0, 0.23, c_moss_dark,  c_ochre_edge, c_ochre_tip,  0.94),
+        (+1.0,  0.996, 0.94, 0.768, 0.255, 17.5, 0.22, c_umber_deep, c_ochre_mid,  c_ochre_sun,  0.92),
+        (+1.0,  1.022, 0.54, 0.865, 0.118, 17.5, 0.22, c_moss_dark,  c_ochre_edge, c_ochre_tip,  0.92),
     ]
     for ci_a, (c_side, xrf, yrf, xtf, ytf, hwc, sagf, cb_c, cu_c, cr_c, rs_c) in enumerate(corner_arch_specs):
         in_sgn_c = -c_side

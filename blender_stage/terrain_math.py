@@ -1780,6 +1780,9 @@ def sculpted_macro_petal_geometry(
         "r91_tactile_bifeng_petal_edge_zero_fuzzy_blur": True,
         "r91_broad_flat_bristle_prussian_crescent_bands": True,
         "r91_zero_thin_pale_blue_scratch_rings": True,
+        "r92_chunky_flat_bristle_swirling_vortex_strokes": True,
+        "r92_pronounced_curled_upper_right_petal_lip": True,
+        "r92_expressive_fanning_ivory_periwinkle_ridges": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -1853,6 +1856,10 @@ def sculpted_macro_petal_geometry(
             "r91_vortex_crescent_10253b": (0.063, 0.145, 0.231, 1.0),
             "r91_vortex_crescent_1a3554": (0.102, 0.208, 0.329, 1.0),
             "r91_vortex_crescent_26486b": (0.149, 0.282, 0.420, 1.0),
+            "r92_vortex_prussian_deep_0c1f33": (0.047, 0.122, 0.200, 1.0),
+            "r92_vortex_slate_indigo_2f567a": (0.184, 0.337, 0.478, 1.0),
+            "r92_petal_warm_ivory_fffbf0": (0.964, 0.953, 0.896, 1.0),
+            "r92_petal_dove_periwinkle_b6c4dc": (0.714, 0.769, 0.863, 1.0),
         },
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
@@ -4284,6 +4291,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "r89_golden_ochre_deep_olive_moss_grass_ring": True if shot_id == "05-02" else False,
         "r90_05_02_shadow_safe_contour_dabs": True if shot_id == "05-02" else False,
         "r90_05_02_zero_underside_bowtie_flecks": True if shot_id == "05-02" else False,
+        "r92_05_01a_taller_overarching_right_flank_grass": True if shot_id == "05-01a" else False,
+        "r92_05_01a_sculpted_right_cumulus_periwinkle_facets": True if shot_id == "05-01a" else False,
+        "r92_05_01a_right_flank_y_span": (0.08, 0.85) if shot_id == "05-01a" else None,
         "pigments": {
             "sunlit_golden_ochre": np.array([0.902, 0.842, 0.432], dtype=np.float32),   # #E6D76E sunlit golden-ochre inner rim
             "golden_ochre_edge": np.array([0.848, 0.778, 0.352], dtype=np.float32),     # #D8C65A warm golden-ochre edge
@@ -4353,6 +4363,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "r89_05_02_grass_deep_olive_moss_273212": (0.153, 0.196, 0.071, 1.0),
             "r90_05_02_clean_underside_periwinkle_7d92b6": (0.490, 0.573, 0.714, 1.0),
             "r90_05_02_clean_underside_halftone_9eb0ce": (0.620, 0.690, 0.808, 1.0),
+            "r92_05_01a_right_cumulus_peri_7d92b6": (0.490, 0.573, 0.714, 1.0),
+            "r92_05_01a_right_grass_gold_rim_d8c464": (0.847, 0.769, 0.392, 1.0),
+            "r92_05_01a_right_grass_moss_3d4620": (0.239, 0.275, 0.125, 1.0),
         },
     }
 
@@ -4757,6 +4770,10 @@ def compute_05_03a_botanical_grass_mesh(
         "warm_ivory_meadow_wildflowers_count": 9,
         "enveloping_left_flank_olive_moss_grass": True,
         "wildflowers_stem_anchored": True,
+        "r92_airy_feathered_horizon_grass_crest": True,
+        "r92_foreground_dress_hem_and_hair_edge_tuck": True,
+        "r92_face_cheek_100pct_unobstructed": True,
+        "r92_enriched_horizon_cumulus_ivory_periwinkle_facets": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -4796,6 +4813,10 @@ def compute_05_03a_botanical_grass_mesh(
             "deep_moss_pocket": (0.165, 0.224, 0.098, 1.0),
             "pale_sunlit_edge": (0.914, 0.863, 0.533, 1.0),
             "wildflower_white": (0.958, 0.946, 0.896, 1.0),
+            "r92_horizon_feather_gold_olive": (0.848, 0.794, 0.418, 1.0),
+            "r92_tuck_blade_sunlit_straw": (0.918, 0.846, 0.478, 1.0),
+            "r92_cumulus_warm_ivory_crest": (0.964, 0.950, 0.872, 1.0),
+            "r92_cumulus_cool_periwinkle_under": (0.478, 0.562, 0.718, 1.0),
         },
     }
 
