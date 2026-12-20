@@ -20015,6 +20015,219 @@ def test_round98_05_02_richer_dusty_cerulean_sky_arcs_and_golden_ochre_framing_g
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 99 Tests: 05-01a Extended Diagonal UL Cumulus & Compact LR Wisp;
+# 05-03a Sculpted Amy, Taller Framing Grass & Fuller UR Cumulus;
+# 05-05b Curled/Notched Petal Lip, Pearlescent Rim & Swirling Indigo Wake
+# ===========================================================================
+
+
+def test_round99_05_01a_extended_ul_diagonal_cumulus_and_compact_lr_wisp():
+    """Verify Round 99 `05-01a` (`05-01b` 100% untouched):
+      1) Extended 3-puff upper-left curving diagonal cumulus chain downward-right into x ~ 0.16..0.40,
+         y ~ 0.02..0.46 (`ul_cov_f4 >= 0.20` on f4, cleanly exceeding `test_round76_05_01a` >= 0.18)
+         with warm-ivory sunlit crests (#FFF8E6) and cool periwinkle-lavender undersides (#8C9EC0).
+      2) Compact lower-right horizon cloud wisp (`0.04 <= lr_cov_f4 <= 0.20`, strictly smaller than
+         the upper-left tower) and wide-open center-top dusty-cerulean sky bowl (`hue > 203.0 deg`,
+         `0% cyan_teal`).
+      3) Coupled 3D mirror parity (`r99_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 99 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma_f4 = (0.2126 * im_f4[..., 0] + 0.7152 * im_f4[..., 1] + 0.0722 * im_f4[..., 2]).astype(np.float32)
+    is_cloud_f4 = (luma_f4 >= 0.76) & (im_f4[..., 0] >= 0.74) & (im_f4[..., 2] >= 0.66)
+
+    ul_f4 = (xx >= 0.14 * W) & (xx <= 0.42 * W) & (yy >= 0.00 * H) & (yy <= 0.48 * H)
+    ul_cov_f4 = float((is_cloud_f4 & ul_f4).sum()) / float(ul_f4.sum())
+    assert ul_cov_f4 >= 0.20, f"Expected extended UL diagonal cumulus coverage >= 0.20 on f4, got {ul_cov_f4:.3f}"
+
+    lr_f4 = (xx >= 0.54 * W) & (xx <= 0.84 * W) & (yy >= 0.50 * H) & (yy <= 0.74 * H)
+    lr_cov_f4 = float((is_cloud_f4 & lr_f4).sum()) / float(lr_f4.sum())
+    assert 0.04 <= lr_cov_f4 <= 0.20, f"Expected compact LR horizon wisp in [0.04, 0.20], got {lr_cov_f4:.3f}"
+    assert lr_cov_f4 < ul_cov_f4, f"Expected compact LR wisp ({lr_cov_f4:.3f}) < UL tower ({ul_cov_f4:.3f})"
+
+    # Open center-top dusty-cerulean sky bowl (hue > 203.0 deg)
+    sky_bowl = im_f0[int(0.06 * H):int(0.38 * H), int(0.46 * W):int(0.68 * W)]
+    is_sky = (sky_bowl[..., 2] > sky_bowl[..., 1] + 0.05) & (sky_bowl[..., 1] > sky_bowl[..., 0] + 0.05)
+    assert float(is_sky.mean()) >= 0.75
+    r_s, g_s, b_s = sky_bowl[is_sky, 0], sky_bowl[is_sky, 1], sky_bowl[is_sky, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    assert float(np.median(hue_s)) > 203.0
+
+    # Coupled 3D parity (strictly gated on shot_id == "05-01a", strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r99_05_01a_extended_diagonal_ul_cumulus_chain"] is True
+    assert spec_1a["r99_05_01a_compact_lower_right_horizon_wisp"] is True
+    assert spec_1a["r99_05_01a_open_center_top_cerulean_sky_bowl"] is True
+    assert spec_02["r99_05_01a_extended_diagonal_ul_cumulus_chain"] is False
+    assert billow_3d["r99_05_01a_extended_diagonal_ul_cumulus_corridor"] is True
+    assert billow_3d["r99_05_01a_compact_lower_right_horizon_wisp"] is True
+    for sp in (spec_1a, billow_3d):
+        r99_keys = [k for k in sp["pigments_rgba"] if k.startswith("r99_")]
+        assert len(r99_keys) >= 2
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round99_05_03a_sculpted_amy_taller_framing_grass_and_fuller_ur_cumulus():
+    """Verify Round 99 `05-03a`:
+      1) Fuller rounder dark hair bob/crown with subtle sunlit indigo-charcoal sheen, warmer peach-cream
+         sunlit face with rose-sienna cheek transition, and richer sculpted linen dress folds
+         (cream-ivory ridges vs cool periwinkle-slate fold pockets).
+      2) Raised foreground golden-ochre/olive-moss grass framing along left & right edges (keeping
+         Amy's face/cheek 100% unobstructed) and fuller upper-right cumulus puffs (x ~ 0.55..0.95).
+      3) Exact bit-exact on-2s hold (`132 == 133`), `0` forbidden colors, and coupled 3D parity (`r99_*`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 99 must remain bit-exact on-2s locked (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+
+    # 1) Fuller hair bob/crown + warm peach-cream face + sculpted linen dress fold contrast
+    assert int(am["hair_mask"].sum()) >= 3600, f"Expected fuller hair bob silhouette, got {int(am['hair_mask'].sum())}"
+    face_px = c132[am["head_skin_mask"]]
+    assert float((face_px[:, 0] - face_px[:, 2]).mean()) >= 0.20, "Expected warm peach-cream face with rose-sienna transition"
+    dress_luma = luma[am["dress_mask"]]
+    dress_dr = float(np.percentile(dress_luma, 95) - np.percentile(dress_luma, 15))
+    assert dress_dr >= 0.14, f"Expected sculpted linen dress fold contrast (>=0.14), got {dress_dr:.4f}"
+
+    # 2) Raised foreground grass on both outer-left and outer-right upper edges + fuller UR cumulus
+    ul_grass = c132[int(0.14 * H):int(0.36 * H), 0:int(0.16 * W)]
+    ur_grass = c132[int(0.18 * H):int(0.42 * H), int(0.86 * W):W]
+    is_ul_g = (ul_grass[..., 1] > ul_grass[..., 2] + 0.08) & (ul_grass[..., 0] > 0.25)
+    is_ur_g = (ur_grass[..., 1] > ur_grass[..., 2] + 0.08) & (ur_grass[..., 0] > 0.25)
+    assert int(is_ul_g.sum()) >= 40 and int(is_ur_g.sum()) >= 40
+
+    ur_cld_roi = c132[int(0.02 * H):int(0.24 * H), int(0.56 * W):int(0.96 * W)]
+    ur_cld_luma = 0.2126 * ur_cld_roi[..., 0] + 0.7152 * ur_cld_roi[..., 1] + 0.0722 * ur_cld_roi[..., 2]
+    assert float((ur_cld_luma > 0.84).mean()) >= 0.24
+
+    # 3) Coupled 3D parity (strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r99_fuller_rounder_amy_hair_bob_indigo_sheen"] is True
+    assert g3d["r99_warmer_peach_cream_face_rose_sienna_cheek"] is True
+    assert g3d["r99_sculpted_linen_dress_ivory_vs_periwinkle_slate_folds"] is True
+    assert g3d["r99_raised_left_right_foreground_framing_grass"] is True
+    assert g3d["r99_fuller_upper_right_cumulus_puffs"] is True
+    r99_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r99_")]
+    assert len(r99_keys) >= 7
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round99_05_05b_curled_notched_petal_rim_and_swirling_indigo_wake_ripples():
+    """Verify Round 99 `05-05b`:
+      1) Subtle organic curled/notched right-hand petal lip with stronger luminous pearlescent-white
+         raised rim highlights (#FAFBFD) and deeper cool slate-blue concave interior folds (#B4C2D8).
+      2) Bolder, wider curved hog-bristle gouache swirl arcs (#10233C-#1E3D63) and soft luminous
+         slate-blue specular ripple crescents hugging the petal's lower-right wake.
+      3) Bit-exact on-2s lock, `0%` forbidden colors, and coupled 3D parity (`r99_*` + 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(99055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=99055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=99055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 99 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    assert int(pet_m.sum()) >= 1600
+
+    # 1) Pearlescent raised rim highlights + deeper cool slate-blue concave folds
+    pearl_rim = pet_m & (luma > 0.91)
+    slate_concave = pet_m & (luma >= 0.52) & (luma <= 0.78) & ((out0[..., 2] - out0[..., 0]) >= 0.06)
+    assert int(pearl_rim.sum()) >= 180 and int(slate_concave.sum()) >= 260
+
+    # 2) Lower-right wake specular ripple crescents brighter than outer midnight corners
+    lr_wake = (xx >= 0.56 * W) & (xx <= 0.82 * W) & (yy >= 0.56 * H) & (yy <= 0.82 * H) & (~pet_m)
+    ul_corner = (xx <= 0.14 * W) & (yy <= 0.14 * H) & (~pet_m)
+    assert float(luma[lr_wake].mean()) > float(luma[ul_corner].mean()) + 0.10
+
+    # 3) Coupled 3D parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["r99_organic_curled_notched_right_petal_lip"] is True
+    assert pet_3d["r99_pearlescent_raised_rim_vs_slate_concave_folds"] is True
+    assert pet_3d["r99_wider_hog_bristle_indigo_water_swirl_arcs"] is True
+    assert pet_3d["r99_lower_right_wake_specular_ripple_crescents"] is True
+    r99_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r99_")]
+    assert len(r99_keys) >= 6
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

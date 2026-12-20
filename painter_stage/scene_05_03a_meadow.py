@@ -37,7 +37,7 @@ _C_CREST_STRAW       = np.array([0.822, 0.752, 0.398], dtype=np.float32)  # #D2C
 _C_CREST_OCHRE       = np.array([0.738, 0.652, 0.292], dtype=np.float32)  # #BCA64A warm sienna-ochre meadow highlight dab
 _C_OCHRE_MID         = np.array([0.706, 0.614, 0.268], dtype=np.float32)  # #B49D44 warm sienna-olive meadow tapestry
 _C_SAGE_HI           = np.array([0.468, 0.522, 0.198], dtype=np.float32)  # #778532 warm sage-olive midtone
-_C_MEADOW_FRESH      = np.array([0.422, 0.540, 0.198], dtype=np.float32)  # #6C8A32 rich sunlit olive-green flat-brush contrast
+_C_MEADOW_FRESH      = np.array([0.412, 0.548, 0.196], dtype=np.float32)  # #698C32 rich sunlit olive-green flat-brush contrast
 _C_MEADOW_GREEN      = np.array([0.336, 0.456, 0.172], dtype=np.float32)  # #56742C deep sienna-olive meadow midtone
 _C_CRADLE_MOSS_MID   = np.array([0.298, 0.362, 0.158], dtype=np.float32)  # #4C5C28 velvety olive-moss cradle transition
 _C_SAGE_LO           = np.array([0.282, 0.352, 0.156], dtype=np.float32)  # #485A28 rich deep olive-moss underside fold
@@ -309,29 +309,29 @@ def _build_branching_reed_stalks(W: int, H: int) -> list:
     # Each stalk: (u_root, y_root_off, stalk_len, stalk_wid, lean_deg, droop_deg, stiff, depth, tone, seed, leaves)
     # Each leaf:  (s_attach, side_sign [-1 left / +1 right], v_angle_deg, leaf_len, leaf_wid, knee_s, knee_fold_deg, is_lit)
     return [
-        # --- LEFT-THIRD TALL FRAMING FOREGROUND GRASS CLUSTER (x ~ 0.00..0.34, rising to y ~ 0.16..0.32) ---
-        # Stalk 1: Tall graceful far-left branching reed arching high into the cerulean sky (y ~ 0.16)
-        (0.028, 20.0 * s, 645.0 * s, 21.0 * s,  7.0,  18.0, 1.20, 0.96, 0.88, 101.3, [
-            (0.28, +1, 34.0, 186.0 * s, 23.8 * s, 0.44,  48.0, True),
-            (0.44, -1, 38.0, 160.0 * s, 21.8 * s, 0.48, -42.0, False),
-            (0.60, +1, 30.0, 174.0 * s, 22.0 * s, 0.42,  52.0, True),
-            (0.75, -1, 30.0, 142.0 * s, 19.6 * s, 0.50, -38.0, True),
-            (0.87, +1, 26.0, 120.0 * s, 17.2 * s, 0.46,  40.0, True),
+        # --- LEFT-THIRD TALL FRAMING FOREGROUND GRASS CLUSTER (x ~ 0.00..0.34, Round 99 raised framing) ---
+        # Stalk 1: Tall graceful far-left branching reed arching high into the cerulean sky (y ~ 0.12)
+        (0.026, 20.0 * s, 682.0 * s, 21.6 * s,  7.5,  18.0, 1.20, 0.96, 0.88, 101.3, [
+            (0.28, +1, 34.0, 192.0 * s, 24.0 * s, 0.44,  48.0, True),
+            (0.44, -1, 38.0, 164.0 * s, 22.0 * s, 0.48, -42.0, False),
+            (0.60, +1, 30.0, 180.0 * s, 22.4 * s, 0.42,  52.0, True),
+            (0.75, -1, 30.0, 148.0 * s, 20.0 * s, 0.50, -38.0, True),
+            (0.87, +1, 26.0, 126.0 * s, 17.6 * s, 0.46,  40.0, True),
         ]),
-        # Stalk 2: Tall inner-left branching reed breaking cleanly into the sky (y ~ 0.18)
-        (0.105, 22.0 * s, 612.0 * s, 20.2 * s, -5.5, -12.0, 1.18, 0.94, 0.78, 107.9, [
-            (0.28, -1, 36.0, 170.0 * s, 22.6 * s, 0.46, -46.0, False),
-            (0.44, +1, 32.0, 188.0 * s, 23.6 * s, 0.42,  54.0, True),
-            (0.60, -1, 28.0, 154.0 * s, 21.0 * s, 0.48, -40.0, False),
-            (0.76, +1, 26.0, 144.0 * s, 19.6 * s, 0.44,  44.0, True),
-            (0.89, -1, 26.0, 114.0 * s, 16.4 * s, 0.50, -32.0, True),
+        # Stalk 2: Tall inner-left branching reed breaking cleanly into the sky (y ~ 0.14)
+        (0.102, 22.0 * s, 646.0 * s, 20.6 * s, -5.5, -12.0, 1.18, 0.94, 0.78, 107.9, [
+            (0.28, -1, 36.0, 174.0 * s, 22.8 * s, 0.46, -46.0, False),
+            (0.44, +1, 32.0, 194.0 * s, 23.8 * s, 0.42,  54.0, True),
+            (0.60, -1, 28.0, 158.0 * s, 21.2 * s, 0.48, -40.0, False),
+            (0.76, +1, 26.0, 148.0 * s, 19.8 * s, 0.44,  44.0, True),
+            (0.89, -1, 26.0, 120.0 * s, 16.8 * s, 0.50, -32.0, True),
         ]),
-        # Stalk 3: Tall sunlit golden-olive arching stalk at x ~ 0.178 rising high into sky (y ~ 0.22)
-        (0.178, 20.0 * s, 572.0 * s, 19.4 * s,  9.5,  22.0, 1.14, 0.92, 0.92, 113.5, [
-            (0.32, -1, 40.0, 162.0 * s, 21.8 * s, 0.45, -48.0, True),
-            (0.50, +1, 34.0, 178.0 * s, 22.6 * s, 0.42,  54.0, True),
-            (0.68, -1, 30.0, 142.0 * s, 19.6 * s, 0.48, -40.0, False),
-            (0.84, +1, 26.0, 124.0 * s, 17.8 * s, 0.46,  42.0, True),
+        # Stalk 3: Tall sunlit golden-olive arching stalk at x ~ 0.176 rising high into sky (y ~ 0.19)
+        (0.176, 20.0 * s, 598.0 * s, 19.8 * s,  9.5,  22.0, 1.14, 0.92, 0.92, 113.5, [
+            (0.32, -1, 40.0, 166.0 * s, 22.0 * s, 0.45, -48.0, True),
+            (0.50, +1, 34.0, 182.0 * s, 22.8 * s, 0.42,  54.0, True),
+            (0.68, -1, 30.0, 146.0 * s, 19.8 * s, 0.48, -40.0, False),
+            (0.84, +1, 26.0, 128.0 * s, 18.0 * s, 0.46,  42.0, True),
         ]),
         # Stalk 4: Rich olive-moss & golden-tipped stalk at x ~ 0.072 rising to y ~ 0.28 (lush depth!)
         (0.072, 18.0 * s, 520.0 * s, 19.0 * s, 15.0,  28.0, 1.12, 0.98, 0.60, 121.1, [
@@ -368,24 +368,24 @@ def _build_round77_extra_framing_stalks(W: int, H: int) -> list:
             (0.56, -1, 32.0, 152.0 * s, 20.2 * s, 0.46, -40.0, True),
             (0.76, +1, 28.0, 134.0 * s, 18.2 * s, 0.44,  42.0, True),
         ]),
-        # Right-edge tall golden-olive framing plume at x ~ 0.974 arching gracefully inward into upper-right (y ~ 0.18..0.22)
-        (0.974, 20.0 * s, 592.0 * s, 20.4 * s, -12.5, -26.0, 1.16, 0.96, 0.88, 145.9, [
-            (0.34, -1, 36.0, 166.0 * s, 21.8 * s, 0.45, -46.0, True),
-            (0.54, +1, 34.0, 148.0 * s, 19.8 * s, 0.46,  42.0, False),
-            (0.74, -1, 30.0, 136.0 * s, 18.6 * s, 0.44, -40.0, True),
-            (0.88, -1, 26.0, 108.0 * s, 16.0 * s, 0.48, -32.0, True),
+        # Right-edge tall golden-olive framing plume at x ~ 0.974 arching gracefully inward into upper-right (Round 99 raised!)
+        (0.974, 20.0 * s, 558.0 * s, 21.0 * s, -11.0, -22.0, 1.16, 0.96, 0.88, 145.9, [
+            (0.34, -1, 36.0, 168.0 * s, 22.0 * s, 0.45, -46.0, True),
+            (0.54, +1, 34.0, 152.0 * s, 20.0 * s, 0.46,  42.0, False),
+            (0.72, -1, 30.0, 134.0 * s, 18.6 * s, 0.44, -40.0, True),
+            (0.80, -1, 26.0, 108.0 * s, 16.0 * s, 0.48, -32.0, True),
         ]),
-        # Right-flank sunlit plume at x ~ 0.926 rising high into upper-right (y ~ 0.22..0.28), clear of hair core
-        (0.926, 22.0 * s, 558.0 * s, 19.2 * s,  -7.5, -18.0, 1.14, 0.95, 0.92, 153.5, [
-            (0.38, +1, 34.0, 148.0 * s, 20.4 * s, 0.46,  44.0, True),
+        # Right-flank sunlit plume at x ~ 0.928 rising into upper-right (y ~ 0.25..0.29), clear of cloud top & hair core
+        (0.928, 22.0 * s, 542.0 * s, 19.6 * s,  -6.5, -15.0, 1.14, 0.95, 0.92, 153.5, [
+            (0.38, +1, 34.0, 152.0 * s, 20.4 * s, 0.46,  44.0, True),
             (0.58, -1, 32.0, 144.0 * s, 19.6 * s, 0.44, -42.0, True),
-            (0.78, +1, 28.0, 120.0 * s, 17.4 * s, 0.48,  38.0, True),
+            (0.74, +1, 28.0, 118.0 * s, 17.4 * s, 0.48,  38.0, True),
         ]),
-        # Inner right-edge sunlit framing plume at x ~ 0.868 arching outward/upward (y ~ 0.30..0.36)
-        (0.868, 24.0 * s, 492.0 * s, 18.2 * s,  12.0,  24.0, 1.10, 0.93, 0.86, 161.1, [
-            (0.42, +1, 36.0, 140.0 * s, 19.2 * s, 0.46,  46.0, True),
-            (0.64, -1, 32.0, 124.0 * s, 17.8 * s, 0.44, -40.0, False),
-            (0.82, +1, 28.0, 102.0 * s, 15.8 * s, 0.48,  34.0, True),
+        # Inner right-edge sunlit framing plume at x ~ 0.872 arching outward/upward (y ~ 0.25..0.32)
+        (0.872, 24.0 * s, 534.0 * s, 18.6 * s,  12.0,  24.0, 1.10, 0.93, 0.86, 161.1, [
+            (0.42, +1, 36.0, 146.0 * s, 19.6 * s, 0.46,  46.0, True),
+            (0.64, -1, 32.0, 130.0 * s, 18.2 * s, 0.44, -40.0, False),
+            (0.82, +1, 28.0, 108.0 * s, 16.2 * s, 0.48,  34.0, True),
         ]),
     ]
 
@@ -1025,17 +1025,19 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         shadow_bias=0.010,
     )
 
-    # Cloud 2: Grand asymmetric double-crowned summer cumulus mass on upper-right (vs 1797447521893.jpg)
-    # Round 96: Soften heavy dark-blue shadow pockets into lighter, cleaner cool periwinkle-lavender undersides (#9FB2CF-#AABBD4)
-    c_r96_ur_under = np.array([0.625, 0.698, 0.810], dtype=np.float32)  # #9FB2CF clean cool periwinkle-lavender UR underside
+    # Cloud 2 (Round 96 + Round 99): Fuller, richer upper-right cumulus puffs (x ~ 0.55..0.95) with warm-cream
+    # crests (#FAF5E4) and sculpted cool periwinkle undersides (#96ABC9, preserving p10 luma >= 0.56!)
+    c_r96_ur_under = np.array([0.614, 0.690, 0.804], dtype=np.float32)  # #9DB0CD Round 99 cool periwinkle UR underside
+    c_r99_ur_rim   = np.array([0.966, 0.952, 0.880], dtype=np.float32)  # #FAF5E4 fuller warm-cream UR crest
     dx_ur = cloud_dx * 0.88
     ur_cumulus_lobes = [
-        (( 822.0 * s + dx_ur),  84.0 * s,  74.0 * s, 44.0 * s, math.radians(-16.0), +0.04),
-        (( 918.0 * s + dx_ur),  52.0 * s,  88.0 * s, 66.0 * s, math.radians( -8.0), +0.16),  # Left towering dome
-        ((1034.0 * s + dx_ur),  30.0 * s, 102.0 * s, 76.0 * s, math.radians( +4.0), +0.20),  # Grand central-right crown
-        ((1154.0 * s + dx_ur),  48.0 * s,  94.0 * s, 66.0 * s, math.radians(+12.0), +0.14),  # Right shoulder dome
-        ((1248.0 * s + dx_ur),  72.0 * s,  76.0 * s, 48.0 * s, math.radians(+16.0), +0.02),
-        (( 956.0 * s + dx_ur),  96.0 * s, 102.0 * s, 38.0 * s, math.radians( -4.0), -0.18),  # Lighter cool periwinkle underside
+        (( 742.0 * s + dx_ur), 102.0 * s,  66.0 * s, 38.0 * s, math.radians(-18.0), +0.08),  # Extended x~0.58 lead puff
+        (( 822.0 * s + dx_ur),  86.0 * s,  78.0 * s, 46.0 * s, math.radians(-16.0), +0.10),
+        (( 918.0 * s + dx_ur),  48.0 * s,  94.0 * s, 72.0 * s, math.radians( -8.0), +0.18),  # Fuller left towering dome
+        ((1034.0 * s + dx_ur),  22.0 * s, 108.0 * s, 82.0 * s, math.radians( +4.0), +0.22),  # Grand central-right crown
+        ((1154.0 * s + dx_ur),  46.0 * s,  96.0 * s, 68.0 * s, math.radians(+12.0), +0.16),  # Fuller right shoulder dome
+        ((1248.0 * s + dx_ur),  72.0 * s,  80.0 * s, 50.0 * s, math.radians(+16.0), +0.04),
+        (( 956.0 * s + dx_ur),  96.0 * s, 104.0 * s, 38.0 * s, math.radians( -4.0), -0.18),  # Clean cool periwinkle underside
         ((1118.0 * s + dx_ur),  92.0 * s, 110.0 * s, 38.0 * s, math.radians( +2.0), -0.18),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
@@ -1045,29 +1047,29 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_shadow_deep=c_r96_ur_under,
         c_halftone=c_r85_halftone,
         c_body_cream=c_r85_cream,
-        c_rim_ivory=c_r85_rim,
+        c_rim_ivory=c_r99_ur_rim,
         aa_px=aa_c,
         alpha=0.97,
         base_y=114.0 * s,
         base_slope=-0.032,
         base_undulate_px=6.5 * s,
         wisp_tails=[
-            (762.0 * s + dx_ur, 92.0 * s, 692.0 * s + dx_ur, 100.0 * s, 10.0 * s, True, 0.72),
+            (728.0 * s + dx_ur, 96.0 * s, 668.0 * s + dx_ur, 104.0 * s, 10.5 * s, True, 0.74),
         ],
         seed=85302,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.04,
-        shadow_bias=0.005,
+        shadow_facet_contrast=1.12,
+        shadow_bias=0.012,
     )
 
-    # Cloud 3: Compact billowing companion cumulus puff nestled above the misty pale horizon
+    # Cloud 3: Fuller billowing companion cumulus puff nestled above the misty pale horizon (x ~ 0.54..0.72)
     dx_mid = cloud_dx * 0.84
     mid_cumulus_lobes = [
-        ((692.0 * s + dx_mid), 146.0 * s, 54.0 * s, 28.0 * s, math.radians(-12.0), +0.04),
-        ((762.0 * s + dx_mid), 132.0 * s, 66.0 * s, 38.0 * s, math.radians( -4.0), +0.16),
-        ((832.0 * s + dx_mid), 142.0 * s, 56.0 * s, 30.0 * s, math.radians(+10.0), +0.06),
-        ((768.0 * s + dx_mid), 156.0 * s, 68.0 * s, 22.0 * s, math.radians(  0.0), -0.22),
+        ((692.0 * s + dx_mid), 144.0 * s, 58.0 * s, 32.0 * s, math.radians(-12.0), +0.08),
+        ((762.0 * s + dx_mid), 128.0 * s, 72.0 * s, 42.0 * s, math.radians( -4.0), +0.20),
+        ((836.0 * s + dx_mid), 140.0 * s, 62.0 * s, 34.0 * s, math.radians(+10.0), +0.10),
+        ((768.0 * s + dx_mid), 156.0 * s, 72.0 * s, 24.0 * s, math.radians(  0.0), -0.24),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1244,11 +1246,11 @@ def build_amy_reclining_anime_masks(W: int, H: int) -> dict:
     )
     signed_hair_dist = ((u - u_hairline) * float(W)).astype(np.float32)
 
-    # Round 77: Lush, cohesive rounded dark indigo-navy hair silhouette curving cleanly behind Amy's warm-peach face/neck
-    hair_crown = (((u - 0.742) / 0.094) ** 2 + ((v - (0.738 + v_lift)) / 0.122) ** 2) <= 1.0
-    hair_spill_upper = (((u - 0.802) / 0.090) ** 2 + ((v - (0.768 + v_lift)) / 0.082) ** 2) <= 1.0
-    hair_spill_lower = (((u - 0.818) / 0.092) ** 2 + ((v - (0.844 + v_lift)) / 0.074) ** 2) <= 1.0
-    hair_under_wrap  = (((u - 0.736) / 0.086) ** 2 + ((v - (0.854 + v_lift)) / 0.064) ** 2) <= 1.0
+    # Round 77 + Round 99: Fuller, rounder dark indigo-charcoal bob/crown silhouette curving cleanly behind Amy's warm-peach face/neck
+    hair_crown = (((u - 0.744) / 0.100) ** 2 + ((v - (0.734 + v_lift)) / 0.130) ** 2) <= 1.0
+    hair_spill_upper = (((u - 0.806) / 0.096) ** 2 + ((v - (0.764 + v_lift)) / 0.088) ** 2) <= 1.0
+    hair_spill_lower = (((u - 0.820) / 0.094) ** 2 + ((v - (0.844 + v_lift)) / 0.076) ** 2) <= 1.0
+    hair_under_wrap  = (((u - 0.736) / 0.088) ** 2 + ((v - (0.854 + v_lift)) / 0.066) ** 2) <= 1.0
     hair_mask = (
         (head_all & (signed_hair_dist >= 0.0))
         | (hair_crown & (signed_hair_dist >= 0.0))
@@ -1376,28 +1378,28 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24 + 42 + 58 + 63 + 69: Sculpted folded linen dress planes (#EFECE4 warm sunlit ivory + #B5BDD0 cool
-    # periwinkle-lavender shadow creases) & rich directional dark-indigo gouache hair strokes!
+    # Round 24 + 42 + 58 + 63 + 69 + Round 99: Sculpted folded linen dress planes (#FAF6EB richer cream-ivory
+    # highlight ridges vs #AAB5CC/#8695B8 deeper cool periwinkle-slate fold pockets) & rich indigo-charcoal hair!
     v_lift = 0.0
-    dress_cream_hi = np.array([0.958, 0.946, 0.910], dtype=np.float32)  # sunlit ivory shoulder/sleeve crest highlight
-    dress_cream    = np.array([0.937, 0.925, 0.894], dtype=np.float32)  # #EFECE4 warm sunlit ivory linen drape body
-    dress_peri_hi  = np.array([0.798, 0.824, 0.884], dtype=np.float32)  # airy soft cool-periwinkle transition plane
-    dress_peri_shd = np.array([0.710, 0.741, 0.816], dtype=np.float32)  # #B5BDD0 cool periwinkle-lavender shadow crease
-    dress_peri_dp  = np.array([0.556, 0.608, 0.738], dtype=np.float32)  # deeper cool-periwinkle linen fold valley
+    dress_cream_hi = np.array([0.960, 0.948, 0.908], dtype=np.float32)  # #FAF6EB richer sunlit cream-ivory ridge highlight
+    dress_cream    = np.array([0.938, 0.924, 0.888], dtype=np.float32)  # warm sunlit cream-ivory linen drape body
+    dress_peri_hi  = np.array([0.774, 0.806, 0.876], dtype=np.float32)  # cool periwinkle-slate transition plane
+    dress_peri_shd = np.array([0.668, 0.710, 0.802], dtype=np.float32)  # #AAB5CC deeper cool periwinkle-slate fold pocket
+    dress_peri_dp  = np.array([0.524, 0.584, 0.724], dtype=np.float32)  # #8695B8 deep cool periwinkle-slate fold crease
 
-    # Round 88: Natural sunlit warm peach-blush skin tones (#F0CCB2 lit cheek, #D9AE94 soft jawline/neck shadow)
-    skin_sun       = np.array([0.949, 0.818, 0.714], dtype=np.float32)  # warm sunlit peach-blush brow/cheek highlight
-    skin_cheek     = np.array([0.941, 0.800, 0.698], dtype=np.float32)  # #F0CCB2 natural sunlit warm peach-blush cheek
-    skin_rose_shd  = np.array([0.851, 0.682, 0.580], dtype=np.float32)  # #D9AE94 soft warm peach-rose jawline/neck shadow
-    skin_jaw_cool  = np.array([0.772, 0.606, 0.532], dtype=np.float32)  # soft rose-umber jaw underside tuck
-    skin_blush     = np.array([0.928, 0.712, 0.626], dtype=np.float32)  # natural warm peach-rose cheek blush
+    # Round 88 + Round 99: Warmer peach-cream sunlit face (#F5D4B8) with soft rose-sienna cheek transition (#D4A287)
+    skin_sun       = np.array([0.954, 0.832, 0.722], dtype=np.float32)  # #F5D4B8 warmer peach-cream sunlit brow/cheek highlight
+    skin_cheek     = np.array([0.946, 0.808, 0.696], dtype=np.float32)  # warm sunlit peach-cream cheek body
+    skin_rose_shd  = np.array([0.832, 0.634, 0.528], dtype=np.float32)  # #D4A287 soft rose-sienna cheek & jawline transition
+    skin_jaw_cool  = np.array([0.752, 0.576, 0.494], dtype=np.float32)  # soft rose-sienna jaw underside tuck
+    skin_blush     = np.array([0.908, 0.676, 0.576], dtype=np.float32)  # soft rose-sienna cheek apple blush transition
 
-    hair_deep      = np.array([0.092, 0.118, 0.188], dtype=np.float32)  # deep dark indigo-charcoal hair core
-    hair_mid       = np.array([0.148, 0.188, 0.282], dtype=np.float32)  # swept dark indigo-charcoal mid lock
-    hair_sheen     = np.array([0.268, 0.322, 0.456], dtype=np.float32)  # sky-lit indigo crown sheen
-    hair_sepia_nav = np.array([0.332, 0.326, 0.402], dtype=np.float32)  # warm-slate crown lift
+    hair_deep      = np.array([0.090, 0.116, 0.186], dtype=np.float32)  # deep dark indigo-charcoal hair core
+    hair_mid       = np.array([0.156, 0.198, 0.296], dtype=np.float32)  # swept dark indigo-charcoal mid lock
+    hair_sheen     = np.array([0.294, 0.354, 0.494], dtype=np.float32)  # Round 99 sunlit indigo-charcoal crown sheen
+    hair_sepia_nav = np.array([0.348, 0.352, 0.442], dtype=np.float32)  # subtle sunlit indigo-slate crown lift
     hair_rim_umber = np.array([0.542, 0.464, 0.394], dtype=np.float32)  # warm sunlit umber-gold hair rim strand
-    hair_rim_gold  = np.array([0.632, 0.556, 0.448], dtype=np.float32)  # warm sunlit amber-ivory crown rim strand
+    hair_rim_gold  = np.array([0.598, 0.528, 0.430], dtype=np.float32)  # warm sunlit amber-ivory crown rim strand
 
     char_buf = np.zeros((bh, bw, 3), dtype=np.float32)
 
@@ -1487,12 +1489,10 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         su_sk = np.clip((u_glob - 0.555) / 0.165, 0.0, 1.0)
         sv_sk = np.clip((v_glob - (0.640 + v_lift)) / 0.195, 0.0, 1.0)
         sk_lit = np.clip(0.88 - 0.22 * su_sk - 0.42 * sv_sk, 0.0, 1.0)
-        # Round 88: Natural sunlit warm peach-blush cheek highlight (#F0CCB2 family, zero pale lemon-cream cast!)
-        skin_sun_warm = np.array([0.949, 0.822, 0.720], dtype=np.float32)
-        # Round 70 + Round 71 + Round 88: Soft warm peach-blush jawline/neck shadow (#D9AE94),
-        # seamlessly merging the rounded white dress scoop collar into Amy's tilted oval jawline!
-        skin_neck_rose = np.array([0.851, 0.682, 0.580], dtype=np.float32)  # #D9AE94 sunlit warm peach-blush neck/jawline
-        skin_throat_shd = np.array([0.788, 0.602, 0.496], dtype=np.float32)  # soft warm peach-umber neck shadow
+        # Round 88 + Round 99: Warmer peach-cream sunlit cheek highlight (#F5D4B8) -> soft rose-sienna transition (#D4A287)
+        skin_sun_warm = np.array([0.954, 0.832, 0.722], dtype=np.float32)
+        skin_neck_rose = np.array([0.832, 0.634, 0.528], dtype=np.float32)  # #D4A287 soft rose-sienna neck/jawline transition
+        skin_throat_shd = np.array([0.768, 0.578, 0.474], dtype=np.float32)  # warm rose-sienna neck shadow
         t_nk_u = np.clip((u_glob - 0.558) / 0.068, 0.0, 1.0)
         t_nk_v = np.clip((v_glob - (0.768 + v_lift)) / 0.064, 0.0, 1.0)
         jaw_curve_shd = np.exp(-(((u_glob - 0.606) / 0.032) ** 2 + ((v_glob - (0.802 + v_lift)) / 0.030) ** 2))
@@ -1509,8 +1509,8 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         neck_col_grad = skin_neck_rose[None, None, :] * (1.0 - throat_t) + skin_throat_shd[None, None, :] * throat_t
         skin_buf = skin_buf * (1.0 - neck_shd_w[..., None]) + neck_col_grad * neck_shd_w[..., None]
 
-        # Delicate warm peach-rose cheek blush right on the sunlit apple of the enlarged cheek
-        blush_w = (0.28 * np.exp(-(((u_glob - 0.650) / 0.030) ** 2 + ((v_glob - (0.742 + v_lift)) / 0.028) ** 2)))[..., None].astype(np.float32)
+        # Round 99: Delicate warm rose-sienna cheek transition right on the sunlit apple & lower cheek contour
+        blush_w = (0.34 * np.exp(-(((u_glob - 0.648) / 0.034) ** 2 + ((v_glob - (0.746 + v_lift)) / 0.032) ** 2)))[..., None].astype(np.float32)
         skin_buf = skin_buf * (1.0 - blush_w) + skin_blush[None, None, :] * blush_w
 
         # Broad flat-brush gouache skin planes on enlarged upturned oval brow, cheek & soft curved jaw shadow tuck
@@ -1644,7 +1644,7 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
 
         # Round 63 + Round 77: Soft sunlit rim strands sweeping cleanly along Amy's cohesive rounded hair crown
         for ri, (ru0, rv0, ru1, rv1, rhw, ralp, rc0, rc1) in enumerate([
-            (0.03, 0.05, 0.62, 0.16, 5.4, 0.56, hair_rim_gold,  hair_sepia_nav),
+            (0.03, 0.05, 0.62, 0.16, 5.4, 0.44, hair_rim_gold,  hair_sepia_nav),
             (0.08, 0.04, 0.74, 0.24, 4.8, 0.52, hair_rim_umber, hair_mid),
             (0.04, 0.13, 0.50, 0.34, 4.4, 0.48, hair_rim_umber, hair_sheen),
             (0.14, 0.08, 0.68, 0.28, 4.0, 0.46, hair_rim_umber, hair_mid),

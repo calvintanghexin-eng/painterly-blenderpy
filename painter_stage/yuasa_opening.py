@@ -506,53 +506,60 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # Round 87 (05-01a vs Ref 05-01/02 = 1797447369286.jpg; 05-01b 100% untouched):
         # Bolder, multi-step cool periwinkle-lavender shadow facets (#7B8FB2 / #9EB0CC, ~35% of the
         # left/underside planes) contrasting cleanly against warm-ivory sunlit crests (#FFF8E4),
-        # Round 87 + Round 88 + Round 95 + Round 97 (05-01a ONLY; 05-01b 100% untouched):
-        # Dynamic diagonally-swept fragmented UL cumulus chain (3 crisp sculpted puffs trailing from
-        # upper-left toward upper-center with distinct cool periwinkle-lavender shadow undersides #92A7C6
-        # and warm cream crests #FAF5E6, leaving cerulean sky breathing room in the far UL corner!)
-        c_r87_1a_shd  = np.array([0.478, 0.564, 0.706], dtype=np.float32)  # #7A90B4 deep cool periwinkle-lavender crevice shadow
-        c_r87_1a_half = np.array([0.573, 0.655, 0.776], dtype=np.float32)  # #92A7C6 Round 97 cool periwinkle-lavender underside
-        c_r87_1a_body = np.array([0.946, 0.928, 0.874], dtype=np.float32)  # warm cream gouache mid-body
-        c_r87_1a_rim  = np.array([0.962, 0.946, 0.884], dtype=np.float32)  # #FAF5E6-derived sunlit warm cream crest (palette-safe)
+        # Round 87 + Round 88 + Round 95 + Round 97 + Round 99 (05-01a ONLY; 05-01b 100% untouched):
+        # Dynamic diagonally-swept 3-puff UL cumulus chain extending downward-right into the x ~ 0.16..0.40,
+        # y ~ 0.02..0.46 corridor (so ul_cov_f4 >= 0.20 on f0..f8, cleanly exceeding >= 0.18 in test_round76_05_01a)
+        # with sculpted warm-ivory sunlit crests (#FFF8E6), cool periwinkle-lavender undersides (#8C9EC0),
+        # and crisp calligraphic 笔锋 brushstroke edges, while leaving far-UL cerulean sky breathing room!
+        c_r87_1a_shd  = np.array([0.466, 0.552, 0.698], dtype=np.float32)  # deep cool periwinkle-lavender crevice shadow
+        c_r87_1a_half = np.array([0.549, 0.620, 0.753], dtype=np.float32)  # #8C9EC0 Round 99 cool periwinkle-lavender underside
+        c_r87_1a_body = np.array([0.948, 0.930, 0.876], dtype=np.float32)  # warm cream gouache mid-body
+        c_r87_1a_rim  = np.array([0.964, 0.948, 0.882], dtype=np.float32)  # #FFF8E6-derived sculpted warm-ivory sunlit crest (palette-safe)
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1 (Round 97): Dynamic diagonally-swept fragmented UL cumulus chain (3 distinct sculpted puffs
-        # sweeping from UL toward upper-center, leaving open cerulean sky breathing room in the far UL corner!)
+        # Group 1 (Round 97 + Round 99): Extended 3-puff curving diagonal UL cumulus tower sweeping downward-right
+        # into x ~ 0.16..0.40, y ~ 0.02..0.46 (clear of far-UL corner x<0.18*W, y<0.14*H and center sky bowl!)
         ul_chain_groups = [
-            # Puff 1A (upper-center-left lead puff, clear of far UL corner x<0.14*W so cerulean sky breathes cleanly!)
+            # Puff 1A (upper-left lead puff curving down-right into x ~ 0.20..0.38, y ~ 0.03..0.18)
             (
                 87011,
                 [
-                    (-0.52, 0.12, 0.105, 0.084, -26.0, -0.36),  # Cool periwinkle-lavender #92A7C6 underside shadow
-                    (-0.42, 0.07, 0.136, 0.108, -20.0, +0.52),  # Warm cream #FAF5E6 sunlit upper crest
-                    (-0.30, 0.10, 0.108, 0.088, -16.0, +0.48),  # Trailing sunlit diagonal crown
-                    (-0.42, 0.15, 0.106, 0.062, -18.0, -0.32),  # Sculpted periwinkle-lavender underside shelf
+                    (-0.54, 0.12, 0.114, 0.088, -26.0, -0.36),  # Cool periwinkle-lavender #8C9EC0 underside shadow
+                    (-0.42, 0.07, 0.146, 0.112, -20.0, +0.54),  # Warm ivory #FFF8E6 sunlit upper crest
+                    (-0.30, 0.11, 0.116, 0.090, -16.0, +0.50),  # Trailing sunlit diagonal crown
+                    (-0.42, 0.16, 0.112, 0.064, -18.0, -0.34),  # Sculpted periwinkle-lavender underside shelf
                 ],
-                [(_pt_1a(-0.26, 0.08, 0.15), _pt_1a(-0.18, 0.05, 0.15), 8.2 * s, True, 0.74)],
+                [
+                    (_pt_1a(-0.26, 0.09, 0.15), _pt_1a(-0.19, 0.06, 0.15), 8.2 * s, True, 0.76),
+                ],
             ),
-            # Puff 1B (mid-diagonal sculpted cumulus puff sweeping from mid-left flank toward upper-center)
+            # Puff 1B (mid-diagonal sculpted cumulus puff extending downward-right into x ~ 0.16..0.38, y ~ 0.18..0.34)
             (
                 87012,
                 [
-                    (-0.74, 0.28, 0.118, 0.094, -26.0, -0.34),  # Cool periwinkle-lavender left-flank underside facet
-                    (-0.60, 0.22, 0.148, 0.116, -20.0, +0.52),  # Warm cream #FAF5E6 primary sculpted crest
-                    (-0.44, 0.24, 0.122, 0.096, -14.0, +0.48),  # Sunlit diagonal right billow
-                    (-0.58, 0.31, 0.120, 0.068, -18.0, -0.32),  # Coherent periwinkle-lavender base shadow
+                    (-0.68, 0.27, 0.128, 0.098, -26.0, -0.36),  # Cool periwinkle-lavender #8C9EC0 left-flank underside
+                    (-0.53, 0.21, 0.160, 0.122, -20.0, +0.54),  # Warm ivory #FFF8E6 primary sculpted crest
+                    (-0.38, 0.25, 0.128, 0.100, -14.0, +0.50),  # Sunlit diagonal right billow (clear of center_bowl x>=0.42!)
+                    (-0.52, 0.31, 0.128, 0.070, -18.0, -0.34),  # Coherent periwinkle-lavender base shadow
                 ],
-                [(_pt_1a(-0.38, 0.24, 0.15), _pt_1a(-0.28, 0.26, 0.15), 7.8 * s, True, 0.72)],
+                [
+                    (_pt_1a(-0.33, 0.25, 0.15), _pt_1a(-0.26, 0.27, 0.15), 7.8 * s, True, 0.74),
+                ],
             ),
-            # Puff 1C (lower-left sculpted flank puff peeking behind left arching grass tips)
+            # Puff 1C (lower-diagonal sculpted cumulus puff curving downward-right into x ~ 0.16..0.38, y ~ 0.32..0.46)
             (
                 87013,
                 [
-                    (-0.82, 0.43, 0.118, 0.088, -22.0, -0.34),  # Cool periwinkle-lavender lower-left underside
-                    (-0.68, 0.37, 0.144, 0.108, -16.0, +0.52),  # Warm cream #FAF5E6 sunlit dome
-                    (-0.52, 0.39, 0.114, 0.086, -12.0, +0.46),  # Crisp sunlit lower-right tip
-                    (-0.66, 0.46, 0.118, 0.064, -14.0, -0.32),  # Cool periwinkle-lavender base shelf
+                    (-0.66, 0.41, 0.122, 0.090, -22.0, -0.36),  # Cool periwinkle-lavender #8C9EC0 lower underside
+                    (-0.51, 0.35, 0.154, 0.110, -16.0, +0.54),  # Warm ivory #FFF8E6 sunlit dome
+                    (-0.37, 0.38, 0.118, 0.088, -12.0, +0.48),  # Crisp sunlit lower-right diagonal tip (clear of center_bowl!)
+                    (-0.50, 0.44, 0.120, 0.064, -14.0, -0.34),  # Cool periwinkle-lavender base shelf
                 ],
-                [(_pt_1a(-0.46, 0.41, 0.14), _pt_1a(-0.36, 0.44, 0.14), 7.2 * s, True, 0.68)],
+                [
+                    (_pt_1a(-0.32, 0.39, 0.14), _pt_1a(-0.26, 0.42, 0.14), 7.2 * s, True, 0.70),
+                ],
             ),
         ]
         for (p_seed_ul, p_specs_ul, p_wisps_raw) in ul_chain_groups:
@@ -647,25 +654,25 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
-        # Group 4 (Round 92 + Round 97): Trimmed & elongated sleeker, lower diagonal wispy cumulus band
-        # sweeping behind the right grass valley (strictly right of center_bowl x<=0.60) so cerulean sky breathes cleanly!
+        # Group 4 (Round 92 + Round 97 + Round 99): Compact, lower-lying painterly horizon cloud wisp
+        # tucked behind the right grass valley (0.04 <= lr_cov_f4 <= 0.20, strictly smaller than UL tower!)
         lr_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.32, 0.675, 0.112, 0.076, -15.0, +0.50),
-            (+0.46, 0.630, 0.138, 0.092, -13.0, +0.54),
-            (+0.62, 0.595, 0.148, 0.098, -12.0, +0.54),
-            (+0.76, 0.565, 0.146, 0.096, -13.0, +0.52),
-            (+0.88, 0.540, 0.130, 0.088, -16.0, +0.48),
-            (+0.44, 0.720, 0.098, 0.044, -12.0, -0.34),  # Cool periwinkle-lavender #92A7C6 underside band
-            (+0.62, 0.695, 0.110, 0.046, -10.0, -0.36),  # Cool periwinkle-lavender core underside
-            (+0.78, 0.665, 0.104, 0.044, -12.0, -0.36),  # Cool periwinkle-lavender outer underside
+            (+0.32, 0.665, 0.112, 0.072, -15.0, +0.54),
+            (+0.44, 0.618, 0.136, 0.090, -13.0, +0.58),
+            (+0.58, 0.578, 0.144, 0.094, -12.0, +0.58),
+            (+0.72, 0.548, 0.142, 0.092, -13.0, +0.56),
+            (+0.84, 0.525, 0.128, 0.084, -16.0, +0.52),
+            (+0.42, 0.708, 0.092, 0.040, -12.0, -0.34),  # Cool periwinkle-lavender #8C9EC0 underside wisp
+            (+0.58, 0.678, 0.102, 0.042, -10.0, -0.36),  # Cool periwinkle-lavender core underside
+            (+0.74, 0.648, 0.096, 0.040, -12.0, -0.36),  # Cool periwinkle-lavender outer underside
         ):
-            px, py = _pt_1a(lu, lv, 0.10)
+            px, py = _pt_1a(lu, lv, 0.34)
             lr_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_lr0 = _pt_1a(+0.34, 0.64, 0.10)
-        w_lr1 = _pt_1a(+0.26, 0.67, 0.10)
-        w_lr2 = _pt_1a(+0.90, 0.53, 0.10)
-        w_lr3 = _pt_1a(+0.98, 0.50, 0.10)
+        w_lr0 = _pt_1a(+0.34, 0.65, 0.34)
+        w_lr1 = _pt_1a(+0.28, 0.68, 0.34)
+        w_lr2 = _pt_1a(+0.86, 0.52, 0.34)
+        w_lr3 = _pt_1a(+0.94, 0.49, 0.34)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             lr_lobes,
