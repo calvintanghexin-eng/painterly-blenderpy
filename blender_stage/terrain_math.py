@@ -1112,10 +1112,16 @@ def sculpted_straw_hat_geometry(
             "r89_hat_side_wall_ochre_brown_7e5222": (0.494, 0.322, 0.133, 1.0),
             "r89_ribbon_bow_cream_f6f1e2": (0.960, 0.945, 0.886, 1.0),
             "r89_ribbon_bow_crease_9c8e7a": (0.612, 0.557, 0.478, 1.0),
+            "r91_hat_sunbleached_cream_f5ebb0": (0.962, 0.924, 0.692, 1.0),
+            "r91_hat_sunbleached_honey_eed17c": (0.934, 0.822, 0.486, 1.0),
+            "r91_hat_honey_ochre_mid_d9a74f": (0.852, 0.654, 0.308, 1.0),
+            "r91_ribbon_cool_slate_fold_afb8cb": (0.686, 0.722, 0.798, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
         "r89_refined_sunlit_cream_ribbon_bow_folds": True,
+        "r91_sunbleached_honey_straw_hat_weave": True,
+        "r91_trailing_ribbon_cool_slate_fold_shading": True,
     }
 
 
@@ -1225,6 +1231,9 @@ def sculpted_linen_skirt_geometry(
         "r87_radiating_diagonal_gouache_pleat_count": 6,
         "r87_sculptural_multi_pleat_linen_drapery": True,
         "r87_crisp_folded_hem_dark_olive_contact_shadow": True,
+        "r91_organic_curved_s_wave_skirt_folds": True,
+        "r91_gently_scalloped_wavy_hem": True,
+        "r91_dry_brush_skirt_bristle_texture": True,
         "pigments": {
             "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
             "ivory_crest": np.array([0.956, 0.944, 0.892], dtype=np.float32),       # #F4F1E4 sunlit warm cream-ivory facet
@@ -1263,6 +1272,9 @@ def sculpted_linen_skirt_geometry(
             "r87_dress_lavender_slate_mid_a4b0c8": (0.643, 0.690, 0.784, 1.0),
             "r87_dress_lavender_slate_deep_7e8ca8": (0.494, 0.549, 0.659, 1.0),
             "r87_dress_hem_contact_shadow_dark_olive": (0.169, 0.220, 0.094, 1.0),
+            "r91_skirt_warm_cream_crest_f5f2e8": (0.960, 0.948, 0.908, 1.0),
+            "r91_skirt_cool_periwinkle_valley_aeb8ce": (0.684, 0.722, 0.806, 1.0),
+            "r91_skirt_deep_periwinkle_crease_97a2b8": (0.592, 0.634, 0.722, 1.0),
         },
     }
 
@@ -1763,6 +1775,11 @@ def sculpted_macro_petal_geometry(
         "r88_petal_longitudinal_gouache_ridge_count": 5,
         "r88_chunky_swirling_hog_bristle_prussian_vortex": True,
         "r88_zero_outline_zero_v_notch_petal": True,
+        "r91_organic_scalloped_rose_camellia_petal": True,
+        "r91_crisp_curved_translucent_white_veins": True,
+        "r91_tactile_bifeng_petal_edge_zero_fuzzy_blur": True,
+        "r91_broad_flat_bristle_prussian_crescent_bands": True,
+        "r91_zero_thin_pale_blue_scratch_rings": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -1831,6 +1848,11 @@ def sculpted_macro_petal_geometry(
             "r88_vortex_prussian_0a192e": (0.039, 0.098, 0.180, 1.0),
             "r88_vortex_prussian_142b46": (0.078, 0.169, 0.275, 1.0),
             "r88_vortex_prussian_244260": (0.141, 0.259, 0.376, 1.0),
+            "r91_petal_vein_translucent_white": (0.962, 0.954, 0.916, 1.0),
+            "r91_vortex_corner_0b1b2e": (0.043, 0.106, 0.180, 1.0),
+            "r91_vortex_crescent_10253b": (0.063, 0.145, 0.231, 1.0),
+            "r91_vortex_crescent_1a3554": (0.102, 0.208, 0.329, 1.0),
+            "r91_vortex_crescent_26486b": (0.149, 0.282, 0.420, 1.0),
         },
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
@@ -2228,6 +2250,8 @@ def sculpted_backlit_cloud_plume_geometry(
             "r86_plume_crevice_8fa4c6": (0.522, 0.608, 0.748, 1.0),
             "r86_plume_cream_taupe_ece3ce": (0.925, 0.890, 0.808, 1.0),
             "r86_plume_ivory_crest_fff8e4": (0.962, 0.949, 0.878, 1.0),
+            "r91_plume_warm_cream_peach_crest": (0.964, 0.936, 0.842, 1.0),
+            "r91_fingertip_backlit_cloud_glow": (0.958, 0.916, 0.806, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2266,6 +2290,8 @@ def sculpted_backlit_cloud_plume_geometry(
         "r86_ur_wind_swept_diagonal_puffs": 3,
         "r89_zero_stray_mid_sky_cloud_slivers": True,
         "r89_mid_sky_clear_x_range": (0.55, 0.68),
+        "r91_warm_cream_peach_backlit_cloud_crest": True,
+        "r91_graceful_cupped_reaching_hand_pose": True,
     }
 
 

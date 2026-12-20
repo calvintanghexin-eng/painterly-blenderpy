@@ -18016,6 +18016,271 @@ def test_round90_05_04a_calm_olive_ochre_meadow_translucent_shadow_and_clean_rig
         assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"05-04a.{k} RGBA out of [0,1]"
 
 
+def test_round91_05_05b_scalloped_petal_crisp_veins_and_broad_bristle_vortex():
+    """Verify Round 91 `05-05b` White-Night Petal & Broad-Brush Swirling Vortex:
+    1) Compact scalloped rose-camellia petal with crisp tactile thick-paint `笔锋` edge gradient
+       (zero soft fuzzy edge blur) and curved translucent-white & warm-ivory gouache veins vs
+       cool dove-periwinkle inner cup shadows, bit-exact on-2s locked, `0` forbidden colors.
+    2) Broad flat-bristle Prussian-navy & deep midnight-indigo crescent bands (`#0B1B2E`–`#10253B`
+       corners) eliminating thin pale-blue concentric scratch rings while keeping rich sweep contrast.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py::sculpted_macro_petal_geometry`
+       (`r91_*` metadata + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.full((H, W, 3), np.array([0.075, 0.145, 0.285], dtype=np.float32), dtype=np.float32)
+    ell = (((xx - 0.50 * W) / (0.16 * W)) ** 2 + ((yy - 0.50 * H) / (0.095 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.92, 0.90, 0.85], dtype=np.float32)
+
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    imp_brushes = imp._get_impasto_brushes()
+
+    out0, _ = imp.sculpt_macro_white_petal(ref.copy(), h_buf.copy(), ref, tooth, imp_brushes, strength=1.0, frame_idx=0)
+    out1, _ = imp.sculpt_macro_white_petal(ref.copy(), h_buf.copy(), ref, tooth, imp_brushes, strength=1.0, frame_idx=1)
+
+    assert np.array_equal(out0, out1), "05-05b Round 91 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-05b Round 91 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_roi = (luma > 0.52) & (xx > 0.24 * W) & (xx < 0.78 * W) & (yy > 0.24 * H) & (yy < 0.78 * H)
+    assert int(pet_roi.sum()) >= 550, f"05-05b Round 91 petal too small: {int(pet_roi.sum())}"
+
+    # 1) Crisp thick-paint 笔锋 petal boundary gradient (eliminating soft fuzzy blur) & crisp veins
+    gy = np.abs(np.diff(luma, axis=0))
+    pet_box_gy = gy[int(0.28 * H):int(0.74 * H), int(0.28 * W):int(0.74 * W)]
+    assert float(np.percentile(pet_box_gy, 99.2)) >= 0.14, (
+        f"05-05b expected crisp thick-paint petal rim gradient (>=0.14), got {float(np.percentile(pet_box_gy, 99.2)):.4f}"
+    )
+    vein_hi = pet_roi & (luma > 0.87)
+    cup_shd = pet_roi & (luma >= 0.52) & (luma <= 0.82) & (out0[..., 2] > out0[..., 0] + 0.025)
+    assert int(vein_hi.sum()) >= 200, f"05-05b missing crisp translucent-white/warm-ivory veins: {int(vein_hi.sum())}"
+    assert int(cup_shd.sum()) >= 80, f"05-05b missing cool dove-periwinkle inner cup shadows: {int(cup_shd.sum())}"
+
+    # 2) Broad-brush Prussian-navy vortex: deep corners (#0B1B2E-#10253B), rich mid contrast, low thin-ring high-freq noise
+    corner_luma = float(np.mean(luma[:int(0.14 * H), :int(0.14 * W)]))
+    assert corner_luma < 0.14, f"05-05b Round 91 outer corners should be deep Prussian-navy (<0.14), got {corner_luma:.4f}"
+    bg_mid = (~pet_roi) & (xx > 0.12 * W) & (xx < 0.88 * W) & (yy > 0.12 * H) & (yy < 0.88 * H)
+    assert float(np.std(luma[bg_mid])) > 0.035, f"05-05b vortex lacks broad-brush contrast: {float(np.std(luma[bg_mid])):.4f}"
+    # No thin pale-blue scratch rings: 2nd-difference vertical high-freq energy in upper vortex band stays smooth
+    vortex_top = luma[int(0.08 * H):int(0.24 * H), int(0.25 * W):int(0.75 * W)]
+    hf_ring = float(np.mean(np.abs(np.diff(vortex_top, n=2, axis=0))))
+    assert hf_ring < 0.012, f"05-05b vortex still shows thin concentric scratch rings (hf={hf_ring:.5f} >= 0.012)"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g_pet = tm.sculpted_macro_petal_geometry()
+    assert g_pet["r91_organic_scalloped_rose_camellia_petal"] is True
+    assert g_pet["r91_crisp_curved_translucent_white_veins"] is True
+    assert g_pet["r91_tactile_bifeng_petal_edge_zero_fuzzy_blur"] is True
+    assert g_pet["r91_broad_flat_bristle_prussian_crescent_bands"] is True
+    assert g_pet["r91_zero_thin_pale_blue_scratch_rings"] is True
+    r91_keys = [k for k in g_pet["pigments_rgba"] if k.startswith("r91_")]
+    assert len(r91_keys) >= 5, f"macro_petal expected >= 5 Round 91 RGBA pigments, got {r91_keys}"
+    for k, rgba in g_pet["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"macro_petal.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"macro_petal.{k} RGBA out of [0,1]"
+
+
+def test_round91_05_03b_curved_skirt_folds_scalloped_hem_and_sunbleached_hat():
+    """Verify Round 91 `05-03b` Organic Curved Skirt Folds & Sun-Bleached Honey-Straw Hat:
+    1) Lower-left white skirt pleats curve organically (non-linear phase shift across radial rings,
+       eliminating straight parallel ruler stripes) with warm cream crests vs cool periwinkle-slate valleys.
+    2) Straw hat sunlit crown/brim is brightened toward sun-bleached honey-ochre while preserving
+       sharp crown-rim vs side-wall contrast (`hat_dr >= 0.32`), bit-exact on-2s, `0` forbidden colors.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py` (`r91_*` metadata + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(91038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=91038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=91038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 91 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-03b Round 91 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Organic curved skirt folds: sample luma along two concentric arcs from lower-left corner
+    #    Straight radial stripes would have correlation ~ 1.0; curved S-wave folds decorrelate cleanly (< 0.72)!
+    ox_sk, oy_sk = -0.05 * W, 1.14 * H
+    thetas = np.radians(np.linspace(-62.0, -24.0, 64))
+    r1, r2 = 0.22 * W, 0.36 * W
+    x1 = np.clip(np.round(ox_sk + r1 * np.cos(thetas)).astype(int), 0, W - 1)
+    y1 = np.clip(np.round(oy_sk + r1 * np.sin(thetas)).astype(int), 0, H - 1)
+    x2 = np.clip(np.round(ox_sk + r2 * np.cos(thetas)).astype(int), 0, W - 1)
+    y2 = np.clip(np.round(oy_sk + r2 * np.sin(thetas)).astype(int), 0, H - 1)
+    p1 = luma[y1, x1]
+    p2 = luma[y2, x2]
+    corr = float(np.corrcoef(p1, p2)[0, 1]) if (np.std(p1) > 1e-4 and np.std(p2) > 1e-4) else 1.0
+    assert corr < 0.72, f"05-03b skirt pleats still too straight/radial (radial arc corr={corr:.3f} >= 0.72)"
+    pleat_dr = float(np.percentile(luma[sk_m], 95) - np.percentile(luma[sk_m], 10))
+    sk_br = out0[sk_m, 2] - out0[sk_m, 0]
+    assert pleat_dr >= 0.14, f"05-03b skirt pleat DR too low: {pleat_dr:.4f}"
+    assert float(np.percentile(sk_br, 90)) >= 0.045, f"05-03b skirt missing cool periwinkle valleys: {float(np.percentile(sk_br, 90)):.4f}"
+
+    # 2) Sun-bleached honey-straw hat luminance balance & crisp contrast
+    hat_luma = luma[hat_m]
+    hat_dr = float(np.percentile(hat_luma, 95) - np.percentile(hat_luma, 10))
+    assert float(np.percentile(hat_luma, 90)) >= 0.72, (
+        f"05-03b straw hat sunlit brim/crown should be sun-bleached honey-ochre (p90 >= 0.72), got {float(np.percentile(hat_luma, 90)):.4f}"
+    )
+    assert hat_dr >= 0.32, f"05-03b straw hat DR too low: {hat_dr:.4f}"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r91_sunbleached_honey_straw_hat_weave"] is True
+    assert hat_3d["r91_trailing_ribbon_cool_slate_fold_shading"] is True
+    assert sk_3d["r91_organic_curved_s_wave_skirt_folds"] is True
+    assert sk_3d["r91_gently_scalloped_wavy_hem"] is True
+    assert sk_3d["r91_dry_brush_skirt_bristle_texture"] is True
+    for name, g in (("straw_hat", hat_3d), ("linen_skirt", sk_3d)):
+        r91_keys = [k for k in g["pigments_rgba"] if k.startswith("r91_")]
+        assert len(r91_keys) >= 3, f"{name} expected >= 3 Round 91 RGBA pigments, got {r91_keys}"
+        for k, rgba in g["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+
+def test_round91_05_04b_graceful_closer_fingers_golden_peach_rim_and_sky_hue():
+    """Verify Round 91 `05-04b` Graceful Reaching Hand Gesture & Backlit Cumulus Rim Glow:
+    1) Four upper fingers are pulled closer together & gently curved upward-left (narrower upper-finger
+       horizontal span vs unwarped baseline) with crisp golden-peach backlit rim highlights contrasting
+       rich warm terracotta-rose palm shadow modeling.
+    2) Warm cream-peach sunlit crest behind fingertips against clean cerulean sky (`p5 hue > 203 deg`,
+       `0` forbidden colors, clean mid-upper sky corridor `x ~ 0.55..0.68`).
+    3) Coupled 3D mirror parity in `terrain_math.py` & `blockout_characters.py` (`r91_*` + strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.54, 0.80
+    plume_m = (xx < 0.42 * W) & (yy < 0.48 * H) & (np.abs((yy / H) - 0.85 * (xx / W) - 0.04) < 0.12)
+    ur_m = (xx > 0.74 * W) & (yy < 0.36 * H)
+    ref[plume_m | ur_m] = np.array([0.93, 0.92, 0.88], dtype=np.float32)
+    flank_g = ((xx < 0.24 * W) | (xx > 0.76 * W)) & (yy > 0.45 * H)
+    ref[flank_g] = np.array([0.28, 0.38, 0.14], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.40 * W) & (xx < 0.60 * W) & (yy > 0.30 * H) & (yy < 0.54 * H) & (((xx - 0.40 * W) % 18) < 9))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(91048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out_warped, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=91048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out_warped_1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=91048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    out_unwarped, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=91048, frame_idx=0, diagonal_reach_lean=0.0,
+    )
+
+    assert np.array_equal(out_warped, out_warped_1), "05-04b Round 91 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out_warped))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04b Round 91 failed palette safety: {forb}"
+
+    # 1) Closer finger-splay geometry: upper-finger skin horizontal span shrinks cleanly vs unwarped wide splay
+    def _upper_finger_span(img):
+        roi = img[int(0.28 * H):int(0.46 * H), int(0.30 * W):int(0.68 * W)]
+        sk = (roi[..., 0] > roi[..., 2] + 0.08) & (roi[..., 0] > roi[..., 1] + 0.02)
+        _, xs = np.where(sk)
+        assert len(xs) >= 60, f"Expected upper finger skin pixels >= 60, got {len(xs)}"
+        return float(np.percentile(xs, 98) - np.percentile(xs, 2))
+
+    span_w = _upper_finger_span(out_warped)
+    span_u = _upper_finger_span(out_unwarped)
+    assert span_w < span_u * 0.92, (
+        f"05-04b Round 91 fingers should be pulled closer together (warped={span_w:.1f}px vs unwarped={span_u:.1f}px)"
+    )
+
+    # 2) Crisp golden-peach rim vs terracotta-rose shadow contrast & sky hue safety (> 203 deg)
+    hand_roi = out_warped[int(0.28 * H):int(0.76 * H), int(0.32 * W):int(0.64 * W)]
+    skin_px = (hand_roi[..., 0] > hand_roi[..., 2] + 0.08) & (hand_roi[..., 0] > hand_roi[..., 1] + 0.02)
+    skin_luma = 0.2126 * hand_roi[skin_px, 0] + 0.7152 * hand_roi[skin_px, 1] + 0.0722 * hand_roi[skin_px, 2]
+    assert float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 10)) >= 0.16, (
+        "05-04b Round 91 hand expected crisp golden-peach rim vs terracotta-rose shadow contrast (>=0.16)"
+    )
+    sky_patch = out_warped[int(0.10 * H):int(0.38 * H), int(0.55 * W):int(0.68 * W)]
+    r_s, g_s, b_s = sky_patch[..., 0], sky_patch[..., 1], sky_patch[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & ((delta_s / np.maximum(cmax_s, 1e-5)) > 0.18)
+    assert int(sky_px.sum()) >= 120
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.0, (
+        f"05-04b sky hue dropped below 203 deg: {float(np.percentile(hue_s[sky_px], 5)):.2f}"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r91_warm_cream_peach_backlit_cloud_crest"] is True
+    assert plume_3d["r91_graceful_cupped_reaching_hand_pose"] is True
+    for mod_name in ("bpy", "bmesh", "mathutils"):
+        if mod_name not in sys.modules:
+            m = types.ModuleType(mod_name)
+            if mod_name == "mathutils":
+                m.Vector = lambda *a, **k: a
+                m.Matrix = type("Matrix", (), {})
+                m.Euler = lambda *a, **k: a
+            sys.modules[mod_name] = m
+    import blockout_characters as bc
+    hand_3d = bc.compute_05_04b_backlit_hand_spec()
+    assert hand_3d["r91_graceful_closer_curved_four_fingers"] is True
+    assert hand_3d["r91_natural_thumb_index_gap_preserved"] is True
+    assert hand_3d["r91_crisp_golden_peach_backlit_finger_rim"] is True
+    assert hand_3d["r91_warm_terracotta_rose_palm_modeling"] is True
+    for name, spec in (("plume_3d", plume_3d), ("hand_3d", hand_3d)):
+        r91_keys = [k for k in spec["pigments_rgba"] if k.startswith("r91_")]
+        assert len(r91_keys) >= 2, f"{name} expected >= 2 Round 91 RGBA pigments, got {r91_keys}"
+        for k, rgba in spec["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+
+
 
 
 
