@@ -1958,9 +1958,9 @@ def sculpt_macro_white_petal(
     s_along_b = dx_b * ex_t + dy_b * ey_t
     s_across_b = dx_b * nx_t + dy_b * ny_t
     s_mid_p = 0.5 * (float(s_min) + float(s_max))
-    # Round 80: Compact cupped S-fold petal (1.210x boat span with pinched upturned left tip & deeper belly)
-    # balancing compact visual silhouette with Round 56/60 aspect & span invariants!
-    L_boat = float(L_span) * 1.216
+    # Round 88: Compact, deeply cupped botanical petal (1.210x boat span with gently pinched upturned left tip,
+    # deeper cupped belly, and distinctly curled/ruffled sunlit upper-right lip #FFF8E6; preserves R56/R60 aspect!)
+    L_boat = float(L_span) * 1.210
     u_raw_b = (s_along_b - s_mid_p) / L_boat + 0.5
     u_p = np.clip(u_raw_b, 0.0, 1.0)
     u_bin_f = u_p * float(n_bins - 1)
@@ -1981,37 +1981,37 @@ def sculpt_macro_white_petal(
     #    cradling the floating-boat cupped botanical petal (zero concentric rings, zero star-dots!).
     yy_all, xx_all = np.mgrid[0:H, 0:W].astype(np.float32)
 
-    # Round 69 + Round 74 + Round 80: Compact cupped S-fold petal sweeping from pinched upturned left tip
-    # through a deeper downward-curved belly up into a softly curled/ruffled bright-ivory upper-right crest!
+    # Round 69 + Round 74 + Round 80 + Round 88: Compact deeply cupped botanical petal sweeping from a gently
+    # pinched upturned left tip through a deeper cupped belly into a distinctly curled/ruffled sunlit upper-right lip!
     u_cl = np.clip(u_raw_b, 0.0, 1.0)
     spine_arch = (
-        -0.41 * W_mid * ((1.0 - u_cl) ** 2.22)
-        + 0.16 * W_mid * np.exp(-(((u_cl - 0.16) / 0.13) ** 2))
-        - 0.08 * W_mid * np.exp(-(((u_cl - 0.04) / 0.08) ** 2))
-        + 0.055 * W_mid * (np.maximum(np.sin(math.pi * u_cl), 0.0) ** 1.15)
-        + 0.10 * W_mid * np.maximum(np.sin(math.pi * u_cl), 0.0) * (u_cl - 0.36)
-        - 0.18 * W_mid * (u_cl ** 2.04)
+        -0.46 * W_mid * ((1.0 - u_cl) ** 2.18)
+        + 0.18 * W_mid * np.exp(-(((u_cl - 0.16) / 0.13) ** 2))
+        - 0.09 * W_mid * np.exp(-(((u_cl - 0.04) / 0.08) ** 2))
+        + 0.068 * W_mid * (np.maximum(np.sin(math.pi * u_cl), 0.0) ** 1.12)
+        + 0.12 * W_mid * np.maximum(np.sin(math.pi * u_cl), 0.0) * (u_cl - 0.34)
+        - 0.21 * W_mid * (u_cl ** 2.00)
     )
     # Tapered pointed left tip flowing into a pronounced S-fold cupped upper-right crest
-    left_pinch = 1.0 - 0.34 * np.exp(-(((u_cl - 0.07) / 0.118) ** 2))
-    concave_dip = 1.0 - 0.16 * np.exp(-(((u_cl - 0.27) / 0.18) ** 2))
-    # Round 65..80: Pronounced soft curled/ruffled S-fold upper-right crest (ZERO hard outlines, ZERO V-notch!)
+    left_pinch = 1.0 - 0.36 * np.exp(-(((u_cl - 0.07) / 0.116) ** 2))
+    concave_dip = 1.0 - 0.18 * np.exp(-(((u_cl - 0.27) / 0.18) ** 2))
+    # Round 65..88: Distinctly curled/ruffled sunlit upper-right lip (ZERO hard outlines, ZERO V-notch!)
     upper_right_flute = (
         1.0
-        + 0.40 * np.exp(-(((u_cl - 0.71) / 0.22) ** 2))
-        + 0.170 * np.sin((u_cl - 0.33) * 9.8) * np.clip((u_cl - 0.28) / 0.22, 0.0, 1.0)
-        + 0.104 * np.cos((u_cl - 0.43) * 18.4) * np.clip((u_cl - 0.38) / 0.20, 0.0, 1.0)
-        + 0.054 * np.sin((u_cl - 0.47) * 28.5) * np.clip((u_cl - 0.43) / 0.18, 0.0, 1.0) * np.clip((0.97 - u_cl) / 0.09, 0.0, 1.0)
+        + 0.45 * np.exp(-(((u_cl - 0.72) / 0.22) ** 2))
+        + 0.185 * np.sin((u_cl - 0.33) * 9.8) * np.clip((u_cl - 0.28) / 0.22, 0.0, 1.0)
+        + 0.112 * np.cos((u_cl - 0.43) * 18.4) * np.clip((u_cl - 0.38) / 0.20, 0.0, 1.0)
+        + 0.058 * np.sin((u_cl - 0.47) * 28.5) * np.clip((u_cl - 0.43) / 0.18, 0.0, 1.0) * np.clip((0.97 - u_cl) / 0.09, 0.0, 1.0)
     )
     right_slim = 1.0 - 0.095 * (np.clip((u_cl - 0.80) / 0.20, 0.0, 1.0) ** 1.25)
-    rim_undul = 1.0 + 0.050 * np.sin(u_cl * 7.8 - 0.42) * np.clip((u_cl - 0.20) / 0.36, 0.0, 1.0)
+    rim_undul = 1.0 + 0.054 * np.sin(u_cl * 7.8 - 0.42) * np.clip((u_cl - 0.20) / 0.36, 0.0, 1.0)
     td_top_w = W_mid * (
-        0.94 * (u_cl ** 0.70) * ((1.0 - u_cl) ** 0.42) * 2.04 * left_pinch * concave_dip * upper_right_flute * rim_undul * right_slim
-        + 0.030 * np.sin(math.pi * u_cl)
+        0.96 * (u_cl ** 0.70) * ((1.0 - u_cl) ** 0.42) * 2.06 * left_pinch * concave_dip * upper_right_flute * rim_undul * right_slim
+        + 0.032 * np.sin(math.pi * u_cl)
     )
     td_bot_w = W_mid * (
-        1.225 * (u_cl ** 0.64) * ((1.0 - u_cl) ** 0.40) * 2.02 * left_pinch * right_slim * (1.0 + 0.038 * np.sin(u_cl * 5.8 + 0.35))
-        + 0.042 * np.sin(math.pi * u_cl)
+        1.285 * (u_cl ** 0.64) * ((1.0 - u_cl) ** 0.40) * 2.04 * left_pinch * right_slim * (1.0 + 0.040 * np.sin(u_cl * 5.8 + 0.35))
+        + 0.046 * np.sin(math.pi * u_cl)
     )
     rim_wob = 0.014 * W_mid * np.sin(u_cl * 5.2 + 0.35)
     y_rel_td = (s_across_b - c_loc * 0.12) - spine_arch
@@ -2481,33 +2481,33 @@ def sculpt_macro_white_petal(
     glow_kiss = (inner_aura_w * (1.0 - td_alpha_full) * (0.09 + 0.02 * ls) * strength)[..., None]
     bg_arc_canvas = bg_arc_canvas * (1.0 - glow_kiss) + c_inner_aura[None, None, :] * glow_kiss
 
-    # Layer A5 (Round 64..80 + Round 82): Boosted tactile hog-bristle gouache swirl contrast in the matte
-    # Prussian-slate backdrop (#244058 / #2E4E68 swirling matte strokes against #0B1828 / #13263A deep Prussian-navy
-    # troughs, keeping B-G >= 0.10, zero circular airbrush halo ring, 0% cyan_teal) right around the petal silhouette!
+    # Layer A5 (Round 64..82 + Round 88): Bold tactile chunky overlapping concentric circular flat-brush
+    # hog-bristle Prussian-navy gouache sweeps (#0A192E, #142B46, #244260; hue 210-216 deg, zero concentric
+    # bullseye rings / zero discrete rectangular boxes, 0% cyan_teal) orbiting soft atmospheric mist glow!
     rng_tc = np.random.default_rng((int(seed) + 65552) & 0xFFFFFFFF)
-    c_tc_trough = np.array([0.043, 0.094, 0.188], dtype=np.float32)  # #0B1828-harmonized deep Prussian-navy trough (hue 216 deg)
-    c_tc_navy   = np.array([0.075, 0.149, 0.256], dtype=np.float32)  # #13263A-harmonized deep Prussian-navy groove (hue 215 deg)
-    c_tc_prus   = np.array([0.141, 0.246, 0.356], dtype=np.float32)  # #244058-harmonized matte Prussian-slate swirl (hue 211 deg)
-    c_tc_dust   = np.array([0.180, 0.302, 0.418], dtype=np.float32)  # #2E4E68-harmonized matte hog-bristle stroke (hue 209 deg)
-    c_tc_hi     = np.array([0.236, 0.368, 0.492], dtype=np.float32)  # luminous matte Prussian-slate bristle catch (hue 209 deg)
-    r_vortex_span = 0.55 * float(H)
-    n_r76_dabs = 156
+    c_tc_trough = np.array([0.039, 0.098, 0.180], dtype=np.float32)  # #0A192E deep Prussian-navy hog-bristle trough (hue 215 deg)
+    c_tc_navy   = np.array([0.078, 0.169, 0.275], dtype=np.float32)  # #142B46 rich Prussian-navy flat-brush sweep (hue 212 deg)
+    c_tc_prus   = np.array([0.141, 0.259, 0.376], dtype=np.float32)  # #244260 bold Prussian-slate hog-bristle sweep (hue 210 deg)
+    c_tc_dust   = np.array([0.188, 0.314, 0.435], dtype=np.float32)  # tactile orbiting Prussian-slate gouache crest (hue 209 deg)
+    c_tc_hi     = np.array([0.246, 0.382, 0.510], dtype=np.float32)  # luminous inner mist-orbit bristle catch (hue 209 deg)
+    r_vortex_span = 0.56 * float(H)
+    n_r76_dabs = 184
     for tc_i in range(n_r76_dabs):
-        # Pull tactile matte hog-bristle sweeps right around the petal silhouette (rf_t from 0.10) & across mid-field!
-        rf_t = float(rng_tc.uniform(0.10, 1.16))
-        ox_t = float(cx_p) + float(rng_tc.uniform(-0.24, 0.24)) * float(W)
-        oy_t = float(cy_p) + float(rng_tc.uniform(-0.17, 0.17)) * float(H)
-        ex_t_s = float(rng_tc.uniform(1.18, 1.78))
-        ey_t_s = float(rng_tc.uniform(0.62, 0.96))
-        rot_t = float(rng_tc.uniform(-0.42, 0.42))
+        # Pull bold chunky overlapping flat-brush hog-bristle sweeps right around the petal mist & across full field!
+        rf_t = float(rng_tc.uniform(0.12, 1.18))
+        ox_t = float(cx_p) + float(rng_tc.uniform(-0.20, 0.20)) * float(W)
+        oy_t = float(cy_p) + float(rng_tc.uniform(-0.15, 0.15)) * float(H)
+        ex_t_s = float(rng_tc.uniform(1.12, 1.66))
+        ey_t_s = float(rng_tc.uniform(0.68, 1.00))
+        rot_t = float(rng_tc.uniform(-0.38, 0.38))
         cr_t, sr_t = math.cos(rot_t), math.sin(rot_t)
 
         r_t_base = max(0.08 * H, rf_t * r_vortex_span * macro_push_scale * float(rng_tc.uniform(0.80, 1.18)))
-        sdr_t = float(rng_tc.uniform(-0.44, 0.44)) * max(r_t_base, 36.0 * s)
-        # Broader 14-32px full-width matte hog-bristle gouache sweeps (half-width 7.2..15.8 * s)
-        hw_t = float(rng_tc.uniform(7.2, 15.8)) * s
-        th_t0 = vortex_drift_rad * (1.16 - 0.06 * rf_t) + (2.0 * math.pi * tc_i / float(n_r76_dabs)) + float(rng_tc.uniform(-0.38, 0.38))
-        span_t = math.radians(float(rng_tc.uniform(28.0, 68.0)))
+        sdr_t = float(rng_tc.uniform(-0.42, 0.42)) * max(r_t_base, 38.0 * s)
+        # Chunkier 18-38px full-width flat-brush hog-bristle gouache sweeps (half-width 9.0..19.0 * s)
+        hw_t = float(rng_tc.uniform(9.0, 19.0)) * s
+        th_t0 = vortex_drift_rad * (1.16 - 0.06 * rf_t) + (2.0 * math.pi * tc_i / float(n_r76_dabs)) + float(rng_tc.uniform(-0.36, 0.36))
+        span_t = math.radians(float(rng_tc.uniform(34.0, 78.0)))
 
         r_min_t = max(0.0, r_t_base - 0.56 * abs(sdr_t) - hw_t * 2.4)
         r_max_t = r_t_base + 0.56 * abs(sdr_t) + hw_t * 2.4
@@ -2603,15 +2603,15 @@ def sculpt_macro_white_petal(
     out = out * (1.0 - bg_weight[..., None]) + bg_arc_canvas * bg_weight[..., None]
     h_out = h_out * (1.0 - bg_weight) + bg_arc_h * bg_weight
 
-    # Round 69..80 + Round 82: Richer luminous warm cream-ivory impasto strokes (#FFF9EC / #F5ECD8) sweeping
-    # along the curved longitudinal ridges from the pinched upturned left tip into the ruffled upper-right cup,
-    # contrasted against softer warm dove-grey / muted slate-taupe inner cup fold shadows (#C2C6CE / #A8B0BE)!
-    p_cream_hi   = np.array([0.964, 0.948, 0.872], dtype=np.float32)  # #FFF9EC-derived luminous warm cream-ivory highlight
-    p_cream_lit  = np.array([0.958, 0.930, 0.836], dtype=np.float32)  # #F5ECD8-derived rich warm cream-ivory body
-    p_ochre_vein = np.array([0.948, 0.904, 0.788], dtype=np.float32)  # warm cream-ivory sunlit crest accent
-    p_mid_ivory  = np.array([0.936, 0.908, 0.840], dtype=np.float32)  # luminous warm cream-ivory mid body
-    p_periwinkle = np.array([0.695, 0.722, 0.782], dtype=np.float32)  # #C2C6CE-harmonized soft warm dove-grey inner cup fold
-    p_moon_under = np.array([0.462, 0.502, 0.592], dtype=np.float32)  # muted slate-taupe cupped underside shadow (zero harsh blue!)
+    # Round 69..82 + Round 88: Warm-lit deeply cupped botanical petal (#FFF8E6 sunlit upper-right lip,
+    # #FFF6E2 warm-cream curving longitudinal ridge crests alternating with #A6B2C4 cool dove-periwinkle
+    # inner cup shadows; zero hard dark outlines, zero V-notch)!
+    p_cream_hi   = np.array([0.964, 0.946, 0.858], dtype=np.float32)  # #FFF8E6-derived sunlit curled upper-right lip
+    p_cream_lit  = np.array([0.962, 0.938, 0.840], dtype=np.float32)  # #FFF6E2-derived warm-cream longitudinal ridge crest
+    p_ochre_vein = np.array([0.948, 0.896, 0.768], dtype=np.float32)  # warm sunlit cream-ochre inner cup catchlight
+    p_mid_ivory  = np.array([0.942, 0.910, 0.828], dtype=np.float32)  # warm cream-ivory mid body
+    p_periwinkle = np.array([0.651, 0.698, 0.769], dtype=np.float32)  # #A6B2C4 cool dove-periwinkle inner cup shadow
+    p_moon_under = np.array([0.456, 0.504, 0.608], dtype=np.float32)  # deeper cool dove-periwinkle cupped underside shadow
 
     # 1) Round 32 + Round 53: Silky, smooth longitudinal curved hog-bristle gouache sweeps following the petal's
     #    natural length from its right cupped base to its delicate subtly upturned-left crescent tip.
@@ -2637,14 +2637,14 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - (0.74 * deep_cup_under)[..., None]) + p_moon_under[None, None, :] * (0.74 * deep_cup_under[..., None])
     pet_col = pet_col * (1.0 - tip_trans[..., None]) + p_periwinkle[None, None, :] * (0.28 * tip_trans[..., None]) + p_mid_ivory[None, None, :] * (0.72 * tip_trans[..., None])
 
-    # 2) Round 69..76 + Round 82: Richer luminous warm cream-ivory impasto strokes (#FFF9EC / #F5ECD8)
-    #    alternating with softer warm dove-grey / muted slate-taupe inner cup fold valleys (#C2C6CE / #A8B0BE)!
+    # 2) Round 69..82 + Round 88: 5 bold curving organic longitudinal gouache ridge/valley strokes
+    #    alternating #FFF6E2 warm-cream crests with #A6B2C4 cool dove-periwinkle inner cup shadows!
     vein_env = np.clip((u_p - 0.02) / 0.08, 0.0, 1.0) * np.clip((0.99 - u_p) / 0.07, 0.0, 1.0)
-    p_cream_hi_r44 = np.array([0.964, 0.946, 0.864], dtype=np.float32)  # #FFF9EC-derived warm cream-ivory brushstroke ridge
-    p_cream_warm   = np.array([0.956, 0.920, 0.816], dtype=np.float32)  # #F5ECD8-derived warm cream-ivory ridge crest
-    p_cool_ice     = np.array([0.858, 0.884, 0.926], dtype=np.float32)  # soft pearlescent dove-grey rim brushstroke
-    p_silver_fold  = np.array([0.742, 0.764, 0.808], dtype=np.float32)  # #C2C6CE soft warm dove-grey inner cup fold valley
-    p_deep_fold    = np.array([0.562, 0.598, 0.678], dtype=np.float32)  # #A8B0BE-harmonized muted slate-taupe lower cup valley
+    p_cream_hi_r44 = np.array([0.964, 0.946, 0.858], dtype=np.float32)  # #FFF8E6 sunlit curled upper-right lip & primary ridge
+    p_cream_warm   = np.array([0.962, 0.938, 0.840], dtype=np.float32)  # #FFF6E2 warm-cream curving ridge crest
+    p_cool_ice     = np.array([0.878, 0.892, 0.916], dtype=np.float32)  # soft warm-pearlescent lower rim brushstroke
+    p_silver_fold  = np.array([0.651, 0.698, 0.769], dtype=np.float32)  # #A6B2C4 cool dove-periwinkle inner cup valley
+    p_deep_fold    = np.array([0.542, 0.596, 0.694], dtype=np.float32)  # deeper cool dove-periwinkle lower cup valley
 
     # Crisp curved longitudinal hog-bristle gouache striations following the petal's cup (tactile, zero mottling!)
     fan_coord = (v_curve + 0.06 * np.sin(u_p * 5.2)) / (0.50 + 0.50 * (u_p ** 0.72))
@@ -2655,14 +2655,14 @@ def sculpt_macro_white_petal(
         0.66, 1.08,
     ).astype(np.float32)
 
-    # 5 primary paired longitudinal sunlit cream-ivory ridges & crisp curved dove-periwinkle gouache fold valleys
+    # 5 primary paired longitudinal warm-cream ridges (#FFF6E2) & cool dove-periwinkle inner cup valleys (#A6B2C4)
     ridge_specs = (
         # (v_center, u_arch_amp, width, ridge_weight, hollow_offset, hollow_weight, is_warm)
-        (-0.56, -0.10, 0.138, 0.94, +0.14, 0.68, True),
-        (-0.26, -0.06, 0.132, 0.92, +0.14, 0.72, True),
-        (+0.02, +0.08, 0.132, 0.90, +0.14, 0.72, True),
-        (+0.28, +0.10, 0.134, 0.70, +0.14, 0.66, False),
-        (+0.54, +0.08, 0.140, 0.56, +0.13, 0.58, False),
+        (-0.56, -0.11, 0.134, 0.95, +0.14, 0.74, True),
+        (-0.26, -0.07, 0.128, 0.94, +0.14, 0.78, True),
+        (+0.02, +0.08, 0.128, 0.92, +0.14, 0.76, True),
+        (+0.28, +0.11, 0.130, 0.74, +0.14, 0.70, True),
+        (+0.54, +0.09, 0.136, 0.58, +0.13, 0.62, False),
     )
     ridge_height_acc = np.zeros_like(u_p, dtype=np.float32)
     for r_idx, (v0_r, ua_r, rw_r, w_rdg, dv_h, w_hol, is_warm_r) in enumerate(ridge_specs):
@@ -3517,9 +3517,9 @@ def sculpt_05_03a_sunlit_face_planes(
             lit_plane = np.clip((sun_f - 0.42) / 0.36, 0.0, 1.0)[..., None]
             shd_plane = np.clip((0.46 - sun_f) / 0.38, 0.0, 1.0)[..., None]
 
-            c_skin_lit = np.array([0.946, 0.864, 0.774], dtype=np.float32)
-            c_skin_mid = np.array([0.896, 0.798, 0.722], dtype=np.float32)
-            c_skin_shd = np.array([0.808, 0.696, 0.654], dtype=np.float32)
+            c_skin_lit = np.array([0.941, 0.800, 0.698], dtype=np.float32)  # #F0CCB2 warm sunlit peach-blush cheek
+            c_skin_mid = np.array([0.898, 0.742, 0.638], dtype=np.float32)  # warm peach-blush midtone
+            c_skin_shd = np.array([0.851, 0.682, 0.580], dtype=np.float32)  # #D9AE94 soft jawline/neck shadow
             skin_col = c_skin_mid[None, None, :] * (1.0 - lit_plane) + c_skin_lit[None, None, :] * lit_plane
             skin_col = skin_col * (1.0 - 0.52 * shd_plane) + c_skin_shd[None, None, :] * (0.52 * shd_plane)
             # Blend 32% of clean original ref_img luminance/shading so natural cheek/neck contour stays authentic

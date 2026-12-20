@@ -3046,18 +3046,18 @@ def _paint_macro_white_petal_procedural(
     pyy, pxx = np.mgrid[py0:py1, px0:px1].astype(np.float32)
     dxp = pxx - fx
     dyp = pyy - fy
-    # Round 56: Wider, gentler floating-boat cupped wildflower petal arch (~14% broader span,
-    # gracefully pinched/upturned left tip, softly scalloped luminous upper-right crest)
-    L_boat_mp = L_mp * 1.14
+    # Round 56 + Round 88: More compact, deeply cupped botanical petal with gently pinched upturned left tip,
+    # distinctly curled/ruffled sunlit upper-right lip (#FFF8E6), and warm-cream (#FFF6E2) vs #A6B2C4 cup ridges
+    L_boat_mp = L_mp * 1.08
     u_r = (dxp * ca_m + dyp * sa_m) / L_boat_mp
     v_r = (-dxp * sa_m + dyp * ca_m) / W_mp
-    v_c = v_r - (0.28 * (u_r * u_r - 0.32) + 0.04 * u_r)
+    v_c = v_r - (0.31 * (u_r * u_r - 0.34) + 0.05 * u_r)
     u01 = (u_r + 1.0) * 0.5
     u_s = np.clip(u01, 0.0, 1.0)
-    left_pinch_p = 1.0 - 0.22 * np.exp(-(((u_s - 0.10) / 0.14) ** 2))
-    ur_scallop_p = 1.0 + 0.055 * np.sin((u_s - 0.40) * 5.8) * np.clip((u_s - 0.36) / 0.34, 0.0, 1.0)
-    asym = (1.0 + 0.14 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)) * left_pinch_p * np.where(v_c < 0, ur_scallop_p, 1.0)
-    hw_p = (np.maximum(u_s, 0.0) ** 0.66) * (np.maximum(1.0 - u_s, 0.0) ** 0.46) * 2.42 * asym
+    left_pinch_p = 1.0 - 0.25 * np.exp(-(((u_s - 0.09) / 0.13) ** 2))
+    ur_scallop_p = 1.0 + 0.068 * np.sin((u_s - 0.40) * 5.8) * np.clip((u_s - 0.34) / 0.32, 0.0, 1.0)
+    asym = (1.0 + 0.16 * np.where(v_c >= 0, 1.0, -1.0) * (u_s ** 0.75)) * left_pinch_p * np.where(v_c < 0, ur_scallop_p, 1.0)
+    hw_p = (np.maximum(u_s, 0.0) ** 0.66) * (np.maximum(1.0 - u_s, 0.0) ** 0.46) * 2.48 * asym
     paper_pt = get_paper_texture(H, W, state=b_state)[py0:py1, px0:px1]
     in_p = (u01 > 0.0) & (u01 < 1.0)
     # Soft tooth-modulated dry-brush edge feathering (dissolves crisp digital cutout edge)
@@ -3065,13 +3065,13 @@ def _paint_macro_white_petal_procedural(
     a_p = np.where(in_p, np.clip((1.15 * s - sdf_p) / (2.85 * s), 0.0, 1.0), 0.0).astype(np.float32)
     a_p *= np.clip(u01 / 0.032, 0.0, 1.0) * np.clip((1.0 - u01) / 0.036, 0.0, 1.0)
 
-    # Round 48 + Round 53: Luminous warm cream-ivory sunlit cup (#FFF8E6-#F5EBD2) vs. richer cupped
-    # silver-periwinkle fold shadows (#7E93C4 / #667CAE) matching REF 1797447251436.jpg
-    p_lit   = np.array([0.960, 0.934, 0.846], dtype=np.float32)  # #FFF8E6-derived warm cream-ivory curled crest
-    p_ochre = np.array([0.922, 0.863, 0.729], dtype=np.float32)  # warm sunlit cream-ivory base & primary rib
-    p_mid   = np.array([0.896, 0.878, 0.844], dtype=np.float32)  # warm pearlescent ivory halftone
-    p_cup   = np.array([0.494, 0.576, 0.769], dtype=np.float32)  # #7E93C4 richer cupped silver-periwinkle fold
-    p_under = np.array([0.400, 0.486, 0.682], dtype=np.float32)  # #667CAE deep cupped silver-periwinkle underside
+    # Round 48 + Round 53 + Round 88: Warm-lit botanical petal (#FFF8E6 curled upper-right lip, #FFF6E2 crests)
+    # vs cool dove-periwinkle inner cup shadows (#A6B2C4) matching REF 1797447251436.jpg
+    p_lit   = np.array([0.962, 0.946, 0.858], dtype=np.float32)  # #FFF8E6 warm sunlit curled upper-right lip
+    p_ochre = np.array([0.962, 0.938, 0.840], dtype=np.float32)  # #FFF6E2 warm-cream curving longitudinal ridge crest
+    p_mid   = np.array([0.934, 0.902, 0.824], dtype=np.float32)  # warm pearlescent cream-ivory halftone
+    p_cup   = np.array([0.651, 0.698, 0.769], dtype=np.float32)  # #A6B2C4 cool dove-periwinkle inner cup shadow
+    p_under = np.array([0.456, 0.504, 0.608], dtype=np.float32)  # deeper cool dove-periwinkle cupped underside
 
     # Normalized local cross-petal coordinate v_n in [-1, 1] (-1 = upper rim, +1 = lower curved underside)
     v_n = np.clip(v_c / np.maximum(hw_p, 0.12), -1.2, 1.2)

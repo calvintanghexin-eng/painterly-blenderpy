@@ -1750,6 +1750,10 @@ def sculpted_macro_petal_geometry(
         "r82_warm_cream_ivory_impasto_petal": True,
         "r82_warm_dove_slate_taupe_cup_folds": True,
         "r82_high_contrast_matte_prussian_swirl_backdrop": True,
+        "r88_compact_deeply_cupped_warm_petal": True,
+        "r88_petal_longitudinal_gouache_ridge_count": 5,
+        "r88_chunky_swirling_hog_bristle_prussian_vortex": True,
+        "r88_zero_outline_zero_v_notch_petal": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -1812,6 +1816,12 @@ def sculpted_macro_petal_geometry(
             "r82_vortex_prussian_2e4e68": (0.180, 0.302, 0.418, 1.0),
             "r82_vortex_trough_0b1828": (0.043, 0.094, 0.188, 1.0),
             "r82_vortex_trough_13263a": (0.075, 0.149, 0.256, 1.0),
+            "r88_petal_curled_lip_fff8e6": (0.964, 0.946, 0.858, 1.0),
+            "r88_petal_ridge_crest_fff6e2": (0.962, 0.938, 0.840, 1.0),
+            "r88_petal_cup_dove_a6b2c4": (0.651, 0.698, 0.769, 1.0),
+            "r88_vortex_prussian_0a192e": (0.039, 0.098, 0.180, 1.0),
+            "r88_vortex_prussian_142b46": (0.078, 0.169, 0.275, 1.0),
+            "r88_vortex_prussian_244260": (0.141, 0.259, 0.376, 1.0),
         },
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
@@ -1960,6 +1970,10 @@ def sculpted_cumulus_billow_geometry(
         "r87_05_01a_multi_step_periwinkle_shadow_facets": True,
         "r87_05_01a_companion_puff_four_tier_bifeng": True,
         "r87_05_01a_shadow_plane_target_frac": 0.35,
+        "r88_05_01a_inward_ul_cumulus_x_range": (0.14, 0.42),
+        "r88_05_01a_detached_mid_sky_companion_x_range": (0.36, 0.52),
+        "r88_05_01a_detached_mid_sky_companion_y_range": (0.14, 0.34),
+        "r88_05_01a_visible_periwinkle_shadow_facets": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -1994,6 +2008,9 @@ def sculpted_cumulus_billow_geometry(
             "r87_05_01a_shadow_7b8fb2": (0.482, 0.561, 0.698, 1.0),
             "r87_05_01a_halftone_9eb0cc": (0.620, 0.690, 0.800, 1.0),
             "r87_05_01a_crest_fff8e4": (0.962, 0.949, 0.878, 1.0),
+            "r88_05_01a_shadow_7d92b6": (0.490, 0.573, 0.714, 1.0),
+            "r88_05_01a_halftone_9eb0ce": (0.620, 0.690, 0.808, 1.0),
+            "r88_05_01a_crest_fff7e4": (0.962, 0.945, 0.868, 1.0),
         },
     }
 
@@ -3508,6 +3525,9 @@ def compute_05_03a_foreground_overlap_grass(
         "r83_broken_chunky_gouache_cumulus_puffs": True,
         "r83_richer_meadow_depth_luma_calibrated": True,
         "r83_lower_right_wildflower_clover_dots_count": 6,
+        "r88_crisp_scattered_meadow_wildflowers_count": 14,
+        "r88_wildflower_petal_dabs_per_blossom": (4, 5),
+        "r88_enriched_warm_ochre_vs_olive_moss_reeds": True,
         "pigments": {
             "sunlit_golden_ochre": np.array([0.892, 0.836, 0.376], dtype=np.float32),
             "olive_moss_underside": np.array([0.242, 0.348, 0.148], dtype=np.float32),
@@ -3547,6 +3567,10 @@ def compute_05_03a_foreground_overlap_grass(
             "r83_meadow_deep_olive_moss": (0.286, 0.345, 0.141, 1.0),
             "r83_cumulus_sunlit_ivory": (0.958, 0.945, 0.892, 1.0),
             "r83_cumulus_periwinkle_underside": (0.648, 0.712, 0.812, 1.0),
+            "r88_wildflower_crisp_white_fffdf6": (0.960, 0.948, 0.896, 1.0),
+            "r88_wildflower_calyx_shadow_olive": (0.298, 0.356, 0.168, 1.0),
+            "r88_reed_warm_ochre_crest": (0.918, 0.846, 0.478, 1.0),
+            "r88_reed_deep_olive_moss_root": (0.132, 0.204, 0.078, 1.0),
         },
     }
 

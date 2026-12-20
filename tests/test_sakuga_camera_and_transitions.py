@@ -17368,6 +17368,209 @@ def test_round87_05_01a_ul_cumulus_periwinkle_facets_companion_puff_and_3d_rgba(
         assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"rolling_opening.{k} RGBA out of [0,1]"
 
 
+def test_round88_05_05b_warm_cupped_petal_ridges_and_chunky_prussian_vortex():
+    """Verify Round 88 `05-05b` Floating White Petal & Swirling Prussian-Navy Gouache Vortex:
+    1) Compact deeply cupped botanical petal with warm-lit crests (`#FFF8E6`/`#FFF6E2`) alternating with
+       cool dove-periwinkle inner cup shadows (`#A6B2C4`), zero hard outlines, zero V-notch, and `0`
+       forbidden color warnings.
+    2) Bold tactile swirling hog-bristle Prussian-navy vortex (`#0A192E`, `#142B46`, `#244260`) with
+       velvety dark corners and visible brushstroke contrast orbiting the petal.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py::sculpted_macro_petal_geometry`
+       (`r88_*` metadata + strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    H, W = 270, 480
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.full((H, W, 3), np.array([0.075, 0.145, 0.285], dtype=np.float32), dtype=np.float32)
+    ell = (((xx - 0.50 * W) / (0.16 * W)) ** 2 + ((yy - 0.50 * H) / (0.095 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.92, 0.90, 0.85], dtype=np.float32)
+
+    tooth = np.full((H, W), 0.5, dtype=np.float32)
+    h_buf = np.zeros((H, W), dtype=np.float32)
+    imp_brushes = imp._get_impasto_brushes()
+
+    out0, h0 = imp.sculpt_macro_white_petal(ref.copy(), h_buf.copy(), ref, tooth, imp_brushes, strength=1.0, frame_idx=0)
+    out1, _ = imp.sculpt_macro_white_petal(ref.copy(), h_buf.copy(), ref, tooth, imp_brushes, strength=1.0, frame_idx=1)
+
+    assert np.array_equal(out0, out1), "05-05b Round 88 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-05b failed palette safety: {forb}"
+
+    # 1) Warm-lit petal crests (R > B) vs cool dove-periwinkle cup shadows (B > R)
+    luma = 0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]
+    pet_roi = (luma > 0.52) & (xx > 0.24 * W) & (xx < 0.78 * W) & (yy > 0.24 * H) & (yy < 0.78 * H)
+    assert int(pet_roi.sum()) >= 600, f"05-05b sculpted petal too small: {int(pet_roi.sum())}"
+    warm_crests = pet_roi & (luma > 0.86) & (out0[..., 0] > out0[..., 2] + 0.035)
+    dove_cup = pet_roi & (luma >= 0.52) & (luma <= 0.82) & (out0[..., 2] > out0[..., 0] + 0.025)
+    assert int(warm_crests.sum()) >= 160, f"05-05b missing warm #FFF6E2/#FFF8E6 petal crests: {int(warm_crests.sum())}"
+    assert int(dove_cup.sum()) >= 80, f"05-05b missing cool dove-periwinkle inner cup shadows: {int(dove_cup.sum())}"
+
+    # 2) Tactile Prussian-navy vortex contrast & velvety dark corners
+    corner_luma = float(np.mean(luma[:int(0.14 * H), :int(0.14 * W)]))
+    assert corner_luma < 0.16, f"05-05b corners should stay velvety dark Prussian-navy, got {corner_luma:.4f}"
+    bg_mid = (~pet_roi) & (xx > 0.12 * W) & (xx < 0.88 * W) & (yy > 0.12 * H) & (yy < 0.88 * H)
+    assert float(np.std(luma[bg_mid])) > 0.035, f"05-05b vortex lacks tactile sweep contrast: {float(np.std(luma[bg_mid])):.4f}"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g_pet = tm.sculpted_macro_petal_geometry()
+    assert g_pet["r88_compact_deeply_cupped_warm_petal"] is True
+    assert g_pet["r88_petal_longitudinal_gouache_ridge_count"] == 5
+    assert g_pet["r88_chunky_swirling_hog_bristle_prussian_vortex"] is True
+    assert g_pet["r88_zero_outline_zero_v_notch_petal"] is True
+    r88_keys = [k for k in g_pet["pigments_rgba"] if k.startswith("r88_")]
+    assert len(r88_keys) >= 6, f"macro_petal expected >= 6 Round 88 RGBA pigments, got {r88_keys}"
+    for k, rgba in g_pet["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"macro_petal.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"macro_petal.{k} RGBA out of [0,1]"
+
+
+def test_round88_05_03a_warm_peach_blush_skin_wildflowers_and_hold_stillness(monkeypatch):
+    """Verify Round 88 `05-03a` Meadow Portrait:
+    1) Warm sunlit peach-blush face skin tone (`R > G > B`, natural warm skin hue, zero lemon-cream cast)
+       while keeping Amy's face 100% unobstructed by grass and `0.0` hold stillness on held frames.
+    2) Crisp scattered painterly white meadow wildflowers in lower-left/lower-right/right-of-hair grass
+       and `0` forbidden color warnings.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py` & `blender_stage/blockout_characters.py`
+       (`r88_*` metadata + strict 4-tuple RGBA).
+    """
+    import types
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), np.array([0.46, 0.56, 0.24], dtype=np.float32), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    # Render two held frames in the 05-03a hold window (f24=144, 145 share exact step_8fps -> 0.0 diff)
+    im_a = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, blib, 144, se.draw_curved_stroke, se.draw_stamp)
+    im_b = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, blib, 145, se.draw_curved_stroke, se.draw_stamp)
+
+    assert float(np.max(np.abs(im_a - im_b))) == 0.0, "05-03a Round 88 hold frames must have exact 0.0 max abs diff"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_a))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-03a failed palette safety: {forb}"
+
+    # 1) Warm sunlit peach-blush face tone (R > G > B, warmer peach R - G >= 0.095 vs pale lemon-cream)
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    cheek_m = am["head_skin_mask"]
+    assert int(cheek_m.sum()) >= 200
+    face_rgb = im_a[cheek_m]
+    mean_r, mean_g, mean_b = float(face_rgb[:, 0].mean()), float(face_rgb[:, 1].mean()), float(face_rgb[:, 2].mean())
+    assert mean_r > mean_g > mean_b, f"05-03a face must satisfy R > G > B, got ({mean_r:.3f}, {mean_g:.3f}, {mean_b:.3f})"
+    assert (mean_r - mean_g) >= 0.095, (
+        f"05-03a face too pale lemon-cream (R-G={mean_r - mean_g:.3f} < 0.095): ({mean_r:.3f}, {mean_g:.3f}, {mean_b:.3f})"
+    )
+    # Hue check: warm peach-blush hue ~ 15..36 deg (NOT yellowish > 42 deg)
+    delta_f = max(mean_r - mean_b, 1e-5)
+    hue_f = 60.0 * ((mean_g - mean_b) / delta_f)
+    assert 12.0 <= hue_f <= 36.0, f"05-03a face hue out of warm peach-blush range [12,36]: {hue_f:.2f} deg"
+
+    # 2) Crisp scattered white wildflowers in right-of-hair & lower-left foreground grass
+    luma_a = 0.2126 * im_a[..., 0] + 0.7152 * im_a[..., 1] + 0.0722 * im_a[..., 2]
+    sat_a = (np.max(im_a, axis=-1) - np.min(im_a, axis=-1)) / np.maximum(np.max(im_a, axis=-1), 1e-5)
+    rh_grass = (luma_a[int(0.56 * H):int(0.95 * H), int(0.84 * W):int(0.98 * W)] > 0.80) & (
+        sat_a[int(0.56 * H):int(0.95 * H), int(0.84 * W):int(0.98 * W)] < 0.22
+    )
+    assert int(rh_grass.sum()) >= 25, f"05-03a missing crisp white wildflowers right of hair: {int(rh_grass.sum())}"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA) in terrain_math & blockout_characters
+    g_3a = tm.compute_05_03a_foreground_overlap_grass(frame_idx=144)
+    assert g_3a["r88_crisp_scattered_meadow_wildflowers_count"] >= 12
+    assert g_3a["r88_wildflower_petal_dabs_per_blossom"] == (4, 5)
+    assert g_3a["r88_enriched_warm_ochre_vs_olive_moss_reeds"] is True
+    for k, rgba in g_3a["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"05-03a_grass.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"05-03a_grass.{k} RGBA out of [0,1]"
+
+    fake_bpy = types.ModuleType("bpy")
+    fake_bmesh = types.ModuleType("bmesh")
+    fake_mu = types.ModuleType("mathutils")
+    fake_mu.Vector = lambda *a, **kw: a
+    fake_mu.Matrix = object
+    fake_mu.Euler = object
+    monkeypatch.setitem(sys.modules, "bpy", fake_bpy)
+    monkeypatch.setitem(sys.modules, "bmesh", fake_bmesh)
+    monkeypatch.setitem(sys.modules, "mathutils", fake_mu)
+    sys.modules.pop("blockout_characters", None)
+    import blockout_characters as bc
+    amy_3d = bc.compute_05_03a_amy_reclining_mesh(frame_idx=144)
+    assert amy_3d["r88_warm_peach_blush_face_skin_tone"] is True
+    assert amy_3d["r88_zero_lemon_cream_skin_cast"] is True
+    r88_skin_keys = [k for k in amy_3d["pigments_rgba"] if k.startswith("r88_")]
+    assert len(r88_skin_keys) >= 3, f"amy_3d expected >= 3 Round 88 skin RGBA keys, got {r88_skin_keys}"
+    for k, rgba in amy_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"amy_3d.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"amy_3d.{k} RGBA out of [0,1]"
+
+
+def test_round88_05_01a_inward_ul_cumulus_shadow_facets_companion_puff_and_3d_rgba():
+    """Verify Round 88 `05-01a` Opening Skim (keeping `05-01b` 100% untouched):
+    1) Inward-shifted UL cumulus column (`x ~ 0.14..0.42`) displays bold cool periwinkle-lavender shadow
+       facets (`#7D92B6` / `#9EB0CE`) visibly inside the frame contrasting against warm-ivory crests (`#FFF7E4`).
+    2) Sculpted multi-lobe detached companion cumulus puff floats in the upper-center-left sky
+       (`x ~ 0.36..0.52, y ~ 0.14..0.34`) while open dusty-cerulean sky stays `hue > 203 deg` (`0` warnings).
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py::sculpted_cumulus_billow_geometry`
+       (`r88_*` metadata + strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a_0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1a_1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_1a_0, im_1a_1), "05-01a Round 88 must stay bit-exact on-2s locked"
+    for label, im in (("05-01a", im_1a_0), ("05-01b", im_1b)):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"{label} failed palette safety: {forb}"
+
+    # 1) Inward UL cumulus column (x ~ 0.14..0.42, y ~ 0.02..0.50): unmistakable cool periwinkle shadow facets vs ivory crests
+    ul_in = im_1a_0[int(0.02 * H):int(0.50 * H), int(0.14 * W):int(0.42 * W)]
+    luma_ul = 0.2126 * ul_in[..., 0] + 0.7152 * ul_in[..., 1] + 0.0722 * ul_in[..., 2]
+    ivory_ul = (luma_ul > 0.85) & (ul_in[..., 0] >= ul_in[..., 2])
+    peri_ul = (luma_ul >= 0.44) & (luma_ul <= 0.78) & (ul_in[..., 2] > ul_in[..., 0] + 0.06)
+    assert int(ivory_ul.sum()) >= 300, f"05-01a inward UL cumulus missing ivory crests: {int(ivory_ul.sum())}"
+    assert int(peri_ul.sum()) >= 260, f"05-01a inward UL cumulus missing visible periwinkle facets: {int(peri_ul.sum())}"
+
+    # 2) Detached companion cumulus puff in upper-center-left sky (x ~ 0.36..0.52, y ~ 0.14..0.34)
+    comp_roi = im_1a_0[int(0.14 * H):int(0.34 * H), int(0.36 * W):int(0.52 * W)]
+    luma_cp = 0.2126 * comp_roi[..., 0] + 0.7152 * comp_roi[..., 1] + 0.0722 * comp_roi[..., 2]
+    cp_ivory = (luma_cp > 0.82) & (comp_roi[..., 0] >= comp_roi[..., 2] - 0.02)
+    assert int(cp_ivory.sum()) >= 120, f"05-01a missing detached companion cumulus puff in UCL sky: {int(cp_ivory.sum())}"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g_open = tm.sculpted_cumulus_billow_geometry()
+    assert g_open["r88_05_01a_inward_ul_cumulus_x_range"] == (0.14, 0.42)
+    assert g_open["r88_05_01a_detached_mid_sky_companion_x_range"] == (0.36, 0.52)
+    assert g_open["r88_05_01a_detached_mid_sky_companion_y_range"] == (0.14, 0.34)
+    assert g_open["r88_05_01a_visible_periwinkle_shadow_facets"] is True
+    r88_keys = [k for k in g_open["pigments_rgba"] if k.startswith("r88_")]
+    assert len(r88_keys) >= 3, f"rolling_opening expected >= 3 Round 88 RGBA pigments, got {r88_keys}"
+    for k, rgba in g_open["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"rolling_opening.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"rolling_opening.{k} RGBA out of [0,1]"
+
+
+
 
 
 

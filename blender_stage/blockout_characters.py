@@ -1417,6 +1417,8 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
         "seamless_neck_collar_no_green_gap": True,
         "wider_warm_peach_neck_bridge": True,
         "sculptural_dress_periwinkle_shadow_folds": True,
+        "r88_warm_peach_blush_face_skin_tone": True,
+        "r88_zero_lemon_cream_skin_cast": True,
         "pigments": {
             "dress_cream_lit": np.array([0.937, 0.925, 0.894], dtype=np.float32),      # #EFECE4 warm sunlit ivory linen
             "dress_periwinkle_shd": np.array([0.710, 0.741, 0.816], dtype=np.float32), # #B5BDD0 cool periwinkle-lavender crease shadow
@@ -1445,6 +1447,9 @@ def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
             "r71_neck_warm_peach_shadow": _srgb_to_lin((0.788, 0.592, 0.478)),
             "r73_dress_sculptural_periwinkle_fold": _srgb_to_lin((0.710, 0.741, 0.816)),
             "r73_dress_sculptural_valley_fold": _srgb_to_lin((0.556, 0.608, 0.738)),
+            "r88_skin_peach_blush_lit_f0ccb2": (0.941, 0.800, 0.698, 1.0),
+            "r88_skin_jawline_shadow_d9ae94": (0.851, 0.682, 0.580, 1.0),
+            "r88_skin_cheek_blush": (0.928, 0.712, 0.626, 1.0),
         },
     }
 
