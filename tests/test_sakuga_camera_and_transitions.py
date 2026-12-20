@@ -19051,6 +19051,260 @@ def test_round94_05_05b_3_lobe_ruffled_petal_silhouette_and_fanning_bristle_stre
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 95 Tests: 05-01a Sweeping Gouache Sky, Sculpted Multi-Tier UL Cumulus
+# & Sunlit Inner Grass Tips; 05-04b Sculptural Hand/Knuckle Modeling, Fuller
+# Folded Linen Cuff & Sky Sweeps; 05-05b Sleeker Cupped-Camellia Silhouette,
+# High-Contrast Fold Ridges & Broader Slate-Indigo Swirling Vortex
+# ===========================================================================
+
+
+def test_round95_05_01a_sweeping_gouache_sky_sculpted_ul_cumulus_and_sunlit_grass_tips():
+    """Verify Round 95 `05-01a` (`05-01b` 100% untouched):
+      1) Sweeping, gently arcing broad-brush cerulean-slate gouache sky brushwork breaking up uniform blue
+         while keeping sky hue strictly `>= 203.0 deg` and `0` forbidden colors.
+      2) Multi-tiered sculpted upper-left cumulus mass carving warm cream-ivory sunlit crowns (`#FBF6EA`)
+         over richer cool lavender-slate undersides (`#9BAEC8`) — no flat blown-out white blob.
+      3) Enriched warmer golden-ochre sunlit inner grass tips & looser lower grass bed brushwork,
+         bit-exact on-2s lock, `05-01b` distinctness, and coupled 3D parity (`r95_*` + 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    c1a_0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    c1a_1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    c1b_44 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 44, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(c1a_0, c1a_1), "05-01a Round 95 must remain bit-exact on-2s locked"
+    assert float(np.abs(c1a_0 - c1b_44).mean()) >= 0.14, "05-01a and 05-01b must remain visually distinct"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c1a_0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0, f"05-01a Round 95 failed palette safety: {chk}"
+
+    # 1) Sweeping broad-brush cerulean-slate sky with hue >= 203.0 deg and non-uniform brushstroke tonal range
+    sky_bowl = c1a_0[int(0.18 * H):int(0.56 * H), int(0.46 * W):int(0.64 * W)]
+    r_s, g_s, b_s = sky_bowl[..., 0], sky_bowl[..., 1], sky_bowl[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & ((delta_s / np.maximum(cmax_s, 1e-5)) > 0.16)
+    assert float(sky_px.mean()) >= 0.72
+    assert float(np.percentile(hue_s[sky_px], 5)) >= 203.0, (
+        f"05-01a sky p5 hue dropped below 203.0 deg: {float(np.percentile(hue_s[sky_px], 5)):.2f}"
+    )
+    sky_luma = 0.2126 * r_s + 0.7152 * g_s + 0.0722 * b_s
+    assert float(np.percentile(sky_luma[sky_px], 95) - np.percentile(sky_luma[sky_px], 5)) >= 0.06, (
+        "Expected sweeping gouache brushwork variation in 05-01a open sky bowl"
+    )
+
+    # 2) Sculpted multi-tier UL cumulus: rich cool lavender-slate undersides + warm cream-ivory crowns (not a flat white blob)
+    ul_roi = c1a_0[int(0.02 * H):int(0.50 * H), int(0.14 * W):int(0.38 * W)]
+    lu_ul = 0.2126 * ul_roi[..., 0] + 0.7152 * ul_roi[..., 1] + 0.0722 * ul_roi[..., 2]
+    ul_crowns = (lu_ul > 0.85) & (ul_roi[..., 0] >= ul_roi[..., 2])
+    ul_unders = (lu_ul >= 0.46) & (lu_ul <= 0.78) & ((ul_roi[..., 2] - ul_roi[..., 0]) > 0.06)
+    assert int(ul_crowns.sum()) >= 380 and int(ul_unders.sum()) >= 600, (
+        f"Expected sculpted UL cumulus crowns ({int(ul_crowns.sum())}) & lavender-slate undersides ({int(ul_unders.sum())})"
+    )
+
+    # 3) Sunlit golden-ochre inner grass tips on both flanks
+    left_tips = c1a_0[int(0.34 * H):int(0.82 * H), int(0.14 * W):int(0.38 * W)]
+    right_tips = c1a_0[int(0.30 * H):int(0.82 * H), int(0.68 * W):int(0.92 * W)]
+    for side_lbl, roi_t in (("left", left_tips), ("right", right_tips)):
+        gold_tip = (roi_t[..., 0] > 0.68) & (roi_t[..., 1] > 0.60) & (roi_t[..., 2] < 0.46) & ((roi_t[..., 0] - roi_t[..., 2]) > 0.25)
+        assert int(gold_tip.sum()) >= 80, f"Expected warm golden-ochre sunlit inner grass tips on {side_lbl} flank, got {int(gold_tip.sum())}"
+
+    # 4) Coupled 3D mirror parity (strictly gated on shot_id == "05-01a", strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r95_05_01a_sweeping_gouache_sky_brushwork"] is True
+    assert spec_1a["r95_05_01a_sculpted_multi_tier_ul_cumulus"] is True
+    assert spec_1a["r95_05_01a_warm_golden_ochre_inner_grass_tips"] is True
+    assert spec_02["r95_05_01a_sweeping_gouache_sky_brushwork"] is False
+    assert billow_3d["r95_05_01a_sculpted_multi_tiered_ul_cumulus"] is True
+    for name, sp in (("spec_1a", spec_1a), ("billow_3d", billow_3d)):
+        r95_keys = [k for k in sp["pigments_rgba"] if k.startswith("r95_")]
+        assert len(r95_keys) >= 4, f"{name} expected >= 4 Round 95 RGBA pigments"
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round95_05_04b_sculptural_hand_modeling_fuller_folded_cuff_and_sky_sweeps():
+    """Verify Round 95 `05-04b`:
+      1) Crisp sculptural broad-brush hand/knuckle gouache modeling with deeper warm terracotta-umber shadow
+         planes contrasting bright warm golden-cream backlit left-edge finger rims.
+      2) Fuller, loosely folded warm-ivory linen cuff/sleeve at bottom-center wrist with cool periwinkle-lavender
+         shadow folds.
+      3) Directional broad-brush sky sweeps (`hue >= 203.0 deg`), subtle warm golden-cream lower horizon glow,
+         `0` forbidden colors, bit-exact on-2s lock, and coupled 3D parity (`r95_*` + 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(95048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=95048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=95048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 95 must stay bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04b Round 95 failed palette safety: {forb}"
+
+    # 1) Sculptural hand modeling: deeper terracotta-umber shadow planes vs bright golden-cream rim
+    hand_roi = out0[int(0.26 * H):int(0.76 * H), int(0.30 * W):int(0.64 * W)]
+    skin_px = (hand_roi[..., 0] > hand_roi[..., 2] + 0.08) & (hand_roi[..., 0] > hand_roi[..., 1] + 0.02)
+    assert int(skin_px.sum()) >= 500
+    skin_luma = 0.2126 * hand_roi[skin_px, 0] + 0.7152 * hand_roi[skin_px, 1] + 0.0722 * hand_roi[skin_px, 2]
+    assert float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 10)) >= 0.21, (
+        f"Expected crisp sculptural hand modeling contrast (>=0.21), got {float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 10)):.4f}"
+    )
+
+    # 2) Fuller folded warm-ivory linen cuff with cool periwinkle-lavender shadow folds
+    cuff_roi = out0[int(0.72 * H):H, int(0.42 * W):int(0.66 * W)]
+    cuff_luma = 0.2126 * cuff_roi[..., 0] + 0.7152 * cuff_roi[..., 1] + 0.0722 * cuff_roi[..., 2]
+    cuff_ivory = (cuff_luma > 0.80) & (np.abs(cuff_roi[..., 0] - cuff_roi[..., 2]) < 0.12)
+    cuff_peri = (cuff_luma >= 0.36) & (cuff_luma <= 0.76) & ((cuff_roi[..., 2] - cuff_roi[..., 0]) > 0.08)
+    assert int(cuff_ivory.sum()) >= 120 and int(cuff_peri.sum()) >= 120, (
+        f"Expected fuller folded warm-ivory ({int(cuff_ivory.sum())}) & cool periwinkle-lavender ({int(cuff_peri.sum())}) cuff folds"
+    )
+
+    # 3) Sky hue >= 203.0 deg in mid-upper sky corridor
+    sky_patch = out0[int(0.10 * H):int(0.36 * H), int(0.56 * W):int(0.68 * W)]
+    r_s, g_s, b_s = sky_patch[..., 0], sky_patch[..., 1], sky_patch[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & ((delta_s / np.maximum(cmax_s, 1e-5)) > 0.18)
+    assert int(sky_px.sum()) >= 100 and float(np.percentile(hue_s[sky_px], 5)) >= 203.0
+
+    # 4) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r95_sculptural_hand_knuckle_terracotta_umber_planes"] is True
+    assert plume_3d["r95_left_edge_finger_golden_cream_backlit_rim"] is True
+    assert plume_3d["r95_fuller_folded_warm_ivory_periwinkle_linen_cuff"] is True
+    assert plume_3d["r95_directional_sky_sweeps_and_golden_horizon_glow"] is True
+    r95_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r95_")]
+    assert len(r95_keys) >= 6
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"sculpted_backlit_cloud_plume_geometry.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round95_05_05b_sleeker_camellia_fold_contrast_and_broader_slate_vortex():
+    """Verify Round 95 `05-05b`:
+      1) Sleeker tapered-left / cupped-right 3-lobe camellia silhouette with higher-contrast directional
+         warm-ivory (`#FAF8F2`) hog-bristle fold ridges over deeper cool dove-periwinkle (`#8C9EB8`) valleys.
+      2) Broader chunky flat-bristle swirling vortex strokes with slate-indigo mid-tone sweeps contrasting
+         deep midnight-navy outer corners — zero thin concentric rings, crisp macro `笔锋` rim, `0% cyan_teal`.
+      3) Bit-exact on-2s lock and coupled 3D parity (`r95_*` + strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(95055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, h_out0 = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=95055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=95055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 95 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0, f"05-05b Round 95 failed palette safety: {chk}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    py_i, px_i = np.where(pet_m)
+    assert len(py_i) >= 1600
+
+    # 1) High-contrast warm-ivory fold ridges over deeper cool dove-periwinkle (#8C9EB8) recessed cup valleys
+    pet_contrast = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_contrast >= 0.24, f"Expected high-contrast folded gouache petal (>=0.24), got {pet_contrast:.4f}"
+    ivory_ridges = pet_m & (luma > 0.89) & (out0[..., 0] >= out0[..., 2])
+    dove_valleys = pet_m & (luma >= 0.50) & (luma <= 0.80) & ((out0[..., 2] - out0[..., 0]) >= 0.04)
+    assert int(ivory_ridges.sum()) >= 220 and int(dove_valleys.sum()) >= 200, (
+        f"Expected warm-ivory ridges ({int(ivory_ridges.sum())}) & deeper dove-periwinkle valleys ({int(dove_valleys.sum())})"
+    )
+
+    # 2) Broader chunky slate-indigo swirling vortex contrasting deep midnight corners (zero thin scratchy rings)
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    mid_halo = (r_ell >= 0.40) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    vortex_contrast = float(np.percentile(luma[mid_halo], 95) - np.percentile(luma[mid_halo], 5))
+    assert vortex_contrast >= 0.13, f"Expected broader slate-indigo vortex contrast (>=0.13), got {vortex_contrast:.4f}"
+    assert float(luma[corners].mean()) < 0.14
+    gy_v, gx_v = np.gradient(luma)
+    assert float(np.percentile(np.sqrt(gx_v * gx_v + gy_v * gy_v)[mid_halo], 95)) < 0.060
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["r95_sleeker_tapered_left_cupped_right_camellia"] is True
+    assert pet_3d["r95_high_contrast_ivory_ridge_vs_dove_cup_valley"] is True
+    assert pet_3d["r95_broader_chunky_slate_indigo_vortex_sweeps"] is True
+    assert pet_3d["r95_vortex_flat_bristle_half_width_px_range"] == (22.0, 40.0)
+    r95_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r95_")]
+    assert len(r95_keys) >= 5
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"sculpted_macro_petal_geometry.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
