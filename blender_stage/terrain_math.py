@@ -1927,6 +1927,10 @@ def sculpted_cumulus_billow_geometry(
         "tactile_curved_gouache_sky_bowl": True,
         "dry_brush_tooth_feathered_edges": True,
         "cloud_lighting_polarity": "sunlit_top_soft_periwinkle_underside",
+        "r84_flat_brush_chisel_tip_slabs": True,
+        "r84_directional_hog_bristle_rake": True,
+        "r84_max_edge_aa_px": 0.72,
+        "r84_zero_gaussian_cloud_blur": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -1946,6 +1950,9 @@ def sculpted_cumulus_billow_geometry(
             "under_slate_deep": (0.368, 0.482, 0.690, 1.0),
             "sky_gouache_deep": (0.262, 0.456, 0.786, 1.0),
             "sky_gouache_lit": (0.528, 0.692, 0.916, 1.0),
+            "r84_sunlit_cream_fbf4e0": (0.962, 0.949, 0.878, 1.0),
+            "r84_periwinkle_slab_a4b4d0": (0.643, 0.706, 0.816, 1.0),
+            "r84_slate_slab_7e92b8": (0.494, 0.573, 0.722, 1.0),
         },
     }
 
@@ -2136,6 +2143,9 @@ def sculpted_backlit_cloud_plume_geometry(
             "r82_plume_backlit_crest_fff7e2": (0.962, 0.948, 0.874, 1.0),
             "r82_plume_underside_peri_96a9c6": (0.588, 0.663, 0.776, 1.0),
             "r82_fingertip_warm_backlight": (0.924, 0.908, 0.838, 1.0),
+            "r84_diag_slab_cream_fbf4e0": (0.962, 0.949, 0.878, 1.0),
+            "r84_diag_slab_peri_a4b4d0": (0.643, 0.706, 0.816, 1.0),
+            "r84_diag_slab_slate_7e92b8": (0.494, 0.573, 0.722, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2160,6 +2170,10 @@ def sculpted_backlit_cloud_plume_geometry(
         "r82_continuous_diagonal_fingertip_stream": True,
         "r82_warm_fingertip_atmospheric_backlight": True,
         "r82_calibrated_cerulean_zenith_sat_le_052": True,
+        "r84_flat_brush_diagonal_cloud_slabs": True,
+        "r84_ur_chisel_tip_cloud_slabs": True,
+        "r84_zero_spongy_cauliflower_foam": True,
+        "r84_max_edge_aa_px": 0.72,
     }
 
 
@@ -2567,6 +2581,10 @@ def sculpted_horizon_cumulus_bank_geometry(
         "feathered_cumulus_crest_tooth": True,
         "dry_brush_crest_puff_mode": True,
         "ur_puff_count": 3 if blocky_puff_mode else 1,
+        "r84_flat_brush_chisel_tip_slabs": True,
+        "r84_directional_hog_bristle_rake": True,
+        "r84_architectural_cumulus_plane_breaks": True,
+        "r84_max_edge_aa_px": 0.72,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.946, 0.878], dtype=np.float32),       # warm sunlit cream crown (palette-safe)
             "crown_cream": np.array([0.956, 0.936, 0.858], dtype=np.float32),
@@ -2582,6 +2600,9 @@ def sculpted_horizon_cumulus_bank_geometry(
             "under_indigo": (0.445, 0.538, 0.742, 1.0),
             "sky_airy_cerulean_zenith": (0.488, 0.700, 0.872, 1.0),
             "sky_airy_cerulean_horizon": (0.758, 0.850, 0.922, 1.0),
+            "r84_sunlit_cream_fbf4e0": (0.962, 0.949, 0.878, 1.0),
+            "r84_periwinkle_slab_a4b4d0": (0.643, 0.706, 0.816, 1.0),
+            "r84_slate_slab_7e92b8": (0.494, 0.573, 0.722, 1.0),
         },
     }
 

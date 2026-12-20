@@ -16558,6 +16558,248 @@ def test_round83_05_04a_calm_golden_olive_meadow_and_lighter_olive_moss_shadow()
         assert len(rgba) == 4
 
 
+def test_round84_05_01ab_flat_brush_chisel_tip_cumulus_slabs_and_bristle_drag():
+    """Verify Round 84 `05-01a` & `05-01b` Cloud Form & Brush-Edge (笔锋) Restoration:
+    1) `stroke_engine.draw_flat_brush_cloud_slab` produces crisp chisel-tip gouache edges
+       (`<= 0.8px` AA, high boundary gradient contrast) with directional hog-bristle rake.
+    2) Both `05-01a` and `05-01b` render sculptural angular flat-brush cumulus slabs with
+       crisp cloud-edge gradient contrast (`笔锋`), clean warm-cream vs. cool periwinkle-slate
+       plane breaks, `0% cyan_teal`, and 100% distinct `05-01a` vs `05-01b` frames.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    # 1) Direct unit check on flat-brush chisel-tip cloud slab primitive
+    W_u, H_u = 240, 140
+    sky_bg = np.zeros((H_u, W_u, 3), dtype=np.float32)
+    sky_bg[..., 0], sky_bg[..., 1], sky_bg[..., 2] = 0.36, 0.56, 0.78
+    c_lit = np.array([0.962, 0.949, 0.878], dtype=np.float32)
+    c_shd = np.array([0.643, 0.706, 0.816], dtype=np.float32)
+    se.draw_flat_brush_cloud_slab(
+        sky_bg, 120.0, 78.0, 62.0, 18.0, 0.0, c_shd, None,
+        alpha=0.92, bevel_left=0.30, bevel_right=-0.30, rake_left=0.35, rake_right=0.35, aa_px=0.66, seed=8401,
+    )
+    se.draw_flat_brush_cloud_slab(
+        sky_bg, 120.0, 66.0, 64.0, 18.0, 0.0, c_lit, None,
+        alpha=0.97, bevel_left=0.30, bevel_right=-0.30, rake_left=0.35, rake_right=0.35, aa_px=0.66, seed=8402,
+    )
+    luma_u = 0.2126 * sky_bg[..., 0] + 0.7152 * sky_bg[..., 1] + 0.0722 * sky_bg[..., 2]
+    gx_u = np.abs(np.diff(luma_u, axis=1, prepend=luma_u[:, :1]))
+    gy_u = np.abs(np.diff(luma_u, axis=0, prepend=luma_u[:1, :]))
+    grad_u = np.hypot(gx_u, gy_u)
+    assert float(np.percentile(grad_u[grad_u > 0.03], 90)) >= 0.22, "Expected crisp chisel-tip edge gradient on cloud slab"
+
+    # 2) Full 05-01a and 05-01b sky cloud checks
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    im_1a = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, brush_lib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+    for im_chk in (im_1a, im_1b):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+    assert float(np.mean(np.abs(im_1a - im_1b))) >= 0.08
+
+    # Check 05-01a UL cumulus slab crispness & warm-vs-cool plane break
+    ul_crop = im_1a[: int(0.48 * H), int(0.14 * W) : int(0.46 * W)]
+    luma_1a = 0.2126 * ul_crop[..., 0] + 0.7152 * ul_crop[..., 1] + 0.0722 * ul_crop[..., 2]
+    grad_1a = np.hypot(
+        np.abs(np.diff(luma_1a, axis=1, prepend=luma_1a[:, :1])),
+        np.abs(np.diff(luma_1a, axis=0, prepend=luma_1a[:1, :])),
+    )
+    assert float(np.percentile(grad_1a[grad_1a > 0.04], 90)) >= 0.16, "Expected crisp 笔锋 edges in 05-01a clouds"
+    warm_1a = (luma_1a > 0.80) & (ul_crop[..., 0] > ul_crop[..., 2])
+    cool_1a = (luma_1a > 0.50) & (luma_1a < 0.78) & (ul_crop[..., 2] > ul_crop[..., 0] + 0.06)
+    assert int(warm_1a.sum()) >= 150 and int(cool_1a.sum()) >= 150
+
+    # Check 05-01b upper-sky crispness & warm-vs-cool plane break
+    sky_1b = im_1b[: int(0.40 * H), :]
+    luma_1b = 0.2126 * sky_1b[..., 0] + 0.7152 * sky_1b[..., 1] + 0.0722 * sky_1b[..., 2]
+    grad_1b = np.hypot(
+        np.abs(np.diff(luma_1b, axis=1, prepend=luma_1b[:, :1])),
+        np.abs(np.diff(luma_1b, axis=0, prepend=luma_1b[:1, :])),
+    )
+    assert float(np.percentile(grad_1b[grad_1b > 0.04], 90)) >= 0.14, "Expected crisp 笔锋 edges in 05-01b clouds"
+    warm_1b = (luma_1b > 0.80) & (sky_1b[..., 0] > sky_1b[..., 2])
+    cool_1b = (luma_1b > 0.48) & (luma_1b < 0.76) & (sky_1b[..., 2] > sky_1b[..., 0] + 0.06)
+    assert int(warm_1b.sum()) >= 200 and int(cool_1b.sum()) >= 200
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.sculpted_cumulus_billow_geometry()
+    assert g3d["r84_flat_brush_chisel_tip_slabs"] is True
+    assert g3d["r84_directional_hog_bristle_rake"] is True
+    assert g3d["r84_zero_gaussian_cloud_blur"] is True
+    assert float(g3d["r84_max_edge_aa_px"]) <= 0.80
+    for rgba in g3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round84_05_02_sculptural_flat_brush_rolling_cumulus_and_plane_breaks():
+    """Verify Round 84 `05-02` Rolling Sky Cloud Form & Brush-Edge (笔锋) Restoration:
+    1) Coherent sculptural angular flat-brush cumulus slabs with crisp chisel-tip edges (`笔锋`)
+       and faceted warm-cream vs. cool periwinkle shadow planes.
+    2) Clean rotation across `-188°` roll frames with `0% cyan_teal` and palette safety.
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky2 = pal.get_sky(2)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    im_0 = yrs.render_rolling_sky_canvas(W, H, sky2, brush_lib, 72, se.draw_curved_stroke, se.draw_stamp)
+    im_14 = yrs.render_rolling_sky_canvas(W, H, sky2, brush_lib, 96, se.draw_curved_stroke, se.draw_stamp)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(84020).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out_0, _ = imp.sculpt_rolling_cloud_sea(
+        im_0.copy(), np.zeros((H, W), dtype=np.float32), im_0, tooth, brushes,
+        strength=0.90, seed=84020, frame_idx=0,
+    )
+    for im_chk in (im_0, im_14, out_0):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # Clean rotation between frames
+    assert float(np.mean(np.abs(im_0 - im_14))) >= 0.05
+
+    # Inspect central rolling sky aperture for crisp brush-edge gradient & warm-vs-cool facets
+    cen = out_0[int(0.15 * H) : int(0.85 * H), int(0.22 * W) : int(0.78 * W)]
+    luma = 0.2126 * cen[..., 0] + 0.7152 * cen[..., 1] + 0.0722 * cen[..., 2]
+    grad = np.hypot(
+        np.abs(np.diff(luma, axis=1, prepend=luma[:, :1])),
+        np.abs(np.diff(luma, axis=0, prepend=luma[:1, :])),
+    )
+    assert float(np.percentile(grad[grad > 0.04], 90)) >= 0.09, "Expected crisp 笔锋 edges in 05-02 rolling clouds"
+    warm_c = (luma > 0.80) & (cen[..., 0] > cen[..., 2])
+    cool_c = (luma > 0.45) & (luma < 0.76) & (cen[..., 2] > cen[..., 0] + 0.06)
+    assert int(warm_c.sum()) >= 300 and int(cool_c.sum()) >= 300
+
+
+def test_round84_05_03a_architectural_flat_brush_cumulus_and_hold_stillness():
+    """Verify Round 84 `05-03a` Architectural Blocky Broad-Brush Gouache Cumulus Masses:
+    1) Crisp angular chisel-tip cloud edges (`笔锋`) and clean warm-cream vs. flat cool
+       periwinkle-grey underside plane breaks in the upper sky (`y < 0.36*H`).
+    2) Exact `0.0` hold stillness (`f0` vs `f1`), `0% cyan_teal`, and coupled 3D mirror parity.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m03
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    depth = np.ones((H, W), dtype=np.float32) * 5.0
+    im_0 = m03.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im_1 = m03.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert float(np.max(np.abs(im_0 - im_1))) == 0.0, "Expected exact 0.0 hold stillness on 05-03a"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    sky_top = im_0[: int(0.36 * H), :]
+    luma = 0.2126 * sky_top[..., 0] + 0.7152 * sky_top[..., 1] + 0.0722 * sky_top[..., 2]
+    grad = np.hypot(
+        np.abs(np.diff(luma, axis=1, prepend=luma[:, :1])),
+        np.abs(np.diff(luma, axis=0, prepend=luma[:1, :])),
+    )
+    assert float(np.percentile(grad[grad > 0.035], 90)) >= 0.14, "Expected crisp 笔锋 edges in 05-03a cumulus masses"
+    warm_c = (luma > 0.84) & (sky_top[..., 0] > sky_top[..., 2])
+    cool_c = (luma > 0.56) & (luma < 0.80) & (sky_top[..., 2] > sky_top[..., 0] + 0.05)
+    assert int(warm_c.sum()) >= 500 and int(cool_c.sum()) >= 300
+
+    # Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.sculpted_horizon_cumulus_bank_geometry()
+    assert g3d["r84_flat_brush_chisel_tip_slabs"] is True
+    assert g3d["r84_directional_hog_bristle_rake"] is True
+    assert g3d["r84_architectural_cumulus_plane_breaks"] is True
+    assert float(g3d["r84_max_edge_aa_px"]) <= 0.80
+    for rgba in g3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+def test_round84_05_04b_diagonal_flat_brush_cloud_slabs_and_ur_chisel_strokes():
+    """Verify Round 84 `05-04b` Diagonal Flat-Brush Cumulus Stream & UR Chisel-Tip Strokes:
+    1) Crisp beveled flat-brush edge gradient contrast (`笔锋`) on both the diagonal cumulus
+       stream and upper-right clouds, with clean warm-cream vs. cool periwinkle plane breaks.
+    2) `0% cyan_teal`, palette-safe, and coupled 3D mirror parity (strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.54, 0.84
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    fingers = np.zeros((H, W), dtype=bool)
+    for fx_f, fy_top in ((0.44, 0.32), (0.49, 0.27), (0.54, 0.29), (0.59, 0.36)):
+        fingers |= (np.abs(xx - fx_f * W) <= 0.014 * W) & (yy >= fy_top * H) & (yy <= 0.58 * H)
+    ref[palm | fingers] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+    cuff = (np.abs(xx - 0.55 * W) <= 0.055 * W) & (yy >= 0.82 * H)
+    ref[cuff] = np.array([0.88, 0.89, 0.91], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(84042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.92, seed=84042, frame_idx=198,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # Diagonal plume crispness & warm-vs-cool facet break
+    diag_crop = out[: int(0.50 * H), : int(0.50 * W)]
+    luma_d = 0.2126 * diag_crop[..., 0] + 0.7152 * diag_crop[..., 1] + 0.0722 * diag_crop[..., 2]
+    grad_d = np.hypot(
+        np.abs(np.diff(luma_d, axis=1, prepend=luma_d[:, :1])),
+        np.abs(np.diff(luma_d, axis=0, prepend=luma_d[:1, :])),
+    )
+    assert float(np.percentile(grad_d[grad_d > 0.04], 90)) >= 0.16, "Expected crisp 笔锋 edges on 05-04b diagonal plume"
+    warm_d = (luma_d > 0.82) & (diag_crop[..., 0] > diag_crop[..., 2])
+    cool_d = (luma_d > 0.50) & (luma_d < 0.78) & (diag_crop[..., 2] > diag_crop[..., 0] + 0.06)
+    assert int(warm_d.sum()) >= 500 and int(cool_d.sum()) >= 250
+
+    # Upper-right flat-brush cloud slabs crispness
+    ur_crop = out[: int(0.36 * H), int(0.60 * W) :]
+    luma_ur = 0.2126 * ur_crop[..., 0] + 0.7152 * ur_crop[..., 1] + 0.0722 * ur_crop[..., 2]
+    grad_ur = np.hypot(
+        np.abs(np.diff(luma_ur, axis=1, prepend=luma_ur[:, :1])),
+        np.abs(np.diff(luma_ur, axis=0, prepend=luma_ur[:1, :])),
+    )
+    assert float(np.percentile(grad_ur[grad_ur > 0.04], 90)) >= 0.15, "Expected crisp 笔锋 edges on 05-04b UR clouds"
+
+    # Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert g3d["r84_flat_brush_diagonal_cloud_slabs"] is True
+    assert g3d["r84_ur_chisel_tip_cloud_slabs"] is True
+    assert g3d["r84_zero_spongy_cauliflower_foam"] is True
+    assert float(g3d["r84_max_edge_aa_px"]) <= 0.80
+    for rgba in g3d["pigments_rgba"].values():
+        assert len(rgba) == 4
+
+
+
 
 
 

@@ -4803,3 +4803,269 @@ def _finish_and_save_canvas(canvas, H, W, b_state, params, is_macro_frame, frame
         os.makedirs(os.path.dirname(out_png), exist_ok=True)
         Image.fromarray(img_u8).save(out_png)
     return img_u8, audit
+
+
+def draw_flat_brush_cloud_slab(
+    canvas,
+    cx,
+    cy,
+    half_len,
+    half_width,
+    angle_rad,
+    color_a,
+    color_b=None,
+    alpha=0.96,
+    bevel_left=0.22,
+    bevel_right=-0.22,
+    rake_left=0.0,
+    rake_right=0.0,
+    taper_left=0.0,
+    taper_right=0.0,
+    aa_px=0.68,
+    seed=1,
+    mask=None,
+    height_buf=None,
+    height_add=0.0,
+    alpha_out=None,
+):
+    """Round 84: Crisp flat-brush / chisel-tip gouache cloud slab with directional hog-bristle
+    dry-brush rake terminations (笔锋) and minimal subpixel AA (<= 0.68px, ZERO Gaussian blur!).
+
+    Models an authentic opaque flat-brush gouache stroke matching the reference paintings:
+      - Straight/beveled parallelogram or trapezoid body with razor-crisp edges
+      - Parallel 1D hog-bristle drag teeth along the stroke axis at dragged terminations
+      - Subtle longitudinal bristle striation + cold-press paper tooth inside the stroke
+      - Strictly deterministic in stroke-local coordinates (0.0 temporal boiling)
+    """
+    H, W = canvas.shape[:2]
+    hl = max(float(half_len), 2.0)
+    hw = max(float(half_width), 1.5)
+    rl = max(float(rake_left), 0.0)
+    rr = max(float(rake_right), 0.0)
+    max_ext_u = hl * (1.0 + 0.75 * max(rl, rr)) + abs(float(bevel_left)) * hw + abs(float(bevel_right)) * hw + 4.0
+    max_ext_v = hw * 1.18 + 4.0
+    ca = math.cos(float(angle_rad))
+    sa = math.sin(float(angle_rad))
+    rad_x = abs(ca) * max_ext_u + abs(sa) * max_ext_v
+    rad_y = abs(sa) * max_ext_u + abs(ca) * max_ext_v
+    bx0 = max(0, int(math.floor(float(cx) - rad_x)))
+    bx1 = min(W, int(math.ceil(float(cx) + rad_x)) + 1)
+    by0 = max(0, int(math.floor(float(cy) - rad_y)))
+    by1 = min(H, int(math.ceil(float(cy) + rad_y)) + 1)
+    if bx1 <= bx0 + 1 or by1 <= by0 + 1:
+        return
+
+    yy, xx = np.mgrid[by0:by1, bx0:bx1].astype(np.float32)
+    dx = xx - float(cx)
+    dy = yy - float(cy)
+    u_px = dx * float(ca) + dy * float(sa)
+    v_px = -dx * float(sa) + dy * float(ca)
+
+    u_norm = u_px / hl
+    v_norm = v_px / hw
+    seed_f = float(seed) * 0.37 + 1.13
+
+    # Subtle hand-drawn straightness variation along the brush sides (strictly <= 1.2% of width)
+    hw_loc = hw * (
+        1.0
+        - float(taper_left) * np.clip(-u_norm, 0.0, 1.0)
+        - float(taper_right) * np.clip(u_norm, 0.0, 1.0)
+    )
+    hw_loc = np.maximum(hw_loc, 1.2)
+    v_wob = (0.011 * np.sin(u_norm * 4.1 + seed_f) + 0.007 * np.cos(u_norm * 8.3 - seed_f * 1.3)) * hw
+    d_v_px = np.abs(v_px + v_wob) - hw_loc
+
+    # Multi-scale organic hog-bristle clumps across brush width v_norm (coarse clumps + fine hairs, tapering at edges)
+    edge_env = np.clip(1.0 - 0.55 * (v_norm * v_norm), 0.28, 1.0)
+    b_r_wave = (
+        0.44 * np.sin(v_norm * 7.5 + seed_f * 1.7)
+        + 0.30 * np.cos(v_norm * 17.0 - seed_f * 2.3)
+        + 0.16 * np.sin(v_norm * 33.0 + seed_f * 0.9)
+        + 0.10 * np.cos(v_norm * 61.0 - seed_f * 1.4)
+    ).astype(np.float32)
+    bristle_r = np.clip((0.48 + 0.56 * b_r_wave) * edge_env, 0.0, 1.0)
+    b_l_wave = (
+        0.44 * np.sin(v_norm * 8.5 - seed_f * 1.3)
+        + 0.30 * np.cos(v_norm * 19.0 + seed_f * 1.9)
+        + 0.16 * np.sin(v_norm * 37.0 - seed_f * 0.7)
+        + 0.10 * np.cos(v_norm * 59.0 + seed_f * 2.1)
+    ).astype(np.float32)
+    bristle_l = np.clip((0.48 + 0.56 * b_l_wave) * edge_env, 0.0, 1.0)
+
+    # Chisel-tip beveled ends + directional dry-brush hog-bristle rake teeth
+    u_end_r = hl + float(bevel_right) * v_px
+    if rr > 1e-4:
+        u_end_r = u_end_r + (rr * hl) * (np.power(bristle_r, 1.55) - 0.26)
+    u_end_l = -hl + float(bevel_left) * v_px
+    if rl > 1e-4:
+        u_end_l = u_end_l - (rl * hl) * (np.power(bristle_l, 1.55) - 0.26)
+
+    d_u_px = np.maximum(u_px - u_end_r, u_end_l - u_px)
+    d_px = np.maximum(d_u_px, d_v_px)
+
+    aa = max(float(aa_px), 0.35)
+    a_slab = np.clip(0.5 - d_px / aa, 0.0, 1.0).astype(np.float32)
+
+    # Crisp dry-brush thinning strictly in the bristle-rake tips (NO blur!)
+    if rr > 1e-4:
+        tip_r = np.clip((u_px - (hl * (1.0 - 0.28 * rr))) / max(rr * hl * 0.92, 2.0), 0.0, 1.0)
+        a_slab = a_slab * np.clip(1.0 - 0.42 * tip_r * (1.0 - bristle_r), 0.18, 1.0)
+    if rl > 1e-4:
+        tip_l = np.clip(((-hl * (1.0 - 0.28 * rl)) - u_px) / max(rl * hl * 0.92, 2.0), 0.0, 1.0)
+        a_slab = a_slab * np.clip(1.0 - 0.42 * tip_l * (1.0 - bristle_l), 0.18, 1.0)
+
+    a_eff = (a_slab * float(alpha)).astype(np.float32)
+    if mask is not None:
+        a_eff = a_eff * mask[by0:by1, bx0:bx1].astype(np.float32)
+    if not np.any(a_eff > 0.004):
+        return
+
+    ca_col = np.asarray(color_a, dtype=np.float32)
+    if color_b is not None:
+        cb_col = np.asarray(color_b, dtype=np.float32)
+        t_v = np.clip(0.5 + 0.5 * v_norm, 0.0, 1.0)[..., None]
+        col = ca_col[None, None, :] * (1.0 - t_v) + cb_col[None, None, :] * t_v
+    else:
+        col = np.broadcast_to(ca_col[None, None, :], (by1 - by0, bx1 - bx0, 3)).copy()
+
+    # Subtle opaque gouache longitudinal bristle striation + cold-press paper tooth
+    paper_t = (
+        0.60 * np.sin(u_px * 0.42 + v_px * 0.31 + seed_f)
+        + 0.40 * np.cos(u_px * 0.85 - v_px * 0.67 - seed_f * 0.7)
+    ).astype(np.float32)
+    tex_mod = (1.0 + 0.013 * b_r_wave + 0.011 * paper_t)[..., None]
+    col = np.clip(col * tex_mod, 0.038, 0.962).astype(np.float32)
+
+    roi = canvas[by0:by1, bx0:bx1]
+    a3 = a_eff[..., None]
+    roi[:] = roi * (1.0 - a3) + col * a3
+
+    if height_buf is not None and height_add > 0.0:
+        h_roi = height_buf[by0:by1, bx0:bx1]
+        h_roi[:] = h_roi * (1.0 - 0.35 * a_eff) + float(height_add) * a_eff * (0.85 + 0.15 * bristle_r)
+    if alpha_out is not None:
+        alpha_out[by0:by1, bx0:bx1] = np.maximum(alpha_out[by0:by1, bx0:bx1], a_eff)
+
+
+def draw_flat_brush_cloud_arc(
+    canvas,
+    ctr_x,
+    ctr_y,
+    r_mid,
+    th_c,
+    half_arc,
+    half_width,
+    color_a,
+    color_b=None,
+    alpha=0.96,
+    bevel_left=0.22,
+    bevel_right=-0.22,
+    rake_left=0.28,
+    rake_right=0.34,
+    aa_px=0.68,
+    seed=1,
+):
+    """Round 84: Curved-arc flat-brush gouache cloud slab for rolling sky (`05-02`).
+
+    Follows a circular arc around `(ctr_x, ctr_y)` with razor-crisp subpixel AA (`<= 0.68px`),
+    angular chisel-tip bevels, and tangential dry-brush hog-bristle rake terminations (笔锋),
+    matching `reference/static_02_rolling_sky.jpg` with ZERO temporal boiling.
+    """
+    H, W = canvas.shape[:2]
+    rm = max(float(r_mid), 8.0)
+    hw = max(float(half_width), 2.0)
+    ha = max(float(half_arc), 0.06)
+    rl = max(float(rake_left), 0.0)
+    rr = max(float(rake_right), 0.0)
+
+    r_min_b = max(2.0, rm - hw * 1.25 - 4.0)
+    r_max_b = rm + hw * 1.25 + 4.0
+    ang_pad = ha * (1.0 + 0.72 * max(rl, rr)) + (abs(bevel_left) + abs(bevel_right)) * (hw / rm) + 0.08
+    sample_angs = np.linspace(float(th_c) - ang_pad, float(th_c) + ang_pad, 13)
+    pts_x, pts_y = [], []
+    for sa_v in sample_angs:
+        cv, sv = math.cos(float(sa_v)), math.sin(float(sa_v))
+        pts_x.extend((ctr_x + r_min_b * cv, ctr_x + r_max_b * cv))
+        pts_y.extend((ctr_y + r_min_b * sv, ctr_y + r_max_b * sv))
+    bx0 = max(0, int(math.floor(min(pts_x))) - 2)
+    bx1 = min(W, int(math.ceil(max(pts_x))) + 2)
+    by0 = max(0, int(math.floor(min(pts_y))) - 2)
+    by1 = min(H, int(math.ceil(max(pts_y))) + 2)
+    if bx1 <= bx0 + 1 or by1 <= by0 + 1:
+        return
+
+    yy, xx = np.mgrid[by0:by1, bx0:bx1].astype(np.float32)
+    dx = xx - float(ctr_x)
+    dy = yy - float(ctr_y)
+    r_pix = np.sqrt(dx * dx + dy * dy + 1e-4)
+    th_pix = np.arctan2(dy, dx)
+    dth = np.arctan2(np.sin(th_pix - float(th_c)), np.cos(th_pix - float(th_c)))
+
+    u_px = dth * rm
+    v_px = r_pix - rm
+    hl = ha * rm
+    u_norm = u_px / max(hl, 2.0)
+    v_norm = v_px / hw
+    seed_f = float(seed) * 0.41 + 0.73
+
+    v_wob = (0.012 * np.sin(u_norm * 4.5 + seed_f) + 0.008 * np.cos(u_norm * 8.9 - seed_f * 1.1)) * hw
+    d_v_px = np.abs(v_px + v_wob) - hw
+
+    edge_env = np.clip(1.0 - 0.55 * (v_norm * v_norm), 0.28, 1.0)
+    b_r_wave = (
+        0.44 * np.sin(v_norm * 7.5 + seed_f * 1.7)
+        + 0.30 * np.cos(v_norm * 17.0 - seed_f * 2.3)
+        + 0.16 * np.sin(v_norm * 33.0 + seed_f * 0.9)
+        + 0.10 * np.cos(v_norm * 61.0 - seed_f * 1.4)
+    ).astype(np.float32)
+    bristle_r = np.clip((0.48 + 0.56 * b_r_wave) * edge_env, 0.0, 1.0)
+    b_l_wave = (
+        0.44 * np.sin(v_norm * 8.5 - seed_f * 1.3)
+        + 0.30 * np.cos(v_norm * 19.0 + seed_f * 1.9)
+        + 0.16 * np.sin(v_norm * 37.0 - seed_f * 0.7)
+        + 0.10 * np.cos(v_norm * 59.0 + seed_f * 2.1)
+    ).astype(np.float32)
+    bristle_l = np.clip((0.48 + 0.56 * b_l_wave) * edge_env, 0.0, 1.0)
+
+    u_end_r = hl + float(bevel_right) * v_px
+    if rr > 1e-4:
+        u_end_r = u_end_r + (rr * hl) * (np.power(bristle_r, 1.55) - 0.26)
+    u_end_l = -hl + float(bevel_left) * v_px
+    if rl > 1e-4:
+        u_end_l = u_end_l - (rl * hl) * (np.power(bristle_l, 1.55) - 0.26)
+
+    d_u_px = np.maximum(u_px - u_end_r, u_end_l - u_px)
+    d_px = np.maximum(d_u_px, d_v_px)
+
+    aa = max(float(aa_px), 0.35)
+    a_slab = np.clip(0.5 - d_px / aa, 0.0, 1.0).astype(np.float32)
+    if rr > 1e-4:
+        tip_r = np.clip((u_px - (hl * (1.0 - 0.28 * rr))) / max(rr * hl * 0.92, 2.0), 0.0, 1.0)
+        a_slab = a_slab * np.clip(1.0 - 0.40 * tip_r * (1.0 - bristle_r), 0.20, 1.0)
+    if rl > 1e-4:
+        tip_l = np.clip(((-hl * (1.0 - 0.28 * rl)) - u_px) / max(rl * hl * 0.92, 2.0), 0.0, 1.0)
+        a_slab = a_slab * np.clip(1.0 - 0.40 * tip_l * (1.0 - bristle_l), 0.20, 1.0)
+
+    a_eff = (a_slab * float(alpha)).astype(np.float32)
+    if not np.any(a_eff > 0.004):
+        return
+
+    ca_col = np.asarray(color_a, dtype=np.float32)
+    if color_b is not None:
+        cb_col = np.asarray(color_b, dtype=np.float32)
+        t_v = np.clip(0.5 + 0.5 * v_norm, 0.0, 1.0)[..., None]
+        col = ca_col[None, None, :] * (1.0 - t_v) + cb_col[None, None, :] * t_v
+    else:
+        col = np.broadcast_to(ca_col[None, None, :], (by1 - by0, bx1 - bx0, 3)).copy()
+
+    paper_t = (
+        0.60 * np.sin(u_px * 0.42 + v_px * 0.31 + seed_f)
+        + 0.40 * np.cos(u_px * 0.85 - v_px * 0.67 - seed_f * 0.7)
+    ).astype(np.float32)
+    tex_mod = (1.0 + 0.013 * b_r_wave + 0.011 * paper_t)[..., None]
+    col = np.clip(col * tex_mod, 0.038, 0.962).astype(np.float32)
+
+    roi = canvas[by0:by1, bx0:bx1]
+    a3 = a_eff[..., None]
+    roi[:] = roi * (1.0 - a3) + col * a3
+
