@@ -20227,6 +20227,242 @@ def test_round99_05_05b_curled_notched_petal_rim_and_swirling_indigo_wake_ripple
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 100 Tests: 05-04b Peach-Ochre Hand, Airy UL Cumulus & Rich UR Sky;
+# 05-03b Angular Faceted Linen Folds & Expressive LR Meadow Brushwork;
+# 05-05b Sculptural Layered Camellia Ridges & Bold Asymmetrical Indigo Swirl
+# ===========================================================================
+
+
+def test_round100_05_04b_peach_ochre_hand_airy_plume_and_deep_ur_cerulean_sky():
+    """Verify Round 100 `05-04b`:
+      1) Grounded warm sunlit peach-ochre hand palette (#D69872-#E4AE86) with deeper burnt-terracotta
+         shadow planes (#9E5D42) along right-hand palm/finger undersides and crisp golden-cream backlit
+         rim (#FFF2D2) along upper-left finger silhouettes (zero sky bleed, clean `is_cuff_zone`).
+      2) Airier UL diagonal cumulus plume with softer translucent cerulean sky pockets breaking through
+         its lower-left edge, deeper upper-right dusty-cerulean sky (`hue > 203.0 deg`, `sat <= 0.52`,
+         `0% cyan_teal`), and taller darker olive-moss flank stalks.
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r100_*` + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(100048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=100048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=100048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 100 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04b Round 100 failed palette safety: {forb}"
+
+    # 1) Grounded warm sunlit peach-ochre hand with burnt-terracotta shadow vs golden-cream rim contrast
+    hand_roi = out0[int(0.26 * H):int(0.76 * H), int(0.30 * W):int(0.64 * W)]
+    skin_px = (hand_roi[..., 0] > hand_roi[..., 2] + 0.08) & (hand_roi[..., 0] > hand_roi[..., 1] + 0.02)
+    assert int(skin_px.sum()) >= 500
+    skin_luma = 0.2126 * hand_roi[skin_px, 0] + 0.7152 * hand_roi[skin_px, 1] + 0.0722 * hand_roi[skin_px, 2]
+    assert float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 10)) >= 0.22
+
+    # 2) Richer upper-right dusty-cerulean sky (hue > 203.0 deg, sat <= 0.52)
+    ur_sky = out0[int(0.06 * H):int(0.34 * H), int(0.56 * W):int(0.74 * W)]
+    r_s, g_s, b_s = ur_sky[..., 0], ur_sky[..., 1], ur_sky[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sat_s = delta_s / np.maximum(cmax_s, 1e-5)
+    sky_px = (b_s > g_s + 0.04) & (sat_s > 0.18)
+    assert int(sky_px.sum()) >= 150
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.0
+    assert float(np.median(sat_s[sky_px])) <= 0.52
+
+    # 3) Coupled 3D parity (additive r100_* keys + strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    grass_3d = tm.compute_05_04b_curved_framing_grass()
+    assert plume_3d["r100_grounded_peach_ochre_hand_and_burnt_terracotta_shadows"] is True
+    assert plume_3d["r100_focused_upper_left_golden_cream_finger_rim"] is True
+    assert plume_3d["r100_airy_ul_cumulus_translucent_cerulean_sky_pockets"] is True
+    assert plume_3d["r100_deeper_ur_dusty_cerulean_sky"] is True
+    assert grass_3d["r100_taller_darker_olive_moss_flank_stalks"] is True
+    for name, sp in (("plume_3d", plume_3d), ("grass_3d", grass_3d)):
+        r100_keys = [k for k in sp["pigments_rgba"] if k.startswith("r100_")]
+        assert len(r100_keys) >= 2, f"{name} expected >= 2 Round 100 RGBA pigments"
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round100_05_03b_faceted_gouache_linen_folds_and_expressive_lr_meadow_brushwork():
+    """Verify Round 100 `05-03b`:
+      1) Sharper, angular faceted gouache cloth folds on the lower-left white linen dress (#F8F4EC
+         sunlit ivory planes meeting clean beveled #9BA8C0-#B2BDD2 cool periwinkle-slate shadow facets,
+         zero stray green specks in skirt interior or hatband).
+      2) Enriched lower-right dark-green meadow quadrant with bolder, chunkier directional flat-brush
+         olive-ochre & warm-sage gouache grass strokes while keeping straw hat & cream ribbon crisp.
+      3) Bit-exact on-2s lock, `0%` forbidden colors, and coupled 3D parity (`r100_*` + 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(100038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=100038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=100038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 100 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Sharper angular faceted linen cloth folds (high contrast & clean ivory vs periwinkle-slate facets, 0 green specks)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.24, f"Expected crisper faceted linen fold contrast (>=0.24), got {sk_dr:.4f}"
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+    rib_core = hat_m & (yy >= 0.46 * H) & (yy <= 0.51 * H) & (xx >= 0.47 * W) & (xx <= 0.62 * W)
+    green_on_band = rib_core & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_on_band.sum()) == 0
+
+    # 2) Expressive directional olive-ochre & warm-sage brushwork in lower-right meadow quadrant
+    lr_meadow = luma[int(0.62 * H):H, int(0.62 * W):W]
+    lr_dr = float(np.percentile(lr_meadow, 95) - np.percentile(lr_meadow, 5))
+    assert lr_dr >= 0.16, f"Expected expressive chunky brushwork DR in LR meadow (>=0.16), got {lr_dr:.4f}"
+
+    # 3) Coupled 3D parity (additive r100_* keys + strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r100_expressive_lr_meadow_directional_gouache_strokes"] is True
+    assert sk_3d["r100_crisper_angular_faceted_gouache_linen_folds"] is True
+    assert sk_3d["r100_clean_beveled_periwinkle_slate_shadow_facets"] is True
+    for name, sp in (("straw_hat", hat_3d), ("linen_skirt", sk_3d)):
+        r100_keys = [k for k in sp["pigments_rgba"] if k.startswith("r100_")]
+        assert len(r100_keys) >= 3, f"{name} expected >= 3 Round 100 RGBA pigments"
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round100_05_05b_layered_camellia_fold_ridges_and_asymmetrical_indigo_swirl():
+    """Verify Round 100 `05-05b`:
+      1) Stronger overlapping curved longitudinal gouache fold ridges (#FFFDF8 luminous pearlescent-white
+         highlights vs #9AB0CE cool slate-periwinkle inner valleys) culminating in a richer layered/ruffled
+         curled right-hand petal lip and gracefully pinched lower-left tail, with razor-clean macro rim.
+      2) Bolder, wider, asymmetrical hog-bristle midnight-indigo (#0A1930) & dusty slate-blue (#224168)
+         gouache swirl strokes breaking up any uniform circular ring halo, with deeper velvety outer corners
+         (< 0.14) and `0% cyan_teal`.
+      3) Bit-exact on-2s lock and coupled 3D parity (`r100_*` + strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(100055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=100055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=100055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 100 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    assert int(pet_m.sum()) >= 1600
+
+    # 1) Sculptural overlapping fold ridges: pearlescent-white highlights vs cool slate-periwinkle inner valleys
+    pet_dr = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_dr >= 0.27, f"Expected stronger sculptural petal fold contrast (>=0.27), got {pet_dr:.4f}"
+    pearl_hi = pet_m & (luma > 0.91)
+    slate_vl = pet_m & (luma >= 0.52) & (luma <= 0.78) & ((out0[..., 2] - out0[..., 0]) >= 0.06)
+    assert int(pearl_hi.sum()) >= 200 and int(slate_vl.sum()) >= 280
+
+    # 2) Bold asymmetrical midnight-indigo swirl with deeper velvety outer corners (< 0.14)
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    mid_halo = (r_ell >= 0.40) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    assert float(np.percentile(luma[mid_halo], 95) - np.percentile(luma[mid_halo], 5)) >= 0.14
+    assert float(luma[corners].mean()) < 0.13
+
+    # 3) Coupled 3D parity (additive r100_* keys + strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["r100_sculptural_overlapping_longitudinal_fold_ridges"] is True
+    assert pet_3d["r100_layered_ruffled_curled_right_petal_lip"] is True
+    assert pet_3d["r100_asymmetrical_hog_bristle_indigo_swirl_no_ring_halo"] is True
+    r100_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r100_")]
+    assert len(r100_keys) >= 4
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
