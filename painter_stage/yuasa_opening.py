@@ -504,46 +504,46 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 86 (05-01a vs 1797447369286.jpg; 05-01b 100% untouched):
-        # Bold, coherent cool periwinkle-lavender shadow facets (#8296B8-#9CB0CC) along the left
-        # and underside planes of the UL cumulus column & companion puffs, contrasting crisply
-        # against bright sunlit warm-ivory right/upper crests (#FFF9E8) with varied-angle 笔锋!
-        c_r86_1a_shd  = np.array([0.510, 0.588, 0.722], dtype=np.float32)  # #8296B8 bold cool periwinkle-lavender shadow facet
-        c_r86_1a_half = np.array([0.715, 0.774, 0.858], dtype=np.float32)  # cool periwinkle-lavender halftone plane
-        c_r86_1a_body = np.array([0.948, 0.932, 0.880], dtype=np.float32)  # warm pale-cream gouache body
-        c_r86_1a_rim  = np.array([0.962, 0.952, 0.892], dtype=np.float32)  # #FFF9E8 sunlit warm-ivory crest (clamped)
+        # Round 87 (05-01a vs Ref 05-01/02 = 1797447369286.jpg; 05-01b 100% untouched):
+        # Bolder, multi-step cool periwinkle-lavender shadow facets (#7B8FB2 / #9EB0CC, ~35% of the
+        # left/underside planes) contrasting cleanly against warm-ivory sunlit crests (#FFF8E4),
+        # plus refined detached companion mid-sky cumulus puffs with crisp 4-tier flat-brush 笔锋!
+        c_r87_1a_shd  = np.array([0.482, 0.561, 0.698], dtype=np.float32)  # #7B8FB2 deep cool periwinkle-lavender shadow facet
+        c_r87_1a_half = np.array([0.620, 0.690, 0.800], dtype=np.float32)  # #9EB0CC mid cool periwinkle-lavender halftone plane
+        c_r87_1a_body = np.array([0.949, 0.929, 0.878], dtype=np.float32)  # #F2EDE0 warm pale-cream gouache body
+        c_r87_1a_rim  = np.array([0.962, 0.949, 0.878], dtype=np.float32)  # #FFF8E4 sunlit warm-ivory crest (clamped)
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1: Coherent curving UL cumulus column with bold chiseled cool left/underside shadow facets
+        # Group 1: Coherent curving UL cumulus column with bold ~35% cool periwinkle-lavender left/underside shadow facets
         ul_lobe_specs = [
             # (u0, v0, rx_frac_W, ry_frac_H, ang_deg, sun_bias)
-            (-0.56, 0.05, 0.094, 0.118, -32.0, -0.18),  # Deep cool left shadow facet
-            (-0.46, 0.07, 0.100, 0.122, -26.0, +0.24),  # Bright sunlit upper-right crest
-            (-0.52, 0.18, 0.100, 0.120, -34.0, -0.20),  # Coherent left/underside periwinkle shadow plane
-            (-0.42, 0.21, 0.098, 0.114, -20.0, +0.24),  # Sunlit mid-upper right crown
-            (-0.46, 0.31, 0.094, 0.108, -24.0, -0.22),  # Bold lower-left cool periwinkle shadow facet
-            (-0.37, 0.33, 0.090, 0.100, -16.0, +0.24),  # Sunlit mid-lower right dome
-            (-0.39, 0.43, 0.082, 0.088, -14.0, -0.22),  # Coherent underside cool periwinkle base facet
-            (-0.29, 0.44, 0.064, 0.070, -10.0, +0.24),  # Crisp sunlit warm-ivory lower-right tip (clear of x=0.42*W bowl!)
+            (-0.63, 0.04, 0.112, 0.136, -32.0, -0.34),  # Deep cool periwinkle left shadow facet
+            (-0.48, 0.06, 0.134, 0.154, -24.0, +0.40),  # Bright sunlit warm-ivory upper-right crest
+            (-0.58, 0.18, 0.114, 0.134, -34.0, -0.36),  # Bold left/underside periwinkle-lavender shadow plane
+            (-0.44, 0.20, 0.132, 0.146, -20.0, +0.42),  # Sunlit mid-upper right crown
+            (-0.52, 0.32, 0.108, 0.122, -24.0, -0.38),  # Deep lower-left cool periwinkle shadow facet
+            (-0.39, 0.34, 0.122, 0.132, -16.0, +0.42),  # Sunlit mid-lower right dome
+            (-0.45, 0.44, 0.096, 0.102, -14.0, -0.36),  # Coherent underside cool periwinkle base facet
+            (-0.37, 0.45, 0.084, 0.092, -10.0, +0.38),  # Crisp sunlit warm-ivory lower-right tip (clear of x=0.42*W bowl!)
         ]
         ul_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in ul_lobe_specs:
             px, py = _pt_1a(lu, lv, 0.15)
             ul_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        wx0_ul, wy0_ul = _pt_1a(-0.28, 0.47, 0.14)
-        wx1_ul, wy1_ul = _pt_1a(-0.22, 0.50, 0.14)
-        wx2_ul, wy2_ul = _pt_1a(-0.40, 0.02, 0.15)
-        wx3_ul, wy3_ul = _pt_1a(-0.28, -0.02, 0.15)
+        wx0_ul, wy0_ul = _pt_1a(-0.34, 0.47, 0.14)
+        wx1_ul, wy1_ul = _pt_1a(-0.29, 0.50, 0.14)
+        wx2_ul, wy2_ul = _pt_1a(-0.42, 0.02, 0.15)
+        wx3_ul, wy3_ul = _pt_1a(-0.30, -0.02, 0.15)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             ul_lobes,
-            sun_dir=(+0.74, -0.67),  # sunlit right/upper crest vs bold cool periwinkle left/underside!
-            c_shadow_deep=c_r86_1a_shd,
-            c_halftone=c_r86_1a_half,
-            c_body_cream=c_r86_1a_body,
-            c_rim_ivory=c_r86_1a_rim,
+            sun_dir=(+0.78, -0.62),  # sunlit right/upper crest vs bold ~35% cool periwinkle left/underside!
+            c_shadow_deep=c_r87_1a_shd,
+            c_halftone=c_r87_1a_half,
+            c_body_cream=c_r87_1a_body,
+            c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
             alpha=0.97,
             wisp_tails=[
@@ -551,41 +551,48 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 (wx2_ul, wy2_ul, wx3_ul, wy3_ul, 10.0 * s, True, 0.74),
             ],
             seed=85011,
-            crevice_ao_strength=0.14,
-            shadow_facet_contrast=1.18,
+            crevice_ao_strength=0.16,
+            shadow_facet_contrast=1.34,
+            shadow_bias=0.015,
         )
 
-        # Group 2: Compact organic multi-lobe companion puff cluster (mid-upper-left, clear of center sky bowl)
+        # Group 2: Refined detached companion mid-sky cumulus puff with crisp 4-tier flat-brush 笔锋
+        # Positioned strictly left of center_bowl (x < 0.39*W) so the central cerulean bowl stays pure & smooth!
         comp_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (-0.28, 0.25, 0.040, 0.044, -20.0, -0.32),
-            (-0.23, 0.20, 0.042, 0.046, -12.0, +0.24),
-            (-0.18, 0.23, 0.032, 0.036,  +8.0, +0.16),
+            (-0.35, 0.25, 0.040, 0.044, -22.0, -0.44),
+            (-0.30, 0.19, 0.044, 0.046, -12.0, +0.36),
+            (-0.25, 0.22, 0.034, 0.036,  +8.0, +0.28),
+            (-0.30, 0.26, 0.036, 0.030,  -6.0, -0.38),
         ):
             px, py = _pt_1a(lu, lv, 0.14)
             comp_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+        w_cp0 = _pt_1a(-0.37, 0.24, 0.14)
+        w_cp1 = _pt_1a(-0.42, 0.27, 0.14)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             comp_lobes,
-            sun_dir=(+0.70, -0.71),
-            c_shadow_deep=c_r86_1a_shd,
-            c_halftone=c_r86_1a_half,
-            c_body_cream=c_r86_1a_body,
-            c_rim_ivory=c_r86_1a_rim,
+            sun_dir=(+0.74, -0.67),
+            c_shadow_deep=c_r87_1a_shd,
+            c_halftone=c_r87_1a_half,
+            c_body_cream=c_r87_1a_body,
+            c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
             alpha=0.96,
+            wisp_tails=[(w_cp0[0], w_cp0[1], w_cp1[0], w_cp1[1], 6.5 * s, True, 0.68)],
             seed=85012,
-            crevice_ao_strength=0.12,
-            shadow_facet_contrast=1.34,
+            crevice_ao_strength=0.16,
+            shadow_facet_contrast=1.38,
+            shadow_bias=0.05,
         )
 
-        # Group 3: Organically sculpted upper-right companion cumulus puff
+        # Group 3: Organically sculpted upper-right companion cumulus puff with crisp 4-tier flat-brush 笔锋
         ur_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.64, 0.18, 0.056, 0.058, -18.0, -0.18),
-            (+0.72, 0.14, 0.066, 0.068, -10.0, +0.24),
-            (+0.80, 0.17, 0.058, 0.056,  +6.0, +0.12),
-            (+0.74, 0.21, 0.056, 0.044,  -4.0, -0.34),
+            (+0.64, 0.18, 0.058, 0.058, -18.0, -0.26),
+            (+0.72, 0.14, 0.068, 0.068, -10.0, +0.28),
+            (+0.80, 0.17, 0.058, 0.056,  +6.0, +0.16),
+            (+0.74, 0.22, 0.060, 0.046,  -4.0, -0.46),
         ):
             px, py = _pt_1a(lu, lv, 0.24)
             ur_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
@@ -595,47 +602,49 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             canvas,
             ur_lobes,
             sun_dir=(-0.58, -0.81),
-            c_shadow_deep=c_r86_1a_shd,
-            c_halftone=c_r86_1a_half,
-            c_body_cream=c_r86_1a_body,
-            c_rim_ivory=c_r86_1a_rim,
+            c_shadow_deep=c_r87_1a_shd,
+            c_halftone=c_r87_1a_half,
+            c_body_cream=c_r87_1a_body,
+            c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
             alpha=0.96,
             wisp_tails=[(w_ur0[0], w_ur0[1], w_ur1[0], w_ur1[1], 8.5 * s, True, 0.72)],
             seed=85013,
-            crevice_ao_strength=0.12,
-            shadow_facet_contrast=1.32,
+            crevice_ao_strength=0.14,
+            shadow_facet_contrast=1.36,
+            shadow_bias=0.09,
         )
 
         # Group 4: Lower-right sweeping multi-dome cumulus bank tucked behind arched right grass
         lr_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.36, 0.59, 0.074, 0.076, -16.0, +0.18),
-            (+0.48, 0.55, 0.088, 0.090, -12.0, +0.22),
-            (+0.62, 0.53, 0.096, 0.098,  -8.0, +0.22),
-            (+0.76, 0.51, 0.094, 0.096, -14.0, +0.20),
-            (+0.88, 0.49, 0.090, 0.092, -18.0, +0.16),
+            (+0.36, 0.59, 0.078, 0.080, -16.0, +0.20),
+            (+0.48, 0.55, 0.094, 0.096, -12.0, +0.24),
+            (+0.62, 0.53, 0.102, 0.104,  -8.0, +0.24),
+            (+0.76, 0.51, 0.100, 0.102, -14.0, +0.22),
+            (+0.88, 0.49, 0.094, 0.096, -18.0, +0.18),
             (+0.58, 0.64, 0.080, 0.056,  -6.0, -0.16),
             (+0.76, 0.63, 0.082, 0.058, -10.0, -0.16),
         ):
             px, py = _pt_1a(lu, lv, 0.10)
             lr_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_lr0 = _pt_1a(+0.28, 0.62, 0.10)
-        w_lr1 = _pt_1a(+0.18, 0.66, 0.10)
+        w_lr0 = _pt_1a(+0.30, 0.63, 0.10)
+        w_lr1 = _pt_1a(+0.23, 0.68, 0.10)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             lr_lobes,
             sun_dir=(-0.56, -0.83),
-            c_shadow_deep=c_r86_1a_shd,
-            c_halftone=c_r86_1a_half,
-            c_body_cream=c_r86_1a_body,
-            c_rim_ivory=c_r86_1a_rim,
+            c_shadow_deep=c_r87_1a_shd,
+            c_halftone=c_r87_1a_half,
+            c_body_cream=c_r87_1a_body,
+            c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
             alpha=0.96,
             wisp_tails=[(w_lr0[0], w_lr0[1], w_lr1[0], w_lr1[1], 9.5 * s, True, 0.74)],
             seed=85014,
             crevice_ao_strength=0.12,
             shadow_facet_contrast=1.0,
+            shadow_bias=0.0,
         )
 
         # Group 5: Downstream subtle far-right horizon puff (visible at f6..f8)
@@ -645,7 +654,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             for (du_f, dv_f, rxf, ryf, angd, sb) in (
                 (-0.06, +0.01, 0.048, 0.044, -12.0, +0.10),
                 (+0.02, -0.02, 0.056, 0.052,  -6.0, +0.20),
-                (+0.09, +0.02, 0.044, 0.038,  +6.0, -0.22),
+                (+0.09, +0.02, 0.044, 0.038,  +6.0, -0.28),
             ):
                 px, py = _pt_1a(1.42 + du_f, 0.70 + dv_f, 0.88)
                 far_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
@@ -653,15 +662,16 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 canvas,
                 far_lobes,
                 sun_dir=(-0.60, -0.80),
-                c_shadow_deep=c_r86_1a_shd,
-                c_halftone=c_r86_1a_half,
-                c_body_cream=c_r86_1a_body,
-                c_rim_ivory=c_r86_1a_rim,
+                c_shadow_deep=c_r87_1a_shd,
+                c_halftone=c_r87_1a_half,
+                c_body_cream=c_r87_1a_body,
+                c_rim_ivory=c_r87_1a_rim,
                 aa_px=aa_c,
                 alpha=0.92,
                 seed=85015,
-                crevice_ao_strength=0.12,
-                shadow_facet_contrast=1.28,
+                crevice_ao_strength=0.14,
+                shadow_facet_contrast=1.32,
+                shadow_bias=0.08,
             )
     else:
         # Round 85 (05-01b): Organically billowing, wind-swept cumulus banks with domed sunlit tops,

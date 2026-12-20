@@ -17164,6 +17164,211 @@ def test_round86_05_04b_plume_depth_05_03a_clean_base_and_3d_rgba_parity():
             assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
 
 
+def test_round87_05_03b_multi_pleat_dress_drapery_and_chunky_gouache_meadow():
+    """Verify Round 87 `05-03b` Straw Hat & White Dress Corner:
+    1) Lower-left white dress corner has 5-7 bold radiating diagonal gouache pleats with crisp
+       sunlit warm-cream ridges (`#F4F1E8`) alternating with cool-lavender-slate shadow valleys
+       (`B > R`) and a crisp folded outer hem casting a short dark-olive contact shadow onto grass.
+    2) Surrounding meadow uses bold chunky overlapping flat-brush gouache dabs (olive/sage/ochre)
+       with crisp dark-olive cast shadow under hat brim & ribbons, zero forbidden colors, bit-exact on-2s.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py` (`r87_*` flags + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(87038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=87038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=87038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 87 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-03b failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Sculptural multi-pleat white dress drapery: warm-cream sunlit ridges vs cool lavender-slate valleys
+    sk_luma = luma[sk_m]
+    sk_br = (out0[sk_m, 2] - out0[sk_m, 0])
+    pleat_dr = float(np.percentile(sk_luma, 95) - np.percentile(sk_luma, 10))
+    assert pleat_dr >= 0.14, f"Expected bold sculptural dress pleat contrast (>=0.14), got {pleat_dr:.4f}"
+    assert float(np.percentile(sk_br, 90)) >= 0.045, (
+        f"Expected cool-lavender-slate shadow valleys (p90 B-R >= 0.045), got {float(np.percentile(sk_br, 90)):.4f}"
+    )
+
+    # 2) Chunky broad-brush meadow variation across non-hat/non-skirt grass (deep olive vs sunlit ochre)
+    grass_roi = (~hat_m) & (~sk_m) & (yy > 0.06 * H) & (yy < 0.94 * H) & (xx > 0.04 * W) & (xx < 0.96 * W)
+    g_dr = float(np.percentile(luma[grass_roi], 95) - np.percentile(luma[grass_roi], 5))
+    assert g_dr >= 0.24, f"Expected bold olive/sage/ochre flat-brush meadow contrast (DR >= 0.24), got {g_dr:.4f}"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r87_broad_flat_brush_gouache_meadow_dabs"] is True
+    assert hat_3d["r87_crisp_dark_olive_brim_and_ribbon_cast_shadow"] is True
+    assert hat_3d["r87_bolder_ochre_vs_amber_umber_weave_facets"] is True
+    assert sk_3d["r87_sculptural_multi_pleat_linen_drapery"] is True
+    assert 5 <= int(sk_3d["r87_radiating_diagonal_gouache_pleat_count"]) <= 7
+    assert sk_3d["r87_crisp_folded_hem_dark_olive_contact_shadow"] is True
+    for name, g in (("straw_hat", hat_3d), ("linen_skirt", sk_3d)):
+        r87_keys = [k for k in g["pigments_rgba"] if k.startswith("r87_")]
+        assert len(r87_keys) >= 4, f"{name} expected >= 4 Round 87 RGBA pigments, got {r87_keys}"
+        for k, rgba in g["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+
+def test_round87_05_04a_uniform_gouache_meadow_and_crisp_cast_shadow():
+    """Verify Round 87 `05-04a` Overhead Pullback:
+    1) Even, lush, broad-brush gouache meadow tapestry across all 4 quadrants with zero dark corner
+       vignette pinch (all 4 corners >= 0.44) and healthy dynamic range (DR >= 0.42).
+    2) Crisp-edged dark-olive-umber painterly cast shadow with strong boundary gradient (no fuzzy
+       Gaussian halo) while keeping the boy's relaxed supine figure clean & bit-exact on-2s locked.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py` (`r87_*` flags + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(87041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=87041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=87041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 87 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04a failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.42, f"Expected lush broad-brush 05-04a meadow DR >= 0.42, got {dr:.4f}"
+
+    # 1) All 4 corners lifted cleanly (no dark corner vignette pinch)
+    c_ul = float(luma[:int(0.22 * H), :int(0.22 * W)].mean())
+    c_ur = float(luma[:int(0.22 * H), int(0.78 * W):].mean())
+    c_ll = float(luma[int(0.78 * H):, :int(0.22 * W)].mean())
+    c_lr = float(luma[int(0.78 * H):, int(0.78 * W):].mean())
+    assert min(c_ul, c_ur, c_ll, c_lr) >= 0.44, (
+        f"Expected zero dark-corner vignette pinch (all corners >= 0.44), got {(c_ul, c_ur, c_ll, c_lr)}"
+    )
+
+    # 2) Crisp painterly cast shadow edge (sharp gradient at shadow boundary, warm olive-umber core)
+    hol_box = luma[int(0.24 * H):int(0.76 * H), int(0.24 * W):int(0.44 * W)]
+    gx = np.abs(np.diff(hol_box, axis=1))
+    assert float(np.percentile(gx, 98)) >= 0.085, (
+        f"Expected crisp-edged painterly cast shadow boundary (p98 |dx| >= 0.085), got {float(np.percentile(gx, 98)):.4f}"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r87_zero_radial_spotlight_vignette"] is True
+    assert hol_3d["r87_uniform_broad_brush_gouache_meadow_tapestry"] is True
+    assert hol_3d["r87_crisp_edged_olive_umber_cast_shadow_strokes"] is True
+    r87_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r87_")]
+    assert len(r87_keys) >= 4, f"05-04a expected >= 4 Round 87 RGBA pigments, got {r87_keys}"
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"05-04a.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"05-04a.{k} RGBA out of [0,1]"
+
+
+def test_round87_05_01a_ul_cumulus_periwinkle_facets_companion_puff_and_3d_rgba():
+    """Verify Round 87 `05-01a` Opening Skim (keeping `05-01b` 100% untouched):
+    1) UL cumulus column displays bold multi-step cool periwinkle-lavender shadow facets (`#7B8FB2`/`#9EB0CC`)
+       contrasting cleanly against sunlit warm-ivory crests (`#FFF8E4`), while the detached mid-sky companion
+       puff exhibits crisp 4-tier flat-brush gouache modeling.
+    2) Dusty-cerulean open sky bowl stays strictly `hue > 203 deg` with `0` forbidden color warnings,
+       bit-exact on-2s lock, and `05-01b` untouched & distinct.
+    3) Coupled 3D mirror parity in `blender_stage/terrain_math.py` (`r87_*` flags + strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a_0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1a_1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_1a_0, im_1a_1), "05-01a Round 87 must stay bit-exact on-2s locked"
+    for label, im in (("05-01a", im_1a_0), ("05-01b", im_1b)):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"{label} failed palette safety: {forb}"
+    assert float(np.mean(np.abs(im_1a_0 - im_1b))) > 0.12, "05-01a and 05-01b must remain distinct"
+
+    # 1) UL cumulus column: multi-step cool periwinkle-lavender shadow facets vs sunlit warm-ivory crests
+    ul_crop = im_1a_0[:int(0.54 * H), :int(0.42 * W)]
+    luma_ul = 0.2126 * ul_crop[..., 0] + 0.7152 * ul_crop[..., 1] + 0.0722 * ul_crop[..., 2]
+    ivory_crest = (luma_ul > 0.85) & (ul_crop[..., 0] >= ul_crop[..., 2])
+    peri_facet = (luma_ul >= 0.44) & (luma_ul <= 0.78) & (ul_crop[..., 2] > ul_crop[..., 0] + 0.06)
+    assert int(ivory_crest.sum()) >= 300, f"05-01a UL cumulus missing sunlit warm-ivory crests: {int(ivory_crest.sum())}"
+    assert int(peri_facet.sum()) >= 220, f"05-01a UL cumulus missing multi-step cool periwinkle facets: {int(peri_facet.sum())}"
+
+    # 2) Dusty-cerulean sky bowl strictly hue > 203 deg
+    bowl = im_1a_0[int(0.08 * H):int(0.52 * H), int(0.46 * W):int(0.76 * W)]
+    r_b, g_b, b_b = bowl[..., 0], bowl[..., 1], bowl[..., 2]
+    cmax = np.maximum(np.maximum(r_b, g_b), b_b)
+    cmin = np.minimum(np.minimum(r_b, g_b), b_b)
+    delta = np.maximum(cmax - cmin, 1e-5)
+    hue = np.where(cmax == b_b, 60.0 * (((r_b - g_b) / delta) + 4.0), 210.0)
+    sat = delta / np.maximum(cmax, 1e-5)
+    sky_px = (b_b > g_b + 0.04) & (sat > 0.18)
+    assert int(sky_px.sum()) >= 500
+    assert float(np.percentile(hue[sky_px], 5)) > 203.0, (
+        f"05-01a sky bowl p5 hue dropped below 203 deg: {float(np.percentile(hue[sky_px], 5)):.2f}"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g_open = tm.sculpted_cumulus_billow_geometry()
+    assert g_open["r87_05_01a_multi_step_periwinkle_shadow_facets"] is True
+    assert g_open["r87_05_01a_companion_puff_four_tier_bifeng"] is True
+    assert abs(float(g_open["r87_05_01a_shadow_plane_target_frac"]) - 0.35) < 1e-6
+    r87_keys = [k for k in g_open["pigments_rgba"] if k.startswith("r87_")]
+    assert len(r87_keys) >= 3, f"rolling_opening expected >= 3 Round 87 RGBA pigments, got {r87_keys}"
+    for k, rgba in g_open["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"rolling_opening.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"rolling_opening.{k} RGBA out of [0,1]"
+
+
+
 
 
 

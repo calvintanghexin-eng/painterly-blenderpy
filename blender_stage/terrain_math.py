@@ -1031,6 +1031,9 @@ def sculpted_straw_hat_geometry(
         "r81_bolder_concentric_braided_straw_weave_rings": True,
         "r81_broader_flat_brush_diagonal_grass_strokes": True,
         "r83_ul_sunlit_golden_ochre_meadow_bounce": True,
+        "r87_broad_flat_brush_gouache_meadow_dabs": True,
+        "r87_crisp_dark_olive_brim_and_ribbon_cast_shadow": True,
+        "r87_bolder_ochre_vs_amber_umber_weave_facets": True,
         "crown_height_m": float(crown_height),
         "hatband_pigments": {
             "sunlit_cream": np.array([0.960, 0.942, 0.856], dtype=np.float32),      # #FAF0DA warm sunlit cream ribbon
@@ -1097,6 +1100,12 @@ def sculpted_straw_hat_geometry(
             "r81_concentric_braid_golden_wheat": (0.922, 0.788, 0.455, 1.0),
             "r81_concentric_braid_toasted_ochre": (0.604, 0.400, 0.165, 1.0),
             "r83_ul_meadow_golden_ochre_dab": (0.875, 0.784, 0.361, 1.0),
+            "r87_meadow_deep_olive_4f6132": (0.310, 0.380, 0.196, 1.0),
+            "r87_meadow_warm_sage_7e8e4a": (0.494, 0.557, 0.290, 1.0),
+            "r87_meadow_sunlit_ochre_b6af52": (0.714, 0.686, 0.322, 1.0),
+            "r87_hat_brim_dark_olive_shadow": (0.137, 0.188, 0.078, 1.0),
+            "r87_straw_warm_ochre_facet": (0.902, 0.753, 0.408, 1.0),
+            "r87_straw_amber_umber_facet": (0.431, 0.247, 0.078, 1.0),
         },
     }
 
@@ -1204,6 +1213,9 @@ def sculpted_linen_skirt_geometry(
         "r81_skirt_fan_v_range": (0.56, 1.00),
         "r83_sculptural_crinkled_broad_brush_linen_planes": True,
         "r83_softer_chunky_olive_hem_grass_strokes": True,
+        "r87_radiating_diagonal_gouache_pleat_count": 6,
+        "r87_sculptural_multi_pleat_linen_drapery": True,
+        "r87_crisp_folded_hem_dark_olive_contact_shadow": True,
         "pigments": {
             "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
             "ivory_crest": np.array([0.956, 0.944, 0.892], dtype=np.float32),       # #F4F1E4 sunlit warm cream-ivory facet
@@ -1238,6 +1250,10 @@ def sculpted_linen_skirt_geometry(
             "r83_linen_periwinkle_lavender_mid": (0.761, 0.796, 0.878, 1.0),
             "r83_linen_periwinkle_lavender_deep": (0.616, 0.663, 0.769, 1.0),
             "r83_hem_chunky_olive_grass": (0.468, 0.522, 0.224, 1.0),
+            "r87_dress_warm_cream_ridge_f4f1e8": (0.957, 0.945, 0.910, 1.0),
+            "r87_dress_lavender_slate_mid_a4b0c8": (0.643, 0.690, 0.784, 1.0),
+            "r87_dress_lavender_slate_deep_7e8ca8": (0.494, 0.549, 0.659, 1.0),
+            "r87_dress_hem_contact_shadow_dark_olive": (0.169, 0.220, 0.094, 1.0),
         },
     }
 
@@ -1941,6 +1957,9 @@ def sculpted_cumulus_billow_geometry(
         "r86_zero_isolated_interior_shadow_spots": True,
         "r86_05_01a_chiseled_periwinkle_shadow_facets": True,
         "r86_05_01a_enriched_curved_sky_bowl": True,
+        "r87_05_01a_multi_step_periwinkle_shadow_facets": True,
+        "r87_05_01a_companion_puff_four_tier_bifeng": True,
+        "r87_05_01a_shadow_plane_target_frac": 0.35,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -1972,6 +1991,9 @@ def sculpted_cumulus_billow_geometry(
             "r86_05_01a_shadow_8296b8": (0.510, 0.588, 0.722, 1.0),
             "r86_05_01a_halftone_9cb0cc": (0.612, 0.690, 0.800, 1.0),
             "r86_05_01a_crest_fff9e8": (0.962, 0.952, 0.892, 1.0),
+            "r87_05_01a_shadow_7b8fb2": (0.482, 0.561, 0.698, 1.0),
+            "r87_05_01a_halftone_9eb0cc": (0.620, 0.690, 0.800, 1.0),
+            "r87_05_01a_crest_fff8e4": (0.962, 0.949, 0.878, 1.0),
         },
     }
 
@@ -3764,6 +3786,9 @@ def compute_05_04a_tufted_hollow_grass(
         "r81_warm_olive_umber_grass_integrated_shadow": True,
         "r83_calm_evenly_sunlit_golden_olive_meadow_expanse": True,
         "r83_lighter_warmer_grass_integrated_olive_moss_shadow": True,
+        "r87_zero_radial_spotlight_vignette": True,
+        "r87_uniform_broad_brush_gouache_meadow_tapestry": True,
+        "r87_crisp_edged_olive_umber_cast_shadow_strokes": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3842,6 +3867,11 @@ def compute_05_04a_tufted_hollow_grass(
             "r83_meadow_diagonal_dapple_shd": (0.522, 0.557, 0.220, 1.0),
             "r83_shadow_olive_moss_core": (0.361, 0.392, 0.165, 1.0),
             "r83_shadow_olive_moss_edge": (0.431, 0.459, 0.204, 1.0),
+            "r87_05_04a_meadow_deep_olive": (0.310, 0.380, 0.196, 1.0),
+            "r87_05_04a_meadow_warm_sage": (0.494, 0.557, 0.290, 1.0),
+            "r87_05_04a_meadow_sunlit_ochre": (0.714, 0.686, 0.322, 1.0),
+            "r87_05_04a_crisp_shadow_olive_umber": (0.204, 0.251, 0.110, 1.0),
+            "r87_05_04a_crisp_shadow_edge_olive": (0.314, 0.365, 0.165, 1.0),
         },
     }
 

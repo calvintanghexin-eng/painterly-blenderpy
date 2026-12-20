@@ -5232,6 +5232,7 @@ def draw_sculpted_gouache_cumulus_mass(
     crevice_ao_strength=0.22,
     shadow_facet_contrast=1.0,
     base_tangent_dabs=False,
+    shadow_bias=0.0,
 ):
     """Round 85: Volumetric Painterly Cumulus Gouache Engine (ZERO Gaussian blur, ZERO straight planks!).
 
@@ -5406,7 +5407,10 @@ def draw_sculpted_gouache_cumulus_mass(
         near_base = np.clip(1.0 - np.maximum(y_base_loc - yy, 0.0) / max(avg_r * 0.65, 10.0), 0.0, 1.0)
         lit_val = np.clip(lit_val - 0.30 * near_base, 0.0, 1.0)
 
-    # Round 86 opt-in directional shadow facet contrast enhancement (1.0 = exact Round 85 baseline!)
+    # Round 86/87 opt-in directional shadow facet contrast & bias (defaults 1.0 / 0.0 = exact Round 85 baseline!)
+    sb_shift = float(shadow_bias)
+    if abs(sb_shift) > 1e-4:
+        lit_val = np.clip(lit_val - sb_shift, 0.0, 1.0).astype(np.float32)
     sfc = float(shadow_facet_contrast)
     if abs(sfc - 1.0) > 1e-4:
         lit_val = np.clip(0.56 + (lit_val - 0.56) * sfc, 0.0, 1.0).astype(np.float32)
