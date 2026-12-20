@@ -5233,6 +5233,7 @@ def draw_sculpted_gouache_cumulus_mass(
     shadow_facet_contrast=1.0,
     base_tangent_dabs=False,
     shadow_bias=0.0,
+    shadow_safe_contour_dabs=False,
 ):
     """Round 85: Volumetric Painterly Cumulus Gouache Engine (ZERO Gaussian blur, ZERO straight planks!).
 
@@ -5519,13 +5520,13 @@ def draw_sculpted_gouache_cumulus_mass(
                 r_l * float(rng.uniform(0.38, 0.58)) * ss,
                 r_l * float(rng.uniform(0.16, 0.26)) * ss,
                 ht_ang,
-                c1,
-                (c1 if (use_base_tan and sb_l < -0.10) else c2),
+                (c0 if (shadow_safe_contour_dabs and sb_l < -0.10) else c1),
+                (c1 if ((use_base_tan or shadow_safe_contour_dabs) and sb_l < -0.10) else c2),
                 alpha=0.66 * float(alpha),
                 curve_sag=float(rng.uniform(-0.08, 0.08)) if near_shelf_l else float(rng.uniform(-0.22, 0.22)),
                 taper_left=0.38, taper_right=0.38,
-                rake_left=(0.0 if (use_base_tan and sb_l < -0.10) else 0.28),
-                rake_right=(0.0 if (use_base_tan and sb_l < -0.10) else 0.30),
+                rake_left=(0.0 if ((use_base_tan or shadow_safe_contour_dabs) and sb_l < -0.10) else 0.28),
+                rake_right=(0.0 if ((use_base_tan or shadow_safe_contour_dabs) and sb_l < -0.10) else 0.30),
                 aa_px=aa_px, seed=seed * 41 + li * 13 + 3,
                 mask=sil_inner_mask,
                 height_buf=height_buf, height_add=height_add * 0.45,
@@ -5549,11 +5550,11 @@ def draw_sculpted_gouache_cumulus_mass(
             bd_y = cy_l + sdy * ry_l * float(rng.uniform(0.08, 0.28))
             bd_len = r_l * float(rng.uniform(0.40, 0.62)) * ss
             bd_wid = r_l * float(rng.uniform(0.18, 0.30)) * ss
-            if use_base_tan and sb_l < -0.10:
+            if (use_base_tan or shadow_safe_contour_dabs) and sb_l < -0.10:
                 _draw_tapered_gouache_dab(
                     canvas, cx_l, bd_y,
                     rx_l * 0.92 * ss, bd_wid * 1.18,
-                    base_ang,
+                    (base_ang if use_base_tan else sh_ang),
                     c0, c1,
                     alpha=0.84 * float(alpha),
                     curve_sag=0.0,
@@ -5586,6 +5587,30 @@ def draw_sculpted_gouache_cumulus_mass(
             if use_base_tan and sb_l < -0.10:
                 continue
             r_l = 0.5 * (rx_l + ry_l)
+            # Round 90: When shadow_safe_contour_dabs=True, shadow-side lobes (sb_l < -0.10) paint a smooth
+            # cool periwinkle-slate underside dab instead of bright warm-cream crest dabs (eliminates bright
+            # cream "bowtie/mustache" flecks inside cool shadow bellies on 05-02 & 05-01a!).
+            if shadow_safe_contour_dabs and sb_l < -0.10:
+                anti_ang = math.atan2(-sdy, -sdx)
+                px_u = cx_l + math.cos(anti_ang) * rx_l * 0.42
+                py_u = cy_l + math.sin(anti_ang) * ry_l * 0.42
+                tan_u = anti_ang + 0.5 * math.pi + float(rng.uniform(-0.14, 0.14))
+                _draw_tapered_gouache_dab(
+                    canvas, px_u, py_u,
+                    r_l * float(rng.uniform(0.36, 0.52)) * ss,
+                    r_l * float(rng.uniform(0.16, 0.24)) * ss,
+                    tan_u,
+                    c0, c1,
+                    alpha=0.60 * float(alpha),
+                    curve_sag=0.0,
+                    taper_left=0.34, taper_right=0.34,
+                    rake_left=0.0, rake_right=0.0,
+                    aa_px=aa_px, seed=seed * 53 + li * 19 + 1,
+                    mask=sil_inner_mask,
+                    height_buf=height_buf, height_add=height_add * 0.35,
+                    alpha_out=alpha_out,
+                )
+                continue
             # 2-3 sunlit crown contour-following dabs wrapping around the sun-facing dome arc
             for ci_d, d_phi in enumerate((-0.58, 0.0, +0.58)):
                 phi_c = sun_ang_base + d_phi + float(rng.uniform(-0.18, 0.18))
@@ -5598,6 +5623,27 @@ def draw_sculpted_gouache_cumulus_mass(
                     if py_c > y_base_c - margin_c:
                         continue
                 tan_ang = phi_c + 0.5 * math.pi + float(rng.uniform(-0.26, 0.26))
+                # Round 90: Guard against any contour dab landing inside a shadowed underside region
+                if shadow_safe_contour_dabs:
+                    ix_lv = int(np.clip(round(px_c) - bx0, 0, lit_val.shape[1] - 1))
+                    iy_lv = int(np.clip(round(py_c) - by0, 0, lit_val.shape[0] - 1))
+                    if float(lit_val[iy_lv, ix_lv]) < 0.60:
+                        _draw_tapered_gouache_dab(
+                            canvas, px_c, py_c,
+                            r_l * float(rng.uniform(0.30, 0.44)) * ss,
+                            r_l * float(rng.uniform(0.14, 0.22)) * ss,
+                            tan_ang,
+                            c0, c1,
+                            alpha=0.52 * float(alpha),
+                            curve_sag=0.0,
+                            taper_left=0.34, taper_right=0.34,
+                            rake_left=0.0, rake_right=0.0,
+                            aa_px=aa_px, seed=seed * 53 + li * 19 + ci_d * 7,
+                            mask=sil_inner_mask,
+                            height_buf=height_buf, height_add=height_add * 0.30,
+                            alpha_out=alpha_out,
+                        )
+                        continue
                 _draw_tapered_gouache_dab(
                     canvas, px_c, py_c,
                     r_l * float(rng.uniform(0.32, 0.48)) * ss,

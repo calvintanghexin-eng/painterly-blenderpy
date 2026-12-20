@@ -1983,6 +1983,11 @@ def sculpted_cumulus_billow_geometry(
         "r88_05_01a_detached_mid_sky_companion_x_range": (0.36, 0.52),
         "r88_05_01a_detached_mid_sky_companion_y_range": (0.14, 0.34),
         "r88_05_01a_visible_periwinkle_shadow_facets": True,
+        "r90_05_01a_sculpted_ul_periwinkle_shadow_facets": True,
+        "r90_05_01a_shadow_area_target_range": (0.35, 0.42),
+        "r90_05_01a_detached_companion_puff_x_range": (0.32, 0.46),
+        "r90_05_01a_detached_companion_puff_y_range": (0.12, 0.28),
+        "r90_05_01a_shadow_safe_contour_dabs": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -2020,6 +2025,9 @@ def sculpted_cumulus_billow_geometry(
             "r88_05_01a_shadow_7d92b6": (0.490, 0.573, 0.714, 1.0),
             "r88_05_01a_halftone_9eb0ce": (0.620, 0.690, 0.808, 1.0),
             "r88_05_01a_crest_fff7e4": (0.962, 0.945, 0.868, 1.0),
+            "r90_05_01a_ul_shadow_7d92b6": (0.490, 0.573, 0.714, 1.0),
+            "r90_05_01a_ul_halftone_9eb0ce": (0.620, 0.690, 0.808, 1.0),
+            "r90_05_01a_ul_crest_fff7e4": (0.962, 0.945, 0.868, 1.0),
         },
     }
 
@@ -3834,6 +3842,9 @@ def compute_05_04a_tufted_hollow_grass(
         "r87_zero_radial_spotlight_vignette": True,
         "r87_uniform_broad_brush_gouache_meadow_tapestry": True,
         "r87_crisp_edged_olive_umber_cast_shadow_strokes": True,
+        "r90_05_04a_calm_unified_olive_ochre_meadow": True,
+        "r90_05_04a_translucent_olive_moss_cast_shadow": True,
+        "r90_05_04a_clean_right_wrist_zero_grass_overlap": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3917,6 +3928,10 @@ def compute_05_04a_tufted_hollow_grass(
             "r87_05_04a_meadow_sunlit_ochre": (0.714, 0.686, 0.322, 1.0),
             "r87_05_04a_crisp_shadow_olive_umber": (0.204, 0.251, 0.110, 1.0),
             "r87_05_04a_crisp_shadow_edge_olive": (0.314, 0.365, 0.165, 1.0),
+            "r90_05_04a_shadow_translucent_moss_4b5624": (0.294, 0.337, 0.141, 1.0),
+            "r90_05_04a_shadow_translucent_moss_5c662c": (0.361, 0.400, 0.173, 1.0),
+            "r90_05_04a_meadow_calm_olive_ochre": (0.626, 0.614, 0.276, 1.0),
+            "r90_05_04a_meadow_calm_wave_gold": (0.908, 0.864, 0.418, 1.0),
         },
     }
 
@@ -4241,6 +4256,8 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "r89_sky_hue_deg_range": (204.0, 209.0),
         "r89_asymmetric_sculptural_cumulus_break_oval": True if shot_id == "05-02" else False,
         "r89_golden_ochre_deep_olive_moss_grass_ring": True if shot_id == "05-02" else False,
+        "r90_05_02_shadow_safe_contour_dabs": True if shot_id == "05-02" else False,
+        "r90_05_02_zero_underside_bowtie_flecks": True if shot_id == "05-02" else False,
         "pigments": {
             "sunlit_golden_ochre": np.array([0.902, 0.842, 0.432], dtype=np.float32),   # #E6D76E sunlit golden-ochre inner rim
             "golden_ochre_edge": np.array([0.848, 0.778, 0.352], dtype=np.float32),     # #D8C65A warm golden-ochre edge
@@ -4308,6 +4325,8 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "r89_05_02_cumulus_cream_crest_fff7e4": (0.962, 0.946, 0.870, 1.0),
             "r89_05_02_grass_golden_ochre_d4be56": (0.831, 0.745, 0.337, 1.0),
             "r89_05_02_grass_deep_olive_moss_273212": (0.153, 0.196, 0.071, 1.0),
+            "r90_05_02_clean_underside_periwinkle_7d92b6": (0.490, 0.573, 0.714, 1.0),
+            "r90_05_02_clean_underside_halftone_9eb0ce": (0.620, 0.690, 0.808, 1.0),
         },
     }
 

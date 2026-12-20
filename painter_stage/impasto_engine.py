@@ -976,18 +976,17 @@ def _paint_05_04a_relaxed_painterly_boy(
             np.clip(boy_suppress * strength, 0.0, 1.0),
         )
 
-    # Step D: Round 73 — Subtle sunlit olive-ochre grass blades softly overlapping the boy's ankles/shoes
-    # AND outer fingertips so he feels genuinely nestled IN the tall grass rather than floating on top!
+    # Step D: Round 73 + Round 90 — Subtle sunlit olive-ochre grass blades softly overlapping the boy's
+    # ankles/shoes only (Round 90 removes forearm/wrist tuck anchors so the boy's right wrist/forearm on
+    # Seq 7 KF #15 200% macro is 100% clean with zero stray green grass overlap!)
     rng_tk = np.random.default_rng((int(seed) + 72804) & 0xFFFFFFFF)
     hold_step = int(frame_idx) // 2
     t_wind = float(hold_step) / 12.0
     tuck_anchors = [
-        # (ux_a, vy_a, ang_deg, len_mul, alp_mul) — ankles/shoes + outer fingertips
+        # (ux_a, vy_a, ang_deg, len_mul, alp_mul) — ankles/shoes only (wrists/forearms 100% clean!)
         (-0.148, 0.968, -26.0, 1.25, 1.15), (+0.148, 0.968, -18.0, 1.25, 1.15),
         (-0.130, 0.905, -24.0, 1.20, 1.10), (+0.130, 0.905, -16.0, 1.20, 1.10),
         (-0.116, 0.945, -22.0, 1.15, 1.05), (+0.118, 0.945, -20.0, 1.15, 1.05),
-        (-0.206, 0.556, -24.0, 0.95, 0.95), (+0.206, 0.556, -18.0, 0.95, 0.95),
-        (-0.194, 0.532, -28.0, 0.88, 0.88), (+0.194, 0.532, -14.0, 0.88, 0.88),
     ]
     c_tk_mid = np.array([0.490, 0.541, 0.220], dtype=np.float32)  # #7D8A38
     c_tk_lit = np.array([0.742, 0.728, 0.342], dtype=np.float32)  # sunlit golden-olive tip
@@ -1225,7 +1224,7 @@ def integrate_overhead_figure_and_meadow(
             np.float32(0.086) * (v_ny_4a - np.float32(0.45))
             - np.float32(0.058) * ul_quad_4a
             - np.float32(0.036) * ur_calm_4a
-            + np.float32(0.268) * lr_swath_4a
+            + np.float32(0.244) * lr_swath_4a
             + np.float32(0.068) * (cloud_mottle_4a - np.float32(0.50))
         )
         * boy_x_shield
@@ -1358,12 +1357,15 @@ def integrate_overhead_figure_and_meadow(
         ).astype(np.float32)
         left_shadow_clear = (np.float32(1.0) - np.maximum(np.float32(0.75) * left_flank_band, np.float32(0.95) * hol_strip_clear)).astype(np.float32)
         moss_trough_4a = (np.clip((0.50 - wc_4a) / 0.34, 0.0, 1.0) ** 1.04) * left_shadow_clear
+        # Round 90: Gently temper overly bright canary-yellow crests in the lower-right quadrant toward
+        # unified warm olive-ochre & golden-sage tapestry (preserves LR trough luma >= 0.45 & DR >= 0.44!)
+        lr_crest_calm = (np.float32(1.0) - np.float32(0.14) * lr_swath_4a).astype(np.float32)
         c_wave_gold_4a = np.array([0.962, 0.916, 0.452], dtype=np.float32)[None, None, :]
         c_wave_moss_4a = np.array([0.140, 0.188, 0.070], dtype=np.float32)[None, None, :]
         hol_col_keep_sun = np.ones((H, W), dtype=np.float32)
         if cx_hol is not None:
             hol_col_keep_sun = np.clip((np.abs(xx_4a - float(cx_hol)) - 0.09 * W) / (0.05 * W), 0.0, 1.0).astype(np.float32)
-        w_sun_4a = (sun_crest_4a * (0.72 * strength))[..., None]
+        w_sun_4a = (sun_crest_4a * lr_crest_calm * (0.72 * strength))[..., None]
         w_shd_4a = (moss_trough_4a * hol_col_keep_sun * (0.78 * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_sun_4a) + c_wave_gold_4a * w_sun_4a
         m_canvas = m_canvas * (1.0 - w_shd_4a) + c_wave_moss_4a * w_shd_4a
@@ -1629,11 +1631,11 @@ def _enrich_overhead_shadow_hollow(
     out = canvas.copy()
     h_out = height_buf.copy()
 
-    # Round 79 + Round 81 + Round 83: Lighter, warmer grass-integrated olive-moss cast shadow (#5C642A-#6E7534)
-    # with subtle sunlit olive grass strokes breaking across its edges (G > R > B, zero olive-charcoal stamping!)
-    c_press_spine = np.array([0.168, 0.198, 0.080], dtype=np.float32)  # warm olive-moss core spine (preserves legibility & breakup)
-    c_press_core  = np.array([0.236, 0.270, 0.112], dtype=np.float32)  # #3C451C-#5C642A warm olive-moss core
-    c_press_wall  = np.array([0.398, 0.430, 0.184], dtype=np.float32)  # #656E2F-#6E7534 grass-integrated olive-moss edge
+    # Round 90: Warmer, lighter translucent olive-moss cast shadow glaze (#4B5624-#5C662C) so underlying
+    # painterly grass brushwork breathes through naturally while keeping crisp silhouette edges & zero halo!
+    c_press_spine = np.array([0.180, 0.214, 0.088], dtype=np.float32)  # #2E3716 warm olive-moss core spine
+    c_press_core  = np.array([0.258, 0.298, 0.124], dtype=np.float32)  # #424C20-#4B5624 translucent olive-moss core
+    c_press_wall  = np.array([0.398, 0.432, 0.186], dtype=np.float32)  # #656E2F grass-integrated olive-moss edge
     c_tip_olive   = np.array([0.624, 0.627, 0.251], dtype=np.float32)  # #9FA040 sunlit olive meadow blend
 
     hold_step = int(frame_idx) // 2
@@ -1677,7 +1679,7 @@ def _enrich_overhead_shadow_hollow(
     if pb_ao_w > 0.05:
         hol_roi_in = (hol_mask[py0:py1, px0:px1]).astype(np.float32)
         hol_in_coh = np.clip(_gauss_f32(hol_roi_in, sigma=max(1.2, 1.8 * s)) * (1.0 - hol_alpha) * (0.85 * pb_ao_w * strength), 0.0, 0.82)
-        c_coh_shd = np.array([0.220, 0.260, 0.108], dtype=np.float32)[None, None, :]
+        c_coh_shd = np.array([0.236, 0.276, 0.114], dtype=np.float32)[None, None, :]
         coh_b = (hol_in_coh * fig_excl)[..., None]
         out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - coh_b) + c_coh_shd * coh_b
 
@@ -1705,20 +1707,21 @@ def _enrich_overhead_shadow_hollow(
     tex_mod = (1.0 + (0.068 + 0.175 * edge_smooth_h) * grass_grain)[..., None]
     col_hollow = np.clip(col_hollow * tex_mod, 0.08, 0.80).astype(np.float32)
 
-    # Round 79 + Round 81 + Round 83: Lighter, warmer grass-integrated olive-moss cast shadow (#5C642A-#6E7534)
+    # Round 90: Lighter, warmer translucent olive-moss cast shadow glaze (#4B5624-#5C662C) letting
+    # underlying broad-brush grass texture breathe through naturally with crisp silhouette edges!
     meadow_under = out[py0:py1, px0:px1]
     if legacy_zero_tooth_r8:
         col_glaze = col_hollow
         blend_h = (hol_alpha * fig_excl * (0.96 * strength))[..., None]
     else:
-        tint_scale = (0.45 - 0.04 * pb_ao_w)
+        tint_scale = (0.49 - 0.05 * pb_ao_w)
         meadow_tinted = np.clip(
-            meadow_under * np.array([tint_scale, tint_scale + 0.038, tint_scale - 0.038], dtype=np.float32)[None, None, :],
-            0.11, 0.43,
+            meadow_under * np.array([tint_scale, tint_scale + 0.040, tint_scale - 0.036], dtype=np.float32)[None, None, :],
+            0.13, 0.45,
         )
-        hol_w = float(0.70 + 0.06 * pb_ao_w)
+        hol_w = float(0.64 + 0.07 * pb_ao_w)
         col_glaze = ((hol_w * col_hollow + (1.0 - hol_w) * meadow_tinted) * (1.0 - 0.26 * pb_ao_w)).astype(np.float32)
-        blend_h = (hol_alpha * fig_excl * ((0.87 + 0.06 * pb_ao_w) * strength))[..., None]
+        blend_h = (hol_alpha * fig_excl * ((0.86 + 0.06 * pb_ao_w) * strength))[..., None]
     out[py0:py1, px0:px1] = meadow_under * (1.0 - blend_h) + col_glaze * blend_h
 
     # Round 34: Flatten heightfield & widen emboss suppression strictly beyond `hol_collar` so the
@@ -1736,8 +1739,8 @@ def _enrich_overhead_shadow_hollow(
     meadow_ref_rim = out.copy()
     rim_band = (sdf_h > -0.022) & (sdf_h < -0.003) & (fig_excl > 0.5)
     ry_b, rx_b = np.where(rim_band)
-    c_dab_moss_dk = np.array([0.238, 0.282, 0.120], dtype=np.float32)  # #3D481F crisp dark-olive-umber gouache stroke
-    c_dab_moss_md = np.array([0.326, 0.372, 0.160], dtype=np.float32)  # #535F29 warm olive-umber edge gouache stroke
+    c_dab_moss_dk = np.array([0.264, 0.308, 0.128], dtype=np.float32)  # #434F21 warm translucent olive-moss edge stroke
+    c_dab_moss_md = np.array([0.342, 0.384, 0.165], dtype=np.float32)  # #57622A lighter olive-moss edge gouache stroke
     c_dab_sage_lo = np.array([0.412, 0.456, 0.198], dtype=np.float32)  # #697432 grass-hugging olive breakup stroke
     c_dab_sage_hi = np.array([0.512, 0.542, 0.236], dtype=np.float32)  # warm sage grass breakup stroke
     if len(ry_b) >= 12:

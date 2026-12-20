@@ -519,18 +519,19 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1: Inward-shifted curving UL cumulus column (x ~ 0.14..0.42) with bold ~35-40% cool periwinkle-lavender
-        # left/underside shadow facets unmistakably visible inside the frame!
+        # Group 1 (Round 90): Curving UL cumulus column (x ~ 0.14..0.38) with bold, unmistakable ~35-42%
+        # cool periwinkle-lavender volumetric shadow facets (#7D92B6 / #9EB0CE) on left/lower planes contrasting
+        # warm sunlit cream crests (#FFF7E4), using shadow_safe_contour_dabs=True so crests never wash over shadow!
         ul_lobe_specs = [
             # (u0, v0, rx_frac_W, ry_frac_H, ang_deg, sun_bias)
-            (-0.58, 0.05, 0.114, 0.138, -32.0, -0.40),  # Bold cool periwinkle left shadow facet (clearly inside frame!)
-            (-0.43, 0.06, 0.132, 0.152, -24.0, +0.42),  # Bright sunlit warm-ivory upper-right crest
-            (-0.53, 0.19, 0.116, 0.136, -34.0, -0.42),  # Bold left/underside periwinkle-lavender shadow plane
-            (-0.39, 0.20, 0.128, 0.144, -20.0, +0.44),  # Sunlit mid-upper right crown
-            (-0.48, 0.33, 0.110, 0.124, -24.0, -0.42),  # Deep lower-left cool periwinkle shadow facet
-            (-0.38, 0.34, 0.116, 0.128, -16.0, +0.44),  # Sunlit mid-lower right dome (clear of x=0.42*W bowl!)
-            (-0.44, 0.44, 0.098, 0.104, -14.0, -0.40),  # Coherent underside cool periwinkle base facet
-            (-0.36, 0.45, 0.082, 0.090, -10.0, +0.40),  # Crisp sunlit warm-ivory lower-right tip (clear of x=0.42*W bowl!)
+            (-0.58, 0.05, 0.120, 0.140, -32.0, -0.44),  # Bold cool periwinkle left shadow facet (clearly inside frame!)
+            (-0.43, 0.06, 0.142, 0.158, -24.0, +0.48),  # Bright sunlit warm-ivory upper-right crest
+            (-0.53, 0.19, 0.122, 0.138, -34.0, -0.46),  # Bold left/underside periwinkle-lavender shadow plane
+            (-0.39, 0.20, 0.140, 0.154, -20.0, +0.48),  # Sunlit mid-upper right crown
+            (-0.48, 0.33, 0.114, 0.126, -24.0, -0.46),  # Deep lower-left cool periwinkle shadow facet
+            (-0.38, 0.34, 0.120, 0.132, -16.0, +0.48),  # Sunlit mid-lower right dome (clear of x=0.42*W bowl!)
+            (-0.44, 0.44, 0.100, 0.104, -14.0, -0.44),  # Coherent underside cool periwinkle base facet
+            (-0.36, 0.45, 0.084, 0.092, -10.0, +0.44),  # Crisp sunlit warm-ivory lower-right tip (clear of x=0.42*W bowl!)
         ]
         ul_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in ul_lobe_specs:
@@ -543,7 +544,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             ul_lobes,
-            sun_dir=(+0.78, -0.62),  # sunlit right/upper crest vs bold ~35-40% cool periwinkle left/underside!
+            sun_dir=(+0.78, -0.62),  # sunlit right/upper crest vs bold ~35-42% cool periwinkle left/underside!
             c_shadow_deep=c_r87_1a_shd,
             c_halftone=c_r87_1a_half,
             c_body_cream=c_r87_1a_body,
@@ -555,24 +556,26 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 (wx2_ul, wy2_ul, wx3_ul, wy3_ul, 10.0 * s, True, 0.74),
             ],
             seed=85011,
+            internal_dabs=True,
+            contour_dabs=True,
             crevice_ao_strength=0.17,
-            shadow_facet_contrast=1.38,
+            shadow_facet_contrast=1.42,
             shadow_bias=0.025,
         )
 
-        # Group 2 (Round 88): Sculpted multi-lobe detached companion cumulus puff floating cleanly in the
-        # upper-center-left sky (x ~ 0.36..0.52, y ~ 0.12..0.21), separated from UL column & above center_bowl!
+        # Group 2 (Round 90): Crisp multi-lobe detached companion cumulus puff cleanly positioned in the
+        # upper-center-left sky (x ~ 0.32..0.46, y ~ 0.12..0.28), separated from UL column & clear of sky bowl!
         comp_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (-0.21, 0.155, 0.036, 0.034, -20.0, -0.44),
-            (-0.15, 0.115, 0.042, 0.038, -10.0, +0.38),
-            (-0.09, 0.135, 0.034, 0.032,  +8.0, +0.32),
-            (-0.14, 0.165, 0.036, 0.024,  -6.0, -0.42),
+            (-0.20, 0.175, 0.036, 0.032, -22.0, -0.44),  # Cool periwinkle lower-left shadow facet
+            (-0.14, 0.135, 0.044, 0.038, -12.0, +0.44),  # Sunlit warm-ivory primary crown
+            (-0.09, 0.155, 0.034, 0.032,  +8.0, +0.36),  # Secondary sunlit upper-right billow (strictly x <= 0.46!)
+            (-0.14, 0.188, 0.036, 0.024,  -6.0, -0.42),  # Coherent periwinkle underside shelf
         ):
             px, py = _pt_1a(lu, lv, 0.14)
             comp_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_cp0 = _pt_1a(-0.24, 0.155, 0.14)
-        w_cp1 = _pt_1a(-0.28, 0.175, 0.14)
+        w_cp0 = _pt_1a(-0.22, 0.175, 0.14)
+        w_cp1 = _pt_1a(-0.25, 0.190, 0.14)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             comp_lobes,
@@ -583,11 +586,14 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
             alpha=0.96,
-            wisp_tails=[(w_cp0[0], w_cp0[1], w_cp1[0], w_cp1[1], 6.0 * s, True, 0.68)],
+            wisp_tails=[(w_cp0[0], w_cp0[1], w_cp1[0], w_cp1[1], 5.0 * s, False, 0.58)],
             seed=85012,
-            crevice_ao_strength=0.16,
-            shadow_facet_contrast=1.40,
+            internal_dabs=False,
+            contour_dabs=True,
+            crevice_ao_strength=0.15,
+            shadow_facet_contrast=1.38,
             shadow_bias=0.055,
+            shadow_safe_contour_dabs=True,
         )
 
         # Group 3: Organically sculpted upper-right companion cumulus puff with crisp 4-tier flat-brush 笔锋

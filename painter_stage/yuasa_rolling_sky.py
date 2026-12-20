@@ -459,6 +459,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             crevice_ao_strength=0.0,
             shadow_facet_contrast=1.34,
             shadow_bias=0.065,
+            shadow_safe_contour_dabs=True,
         )
 
 
