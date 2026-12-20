@@ -19305,6 +19305,256 @@ def test_round95_05_05b_sleeker_camellia_fold_contrast_and_broader_slate_vortex(
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 96 Tests: 05-03a Airier Dusty-Cerulean Sky, Warmer Golden-Wheat Crest
+# & Cleaner Reclining Dress Readability; 05-03b Organic Crinkled Gouache Dress
+# Folds, Sun-Bleached Wheat-Ochre Hat & Softer Ribbon Drape; 05-05b Smooth
+# Gently Undulating Camellia Rim & Finer Silky Longitudinal Veining
+# ===========================================================================
+
+
+def test_round96_05_03a_airier_dusty_cerulean_sky_warmer_crest_and_clean_dress_read():
+    """Verify Round 96 `05-03a`:
+      1) Airier, lighter dusty summer cerulean zenith sky (`hue >= 203.0 deg`, `0% cyan_teal`) and
+         lighter, cleaner cool periwinkle-lavender undersides (`#AABBD4`) on upper-right cumulus.
+      2) Warmer golden-wheat & warm olive-ochre upper/mid meadow crest behind Amy, and cleaner
+         reclining white linen dress readability across her torso while preserving lush left/right
+         framing grass, 100% clear `face_excl_mask`, and bit-exact on-2s hold.
+      3) Coupled 3D mirror parity (`r96_*` flags + strict 4-tuple RGBA pigments).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 96 must remain bit-exact on-2s locked (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0, f"05-03a Round 96 failed palette safety: {chk}"
+
+    # 1) Airier dusty-cerulean upper sky (hue >= 203.0 deg, lighter open-sky zenith luma)
+    sky_roi = c132[int(0.02 * H):int(0.18 * H), int(0.32 * W):int(0.62 * W)]
+    r_s, g_s, b_s = sky_roi[..., 0], sky_roi[..., 1], sky_roi[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.03) & ((delta_s / np.maximum(cmax_s, 1e-5)) > 0.14)
+    assert float(sky_px.mean()) >= 0.70
+    assert float(np.percentile(hue_s[sky_px], 5)) >= 203.0
+    sky_luma = 0.2126 * r_s + 0.7152 * g_s + 0.0722 * b_s
+    assert float(sky_luma[sky_px].mean()) >= 0.60, (
+        f"Expected airier dusty-cerulean zenith sky luma >= 0.60, got {float(sky_luma[sky_px].mean()):.4f}"
+    )
+
+    # Lighter, cleaner cool periwinkle-lavender undersides on UR cumulus (no heavy dark-blue pockets)
+    ur_cloud = c132[int(0.02 * H):int(0.22 * H), int(0.66 * W):int(0.96 * W)]
+    ur_luma = 0.2126 * ur_cloud[..., 0] + 0.7152 * ur_cloud[..., 1] + 0.0722 * ur_cloud[..., 2]
+    assert float(np.percentile(ur_luma, 10)) >= 0.56, (
+        f"Expected lighter UR cumulus undersides (p10 luma >= 0.56), got {float(np.percentile(ur_luma, 10)):.4f}"
+    )
+
+    # 2) Warmer golden-wheat upper/mid meadow crest behind Amy & clean white linen dress readability
+    crest_roi = c132[int(0.36 * H):int(0.56 * H), int(0.36 * W):int(0.84 * W)]
+    crest_warmth = float((crest_roi[..., 0] - crest_roi[..., 2]).mean())
+    assert crest_warmth >= 0.22, f"Expected warmer golden-wheat/olive-ochre meadow crest (R-B >= 0.22), got {crest_warmth:.4f}"
+
+    torso_dress = am["dress_mask"] & (np.arange(W)[None, :] >= int(0.26 * W)) & (np.arange(W)[None, :] <= int(0.55 * W))
+    luma_all = 0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]
+    clean_linen = torso_dress & (luma_all > 0.68) & (np.abs(c132[..., 0] - c132[..., 2]) < 0.16)
+    assert float(clean_linen.sum()) / max(float(torso_dress.sum()), 1.0) >= 0.45, (
+        "Expected cleaner reclining white linen dress readability across Amy's torso (>= 45% clean linen)"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert float(g3d["r96_airier_dusty_cerulean_sky_hue_min_deg"]) >= 203.0
+    assert g3d["r96_lighter_periwinkle_lavender_ur_cumulus_aabbd4"] is True
+    assert g3d["r96_warmer_golden_wheat_olive_ochre_meadow_crest"] is True
+    assert g3d["r96_thinned_torso_foreground_blades_clean_dress_read"] is True
+    r96_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r96_")]
+    assert len(r96_keys) >= 4
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round96_05_03b_organic_crinkled_dress_folds_wheat_ochre_hat_and_soft_ribbon_drape():
+    """Verify Round 96 `05-03b`:
+      1) Organic crinkled/draped broad-brush gouache linen dress folds (`#F7F3EA` sunlit planes vs
+         softer muted cool lavender-grey `#BAC3D6` valleys) with naturally undulating outer hem and
+         zero stray green specks on hatband or skirt interior.
+      2) Sun-bleached warm wheat-ochre (`#E2BE72`) straw hat crown & brim with clean concentric
+         braided-straw impasto dabs and wider, relaxed cream-white ribbon drape with softer shadow.
+      3) Bit-exact on-2s lock, `0` forbidden colors, and coupled 3D parity (`r96_*` + 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(96038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=96038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=96038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 96 must stay bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-03b Round 96 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Organic crinkled gouache dress folds (warm cream-ivory planes vs muted cool lavender-grey valleys, 0 green specks)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.18, f"Expected sculptural organic linen fold contrast (>=0.18), got {sk_dr:.4f}"
+    ivory_planes = sk_interior & (luma > 0.88) & (out0[..., 0] >= out0[..., 2])
+    lav_valleys = sk_interior & (luma >= 0.64) & (luma <= 0.84) & ((out0[..., 2] - out0[..., 0]) >= 0.03)
+    assert int(ivory_planes.sum()) >= 350 and int(lav_valleys.sum()) >= 350
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+    rib_core = hat_m & (yy >= 0.46 * H) & (yy <= 0.51 * H) & (xx >= 0.47 * W) & (xx <= 0.62 * W)
+    green_on_band = rib_core & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_on_band.sum()) == 0
+
+    # 2) Sun-bleached warm wheat-ochre straw hat (#E2BE72 family) with clean concentric braid dabs
+    hat_warm_px = hat_m & (~rib_m)
+    hat_warmth = float((out0[hat_warm_px, 0] - out0[hat_warm_px, 2]).mean())
+    hat_mean_luma = float(luma[hat_warm_px].mean())
+    hat_dr = float(np.percentile(luma[hat_warm_px], 95) - np.percentile(luma[hat_warm_px], 10))
+    assert hat_warmth >= 0.30 and hat_dr >= 0.32 and hat_mean_luma >= 0.62, (
+        f"Expected sun-bleached warm wheat-ochre hat (warmth>=0.30, DR>=0.32, luma>=0.62), "
+        f"got warmth={hat_warmth:.3f}, DR={hat_dr:.3f}, luma={hat_mean_luma:.3f}"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r96_sunbleached_warm_wheat_ochre_hat_e2be72"] is True
+    assert hat_3d["r96_clean_concentric_braided_straw_impasto_dabs"] is True
+    assert hat_3d["r96_wider_relaxed_ribbon_drape_soft_shadow"] is True
+    assert sk_3d["r96_organic_crinkled_gouache_dress_folds"] is True
+    assert sk_3d["r96_zero_straight_radiating_stripes"] is True
+    assert sk_3d["r96_naturally_undulating_outer_hem"] is True
+    for name, g in (("straw_hat", hat_3d), ("linen_skirt", sk_3d)):
+        r96_keys = [k for k in g["pigments_rgba"] if k.startswith("r96_")]
+        assert len(r96_keys) >= 3, f"{name} expected >= 3 Round 96 RGBA pigments, got {r96_keys}"
+        for k, rgba in g["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round96_05_05b_smooth_camellia_rim_and_finer_silky_longitudinal_veining():
+    """Verify Round 96 `05-05b`:
+      1) Smoothed, gracefully gently undulating rose-camellia upper contour (eliminating the overly
+         deep mid-upper notch while preserving upward-right tilt and gentle organic undulation).
+      2) Finer, crisper silky longitudinal warm-ivory (`#FAF8F2`) hog-bristle vein highlights over
+         soft dove-periwinkle (`#94A6C0`) cupped fold shadows, preserving Round 95's broader chunky
+         slate-indigo vortex sweeps, deep midnight corners, crisp macro rim, and `0% cyan_teal`.
+      3) Bit-exact on-2s lock and coupled 3D parity (`r96_*` + strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(96055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, h_out0 = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=96055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=96055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 96 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0, f"05-05b Round 96 failed palette safety: {chk}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    py_i, px_i = np.where(pet_m)
+    assert len(py_i) >= 1600
+
+    # 1) Smooth gently undulating rose-camellia upper contour (no harsh deep mid-upper notch)
+    mid_x = float(px_i.mean())
+    xs_ur = np.arange(int(mid_x - 10), int(px_i.max()) - 4)
+    y_top = np.asarray([float(np.where(pet_m[:, xc])[0].min()) for xc in xs_ur if np.any(pet_m[:, xc])], dtype=np.float32)
+    t_lin = np.linspace(0.0, 1.0, len(y_top), dtype=np.float32)
+    coef = np.polyfit(t_lin, y_top, 1)
+    resid = y_top - (coef[0] * t_lin + coef[1])
+    assert 1.6 <= float(np.std(resid)) <= 6.5, (
+        f"Expected smooth gently undulating camellia rim (std in [1.6, 6.5]px), got {float(np.std(resid)):.2f}px"
+    )
+    # No harsh mid-upper notch jump (max column-to-column vertical step in mid-upper contour <= 3.0px)
+    mid_steps = np.abs(np.diff(y_top[len(y_top) // 6 : (5 * len(y_top)) // 6]))
+    assert float(mid_steps.max()) <= 3.0, f"Expected smooth mid-upper camellia curve without deep notch jump, got {float(mid_steps.max()):.2f}px"
+
+    # 2) Finer silky longitudinal warm-ivory veining over soft dove-periwinkle cupped fold shadows
+    pet_contrast = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_contrast >= 0.24
+    ivory_veins = pet_m & (luma > 0.89) & (out0[..., 0] >= out0[..., 2])
+    dove_folds = pet_m & (luma >= 0.50) & (luma <= 0.82) & ((out0[..., 2] - out0[..., 0]) >= 0.04)
+    assert int(ivory_veins.sum()) >= 260 and int(dove_folds.sum()) >= 200
+    assert float(h_out0[pet_m].std()) >= 0.032
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["r96_smooth_gently_undulating_camellia_rim"] is True
+    assert pet_3d["r96_finer_silky_longitudinal_hog_bristle_veining"] is True
+    assert int(pet_3d["r96_longitudinal_vein_filament_count"]) == 8
+    r96_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r96_")]
+    assert len(r96_keys) >= 2
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

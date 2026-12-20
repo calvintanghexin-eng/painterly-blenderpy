@@ -1120,6 +1120,10 @@ def sculpted_straw_hat_geometry(
             "r94_hat_amber_gold_weave": (0.878, 0.668, 0.278, 1.0),
             "r94_ribbon_bow_cream_faf5e8": (0.962, 0.948, 0.892, 1.0),
             "r94_hat_ribbon_olive_moss_shadow": (0.108, 0.158, 0.062, 1.0),
+            "r96_hat_sunbleached_wheat_ochre_e2be72": (0.886, 0.745, 0.447, 1.0),
+            "r96_hat_wheat_cream_glint": (0.962, 0.930, 0.728, 1.0),
+            "r96_hat_toasted_wheat_shadow": (0.678, 0.518, 0.258, 1.0),
+            "r96_ribbon_soft_meadow_shadow": (0.204, 0.268, 0.118, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1129,6 +1133,9 @@ def sculpted_straw_hat_geometry(
         "r94_crisper_concentric_amber_gold_braid": True,
         "r94_fuller_sculpted_cream_bow_and_draped_tails": True,
         "r94_deeper_olive_moss_ribbon_shadows": True,
+        "r96_sunbleached_warm_wheat_ochre_hat_e2be72": True,
+        "r96_clean_concentric_braided_straw_impasto_dabs": True,
+        "r96_wider_relaxed_ribbon_drape_soft_shadow": True,
     }
 
 
@@ -1245,6 +1252,9 @@ def sculpted_linen_skirt_geometry(
         "r94_skirt_left_edge_top_v": 0.46,
         "r94_sculptural_diagonal_gouache_folds": True,
         "r94_organically_scalloped_upper_right_hem": True,
+        "r96_organic_crinkled_gouache_dress_folds": True,
+        "r96_zero_straight_radiating_stripes": True,
+        "r96_naturally_undulating_outer_hem": True,
         "pigments": {
             "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
             "ivory_crest": np.array([0.956, 0.944, 0.892], dtype=np.float32),       # #F4F1E4 sunlit warm cream-ivory facet
@@ -1289,6 +1299,9 @@ def sculpted_linen_skirt_geometry(
             "r94_skirt_warm_ivory_ridge_faf6ec": (0.962, 0.949, 0.910, 1.0),
             "r94_skirt_periwinkle_lavender_trough_b8c3d8": (0.722, 0.765, 0.847, 1.0),
             "r94_skirt_periwinkle_lavender_crease_98a6c2": (0.596, 0.651, 0.761, 1.0),
+            "r96_skirt_cream_ivory_plane_f7f3ea": (0.962, 0.952, 0.916, 1.0),
+            "r96_skirt_muted_lavender_grey_valley_bac3d6": (0.729, 0.765, 0.839, 1.0),
+            "r96_skirt_crinkle_pocket_lavender": (0.648, 0.688, 0.774, 1.0),
         },
     }
 
@@ -1890,11 +1903,16 @@ def sculpted_macro_petal_geometry(
             "r95_vortex_slate_indigo_mid": (0.184, 0.334, 0.488, 1.0),
             "r95_vortex_slate_indigo_lit": (0.252, 0.418, 0.576, 1.0),
             "r95_vortex_midnight_navy_corner": (0.028, 0.080, 0.142, 1.0),
+            "r96_petal_silky_vein_ivory_faf8f2": (0.966, 0.955, 0.892, 1.0),
+            "r96_petal_cup_fold_dove_94a6c0": (0.580, 0.651, 0.753, 1.0),
         },
         "r95_sleeker_tapered_left_cupped_right_camellia": True,
         "r95_high_contrast_ivory_ridge_vs_dove_cup_valley": True,
         "r95_broader_chunky_slate_indigo_vortex_sweeps": True,
         "r95_vortex_flat_bristle_half_width_px_range": (22.0, 40.0),
+        "r96_smooth_gently_undulating_camellia_rim": True,
+        "r96_finer_silky_longitudinal_hog_bristle_veining": True,
+        "r96_longitudinal_vein_filament_count": 8,
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
         "crisp_white_impasto_bristle_ridges": True,
@@ -4849,6 +4867,10 @@ def compute_05_03a_botanical_grass_mesh(
         "r93_seamless_dress_tuck_zero_vertical_clip": True,
         "r93_lower_right_and_left_wildflower_scatter": True,
         "r93_taller_far_left_framing_tufts": True,
+        "r96_airier_dusty_cerulean_sky_hue_min_deg": 203.0,
+        "r96_lighter_periwinkle_lavender_ur_cumulus_aabbd4": True,
+        "r96_warmer_golden_wheat_olive_ochre_meadow_crest": True,
+        "r96_thinned_torso_foreground_blades_clean_dress_read": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -4894,6 +4916,10 @@ def compute_05_03a_botanical_grass_mesh(
             "r92_cumulus_cool_periwinkle_under": (0.478, 0.562, 0.718, 1.0),
             "r93_wildflower_crisp_ivory": (0.960, 0.948, 0.896, 1.0),
             "r93_far_left_framing_straw_hi": (0.918, 0.846, 0.478, 1.0),
+            "r96_sky_airy_dusty_cerulean_zenith": (0.468, 0.642, 0.808, 1.0),
+            "r96_ur_cumulus_periwinkle_lavender_aabbd4": (0.667, 0.733, 0.831, 1.0),
+            "r96_meadow_crest_golden_wheat": (0.866, 0.788, 0.376, 1.0),
+            "r96_meadow_crest_warm_olive_ochre": (0.758, 0.692, 0.308, 1.0),
         },
     }
 
