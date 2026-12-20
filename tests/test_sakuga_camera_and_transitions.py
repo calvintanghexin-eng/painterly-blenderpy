@@ -20463,6 +20463,213 @@ def test_round100_05_05b_layered_camellia_fold_ridges_and_asymmetrical_indigo_sw
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 101 Tests: 05-03a Hazy Cerulean-Periwinkle Sky, Horizon Banks & Warm
+# Hair-Backdrop Grass; 05-04a Velvety Golden-Olive/Raw-Ochre Turf & Smooth
+# Moss Shadow; 05-01a Scalloped UL Cumulus, Soft LR Bank & Diagonal Sky Arcs
+# ===========================================================================
+
+
+def test_round101_05_03a_hazy_cerulean_periwinkle_sky_horizon_banks_and_warm_hair_meadow():
+    """Verify Round 101 `05-03a`:
+      1) Hazier, sun-warmed cerulean-periwinkle sky gradient (#74A6CE -> #A7C8E1 -> #D2E1EC,
+         hue > 203.0 deg, 0% cyan_teal) with broader, softer cream-white cumulus banks sitting gently
+         along the horizon.
+      2) Warmed/lightened sunlit golden-ochre & warm-olive grass directly behind Amy's dark hair bob
+         while preserving her warm peach-cream face, sculpted white dress folds, and exact hold stillness
+         (`132 == 133`).
+      3) Coupled additive 3D parity (`r101_*` flags & strict 4-tuple RGBA pigments in `terrain_math.py`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 101 must remain bit-exact on-2s locked (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0, f"05-03a Round 101 failed palette safety: {chk}"
+
+    # 1) Hazier cerulean-periwinkle upper sky (hue > 203.0 deg) + luminous pale horizon haze/banks
+    sky_top = c132[int(0.02 * H):int(0.14 * H), int(0.30 * W):int(0.54 * W)]
+    is_sky = (sky_top[..., 2] > sky_top[..., 1] + 0.04) & (sky_top[..., 1] > sky_top[..., 0] + 0.04)
+    assert int(is_sky.sum()) >= 150
+    r_s, g_s, b_s = sky_top[is_sky, 0], sky_top[is_sky, 1], sky_top[is_sky, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    assert float(np.median(hue_s)) > 203.0, f"Expected cerulean-periwinkle sky hue > 203.0 deg, got {float(np.median(hue_s)):.2f}"
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+    assert float(luma[int(0.02 * H):int(0.14 * H), int(0.30 * W):int(0.54 * W)].mean()) >= 0.62
+
+    # 2) Warmed/lightened sunlit golden-ochre & warm-olive grass directly behind Amy's dark hair bob
+    yy, xx = np.mgrid[0:H, 0:W]
+    behind_hair = (xx >= int(0.76 * W)) & (xx <= int(0.95 * W)) & (yy >= int(0.56 * H)) & (yy <= int(0.76 * H)) & (~am["char_mask"])
+    assert int(behind_hair.sum()) >= 200
+    assert float(luma[behind_hair].mean()) >= 0.36, (
+        f"Expected airy sunlit golden-ochre/warm-olive grass behind hair (>=0.36), got {float(luma[behind_hair].mean()):.4f}"
+    )
+
+    # 3) Coupled 3D parity (additive r101_* keys + strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r101_hazier_sun_warmed_cerulean_periwinkle_sky"] is True
+    assert g3d["r101_broader_softer_horizon_cream_cumulus_banks"] is True
+    assert g3d["r101_airy_sunlit_golden_ochre_warm_olive_behind_hair"] is True
+    r101_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r101_")]
+    assert len(r101_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round101_05_04a_velvety_golden_olive_raw_ochre_turf_and_smooth_moss_shadow():
+    """Verify Round 101 `05-04a`:
+      1) Velvety muted golden-olive & raw-ochre turf (#9C9A46-#B4A84E sunlit ochre-olive patches,
+         #6E7436-#7E823C mid-olive, #4F5A2B dappled deeper moss) calming down bright yellow-green /
+         chartreuse glow while preserving DR >= 0.44 and organic mottled dry-brush gouache dabs.
+      2) Smooth translucent olive-moss cast shadow blending cleanly into the mottled golden-olive meadow
+         without harsh dark edges, and bit-exact on-2s lock (`176 == 177`).
+      3) Coupled additive 3D parity (`r101_*` flags & strict 4-tuple RGBA pigments in `terrain_math.py`).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(101041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=101041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=101041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 101 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04a Round 101 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.44, f"Expected 05-04a Round 101 DR >= 0.44, got {dr:.4f}"
+
+    # 1) Velvety muted golden-olive & raw-ochre turf: bright sunlit meadow pixels are raw-ochre (R >= G), NOT chartreuse!
+    meadow_hi = (luma > 0.62) & (out0[..., 2] < 0.55)
+    assert int(meadow_hi.sum()) >= 500
+    assert float((out0[meadow_hi, 0] - out0[meadow_hi, 1]).mean()) >= 0.015, (
+        f"Expected warm raw-ochre sunlit turf (R - G >= 0.015), got {float((out0[meadow_hi, 0] - out0[meadow_hi, 1]).mean()):.4f}"
+    )
+
+    # 2) Smooth translucent olive-moss cast shadow (median >= 0.30, not harsh dark charcoal)
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert float(np.percentile(hol_luma, 50)) >= 0.30
+
+    # 3) Coupled 3D parity (additive r101_* keys + strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r101_velvety_muted_golden_olive_raw_ochre_turf"] is True
+    assert hol_3d["r101_organic_mottled_dry_brush_gouache_dabs"] is True
+    assert hol_3d["r101_smooth_translucent_olive_moss_cast_shadow_no_harsh_edge"] is True
+    r101_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r101_")]
+    assert len(r101_keys) >= 6
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round101_05_01a_scalloped_ul_cumulus_soft_lr_bank_and_diagonal_sky_arcs():
+    """Verify Round 101 `05-01a` (`05-01b` 100% untouched):
+      1) Airier, more delicately scalloped cream-ivory UL cumulus puffs (#FAF3E0) with layered
+         dusty-periwinkle/lavender-grey undersides (#8EA4BE-#A7B9CE), less clipped/heavy at the top-left
+         corner while keeping `ul_cov_f4 >= 0.20` (strictly preserving `test_round76_05_01a`).
+      2) Lower/softer lower-right cloud bank (`0.04 <= lr_cov_f4 <= 0.20`, `< ul_cov_f4`) and sweeping
+         diagonal painterly cerulean-to-powder-blue sky brush arcs (`hue > 203.0 deg`, `0% cyan_teal`).
+      3) Coupled additive 3D parity (`r101_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 101 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma_f4 = (0.2126 * im_f4[..., 0] + 0.7152 * im_f4[..., 1] + 0.0722 * im_f4[..., 2]).astype(np.float32)
+    is_cloud_f4 = (luma_f4 >= 0.76) & (im_f4[..., 0] >= 0.74) & (im_f4[..., 2] >= 0.66)
+
+    ul_f4 = (xx >= 0.14 * W) & (xx <= 0.42 * W) & (yy >= 0.00 * H) & (yy <= 0.48 * H)
+    ul_cov_f4 = float((is_cloud_f4 & ul_f4).sum()) / float(ul_f4.sum())
+    assert ul_cov_f4 >= 0.20, f"Expected scalloped UL cumulus tower >= 0.20 on f4, got {ul_cov_f4:.3f}"
+
+    lr_f4 = (xx >= 0.54 * W) & (xx <= 0.84 * W) & (yy >= 0.50 * H) & (yy <= 0.74 * H)
+    lr_cov_f4 = float((is_cloud_f4 & lr_f4).sum()) / float(lr_f4.sum())
+    assert 0.04 <= lr_cov_f4 <= 0.20 and lr_cov_f4 < ul_cov_f4, (
+        f"Expected lower/softer LR cloud bank in [0.04, 0.20] and < UL ({ul_cov_f4:.3f}), got {lr_cov_f4:.3f}"
+    )
+
+    # Sweeping cerulean-to-powder-blue open sky bowl (hue > 203.0 deg)
+    sky_bowl = im_f0[int(0.06 * H):int(0.38 * H), int(0.46 * W):int(0.68 * W)]
+    is_sky = (sky_bowl[..., 2] > sky_bowl[..., 1] + 0.05) & (sky_bowl[..., 1] > sky_bowl[..., 0] + 0.05)
+    assert float(is_sky.mean()) >= 0.75
+    r_s, g_s, b_s = sky_bowl[is_sky, 0], sky_bowl[is_sky, 1], sky_bowl[is_sky, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    assert float(np.median(hue_s)) > 203.0
+
+    # Coupled 3D parity (strictly gated on shot_id == "05-01a", strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r101_05_01a_airier_scalloped_ul_cumulus_puffs"] is True
+    assert spec_1a["r101_05_01a_lower_softer_lr_horizon_cloud_bank"] is True
+    assert spec_1a["r101_05_01a_sweeping_diagonal_cerulean_powder_sky_arcs"] is True
+    assert spec_02["r101_05_01a_airier_scalloped_ul_cumulus_puffs"] is False
+    assert billow_3d["r101_05_01a_airier_scalloped_ul_cumulus_puffs"] is True
+    assert billow_3d["r101_05_01a_lower_softer_lr_horizon_cloud_bank"] is True
+    assert billow_3d["r101_05_01a_sweeping_diagonal_cerulean_powder_sky_arcs"] is True
+    for sp, min_k in ((spec_1a, 6), (billow_3d, 3)):
+        r101_keys = [k for k in sp["pigments_rgba"] if k.startswith("r101_")]
+        assert len(r101_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

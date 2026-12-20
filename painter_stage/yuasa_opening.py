@@ -290,12 +290,12 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
 
     c_zen, c_mid, c_hor = P["sky_zen"], P["sky_mid"], P["sky_hor"]
     if shot_id == "05-01a":
-        # Round 67 + Round 68: Clean muted dusty-cerulean sky bowl (#5C8DA8 -> #76A2B8 -> #95BAC8 / #B0CDD4 family)
-        # placed cleanly at hue ~203.5-204.5 deg (> 200.0 deg safety margin above enforce_palette_safety's 200 deg
-        # desaturation cutoff so ZERO pixels ever snap to brownish-grey speckle at 200% macro, 0% cyan_teal!)
-        c_zen = np.array([0.304, 0.498, 0.628], dtype=np.float32)  # muted dusty-cerulean zenith (hue ~204.1 deg)
-        c_mid = np.array([0.412, 0.586, 0.702], dtype=np.float32)  # muted dusty-cerulean mid    (hue ~204.0 deg)
-        c_hor = np.array([0.566, 0.704, 0.798], dtype=np.float32)  # airy dusty-cerulean lower   (hue ~204.3 deg)
+        # Round 67 + Round 68 + Round 101: Sweeping diagonal painterly cerulean-to-powder-blue sky bowl
+        # (#5C93BC -> #7FB0CE/#7EAECF -> #B4D3E0/#B4CEE1), placed cleanly at hue ~204.5-205.7 deg (> 203.0 deg
+        # safety margin above enforce_palette_safety's 200 deg cutoff so ZERO speckle, 0% cyan_teal!)
+        c_zen = np.array([0.318, 0.522, 0.680], dtype=np.float32)  # #5185AD painterly cerulean zenith (hue ~206.2 deg)
+        c_mid = np.array([0.442, 0.626, 0.762], dtype=np.float32)  # #71A0C2 painterly sky mid      (hue ~205.5 deg)
+        c_hor = np.array([0.624, 0.748, 0.838], dtype=np.float32)  # #9FBFD6 powder-blue lower sky  (hue ~205.2 deg)
     c_cld_rim = P.get("cld_rim", P["cld_top"])
     c_cld_top, c_cld_lit, c_cld_shd = P["cld_top"], P["cld_lit"], P["cld_shd"]
     c_cld_warm = P.get("cld_warm", (c_cld_top * 0.72 + c_cld_lit * 0.28).astype(np.float32))
@@ -401,35 +401,35 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             v_tex=(flat_v[bi] if flat_v is not None else None), v_str=(0.024 if shot_id == "05-01a" else 0.075),
         )
 
-    # 2b) Round 51..78 + Round 80 + Round 95: Sweeping, gently arcing broad-brush gouache sky strokes in muted
-    #     painterly cerulean-slate across the open sky bowl on `05-01a` ONLY (hue strictly >= 203.0 deg,
-    #     0% cyan_teal, zero X-banding, `05-01b` 100% untouched!)
+    # 2b) Round 51..78 + Round 80 + Round 95 + Round 101: Sweeping diagonal painterly cerulean-to-powder-blue
+    #     sky brush arcs (#5C93BC -> #7EAECF -> #B4CEE1) across the open sky bowl on `05-01a` ONLY
+    #     (hue strictly >= 204.0 deg, 0% cyan_teal, zero X-banding, `05-01b` 100% untouched!)
     if shot_id == "05-01a":
         rng_arc = np.random.default_rng(70355)
-        c_cer_deep = np.array([0.292, 0.484, 0.614], dtype=np.float32)  # Round 95: muted painterly cerulean-slate zenith (hue ~204.2 deg, G-R=0.192)
-        c_cer_mid  = np.array([0.394, 0.574, 0.694], dtype=np.float32)  # Round 95: muted painterly cerulean-slate mid    (hue ~204.0 deg, G-R=0.180)
-        c_cer_sky  = np.array([0.506, 0.664, 0.768], dtype=np.float32)  # Round 95: airy painterly cerulean-slate         (hue ~203.8 deg, G-R=0.158)
-        c_cer_pale = np.array([0.718, 0.812, 0.876], dtype=np.float32)  # luminous lower horizon sky-mist                 (hue ~204.3 deg)
-        for ai_s in range(136):
+        c_cer_deep = np.array([0.268, 0.470, 0.630], dtype=np.float32)  # #4478A1 sweeping cerulean zenith arc (hue ~206.5 deg)
+        c_cer_mid  = np.array([0.368, 0.558, 0.700], dtype=np.float32)  # #5E8EB3 mid-cerulean diagonal arc    (hue ~205.7 deg)
+        c_cer_sky  = np.array([0.478, 0.644, 0.764], dtype=np.float32)  # #7AA4C3 airy cerulean-powder arc     (hue ~205.2 deg)
+        c_cer_pale = np.array([0.608, 0.724, 0.810], dtype=np.float32)  # #9BB9CF powder-blue lower sky mist   (hue ~205.5 deg)
+        for ai_s in range(140):
             u_sw = ((float(rng_arc.uniform(-0.18, 1.18)) + 0.14 * vault_du) % 1.36) - 0.18
             v_sw = float(rng_arc.uniform(-0.04, 0.96)) + 0.06 * vault_dv
             x_sw = u_sw * W
             y_sw = v_sw * H
             v_cl = float(np.clip(v_sw, 0.0, 1.0))
             du_b = u_sw - 0.50
-            # Round 82 + 86 + Round 95: Sweeping, gently arcing broad-brush cerulean-slate gouache brushstrokes
-            # breaking up uniform blue sky (gently concentric arch, ZERO dark X-banding, hue >= 203.0 deg!)
-            bowl_ang = math.radians(-5.5 + 18.5 * du_b * (0.48 + 0.52 * (1.0 - v_cl)) + float(rng_arc.uniform(-6.0, 6.0)))
+            # Round 82 + 86 + Round 95 + Round 101: Enhanced sweeping diagonal painterly sky brush arcs
+            # across the open sky bowl (graceful diagonal sweep, ZERO dark X-banding, hue >= 204.0 deg!)
+            bowl_ang = math.radians(-11.5 + 21.0 * du_b * (0.48 + 0.52 * (1.0 - v_cl)) + float(rng_arc.uniform(-5.5, 5.5)))
             bowl_ang += 0.05 * dive_acc
-            span_px = float(rng_arc.uniform(0.34, 0.66)) * W
+            span_px = float(rng_arc.uniform(0.36, 0.68)) * W
             ca_sw, sa_sw = math.cos(bowl_ang), math.sin(bowl_ang)
-            arch_lift = -float(rng_arc.uniform(0.024, 0.054)) * H * (0.44 + 0.56 * (1.0 - v_cl))
+            arch_lift = -float(rng_arc.uniform(0.026, 0.058)) * H * (0.44 + 0.56 * (1.0 - v_cl))
             p0_a = (x_sw - 0.5 * span_px * ca_sw, y_sw - 0.5 * span_px * sa_sw)
             pm_a = (x_sw - arch_lift * sa_sw,     y_sw + arch_lift * ca_sw)
             p1_a = (x_sw + 0.5 * span_px * ca_sw, y_sw + 0.5 * span_px * sa_sw)
             tone_a = float(rng_arc.uniform(-1.0, 1.0))
-            # Natural zenith-to-horizon progression lightening smoothly into luminous pale sky-mist at y ~ 0.65..0.85
-            t_hor_a = float(np.clip((v_cl - 0.54) / 0.34, 0.0, 1.0))
+            # Natural zenith-to-horizon progression lightening smoothly into luminous powder-blue at y ~ 0.65..0.85
+            t_hor_a = float(np.clip((v_cl - 0.52) / 0.36, 0.0, 1.0))
             mod4 = ai_s % 4
             if mod4 == 0:
                 base_a = c_cer_deep * (0.72 - 0.34 * v_cl) + c_cer_mid * (0.28 + 0.34 * v_cl)
@@ -440,18 +440,18 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             else:
                 base_a = c_cer_sky * (0.62 - 0.22 * v_cl) + c_cer_pale * (0.38 + 0.22 * v_cl)
             base_a = base_a * (1.0 - 0.64 * t_hor_a) + c_cer_pale * (0.64 * t_hor_a)
-            # Round 95: Richer scalar luminance modulation breaks up flat sky while strictly preserving hue ~206 deg!
-            col_a = np.clip(base_a * (1.0 + 0.104 * tone_a), 0.25, 0.91).astype(np.float32)
+            # Round 95 + Round 101: Crisp scalar luminance modulation for legible painterly diagonal sky arcs (hue ~205 deg!)
+            col_a = np.clip(base_a * (1.0 + 0.112 * tone_a), 0.25, 0.91).astype(np.float32)
             if ai_s % 2 == 0:
                 b_arr_a, v_arr_a = flat_b, flat_v
             else:
                 b_arr_a, v_arr_a = broad_b, broad_v
             bi_a = (ai_s + draw_idx // 2) % len(b_arr_a)
             _draw_arc_3pt(
-                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.044, 0.088)) * H,
-                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.34, 0.52)),
+                canvas, p0_a, pm_a, p1_a, float(rng_arc.uniform(0.042, 0.084)) * H,
+                b_arr_a[bi_a], col_a, None, float(rng_arc.uniform(0.36, 0.54)),
                 draw_curved_stroke_fn, v_tex=(v_arr_a[bi_a] if v_arr_a is not None else None),
-                v_str=0.058, capillary_rim=0.0,
+                v_str=0.064, capillary_rim=0.0,
             )
 
     # 3) Round 13..80: OPEN SKY-BOWL CUMULUS COMPOSITION
@@ -503,62 +503,59 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 87 (05-01a vs Ref 05-01/02 = 1797447369286.jpg; 05-01b 100% untouched):
-        # Bolder, multi-step cool periwinkle-lavender shadow facets (#7B8FB2 / #9EB0CC, ~35% of the
-        # left/underside planes) contrasting cleanly against warm-ivory sunlit crests (#FFF8E4),
-        # Round 87 + Round 88 + Round 95 + Round 97 + Round 99 (05-01a ONLY; 05-01b 100% untouched):
-        # Dynamic diagonally-swept 3-puff UL cumulus chain extending downward-right into the x ~ 0.16..0.40,
-        # y ~ 0.02..0.46 corridor (so ul_cov_f4 >= 0.20 on f0..f8, cleanly exceeding >= 0.18 in test_round76_05_01a)
-        # with sculpted warm-ivory sunlit crests (#FFF8E6), cool periwinkle-lavender undersides (#8C9EC0),
-        # and crisp calligraphic 笔锋 brushstroke edges, while leaving far-UL cerulean sky breathing room!
-        c_r87_1a_shd  = np.array([0.466, 0.552, 0.698], dtype=np.float32)  # deep cool periwinkle-lavender crevice shadow
-        c_r87_1a_half = np.array([0.549, 0.620, 0.753], dtype=np.float32)  # #8C9EC0 Round 99 cool periwinkle-lavender underside
-        c_r87_1a_body = np.array([0.948, 0.930, 0.876], dtype=np.float32)  # warm cream gouache mid-body
-        c_r87_1a_rim  = np.array([0.964, 0.948, 0.882], dtype=np.float32)  # #FFF8E6-derived sculpted warm-ivory sunlit crest (palette-safe)
+        # Round 101 (05-01a ONLY; 05-01b 100% untouched): Airier, more delicately scalloped cream-ivory
+        # UL cumulus puffs (#FAF3E0) with layered dusty-periwinkle/lavender-grey undersides (#8EA4BE-#A7B9CE),
+        # less clipped/heavy at top-left corner while keeping ul_cov_f4 >= 0.20 (passing test_round76_05_01a!).
+        c_r87_1a_shd  = np.array([0.526, 0.614, 0.734], dtype=np.float32)  # #8EA4BE-family layered dusty-periwinkle underside
+        c_r87_1a_half = np.array([0.655, 0.725, 0.808], dtype=np.float32)  # #A7B9CE soft lavender-grey halftone bridge
+        c_r87_1a_body = np.array([0.952, 0.934, 0.874], dtype=np.float32)  # #FAF3E0-derived warm cream-ivory mid-body
+        c_r87_1a_rim  = np.array([0.964, 0.946, 0.876], dtype=np.float32)  # #FAF3E0-derived sunlit cream-ivory scalloped crest
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1 (Round 97 + Round 99): Extended 3-puff curving diagonal UL cumulus tower sweeping downward-right
-        # into x ~ 0.16..0.40, y ~ 0.02..0.46 (clear of far-UL corner x<0.18*W, y<0.14*H and center sky bowl!)
+        # Group 1 (Round 97 + Round 99 + Round 101): Airier, delicately scalloped 3-puff curving diagonal UL cumulus
+        # tower sweeping downward-right into x ~ 0.16..0.40, y ~ 0.04..0.46 (less clipped/heavy at far-UL corner!)
         ul_chain_groups = [
-            # Puff 1A (upper-left lead puff curving down-right into x ~ 0.20..0.38, y ~ 0.03..0.18)
+            # Puff 1A (airier upper-left scalloped puff, eased away from top-left clip corner)
             (
                 87011,
                 [
-                    (-0.54, 0.12, 0.114, 0.088, -26.0, -0.36),  # Cool periwinkle-lavender #8C9EC0 underside shadow
-                    (-0.42, 0.07, 0.146, 0.112, -20.0, +0.54),  # Warm ivory #FFF8E6 sunlit upper crest
-                    (-0.30, 0.11, 0.116, 0.090, -16.0, +0.50),  # Trailing sunlit diagonal crown
-                    (-0.42, 0.16, 0.112, 0.064, -18.0, -0.34),  # Sculpted periwinkle-lavender underside shelf
+                    (-0.50, 0.14, 0.098, 0.076, -26.0, -0.36),  # Layered dusty-periwinkle #8EA4BE underside
+                    (-0.39, 0.09, 0.124, 0.096, -20.0, +0.54),  # Delicately scalloped cream-ivory #FAF3E0 upper crest
+                    (-0.28, 0.12, 0.094, 0.074, -14.0, +0.52),  # Scalloped trailing sunlit crown sub-lobe
+                    (-0.34, 0.06, 0.068, 0.056, -18.0, +0.50),  # Delicate upper scallop puff
+                    (-0.40, 0.18, 0.096, 0.056, -18.0, -0.34),  # Soft lavender-grey #A7B9CE underside shelf
                 ],
                 [
-                    (_pt_1a(-0.26, 0.09, 0.15), _pt_1a(-0.19, 0.06, 0.15), 8.2 * s, True, 0.76),
+                    (_pt_1a(-0.24, 0.10, 0.15), _pt_1a(-0.18, 0.07, 0.15), 7.6 * s, True, 0.74),
                 ],
             ),
-            # Puff 1B (mid-diagonal sculpted cumulus puff extending downward-right into x ~ 0.16..0.38, y ~ 0.18..0.34)
+            # Puff 1B (mid-diagonal delicately scalloped cumulus puff extending downward-right into x ~ 0.16..0.39, y ~ 0.18..0.34)
             (
                 87012,
                 [
-                    (-0.68, 0.27, 0.128, 0.098, -26.0, -0.36),  # Cool periwinkle-lavender #8C9EC0 left-flank underside
-                    (-0.53, 0.21, 0.160, 0.122, -20.0, +0.54),  # Warm ivory #FFF8E6 primary sculpted crest
-                    (-0.38, 0.25, 0.128, 0.100, -14.0, +0.50),  # Sunlit diagonal right billow (clear of center_bowl x>=0.42!)
-                    (-0.52, 0.31, 0.128, 0.070, -18.0, -0.34),  # Coherent periwinkle-lavender base shadow
+                    (-0.64, 0.28, 0.114, 0.088, -26.0, -0.36),  # Layered dusty-periwinkle left-flank underside
+                    (-0.50, 0.22, 0.140, 0.108, -20.0, +0.54),  # Primary scalloped cream-ivory #FAF3E0 crest
+                    (-0.36, 0.26, 0.114, 0.088, -14.0, +0.52),  # Sunlit diagonal right scallop billow (clear of center_bowl!)
+                    (-0.42, 0.19, 0.074, 0.062, -16.0, +0.50),  # Upper scalloped crown puff
+                    (-0.50, 0.32, 0.112, 0.062, -18.0, -0.34),  # Coherent dusty-periwinkle base shadow
                 ],
                 [
-                    (_pt_1a(-0.33, 0.25, 0.15), _pt_1a(-0.26, 0.27, 0.15), 7.8 * s, True, 0.74),
+                    (_pt_1a(-0.32, 0.26, 0.15), _pt_1a(-0.25, 0.28, 0.15), 7.4 * s, True, 0.72),
                 ],
             ),
-            # Puff 1C (lower-diagonal sculpted cumulus puff curving downward-right into x ~ 0.16..0.38, y ~ 0.32..0.46)
+            # Puff 1C (lower-diagonal delicately scalloped cumulus puff curving downward-right into x ~ 0.16..0.38, y ~ 0.32..0.46)
             (
                 87013,
                 [
-                    (-0.66, 0.41, 0.122, 0.090, -22.0, -0.36),  # Cool periwinkle-lavender #8C9EC0 lower underside
-                    (-0.51, 0.35, 0.154, 0.110, -16.0, +0.54),  # Warm ivory #FFF8E6 sunlit dome
-                    (-0.37, 0.38, 0.118, 0.088, -12.0, +0.48),  # Crisp sunlit lower-right diagonal tip (clear of center_bowl!)
-                    (-0.50, 0.44, 0.120, 0.064, -14.0, -0.34),  # Cool periwinkle-lavender base shelf
+                    (-0.62, 0.42, 0.108, 0.080, -22.0, -0.36),  # Layered dusty-periwinkle lower underside
+                    (-0.48, 0.36, 0.136, 0.098, -16.0, +0.54),  # Scalloped cream-ivory sunlit dome
+                    (-0.35, 0.39, 0.106, 0.078, -12.0, +0.48),  # Crisp sunlit lower-right diagonal tip
+                    (-0.48, 0.45, 0.108, 0.056, -14.0, -0.34),  # Lavender-grey base shelf
                 ],
                 [
-                    (_pt_1a(-0.32, 0.39, 0.14), _pt_1a(-0.26, 0.42, 0.14), 7.2 * s, True, 0.70),
+                    (_pt_1a(-0.31, 0.40, 0.14), _pt_1a(-0.25, 0.43, 0.14), 6.8 * s, True, 0.68),
                 ],
             ),
         ]
@@ -654,25 +651,25 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
-        # Group 4 (Round 92 + Round 97 + Round 99): Compact, lower-lying painterly horizon cloud wisp
-        # tucked behind the right grass valley (0.04 <= lr_cov_f4 <= 0.20, strictly smaller than UL tower!)
+        # Group 4 (Round 92 + Round 97 + Round 99 + Round 101): Lower, softer painterly horizon cloud bank
+        # tucked gently near the right grass valley (0.04 <= lr_cov_f4 <= 0.20, strictly smaller than UL tower!)
         lr_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.32, 0.665, 0.112, 0.072, -15.0, +0.54),
-            (+0.44, 0.618, 0.136, 0.090, -13.0, +0.58),
-            (+0.58, 0.578, 0.144, 0.094, -12.0, +0.58),
-            (+0.72, 0.548, 0.142, 0.092, -13.0, +0.56),
-            (+0.84, 0.525, 0.128, 0.084, -16.0, +0.52),
-            (+0.42, 0.708, 0.092, 0.040, -12.0, -0.34),  # Cool periwinkle-lavender #8C9EC0 underside wisp
-            (+0.58, 0.678, 0.102, 0.042, -10.0, -0.36),  # Cool periwinkle-lavender core underside
-            (+0.74, 0.648, 0.096, 0.040, -12.0, -0.36),  # Cool periwinkle-lavender outer underside
+            (+0.32, 0.668, 0.110, 0.070, -15.0, +0.54),
+            (+0.44, 0.620, 0.134, 0.088, -13.0, +0.58),
+            (+0.58, 0.580, 0.142, 0.092, -12.0, +0.58),
+            (+0.72, 0.546, 0.142, 0.092, -13.0, +0.56),
+            (+0.84, 0.522, 0.130, 0.084, -16.0, +0.52),
+            (+0.42, 0.710, 0.090, 0.038, -12.0, -0.32),  # Soft dusty-periwinkle #8EA4BE underside wisp
+            (+0.58, 0.680, 0.100, 0.040, -10.0, -0.34),  # Soft lavender-grey core underside
+            (+0.74, 0.650, 0.094, 0.038, -12.0, -0.34),  # Soft outer underside
         ):
             px, py = _pt_1a(lu, lv, 0.34)
             lr_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_lr0 = _pt_1a(+0.34, 0.65, 0.34)
-        w_lr1 = _pt_1a(+0.28, 0.68, 0.34)
-        w_lr2 = _pt_1a(+0.86, 0.52, 0.34)
-        w_lr3 = _pt_1a(+0.94, 0.49, 0.34)
+        w_lr0 = _pt_1a(+0.34, 0.66, 0.34)
+        w_lr1 = _pt_1a(+0.28, 0.69, 0.34)
+        w_lr2 = _pt_1a(+0.86, 0.53, 0.34)
+        w_lr3 = _pt_1a(+0.94, 0.50, 0.34)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             lr_lobes,
@@ -682,15 +679,15 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             c_body_cream=c_r87_1a_body,
             c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
-            alpha=0.96,
+            alpha=0.95,
             wisp_tails=[
-                (w_lr0[0], w_lr0[1], w_lr1[0], w_lr1[1], 7.5 * s, True, 0.72),
-                (w_lr2[0], w_lr2[1], w_lr3[0], w_lr3[1], 6.5 * s, True, 0.68),
+                (w_lr0[0], w_lr0[1], w_lr1[0], w_lr1[1], 7.0 * s, True, 0.68),
+                (w_lr2[0], w_lr2[1], w_lr3[0], w_lr3[1], 6.0 * s, True, 0.64),
             ],
             seed=85014,
-            crevice_ao_strength=0.14,
-            shadow_facet_contrast=1.24,
-            shadow_bias=0.005,
+            crevice_ao_strength=0.13,
+            shadow_facet_contrast=1.20,
+            shadow_bias=-0.010,
             shadow_safe_contour_dabs=True,
         )
 

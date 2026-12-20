@@ -1255,16 +1255,16 @@ def integrate_overhead_figure_and_meadow(
         np.float32(0.06), np.float32(0.95),
     ).astype(np.float32)
 
-    # 0) Round 87 + Round 98: Unified, warm earthy olive-ochre gouache meadow tapestry across the full frame
-    #    (#8F943E-#A8A949 sunlit grass dabs interwoven with soft #687330 olive-moss pockets, calming LR canary
-    #     yellow and warming UL dark olive while preserving coherent ENE wind-wave motion & DR >= 0.44!)
+    # 0) Round 87 + Round 98 + Round 101: Velvety muted golden-olive & raw-ochre gouache turf
+    #    (#9C9A46-#B4A84E sunlit ochre-olive patches, #6E7436-#7E823C mid-olive, #4F5A2B dappled deeper moss)
+    #    calming down bright yellow-green/chartreuse glow around the boy & shadow while preserving DR >= 0.44 & ENE motion!
     if int(is_meadow.sum()) >= max(200, int(0.05 * H * W)):
-        c_m_sun_hi = np.array([0.960, 0.918, 0.440], dtype=np.float32)   # Round 98: warm sunlit olive-ochre highlight (DR >= 0.45)
-        c_m_gold   = np.array([0.764, 0.750, 0.332], dtype=np.float32)   # #A8A949-family warm earthy olive-ochre sunlit dab
-        c_m_ochre  = np.array([0.614, 0.628, 0.268], dtype=np.float32)   # #8F943E unified earthy olive-ochre base
-        c_m_sage   = np.array([0.466, 0.508, 0.222], dtype=np.float32)   # soft olive-moss transition dab
-        c_m_moss   = np.array([0.316, 0.372, 0.158], dtype=np.float32)   # #687330-family soft olive-moss pocket dab
-        c_m_ul_dp  = np.array([0.244, 0.294, 0.124], dtype=np.float32)   # grounded olive-moss grass-root dab (DR >= 0.45)
+        c_m_sun_hi = np.array([0.968, 0.914, 0.448], dtype=np.float32)   # Round 101: velvety warm raw-ochre highlight (R > G, zero chartreuse, DR >= 0.45!)
+        c_m_gold   = np.array([0.764, 0.712, 0.336], dtype=np.float32)   # #B4A84E-family sunlit ochre-olive turf patch
+        c_m_ochre  = np.array([0.654, 0.640, 0.296], dtype=np.float32)   # #9C9A46-family muted golden-olive turf base
+        c_m_sage   = np.array([0.536, 0.548, 0.256], dtype=np.float32)   # #7E823C-family mid-olive gouache dab
+        c_m_moss   = np.array([0.324, 0.366, 0.172], dtype=np.float32)   # #4F5A2B-family dappled deeper moss
+        c_m_ul_dp  = np.array([0.244, 0.292, 0.124], dtype=np.float32)   # grounded olive-moss grass-root dab (luma > 0.27, DR >= 0.45)
 
         # Subtle soft grounding directly under the boy without any dark moat or corner vignette
         fig_sun_soft = np.clip(_gauss_f32(fig_mask.astype(np.float32), sigma=max(5.2, 8.2 * s)) * 1.12, 0.0, 1.0).astype(np.float32)
@@ -1361,30 +1361,30 @@ def integrate_overhead_figure_and_meadow(
         ).astype(np.float32)
         left_shadow_clear = (np.float32(1.0) - np.maximum(np.float32(0.75) * left_flank_band, np.float32(0.95) * hol_strip_clear)).astype(np.float32)
         moss_trough_4a = (np.clip((0.50 - wc_4a) / 0.34, 0.0, 1.0) ** 1.04) * left_shadow_clear
-        # Round 90 + Round 94 + Round 98: Calm overly bright canary-yellow lower-right crests and gently warm
-        # dark upper-left moss troughs into a unified earthy olive-ochre tapestry (#8F943E-#A8A949 & #687330)!
-        lr_crest_calm = (np.float32(1.0) - np.float32(0.04) * lr_swath_4a).astype(np.float32)
-        c_wave_gold_4a = np.array([0.958, 0.916, 0.436], dtype=np.float32)[None, None, :]
-        c_wave_moss_4a = np.array([0.106, 0.148, 0.052], dtype=np.float32)[None, None, :]
+        # Round 90 + Round 94 + Round 98 + Round 101: Calm bright yellow-green/chartreuse crests into velvety muted
+        # raw-ochre & golden-olive turf (#9C9A46-#B4A84E sunlit ochre-olive, #6E7436-#7E823C mid-olive, #4F5A2B moss)!
+        lr_crest_calm = (np.float32(1.0) - np.float32(0.05) * lr_swath_4a).astype(np.float32)
+        c_wave_gold_4a = np.array([0.970, 0.916, 0.450], dtype=np.float32)[None, None, :]
+        c_wave_moss_4a = np.array([0.086, 0.118, 0.042], dtype=np.float32)[None, None, :]
         hol_col_keep_sun = np.ones((H, W), dtype=np.float32)
         if cx_hol is not None:
             hol_col_keep_sun = np.clip((np.abs(xx_4a - float(cx_hol)) - 0.09 * W) / (0.05 * W), 0.0, 1.0).astype(np.float32)
-        w_sun_4a = (sun_crest_4a * lr_crest_calm * (0.76 * strength))[..., None]
-        w_shd_4a = (moss_trough_4a * hol_col_keep_sun * (0.83 * strength))[..., None]
+        w_sun_4a = (sun_crest_4a * lr_crest_calm * (0.78 * strength))[..., None]
+        w_shd_4a = (moss_trough_4a * hol_col_keep_sun * (0.88 * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_sun_4a) + c_wave_gold_4a * w_sun_4a
         m_canvas = m_canvas * (1.0 - w_shd_4a) + c_wave_moss_4a * w_shd_4a
 
-        # Round 87 + Round 94 + Round 98: Bold, chunky overlapping unified earthy olive-ochre (#8F943E-#A8A949)
-        # and soft olive-moss (#687330) flat-brush gouache dabs!
+        # Round 87 + Round 94 + Round 98 + Round 101: Organic mottled dry-brush gouache dabs in velvety muted
+        # golden-olive & raw-ochre turf (#9C9A46-#B4A84E, #6E7436-#7E823C, #4F5A2B)!
         rng_fl4 = np.random.default_rng((int(seed) + 41904) & 0xFFFFFFFF)
-        c_fl4_sun  = np.array([0.960, 0.916, 0.440], dtype=np.float32)  # Round 98: calm sunlit earthy olive-ochre crest
-        c_fl4_gold = np.array([0.758, 0.744, 0.328], dtype=np.float32)  # #A8A949 sunlit olive-ochre flat-brush dab
-        c_fl4_ochr = np.array([0.608, 0.622, 0.264], dtype=np.float32)  # #8F943E unified earthy olive-ochre mid-dab
-        c_fl4_oliv = np.array([0.472, 0.512, 0.224], dtype=np.float32)  # soft olive-moss bridge dab
-        c_fl4_moss = np.array([0.320, 0.378, 0.162], dtype=np.float32)  # #687330 soft olive-moss pocket dab
-        c_fl4_ul   = np.array([0.248, 0.298, 0.126], dtype=np.float32)  # grounded olive-moss root dab
-        c_fl4_lr_o = np.array([0.876, 0.846, 0.382], dtype=np.float32)  # Round 98: calmed warm olive-ochre LR crest
-        c_fl4_lr_m = np.array([0.586, 0.608, 0.262], dtype=np.float32)  # Round 98: unified earthy olive-ochre LR blend dab
+        c_fl4_sun  = np.array([0.968, 0.914, 0.448], dtype=np.float32)  # Round 101: velvety warm raw-ochre highlight (zero chartreuse, DR >= 0.45)
+        c_fl4_gold = np.array([0.764, 0.712, 0.336], dtype=np.float32)  # #B4A84E sunlit ochre-olive flat-brush dab
+        c_fl4_ochr = np.array([0.654, 0.640, 0.296], dtype=np.float32)  # #9C9A46 muted golden-olive mid-dab
+        c_fl4_oliv = np.array([0.536, 0.548, 0.256], dtype=np.float32)  # #7E823C mid-olive bridge dab
+        c_fl4_moss = np.array([0.324, 0.366, 0.172], dtype=np.float32)  # #4F5A2B dappled deeper moss dab
+        c_fl4_ul   = np.array([0.244, 0.292, 0.124], dtype=np.float32)  # grounded olive-moss root dab (luma > 0.27)
+        c_fl4_lr_o = np.array([0.892, 0.834, 0.398], dtype=np.float32)  # Round 101: calmed velvety raw-ochre LR crest
+        c_fl4_lr_m = np.array([0.468, 0.492, 0.232], dtype=np.float32)  # #6E7436 velvety mid-olive LR blend dab
         stride_fl4 = max(15, int(round(21.0 * s)))
         ys_fl4 = np.arange(stride_fl4 // 2, H, stride_fl4)
         xs_fl4 = np.arange(stride_fl4 // 2, W, stride_fl4)
@@ -1449,7 +1449,7 @@ def integrate_overhead_figure_and_meadow(
                 m_canvas, m_h_fl4, smooth_m, tooth_buf,
                 fx1, fy1, seg_len, f_wid_base, ang_root,
                 c_root, c_tip, alpha_scale=alp_fl, height_scale=0.14,
-                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.92, tooth_strength=0.16,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.92, tooth_strength=0.18,
             )
 
         # Subtle soft grounding directly under the boy without any dark moat or corner vignette
@@ -1714,12 +1714,12 @@ def _enrich_overhead_shadow_hollow(
     out = canvas.copy()
     h_out = height_buf.copy()
 
-    # Round 90 + Round 98: Warmer, lighter translucent olive-moss cast shadow glaze (#4F5A24-#5F6A2E) with soft
-    # feathery grass-blade breakup so it feels organically painted into the meadow rather than dark charcoal-olive!
+    # Round 90 + Round 98 + Round 101: Smooth translucent olive-moss cast shadow glaze harmonized into the
+    # velvety muted golden-olive & raw-ochre turf without harsh dark edges!
     c_press_spine = np.array([0.180, 0.214, 0.088], dtype=np.float32)  # grounded warm olive-moss core spine
-    c_press_core  = np.array([0.262, 0.302, 0.125], dtype=np.float32)  # #434D20-#4F5A24 translucent olive-moss cast shadow core
-    c_press_wall  = np.array([0.394, 0.430, 0.184], dtype=np.float32)  # #646E2F lighter translucent olive-moss edge wall
-    c_tip_olive   = np.array([0.561, 0.580, 0.243], dtype=np.float32)  # #8F943E unified earthy olive-ochre meadow blend
+    c_press_core  = np.array([0.262, 0.302, 0.126], dtype=np.float32)  # translucent olive-moss cast shadow core
+    c_press_wall  = np.array([0.394, 0.430, 0.184], dtype=np.float32)  # smooth translucent olive-moss edge wall
+    c_tip_olive   = np.array([0.558, 0.576, 0.258], dtype=np.float32)  # velvety golden-olive meadow blend
 
     hold_step = int(frame_idx) // 2
     t_wind = float(hold_step) / 12.0
@@ -1748,9 +1748,9 @@ def _enrich_overhead_shadow_hollow(
         0.55 * np.sin(v_vd * 116.0 + u_vd * 30.0 + 0.20 * math.sin(t_wind * 0.9))
         + 0.45 * np.cos(v_vd * 176.0 - u_vd * 42.0)
     ).astype(np.float32)
-    sdf_feathered = (sdf_h + 0.0008 * fine_blade_tips + 0.0007 * grass_grain).astype(np.float32)
+    sdf_feathered = (sdf_h + 0.0006 * fine_blade_tips + 0.0005 * grass_grain).astype(np.float32)
 
-    # Round 87: Crisp-edged painterly cast shadow (ZERO fuzzy Gaussian halo / airbrush fringe!)
+    # Round 87 + Round 101: Smoothly blended painterly cast shadow (no harsh dark edges, no fuzzy Gaussian halo!)
     hol_frac_h = float(hol_bh) / max(float(H), 1.0)
     pb_ao_w = float(np.clip((0.36 - hol_frac_h) / 0.10, 0.0, 1.0))
     feather_w = max(1.20, (1.90 - 0.40 * pb_ao_w) * s * fig_s) / hol_bh
@@ -1799,11 +1799,11 @@ def _enrich_overhead_shadow_hollow(
     else:
         tint_scale = (0.48 - 0.06 * pb_ao_w)
         meadow_tinted = np.clip(
-            meadow_under * np.array([tint_scale, tint_scale + 0.036, tint_scale - 0.032], dtype=np.float32)[None, None, :],
+            meadow_under * np.array([tint_scale, tint_scale + 0.036, tint_scale - 0.030], dtype=np.float32)[None, None, :],
             0.13, 0.44,
         )
         hol_w = float(0.64 + 0.08 * pb_ao_w)
-        col_glaze = ((hol_w * col_hollow + (1.0 - hol_w) * meadow_tinted) * (1.0 - 0.27 * pb_ao_w)).astype(np.float32)
+        col_glaze = ((hol_w * col_hollow + (1.0 - hol_w) * meadow_tinted) * (1.0 - 0.30 * pb_ao_w)).astype(np.float32)
         blend_h = (hol_alpha * fig_excl * ((0.86 + 0.06 * pb_ao_w) * strength))[..., None]
     out[py0:py1, px0:px1] = meadow_under * (1.0 - blend_h) + col_glaze * blend_h
 
