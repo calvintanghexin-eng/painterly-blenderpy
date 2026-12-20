@@ -1783,6 +1783,8 @@ def sculpted_macro_petal_geometry(
         "r92_chunky_flat_bristle_swirling_vortex_strokes": True,
         "r92_pronounced_curled_upper_right_petal_lip": True,
         "r92_expressive_fanning_ivory_periwinkle_ridges": True,
+        "r93_bold_chunky_vortex_flat_bristle_arcs": True,
+        "r93_two_fold_ruffled_right_petal_lip": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -1860,6 +1862,10 @@ def sculpted_macro_petal_geometry(
             "r92_vortex_slate_indigo_2f567a": (0.184, 0.337, 0.478, 1.0),
             "r92_petal_warm_ivory_fffbf0": (0.964, 0.953, 0.896, 1.0),
             "r92_petal_dove_periwinkle_b6c4dc": (0.714, 0.769, 0.863, 1.0),
+            "r93_vortex_prussian_trough_081626": (0.031, 0.086, 0.149, 1.0),
+            "r93_vortex_steel_indigo_294e74": (0.161, 0.306, 0.455, 1.0),
+            "r93_petal_lip_ivory_fffbf0": (0.964, 0.953, 0.896, 1.0),
+            "r93_petal_crease_dove_9fb0cc": (0.624, 0.690, 0.800, 1.0),
         },
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
@@ -2259,6 +2265,10 @@ def sculpted_backlit_cloud_plume_geometry(
             "r86_plume_ivory_crest_fff8e4": (0.962, 0.949, 0.878, 1.0),
             "r91_plume_warm_cream_peach_crest": (0.964, 0.936, 0.842, 1.0),
             "r91_fingertip_backlit_cloud_glow": (0.958, 0.916, 0.806, 1.0),
+            "r93_plume_ivory_crest_fffbf0": (0.964, 0.948, 0.876, 1.0),
+            "r93_plume_peri_slate_8499bc": (0.518, 0.600, 0.737, 1.0),
+            "r93_hand_terracotta_ochre_shadow": (0.668, 0.376, 0.272, 1.0),
+            "r93_hand_golden_cream_finger_rim": (0.964, 0.904, 0.768, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2299,6 +2309,9 @@ def sculpted_backlit_cloud_plume_geometry(
         "r89_mid_sky_clear_x_range": (0.55, 0.68),
         "r91_warm_cream_peach_backlit_cloud_crest": True,
         "r91_graceful_cupped_reaching_hand_pose": True,
+        "r93_diagonal_fingertip_leading_cumulus_plume": True,
+        "r93_deeper_warm_terracotta_ochre_hand_modeling": True,
+        "r93_right_facing_finger_backlit_rim": True,
     }
 
 
@@ -4774,6 +4787,9 @@ def compute_05_03a_botanical_grass_mesh(
         "r92_foreground_dress_hem_and_hair_edge_tuck": True,
         "r92_face_cheek_100pct_unobstructed": True,
         "r92_enriched_horizon_cumulus_ivory_periwinkle_facets": True,
+        "r93_seamless_dress_tuck_zero_vertical_clip": True,
+        "r93_lower_right_and_left_wildflower_scatter": True,
+        "r93_taller_far_left_framing_tufts": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -4817,6 +4833,8 @@ def compute_05_03a_botanical_grass_mesh(
             "r92_tuck_blade_sunlit_straw": (0.918, 0.846, 0.478, 1.0),
             "r92_cumulus_warm_ivory_crest": (0.964, 0.950, 0.872, 1.0),
             "r92_cumulus_cool_periwinkle_under": (0.478, 0.562, 0.718, 1.0),
+            "r93_wildflower_crisp_ivory": (0.960, 0.948, 0.896, 1.0),
+            "r93_far_left_framing_straw_hi": (0.918, 0.846, 0.478, 1.0),
         },
     }
 

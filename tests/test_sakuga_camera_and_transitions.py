@@ -18526,6 +18526,258 @@ def test_round92_05_01a_taller_right_grass_sculpted_right_cumulus_and_05_01b_dis
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round93_05_03a_zero_vertical_dress_tuck_clip_wildflowers_and_hold():
+    """Verify Round 93 `05-03a`:
+      1) Dress-tuck foreground grass blades have no sharp vertical clipping seam at x = 0.54*W across Amy's
+         white dress boundary, while keeping `face_excl_mask` (Amy's sunlit face/cheek) 100% unobstructed.
+      2) Additional lower-right & lower-left crisp white wildflowers + slightly taller far-left framing tufts
+         preserve `0` forbidden color warnings and exact `0.0` hold stillness (`f132 == f133`).
+      3) Coupled additive 3D mirror parity in `terrain_math.compute_05_03a_botanical_grass_mesh` (strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import palette as pal
+    import painterly_post as ppost
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    brush_lib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.zeros((H, W, 3), dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    depth = np.ones((H, W), dtype=np.float32) * 10.0
+
+    am = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["dress_mask"] | am["head_skin_mask"] | am["hair_mask"] | am["neck_mask"]] = 9
+
+    c132 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, brush_lib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 93 must keep exact 0.0 hold stillness (f132==f133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"], f"05-03a Round 93 failed forbidden color check: {chk}"
+
+    # 1) No vertical grass-blade clipping wall at x = 0.54*W across the lower-right white dress:
+    #    grass pixels crossing u in [0.54, 0.57] inside dress_mask should exist rather than cutting off abruptly at 0.54!
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    x_seam = int(round(0.54 * W))
+    dress_right_band = am["dress_mask"] & (yy >= 0.72 * H) & (xx >= x_seam) & (xx <= int(round(0.58 * W)))
+    grass_past_seam = dress_right_band & (c132[..., 1] > c132[..., 2] + 0.05) & (c132[..., 0] > c132[..., 2] + 0.03)
+    assert int(grass_past_seam.sum()) >= 12, (
+        f"Expected dress-tuck grass blades to taper organically past x=0.54*W without a vertical clip, got {int(grass_past_seam.sum())} px"
+    )
+    # Verify no sharp vertical step discontinuity specifically along column x_seam inside dress_mask
+    dress_col = am["dress_mask"][int(0.72 * H):int(0.94 * H), x_seam]
+    if int(dress_col.sum()) >= 10:
+        col_diff = np.abs(c132[int(0.72 * H):int(0.94 * H), x_seam, :] - c132[int(0.72 * H):int(0.94 * H), x_seam - 1, :]).mean(axis=-1)
+        assert float(col_diff[dress_col].max()) < 0.28, (
+            f"Detected sharp vertical clipping seam at x=0.54*W across dress: max_col_diff={float(col_diff[dress_col].max()):.3f}"
+        )
+
+    # 2) Amy's sunlit face/cheek stays 100% unobstructed (0 green grass pixels in eroded face core)
+    face_m = am["head_skin_mask"]
+    face_core = face_m.copy()
+    face_core[1:, :] &= face_m[:-1, :]
+    face_core[:-1, :] &= face_m[1:, :]
+    face_core[:, 1:] &= face_m[:, :-1]
+    face_core[:, :-1] &= face_m[:, 1:]
+    assert int(face_core.sum()) >= 180
+    face_green = face_core & (c132[..., 1] > c132[..., 0] + 0.01) & (c132[..., 1] > c132[..., 2] + 0.05)
+    assert int(face_green.sum()) == 0, f"Amy's sunlit face must stay 100% unobstructed, got {int(face_green.sum())} green px"
+
+    # Lower-right meadow wildflower scatter beside dark hair
+    lr_meadow = c132[int(0.62 * H):int(0.96 * H), int(0.78 * W):int(0.97 * W)]
+    lr_luma = 0.2126 * lr_meadow[..., 0] + 0.7152 * lr_meadow[..., 1] + 0.0722 * lr_meadow[..., 2]
+    lr_wf_px = (lr_luma > 0.80) & (np.abs(lr_meadow[..., 0] - lr_meadow[..., 1]) < 0.06)
+    assert int(lr_wf_px.sum()) >= 45, f"Expected crisp white wildflowers scattered in lower-right meadow, got {int(lr_wf_px.sum())} px"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh(frame_idx=132)
+    assert g3d["r93_seamless_dress_tuck_zero_vertical_clip"] is True
+    assert g3d["r93_lower_right_and_left_wildflower_scatter"] is True
+    assert g3d["r93_taller_far_left_framing_tufts"] is True
+    r93_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r93_")]
+    assert len(r93_keys) >= 2
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"compute_05_03a_botanical_grass_mesh.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round93_05_05b_bold_chunky_vortex_brushwork_and_two_fold_right_petal_lip():
+    """Verify Round 93 `05-05b`:
+      1) Bold chunky flat-bristle swirling vortex brushwork with measurable tonal/tangential brushstroke contrast
+         around the outer half of the frame, zero thin concentric ring artifacts, deep midnight outer corners,
+         and `0% cyan_teal` with bit-exact on-2s hold.
+      2) Two-fold ruffled/scalloped curled right petal lip (two warm-ivory `#FFFBF0` folded ridges separated by
+         a crisp cool dove-periwinkle `#9FB0CC` inner crease valley) with crisp thick-paint rim.
+      3) Coupled additive 3D mirror parity in `terrain_math.sculpted_macro_petal_geometry` (strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(93055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, h_out0 = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=93055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=93055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 93 must remain bit-exact on-2s locked (f0==f1)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0, f"05-05b Round 93 failed palette safety: {chk}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    pet_m = luma > 0.45
+    mid_halo = (r_ell >= 0.42) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    assert int(mid_halo.sum()) >= 4000 and int(corners.sum()) >= 1500
+
+    # 1) Measurable chunky vortex brushstroke contrast without thin high-frequency concentric rings
+    vortex_contrast = float(np.percentile(luma[mid_halo], 95) - np.percentile(luma[mid_halo], 5))
+    assert vortex_contrast >= 0.11, f"Expected bold chunky vortex contrast (>=0.11), got {vortex_contrast:.4f}"
+    assert float(luma[corners].mean()) < 0.14, f"Outer corners must remain deep midnight (<0.14), got {float(luma[corners].mean()):.4f}"
+    gy, gx = np.gradient(luma)
+    grad_mag = np.sqrt(gx * gx + gy * gy)
+    assert float(np.percentile(grad_mag[mid_halo], 95)) < 0.060, (
+        f"05-05b mid-halo gradient spiked like thin concentric rings: p95={float(np.percentile(grad_mag[mid_halo], 95)):.4f}"
+    )
+
+    # 2) Two-fold ruffled right petal lip: both warm-ivory ridges and cool dove-periwinkle inner crease in right half
+    right_pet = pet_m & (xx >= 0.50 * W)
+    assert int(right_pet.sum()) >= 1200
+    right_warm = right_pet & ((out0[..., 0] - out0[..., 2]) > 0.025) & (luma > 0.80)
+    right_cool = right_pet & ((out0[..., 2] - out0[..., 0]) > 0.035) & (luma < 0.84)
+    assert int(right_warm.sum()) >= 150 and int(right_cool.sum()) >= 120, (
+        f"Expected two-fold ruffled right petal lip warm ivory ({int(right_warm.sum())}) & cool dove crease ({int(right_cool.sum())})"
+    )
+    assert float(h_out0[right_pet].std()) >= 0.025
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["r93_bold_chunky_vortex_flat_bristle_arcs"] is True
+    assert pet_3d["r93_two_fold_ruffled_right_petal_lip"] is True
+    r93_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r93_")]
+    assert len(r93_keys) >= 4
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"sculpted_macro_petal_geometry.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round93_05_04b_diagonal_cumulus_plume_and_deeper_warm_hand_modeling():
+    """Verify Round 93 `05-04b`:
+      1) Sculpted diagonal cumulus plume sweeping from upper-left toward reaching fingertips with warm-ivory
+         crests (`#FFFBF0`) over cool periwinkle-slate (`#8499BC`) underside shadow facets & dusty-cerulean sky (`hue > 203 deg`).
+      2) Deeper warm terracotta-ochre palm/wrist shadow planes & crisp golden-cream backlit finger rim highlights
+         with `0` forbidden color warnings, bit-exact on-2s lock, and daylight luma consistency (`<= 0.016`).
+      3) Coupled additive 3D mirror parity in `terrain_math.sculpted_backlit_cloud_plume_geometry` (strict 4-tuple RGBA).
+    """
+    import json
+    import impasto_engine as imp
+    import palette as pal
+    import painterly_post as ppost
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(93048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=93048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=93048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 93 must stay bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04b Round 93 failed palette safety: {forb}"
+
+    # 1) Sculpted diagonal cumulus plume: warm-ivory crests & cool periwinkle-slate shadow facets sweeping UL -> fingertips
+    plume_roi = out0[int(0.04 * H):int(0.44 * H), int(0.06 * W):int(0.52 * W)]
+    plume_luma = 0.2126 * plume_roi[..., 0] + 0.7152 * plume_roi[..., 1] + 0.0722 * plume_roi[..., 2]
+    warm_crest = (plume_luma > 0.84) & (plume_roi[..., 0] >= plume_roi[..., 2])
+    cool_facet = (plume_luma >= 0.54) & (plume_luma <= 0.80) & ((plume_roi[..., 2] - plume_roi[..., 0]) > 0.08)
+    assert int(warm_crest.sum()) >= 500 and int(cool_facet.sum()) >= 200, (
+        f"Expected sculpted diagonal cumulus warm crests ({int(warm_crest.sum())}) & periwinkle facets ({int(cool_facet.sum())})"
+    )
+
+    # 2) Deeper warm terracotta-ochre palm/wrist shadow vs crisp golden-cream backlit finger rim contrast
+    hand_roi = out0[int(0.26 * H):int(0.76 * H), int(0.30 * W):int(0.64 * W)]
+    skin_px = (hand_roi[..., 0] > hand_roi[..., 2] + 0.08) & (hand_roi[..., 0] > hand_roi[..., 1] + 0.02)
+    assert int(skin_px.sum()) >= 500
+    skin_luma = 0.2126 * hand_roi[skin_px, 0] + 0.7152 * hand_roi[skin_px, 1] + 0.0722 * hand_roi[skin_px, 2]
+    assert float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 10)) >= 0.18, (
+        f"Expected deeper warm terracotta-ochre palm shadow vs golden-cream rim contrast (>=0.18), got {float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 10)):.4f}"
+    )
+
+    # Sky hue safety (> 203 deg)
+    sky_patch = out0[int(0.10 * H):int(0.36 * H), int(0.56 * W):int(0.68 * W)]
+    r_s, g_s, b_s = sky_patch[..., 0], sky_patch[..., 1], sky_patch[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & ((delta_s / np.maximum(cmax_s, 1e-5)) > 0.18)
+    assert int(sky_px.sum()) >= 100
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.0
+
+    # Daylight luma consistency in unified_audit.json
+    audit = json.load(open("comparisons/unified_bold/unified_audit.json"))
+    assert float(audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"]) <= 0.016
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r93_diagonal_fingertip_leading_cumulus_plume"] is True
+    assert plume_3d["r93_deeper_warm_terracotta_ochre_hand_modeling"] is True
+    assert plume_3d["r93_right_facing_finger_backlit_rim"] is True
+    r93_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r93_")]
+    assert len(r93_keys) >= 4
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"sculpted_backlit_cloud_plume_geometry.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

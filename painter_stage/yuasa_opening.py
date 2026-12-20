@@ -630,19 +630,19 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # arched right grass with bold cool periwinkle-slate shadow facets (#7D92B6) contrasting warm-ivory crests!
         lr_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.34, 0.56, 0.088, 0.090, -16.0, +0.36),
-            (+0.46, 0.52, 0.106, 0.106, -12.0, +0.40),
-            (+0.60, 0.50, 0.114, 0.114,  -8.0, +0.40),
-            (+0.74, 0.48, 0.112, 0.112, -14.0, +0.38),
-            (+0.86, 0.47, 0.104, 0.106, -18.0, +0.34),
-            (+0.46, 0.65, 0.080, 0.056, -10.0, -0.34),  # Cool periwinkle-slate lower-left underside facet
+            (+0.38, 0.57, 0.084, 0.086, -16.0, +0.36),
+            (+0.48, 0.54, 0.118, 0.118, -12.0, +0.44),
+            (+0.61, 0.52, 0.130, 0.128,  -8.0, +0.44),
+            (+0.75, 0.51, 0.128, 0.126, -14.0, +0.42),
+            (+0.86, 0.50, 0.116, 0.116, -18.0, +0.38),
+            (+0.48, 0.65, 0.080, 0.056, -10.0, -0.34),  # Cool periwinkle-slate lower-left underside facet
             (+0.62, 0.64, 0.086, 0.058,  -6.0, -0.36),  # Cool periwinkle-slate core underside facet
-            (+0.78, 0.62, 0.086, 0.060, -10.0, -0.36),  # Cool periwinkle-slate outer-right underside facet
+            (+0.78, 0.63, 0.086, 0.060, -10.0, -0.36),  # Cool periwinkle-slate outer-right underside facet
         ):
             px, py = _pt_1a(lu, lv, 0.10)
             lr_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_lr0 = _pt_1a(+0.30, 0.62, 0.10)
-        w_lr1 = _pt_1a(+0.23, 0.67, 0.10)
+        w_lr0 = _pt_1a(+0.35, 0.62, 0.10)
+        w_lr1 = _pt_1a(+0.28, 0.67, 0.10)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             lr_lobes,

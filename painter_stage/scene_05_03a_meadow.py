@@ -1909,17 +1909,20 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
 
     # Build strict face/cheek/neck exclusion mask using Round 27 sculpted anime silhouette so Amy's
     # enlarged sunlit face, cheek, chin & tucked neck stay 100% unobstructed by foreground reed blades!
+    # Round 93: Remove the rectangular x >= 0.54*W vertical clipping wall over Amy's white dress so
+    # dress-tuck grass blades taper organically across the dress edge with zero straight cutoff!
     yy_fc, xx_fc = np.mgrid[0:H, 0:W].astype(np.float32)
     am_excl = build_amy_reclining_anime_masks(W, H)
     face_excl_mask = (
         am_excl["head_skin_mask"]
         | am_excl["neck_mask"]
         | (
-            (xx_fc >= 0.54 * float(W))
+            (xx_fc >= 0.588 * float(W))
             & (xx_fc <= 0.72 * float(W))
             & (yy_fc >= 0.58 * float(H))
             & (yy_fc <= 0.872 * float(H))
             & (~am_excl["hair_mask"])
+            & (~am_excl["dress_mask"])
         )
     )
 
@@ -2395,10 +2398,10 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.068, 22.0, 378.0, 19.8,  20.0,  42.0, 0.98, 810.4),  # deep olive-moss shadow-pocket backing
         ( 0.128, 22.0, 344.0, 18.8,  18.0,  38.0, 0.96, 810.7),  # deep olive-moss shadow-pocket backing
         ( 0.192, 22.0, 312.0, 17.6, -14.0, -34.0, 0.94, 811.0),  # deep olive-moss shadow-pocket backing
-        ( 0.008, 20.0, 612.0, 20.4,  15.0,  34.0, 1.06, 811.4),  # tall sunlit golden-olive stalk rising past horizon
-        ( 0.054, 18.0, 584.0, 19.6,  21.0,  42.0, 1.04, 811.8),  # tall sunlit golden-olive stalk rising past horizon
-        ( 0.106, 20.0, 556.0, 18.8,  24.0,  46.0, 1.02, 812.2),  # tall sunlit golden-olive stalk rising past horizon
-        ( 0.164, 20.0, 526.0, 18.0,  19.0,  40.0, 1.00, 812.6),  # tall sunlit golden-olive stalk rising past horizon
+        ( 0.008, 20.0, 648.0, 20.4,  15.0,  34.0, 1.06, 811.4),  # Round 93: slightly taller airy far-left sunlit stalk
+        ( 0.054, 18.0, 618.0, 19.6,  21.0,  42.0, 1.04, 811.8),  # Round 93: slightly taller airy far-left sunlit stalk
+        ( 0.106, 20.0, 586.0, 18.8,  24.0,  46.0, 1.02, 812.2),  # Round 93: slightly taller airy far-left sunlit stalk
+        ( 0.164, 20.0, 550.0, 18.0,  19.0,  40.0, 1.00, 812.6),  # Round 93: slightly taller airy far-left sunlit stalk
         ( 0.222, 20.0, 492.0, 17.2,  16.0,  36.0, 0.98, 813.0),  # tall sunlit golden-olive stalk rising past horizon
         ( 0.254, 22.0, 464.0, 16.4, -14.0, -32.0, 0.96, 813.4),  # tall sunlit golden-olive stalk arching left
         ( 0.118, 20.0, 294.0, 14.8,  28.0,  54.0, 0.92, 813.8),  # gentle golden-olive veil over lower dress
@@ -2533,6 +2536,16 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.246, 0.908, 6.4, 38.0,  0.20,  0.18),
         (0.326, 0.848, 5.8, 38.0, -0.16, -0.14),
         (0.088, 0.664, 5.8, 44.0,  0.20,  0.18),
+        # Round 93: Additional delicate 4-5 dab crisp white wildflowers scattered naturally through the
+        # lower-right meadow beside her dark hair and along the lower-left foreground grass (face 100% clear!)
+        (0.842, 0.668, 5.4, 40.0, -0.18, -0.16),
+        (0.904, 0.758, 5.8, 42.0, -0.20, -0.18),
+        (0.948, 0.858, 5.6, 40.0, -0.18, -0.16),
+        (0.864, 0.928, 5.2, 36.0,  0.16,  0.14),
+        (0.796, 0.936, 5.0, 34.0, -0.16, -0.14),
+        (0.044, 0.764, 5.6, 42.0,  0.22,  0.18),
+        (0.148, 0.916, 5.8, 38.0,  0.20,  0.18),
+        (0.218, 0.896, 5.2, 36.0, -0.18, -0.16),
     ]
     fl_cream_bright = np.array([0.960, 0.948, 0.896], dtype=np.float32)  # crisp painterly warm-white wildflower dab (<0.962)
     fl_shadow_cup = np.array([0.298, 0.356, 0.168], dtype=np.float32)    # crisp dark-olive calyx shadow for pop
