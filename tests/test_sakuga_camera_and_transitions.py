@@ -20669,6 +20669,236 @@ def test_round101_05_01a_scalloped_ul_cumulus_soft_lr_bank_and_diagonal_sky_arcs
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 102 Tests: 05-02 Dusty Cerulean-Slate Sky Bowl, Wind-Sheared Cumulus &
+# Calmer Olive-Moss/Ochre Grass; 05-04b Golden-Cream Plume Fingertip Rim Glow,
+# Dustier UR Slate-Cerulean Sky & Terracotta-Umber Wrist/Palm Grounding;
+# 05-05b High-Separation Sunlit Folds vs Pearl-Slate Valleys, Graceful S-Curve
+# Tail & Enriched Mid-Ring Indigo/Slate Hog-Bristle Swirl
+# ===========================================================================
+
+
+def test_round102_05_02_dusty_cerulean_slate_sky_wind_sheared_cumulus_and_calm_grass():
+    """Verify Round 102 `05-02` Rolling Sky:
+      1) Dustier, richer painterly cerulean-slate sky bowl (#5C92BE -> #78A9CC -> #9BC0D6-derived,
+         hue > 204 deg, 0% cyan_teal) with legible curved broad-brush sky arcs.
+      2) Slightly elongated, wind-sheared rolling cumulus puffs with warmer cream-ivory crests (#FAF3E0)
+         and deeper cool periwinkle-grey undersides (#7F95B8) preserving screen-space sunlit-top polarity.
+      3) Calmer earthy olive-moss & warm golden-ochre inner framing grass tips harmonizing with `05-01a`,
+         bit-exact on-2s lock, and coupled additive 3D parity (`r102_05_02_*` + strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky2 = pal.get_sky(2)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(102052).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    im_raw0 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 88, se.draw_curved_stroke, se.draw_stamp)
+    im_raw1 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 89, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im_raw0, im_raw1), "05-02 Round 102 raw frames must stay bit-exact on-2s"
+
+    im_02, _ = imp.sculpt_rolling_cloud_sea(
+        im_raw0.copy(), np.zeros((H, W), dtype=np.float32), im_raw0, tooth, imp_b,
+        strength=0.90, seed=102052, frame_idx=0,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_02))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-02 Round 102 failed palette safety: {forb}"
+
+    # 1) Dustier cerulean-slate sky bowl (hue > 204 deg, sat in [0.36, 0.54])
+    sky_crop = im_02[int(0.24 * H):int(0.76 * H), int(0.28 * W):int(0.72 * W)]
+    is_sky = (sky_crop[..., 2] > sky_crop[..., 1] + 0.07) & (sky_crop[..., 1] > sky_crop[..., 0] + 0.07) & (sky_crop[..., 0] < 0.60)
+    assert int(is_sky.sum()) >= 300
+    r_s, g_s, b_s = sky_crop[is_sky, 0], sky_crop[is_sky, 1], sky_crop[is_sky, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    sat_s = (b_s - r_s) / np.maximum(b_s, 1e-4)
+    assert float(np.median(hue_s)) > 204.0, f"Expected cerulean-slate sky hue > 204 deg, got {float(np.median(hue_s)):.2f}"
+    assert 0.36 <= float(np.median(sat_s)) <= 0.54
+
+    # 2) Calmer earthy olive-moss & warm golden-ochre framing grass tips (R - G >= 0.020 on sunlit tips)
+    grass_tips = (im_02[..., 1] > im_02[..., 2] + 0.14) & (im_02[..., 0] > 0.55)
+    assert int(grass_tips.sum()) >= 150
+    tip_rg = float((im_02[grass_tips, 0] - im_02[grass_tips, 1]).mean())
+    assert tip_rg >= 0.020, f"Expected calmer warm golden-ochre grass tips (R-G >= 0.020), got {tip_rg:.4f}"
+
+    # 3) Coupled additive 3D parity (strictly gated on shot_id == "05-02", strict 4-tuple RGBA)
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_02["r102_05_02_dustier_cerulean_slate_sky_bowl"] is True
+    assert spec_02["r102_05_02_elongated_wind_sheared_rolling_cumulus"] is True
+    assert spec_02["r102_05_02_calmer_earthy_olive_moss_golden_ochre_grass"] is True
+    assert spec_1a["r102_05_02_dustier_cerulean_slate_sky_bowl"] is False
+    assert billow_3d["r102_05_02_elongated_wind_sheared_rolling_cumulus"] is True
+    assert billow_3d["r102_05_02_dustier_cerulean_slate_sky_bowl"] is True
+    for sp, min_k in ((spec_02, 7), (billow_3d, 3)):
+        r102_keys = [k for k in sp["pigments_rgba"] if k.startswith("r102_")]
+        assert len(r102_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round102_05_04b_plume_fingertip_rim_dustier_ur_sky_and_wrist_heel_grounding():
+    """Verify Round 102 `05-04b` Backlit Hand & Sky:
+      1) Enriched warm sunlit golden-cream rim glow (#FFF5DC) along the upper-left diagonal cumulus
+         plume edge behind reaching fingertips contrasting a dustier painterly slate-cerulean UR sky
+         with visible diagonal flat-brush sky strokes (`hue > 203.5 deg`, `sat <= 0.52`, `0% cyan_teal`).
+      2) Deepened warm terracotta-umber shadow grounding at the wrist-to-cuff crease and lower-right
+         palm heel strictly inside `hand_mask` while keeping `is_cuff_zone` spotless.
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r102_*` + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(102048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=102048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=102048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 102 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04b Round 102 failed palette safety: {forb}"
+
+    # 1) Dustier painterly slate-cerulean UR sky (hue > 203.5 deg, sat <= 0.52) with visible brushwork contrast
+    ur_sky = out0[int(0.06 * H):int(0.34 * H), int(0.56 * W):int(0.74 * W)]
+    r_s, g_s, b_s = ur_sky[..., 0], ur_sky[..., 1], ur_sky[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sat_s = delta_s / np.maximum(cmax_s, 1e-5)
+    sky_px = (b_s > g_s + 0.04) & (sat_s > 0.18)
+    assert int(sky_px.sum()) >= 150
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.5
+    assert float(np.median(sat_s[sky_px])) <= 0.52
+
+    # 2) Deepened terracotta-umber wrist/palm-heel grounding strictly inside hand_mask (strong tonal DR)
+    hand_roi = out0[int(0.26 * H):int(0.76 * H), int(0.30 * W):int(0.64 * W)]
+    skin_px = (hand_roi[..., 0] > hand_roi[..., 2] + 0.08) & (hand_roi[..., 0] > hand_roi[..., 1] + 0.02)
+    assert int(skin_px.sum()) >= 500
+    skin_luma = 0.2126 * hand_roi[skin_px, 0] + 0.7152 * hand_roi[skin_px, 1] + 0.0722 * hand_roi[skin_px, 2]
+    assert float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 5)) >= 0.28
+
+    # 3) Coupled additive 3D parity (`r102_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r102_warm_golden_cream_ul_plume_fingertip_rim_glow"] is True
+    assert plume_3d["r102_dustier_ur_slate_cerulean_diagonal_flat_brush_sky"] is True
+    assert plume_3d["r102_deepened_terracotta_umber_wrist_crease_and_palm_heel"] is True
+    r102_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r102_")]
+    assert len(r102_keys) >= 4
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round102_05_05b_sunlit_folds_vs_pearl_slate_valleys_s_curve_tail_and_indigo_swirl():
+    """Verify Round 102 `05-05b` White-Night Camellia Petal:
+      1) Increased tonal separation between luminous sunlit upper-right ruffled petal folds (#FFFDF6)
+         and cool pearl-slate concave fold valleys (#8E9EB8), with subtly more graceful upward-left
+         S-curve pinched lower-left tail and razor-clean macro rim.
+      2) Enriched asymmetrical broad hog-bristle dark-indigo (#0B182C troughs) & muted slate-blue
+         (#213C5E sweeps) swirl brushstrokes in the mid-ring (`0% cyan_teal`, velvety corners < 0.13).
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r102_*` + strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(102055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=102055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=102055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 102 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    assert int(pet_m.sum()) >= 1600
+
+    # 1) Higher tonal separation between luminous sunlit folds (#FFFDF6) and cool pearl-slate valleys (#8E9EB8)
+    pet_dr = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_dr >= 0.29, f"Expected higher petal fold tonal separation (>=0.29), got {pet_dr:.4f}"
+    pearl_hi = pet_m & (luma > 0.92)
+    slate_vl = pet_m & (luma >= 0.50) & (luma <= 0.76) & ((out0[..., 2] - out0[..., 0]) >= 0.07)
+    assert int(pearl_hi.sum()) >= 220 and int(slate_vl.sum()) >= 300
+
+    # 2) Enriched asymmetrical mid-ring dark-indigo (#0B182C) vs muted slate-blue (#213C5E) hog-bristle swirl
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    mid_halo = (r_ell >= 0.40) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    assert float(np.percentile(luma[mid_halo], 95) - np.percentile(luma[mid_halo], 5)) >= 0.14
+    assert float(luma[corners].mean()) < 0.13
+
+    # 3) Coupled additive 3D parity (`r102_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert pet_3d["r102_higher_tonal_separation_sunlit_folds_vs_pearl_slate_valleys"] is True
+    assert pet_3d["r102_graceful_upward_left_s_curve_pinched_tail"] is True
+    assert pet_3d["r102_enriched_mid_ring_hog_bristle_indigo_slate_swirl"] is True
+    r102_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r102_")]
+    assert len(r102_keys) >= 4
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
