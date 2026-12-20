@@ -952,129 +952,129 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     import stroke_engine as _se_cloud
 
-    c_cream_hi   = np.array([0.962, 0.949, 0.878], dtype=np.float32)  # #FBF4E0 warm sunlit cream
-    c_cream_warm = np.array([0.956, 0.935, 0.848], dtype=np.float32)  # warm sunlit ivory slab
-    c_cream_mid  = np.array([0.948, 0.922, 0.824], dtype=np.float32)  # warm mid-cream slab
-    c_peri_lit   = np.array([0.643, 0.706, 0.816], dtype=np.float32)  # #A4B4D0 cool periwinkle-lavender shadow plane
-    c_peri_deep  = np.array([0.494, 0.573, 0.722], dtype=np.float32)  # #7E92B8 cool slate-blue underside plane
+    # Round 85: 4-tier volumetric summer cumulus palette (zero Tetris blocks, zero Gaussian blur!)
+    c_r85_shd_deep = np.array([0.486, 0.576, 0.710], dtype=np.float32)  # #7C93B5 deep cool periwinkle-slate underside
+    c_r85_halftone = np.array([0.735, 0.788, 0.868], dtype=np.float32)  # #BBC9DD mid cool lavender-grey halftone
+    c_r85_cream    = np.array([0.945, 0.928, 0.876], dtype=np.float32)  # #F1EDE0 warm pale-cream gouache midtone
+    c_r85_rim      = np.array([0.962, 0.952, 0.888], dtype=np.float32)  # #F5F3E2 sunlit warm ivory-gold crest
 
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
-    aa_c = max(0.55, min(0.72, 0.66 * s))
+    aa_c = max(0.58, min(0.78, 0.72 * s))
 
-    def _draw_gouache_cloud(puffs_spec, base_shelf, seed_c, dx_shift, shear_k=0.40):
-        """Round 84: Architectural, blocky flat-brush / chisel-tip gouache cumulus masses (笔锋)
-        matching static_01_meadow_hollow.jpg & 1797447521893.jpg — crisp angular slabs (<= 0.68px AA),
-        directional horizontal/diagonal dry-brush bristle-rake terminations, and clean flat-faceted
-        cool periwinkle-lavender underside planes."""
-        # Pass 1: Crisp flat-faceted cool periwinkle-lavender / slate-blue underside slabs
-        shd_specs = [p for p in puffs_spec if not p[5]]
-        lit_specs = [p for p in puffs_spec if p[5]]
-        for si_c, (px_c, py_c, rx_c, ry_c, tilt_c, _) in enumerate(shd_specs):
-            _se_cloud.draw_flat_brush_cloud_slab(
-                canvas,
-                px_c * s + dx_shift + 7.0 * s,
-                py_c * s + 5.0 * s,
-                max(rx_c * s * 1.00, 8.0),
-                max(ry_c * s * 0.85, 5.0),
-                math.radians(tilt_c * 0.55),
-                c_peri_lit, c_peri_deep, alpha=0.92,
-                bevel_left=0.34, bevel_right=-0.38,
-                rake_left=0.26 if si_c == 0 else 0.08,
-                rake_right=0.24 if si_c == len(shd_specs) - 1 else 0.08,
-                aa_px=aa_c, seed=seed_c * 17 + si_c + 1,
-                mask=sky_only_mask,
-            )
-
-        # Pass 2: Architectural interlocking sunlit warm-cream flat-brush slabs (tall stepped cumulus crowns!)
-        for li_c, (px_c, py_c, rx_c, ry_c, tilt_c, _) in enumerate(lit_specs):
-            is_left_end = (li_c == 0)
-            is_right_end = (li_c == len(lit_specs) - 1)
-            col_a = c_cream_hi if (li_c % 2 == 0) else c_cream_warm
-            col_b = c_cream_mid if (li_c % 2 == 0) else c_cream_hi
-            _se_cloud.draw_flat_brush_cloud_slab(
-                canvas,
-                px_c * s + dx_shift,
-                py_c * s,
-                max(rx_c * s * 0.96, 8.0),
-                max(ry_c * s * 0.92, 6.0),
-                math.radians(tilt_c * 0.60),
-                col_a, col_b, alpha=0.97,
-                bevel_left=0.32 + 0.08 * (li_c % 2),
-                bevel_right=-0.34 - 0.08 * ((li_c + 1) % 2),
-                rake_left=0.44 if is_left_end else 0.12,
-                rake_right=0.36 if is_right_end else 0.12,
-                aa_px=aa_c, seed=seed_c * 31 + li_c + 7,
-                mask=sky_only_mask,
-            )
-
-        # Pass 3: Selective directional dry-brush hog-bristle drag termination on the trailing left flank
-        bx0_s, by0_s, bx1_s, by1_s, bh_s = base_shelf
-        _se_cloud.draw_flat_brush_cloud_slab(
-            canvas,
-            (bx0_s + 22.0) * s + dx_shift,
-            (by0_s - 0.56 * bh_s) * s,
-            max(42.0 * s, 0.14 * (bx1_s - bx0_s) * s),
-            max(7.0 * s, 0.24 * bh_s * s),
-            math.radians(-5.5),
-            c_cream_hi, None, alpha=0.88,
-            bevel_left=0.28, bevel_right=-0.24,
-            rake_left=0.68, rake_right=0.10,
-            aa_px=aa_c, seed=seed_c * 53 + 11,
-            mask=sky_only_mask,
-        )
-
-    # Round 84: Architectural, blocky broad-brush gouache cumulus masses over the misty pale horizon
-    # Mass 1: Tall blocky sunlit cream-ivory cumulus mass on upper-left
-    _draw_gouache_cloud(
-        puffs_spec=[
-            ( 42.0,  64.0,  76.0, 38.0, -10.0, True),
-            (128.0,  34.0,  94.0, 48.0,  -8.0, True),   # tall architectural UL sunlit crown slab
-            (220.0,  54.0,  82.0, 36.0,  -7.0, True),
-            (288.0,  76.0,  58.0, 22.0,  -6.0, True),   # crisp trailing flat-brush slab
-            ( 94.0,  86.0,  90.0, 22.0,  -7.0, False),
-            (198.0,  84.0,  94.0, 22.0,  -6.0, False),
+    # Cloud 1: Iconic dome-crowned upper-left summer cumulus cloud rising toward the top-left edge
+    ul_cumulus_lobes = [
+        (( 38.0 * s + cloud_dx),  74.0 * s, 72.0 * s, 48.0 * s, math.radians(-14.0), +0.02),
+        ((108.0 * s + cloud_dx),  42.0 * s, 82.0 * s, 66.0 * s, math.radians( -8.0), +0.20),  # Tall sunlit UL dome
+        ((188.0 * s + cloud_dx),  56.0 * s, 76.0 * s, 56.0 * s, math.radians( +8.0), +0.14),
+        ((260.0 * s + cloud_dx),  78.0 * s, 60.0 * s, 40.0 * s, math.radians(+14.0), +0.04),
+        ((126.0 * s + cloud_dx),  86.0 * s, 90.0 * s, 36.0 * s, math.radians( -4.0), -0.20),  # Cool underside belly
+        ((208.0 * s + cloud_dx),  88.0 * s, 76.0 * s, 32.0 * s, math.radians( +4.0), -0.20),
+    ]
+    _se_cloud.draw_sculpted_gouache_cumulus_mass(
+        canvas,
+        ul_cumulus_lobes,
+        sun_dir=(-0.56, -0.83),
+        c_shadow_deep=c_r85_shd_deep,
+        c_halftone=c_r85_halftone,
+        c_body_cream=c_r85_cream,
+        c_rim_ivory=c_r85_rim,
+        aa_px=aa_c,
+        alpha=0.97,
+        base_y=106.0 * s,
+        base_slope=-0.035,
+        base_undulate_px=6.5 * s,
+        wisp_tails=[
+            (286.0 * s + cloud_dx, 84.0 * s, 356.0 * s + cloud_dx, 78.0 * s, 9.0 * s, True, 0.74),
         ],
-        base_shelf=(-12.0, 108.0, 344.0, 96.0, 32.0),
-        seed_c=1, dx_shift=cloud_dx, shear_k=0.36,
+        seed=85301,
+        mask=sky_only_mask,
     )
 
-    # Mass 2: Compact broken angular gouache slab tuft mid-left
-    _draw_gouache_cloud(
-        puffs_spec=[
-            (184.0, 134.0,  68.0, 24.0,  -8.0, True),
-            (268.0, 122.0,  78.0, 28.0,  -7.0, True),
-            (342.0, 136.0,  56.0, 18.0,  -5.0, True),
-            (242.0, 146.0,  82.0, 16.0,  -6.0, False),
+    # Cloud 1b: Compact sunlit lower-left companion cumulus puff nestled above the misty pale horizon
+    dx_ll = cloud_dx * 0.86
+    ll_cumulus_lobes = [
+        ((172.0 * s + dx_ll), 138.0 * s, 48.0 * s, 24.0 * s, math.radians(-10.0), +0.10),
+        ((232.0 * s + dx_ll), 128.0 * s, 56.0 * s, 30.0 * s, math.radians( -4.0), +0.20),
+        ((292.0 * s + dx_ll), 138.0 * s, 46.0 * s, 24.0 * s, math.radians( +8.0), +0.10),
+        ((234.0 * s + dx_ll), 148.0 * s, 56.0 * s, 18.0 * s, math.radians(  0.0), -0.18),
+    ]
+    _se_cloud.draw_sculpted_gouache_cumulus_mass(
+        canvas,
+        ll_cumulus_lobes,
+        sun_dir=(-0.56, -0.83),
+        c_shadow_deep=c_r85_shd_deep,
+        c_halftone=c_r85_halftone,
+        c_body_cream=c_r85_cream,
+        c_rim_ivory=c_r85_rim,
+        aa_px=aa_c,
+        alpha=0.95,
+        base_y=156.0 * s,
+        base_slope=-0.022,
+        base_undulate_px=4.0 * s,
+        wisp_tails=[
+            (322.0 * s + dx_ll, 140.0 * s, 386.0 * s + dx_ll, 134.0 * s, 7.0 * s, True, 0.72),
         ],
-        base_shelf=(124.0, 162.0, 396.0, 150.0, 22.0),
-        seed_c=3, dx_shift=cloud_dx * 0.94, shear_k=0.38,
+        seed=85304,
+        mask=sky_only_mask,
     )
 
-    # Mass 3: Broader, architectural sunlit cumulus mass on upper-right with flat cool periwinkle underside
-    _draw_gouache_cloud(
-        puffs_spec=[
-            ( 826.0,  76.0,  84.0, 32.0,  -9.0, True),
-            ( 940.0,  46.0, 108.0, 44.0,  -9.5, True),  # tall architectural UR sunlit shoulder slab
-            (1064.0,  32.0, 124.0, 50.0,  -7.5, True),  # hero broad sunlit UR cumulus slab
-            (1198.0,  48.0, 114.0, 42.0,  -6.5, True),
-            ( 898.0, 100.0,  98.0, 24.0,  -7.5, False),
-            (1032.0,  92.0, 120.0, 26.0,  -6.5, False),
-            (1170.0,  90.0, 112.0, 24.0,  -5.5, False),
+    # Cloud 2: Grand asymmetric double-crowned summer cumulus mass on upper-right (vs 1797447521893.jpg)
+    dx_ur = cloud_dx * 0.88
+    ur_cumulus_lobes = [
+        (( 822.0 * s + dx_ur),  84.0 * s,  74.0 * s, 44.0 * s, math.radians(-16.0), +0.04),
+        (( 918.0 * s + dx_ur),  52.0 * s,  88.0 * s, 66.0 * s, math.radians( -8.0), +0.16),  # Left towering dome
+        ((1034.0 * s + dx_ur),  30.0 * s, 102.0 * s, 76.0 * s, math.radians( +4.0), +0.20),  # Grand central-right crown
+        ((1154.0 * s + dx_ur),  48.0 * s,  94.0 * s, 66.0 * s, math.radians(+12.0), +0.14),  # Right shoulder dome
+        ((1248.0 * s + dx_ur),  72.0 * s,  76.0 * s, 48.0 * s, math.radians(+16.0), +0.02),
+        (( 956.0 * s + dx_ur),  96.0 * s, 102.0 * s, 38.0 * s, math.radians( -4.0), -0.22),  # Cool periwinkle underside
+        ((1118.0 * s + dx_ur),  92.0 * s, 110.0 * s, 38.0 * s, math.radians( +2.0), -0.22),
+    ]
+    _se_cloud.draw_sculpted_gouache_cumulus_mass(
+        canvas,
+        ur_cumulus_lobes,
+        sun_dir=(-0.54, -0.84),
+        c_shadow_deep=c_r85_shd_deep,
+        c_halftone=c_r85_halftone,
+        c_body_cream=c_r85_cream,
+        c_rim_ivory=c_r85_rim,
+        aa_px=aa_c,
+        alpha=0.97,
+        base_y=114.0 * s,
+        base_slope=-0.032,
+        base_undulate_px=7.0 * s,
+        wisp_tails=[
+            (762.0 * s + dx_ur, 92.0 * s, 692.0 * s + dx_ur, 100.0 * s, 10.0 * s, True, 0.72),
         ],
-        base_shelf=(748.0, 120.0, 1336.0, 106.0, 34.0),
-        seed_c=5, dx_shift=cloud_dx * 0.88, shear_k=0.34,
+        seed=85302,
+        mask=sky_only_mask,
     )
 
-    # Mass 4: Compact broken lower-right angular gouache tuft above the horizon mist
-    _draw_gouache_cloud(
-        puffs_spec=[
-            ( 676.0, 148.0,  64.0, 20.0,  -7.5, True),
-            ( 768.0, 136.0,  84.0, 26.0,  -8.0, True),
-            ( 856.0, 144.0,  66.0, 19.0,  -6.5, True),
-            ( 752.0, 156.0,  86.0, 15.0,  -6.0, False),
+    # Cloud 3: Compact billowing companion cumulus puff nestled above the misty pale horizon
+    dx_mid = cloud_dx * 0.84
+    mid_cumulus_lobes = [
+        ((692.0 * s + dx_mid), 146.0 * s, 54.0 * s, 28.0 * s, math.radians(-12.0), +0.04),
+        ((762.0 * s + dx_mid), 132.0 * s, 66.0 * s, 38.0 * s, math.radians( -4.0), +0.16),
+        ((832.0 * s + dx_mid), 142.0 * s, 56.0 * s, 30.0 * s, math.radians(+10.0), +0.06),
+        ((768.0 * s + dx_mid), 156.0 * s, 68.0 * s, 22.0 * s, math.radians(  0.0), -0.22),
+    ]
+    _se_cloud.draw_sculpted_gouache_cumulus_mass(
+        canvas,
+        mid_cumulus_lobes,
+        sun_dir=(-0.56, -0.83),
+        c_shadow_deep=c_r85_shd_deep,
+        c_halftone=c_r85_halftone,
+        c_body_cream=c_r85_cream,
+        c_rim_ivory=c_r85_rim,
+        aa_px=aa_c,
+        alpha=0.95,
+        base_y=166.0 * s,
+        base_slope=-0.025,
+        base_undulate_px=4.5 * s,
+        wisp_tails=[
+            (638.0 * s + dx_mid, 152.0 * s, 580.0 * s + dx_mid, 158.0 * s, 7.0 * s, True, 0.68),
         ],
-        base_shelf=(616.0, 170.0, 918.0, 158.0, 20.0),
-        seed_c=7, dx_shift=cloud_dx * 0.82, shear_k=0.38,
+        seed=85303,
+        mask=sky_only_mask,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes

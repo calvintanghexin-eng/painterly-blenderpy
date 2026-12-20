@@ -16799,6 +16799,177 @@ def test_round84_05_04b_diagonal_flat_brush_cloud_slabs_and_ur_chisel_strokes():
         assert len(rgba) == 4
 
 
+def test_round85_volumetric_four_tier_cloud_shading_across_all_5_shots():
+    """Verify Round 85 4-tier internal volumetric cumulus shading across all 5 cloud shots
+    (`05-01a`, `05-01b`, `05-02`, `05-03a`, `05-04b`):
+    1) Sunlit warm ivory/cream body, cool lavender-grey halftone, and deeper cool periwinkle-slate
+       shadow planes coexist inside the cloud regions (never flat single-color white slabs).
+    2) Zero forbidden colors (`cyan_teal_pct == 0.0`) on all 5 shots.
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m03
+    import stroke_engine as se
+    import yuasa_opening as yo
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    sky2 = pal.get_sky(2)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(85001).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    im_1a = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+    im_02_raw = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 72, se.draw_curved_stroke, se.draw_stamp)
+    im_02, _ = imp.sculpt_rolling_cloud_sea(
+        im_02_raw.copy(), np.zeros((H, W), dtype=np.float32), im_02_raw, tooth, imp_b,
+        strength=0.90, seed=85002, frame_idx=0,
+    )
+    im_3a = m03.render_05_03a_canvas(
+        W, H, np.zeros((H, W, 3), dtype=np.float32), np.zeros((H, W), dtype=np.int32),
+        np.ones((H, W), dtype=np.float32) * 5.0, sky1, blib, 132, se.draw_curved_stroke, se.draw_stamp,
+    )
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_4b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_4b[..., 0], ref_4b[..., 1], ref_4b[..., 2] = 0.34, 0.54, 0.84
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref_4b[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref_4b[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    ref_4b[palm] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+    im_4b, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref_4b.copy(), np.zeros((H, W), dtype=np.float32), ref_4b, tooth, imp_b,
+        strength=0.92, seed=85004, frame_idx=198,
+    )
+
+    shot_crops = [
+        ("05-01a", im_1a, im_1a[: int(0.55 * H), : int(0.50 * W)]),
+        ("05-01b", im_1b, im_1b[: int(0.40 * H), :]),
+        ("05-02",  im_02, im_02[int(0.16 * H) : int(0.84 * H), int(0.22 * W) : int(0.78 * W)]),
+        ("05-03a", im_3a, im_3a[: int(0.36 * H), :]),
+        ("05-04b", im_4b, im_4b[: int(0.50 * H), : int(0.52 * W)]),
+    ]
+    for name, full_im, crop in shot_crops:
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(full_im))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"{name} failed palette safety: {forb}"
+
+        luma = 0.2126 * crop[..., 0] + 0.7152 * crop[..., 1] + 0.0722 * crop[..., 2]
+        # Tier 3/4: Sunlit warm ivory/cream body & crests
+        warm_lit = (luma > 0.84) & (crop[..., 0] >= crop[..., 2])
+        # Tier 2: Mid cool lavender-grey halftone transition planes
+        halftone = (luma >= 0.72) & (luma <= 0.87) & (crop[..., 2] > crop[..., 0] + 0.02)
+        # Tier 1: Deep cool periwinkle-slate core shadows
+        cool_shd = (luma >= 0.48) & (luma < 0.75) & (crop[..., 2] > crop[..., 0] + 0.06)
+        assert int(warm_lit.sum()) >= 220, f"{name}: expected warm sunlit cumulus body/crests, got {int(warm_lit.sum())}"
+        assert int(halftone.sum()) >= 100, f"{name}: expected cool lavender-grey halftone planes, got {int(halftone.sum())}"
+        assert int(cool_shd.sum()) >= 120, f"{name}: expected deep cool periwinkle shadow planes, got {int(cool_shd.sum())}"
+
+
+def test_round85_organic_billowing_contour_and_anti_ruler_plank_on_05_03a_and_05_04b():
+    """Verify Round 85 organic billowing cumulus contours & anti-ruler-plank discipline on
+    `05-03a` and `05-04b`:
+    1) Crisp non-blurred edges (p90 edge gradient >= 0.14) with zero Gaussian mist-blur.
+    2) Multi-directional organic contour curvature (high gradient orientation entropy across
+       8 angular bins on cloud edges, ruling out straight single-angle ruler planks or 90-deg
+       horizontal Tetris step bars).
+    3) Exact 0.0 hold stillness on `05-03a`.
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import palette as pal
+    import scene_05_03a_meadow as m03
+    import stroke_engine as se
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base0 = np.zeros((H, W, 3), dtype=np.float32)
+    obj0 = np.zeros((H, W), dtype=np.int32)
+    dep0 = np.ones((H, W), dtype=np.float32) * 5.0
+
+    im_3a_0 = m03.render_05_03a_canvas(W, H, base0, obj0, dep0, sky1, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im_3a_1 = m03.render_05_03a_canvas(W, H, base0, obj0, dep0, sky1, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert float(np.max(np.abs(im_3a_0 - im_3a_1))) == 0.0, "05-03a hold stillness must remain 0.0"
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_4b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_4b[..., 0], ref_4b[..., 1], ref_4b[..., 2] = 0.34, 0.54, 0.84
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref_4b[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref_4b[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    ref_4b[palm] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(85042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    im_4b, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref_4b.copy(), np.zeros((H, W), dtype=np.float32), ref_4b, tooth, imp_b,
+        strength=0.92, seed=85042, frame_idx=198,
+    )
+
+    for label, crop in (
+        ("05-03a", im_3a_0[: int(0.36 * H), :]),
+        ("05-04b", im_4b[: int(0.48 * H), : int(0.50 * W)]),
+    ):
+        luma = 0.2126 * crop[..., 0] + 0.7152 * crop[..., 1] + 0.0722 * crop[..., 2]
+        gx = np.diff(luma, axis=1, prepend=luma[:, :1])
+        gy = np.diff(luma, axis=0, prepend=luma[:1, :])
+        gmag = np.hypot(gx, gy)
+        strong = gmag > 0.045
+        assert int(strong.sum()) >= 200
+        # 1) Crisp non-blurred edges (zero Gaussian mist blur)
+        p90_grad = float(np.percentile(gmag[strong], 90))
+        assert p90_grad >= 0.14, f"{label}: expected crisp non-blurred cloud edge (p90 >= 0.14), got {p90_grad:.4f}"
+        # 2) Organic billowing contour curvature (orientation entropy across 8 angular bins >= 1.55 nats;
+        #    a straight ruler plank or axis-aligned Tetris block concentrates into 1-2 bins!)
+        angs = np.mod(np.arctan2(gy[strong], gx[strong]), np.pi)
+        hist, _ = np.histogram(angs, bins=8, range=(0.0, np.pi))
+        probs = hist.astype(np.float64) / max(float(hist.sum()), 1.0)
+        probs = probs[probs > 0.0]
+        entropy = float(-np.sum(probs * np.log(probs)))
+        assert entropy >= 1.55, f"{label}: expected organic multi-angle billowing contour (entropy >= 1.55), got {entropy:.3f}"
+
+
+def test_round85_coupled_3d_volumetric_cumulus_metadata_and_strict_rgba():
+    """Verify Round 85 coupled 3D `blender_stage/terrain_math.py` volumetric cumulus multi-lobe
+    sculpting metadata and strict 4-tuple RGBA pigment parity across all cloud geometry builders."""
+    import terrain_math as tm
+
+    g_open = tm.sculpted_cumulus_billow_geometry()
+    g_plume = tm.sculpted_backlit_cloud_plume_geometry()
+    g_hor = tm.sculpted_horizon_cumulus_bank_geometry()
+
+    for name, g in (("rolling_opening", g_open), ("backlit_plume", g_plume), ("horizon_cumulus", g_hor)):
+        assert g["r85_volumetric_cumulus_multi_lobe"] is True, f"{name} missing r85_volumetric_cumulus_multi_lobe"
+        assert g["r85_four_tier_value_modeling"] is True, f"{name} missing r85_four_tier_value_modeling"
+        assert float(g["r85_max_edge_aa_px"]) <= 0.85, f"{name} r85_max_edge_aa_px > 0.85"
+        rgba_map = g["pigments_rgba"]
+        r85_keys = [k for k in rgba_map if k.startswith("r85_")]
+        assert len(r85_keys) >= 4, f"{name} expected >= 4 Round 85 4-tier RGBA pigments, got {r85_keys}"
+        for k, rgba in rgba_map.items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+    assert g_open["r85_varied_angle_contour_brushstrokes"] is True
+    assert g_open["r85_zero_straight_plank_bars"] is True
+    assert g_plume["r85_organic_tapering_plume_lobes"] >= 8
+    assert g_plume["r85_ur_organic_billowing_puffs"] >= 3
+    assert g_plume["r85_zero_straight_ruler_plank"] is True
+    assert g_hor["r85_dome_crowned_summer_cumulus_count"] >= 3
+    assert g_hor["r85_undulating_condensation_base"] is True
+    assert g_hor["r85_zero_stepped_tetris_bricks"] is True
+
+
+
 
 
 

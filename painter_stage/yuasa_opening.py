@@ -494,137 +494,237 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
 
     import stroke_engine as _se_cloud
 
-    c_cream_hi   = np.array([0.962, 0.949, 0.878], dtype=np.float32)  # #FBF4E0 warm sunlit cream
-    c_cream_mid  = np.array([0.952, 0.928, 0.836], dtype=np.float32)  # warm sunlit ivory slab
-    c_cream_warm = np.array([0.958, 0.938, 0.852], dtype=np.float32)  # warm sunlit cream highlight
-    c_peri_lit   = np.array([0.643, 0.706, 0.816], dtype=np.float32)  # #A4B4D0 cool periwinkle-lavender shadow plane
-    c_peri_deep  = np.array([0.494, 0.573, 0.722], dtype=np.float32)  # #7E92B8 cool slate-blue underside plane
+    # Round 85: 4-tier volumetric gouache cumulus palette (deep cool periwinkle-slate core shadow,
+    # mid cool lavender-grey halftone, warm pale-cream body, bright sunlit warm ivory-gold rim crest)
+    c_r85_shd_deep = np.array([0.486, 0.576, 0.710], dtype=np.float32)  # #7C93B5 deep cool periwinkle-slate core shadow
+    c_r85_halftone = np.array([0.735, 0.788, 0.868], dtype=np.float32)  # #BBC9DD mid cool lavender-grey halftone
+    c_r85_cream    = np.array([0.945, 0.928, 0.876], dtype=np.float32)  # #F1EDE0 warm pale-cream gouache midtone
+    c_r85_rim      = np.array([0.962, 0.952, 0.888], dtype=np.float32)  # #F5F3E2 sunlit warm ivory-gold crest
 
-    for (u0, v0, hwu, thv, c_ang, p1u, p2u, cseed, plx_m) in cloud_specs:
-        # Lively multi-plane parallax on 05-01a (unified on 05-01b), ZERO per-frame shape boil!
-        uc = u0 + vault_du * plx_m
-        vc = v0 + vault_dv * plx_m
-        if uc + hwu < -1.55 or uc - hwu > 1.55 or vc - thv > 0.94 or vc + thv < -0.45:
-            continue
+    aa_c = max(0.58, min(0.80, 0.72 * s))
 
-        rng_skel = np.random.default_rng(cseed * 131 + 17)
-        ca_c, sa_c = math.cos(c_ang), math.sin(c_ang)
+    if shot_id == "05-01a":
+        # Round 85 (05-01a vs 1797447369286.jpg):
+        # 1) Coherent, sweeping, curving multi-dome upper-left cumulus column (rich faceted cool
+        #    periwinkle-lavender shadow planes on left/underside, billowing sunlit cream-ivory crowns
+        #    along right/upper crest) + organically sculpted companion puffs in UR & LR sky.
+        def _pt_1a(u0_p, v0_p, plx_p):
+            return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        def _cld_pt(loc_u, loc_v):
-            du_w = (loc_u * hwu) * ca_c - (loc_v * thv) * sa_c * 0.42
-            dv_w = (loc_u * hwu) * sa_c * 0.65 + (loc_v * thv) * ca_c
-            return _sky_map(uc + du_w, vc + dv_w, W, H, tilt_k, dy_cam, fov_scale)
+        # Group 1: Coherent curving UL cumulus column (unified multi-dome formation)
+        ul_lobe_specs = [
+            # (u0, v0, rx_frac_W, ry_frac_H, ang_deg, sun_bias)
+            (-0.56, 0.04, 0.088, 0.112, -32.0, -0.04),
+            (-0.46, 0.08, 0.094, 0.118, -26.0, +0.12),
+            (-0.52, 0.17, 0.096, 0.116, -34.0, -0.06),
+            (-0.42, 0.21, 0.092, 0.110, -20.0, +0.14),
+            (-0.46, 0.30, 0.088, 0.104, -24.0, -0.04),
+            (-0.36, 0.33, 0.084, 0.096, -16.0, +0.16),
+            (-0.34, 0.42, 0.078, 0.086, -14.0, +0.04),
+            (-0.26, 0.45, 0.068, 0.072, -10.0, +0.18),
+        ]
+        ul_lobes = []
+        for (lu, lv, rxf, ryf, angd, sb) in ul_lobe_specs:
+            px, py = _pt_1a(lu, lv, 0.15)
+            ul_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+        wx0_ul, wy0_ul = _pt_1a(-0.26, 0.47, 0.14)
+        wx1_ul, wy1_ul = _pt_1a(-0.20, 0.50, 0.14)
+        wx2_ul, wy2_ul = _pt_1a(-0.40, 0.02, 0.15)
+        wx3_ul, wy3_ul = _pt_1a(-0.28, -0.02, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            ul_lobes,
+            sun_dir=(+0.72, -0.69),  # sunlit right/upper crest vs cool periwinkle left/underside!
+            c_shadow_deep=c_r85_shd_deep,
+            c_halftone=c_r85_halftone,
+            c_body_cream=c_r85_cream,
+            c_rim_ivory=c_r85_rim,
+            aa_px=aa_c,
+            alpha=0.97,
+            wisp_tails=[
+                (wx0_ul, wy0_ul, wx1_ul, wy1_ul, 11.0 * s, True, 0.80),
+                (wx2_ul, wy2_ul, wx3_ul, wy3_ul, 10.0 * s, True, 0.74),
+            ],
+            seed=85011,
+        )
 
-        cx_c, cy_c = _cld_pt(0.0, 0.0)
-        eu_x, eu_y = _cld_pt(1.0, 0.0)
-        ev_x, ev_y = _cld_pt(0.0, 1.0)
-        e_ux, e_uy = eu_x - cx_c, eu_y - cy_c
-        e_vx, e_vy = ev_x - cx_c, ev_y - cy_c
-        len_u = max(math.hypot(e_ux, e_uy), 8.0)
-        len_v = max(math.hypot(e_vx, e_vy), 6.0)
-        ang_scr = math.atan2(e_uy, e_ux)
-        j_m1 = float(rng_skel.uniform(-0.05, 0.05))
-        j_m2 = float(rng_skel.uniform(-0.05, 0.05))
-        aa_c = max(0.55, min(0.72, 0.66 * s))
+        # Group 2: Compact organic multi-lobe companion puff cluster (mid-upper-left, clear of center sky bowl)
+        comp_lobes = []
+        for (lu, lv, rxf, ryf, angd, sb) in (
+            (-0.28, 0.24, 0.038, 0.044, -20.0, -0.04),
+            (-0.23, 0.20, 0.042, 0.046, -12.0, +0.14),
+            (-0.18, 0.23, 0.032, 0.036,  +8.0, +0.10),
+        ):
+            px, py = _pt_1a(lu, lv, 0.14)
+            comp_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            comp_lobes,
+            sun_dir=(+0.68, -0.73),
+            c_shadow_deep=c_r85_shd_deep,
+            c_halftone=c_r85_halftone,
+            c_body_cream=c_r85_cream,
+            c_rim_ivory=c_r85_rim,
+            aa_px=aa_c,
+            alpha=0.96,
+            seed=85012,
+        )
 
-        if shot_id == "05-01a":
-            # Round 84: Sculptural, chiseled flat-brush gouache cumulus slabs (笔锋) replacing stacked bubble circles!
-            # Pass 1: Cool periwinkle-lavender / slate-blue flat shadow underside slabs (lower-left shadow polarity)
-            shd_slabs = [
-                # (lu, lv, hl_frac, hw_frac, d_ang_deg, bvl_l, bvl_r, rk_l, rk_r, col_a, col_b, alp)
-                (-0.30 + j_m1, +0.08, 0.58, 0.34,  -3.0,  0.34, -0.28, 0.26, 0.06, c_peri_lit,  c_peri_deep, 0.94),
-                (+0.22 + j_m2, +0.10, 0.50, 0.30,  +2.0,  0.26, -0.34, 0.06, 0.22, c_peri_lit,  c_peri_deep, 0.92),
-                (-0.42 + j_m1, -0.32, 0.44, 0.30, -10.0,  0.38, -0.22, 0.28, 0.04, c_peri_lit,  c_peri_deep, 0.90),
-                (-0.16,        -0.60, 0.40, 0.26,  -6.0,  0.32, -0.24, 0.22, 0.04, c_peri_lit,  c_peri_deep, 0.86),
+        # Group 3: Organically sculpted upper-right companion cumulus puff
+        ur_lobes = []
+        for (lu, lv, rxf, ryf, angd, sb) in (
+            (+0.64, 0.18, 0.056, 0.058, -18.0, -0.06),
+            (+0.72, 0.14, 0.066, 0.068, -10.0, +0.14),
+            (+0.80, 0.17, 0.058, 0.056,  +6.0, +0.06),
+            (+0.74, 0.21, 0.054, 0.044,  -4.0, -0.14),
+        ):
+            px, py = _pt_1a(lu, lv, 0.24)
+            ur_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+        w_ur0 = _pt_1a(+0.58, 0.20, 0.24)
+        w_ur1 = _pt_1a(+0.48, 0.23, 0.24)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            ur_lobes,
+            sun_dir=(-0.58, -0.81),
+            c_shadow_deep=c_r85_shd_deep,
+            c_halftone=c_r85_halftone,
+            c_body_cream=c_r85_cream,
+            c_rim_ivory=c_r85_rim,
+            aa_px=aa_c,
+            alpha=0.96,
+            wisp_tails=[(w_ur0[0], w_ur0[1], w_ur1[0], w_ur1[1], 8.5 * s, True, 0.72)],
+            seed=85013,
+        )
+
+        # Group 4: Lower-right sweeping multi-dome cumulus bank tucked behind arched right grass
+        lr_lobes = []
+        for (lu, lv, rxf, ryf, angd, sb) in (
+            (+0.38, 0.65, 0.060, 0.062, -16.0, +0.08),
+            (+0.50, 0.61, 0.072, 0.076, -12.0, +0.14),
+            (+0.62, 0.59, 0.080, 0.084,  -8.0, +0.12),
+            (+0.76, 0.57, 0.078, 0.082, -14.0, +0.10),
+            (+0.88, 0.55, 0.076, 0.078, -18.0, +0.06),
+            (+0.58, 0.67, 0.072, 0.056,  -6.0, -0.18),
+            (+0.76, 0.66, 0.076, 0.058, -10.0, -0.18),
+        ):
+            px, py = _pt_1a(lu, lv, 0.10)
+            lr_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+        w_lr0 = _pt_1a(+0.28, 0.64, 0.10)
+        w_lr1 = _pt_1a(+0.18, 0.68, 0.10)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            lr_lobes,
+            sun_dir=(-0.56, -0.83),
+            c_shadow_deep=c_r85_shd_deep,
+            c_halftone=c_r85_halftone,
+            c_body_cream=c_r85_cream,
+            c_rim_ivory=c_r85_rim,
+            aa_px=aa_c,
+            alpha=0.96,
+            wisp_tails=[(w_lr0[0], w_lr0[1], w_lr1[0], w_lr1[1], 9.5 * s, True, 0.74)],
+            seed=85014,
+        )
+
+        # Group 5: Downstream subtle far-right horizon puff (visible at f6..f8)
+        uc_far = +1.42 + vault_du * 0.88
+        if uc_far - 0.18 < 1.55:
+            far_lobes = []
+            for (du_f, dv_f, rxf, ryf, angd, sb) in (
+                (-0.06, +0.01, 0.048, 0.044, -12.0, +0.08),
+                (+0.02, -0.02, 0.056, 0.052,  -6.0, +0.14),
+                (+0.09, +0.02, 0.044, 0.038,  +6.0, -0.06),
+            ):
+                px, py = _pt_1a(1.42 + du_f, 0.70 + dv_f, 0.88)
+                far_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+            _se_cloud.draw_sculpted_gouache_cumulus_mass(
+                canvas,
+                far_lobes,
+                sun_dir=(-0.60, -0.80),
+                c_shadow_deep=c_r85_shd_deep,
+                c_halftone=c_r85_halftone,
+                c_body_cream=c_r85_cream,
+                c_rim_ivory=c_r85_rim,
+                aa_px=aa_c,
+                alpha=0.92,
+                seed=85015,
+            )
+    else:
+        # Round 85 (05-01b): Organically billowing, wind-swept cumulus banks with domed sunlit tops,
+        # undulating condensation bases, and painterly cool-lavender shadow facets (zero ruler bars!).
+        for (u0, v0, hwu, thv, c_ang, p1u, p2u, cseed, plx_m) in cloud_specs:
+            uc = u0 + vault_du * plx_m
+            vc = v0 + vault_dv * plx_m
+            if uc + hwu < -1.55 or uc - hwu > 1.55 or vc - thv > 0.94 or vc + thv < -0.45:
+                continue
+
+            rng_skel = np.random.default_rng(cseed * 131 + 17)
+            ca_c, sa_c = math.cos(c_ang), math.sin(c_ang)
+
+            def _cld_pt(loc_u, loc_v):
+                du_w = (loc_u * hwu) * ca_c - (loc_v * thv) * sa_c * 0.42
+                dv_w = (loc_u * hwu) * sa_c * 0.65 + (loc_v * thv) * ca_c
+                return _sky_map(uc + du_w, vc + dv_w, W, H, tilt_k, dy_cam, fov_scale)
+
+            cx_c, cy_c = _cld_pt(0.0, 0.0)
+            eu_x, eu_y = _cld_pt(1.0, 0.0)
+            ev_x, ev_y = _cld_pt(0.0, 1.0)
+            len_u = max(math.hypot(eu_x - cx_c, eu_y - cy_c), 12.0)
+            len_v = max(math.hypot(ev_x - cx_c, ev_y - cy_c), 8.0)
+            ang_scr = math.atan2(eu_y - cy_c, eu_x - cx_c)
+            j1 = float(rng_skel.uniform(-0.06, 0.06))
+            j2 = float(rng_skel.uniform(-0.06, 0.06))
+
+            # Build 7 organically proportioned billowing cumulus domes rising above an undulating base
+            bank_lobe_defs = [
+                (-0.62 + j1, +0.06, 0.26, 0.44, -14.0, -0.10),
+                (-0.32 + j1, -0.16, 0.31, 0.64,  -8.0, +0.06),
+                (p1u,        -0.42 + j1, 0.29, 0.70,  -4.0, +0.16),  # Hero towering sunlit cumulus dome
+                (+0.08 + j2, -0.12, 0.33, 0.60,  +6.0, +0.02),
+                (p2u + 0.14, -0.30 + j2, 0.26, 0.58, +12.0, +0.12),  # Secondary billowing crown
+                (+0.48 + j2, -0.02, 0.28, 0.46, +16.0, +0.00),
+                (+0.18,      +0.18, 0.44, 0.42,  +2.0, -0.26),       # Cool shaded underside belly
             ]
-            for si_s, (lu_s, lv_s, hlf, hwf, dang, bl, br_v, rkl, rkr, ca_s, cb_s, alp_s) in enumerate(shd_slabs):
-                sx_s, sy_s = _cld_pt(lu_s, lv_s)
-                _se_cloud.draw_flat_brush_cloud_slab(
-                    canvas, sx_s, sy_s,
-                    len_u * hlf, len_v * hwf,
+            lobes_1b = []
+            for (lu, lv, rxf, ryf, dang, sb) in bank_lobe_defs:
+                px, py = _cld_pt(lu, lv)
+                lobes_1b.append((
+                    px, py,
+                    max(len_u * rxf, 10.0 * s),
+                    max(len_v * ryf, 8.0 * s),
                     ang_scr + math.radians(dang),
-                    ca_s, cb_s, alpha=alp_s,
-                    bevel_left=bl, bevel_right=br_v,
-                    rake_left=rkl, rake_right=rkr,
-                    aa_px=aa_c, seed=cseed * 17 + si_s + 1,
-                )
+                    sb,
+                ))
 
-            # Pass 2: Bold interlocking sunlit warm-cream flat-brush slabs (sculptural stepped cumulus crowns!)
-            lit_slabs = [
-                (-0.08 + j_m1, -0.18, 0.68, 0.36,  -2.0,  0.30, -0.32, 0.22, 0.14, c_cream_hi,   c_cream_mid,  0.97),
-                (+0.26 + j_m2, -0.12, 0.48, 0.30,  +4.0,  0.24, -0.38, 0.06, 0.26, c_cream_warm, c_cream_mid,  0.96),
-                (p1u - 0.04,   -0.54 + j_m1, 0.52, 0.34, -7.0,  0.34, -0.26, 0.20, 0.12, c_cream_hi,   c_cream_warm, 0.97),
-                (p2u + 0.12,   -0.44 + j_m2, 0.46, 0.30, +5.0,  0.26, -0.34, 0.08, 0.24, c_cream_hi,   c_cream_mid,  0.96),
-                (p1u + 0.04,   -0.86 + j_m1, 0.38, 0.28, -5.0,  0.32, -0.28, 0.14, 0.18, c_cream_hi,   None,         0.97),
-                (+0.52 + j_m2, -0.26, 0.32, 0.18,  +7.0,  0.20, -0.36, 0.06, 0.44, c_cream_warm, None,         0.92),
-            ]
-            for li_s, (lu_s, lv_s, hlf, hwf, dang, bl, br_v, rkl, rkr, ca_s, cb_s, alp_s) in enumerate(lit_slabs):
-                sx_s, sy_s = _cld_pt(lu_s, lv_s)
-                _se_cloud.draw_flat_brush_cloud_slab(
-                    canvas, sx_s, sy_s,
-                    len_u * hlf, len_v * hwf,
-                    ang_scr + math.radians(dang),
-                    ca_s, cb_s, alpha=alp_s,
-                    bevel_left=bl, bevel_right=br_v,
-                    rake_left=rkl, rake_right=rkr,
-                    aa_px=aa_c, seed=cseed * 31 + li_s + 11,
-                )
+            # Undulating condensation-level base slope aligned with gentle perspective cloud tilt
+            bx_l, by_l = _cld_pt(-0.80, +0.34)
+            bx_r, by_r = _cld_pt(+0.80, +0.34)
+            base_slope_1b = (by_r - by_l) / max(bx_r - bx_l, 10.0)
+            base_y_1b = 0.5 * (by_l + by_r)
 
-            # Pass 3: Selective directional dry-brush bristle-drag accent strokes on primary stacks
-            if cseed in (404, 419, 505, 115, 515):
-                for ti_s, (lu_t, lv_t, hlf_t, hwf_t, dang_t, rkl_t, rkr_t, is_lit_t) in enumerate((
-                    (-0.84, -0.14, 0.30, 0.13, -8.0, 0.56, 0.08, True),
-                    (+0.78, -0.22, 0.32, 0.14, +5.0, 0.08, 0.58, True),
-                    (+0.60, +0.08, 0.28, 0.12, +3.0, 0.08, 0.48, False),
-                )):
-                    tx_s, ty_s = _cld_pt(lu_t, lv_t)
-                    _se_cloud.draw_flat_brush_cloud_slab(
-                        canvas, tx_s, ty_s,
-                        len_u * hlf_t, len_v * hwf_t,
-                        ang_scr + math.radians(dang_t),
-                        c_cream_hi if is_lit_t else c_peri_lit,
-                        None if is_lit_t else c_peri_deep,
-                        alpha=0.88 if is_lit_t else 0.80,
-                        bevel_left=0.28, bevel_right=-0.30,
-                        rake_left=rkl_t, rake_right=rkr_t,
-                        aa_px=aa_c, seed=cseed * 47 + ti_s + 5,
-                    )
-        else:
-            # Round 84 (05-01b): Crisp architectural flat-brush gouache horizon cloud masses with tall stepped
-            # sunlit crests, clean stepped periwinkle undersides, and selective trailing bristle drag!
-            shd_1b = [
-                (-0.14 + j_m1, +0.16, 0.62, 0.26, -1.0, 0.34, -0.36, 0.28, 0.10, c_peri_lit, c_peri_deep, 0.92),
-                (+0.32 + j_m2, +0.10, 0.46, 0.24, +1.5, 0.26, -0.38, 0.08, 0.28, c_peri_lit, c_peri_deep, 0.90),
-            ]
-            for si_b, (lu_s, lv_s, hlf, hwf, dang, bl, br_v, rkl, rkr, ca_s, cb_s, alp_s) in enumerate(shd_1b):
-                sx_s, sy_s = _cld_pt(lu_s, lv_s)
-                _se_cloud.draw_flat_brush_cloud_slab(
-                    canvas, sx_s, sy_s,
-                    len_u * hlf, len_v * hwf,
-                    ang_scr + math.radians(dang),
-                    ca_s, cb_s, alpha=alp_s,
-                    bevel_left=bl, bevel_right=br_v,
-                    rake_left=rkl, rake_right=rkr,
-                    aa_px=aa_c, seed=cseed * 19 + si_b + 3,
-                )
+            w_l0 = _cld_pt(-0.74, +0.04)
+            w_l1 = _cld_pt(-1.12, +0.12)
+            w_r0 = _cld_pt(+0.68, -0.04)
+            w_r1 = _cld_pt(+1.02, -0.08)
 
-            lit_1b = [
-                (-0.02,        -0.10, 0.76, 0.34, -1.0, 0.32, -0.34, 0.42, 0.20, c_cream_hi,   c_cream_mid,  0.97),
-                (p1u - 0.02,   -0.52 + j_m1, 0.42, 0.36, -3.0, 0.36, -0.28, 0.22, 0.14, c_cream_hi,   c_cream_warm, 0.97),
-                (p2u + 0.08,   -0.44 + j_m2, 0.38, 0.30, +2.0, 0.28, -0.36, 0.14, 0.24, c_cream_hi,   c_cream_mid,  0.96),
-                (-0.56 + j_m1, -0.16, 0.34, 0.18, -1.5, 0.28, -0.24, 0.56, 0.06, c_cream_warm, None,         0.92),
-            ]
-            for li_b, (lu_s, lv_s, hlf, hwf, dang, bl, br_v, rkl, rkr, ca_s, cb_s, alp_s) in enumerate(lit_1b):
-                sx_s, sy_s = _cld_pt(lu_s, lv_s)
-                _se_cloud.draw_flat_brush_cloud_slab(
-                    canvas, sx_s, sy_s,
-                    len_u * hlf, len_v * hwf,
-                    ang_scr + math.radians(dang),
-                    ca_s, cb_s, alpha=alp_s,
-                    bevel_left=bl, bevel_right=br_v,
-                    rake_left=rkl, rake_right=rkr,
-                    aa_px=aa_c, seed=cseed * 29 + li_b + 7,
-                )
+            _se_cloud.draw_sculpted_gouache_cumulus_mass(
+                canvas,
+                lobes_1b,
+                sun_dir=(-0.54, -0.84),
+                c_shadow_deep=c_r85_shd_deep,
+                c_halftone=c_r85_halftone,
+                c_body_cream=c_r85_cream,
+                c_rim_ivory=c_r85_rim,
+                aa_px=aa_c,
+                alpha=0.97,
+                base_y=base_y_1b,
+                base_slope=base_slope_1b,
+                base_undulate_px=max(4.5, 6.5 * s),
+                wisp_tails=[
+                    (w_l0[0], w_l0[1], w_l1[0], w_l1[1], max(5.5 * s, len_v * 0.22), True, 0.78),
+                    (w_r0[0], w_r0[1], w_r1[0], w_r1[1], max(5.0 * s, len_v * 0.20), False, 0.70),
+                ],
+                seed=cseed * 41 + 85,
+            )
 
 
 def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke_fn, draw_idx, u_shot):
