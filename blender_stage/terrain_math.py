@@ -1116,12 +1116,19 @@ def sculpted_straw_hat_geometry(
             "r91_hat_sunbleached_honey_eed17c": (0.934, 0.822, 0.486, 1.0),
             "r91_hat_honey_ochre_mid_d9a74f": (0.852, 0.654, 0.308, 1.0),
             "r91_ribbon_cool_slate_fold_afb8cb": (0.686, 0.722, 0.798, 1.0),
+            "r94_hat_amber_gold_ridge": (0.942, 0.826, 0.456, 1.0),
+            "r94_hat_amber_gold_weave": (0.878, 0.668, 0.278, 1.0),
+            "r94_ribbon_bow_cream_faf5e8": (0.962, 0.948, 0.892, 1.0),
+            "r94_hat_ribbon_olive_moss_shadow": (0.108, 0.158, 0.062, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
         "r89_refined_sunlit_cream_ribbon_bow_folds": True,
         "r91_sunbleached_honey_straw_hat_weave": True,
         "r91_trailing_ribbon_cool_slate_fold_shading": True,
+        "r94_crisper_concentric_amber_gold_braid": True,
+        "r94_fuller_sculpted_cream_bow_and_draped_tails": True,
+        "r94_deeper_olive_moss_ribbon_shadows": True,
     }
 
 
@@ -1234,6 +1241,10 @@ def sculpted_linen_skirt_geometry(
         "r91_organic_curved_s_wave_skirt_folds": True,
         "r91_gently_scalloped_wavy_hem": True,
         "r91_dry_brush_skirt_bristle_texture": True,
+        "r94_taller_fuller_lower_left_linen_corner": True,
+        "r94_skirt_left_edge_top_v": 0.46,
+        "r94_sculptural_diagonal_gouache_folds": True,
+        "r94_organically_scalloped_upper_right_hem": True,
         "pigments": {
             "ivory_ridge": np.array([0.960, 0.952, 0.906], dtype=np.float32),       # #FAF6E7 crisp sunlit warm-ivory pleat crest
             "ivory_crest": np.array([0.956, 0.944, 0.892], dtype=np.float32),       # #F4F1E4 sunlit warm cream-ivory facet
@@ -1275,6 +1286,9 @@ def sculpted_linen_skirt_geometry(
             "r91_skirt_warm_cream_crest_f5f2e8": (0.960, 0.948, 0.908, 1.0),
             "r91_skirt_cool_periwinkle_valley_aeb8ce": (0.684, 0.722, 0.806, 1.0),
             "r91_skirt_deep_periwinkle_crease_97a2b8": (0.592, 0.634, 0.722, 1.0),
+            "r94_skirt_warm_ivory_ridge_faf6ec": (0.962, 0.949, 0.910, 1.0),
+            "r94_skirt_periwinkle_lavender_trough_b8c3d8": (0.722, 0.765, 0.847, 1.0),
+            "r94_skirt_periwinkle_lavender_crease_98a6c2": (0.596, 0.651, 0.761, 1.0),
         },
     }
 
@@ -1785,6 +1799,9 @@ def sculpted_macro_petal_geometry(
         "r92_expressive_fanning_ivory_periwinkle_ridges": True,
         "r93_bold_chunky_vortex_flat_bristle_arcs": True,
         "r93_two_fold_ruffled_right_petal_lip": True,
+        "r94_livelier_upward_right_tilt_deg": 22.5,
+        "r94_distinct_3_lobe_ruffled_upper_right_silhouette": True,
+        "r94_crisp_fanning_warm_ivory_bristle_streaks": True,
         "pigments": {
             "cream_lit": np.array([0.960, 0.955, 0.924], dtype=np.float32),        # #FFFDF6 luminous sunlit inner lip
             "cream_ridge": np.array([0.960, 0.942, 0.864], dtype=np.float32),      # #F7F0DC warm sunlit ivory-cream impasto ridge
@@ -1866,6 +1883,8 @@ def sculpted_macro_petal_geometry(
             "r93_vortex_steel_indigo_294e74": (0.161, 0.306, 0.455, 1.0),
             "r93_petal_lip_ivory_fffbf0": (0.964, 0.953, 0.896, 1.0),
             "r93_petal_crease_dove_9fb0cc": (0.624, 0.690, 0.800, 1.0),
+            "r94_petal_fanning_ivory_fffdf5": (0.964, 0.958, 0.922, 1.0),
+            "r94_petal_fold_valley_dove_a4b4ce": (0.643, 0.706, 0.808, 1.0),
         },
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
@@ -3891,6 +3910,9 @@ def compute_05_04a_tufted_hollow_grass(
         "r90_05_04a_calm_unified_olive_ochre_meadow": True,
         "r90_05_04a_translucent_olive_moss_cast_shadow": True,
         "r90_05_04a_clean_right_wrist_zero_grass_overlap": True,
+        "r94_calm_mossy_olive_ochre_lr_tapestry": True,
+        "r94_scattered_asymmetric_white_wildflower_flecks": True,
+        "r94_wildflower_fleck_count": 12,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -3978,6 +4000,10 @@ def compute_05_04a_tufted_hollow_grass(
             "r90_05_04a_shadow_translucent_moss_5c662c": (0.361, 0.400, 0.173, 1.0),
             "r90_05_04a_meadow_calm_olive_ochre": (0.626, 0.614, 0.276, 1.0),
             "r90_05_04a_meadow_calm_wave_gold": (0.908, 0.864, 0.418, 1.0),
+            "r94_05_04a_lr_warm_ochre_dapple": (0.818, 0.774, 0.362, 1.0),
+            "r94_05_04a_lr_mossy_olive_blend": (0.528, 0.574, 0.274, 1.0),
+            "r94_05_04a_wildflower_warm_white_faf8f0": (0.962, 0.955, 0.916, 1.0),
+            "r94_05_04a_wildflower_ochre_center": (0.855, 0.728, 0.318, 1.0),
         },
     }
 

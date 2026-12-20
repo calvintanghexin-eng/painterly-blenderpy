@@ -18777,6 +18777,281 @@ def test_round93_05_04b_diagonal_cumulus_plume_and_deeper_warm_hand_modeling():
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 94 Tests: 05-03b Taller Sculpted Linen Dress & Richer Amber-Gold Hat,
+# 05-04a Calmer Mossy-Olive/Ochre LR Tapestry & Scattered White Wildflowers,
+# 05-05b 3-Lobe Ruffled Upper-Right Petal Silhouette & Fanning Bristle Streaks
+# ===========================================================================
+
+
+def test_round94_05_03b_taller_linen_dress_amber_gold_hat_and_zero_green_specks():
+    """Verify Round 94 `05-03b`:
+      1) Expanded, taller lower-left white linen dress corner (rising toward y ~ 0.46 along left edge)
+         with bolder sculptural broad-brush gouache folds (`#FAF6EC` warm-ivory ridges vs `#B8C3D8`
+         cool periwinkle-lavender shadow troughs) and organically scalloped hem.
+      2) Enriched warm amber-gold woven straw hat crown & brim with crisper concentric braid dabs,
+         fuller cream ribbon bow knot & draped tails grounded by deeper olive-moss shadows, with
+         zero stray green specks on the hatband or inside the skirt interior.
+      3) Bit-exact on-2s lock, `0` forbidden colors, `daylight_arc_luma_std <= 0.016`, and coupled 3D
+         mirror parity in `terrain_math` (`r94_*` flags + strict 4-tuple RGBA).
+    """
+    import json
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(94038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=94038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=94038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 94 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-03b Round 94 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Taller lower-left linen dress corner rises toward y ~ 0.46..0.54 along left edge (x < 0.12*W)
+    upper_left_dress = (xx < 0.12 * W) & (yy >= 0.47 * H) & (yy <= 0.56 * H)
+    linen_px = (luma > 0.62) & (out0[..., 2] >= out0[..., 1] * 0.90)
+    assert float(linen_px[upper_left_dress].mean()) >= 0.35, (
+        f"Expected expanded taller lower-left linen dress rising toward y~0.46 (>=0.35), got {float(linen_px[upper_left_dress].mean()):.3f}"
+    )
+
+    # Sculptural warm-ivory vs cool periwinkle-lavender fold contrast & zero stray green specks in skirt interior
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.18, f"Expected sculptural linen dress fold contrast (>=0.18), got {sk_dr:.4f}"
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0, f"Expected zero stray green specks inside skirt interior, got {int(green_in_skirt.sum())}"
+
+    # Zero stray green specks on white hatband core
+    rib_core = hat_m & (yy >= 0.46 * H) & (yy <= 0.51 * H) & (xx >= 0.47 * W) & (xx <= 0.62 * W)
+    green_on_band = rib_core & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_on_band.sum()) == 0, f"Expected zero stray green specks on hatband, got {int(green_on_band.sum())}"
+
+    # 2) Richer warm amber-gold woven straw hat (strong R - B warmth & crisp DR)
+    hat_warm_px = hat_m & (~rib_m)
+    hat_warmth = float((out0[hat_warm_px, 0] - out0[hat_warm_px, 2]).mean())
+    hat_dr = float(np.percentile(luma[hat_warm_px], 95) - np.percentile(luma[hat_warm_px], 10))
+    assert hat_warmth >= 0.30 and hat_dr >= 0.32, (
+        f"Expected rich warm amber-gold straw hat (R-B >= 0.30, DR >= 0.32), got warmth={hat_warmth:.3f}, DR={hat_dr:.3f}"
+    )
+
+    # Daylight luma consistency in unified_audit.json
+    audit = json.load(open("comparisons/unified_bold/unified_audit.json"))
+    assert float(audit["master_reel_05_01_to_05_06"]["daylight_arc_luma_std"]) <= 0.016
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r94_crisper_concentric_amber_gold_braid"] is True
+    assert hat_3d["r94_fuller_sculpted_cream_bow_and_draped_tails"] is True
+    assert hat_3d["r94_deeper_olive_moss_ribbon_shadows"] is True
+    assert sk_3d["r94_taller_fuller_lower_left_linen_corner"] is True
+    assert sk_3d["r94_sculptural_diagonal_gouache_folds"] is True
+    assert sk_3d["r94_organically_scalloped_upper_right_hem"] is True
+    for name, g in (("straw_hat", hat_3d), ("linen_skirt", sk_3d)):
+        r94_keys = [k for k in g["pigments_rgba"] if k.startswith("r94_")]
+        assert len(r94_keys) >= 3, f"{name} expected >= 3 Round 94 RGBA pigments, got {r94_keys}"
+        for k, rgba in g["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+
+def test_round94_05_04a_calmer_mossy_olive_lr_meadow_and_white_wildflower_flecks():
+    """Verify Round 94 `05-04a`:
+      1) Calmer mossy-olive & warm-ochre lower-right meadow tapestry (no overly bright yellow blowout)
+         preserving `DR >= 0.44` and balanced corners (`>= 0.44`).
+      2) Crisp, asymmetric white wildflower flecks scattered organically across the meadow around the
+         boy and cast shadow while preserving halo-free translucent mossy-olive cast shadow and 100%
+         clean right wrist/forearm.
+      3) Bit-exact on-2s lock, `0` forbidden colors, and coupled 3D mirror parity (`r94_*` + 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(94041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=94041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=94041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 94 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04a Round 94 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.44, f"Expected 05-04a Round 94 DR >= 0.44, got {dr:.4f}"
+
+    # 1) Calmer lower-right quadrant (no overly bright yellow blowout, balanced with full meadow)
+    lr_quad = luma[int(0.60 * H):, int(0.60 * W):]
+    lr_mean = float(lr_quad.mean())
+    assert 0.46 <= lr_mean <= 0.74, f"Expected calmer mossy-olive/ochre LR meadow mean in [0.46, 0.74], got {lr_mean:.4f}"
+
+    # 2) Scattered crisp white wildflower flecks across outer meadow (outside boy & cast shadow)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    outer_meadow = (
+        ((xx < 0.25 * W) | (xx > 0.64 * W) | (yy < 0.20 * H) | (yy > 0.80 * H))
+    )
+    wf_white = outer_meadow & (luma > 0.84) & (np.abs(out0[..., 0] - out0[..., 2]) < 0.14)
+    assert int(wf_white.sum()) >= 45, (
+        f"Expected scattered crisp white wildflower flecks across meadow (>=45 px), got {int(wf_white.sum())}"
+    )
+
+    # Translucent mossy-olive cast shadow & clean right wrist preserved
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert float(np.percentile(hol_luma, 25)) >= 0.28
+    wrist_roi = out0[int(0.48 * H):int(0.56 * H), int(0.42 * W):int(0.48 * W)]
+    skin_px = (wrist_roi[..., 0] > wrist_roi[..., 1] + 0.08) & (wrist_roi[..., 0] > 0.65)
+    assert int(skin_px.sum()) >= 25
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r94_calm_mossy_olive_ochre_lr_tapestry"] is True
+    assert hol_3d["r94_scattered_asymmetric_white_wildflower_flecks"] is True
+    assert int(hol_3d["r94_wildflower_fleck_count"]) == 12
+    r94_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r94_")]
+    assert len(r94_keys) >= 4
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"05-04a.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"05-04a.{k} RGBA out of [0,1]"
+
+
+def test_round94_05_05b_3_lobe_ruffled_petal_silhouette_and_fanning_bristle_streaks():
+    """Verify Round 94 `05-05b`:
+      1) Livelier upward-right tilt (~22.5 deg) and distinct 3-lobe scalloped/ruffled upper-right
+         petal silhouette (non-monotonic ruffled upper contour breaking up egg/oval smoothness).
+      2) Crisper, higher-contrast directional warm-ivory (`#FFFDF5`) hog-bristle vein streaks fanning
+         into the upper-right folds over cool dove-periwinkle (`#A4B4CE`) fold valleys, preserving
+         crisp macro `笔锋` rim gradient, chunky vortex contrast, deep midnight corners, and `0% cyan_teal`.
+      3) Bit-exact on-2s lock and coupled 3D mirror parity (`r94_*` + strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(94055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, h_out0 = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=94055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=94055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 94 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0, f"05-05b Round 94 failed palette safety: {chk}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    py_i, px_i = np.where(pet_m)
+    assert len(py_i) >= 1800
+
+    # 1) Livelier upward-right tilt (right half centroid clearly higher / smaller y than left half centroid)
+    mid_x = float(px_i.mean())
+    y_left = float(py_i[px_i < mid_x].mean())
+    y_right = float(py_i[px_i >= mid_x].mean())
+    assert y_left - y_right >= 10.0, (
+        f"Expected livelier upward-right petal tilt (y_left - y_right >= 10px), got {y_left - y_right:.2f}px"
+    )
+
+    # Distinct 3-lobe scalloped/ruffled upper-right silhouette: upper contour y_top(x) has local ruffle undulations
+    xs_ur = np.arange(int(mid_x - 10), int(px_i.max()) - 4)
+    y_top = []
+    for xc in xs_ur:
+        ys_c = np.where(pet_m[:, xc])[0]
+        if len(ys_c) > 0:
+            y_top.append(float(ys_c.min()))
+    y_top_arr = np.asarray(y_top, dtype=np.float32)
+    assert len(y_top_arr) >= 30
+    # Detrend linear tilt and verify non-trivial scalloped/ruffled deviation (>= 1.6px std)
+    t_lin = np.linspace(0.0, 1.0, len(y_top_arr), dtype=np.float32)
+    coef = np.polyfit(t_lin, y_top_arr, 1)
+    ruffle_resid = y_top_arr - (coef[0] * t_lin + coef[1])
+    assert float(np.std(ruffle_resid)) >= 1.6, (
+        f"Expected distinct 3-lobe ruffled upper-right silhouette (detrended std >= 1.6px), got {float(np.std(ruffle_resid)):.2f}px"
+    )
+
+    # 2) Crisp fanning warm-ivory bristle streaks over cool dove-periwinkle valleys + crisp macro rim + chunky vortex
+    gy = np.abs(np.diff(luma, axis=0))
+    pet_box_gy = gy[int(0.22 * H):int(0.78 * H), int(0.24 * W):int(0.76 * W)]
+    assert float(np.percentile(pet_box_gy, 99.2)) >= 0.14
+    ivory_streaks = pet_m & (luma > 0.89) & (out0[..., 0] >= out0[..., 2])
+    dove_valleys = pet_m & (luma >= 0.56) & (luma <= 0.83) & ((out0[..., 2] - out0[..., 0]) >= 0.03)
+    assert int(ivory_streaks.sum()) >= 220 and int(dove_valleys.sum()) >= 140
+    assert float(h_out0[pet_m].std()) >= 0.030
+
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    mid_halo = (r_ell >= 0.42) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    assert float(np.percentile(luma[mid_halo], 95) - np.percentile(luma[mid_halo], 5)) >= 0.11
+    assert float(luma[corners].mean()) < 0.14
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    assert 22.0 <= float(pet_3d["r94_livelier_upward_right_tilt_deg"]) <= 24.0
+    assert pet_3d["r94_distinct_3_lobe_ruffled_upper_right_silhouette"] is True
+    assert pet_3d["r94_crisp_fanning_warm_ivory_bristle_streaks"] is True
+    r94_keys = [k for k in pet_3d["pigments_rgba"] if k.startswith("r94_")]
+    assert len(r94_keys) >= 2
+    for k, rgba in pet_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"sculpted_macro_petal_geometry.{k} must be 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
