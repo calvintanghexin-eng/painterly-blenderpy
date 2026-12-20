@@ -16969,6 +16969,201 @@ def test_round85_coupled_3d_volumetric_cumulus_metadata_and_strict_rgba():
     assert g_hor["r85_zero_stepped_tetris_bricks"] is True
 
 
+def test_round86_05_02_coherent_directional_shadows_and_no_interior_dark_holes():
+    """Verify Round 86 `05-02` elongated curving cumulus banks have coherent directional
+    cool periwinkle-slate (`#7E95B8`) / lavender-grey (`#B4C4DC`) shadow planes along the
+    shadow-facing side & underside across roll keyframes, with zero isolated dark oval
+    'skull/bruise' holes trapped inside the bright lit cloud interior."""
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky2 = pal.get_sky(2)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(86002).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    for fidx in (72, 79, 86):
+        im_raw = yrs.render_rolling_sky_canvas(W, H, sky2, blib, fidx, se.draw_curved_stroke, se.draw_stamp)
+        im_02, _ = imp.sculpt_rolling_cloud_sea(
+            im_raw.copy(), np.zeros((H, W), dtype=np.float32), im_raw, tooth, imp_b,
+            strength=0.90, seed=86002, frame_idx=fidx - 72,
+        )
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_02))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-02 f={fidx} failed palette safety: {forb}"
+
+        crop = im_02[int(0.14 * H) : int(0.86 * H), int(0.20 * W) : int(0.80 * W)]
+        luma = 0.2126 * crop[..., 0] + 0.7152 * crop[..., 1] + 0.0722 * crop[..., 2]
+        warm_lit = (luma > 0.84) & (crop[..., 0] >= crop[..., 2] - 0.01)
+        cool_shd = (luma >= 0.48) & (luma <= 0.77) & (crop[..., 2] > crop[..., 0] + 0.05)
+        assert int(warm_lit.sum()) >= 220, f"05-02 f={fidx} missing warm sunlit cloud crests"
+        assert int(cool_shd.sum()) >= 140, f"05-02 f={fidx} missing coherent cool periwinkle/lavender shadow planes"
+
+        # Check no isolated dark bruise holes completely enclosed on all 4 cardinal sides by bright lit cloud cream
+        d = 9
+        dark_spot = (luma < 0.66) & (crop[..., 2] > crop[..., 0] + 0.06)
+        bright_ring = luma > 0.84
+        enclosed = (
+            dark_spot[d:-d, d:-d]
+            & bright_ring[:-2 * d, d:-d]
+            & bright_ring[2 * d:, d:-d]
+            & bright_ring[d:-d, :-2 * d]
+            & bright_ring[d:-d, 2 * d:]
+        )
+        assert int(enclosed.sum()) <= 6, (
+            f"05-02 f={fidx} has {int(enclosed.sum())} isolated interior dark bruise pixels surrounded by lit cloud"
+        )
+
+
+def test_round86_05_01a_ul_cumulus_cool_periwinkle_vs_sunlit_ivory_contrast():
+    """Verify Round 86 `05-01a` UL cumulus column has bold coherent cool periwinkle-lavender
+    shadow facets (`#8296B8`-`#9CB0CC`) contrasting crisply against bright sunlit warm-ivory
+    crests (`#FFF9E8`), enriched curved sky-bowl brushwork (`hue > 202.5 deg`, `0% cyan_teal`),
+    and keeps `05-01b` untouched and distinct."""
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+
+    im_1a = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    for label, im in (("05-01a", im_1a), ("05-01b", im_1b)):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"{label} failed palette safety: {forb}"
+
+    # 1) 05-01a UL cumulus column volumetric shadow facet contrast
+    ul_crop = im_1a[: int(0.54 * H), : int(0.46 * W)]
+    luma_ul = 0.2126 * ul_crop[..., 0] + 0.7152 * ul_crop[..., 1] + 0.0722 * ul_crop[..., 2]
+    ivory_crest = (luma_ul > 0.85) & (ul_crop[..., 0] >= ul_crop[..., 2])
+    peri_facet = (luma_ul >= 0.46) & (luma_ul <= 0.76) & (ul_crop[..., 2] > ul_crop[..., 0] + 0.06)
+    assert int(ivory_crest.sum()) >= 260, f"05-01a UL cumulus missing sunlit ivory crests: {int(ivory_crest.sum())}"
+    assert int(peri_facet.sum()) >= 180, f"05-01a UL cumulus missing bold cool periwinkle shadow facets: {int(peri_facet.sum())}"
+
+    # 2) Open sky bowl remains dusty-cerulean with hue > 202.5 deg
+    bowl = im_1a[int(0.08 * H) : int(0.52 * H), int(0.46 * W) : int(0.76 * W)]
+    r_b, g_b, b_b = bowl[..., 0], bowl[..., 1], bowl[..., 2]
+    cmax = np.maximum(np.maximum(r_b, g_b), b_b)
+    cmin = np.minimum(np.minimum(r_b, g_b), b_b)
+    delta = np.maximum(cmax - cmin, 1e-5)
+    hue = np.where(cmax == b_b, 60.0 * (((r_b - g_b) / delta) + 4.0), 210.0)
+    sat = delta / np.maximum(cmax, 1e-5)
+    sky_px = (b_b > g_b + 0.04) & (sat > 0.18)
+    assert int(sky_px.sum()) >= 500
+    assert float(np.percentile(hue[sky_px], 5)) > 202.5, (
+        f"05-01a sky bowl p5 hue dropped below 202.5 deg: {float(np.percentile(hue[sky_px], 5)):.2f}"
+    )
+
+    # 3) 05-01b remains distinct from 05-01a
+    assert float(np.mean(np.abs(im_1a - im_1b))) > 0.12, "05-01a and 05-01b must remain distinct"
+
+
+def test_round86_05_04b_plume_depth_05_03a_clean_base_and_3d_rgba_parity():
+    """Verify Round 86:
+    1) `05-04b` diagonal UL plume has deepened 4-tier volumetric shadow crevices & bolder wind-swept
+       diagonal UR cumulus puffs.
+    2) `05-03a` retains exact 0.0 hold stillness and clean horizontal/diagonal upper-right cloud-base
+       contour without downward-pointing white tooth dabs.
+    3) Coupled 3D `blender_stage/terrain_math.py` carries additive Round 86 metadata & strict 4-tuple RGBA.
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m03
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(86042).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    # 1) 05-04b diagonal plume volumetric shadow depth + bolder UR diagonal puffs
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref_4b = np.zeros((H, W, 3), dtype=np.float32)
+    ref_4b[..., 0], ref_4b[..., 1], ref_4b[..., 2] = 0.34, 0.54, 0.84
+    steep_plume = (np.abs((xx - 0.32 * W) + 0.36 * (yy - 0.30 * H)) < 0.042 * W) & (yy < 0.62 * H) & (yy > 0.06 * H)
+    ur_cloud = ((xx - 0.86 * W) ** 2 / (0.12 * W) ** 2 + (yy - 0.14 * H) ** 2 / (0.08 * H) ** 2) <= 1.0
+    ref_4b[steep_plume | ur_cloud] = np.array([0.93, 0.92, 0.87], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref_4b[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    palm = ((xx - 0.52 * W) ** 2 / (0.075 * W) ** 2 + (yy - 0.66 * H) ** 2 / (0.11 * H) ** 2) <= 1.0
+    ref_4b[palm] = np.array([0.74, 0.60, 0.52], dtype=np.float32)
+
+    im_4b, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref_4b.copy(), np.zeros((H, W), dtype=np.float32), ref_4b, tooth, imp_b,
+        strength=0.92, seed=86042, frame_idx=198,
+    )
+    forb_4b = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_4b))
+    assert forb_4b["ok"] and forb_4b["cyan_teal_pct"] == 0.0, f"05-04b failed palette safety: {forb_4b}"
+
+    plume_crop = im_4b[: int(0.48 * H), : int(0.50 * W)]
+    luma_pl = 0.2126 * plume_crop[..., 0] + 0.7152 * plume_crop[..., 1] + 0.0722 * plume_crop[..., 2]
+    pl_lit = (luma_pl > 0.82) & (plume_crop[..., 0] >= plume_crop[..., 2])
+    pl_shd = (luma_pl >= 0.48) & (luma_pl <= 0.76) & (plume_crop[..., 2] > plume_crop[..., 0] + 0.05)
+    assert int(pl_lit.sum()) >= 250, f"05-04b plume missing sunlit crests: {int(pl_lit.sum())}"
+    assert int(pl_shd.sum()) >= 160, f"05-04b plume missing deepened cool shadow crevices: {int(pl_shd.sum())}"
+
+    ur_crop = im_4b[: int(0.36 * H), int(0.60 * W) :]
+    luma_ur = 0.2126 * ur_crop[..., 0] + 0.7152 * ur_crop[..., 1] + 0.0722 * ur_crop[..., 2]
+    ur_lit = (luma_ur > 0.82) & (ur_crop[..., 0] >= ur_crop[..., 2])
+    ur_shd = (luma_ur >= 0.48) & (luma_ur <= 0.77) & (ur_crop[..., 2] > ur_crop[..., 0] + 0.05)
+    assert int(ur_lit.sum()) >= 180, f"05-04b UR puffs too small: {int(ur_lit.sum())}"
+    assert int(ur_shd.sum()) >= 80, f"05-04b UR puffs missing periwinkle underside planes: {int(ur_shd.sum())}"
+
+    # 2) 05-03a hold stillness & clean horizontal/diagonal upper-right cloud base contour
+    base0 = np.zeros((H, W, 3), dtype=np.float32)
+    obj0 = np.zeros((H, W), dtype=np.int32)
+    dep0 = np.ones((H, W), dtype=np.float32) * 5.0
+    im_3a_0 = m03.render_05_03a_canvas(W, H, base0, obj0, dep0, sky1, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im_3a_1 = m03.render_05_03a_canvas(W, H, base0, obj0, dep0, sky1, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert float(np.max(np.abs(im_3a_0 - im_3a_1))) == 0.0, "05-03a hold stillness must remain 0.0"
+
+    base_band = im_3a_0[int(0.11 * H) : int(0.18 * H), int(0.62 * W) : int(0.96 * W)]
+    luma_bb = 0.2126 * base_band[..., 0] + 0.7152 * base_band[..., 1] + 0.0722 * base_band[..., 2]
+    gx_bb = np.abs(np.diff(luma_bb, axis=1, prepend=luma_bb[:, :1]))
+    gy_bb = np.abs(np.diff(luma_bb, axis=0, prepend=luma_bb[:1, :]))
+    edge_bb = np.hypot(gx_bb, gy_bb) > 0.045
+    assert int(edge_bb.sum()) >= 40
+    # Clean horizontal/diagonal cloud shelf means vertical gradient (horizontal edge) dominates over vertical tooth edges
+    assert float(np.mean(gy_bb[edge_bb])) >= float(np.mean(gx_bb[edge_bb])) * 0.85, (
+        f"05-03a UR cloud base has excessive vertical tooth edges: mean_gy={float(np.mean(gy_bb[edge_bb])):.4f} vs mean_gx={float(np.mean(gx_bb[edge_bb])):.4f}"
+    )
+
+    # 3) Coupled 3D terrain_math.py Round 86 metadata & strict 4-tuple RGBA parity
+    g_open = tm.sculpted_cumulus_billow_geometry()
+    g_plume = tm.sculpted_backlit_cloud_plume_geometry()
+    g_hor = tm.sculpted_horizon_cumulus_bank_geometry()
+    assert g_open["r86_elongated_curving_rolling_banks"] is True
+    assert g_open["r86_coherent_directional_shadow_planes"] is True
+    assert g_open["r86_zero_isolated_interior_shadow_spots"] is True
+    assert g_open["r86_05_01a_chiseled_periwinkle_shadow_facets"] is True
+    assert g_open["r86_05_01a_enriched_curved_sky_bowl"] is True
+    assert g_plume["r86_deepened_four_tier_plume_crevices"] is True
+    assert g_plume["r86_ur_wind_swept_diagonal_puffs"] >= 2
+    assert g_hor["r86_base_tangent_dab_orientation"] is True
+    assert g_hor["r86_zero_downward_tooth_dabs"] is True
+
+    for name, g in (("rolling_opening", g_open), ("backlit_plume", g_plume), ("horizon_cumulus", g_hor)):
+        rgba_map = g["pigments_rgba"]
+        r86_keys = [k for k in rgba_map if k.startswith("r86_")]
+        assert len(r86_keys) >= 2, f"{name} expected >= 2 Round 86 RGBA pigments, got {r86_keys}"
+        for k, rgba in rgba_map.items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+
 
 
 

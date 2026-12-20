@@ -988,6 +988,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         ],
         seed=85301,
         mask=sky_only_mask,
+        base_tangent_dabs=True,
     )
 
     # Cloud 1b: Compact sunlit lower-left companion cumulus puff nestled above the misty pale horizon
@@ -1016,6 +1017,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         ],
         seed=85304,
         mask=sky_only_mask,
+        base_tangent_dabs=True,
     )
 
     # Cloud 2: Grand asymmetric double-crowned summer cumulus mass on upper-right (vs 1797447521893.jpg)
@@ -1041,12 +1043,13 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         alpha=0.97,
         base_y=114.0 * s,
         base_slope=-0.032,
-        base_undulate_px=7.0 * s,
+        base_undulate_px=6.5 * s,
         wisp_tails=[
             (762.0 * s + dx_ur, 92.0 * s, 692.0 * s + dx_ur, 100.0 * s, 10.0 * s, True, 0.72),
         ],
         seed=85302,
         mask=sky_only_mask,
+        base_tangent_dabs=True,
     )
 
     # Cloud 3: Compact billowing companion cumulus puff nestled above the misty pale horizon
@@ -1075,6 +1078,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         ],
         seed=85303,
         mask=sky_only_mask,
+        base_tangent_dabs=True,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes

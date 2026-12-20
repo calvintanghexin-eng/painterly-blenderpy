@@ -5229,6 +5229,9 @@ def draw_sculpted_gouache_cumulus_mass(
     contour_dabs=True,
     internal_dabs=True,
     stroke_scale=1.0,
+    crevice_ao_strength=0.22,
+    shadow_facet_contrast=1.0,
+    base_tangent_dabs=False,
 ):
     """Round 85: Volumetric Painterly Cumulus Gouache Engine (ZERO Gaussian blur, ZERO straight planks!).
 
@@ -5376,7 +5379,7 @@ def draw_sculpted_gouache_cumulus_mass(
     # Pass 2: 4-Tier Volumetric Value Modeling across the coherent cumulus mass
     # Combine per-lobe illumination + global cloud sun-gradient + inner dome-crevice ambient occlusion
     global_sun = ((xx - cx_mean) * sdx + (yy - cy_mean) * sdy) / max(avg_r * 2.6, 12.0)
-    crevice_ao = np.clip((h_sum - h_max) * 0.22, 0.0, 0.26)
+    crevice_ao = np.clip((h_sum - h_max) * float(crevice_ao_strength), 0.0, 0.26)
     # Sunlit outer crown rim boost strictly on sun-facing exterior edge
     rim_band = np.clip((-sdf) / max(avg_r * 0.36, 6.0), 0.0, 1.0)
     rim_boost = (1.0 - rim_band) * np.clip(global_sun + 0.42, 0.0, 1.0) * 0.20
@@ -5402,6 +5405,11 @@ def draw_sculpted_gouache_cumulus_mass(
         y_base_loc = float(base_y) + float(base_slope) * bx_rel
         near_base = np.clip(1.0 - np.maximum(y_base_loc - yy, 0.0) / max(avg_r * 0.65, 10.0), 0.0, 1.0)
         lit_val = np.clip(lit_val - 0.30 * near_base, 0.0, 1.0)
+
+    # Round 86 opt-in directional shadow facet contrast enhancement (1.0 = exact Round 85 baseline!)
+    sfc = float(shadow_facet_contrast)
+    if abs(sfc - 1.0) > 1e-4:
+        lit_val = np.clip(0.56 + (lit_val - 0.56) * sfc, 0.0, 1.0).astype(np.float32)
 
     c0 = np.asarray(c_shadow_deep, dtype=np.float32)
     c1 = np.asarray(c_halftone, dtype=np.float32)
@@ -5446,11 +5454,38 @@ def draw_sculpted_gouache_cumulus_mass(
     if mask is not None:
         sil_inner_mask[by0:by1, bx0:bx1] *= mask[by0:by1, bx0:bx1].astype(np.float32)
 
+    # Round 86 opt-in base-tangent dab orientation & clean shelf clipping (eliminates downward white teeth!)
+    use_base_tan = bool(base_tangent_dabs) and (base_y is not None)
+    base_ang = math.atan(float(base_slope)) if use_base_tan else 0.0
+    crown_mask = mask
+    if use_base_tan:
+        base_shelf_mask = np.zeros((H, W), dtype=np.float32)
+        bx_rel_m = xx - cx_mean
+        undul_m = (
+            float(base_undulate_px) * 0.62 * np.sin(bx_rel_m * 0.028 + seed_f)
+            + float(base_undulate_px) * 0.38 * np.cos(bx_rel_m * 0.064 - seed_f * 1.2)
+        ).astype(np.float32)
+        y_base_m = float(base_y) + float(base_slope) * bx_rel_m + undul_m
+        above_base = np.clip((y_base_m - 1.5 - yy) / max(aa * 2.2, 1.5), 0.0, 1.0).astype(np.float32)
+        base_shelf_mask[by0:by1, bx0:bx1] = above_base
+        if mask is not None:
+            base_shelf_mask[by0:by1, bx0:bx1] *= mask[by0:by1, bx0:bx1].astype(np.float32)
+        crown_mask = base_shelf_mask
+
+    sh_alpha_boost = 0.84 if sfc > 1.15 else 0.72
+    sh_sb_thresh = 0.10 if sfc > 1.15 else 0.05
+
     if internal_dabs:
         for li, (cx_l, cy_l, rx_l, ry_l, ang_l, sb_l) in enumerate(parsed_lobes):
             r_l = 0.5 * (rx_l + ry_l)
+            y_base_l = (float(base_y) + float(base_slope) * (cx_l - cx_mean)) if use_base_tan else 1e9
+            near_shelf_l = use_base_tan and (cy_l > y_base_l - max(avg_r * 0.58, 16.0))
+
             # 3a) Shadow-side crevice & underside sculpting dab (deep periwinkle + halftone)
-            sh_ang = math.atan2(-sdy, -sdx) + math.pi * 0.5 + float(rng.uniform(-0.52, 0.52))
+            if near_shelf_l:
+                sh_ang = base_ang + float(rng.uniform(-0.16, 0.16))
+            else:
+                sh_ang = math.atan2(-sdy, -sdx) + math.pi * 0.5 + float(rng.uniform(-0.52, 0.52))
             sh_x = cx_l - sdx * rx_l * float(rng.uniform(0.32, 0.56))
             sh_y = cy_l - sdy * ry_l * float(rng.uniform(0.32, 0.56))
             _draw_tapered_gouache_dab(
@@ -5458,9 +5493,9 @@ def draw_sculpted_gouache_cumulus_mass(
                 r_l * float(rng.uniform(0.42, 0.64)) * ss,
                 r_l * float(rng.uniform(0.18, 0.28)) * ss,
                 sh_ang,
-                c0 if sb_l <= 0.05 else c1, c1,
-                alpha=0.72 * float(alpha),
-                curve_sag=float(rng.uniform(-0.20, 0.20)),
+                c0 if sb_l <= sh_sb_thresh else c1, c1,
+                alpha=sh_alpha_boost * float(alpha),
+                curve_sag=float(rng.uniform(-0.08, 0.08)) if near_shelf_l else float(rng.uniform(-0.20, 0.20)),
                 taper_left=0.35, taper_right=0.42,
                 rake_left=0.22, rake_right=0.34,
                 aa_px=aa_px, seed=seed * 37 + li * 11 + 1,
@@ -5469,7 +5504,10 @@ def draw_sculpted_gouache_cumulus_mass(
                 alpha_out=alpha_out,
             )
             # 3b) Curved halftone terminator dab bridging cool shadow and warm lit body
-            ht_ang = math.atan2(-sdy, -sdx) + math.pi * 0.5 + float(rng.uniform(-0.62, 0.62))
+            if near_shelf_l:
+                ht_ang = base_ang + float(rng.uniform(-0.16, 0.16))
+            else:
+                ht_ang = math.atan2(-sdy, -sdx) + math.pi * 0.5 + float(rng.uniform(-0.62, 0.62))
             ht_x = cx_l - sdx * rx_l * float(rng.uniform(0.06, 0.26))
             ht_y = cy_l - sdy * ry_l * float(rng.uniform(0.06, 0.26))
             _draw_tapered_gouache_dab(
@@ -5479,7 +5517,7 @@ def draw_sculpted_gouache_cumulus_mass(
                 ht_ang,
                 c1, c2,
                 alpha=0.66 * float(alpha),
-                curve_sag=float(rng.uniform(-0.22, 0.22)),
+                curve_sag=float(rng.uniform(-0.08, 0.08)) if near_shelf_l else float(rng.uniform(-0.22, 0.22)),
                 taper_left=0.38, taper_right=0.38,
                 rake_left=0.28, rake_right=0.30,
                 aa_px=aa_px, seed=seed * 41 + li * 13 + 3,
@@ -5488,7 +5526,16 @@ def draw_sculpted_gouache_cumulus_mass(
                 alpha_out=alpha_out,
             )
             # 3c) Sunlit warm-cream body sculpting stroke sweeping across dome belly
-            bd_ang = ang_l + float(rng.uniform(-0.65, 0.65))
+            # (When base_tangent_dabs=True, orient underside-adjacent dabs horizontally along base_ang
+            #  and clip cleanly to base_shelf_mask so zero downward white tooth dabs protrude!)
+            if near_shelf_l or (use_base_tan and sb_l < -0.10):
+                bd_ang = base_ang + float(rng.uniform(-0.14, 0.14))
+                bd_sag = float(rng.uniform(-0.06, 0.06))
+                bd_mask = crown_mask if use_base_tan else sil_inner_mask
+            else:
+                bd_ang = ang_l + float(rng.uniform(-0.65, 0.65))
+                bd_sag = float(rng.uniform(-0.18, 0.18))
+                bd_mask = sil_inner_mask
             bd_x = cx_l + sdx * rx_l * float(rng.uniform(0.08, 0.28))
             bd_y = cy_l + sdy * ry_l * float(rng.uniform(0.08, 0.28))
             _draw_tapered_gouache_dab(
@@ -5498,11 +5545,11 @@ def draw_sculpted_gouache_cumulus_mass(
                 bd_ang,
                 c2, c3,
                 alpha=0.76 * float(alpha),
-                curve_sag=float(rng.uniform(-0.18, 0.18)),
+                curve_sag=bd_sag,
                 taper_left=0.32, taper_right=0.40,
                 rake_left=0.20, rake_right=0.32,
                 aa_px=aa_px, seed=seed * 43 + li * 17 + 5,
-                mask=sil_inner_mask,
+                mask=bd_mask,
                 height_buf=height_buf, height_add=height_add * 0.65,
                 alpha_out=alpha_out,
             )
@@ -5510,15 +5557,20 @@ def draw_sculpted_gouache_cumulus_mass(
     if contour_dabs:
         sun_ang_base = math.atan2(sdy, sdx)
         for li, (cx_l, cy_l, rx_l, ry_l, ang_l, sb_l) in enumerate(parsed_lobes):
+            if use_base_tan and sb_l < -0.10:
+                continue
             r_l = 0.5 * (rx_l + ry_l)
             # 2-3 sunlit crown contour-following dabs wrapping around the sun-facing dome arc
             for ci_d, d_phi in enumerate((-0.58, 0.0, +0.58)):
                 phi_c = sun_ang_base + d_phi + float(rng.uniform(-0.18, 0.18))
                 px_c = cx_l + math.cos(phi_c) * rx_l * 0.72
                 py_c = cy_l + math.sin(phi_c) * ry_l * 0.72
-                # Skip crown dab if it falls below the flattened cloud base
-                if base_y is not None and py_c > float(base_y) + float(base_slope) * (px_c - cx_mean) - 3.0:
-                    continue
+                # Skip crown dab if it falls below (or too close to) the flattened cloud base
+                if base_y is not None:
+                    y_base_c = float(base_y) + float(base_slope) * (px_c - cx_mean)
+                    margin_c = 6.0 if use_base_tan else 3.0
+                    if py_c > y_base_c - margin_c:
+                        continue
                 tan_ang = phi_c + 0.5 * math.pi + float(rng.uniform(-0.26, 0.26))
                 _draw_tapered_gouache_dab(
                     canvas, px_c, py_c,
@@ -5531,7 +5583,7 @@ def draw_sculpted_gouache_cumulus_mass(
                     taper_left=0.36, taper_right=0.44,
                     rake_left=0.26, rake_right=0.42,
                     aa_px=aa_px, seed=seed * 53 + li * 19 + ci_d * 7,
-                    mask=mask,
+                    mask=crown_mask,
                     height_buf=height_buf, height_add=height_add * 0.85,
                     alpha_out=alpha_out,
                 )

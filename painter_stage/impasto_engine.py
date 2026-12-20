@@ -2956,15 +2956,15 @@ def sculpt_rolling_cloud_sea(
     hold_step = int(frame_idx) // 2
     rng = np.random.default_rng((int(seed) + 10052 + hold_step * 977) & 0xFFFFFFFF)
 
-    c_rim = np.array([0.985, 0.968, 0.892], dtype=np.float32)       # crisp bright warm-ivory sunlit gouache crown
-    c_crown = np.array([0.962, 0.930, 0.802], dtype=np.float32)     # warm sunlit butter-cream gouache crown
-    c_warm_mid = np.array([0.922, 0.892, 0.778], dtype=np.float32)
-    c_half = np.array([0.742, 0.804, 0.896], dtype=np.float32)
-    c_peri = np.array([0.592, 0.684, 0.842], dtype=np.float32)      # layered cool periwinkle-slate halftone
-    c_indigo = np.array([0.432, 0.538, 0.748], dtype=np.float32)    # layered cool periwinkle-slate underside
+    c_rim = np.array([0.962, 0.948, 0.862], dtype=np.float32)       # crisp bright warm-ivory sunlit gouache crown
+    c_crown = np.array([0.952, 0.930, 0.848], dtype=np.float32)     # warm sunlit cream gouache crown
+    c_warm_mid = np.array([0.928, 0.904, 0.824], dtype=np.float32)
+    c_half = np.array([0.706, 0.769, 0.863], dtype=np.float32)      # #B4C4DC cool lavender-grey halftone
+    c_peri = np.array([0.494, 0.584, 0.722], dtype=np.float32)      # #7E95B8 cool periwinkle-slate shadow plane
+    c_indigo = np.array([0.478, 0.568, 0.710], dtype=np.float32)    # coherent deep cool periwinkle underside
 
-    # 1) Round 84: Preserve crisp flat-brush gouache 笔锋 & flat-faceted plane breaks in 05-02
-    #    while adding tactile interior impasto height relief (tight sigma, subtle color glaze)!
+    # 1) Round 84 + 86: Preserve crisp flat-brush gouache 笔锋 & coherent directional shadow planes in 05-02
+    #    while adding tactile interior impasto height relief (ZERO isolated dark bruise spots!)
     cloud_any_soft = np.clip(_gauss_f32(cloud_any.astype(np.float32), sigma=max(0.42, 0.55 * s)), 0.0, 1.0)
     cld_canvas = out.copy()
     cld_h = h_out.copy()
@@ -2985,12 +2985,12 @@ def sculpt_rolling_cloud_sea(
                 float(rng.uniform(22.0, 38.0)) * s,
                 float(rng.uniform(7.5, 13.0)) * s,
                 ang_i, c_rim, c_crown,
-                float(rng.uniform(0.76, 0.90)) * strength,
+                float(rng.uniform(0.68, 0.82)) * strength,
                 1.52 * strength,
                 b_a, b_h, b_v, edge_tol=0.12, tooth_strength=0.28,
             )
 
-    # 2) Tactile interior impasto height & crisp glaze strictly inside volumetric cumulus masses
+    # 2) Tactile interior impasto height & tier-matched glaze strictly preserving coherent shadow/halftone/lit planes
     stride = max(8, int(round(11.0 * s)))
     ys_g = np.arange(stride // 2, H, stride)
     xs_g = np.arange(stride // 2, W, stride)
@@ -3001,20 +3001,28 @@ def sculpt_rolling_cloud_sea(
     fy = fy[in_cld]
     fx = fx[in_cld]
     for idx_k, (yy_k, xx_k) in enumerate(zip(fy, fx)):
-        is_lit_k = bool(cloud_lit[yy_k, xx_k])
+        luma_k = float(luma[yy_k, xx_k])
+        is_lit_k = bool(cloud_lit[yy_k, xx_k]) and (luma_k > 0.78)
         ang_k = float(swirl_ang[yy_k, xx_k]) + float(rng.uniform(-0.14, 0.14))
         b_a, b_h, b_v = brushes[flat_ids_c[idx_k % len(flat_ids_c)]]
         base_c = ref_img[yy_k, xx_k]
         if is_lit_k:
-            c0 = (base_c * 0.16 + c_rim * 0.84).astype(np.float32)
-            c1 = (base_c * 0.16 + c_warm_mid * 0.84).astype(np.float32)
+            c0 = (base_c * 0.44 + c_rim * 0.56).astype(np.float32)
+            c1 = (base_c * 0.44 + c_warm_mid * 0.56).astype(np.float32)
             h_m = 1.62 * strength
-            alp_k = 0.88 * strength
+            alp_k = 0.76 * strength
+        elif luma_k > 0.65:
+            # Smoothly preserve cool lavender-grey halftone (#B4C4DC) without darkening into a bruise!
+            c0 = (base_c * 0.52 + c_half * 0.48).astype(np.float32)
+            c1 = (base_c * 0.56 + c_half * 0.44).astype(np.float32)
+            h_m = 1.44 * strength
+            alp_k = 0.72 * strength
         else:
-            c0 = (base_c * 0.16 + c_peri * 0.84).astype(np.float32)
-            c1 = (base_c * 0.16 + c_indigo * 0.84).astype(np.float32)
+            # Coherent shadow-facing side / underside cool periwinkle-slate (#7E95B8)
+            c0 = (base_c * 0.48 + c_peri * 0.52).astype(np.float32)
+            c1 = (base_c * 0.48 + c_indigo * 0.52).astype(np.float32)
             h_m = 1.42 * strength
-            alp_k = 0.88 * strength
+            alp_k = 0.78 * strength
         _stamp_impasto_dab(
             cld_canvas, cld_h, ref_img, tooth_buf,
             float(xx_k) + float(rng.uniform(-1.5, 1.5)) * s,
@@ -4046,32 +4054,33 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     drift_u70 = 0.004 * math.sin(float(hold_step) * 0.35)
     drift_v70 = 0.002 * math.cos(float(hold_step) * 0.35)
 
-    # Round 85: Sculpted, billowing, organically tapering diagonal cumulus plume (vs 1797447375823.jpg)
-    # Thick multi-lobed sunlit cumulus puffs in upper-left tapering gracefully into warm backlit wispy
-    # gouache strokes right behind the fingertips — ZERO straight ruler edges, ZERO spongy noise!
-    c_r85_shd_deep = np.array([0.486, 0.576, 0.710], dtype=np.float32)  # #7C93B5 deep cool periwinkle-slate core shadow
-    c_r85_halftone = np.array([0.735, 0.788, 0.868], dtype=np.float32)  # #BBC9DD mid cool lavender-grey halftone
-    c_r85_cream    = np.array([0.945, 0.928, 0.876], dtype=np.float32)  # #F1EDE0 warm pale-cream body
-    c_r85_rim      = np.array([0.962, 0.952, 0.888], dtype=np.float32)  # #F5F3E2 bright sunlit ivory-gold rim
+    # Round 86: Sculpted, billowing, organically tapering diagonal cumulus plume (vs 1797447375823.jpg)
+    # Rich internal 4-tier volumetric shading: warm sunlit ivory-gold crests (#FFF8E4), warm cream-taupe
+    # midtones (#ECE3CE), cool lavender-periwinkle halftone, and cohesive cool periwinkle-slate shadow
+    # crevices (#8FA4C6) tucked into the underside and lobe junctions!
+    c_r86_shd_deep = np.array([0.561, 0.643, 0.776], dtype=np.float32)  # #8FA4C6 cool periwinkle-slate shadow crevices
+    c_r86_halftone = np.array([0.728, 0.782, 0.864], dtype=np.float32)  # cool lavender-periwinkle halftone transition
+    c_r86_cream    = np.array([0.925, 0.890, 0.808], dtype=np.float32)  # #ECE3CE warm cream-taupe midtone body
+    c_r86_rim      = np.array([0.962, 0.949, 0.878], dtype=np.float32)  # #FFF8E4 bright sunlit ivory-gold rim crest
 
     aa_04b = max(0.58, min(0.80, 0.72 * s))
     du_p = drift_u70 * float(W)
     dv_p = drift_v70 * float(H)
 
     diag_plume_lobes = [
-        # (uf, vf, rx_px, ry_px, ang_deg, sun_bias) — organically billowing & gracefully tapering!
-        (0.05, 0.04, 72.0 * s, 56.0 * s, math.radians(+26.0), +0.20),
-        (0.12, 0.09, 74.0 * s, 58.0 * s, math.radians(+34.0), +0.16),
-        (0.08, 0.15, 58.0 * s, 44.0 * s, math.radians(+48.0), -0.14),  # Cool shadow belly on lower-left
-        (0.19, 0.14, 68.0 * s, 54.0 * s, math.radians(+28.0), +0.20),
-        (0.16, 0.22, 56.0 * s, 42.0 * s, math.radians(+46.0), -0.12),  # Shadow crevice dome
-        (0.26, 0.21, 62.0 * s, 48.0 * s, math.radians(+36.0), +0.18),
-        (0.24, 0.29, 52.0 * s, 38.0 * s, math.radians(+44.0), -0.14),  # Tapered cool underside puff
-        (0.33, 0.28, 54.0 * s, 41.0 * s, math.radians(+30.0), +0.20),
-        (0.33, 0.35, 44.0 * s, 32.0 * s, math.radians(+42.0), -0.04),
+        # (uf, vf, rx_px, ry_px, ang_deg, sun_bias) — rich 3D volume with cohesive underside/junction shadow crevices!
+        (0.05, 0.04, 72.0 * s, 56.0 * s, math.radians(+26.0), +0.24),
+        (0.12, 0.09, 74.0 * s, 58.0 * s, math.radians(+34.0), +0.20),
+        (0.09, 0.16, 60.0 * s, 46.0 * s, math.radians(+46.0), -0.26),  # Cool periwinkle shadow belly on lower-left
+        (0.19, 0.14, 68.0 * s, 54.0 * s, math.radians(+28.0), +0.24),
+        (0.17, 0.22, 62.0 * s, 48.0 * s, math.radians(+44.0), -0.18),  # Cohesive lobe-junction shadow crevice
+        (0.26, 0.21, 64.0 * s, 50.0 * s, math.radians(+36.0), +0.22),
+        (0.24, 0.29, 58.0 * s, 44.0 * s, math.radians(+42.0), -0.18),  # Cool periwinkle underside puff
+        (0.33, 0.28, 54.0 * s, 41.0 * s, math.radians(+30.0), +0.24),
+        (0.32, 0.36, 46.0 * s, 34.0 * s, math.radians(+40.0), -0.26),  # Lower-mid shadow crevice before taper
         (0.31, 0.415, 36.0 * s, 26.0 * s, math.radians(+34.0), +0.16),  # Warm billowing mid-plume bridge
-        (0.40, 0.35, 42.0 * s, 31.0 * s, math.radians(+28.0), +0.18),
-        (0.46, 0.40, 30.0 * s, 21.0 * s, math.radians(+32.0), +0.14),  # Graceful backlit fingertip taper
+        (0.40, 0.35, 42.0 * s, 31.0 * s, math.radians(+28.0), +0.22),
+        (0.46, 0.40, 30.0 * s, 21.0 * s, math.radians(+32.0), +0.16),  # Graceful backlit fingertip taper
     ]
     plume_lobes_px = [
         (uf_l * float(W) + du_p, vf_l * float(H) + dv_p, rxl, ryl, angl, sbl)
@@ -4087,10 +4096,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         billow_canvas,
         plume_lobes_px,
         sun_dir=(+0.68, -0.73),  # Warm sunlit upper-right ridge vs cool periwinkle lower-left underside!
-        c_shadow_deep=c_r85_shd_deep,
-        c_halftone=c_r85_halftone,
-        c_body_cream=c_r85_cream,
-        c_rim_ivory=c_r85_rim,
+        c_shadow_deep=c_r86_shd_deep,
+        c_halftone=c_r86_halftone,
+        c_body_cream=c_r86_cream,
+        c_rim_ivory=c_r86_rim,
         aa_px=aa_04b,
         alpha=0.97 * strength,
         wisp_tails=plume_wisps,
@@ -4100,6 +4109,8 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         height_add=0.56 * strength,
         alpha_out=billow_alpha_map,
         stroke_scale=0.95,
+        crevice_ao_strength=0.16,
+        shadow_facet_contrast=1.20,
     )
 
     out = billow_canvas
@@ -4181,50 +4192,52 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         out = out * (1.0 - ur_inp_a) + ur_fill * ur_inp_a
         h_out = h_out * (1.0 - ur_inp * 0.65 * strength)
 
-        # Round 85: Rebuild upper-right clouds as 3 small organic billowing cumulus puffs
-        # (varied-angle contour-following gouache dabs + 4-tier volumetric shading — ZERO stiff bars!)
+        # Round 86: Replace small beaded horizontal UR puffs with 3 bolder, wind-swept diagonal
+        # gouache cumulus puffs with crisp 笔锋 and sunlit-top / periwinkle-underside planes!
         ur_alpha_acc = np.zeros((H, W), dtype=np.float32)
         ur_mask = ((~fg_grass) & (~hand_mask) & (~cuff_excl)).astype(np.float32)
         ur_puff_groups = [
-            # Puff 1: Upper-right billowing cumulus puff
-            (85411, [
-                (0.84 * W, 0.09 * H, 26.0 * s, 18.0 * s, math.radians(-22.0), +0.06),
-                (0.90 * W, 0.07 * H, 32.0 * s, 24.0 * s, math.radians(-12.0), +0.18),
-                (0.95 * W, 0.08 * H, 24.0 * s, 18.0 * s, math.radians( +8.0), +0.04),
-                (0.90 * W, 0.11 * H, 28.0 * s, 14.0 * s, math.radians( -6.0), -0.22),
-            ], [(0.80 * W, 0.10 * H, 0.74 * W, 0.12 * H, 6.0 * s, True, 0.72)]),
-            # Puff 2: Mid-upper companion organic puff
-            (85412, [
-                (0.68 * W, 0.17 * H, 22.0 * s, 15.0 * s, math.radians(-18.0), +0.08),
-                (0.73 * W, 0.15 * H, 26.0 * s, 19.0 * s, math.radians( -8.0), +0.18),
-                (0.72 * W, 0.19 * H, 24.0 * s, 12.0 * s, math.radians( +4.0), -0.20),
-            ], [(0.65 * W, 0.18 * H, 0.60 * W, 0.20 * H, 5.2 * s, True, 0.68)]),
-            # Puff 3: Lower-right trailing billowing cumulus puff
-            (85413, [
-                (0.78 * W, 0.25 * H, 28.0 * s, 19.0 * s, math.radians(-16.0), +0.06),
-                (0.84 * W, 0.22 * H, 36.0 * s, 26.0 * s, math.radians( -6.0), +0.18),
-                (0.91 * W, 0.24 * H, 30.0 * s, 21.0 * s, math.radians(+12.0), +0.08),
-                (0.85 * W, 0.27 * H, 34.0 * s, 15.0 * s, math.radians( -2.0), -0.22),
-            ], [(0.74 * W, 0.26 * H, 0.68 * W, 0.28 * H, 6.2 * s, True, 0.70)]),
+            # Puff 1: Bold wind-swept diagonal upper-right hero cumulus puff
+            (86411, [
+                (0.81 * W, 0.12 * H, 36.0 * s, 23.0 * s, math.radians(-28.0), +0.10),
+                (0.88 * W, 0.08 * H, 46.0 * s, 30.0 * s, math.radians(-24.0), +0.24),
+                (0.95 * W, 0.06 * H, 38.0 * s, 24.0 * s, math.radians(-18.0), +0.16),
+                (0.89 * W, 0.125 * H, 42.0 * s, 20.0 * s, math.radians(-24.0), -0.34),
+            ], [(0.76 * W, 0.14 * H, 0.67 * W, 0.18 * H, 8.0 * s, True, 0.76)]),
+            # Puff 2: Wind-swept diagonal mid-upper companion cumulus puff
+            (86412, [
+                (0.67 * W, 0.19 * H, 30.0 * s, 20.0 * s, math.radians(-30.0), +0.12),
+                (0.73 * W, 0.155 * H, 36.0 * s, 24.0 * s, math.radians(-26.0), +0.22),
+                (0.72 * W, 0.205 * H, 32.0 * s, 16.0 * s, math.radians(-24.0), -0.32),
+            ], [(0.63 * W, 0.21 * H, 0.56 * W, 0.25 * H, 6.8 * s, True, 0.72)]),
+            # Puff 3: Bolder lower-right wind-swept diagonal trailing cumulus puff
+            (86413, [
+                (0.77 * W, 0.285 * H, 38.0 * s, 24.0 * s, math.radians(-28.0), +0.10),
+                (0.85 * W, 0.245 * H, 48.0 * s, 32.0 * s, math.radians(-24.0), +0.24),
+                (0.93 * W, 0.225 * H, 40.0 * s, 26.0 * s, math.radians(-18.0), +0.14),
+                (0.86 * W, 0.295 * H, 44.0 * s, 20.0 * s, math.radians(-22.0), -0.34),
+            ], [(0.72 * W, 0.305 * H, 0.64 * W, 0.345 * H, 7.8 * s, True, 0.74)]),
         ]
         for (pseed, plobes, pwisps) in ur_puff_groups:
             _se_cloud.draw_sculpted_gouache_cumulus_mass(
                 out,
                 plobes,
-                sun_dir=(-0.56, -0.83),
-                c_shadow_deep=c_r85_shd_deep,
-                c_halftone=c_r85_halftone,
-                c_body_cream=c_r85_cream,
-                c_rim_ivory=c_r85_rim,
+                sun_dir=(-0.54, -0.84),
+                c_shadow_deep=c_r86_shd_deep,
+                c_halftone=c_r86_halftone,
+                c_body_cream=c_r86_cream,
+                c_rim_ivory=c_r86_rim,
                 aa_px=aa_04b,
                 alpha=0.96 * strength,
                 wisp_tails=pwisps,
                 seed=pseed,
                 mask=ur_mask,
                 height_buf=h_out,
-                height_add=0.34 * strength,
+                height_add=0.36 * strength,
                 alpha_out=ur_alpha_acc,
-                stroke_scale=0.88,
+                stroke_scale=0.92,
+                crevice_ao_strength=0.14,
+                shadow_facet_contrast=1.30,
             )
         if override_mask_out is not None:
             override_mask_out[:] = np.maximum(override_mask_out, ur_inp * np.clip(strength * 1.05, 0.0, 1.0))

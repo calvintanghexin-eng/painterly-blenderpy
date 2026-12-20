@@ -332,60 +332,57 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
 
 def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_rad, draw_idx,
                                    omega_rel=1.0, cx_off=0.0, cy_off=0.0, fov_scale=1.0):
-    """Round 85 Volumetric Painterly Gouache Rolling Cloud-Sea Painter (`05-02`):
-    Replaces disconnected rectangular sticky-notes with 3 coherent, organically curving,
-    multi-lobed volumetric cumulus formations (domed sunlit ivory-gold crests + warm pale-cream
-    body + cool lavender-grey halftone + layered cool periwinkle-slate shadow planes + tapered
-    painterly wisps rotating cleanly with the `-188°` roll).
+    """Round 86 Volumetric Painterly Gouache Rolling Cloud-Sea Painter (`05-02`):
+    Shapes 3 elongated, organically curving, multi-dome wind-swept cumulus banks echoing the
+    circular sky motion, with coherent directional cool periwinkle-slate (`#7E95B8`) and
+    lavender-grey (`#B4C4DC`) shadow planes along the shadow-facing side & underside and
+    screen-space consistent sunlit-top lighting across the `-188°` roll (zero isolated
+    interior dark oval spots!).
     """
     import stroke_engine as _se_cloud
 
     s = float(H) / 720.0
     cx, cy = 0.47 * W + cx_off, 0.45 * H + cy_off
     # Crisp painterly edge discipline (no Gaussian blur, avoids staircasing & respects Round 52 p99 < 0.135)
-    aa_c = max(3.15, min(3.95, 3.80 * s))
+    aa_c = max(3.38, min(4.15, 4.00 * s))
 
     # Screen-space consistent upper-left summer sun lighting across the entire -188 deg roll
     sun_dir_02 = (-0.26, -0.965)
 
-    c_r85_shd_deep = np.array([0.486, 0.576, 0.710], dtype=np.float32)  # #7C93B5 deep cool periwinkle-slate core shadow
-    c_r85_halftone = np.array([0.735, 0.788, 0.868], dtype=np.float32)  # #BBC9DD mid cool lavender-grey halftone
-    c_r85_cream    = np.array([0.948, 0.926, 0.848], dtype=np.float32)  # warm pale-cream gouache midtone
-    c_r85_rim      = np.array([0.962, 0.946, 0.858], dtype=np.float32)  # sunlit warm ivory-gold crest
+    c_r86_shd_deep = np.array([0.494, 0.584, 0.722], dtype=np.float32)  # #7E95B8 cool periwinkle-slate shadow plane
+    c_r86_halftone = np.array([0.706, 0.769, 0.863], dtype=np.float32)  # #B4C4DC cool lavender-grey halftone plane
+    c_r86_cream    = np.array([0.948, 0.928, 0.852], dtype=np.float32)  # warm pale-cream gouache midtone
+    c_r86_rim      = np.array([0.962, 0.948, 0.862], dtype=np.float32)  # sunlit warm ivory-gold crest
 
-    # 3 coherent, organically curving, multi-lobed volumetric cumulus formations sweeping around the sky bowl
+    # 3 elongated, organically curving, multi-dome wind-swept cumulus banks echoing the circular roll
     # Spec: (r_frac_H, th0_deg, arc_deg, thick_H, seed_c, lobe_offsets)
-    # Each lobe_offset: (arc_u in [-1..1], rad_v in [-0.4..0.4], rx_mul, ry_mul, dang_deg, sun_bias)
+    # Each lobe_offset: (arc_u in [-1..1], rad_v in [-0.25..0.25], rx_mul, ry_mul, dang_deg)
     formations = [
-        # Formation 1: Hero inner-lower sweeping cumulus bank (organic billowing multi-dome arc)
-        (0.185, +104.0, 102.0, 0.285, 85201, [
-            (-0.72, +0.06, 0.44, 0.38, -18.0, +0.02),
-            (-0.38, -0.14, 0.54, 0.48,  -8.0, +0.18),
-            (-0.04, -0.22, 0.60, 0.52,  +4.0, +0.22),
-            (+0.34, -0.10, 0.52, 0.46, +14.0, +0.14),
-            (+0.68, +0.08, 0.40, 0.36, +24.0, +0.00),
-            (-0.14, +0.18, 0.54, 0.38,  -4.0, -0.16),
-            (+0.22, +0.20, 0.48, 0.34, +10.0, -0.18),
+        # Formation 1: Hero inner-lower elongated curving multi-dome cumulus bank (sweeping arc, NOT a round egg!)
+        (0.228, +104.0, 120.0, 0.230, 86201, [
+            (-0.86, +0.06, 0.42, 0.34, -18.0),
+            (-0.54, -0.06, 0.56, 0.44, -10.0),
+            (-0.20, -0.14, 0.64, 0.48,  -3.0),
+            (+0.16, -0.10, 0.60, 0.46,  +6.0),
+            (+0.50, -0.02, 0.52, 0.42, +14.0),
+            (+0.82, +0.08, 0.40, 0.32, +22.0),
         ]),
-        # Formation 2: Grand sweeping outer-right curving cumulus bank
-        (0.345, -12.0, 84.0, 0.270, 85202, [
-            (-0.82, +0.08, 0.38, 0.32, -22.0, +0.02),
-            (-0.48, -0.10, 0.50, 0.44, -12.0, +0.16),
-            (-0.14, -0.18, 0.58, 0.50,  -2.0, +0.22),
-            (+0.20, -0.14, 0.54, 0.48, +10.0, +0.18),
-            (+0.54, -0.02, 0.46, 0.40, +18.0, +0.08),
-            (+0.82, +0.10, 0.34, 0.28, +26.0, -0.02),
-            (-0.24, +0.18, 0.50, 0.34,  -6.0, -0.16),
-            (+0.18, +0.18, 0.48, 0.34,  +8.0, -0.16),
+        # Formation 2: Grand sweeping outer-right elongated wind-swept cumulus bank
+        (0.352, -12.0, 98.0, 0.234, 86202, [
+            (-0.88, +0.06, 0.40, 0.32, -20.0),
+            (-0.56, -0.06, 0.54, 0.44, -12.0),
+            (-0.22, -0.14, 0.62, 0.48,  -4.0),
+            (+0.14, -0.12, 0.60, 0.48,  +6.0),
+            (+0.48, -0.04, 0.52, 0.42, +14.0),
+            (+0.82, +0.08, 0.38, 0.30, +24.0),
         ]),
-        # Formation 3: Curving outer-left/upper-left companion volumetric cumulus bank
-        (0.365, +208.0, 74.0, 0.238, 85203, [
-            (-0.76, +0.06, 0.38, 0.32, -20.0, +0.00),
-            (-0.38, -0.12, 0.50, 0.44,  -8.0, +0.18),
-            (+0.02, -0.18, 0.56, 0.48,  +4.0, +0.22),
-            (+0.42, -0.08, 0.46, 0.40, +16.0, +0.12),
-            (+0.74, +0.08, 0.34, 0.30, +24.0, -0.02),
-            (-0.10, +0.18, 0.48, 0.32,  +0.0, -0.16),
+        # Formation 3: Curving outer-left/upper-left elongated companion volumetric cumulus bank
+        (0.365, +208.0, 88.0, 0.220, 86203, [
+            (-0.84, +0.06, 0.40, 0.32, -18.0),
+            (-0.48, -0.08, 0.54, 0.44,  -8.0),
+            (-0.08, -0.14, 0.62, 0.48,  +2.0),
+            (+0.32, -0.08, 0.54, 0.42, +12.0),
+            (+0.72, +0.06, 0.42, 0.34, +20.0),
         ]),
     ]
 
@@ -394,37 +391,49 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
         th_c = math.radians(th0_deg) + roll_rad
         half_arc = math.radians(0.5 * arc_deg) * (0.94 + 0.08 * min(omega_rel, 2.0))
         thick_px = th_f * H * (0.90 + 0.12 * fov_scale)
-        lobes_02 = []
-        for (au, rv, rxm, rym, dang, sb) in lobe_offsets:
+
+        # Precompute screen-space lobe positions & formation centroid for coherent directional lighting
+        raw_pts = []
+        for (au, rv, rxm, rym, dang) in lobe_offsets:
             th_l = th_c + au * half_arc
-            r_l = max(14.0 * s, r_mid + rv * thick_px)
+            r_l = max(16.0 * s, r_mid + rv * thick_px)
             px_l = cx + r_l * math.cos(th_l)
             py_l = cy + r_l * math.sin(th_l)
             tan_ang = th_l + 0.5 * math.pi + math.radians(dang)
-            sb_screen = float(np.clip(-0.18 * (py_l - cy) / max(0.32 * H, 1.0) + 0.15 * sb, -0.18, +0.24))
+            raw_pts.append((px_l, py_l, rxm, rym, tan_ang))
+
+        form_cx = sum(p[0] for p in raw_pts) / float(len(raw_pts))
+        form_cy = sum(p[1] for p in raw_pts) / float(len(raw_pts))
+        span_ref = max(thick_px * 1.15, 36.0 * s)
+
+        lobes_02 = []
+        for (px_l, py_l, rxm, rym, tan_ang) in raw_pts:
+            # Pure screen-space directional sun alignment: sunlit top/upper-left, coherent cool shadow underside!
+            sun_proj = ((px_l - form_cx) * sun_dir_02[0] + (py_l - form_cy) * sun_dir_02[1]) / span_ref
+            sb_screen = float(np.clip(0.24 * sun_proj, -0.24, +0.24))
             lobes_02.append((
                 px_l, py_l,
-                max(thick_px * rxm * 0.72, 12.0 * s),
-                max(thick_px * rym * 0.68, 10.0 * s),
+                max(thick_px * rxm * 0.78, 12.0 * s),
+                max(thick_px * rym * 0.64, 10.0 * s),
                 tan_ang,
                 sb_screen,
             ))
 
         # Tapered painterly dry-brush wisps extending along both ends of the curving cumulus bank
-        th_tail_l0 = th_c - half_arc * 0.85
-        th_tail_l1 = th_c - half_arc * 1.24
-        th_tail_r0 = th_c + half_arc * 0.85
-        th_tail_r1 = th_c + half_arc * 1.26
+        th_tail_l0 = th_c - half_arc * 0.86
+        th_tail_l1 = th_c - half_arc * 1.28
+        th_tail_r0 = th_c + half_arc * 0.86
+        th_tail_r1 = th_c + half_arc * 1.30
         wisps_02 = [
             (
                 cx + r_mid * math.cos(th_tail_l0), cy + r_mid * math.sin(th_tail_l0),
                 cx + (r_mid * 1.03) * math.cos(th_tail_l1), cy + (r_mid * 1.03) * math.sin(th_tail_l1),
-                max(5.5 * s, thick_px * 0.075), True, 0.72,
+                max(5.5 * s, thick_px * 0.085), True, 0.74,
             ),
             (
                 cx + r_mid * math.cos(th_tail_r0), cy + r_mid * math.sin(th_tail_r0),
                 cx + (r_mid * 0.98) * math.cos(th_tail_r1), cy + (r_mid * 0.98) * math.sin(th_tail_r1),
-                max(5.0 * s, thick_px * 0.070), False, 0.66,
+                max(5.0 * s, thick_px * 0.078), False, 0.66,
             ),
         ]
 
@@ -432,10 +441,10 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             canvas,
             lobes_02,
             sun_dir=sun_dir_02,
-            c_shadow_deep=c_r85_shd_deep,
-            c_halftone=c_r85_halftone,
-            c_body_cream=c_r85_cream,
-            c_rim_ivory=c_r85_rim,
+            c_shadow_deep=c_r86_shd_deep,
+            c_halftone=c_r86_halftone,
+            c_body_cream=c_r86_cream,
+            c_rim_ivory=c_r86_rim,
             aa_px=aa_c,
             alpha=0.96,
             wisp_tails=wisps_02,
@@ -443,6 +452,8 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             internal_dabs=False,
             contour_dabs=False,
             stroke_scale=0.88,
+            crevice_ao_strength=0.0,
+            shadow_facet_contrast=1.22,
         )
 
 
