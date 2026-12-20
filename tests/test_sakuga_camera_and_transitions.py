@@ -19810,6 +19810,211 @@ def test_round97_05_05b_deep_cupped_bowl_shading_and_bold_concentric_indigo_brus
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round98_05_04a_unified_earthy_olive_ochre_meadow_and_translucent_moss_shadow():
+    """Verify Round 98 `05-04a`:
+      1) Unified warm earthy olive-ochre gouache meadow tapestry (#8F943E-#A8A949 sunlit grass dabs
+         interwoven with soft #687330 olive-moss pockets, calmed LR canary-yellow & gently warmed UL
+         olive quadrant) preserving DR >= 0.44, crisp scattered white wildflowers, and ENE motion.
+      2) Lifted, warmer translucent olive-moss cast shadow glaze (#4F5A24-#5F6A2E) with soft feathery
+         grass-blade breakup and halo-free boy silhouette.
+      3) Bit-exact on-2s lock, `0` forbidden colors, and coupled 3D parity (`r98_*` + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(98041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=98041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=98041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 98 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04a Round 98 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.44, f"Expected 05-04a Round 98 DR >= 0.44, got {dr:.4f}"
+
+    # 1) Unified earthy olive-ochre meadow: calmer LR vs gently warmed UL (small diagonal split <= 0.24)
+    ul_mean = float(luma[:int(0.40 * H), :int(0.36 * W)].mean())
+    lr_mean = float(luma[int(0.60 * H):, int(0.60 * W):].mean())
+    assert 0.46 <= lr_mean <= 0.72, f"Expected calmed earthy LR meadow mean in [0.46, 0.72], got {lr_mean:.4f}"
+    assert ul_mean >= 0.42, f"Expected gently warmed UL meadow mean >= 0.42, got {ul_mean:.4f}"
+    assert abs(lr_mean - ul_mean) <= 0.24, f"Expected unified UL-LR meadow balance (<=0.24), got {abs(lr_mean - ul_mean):.4f}"
+
+    # 2) Lifted warmer translucent olive-moss cast shadow (#4F5A24-#5F6A2E, not dark charcoal-olive)
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert float(np.percentile(hol_luma, 50)) >= 0.30, (
+        f"Expected lifted translucent olive-moss shadow median >= 0.30, got {float(np.percentile(hol_luma, 50)):.4f}"
+    )
+
+    # 3) Coupled 3D parity (additive r98_* keys + strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r98_unified_earthy_olive_ochre_meadow_tapestry"] is True
+    assert hol_3d["r98_translucent_olive_moss_cast_shadow_glaze"] is True
+    assert hol_3d["r98_soft_feathery_shadow_grass_blade_breakup"] is True
+    r98_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r98_")]
+    assert len(r98_keys) >= 5, f"05-04a expected >= 5 Round 98 RGBA pigments, got {r98_keys}"
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round98_05_03b_toasted_ochre_straw_weave_and_deeper_sculptural_linen_folds():
+    """Verify Round 98 `05-03b`:
+      1) Enriched warmer toasted-ochre / golden-sienna woven straw hat (#D8A654 sunlit brim/crown with
+         #BA7E34 toasted-sienna shadow crescent along the lower-right crown-to-brim junction & bolder
+         concentric/radial braided-straw strokes), keeping the cream ribbon band spotless (0 green specks).
+      2) Deeper sculptural fold contrast on the lower-left white linen dress (#F6F2EA cream-ivory ridges
+         vs #9CA8C2-#AEB8CF cool periwinkle-grey draped shadow valleys, zero stray green specks).
+      3) Bit-exact on-2s lock, `0` forbidden colors, and coupled 3D parity (`r98_*` + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(98038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=98038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=98038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 98 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-03b Round 98 failed palette safety: {forb}"
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Warmer toasted-ochre / golden-sienna woven straw (rich R - B >= 0.36, crisp DR >= 0.34, clean hatband)
+    hat_warm_px = hat_m & (~rib_m)
+    hat_warmth = float((out0[hat_warm_px, 0] - out0[hat_warm_px, 2]).mean())
+    hat_dr = float(np.percentile(luma[hat_warm_px], 95) - np.percentile(luma[hat_warm_px], 10))
+    assert hat_warmth >= 0.36 and hat_dr >= 0.34, (
+        f"Expected warmer toasted-ochre straw hat (R-B>=0.36, DR>=0.34), got R-B={hat_warmth:.3f}, DR={hat_dr:.3f}"
+    )
+    rib_core = hat_m & (yy >= 0.46 * H) & (yy <= 0.51 * H) & (xx >= 0.47 * W) & (xx <= 0.62 * W)
+    green_on_band = rib_core & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_on_band.sum()) == 0
+
+    # 2) Deeper sculptural fold contrast on lower-left white linen dress (DR >= 0.22, clean cream-ivory vs periwinkle-grey)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.22, f"Expected deeper sculptural linen fold contrast (>=0.22), got {sk_dr:.4f}"
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 3) Coupled 3D parity (additive r98_* keys + strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r98_warmer_toasted_ochre_golden_sienna_straw"] is True
+    assert hat_3d["r98_toasted_sienna_lower_right_crown_brim_crescent"] is True
+    assert hat_3d["r98_bolder_concentric_radial_braided_straw_strokes"] is True
+    assert sk_3d["r98_deeper_sculptural_linen_fold_contrast"] is True
+    assert sk_3d["r98_cool_periwinkle_grey_draped_valleys"] is True
+    for name, g in (("straw_hat", hat_3d), ("linen_skirt", sk_3d)):
+        r98_keys = [k for k in g["pigments_rgba"] if k.startswith("r98_")]
+        assert len(r98_keys) >= 3, f"{name} expected >= 3 Round 98 RGBA pigments, got {r98_keys}"
+        for k, rgba in g["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round98_05_02_richer_dusty_cerulean_sky_arcs_and_golden_ochre_framing_grass():
+    """Verify Round 98 `05-02` Rolling Sky:
+      1) Richer sweeping dusty-cerulean gouache sky bowl (#5D8FBC-#7AA6CE, hue >= 203.0 deg, 0% cyan_teal)
+         with clearly legible curved broad-brush sky arcs harmonizing with `05-01a`.
+      2) Warmer golden-ochre (#C9B352) sunlit grass tips over deeper olive-moss (#495826) undersides
+         (no bright chartreuse-yellow neon tips) and crisper cumulus cream crests (#FAF5E6) vs cool
+         periwinkle-slate undersides (#8DA2C2).
+      3) Bit-exact on-2s lock, `0` forbidden colors, and coupled 3D parity (`r98_05_02_*` + 4-tuple RGBA).
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky2 = pal.get_sky(2)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(98052).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    im_raw0 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 88, se.draw_curved_stroke, se.draw_stamp)
+    im_raw1 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 89, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im_raw0, im_raw1), "05-02 Round 98 raw frames must stay bit-exact on-2s"
+
+    im_02, _ = imp.sculpt_rolling_cloud_sea(
+        im_raw0.copy(), np.zeros((H, W), dtype=np.float32), im_raw0, tooth, imp_b,
+        strength=0.90, seed=98052, frame_idx=0,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_02))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-02 Round 98 failed palette safety: {forb}"
+
+    # 1) Richer sweeping dusty-cerulean sky bowl (hue >= 203.0 deg, richer chroma/contrast than pale periwinkle)
+    sky_crop = im_02[int(0.24 * H):int(0.76 * H), int(0.28 * W):int(0.72 * W)]
+    is_sky = (sky_crop[..., 2] > sky_crop[..., 1] + 0.08) & (sky_crop[..., 1] > sky_crop[..., 0] + 0.08) & (sky_crop[..., 0] < 0.60)
+    assert int(is_sky.sum()) >= 300
+    r_s, g_s, b_s = sky_crop[is_sky, 0], sky_crop[is_sky, 1], sky_crop[is_sky, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    sat_s = (b_s - r_s) / np.maximum(b_s, 1e-4)
+    assert 203.0 <= float(np.median(hue_s)) <= 213.0
+    assert 0.38 <= float(np.median(sat_s)) <= 0.54, (
+        f"Expected richer dusty-cerulean sky saturation in [0.38, 0.54], got {float(np.median(sat_s)):.3f}"
+    )
+
+    # 2) Warmer golden-ochre framing grass ring (R >= G on sunlit tips -> no bright chartreuse-yellow)
+    grass_border = (im_02[..., 1] > im_02[..., 2] + 0.14) & (im_02[..., 0] > 0.55)
+    assert int(grass_border.sum()) >= 150
+    tip_rg = float((im_02[grass_border, 0] - im_02[grass_border, 1]).mean())
+    assert tip_rg >= 0.015, f"Expected warmer golden-ochre sunlit grass tips (R-G >= 0.015), got {tip_rg:.4f}"
+
+    # 3) Coupled 3D parity (additive r98_05_02_* keys + strict 4-tuple RGBA)
+    g02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    assert g02["r98_05_02_richer_sweeping_dusty_cerulean_sky_bowl"] is True
+    assert g02["r98_05_02_warmer_golden_ochre_framing_grass_ring"] is True
+    assert g02["r98_05_02_crisper_cumulus_cream_vs_periwinkle_contrast"] is True
+    r98_keys = [k for k in g02["pigments_rgba"] if k.startswith("r98_")]
+    assert len(r98_keys) >= 6, f"05-02 expected >= 6 Round 98 RGBA pigments, got {r98_keys}"
+    for k, rgba in g02["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
