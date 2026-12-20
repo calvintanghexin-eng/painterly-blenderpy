@@ -952,9 +952,9 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     import stroke_engine as _se_cloud
 
-    # Round 85: 4-tier volumetric summer cumulus palette (zero Tetris blocks, zero Gaussian blur!)
-    c_r85_shd_deep = np.array([0.486, 0.576, 0.710], dtype=np.float32)  # #7C93B5 deep cool periwinkle-slate underside
-    c_r85_halftone = np.array([0.735, 0.788, 0.868], dtype=np.float32)  # #BBC9DD mid cool lavender-grey halftone
+    # Round 85 + Round 89: 4-tier volumetric summer cumulus palette with cohesive cool-slate shadow belly
+    c_r85_shd_deep = np.array([0.490, 0.573, 0.714], dtype=np.float32)  # #7D92B6 deep cool periwinkle-slate underside
+    c_r85_halftone = np.array([0.735, 0.788, 0.868], dtype=np.float32)  # #BBC9DD mid cool lavender-grey halftone bridge
     c_r85_cream    = np.array([0.945, 0.928, 0.876], dtype=np.float32)  # #F1EDE0 warm pale-cream gouache midtone
     c_r85_rim      = np.array([0.962, 0.952, 0.888], dtype=np.float32)  # #F5F3E2 sunlit warm ivory-gold crest
 

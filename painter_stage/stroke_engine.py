@@ -5519,11 +5519,13 @@ def draw_sculpted_gouache_cumulus_mass(
                 r_l * float(rng.uniform(0.38, 0.58)) * ss,
                 r_l * float(rng.uniform(0.16, 0.26)) * ss,
                 ht_ang,
-                c1, c2,
+                c1,
+                (c1 if (use_base_tan and sb_l < -0.10) else c2),
                 alpha=0.66 * float(alpha),
                 curve_sag=float(rng.uniform(-0.08, 0.08)) if near_shelf_l else float(rng.uniform(-0.22, 0.22)),
                 taper_left=0.38, taper_right=0.38,
-                rake_left=0.28, rake_right=0.30,
+                rake_left=(0.0 if (use_base_tan and sb_l < -0.10) else 0.28),
+                rake_right=(0.0 if (use_base_tan and sb_l < -0.10) else 0.30),
                 aa_px=aa_px, seed=seed * 41 + li * 13 + 3,
                 mask=sil_inner_mask,
                 height_buf=height_buf, height_add=height_add * 0.45,
@@ -5531,8 +5533,11 @@ def draw_sculpted_gouache_cumulus_mass(
             )
             # 3c) Sunlit warm-cream body sculpting stroke sweeping across dome belly
             # (When base_tangent_dabs=True, orient underside-adjacent dabs horizontally along base_ang
-            #  and clip cleanly to base_shelf_mask so zero downward white tooth dabs protrude!)
-            if near_shelf_l or (use_base_tan and sb_l < -0.10):
+            #  and clip cleanly to base_shelf_mask so zero downward white tooth dabs protrude!
+            #  Round 89: For underside shadow lobes (sb_l < -0.10) under base_tangent_dabs=True,
+            #  paint a smooth zero-rake horizontal cool-slate shadow dab (c0, c1) instead of warm cream
+            #  so zero isolated bright cream ovals appear inside the underside AND zero rake notches occur!)
+            if near_shelf_l:
                 bd_ang = base_ang + float(rng.uniform(-0.14, 0.14))
                 bd_sag = float(rng.uniform(-0.06, 0.06))
                 bd_mask = crown_mask if use_base_tan else sil_inner_mask
@@ -5542,21 +5547,38 @@ def draw_sculpted_gouache_cumulus_mass(
                 bd_mask = sil_inner_mask
             bd_x = cx_l + sdx * rx_l * float(rng.uniform(0.08, 0.28))
             bd_y = cy_l + sdy * ry_l * float(rng.uniform(0.08, 0.28))
-            _draw_tapered_gouache_dab(
-                canvas, bd_x, bd_y,
-                r_l * float(rng.uniform(0.40, 0.62)) * ss,
-                r_l * float(rng.uniform(0.18, 0.30)) * ss,
-                bd_ang,
-                c2, c3,
-                alpha=0.76 * float(alpha),
-                curve_sag=bd_sag,
-                taper_left=0.32, taper_right=0.40,
-                rake_left=0.20, rake_right=0.32,
-                aa_px=aa_px, seed=seed * 43 + li * 17 + 5,
-                mask=bd_mask,
-                height_buf=height_buf, height_add=height_add * 0.65,
-                alpha_out=alpha_out,
-            )
+            bd_len = r_l * float(rng.uniform(0.40, 0.62)) * ss
+            bd_wid = r_l * float(rng.uniform(0.18, 0.30)) * ss
+            if use_base_tan and sb_l < -0.10:
+                _draw_tapered_gouache_dab(
+                    canvas, cx_l, bd_y,
+                    rx_l * 0.92 * ss, bd_wid * 1.18,
+                    base_ang,
+                    c0, c1,
+                    alpha=0.84 * float(alpha),
+                    curve_sag=0.0,
+                    taper_left=0.35, taper_right=0.35,
+                    rake_left=0.0, rake_right=0.0,
+                    aa_px=aa_px, seed=seed * 43 + li * 17 + 5,
+                    mask=sil_inner_mask,
+                    height_buf=height_buf, height_add=height_add * 0.35,
+                    alpha_out=alpha_out,
+                )
+            else:
+                _draw_tapered_gouache_dab(
+                    canvas, bd_x, bd_y,
+                    bd_len, bd_wid,
+                    bd_ang,
+                    c2, c3,
+                    alpha=0.76 * float(alpha),
+                    curve_sag=bd_sag,
+                    taper_left=0.32, taper_right=0.40,
+                    rake_left=0.20, rake_right=0.32,
+                    aa_px=aa_px, seed=seed * 43 + li * 17 + 5,
+                    mask=bd_mask,
+                    height_buf=height_buf, height_add=height_add * 0.65,
+                    alpha_out=alpha_out,
+                )
 
     if contour_dabs:
         sun_ang_base = math.atan2(sdy, sdx)

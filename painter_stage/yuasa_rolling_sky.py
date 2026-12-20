@@ -69,20 +69,20 @@ def _static02_palette():
     (strictly palette-safe: zero pure #FFFFFF/#000000, zero pink/magenta or cyan/teal).
     """
     return {
-        "sky_center":  np.array([0.285, 0.468, 0.768], dtype=np.float32),  # Round 28: richer cobalt-cerulean zenith (hue ~216 deg, 0% cyan_teal!)
-        "sky_rim":     np.array([0.508, 0.648, 0.858], dtype=np.float32),  # luminous cobalt-cerulean rim (hue ~216 deg, 0% cyan_teal!)
-        "sky_streak":  np.array([0.725, 0.812, 0.908], dtype=np.float32),  # subtle wind-swept sky speed-streak
-        "sun_glow":    np.array([0.948, 0.918, 0.798], dtype=np.float32),  # warm summer sun atmospheric glow
-        "cld_rim":     np.array([0.960, 0.946, 0.892], dtype=np.float32),  # #FDF7E6 sunlit warm cream-ivory crest (palette-safe)
+        "sky_center":  np.array([0.358, 0.528, 0.714], dtype=np.float32),  # Round 89: muted dusty-cerulean gouache sky (hue ~211.3 deg, B-G=0.186, B-R=0.356, harmonized w/ daylight arc!)
+        "sky_rim":     np.array([0.592, 0.734, 0.880], dtype=np.float32),  # luminous dusty-cerulean sky rim (hue ~210.4 deg, 0% cyan_teal!)
+        "sky_streak":  np.array([0.768, 0.844, 0.912], dtype=np.float32),  # subtle wind-swept dusty-cerulean speed-streak
+        "sun_glow":    np.array([0.956, 0.930, 0.824], dtype=np.float32),  # warm summer sun atmospheric glow
+        "cld_rim":     np.array([0.962, 0.946, 0.870], dtype=np.float32),  # #FFF7E4 sunlit warm cream-ivory crest (palette-safe)
         "cld_top":     np.array([0.954, 0.932, 0.848], dtype=np.float32),  # #F7ECCD warm cream-ivory sunlit crown
-        "cld_lit":     np.array([0.932, 0.916, 0.858], dtype=np.float32),  # warm luminous cream billow body
-        "cld_mid_shd": np.array([0.635, 0.725, 0.867], dtype=np.float32),  # #A2B9DD soft periwinkle-cerulean halftone
-        "cld_shd":     np.array([0.494, 0.600, 0.780], dtype=np.float32),  # #7E99C7 soft periwinkle-cerulean underside
-        "cld_under":   np.array([0.448, 0.552, 0.742], dtype=np.float32),  # cohesive soft cerulean-periwinkle shadow base
-        "g_deep":      np.array([0.215, 0.268, 0.115], dtype=np.float32),  # deep earthy umber-moss corner grounding
-        "g_mid":       np.array([0.368, 0.418, 0.162], dtype=np.float32),  # earthy warm-olive moss
-        "g_lit":       np.array([0.548, 0.585, 0.228], dtype=np.float32),  # sunlit earthy olive-sage midtone
-        "g_sun":       np.array([0.784, 0.729, 0.337], dtype=np.float32),  # #C8BA56 warm sunlit gold-ochre edge
+        "cld_lit":     np.array([0.936, 0.916, 0.852], dtype=np.float32),  # warm luminous cream billow body
+        "cld_mid_shd": np.array([0.620, 0.690, 0.808], dtype=np.float32),  # #9EB0CE cool periwinkle-lavender halftone
+        "cld_shd":     np.array([0.490, 0.573, 0.714], dtype=np.float32),  # #7D92B6 bold cool periwinkle-lavender shadow facet
+        "cld_under":   np.array([0.456, 0.540, 0.686], dtype=np.float32),  # cohesive cool periwinkle-slate shadow base
+        "g_deep":      np.array([0.192, 0.242, 0.092], dtype=np.float32),  # deep olive-moss shaded gouache root
+        "g_mid":       np.array([0.312, 0.362, 0.138], dtype=np.float32),  # rich olive-moss shaded blade body
+        "g_lit":       np.array([0.615, 0.598, 0.238], dtype=np.float32),  # warm golden-olive midtone (zero neon chartreuse!)
+        "g_sun":       np.array([0.878, 0.794, 0.378], dtype=np.float32),  # #E0CA60 rich warm golden-ochre sunlit tip
         "pet_cream":   np.array([0.944, 0.924, 0.828], dtype=np.float32),  # warm paper-cream floating petal
         "pet_gold":    np.array([0.930, 0.832, 0.432], dtype=np.float32),  # sunlit golden-ochre seed/petal
     }
@@ -213,12 +213,12 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             draw_curved_stroke_fn, v_tex=(cloud_v[bi] if cloud_v is not None else None), v_str=0.036,
         )
 
-    # 2b2) Round 3 + 21 + 42 + 52: Sweeping curved cerulean-to-cornflower dry-brush sky strokes
-    #      harmonized with 05-01a & 05-04b's hand-painted sky world (zero harsh banding, zero cyan/neon!)
+    # 2b2) Round 3 + 21 + 42 + 52 + Round 89: Sweeping curved dusty-cerulean dry-brush sky strokes
+    #      harmonized with 05-01a, 05-01b & 05-03a's daylight sky world (hue ~207.9 deg, >202.5 deg, 0% cyan_teal!)
     flat_b_sky = brushes["flat"]
     flat_v_sky = brushes.get("flat_val")
-    c_cerulean_dp = np.array([0.296, 0.486, 0.804], dtype=np.float32)   # #4B7CCD rich cerulean dry-brush sweep
-    c_cornflower  = np.array([0.512, 0.678, 0.912], dtype=np.float32)   # #83ADE9 luminous cornflower-cerulean sweep
+    c_cerulean_dp = np.array([0.292, 0.464, 0.652], dtype=np.float32)   # muted dusty-cerulean dry-brush sweep (hue 211.3 deg)
+    c_cornflower  = np.array([0.548, 0.692, 0.848], dtype=np.float32)   # luminous dusty-cerulean sweep (hue 211.2 deg)
     rng_arc2 = np.random.default_rng(20263052)
     for ai2 in range(76):
         band_i = ai2 % 4
@@ -252,12 +252,12 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             v_tex=v_use, v_str=0.062, capillary_rim=0.0,
         )
 
-    # 2b3) Round 61: Tactile curved broad-brush gouache sky strokes in the cerulean bowl
-    #      harmonizing with 05-01a's painted sky richness (locked in sky space -> zero boiling,
-    #      0% cyan-teal, preserving daylight_arc_luma_std <= 0.025!).
-    c_gouache_deep = np.array([0.262, 0.456, 0.786], dtype=np.float32)   # #4374C8 tactile deep cerulean gouache
-    c_gouache_mid  = np.array([0.365, 0.562, 0.858], dtype=np.float32)   # #5D8FDB tactile mid cerulean gouache
-    c_gouache_lit  = np.array([0.528, 0.692, 0.916], dtype=np.float32)   # #87B0EA luminous cornflower dry-brush sweep
+    # 2b3) Round 61 + Round 89: Tactile curved broad-brush dusty-cerulean gouache sky strokes in the sky bowl
+    #      harmonizing with 05-01a/05-01b/05-03a (hue ~207.7 deg, >202.5 deg, locked in sky space -> zero boiling,
+    #      0% cyan-teal, preserving daylight_arc_luma_std <= 0.016!).
+    c_gouache_deep = np.array([0.270, 0.440, 0.630], dtype=np.float32)   # muted dusty-cerulean deep gouache (hue 211.7 deg)
+    c_gouache_mid  = np.array([0.432, 0.592, 0.768], dtype=np.float32)   # muted dusty-cerulean mid gouache (hue 211.4 deg)
+    c_gouache_lit  = np.array([0.564, 0.704, 0.856], dtype=np.float32)   # luminous dusty-cerulean dry-brush sweep (hue 211.2 deg)
     rng_gsky = np.random.default_rng(20266152)
     for gi_s in range(44):
         u_rg = (gi_s + float(rng_gsky.uniform(0.08, 0.92))) / 44.0
@@ -349,40 +349,44 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
     # Screen-space consistent upper-left summer sun lighting across the entire -188 deg roll
     sun_dir_02 = (-0.26, -0.965)
 
-    c_r86_shd_deep = np.array([0.494, 0.584, 0.722], dtype=np.float32)  # #7E95B8 cool periwinkle-slate shadow plane
-    c_r86_halftone = np.array([0.706, 0.769, 0.863], dtype=np.float32)  # #B4C4DC cool lavender-grey halftone plane
+    c_r86_shd_deep = np.array([0.490, 0.573, 0.714], dtype=np.float32)  # #7D92B6 bold cool periwinkle-lavender shadow facet
+    c_r86_halftone = np.array([0.620, 0.690, 0.808], dtype=np.float32)  # #9EB0CE cool periwinkle-lavender halftone facet
     c_r86_cream    = np.array([0.948, 0.928, 0.852], dtype=np.float32)  # warm pale-cream gouache midtone
-    c_r86_rim      = np.array([0.962, 0.948, 0.862], dtype=np.float32)  # sunlit warm ivory-gold crest
+    c_r86_rim      = np.array([0.962, 0.946, 0.870], dtype=np.float32)  # #FFF7E4 sunlit warm ivory-gold crest
 
-    # 3 elongated, organically curving, multi-dome wind-swept cumulus banks echoing the circular roll
+    # Round 89: Break the uniform geometric oval cloud ring into 3 distinctly ASYMMETRIC, blocky,
+    # broad-brush sculptural cumulus masses at varied radii, arc spans, and irregular dome silhouettes
+    # matching Ref 1797447369286.jpg (with bold ~30-38% #7D92B6/#9EB0CE cool periwinkle-lavender
+    # volumetric shadow facets contrasting #FFF7E4 warm sunlit cream crests, zero boiling!).
     # Spec: (r_frac_H, th0_deg, arc_deg, thick_H, seed_c, lobe_offsets)
-    # Each lobe_offset: (arc_u in [-1..1], rad_v in [-0.25..0.25], rx_mul, ry_mul, dang_deg)
+    # Each lobe_offset: (arc_u in [-1..1], rad_v in [-0.35..0.35], rx_mul, ry_mul, dang_deg)
     formations = [
-        # Formation 1: Hero inner-lower elongated curving multi-dome cumulus bank (sweeping arc, NOT a round egg!)
-        (0.228, +104.0, 120.0, 0.230, 86201, [
-            (-0.86, +0.06, 0.42, 0.34, -18.0),
-            (-0.54, -0.06, 0.56, 0.44, -10.0),
-            (-0.20, -0.14, 0.64, 0.48,  -3.0),
-            (+0.16, -0.10, 0.60, 0.46,  +6.0),
-            (+0.50, -0.02, 0.52, 0.42, +14.0),
-            (+0.82, +0.08, 0.40, 0.32, +22.0),
+        # Formation 1: Asymmetric compact chunky inner-lower hero cumulus bank (shifted off-ring, blocky uneven domes)
+        (0.182, +116.0, 96.0, 0.258, 86201, [
+            (-0.88, +0.16, 0.44, 0.34, -24.0),
+            (-0.46, -0.14, 0.66, 0.54, -12.0),  # Tall blocky upper-left dome
+            (-0.04, -0.22, 0.74, 0.58,  +4.0),  # Bold sculptural central crest
+            (+0.36, +0.06, 0.56, 0.42, +18.0),  # Asymmetric stepped shoulder
+            (+0.78, +0.18, 0.42, 0.32, +28.0),
+            (-0.18, +0.26, 0.62, 0.34,  -6.0),  # Deep cool periwinkle shadow belly
         ]),
-        # Formation 2: Grand sweeping outer-right elongated wind-swept cumulus bank
-        (0.352, -12.0, 98.0, 0.234, 86202, [
-            (-0.88, +0.06, 0.40, 0.32, -20.0),
-            (-0.56, -0.06, 0.54, 0.44, -12.0),
-            (-0.22, -0.14, 0.62, 0.48,  -4.0),
-            (+0.14, -0.12, 0.60, 0.48,  +6.0),
-            (+0.48, -0.04, 0.52, 0.42, +14.0),
-            (+0.82, +0.08, 0.38, 0.30, +24.0),
+        # Formation 2: Grand sweeping tall outer-right asymmetric cumulus bank (wide radius, dramatic vertical climb)
+        (0.392, -6.0, 114.0, 0.266, 86202, [
+            (-0.90, +0.14, 0.42, 0.32, -26.0),
+            (-0.52, -0.16, 0.64, 0.54, -14.0),  # Prominent protruding dome
+            (-0.14, -0.24, 0.72, 0.58,  -4.0),  # Tall chunky cumulus crown
+            (+0.26, -0.06, 0.62, 0.48, +12.0),
+            (+0.62, -0.14, 0.54, 0.44, +20.0),  # Secondary upper-right peak
+            (+0.92, +0.12, 0.38, 0.30, +28.0),
+            (+0.06, +0.24, 0.68, 0.36,  +4.0),  # Sculpted cool periwinkle underside shelf
         ]),
-        # Formation 3: Curving outer-left/upper-left elongated companion volumetric cumulus bank
-        (0.365, +208.0, 88.0, 0.220, 86203, [
-            (-0.84, +0.06, 0.40, 0.32, -18.0),
-            (-0.48, -0.08, 0.54, 0.44,  -8.0),
-            (-0.08, -0.14, 0.62, 0.48,  +2.0),
-            (+0.32, -0.08, 0.54, 0.42, +12.0),
-            (+0.72, +0.06, 0.42, 0.34, +20.0),
+        # Formation 3: Smaller detached asymmetric upper-left sculptural cumulus puff (distinctly varied radius & span)
+        (0.326, +224.0, 68.0, 0.214, 86203, [
+            (-0.82, +0.12, 0.42, 0.34, -22.0),
+            (-0.28, -0.18, 0.68, 0.54,  -8.0),  # Chunky offset dome
+            (+0.24, -0.06, 0.58, 0.44, +14.0),
+            (+0.74, +0.14, 0.40, 0.30, +24.0),
+            (-0.08, +0.22, 0.56, 0.32,  +2.0),  # Cool lavender-periwinkle shadow base
         ]),
     ]
 
@@ -450,10 +454,11 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             wisp_tails=wisps_02,
             seed=cseed,
             internal_dabs=False,
-            contour_dabs=False,
-            stroke_scale=0.88,
+            contour_dabs=True,
+            stroke_scale=0.90,
             crevice_ao_strength=0.0,
-            shadow_facet_contrast=1.22,
+            shadow_facet_contrast=1.34,
+            shadow_bias=0.065,
         )
 
 
@@ -477,7 +482,7 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
     c_moss  = P["g_mid"]
     c_olive = P["g_lit"]
     c_ochre = P["g_sun"]
-    c_gold  = np.array([0.851, 0.800, 0.424], dtype=np.float32)  # #D9CC6C sunlit golden-ochre outer rim
+    c_gold  = np.array([0.878, 0.800, 0.408], dtype=np.float32)  # #E0CC68 warm golden-ochre sunlit tip (zero chartreuse!)
     t_phys = float(draw_idx) / 12.0
     whip_bend = 0.20 * float(np.clip(omega_rel - 0.30, 0.0, 1.85))
     launch_stretch = 0.055 * float(np.clip((omega_rel - 0.65) / 1.35, 0.0, 1.0))

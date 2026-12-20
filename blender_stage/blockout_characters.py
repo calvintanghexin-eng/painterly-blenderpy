@@ -724,6 +724,11 @@ def compute_05_04b_backlit_hand_spec():
         "narrow_sunlit_finger_rim_only": True,
         "atmospheric_convergence_haze_behind_fingertips": True,
         "wispy_cloud_tip_kiss_integration": True,
+        "r89_graceful_clustered_longer_fingers": True,
+        "r89_finger_elongation_pct": 9.5,
+        "r89_bold_golden_cream_sunlit_rim": True,
+        "r89_terracotta_burnt_sienna_shadow_facets": True,
+        "r89_structured_warm_cream_vs_cool_slate_cuff_folds": True,
         "pigments_rgba": {
             "skin_peach_lit": _srgb_to_lin((0.958, 0.872, 0.758)),        # #F6DFC2 crisp narrow warm-cream backlit rim
             "skin_peach_terracotta_mid": _srgb_to_lin((0.847, 0.612, 0.478)), # #D89C7A grounded warm terracotta-peach finger core
@@ -741,6 +746,12 @@ def compute_05_04b_backlit_hand_spec():
             "r70_finger_left_rim_cream": _srgb_to_lin((0.958, 0.872, 0.758)),
             "r72_convergence_haze_cerulean": _srgb_to_lin((0.648, 0.778, 0.916)),
             "r72_reed_warm_ochre_contrast": _srgb_to_lin((0.788, 0.698, 0.345)),
+            "r89_golden_cream_rim_fff2ce": _srgb_to_lin((0.962, 0.949, 0.808)),
+            "r89_golden_cream_inner_ffe4b5": _srgb_to_lin((0.960, 0.894, 0.710)),
+            "r89_terracotta_shadow_b56b4b": _srgb_to_lin((0.710, 0.420, 0.294)),
+            "r89_burnt_sienna_shadow_8f4f38": _srgb_to_lin((0.561, 0.310, 0.220)),
+            "r89_cuff_warm_cream_f2ede0": _srgb_to_lin((0.949, 0.929, 0.878)),
+            "r89_cuff_cool_slate_6d7b91": _srgb_to_lin((0.427, 0.482, 0.569)),
         },
     }
 

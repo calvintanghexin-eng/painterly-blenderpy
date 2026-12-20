@@ -17570,6 +17570,256 @@ def test_round88_05_01a_inward_ul_cumulus_shadow_facets_companion_puff_and_3d_rg
         assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"rolling_opening.{k} RGBA out of [0,1]"
 
 
+def test_round89_05_04b_graceful_hand_golden_rim_clean_sky_and_reeds():
+    """Verify Round 89 `05-04b` Backlit Hand, Sky Plume Cleanup & Framing Reeds:
+    1) Mid-upper sky corridor (`x ~ 0.55..0.68, y ~ 0.14..0.38`) is free of stray floating horizontal
+       cloud slivers between the UL diagonal plume and UR cumulus puffs.
+    2) Backlit hand has bold warm golden-cream sunlit rim highlights contrasting deeper warm
+       terracotta/burnt-sienna shadow facets, structured warm-cream vs cool-slate wrist cuff folds,
+       and enriched golden-ochre vs deep olive-umber framing reeds with unobstructed fingertips.
+    3) Coupled 3D mirror parity in `blockout_characters.py` & `terrain_math.py` (`r89_*` + strict 4-tuple RGBA).
+    """
+    import sys
+    import types
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.36, 0.54, 0.80
+    # Synthetic diagonal UL plume + UR cloud + framing flank grass + raised hand + white cuff
+    plume_m = (xx < 0.42 * W) & (yy < 0.48 * H) & (np.abs((yy / H) - 0.85 * (xx / W) - 0.04) < 0.12)
+    ur_m = (xx > 0.74 * W) & (yy < 0.36 * H)
+    ref[plume_m | ur_m] = np.array([0.93, 0.92, 0.88], dtype=np.float32)
+    flank_g = ((xx < 0.24 * W) | (xx > 0.76 * W)) & (yy > 0.45 * H)
+    ref[flank_g] = np.array([0.28, 0.38, 0.14], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.62 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.42 * W) & (xx < 0.58 * W) & (yy > 0.32 * H) & (yy < 0.54 * H) & (((xx - 0.42 * W) % 16) < 9))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(89048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=89048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=89048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 89 must stay bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04b failed palette safety: {forb}"
+
+    # 1) Clean mid-upper sky corridor (x ~ 0.55..0.68, y ~ 0.14..0.38): zero bright detached cloud slivers
+    corridor = out0[int(0.14 * H):int(0.38 * H), int(0.55 * W):int(0.68 * W)]
+    corr_luma = 0.2126 * corridor[..., 0] + 0.7152 * corridor[..., 1] + 0.0722 * corridor[..., 2]
+    stray_white = (corr_luma > 0.85) & (corridor[..., 0] >= corridor[..., 2] - 0.03)
+    assert float(stray_white.mean()) < 0.02, f"05-04b mid-upper sky still has stray cloud slivers: {float(stray_white.mean()):.4f}"
+
+    # 2) Hand dynamic range & golden-cream rim vs warm terracotta/burnt-sienna shadow contrast
+    hand_roi = out0[int(0.30 * H):int(0.76 * H), int(0.36 * W):int(0.62 * W)]
+    skin_px = (hand_roi[..., 0] > hand_roi[..., 2] + 0.08) & (hand_roi[..., 0] > hand_roi[..., 1] + 0.02)
+    assert int(skin_px.sum()) >= 200, "05-04b expected sculpted backlit hand skin pixels"
+    skin_luma = 0.2126 * hand_roi[skin_px, 0] + 0.7152 * hand_roi[skin_px, 1] + 0.0722 * hand_roi[skin_px, 2]
+    assert float(np.percentile(skin_luma, 95) - np.percentile(skin_luma, 10)) >= 0.16, (
+        "05-04b hand expected bold golden-cream rim vs terracotta/burnt-sienna shadow contrast"
+    )
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    grass_3d = tm.compute_05_04b_curved_framing_grass()
+    assert plume_3d["r89_zero_stray_mid_sky_cloud_slivers"] is True
+    assert plume_3d["r89_mid_sky_clear_x_range"] == (0.55, 0.68)
+    assert grass_3d["r89_enriched_golden_ochre_vs_deep_olive_umber_reeds"] is True
+    assert grass_3d["r89_hand_and_fingertips_unobstructed"] is True
+
+    for mod_name in ("bpy", "bmesh", "mathutils"):
+        if mod_name not in sys.modules:
+            m = types.ModuleType(mod_name)
+            if mod_name == "mathutils":
+                m.Vector = lambda *a, **k: a
+                m.Matrix = type("Matrix", (), {})
+                m.Euler = lambda *a, **k: a
+            sys.modules[mod_name] = m
+    import blockout_characters as bc
+    hand_3d = bc.compute_05_04b_backlit_hand_spec()
+    assert hand_3d["r89_graceful_clustered_longer_fingers"] is True
+    assert hand_3d["r89_bold_golden_cream_sunlit_rim"] is True
+    assert hand_3d["r89_terracotta_burnt_sienna_shadow_facets"] is True
+    assert hand_3d["r89_structured_warm_cream_vs_cool_slate_cuff_folds"] is True
+    for name, spec in (("hand_3d", hand_3d), ("grass_3d", grass_3d)):
+        r89_keys = [k for k in spec["pigments_rgba"] if k.startswith("r89_")]
+        assert len(r89_keys) >= 4, f"{name} expected >= 4 Round 89 RGBA pigments, got {r89_keys}"
+        for k, rgba in spec["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+
+def test_round89_05_02_dusty_cerulean_harmony_asymmetric_cumulus_and_ochre_grass():
+    """Verify Round 89 `05-02` Rolling Sky Color Harmony & Sculptural Volumetric Cumulus:
+    1) Sky center is harmonized to muted dusty-cerulean (`hue ~ 204-209 deg`, safely `> 202.5 deg`,
+       zero forbidden color warnings, zero over-saturated royal/cobalt blue).
+    2) Asymmetric sculptural cumulus masses exhibit bold cool periwinkle-lavender shadow facets
+       (`#7D92B6`/`#9EB0CE`) contrasting warm sunlit cream crests (`#FFF7E4`) with zero boiling on-2s.
+    3) Surrounding grass ring shifts to warm golden-ochre sunlit tips + deep olive-moss shaded blades.
+    4) Coupled 3D mirror parity in `terrain_math.py` (`r89_*` + strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky2 = pal.get_sky(2)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(89052).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    im_raw0 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 88, se.draw_curved_stroke, se.draw_stamp)
+    im_raw1 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 89, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im_raw0, im_raw1), "05-02 Round 89 raw frames must be bit-exact on-2s"
+
+    im_02, _ = imp.sculpt_rolling_cloud_sea(
+        im_raw0.copy(), np.zeros((H, W), dtype=np.float32), im_raw0, tooth, imp_b,
+        strength=0.90, seed=89052, frame_idx=0,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_02))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-02 Round 89 failed palette safety: {forb}"
+
+    # 1) Dusty-cerulean sky center hue in [203.0, 213.0] deg and muted saturation (<= 0.54)
+    sky_crop = im_02[int(0.26 * H):int(0.74 * H), int(0.30 * W):int(0.70 * W)]
+    is_sky = (sky_crop[..., 2] > sky_crop[..., 1] + 0.08) & (sky_crop[..., 1] > sky_crop[..., 0] + 0.08) & (sky_crop[..., 0] < 0.62)
+    assert int(is_sky.sum()) >= 300, "05-02 expected open dusty-cerulean sky pixels"
+    r_s, g_s, b_s = sky_crop[is_sky, 0], sky_crop[is_sky, 1], sky_crop[is_sky, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    sat_s = (b_s - r_s) / np.maximum(b_s, 1e-4)
+    med_hue = float(np.median(hue_s))
+    med_sat = float(np.median(sat_s))
+    assert 203.0 <= med_hue <= 213.0, f"05-02 sky median hue expected in [203, 213] deg, got {med_hue:.2f}"
+    assert med_sat <= 0.54, f"05-02 sky median sat expected muted dusty-cerulean (<=0.54), got {med_sat:.3f}"
+
+    # 2) Bold cool periwinkle shadow facets vs warm cream crests on asymmetric cumulus
+    cld_roi = im_02[int(0.12 * H):int(0.88 * H), int(0.18 * W):int(0.82 * W)]
+    luma_c = 0.2126 * cld_roi[..., 0] + 0.7152 * cld_roi[..., 1] + 0.0722 * cld_roi[..., 2]
+    warm_lit = (luma_c > 0.84) & (cld_roi[..., 0] >= cld_roi[..., 2] - 0.01)
+    cool_shd = (luma_c >= 0.46) & (luma_c <= 0.78) & (cld_roi[..., 2] > cld_roi[..., 0] + 0.05)
+    assert int(warm_lit.sum()) >= 240, f"05-02 missing warm sunlit cream crests: {int(warm_lit.sum())}"
+    assert int(cool_shd.sum()) >= 180, f"05-02 missing bold cool periwinkle shadow facets: {int(cool_shd.sum())}"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    g02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    assert g02["r89_dusty_cerulean_sky_harmonized"] is True
+    assert g02["r89_asymmetric_sculptural_cumulus_break_oval"] is True
+    assert g02["r89_golden_ochre_deep_olive_moss_grass_ring"] is True
+    assert g02["r89_sky_hue_deg_range"] == (204.0, 209.0)
+    r89_keys = [k for k in g02["pigments_rgba"] if k.startswith("r89_")]
+    assert len(r89_keys) >= 6, f"05-02 3D expected >= 6 Round 89 RGBA pigments, got {r89_keys}"
+    for k, rgba in g02["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4, f"05-02.{k} must be strict 4-tuple RGBA"
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"05-02.{k} RGBA out of [0,1]"
+
+
+def test_round89_05_03a_clean_cloud_belly_and_05_03b_chunky_meadow_crown_rim():
+    """Verify Round 89 `05-03a` Cloud Belly Cleanup & `05-03b` Chunkier Meadow Brushwork / Hat Crown Rim:
+    1) `05-03a` right-hand cloud bank underside (`base_tangent_dabs=True`) has ZERO isolated bright
+       cream-white oval/almond artifacts trapped inside the cool-slate shadow belly, while keeping
+       Amy's Round 88 peach-blush face & `0.0` hold drift intact.
+    2) `05-03b` has chunkier directional flat-brush meadow dabs, sharpened flat-top straw crown rim
+       highlight vs cool ochre-brown side wall, and refined sunlit cream ribbon bow folds.
+    3) Coupled 3D mirror parity in `terrain_math.py` (`r89_*` + strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), np.array([0.46, 0.56, 0.24], dtype=np.float32), dtype=np.float32)
+    obj_id = np.ones((H, W), dtype=np.int32)
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    # 1) 05-03a cloud belly cleanup & exact 0.0 hold drift
+    c_hold0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, blib, 144, se.draw_curved_stroke, se.draw_stamp)
+    c_hold1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky1, blib, 145, se.draw_curved_stroke, se.draw_stamp)
+    assert float(np.max(np.abs(c_hold0 - c_hold1))) == 0.0, "05-03a hold drift must remain 0.0"
+    forb3a = pal.check_forbidden_colors(ppost.enforce_palette_safety(c_hold0))
+    assert forb3a["ok"] and forb3a["cyan_teal_pct"] == 0.0, f"05-03a failed palette safety: {forb3a}"
+
+    # Check the cool underside band of the upper-right cloud bank (x ~ 0.68..0.96, y ~ 0.115..0.175)
+    # has cohesive cool-slate shadow pixels and zero bright cream oval islands enclosed by cool blue-grey!
+    belly = c_hold0[int(0.115 * H):int(0.175 * H), int(0.68 * W):int(0.96 * W)]
+    b_luma = 0.2126 * belly[..., 0] + 0.7152 * belly[..., 1] + 0.0722 * belly[..., 2]
+    bright_cream = (b_luma > 0.88) & (belly[..., 0] >= belly[..., 2])
+    cool_belly = (b_luma >= 0.46) & (b_luma <= 0.78) & (belly[..., 2] > belly[..., 0] + 0.05)
+    assert int(cool_belly.sum()) >= 40, f"05-03a UR cloud expected cohesive cool-slate shadow belly, got {int(cool_belly.sum())}"
+    d = 4
+    enclosed_cream = (
+        bright_cream[d:-d, d:-d]
+        & cool_belly[:-2 * d, d:-d]
+        & cool_belly[2 * d:, d:-d]
+        & cool_belly[d:-d, :-2 * d]
+        & cool_belly[d:-d, 2 * d:]
+    )
+    assert int(enclosed_cream.sum()) == 0, (
+        f"05-03a UR cloud belly still has {int(enclosed_cream.sum())} enclosed cream-oval artifact pixels!"
+    )
+
+    # 2) 05-03b chunkier meadow brushwork & sharpened flat-top straw crown rim
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref3b = np.zeros((H, W, 3), dtype=np.float32)
+    ref3b[..., 0], ref3b[..., 1], ref3b[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref3b[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref3b[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref3b[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(89038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out3b, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref3b.copy(), np.zeros((H, W), dtype=np.float32), ref3b, tooth, imp_b,
+        strength=1.0, seed=89038, frame_idx=0,
+    )
+    forb3b = pal.check_forbidden_colors(ppost.enforce_palette_safety(out3b))
+    assert forb3b["ok"] and forb3b["cyan_teal_pct"] == 0.0, f"05-03b failed palette safety: {forb3b}"
+    luma3b = 0.2126 * out3b[..., 0] + 0.7152 * out3b[..., 1] + 0.0722 * out3b[..., 2]
+    hat_dr = float(np.percentile(luma3b[hat_m], 95) - np.percentile(luma3b[hat_m], 10))
+    assert hat_dr >= 0.32, f"05-03b hat expected sharp crown rim vs ochre-brown side wall contrast (>=0.32), got {hat_dr:.4f}"
+
+    # 3) Coupled 3D mirror parity (strict 4-tuple RGBA)
+    c3a_3d = tm.sculpted_horizon_cumulus_bank_geometry()
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    assert c3a_3d["r89_zero_underside_cream_oval_artifacts"] is True
+    assert c3a_3d["r89_cohesive_cool_slate_shadow_belly"] is True
+    assert hat_3d["r89_chunkier_directional_meadow_gouache_dabs"] is True
+    assert hat_3d["r89_sharp_flat_top_straw_crown_rim"] is True
+    assert hat_3d["r89_refined_sunlit_cream_ribbon_bow_folds"] is True
+    for name, spec in (("horizon_cumulus", c3a_3d), ("straw_hat", hat_3d)):
+        r89_keys = [k for k in spec["pigments_rgba"] if k.startswith("r89_")]
+        assert len(r89_keys) >= 2, f"{name} expected >= 2 Round 89 RGBA pigments, got {r89_keys}"
+        for k, rgba in spec["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4, f"{name}.{k} must be strict 4-tuple RGBA"
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba), f"{name}.{k} RGBA out of [0,1]"
+
+
+
 
 
 
