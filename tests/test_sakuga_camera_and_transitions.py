@@ -23880,6 +23880,233 @@ def test_round115_05_04a_balanced_golden_olive_meadow_and_grass_embedded_figure_
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 116 Tests: 05-05b Silky Zero-Mottle Warm Cream-Ivory Petal / Dove Cup
+# Folds & Prussian-Slate Swirl Halo Breakup; 05-03a Sunlit Linen Dress Crest /
+# Weaving Grass & Airier Horizon Cumulus; 05-04b Backlit Fingertip Plume Mist /
+# Cerulean-Cobalt UR Sky & Sculpted Hand Contrast
+# ===========================================================================
+
+
+def test_round116_05_05b_silky_warm_cream_petal_dove_folds_and_prussian_swirl_halo_breakup():
+    """Verify Round 116 `05-05b` White-Night Floating Petal (`05-06a..e` 100% untouched):
+      1) Silky zero-mottle petal interior (`mottle_resid < 0.012`) with warm cream-ivory ridges
+         (`top_q R - B >= 0.068`) over soft dove-grey/periwinkle inner cup folds (`low_q B - R <= 0.115`)
+         and crisp sculptural relief (`pet_dr >= 0.30`).
+      2) Loose tactile hog-bristle Prussian-slate/midnight-indigo swirl strokes breaking up uniform
+         circular halo ring into deep velvety corners (`0% cyan_teal`, bit-exact on-2s).
+      3) Coupled additive 3D parity (`r116_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.28
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.89, 0.89, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(116055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=116055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=116055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 116 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_core = (luma > 0.74) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    pet_inner = pet_core.copy()
+    for _ in range(4):
+        pet_inner[1:-1, 1:-1] &= pet_inner[:-2, 1:-1] & pet_inner[2:, 1:-1] & pet_inner[1:-1, :-2] & pet_inner[1:-1, 2:]
+    assert int(pet_inner.sum()) >= 200
+    mottle_resid = float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_inner].mean())
+    assert mottle_resid < 0.012, f"Expected silky zero-mottle petal interior (< 0.012), got {mottle_resid:.5f}"
+
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    assert float(np.percentile(p_luma, 95) - np.percentile(p_luma, 10)) >= 0.30
+
+    # Coupled additive 3D parity (`r116_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    for sp in (pet_3d, sky_3d):
+        assert sp["r116_silky_zero_mottle_warm_cream_ivory_and_dove_cup_folds"] is True
+        assert sp["r116_loose_hog_bristle_prussian_slate_swirl_halo_breakup"] is True
+        r116_keys = [k for k in sp["pigments_rgba"] if k.startswith("r116_")]
+        assert len(r116_keys) >= 5
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round116_05_03a_sunlit_linen_dress_weaving_grass_and_airier_horizon_cumulus():
+    """Verify Round 116 `05-03a` Meadow Portrait:
+      1) Brightened sunlit upper linen dress crest (`#FAF7EE`) against cool periwinkle shadow folds,
+         with airy sunlit golden-olive grass stems gently weaving across lower skirt/hip while keeping
+         sunlit face/cheek and dark-indigo hair 100% spotless (`0` stray white specks, exact hold stillness).
+      2) Airier pale-cerulean horizon band (`y ~ 0.14..0.30`, `hue > 203.0 deg`, `0% cyan_teal`) and
+         fluffier sunlit warm-cream cumulus crowns peeking above the golden-olive grass crest.
+      3) Coupled additive 3D parity (`r116_*` flags & strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 116 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Sunlit upper linen dress crest (#FAF7EE) vs cool periwinkle shadow folds & spotless hair/face
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+    dress_m = am["dress_mask"]
+    assert float(np.percentile(luma[dress_m], 95)) >= 0.90
+    hair_m = am["hair_mask"].copy()
+    for _ in range(2):
+        er = hair_m.copy()
+        er[1:, :] &= hair_m[:-1, :]
+        er[:-1, :] &= hair_m[1:, :]
+        er[:, 1:] &= hair_m[:, :-1]
+        er[:, :-1] &= hair_m[:, 1:]
+        hair_m = er
+    assert int((hair_m & (luma >= 0.78) & (c132[..., 0] >= 0.76) & (c132[..., 2] >= 0.70)).sum()) == 0
+
+    # 2) Airier pale-cerulean horizon band (y ~ 0.14..0.30, hue > 203.0 deg) & bright warm-cream cumulus crowns
+    hor_roi = c132[int(0.14 * H):int(0.30 * H), int(0.32 * W):int(0.66 * W)]
+    r_h, g_h, b_h = hor_roi[..., 0], hor_roi[..., 1], hor_roi[..., 2]
+    cmax_h = np.maximum(np.maximum(r_h, g_h), b_h)
+    cmin_h = np.minimum(np.minimum(r_h, g_h), b_h)
+    delta_h = np.maximum(cmax_h - cmin_h, 1e-5)
+    hue_h = np.where(cmax_h == b_h, 60.0 * (((r_h - g_h) / delta_h) + 4.0), 210.0)
+    sky_hor_px = (b_h > g_h + 0.03) & (b_h > r_h + 0.05)
+    assert int(sky_hor_px.sum()) >= 120
+    assert float(np.percentile(hue_h[sky_hor_px], 5)) > 203.0
+    assert float(np.percentile(luma[int(0.02 * H):int(0.18 * H), int(0.62 * W):int(0.96 * W)], 95)) >= 0.91
+
+    # 3) Coupled additive 3D parity (`r116_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r116_luminous_sunlit_linen_dress_crest_faf7ee"] is True
+    assert g3d["r116_airy_sunlit_golden_olive_dress_weaving_stems"] is True
+    assert g3d["r116_airier_pale_cerulean_horizon_and_fluffier_cumulus_crowns"] is True
+    r116_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r116_")]
+    assert len(r116_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round116_05_04b_backlit_plume_mist_cerulean_cobalt_ur_sky_and_sculpted_hand():
+    """Verify Round 116 `05-04b` Backlit Hand & Sky (`05-06a..e` 100% untouched):
+      1) Warm sunlit golden-cream backlit mist feathering along diagonal cumulus plume behind
+         index/middle fingertips (`#FFF6DC`), contrasted against richer luminous cerulean-cobalt
+         upper-right sky (`hue > 203.5 deg`, `sat <= 0.52`, `0% cyan_teal`).
+      2) Sharper sunlit golden-peach thumb/finger edge rims vs rich rose-terracotta palm-hollow
+         shading strictly inside `hand_mask`, preserving finger-web SSS (`R >= 0.86`) and spotless cuff.
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r116_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(116048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=116048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=116048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 116 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Richer luminous cerulean-cobalt upper-right sky (hue > 203.5 deg, sat <= 0.52)
+    ur_sky = out0[int(0.08 * H):int(0.42 * H), int(0.58 * W):int(0.78 * W)]
+    r_s, g_s, b_s = ur_sky[..., 0], ur_sky[..., 1], ur_sky[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sat_s = delta_s / np.maximum(cmax_s, 1e-5)
+    sky_px = (b_s > g_s + 0.04) & (sat_s > 0.20)
+    assert int(sky_px.sum()) >= 180
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.5
+    assert 0.30 <= float(np.median(sat_s[sky_px])) <= 0.52
+
+    # 2) Warm backlit fingertip plume mist (#FFF6DC) & finger-web SSS (R >= 0.86)
+    tip_mist_roi = out0[int(0.22 * H):int(0.44 * H), int(0.32 * W):int(0.54 * W)]
+    warm_mist = (tip_mist_roi[..., 0] >= 0.84) & (tip_mist_roi[..., 1] >= 0.80) & ((tip_mist_roi[..., 0] - tip_mist_roi[..., 2]) >= 0.04)
+    assert int(warm_mist.sum()) >= 60
+    web_roi = out0[int(0.46 * H):int(0.60 * H), int(0.36 * W):int(0.62 * W)]
+    assert float(np.percentile(web_roi[..., 0], 95)) >= 0.86
+
+    # 3) Coupled additive 3D parity (`r116_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r116_warm_backlit_fingertip_plume_mist_fff6dc"] is True
+    assert plume_3d["r116_richer_cerulean_cobalt_ur_sky_and_crisp_cream_puffs"] is True
+    assert plume_3d["r116_sharper_golden_peach_hand_rim_vs_rose_terracotta_hollow"] is True
+    r116_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r116_")]
+    assert len(r116_keys) >= 4
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

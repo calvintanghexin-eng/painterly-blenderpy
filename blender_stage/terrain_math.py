@@ -2046,6 +2046,11 @@ def sculpted_macro_petal_geometry(
             "r113_water_moonlit_center_halo_glow": (0.692, 0.776, 0.878, 1.0),
             "r113_water_midnight_slate_indigo_13223a": (0.075, 0.133, 0.227, 1.0),
             "r113_water_circular_bristle_sweep_1a2e4d": (0.102, 0.180, 0.302, 1.0),
+            "r116_petal_warm_cream_ivory_ridge_fffdf5": (0.962, 0.942, 0.838, 1.0),
+            "r116_petal_dove_grey_cup_fold_b8c2d2": (0.722, 0.761, 0.824, 1.0),
+            "r116_petal_periwinkle_cup_fold_9ba8be": (0.608, 0.659, 0.745, 1.0),
+            "r116_water_prussian_slate_swirl_102438": (0.063, 0.141, 0.220, 1.0),
+            "r116_water_prussian_slate_lit_284a68": (0.157, 0.290, 0.408, 1.0),
         },
         "r95_sleeker_tapered_left_cupped_right_camellia": True,
         "r95_high_contrast_ivory_ridge_vs_dove_cup_valley": True,
@@ -2086,6 +2091,8 @@ def sculpted_macro_petal_geometry(
         "r113_wider_organic_cupped_blossom_silhouette_and_ruffled_tip": True,
         "r113_fanning_silky_pearl_ivory_and_lavender_slate_veins": True,
         "r113_luminous_moonlit_center_halo_and_bold_midnight_sweeps": True,
+        "r116_silky_zero_mottle_warm_cream_ivory_and_dove_cup_folds": True,
+        "r116_loose_hog_bristle_prussian_slate_swirl_halo_breakup": True,
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
         "crisp_white_impasto_bristle_ridges": True,
@@ -2612,6 +2619,10 @@ def sculpted_backlit_cloud_plume_geometry(
             "r114_sky_clear_cerulean_azure_mid": (0.546, 0.706, 0.916, 1.0),
             "r114_plume_cream_gold_belly_fcf2d6": (0.962, 0.932, 0.824, 1.0),
             "r114_plume_periwinkle_slate_under_8ca2c4": (0.549, 0.635, 0.769, 1.0),
+            "r116_plume_fingertip_backlit_mist_fff6dc": (0.968, 0.936, 0.822, 1.0),
+            "r116_sky_rich_cerulean_cobalt_ur": (0.392, 0.544, 0.786, 1.0),
+            "r116_hand_sunlit_golden_peach_rim": (0.970, 0.902, 0.764, 1.0),
+            "r116_hand_rose_terracotta_palm_hollow": (0.732, 0.438, 0.308, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2685,6 +2696,9 @@ def sculpted_backlit_cloud_plume_geometry(
         "r112_deepened_olive_umber_lower_corner_grass_roots": True,
         "r114_clearer_cerulean_azure_sky_behind_hand": True,
         "r114_warmer_cream_gold_sunlit_cumulus_belly_puffs": True,
+        "r116_warm_backlit_fingertip_plume_mist_fff6dc": True,
+        "r116_richer_cerulean_cobalt_ur_sky_and_crisp_cream_puffs": True,
+        "r116_sharper_golden_peach_hand_rim_vs_rose_terracotta_hollow": True,
     }
 
 
@@ -4554,6 +4568,8 @@ def compute_05_05b_circular_sky_and_petal_params(
         "r113_wider_organic_cupped_blossom_silhouette_and_ruffled_tip": True,
         "r113_fanning_silky_pearl_ivory_and_lavender_slate_veins": True,
         "r113_luminous_moonlit_center_halo_and_bold_midnight_sweeps": True,
+        "r116_silky_zero_mottle_warm_cream_ivory_and_dove_cup_folds": True,
+        "r116_loose_hog_bristle_prussian_slate_swirl_halo_breakup": True,
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -4636,6 +4652,11 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r113_water_moonlit_center_halo_glow": (0.692, 0.776, 0.878, 1.0),
             "r113_water_midnight_slate_indigo_13223a": (0.075, 0.133, 0.227, 1.0),
             "r113_water_circular_bristle_sweep_1a2e4d": (0.102, 0.180, 0.302, 1.0),
+            "r116_petal_warm_cream_ivory_ridge_fffdf5": (0.962, 0.942, 0.838, 1.0),
+            "r116_petal_dove_grey_cup_fold_b8c2d2": (0.722, 0.761, 0.824, 1.0),
+            "r116_petal_periwinkle_cup_fold_9ba8be": (0.608, 0.659, 0.745, 1.0),
+            "r116_water_prussian_slate_swirl_102438": (0.063, 0.141, 0.220, 1.0),
+            "r116_water_prussian_slate_lit_284a68": (0.157, 0.290, 0.408, 1.0),
         },
     }
 
@@ -5438,6 +5459,9 @@ def compute_05_03a_botanical_grass_mesh(
         "r114_feathered_cream_ivory_gouache_wildflower_dabs": True,
         "r114_strict_hair_and_face_wildflower_exclusion_mask": True,
         "r114_warm_sunlit_peach_blush_cheek_and_golden_ochre_meadow": True,
+        "r116_luminous_sunlit_linen_dress_crest_faf7ee": True,
+        "r116_airy_sunlit_golden_olive_dress_weaving_stems": True,
+        "r116_airier_pale_cerulean_horizon_and_fluffier_cumulus_crowns": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -5530,6 +5554,11 @@ def compute_05_03a_botanical_grass_mesh(
             "r114_amy_cheek_peach_blush_e5b498": (0.898, 0.706, 0.596, 1.0),
             "r114_meadow_sunlit_golden_ochre_tip_cebe5a": (0.808, 0.745, 0.353, 1.0),
             "r114_meadow_warm_golden_ochre_bfa94b": (0.749, 0.663, 0.294, 1.0),
+            "r116_dress_sunlit_linen_crest_faf7ee": (0.972, 0.962, 0.916, 1.0),
+            "r116_sky_airy_pale_cerulean_horizon": (0.832, 0.892, 0.936, 1.0),
+            "r116_sky_warm_cream_horizon_mist": (0.938, 0.936, 0.908, 1.0),
+            "r116_cumulus_fluffy_warm_cream_crown": (0.968, 0.955, 0.886, 1.0),
+            "r116_dress_weaving_golden_olive_stem": (0.858, 0.794, 0.456, 1.0),
         },
     }
 
