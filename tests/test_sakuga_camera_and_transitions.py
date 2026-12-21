@@ -20898,6 +20898,208 @@ def test_round102_05_05b_sunlit_folds_vs_pearl_slate_valleys_s_curve_tail_and_in
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round103_05_03b_woven_gouache_straw_hat_folded_ribbon_and_hem_grass():
+    """Verify Round 103 `05-03b`:
+      1) Expressive tactile radial & concentric gouache straw hat weave (#DFB459 / #EBD07E sunlit bands
+         vs #A87432 / #8F5E24 burnt-sienna & raw-umber weave shadow strokes) with strong brim/crown DR.
+      2) Deepened cool lavender-grey fold creases (#9EACC2) vs warm sunlit ivory-cream top folds (#FAF6EC)
+         on both ribbon tails and lower-left faceted white dress (spotless interior, zero green bleed),
+         plus crisp overlapping dark-olive/golden grass blades tucking naturally over the outer hem edge.
+      3) Bit-exact on-2s lock, `0%` forbidden colors, and coupled 3D parity (`r103_*` + strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(103038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=103038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=103038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 103 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Expressive woven straw hat contrast (warm sunlit raw-ochre/golden-straw vs deeper burnt-sienna/raw-umber)
+    hat_core = hat_m & (~rib_m)
+    hat_dr = float(np.percentile(luma[hat_core], 95) - np.percentile(luma[hat_core], 5))
+    assert hat_dr >= 0.22, f"Expected expressive tactile woven straw hat DR >= 0.22, got {hat_dr:.4f}"
+    assert float((out0[hat_core, 0] - out0[hat_core, 2]).mean()) >= 0.30
+
+    # 2) Crisp linen dress folds (warm ivory vs deepened cool lavender-grey creases, spotless interior)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.25, f"Expected crisp Round 103 linen dress fold DR >= 0.25, got {sk_dr:.4f}"
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 3) Coupled 3D parity (additive r103_* flags + strict 4-tuple RGBA pigments)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r103_expressive_chunky_radial_concentric_gouache_straw_weave"] is True
+    assert hat_3d["r103_sculpted_folded_ribbon_lavender_grey_creases"] is True
+    assert sk_3d["r103_crisp_linen_dress_pleats_lavender_grey_creases"] is True
+    assert sk_3d["r103_grounded_hem_edge_overlapping_grass_blades"] is True
+    for name, sp, min_k in (("straw_hat", hat_3d, 6), ("linen_skirt", sk_3d, 4)):
+        r103_keys = [k for k in sp["pigments_rgba"] if k.startswith("r103_")]
+        assert len(r103_keys) >= min_k, f"{name} expected >= {min_k} Round 103 RGBA pigments"
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round103_05_04a_calmer_raw_olive_ochre_turf_and_feathered_mossy_umber_shadow():
+    """Verify Round 103 `05-04a`:
+      1) Calmer cohesive muted golden-olive / raw-ochre turf (#989D4A / #788034 / #555E25) with broader
+         soft dappled mossy-olive shadow islands near corners/top edge so the figure's crisp white shirt
+         pops cleanly as the brightest focal accent while preserving DR >= 0.44 and `0%` forbidden colors.
+      2) Painterly warm mossy-olive-umber cast shadow (#3B421D) with directional grass-bristle feathering
+         sitting organically inside the meadow brushwork, and bit-exact on-2s lock (`176 == 177`).
+      3) Coupled additive 3D parity (`r103_*` flags + strict 4-tuple RGBA pigments in `terrain_math.py`).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(103041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=103041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=103041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 103 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.44, f"Expected 05-04a Round 103 DR >= 0.44, got {dr:.4f}"
+
+    # 1) Crisp white shirt pops cleanly above calmer raw-olive / ochre-moss turf
+    shirt_roi = luma[int(0.31 * H):int(0.47 * H), int(0.51 * W):int(0.57 * W)]
+    turf_mid = luma[int(0.25 * H):int(0.75 * H), int(0.64 * W):int(0.84 * W)]
+    assert float(np.percentile(shirt_roi, 80)) >= float(np.median(turf_mid)) + 0.14
+
+    # 2) Warm mossy-olive-umber cast shadow (translucent, not flat charcoal cutout)
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert float(np.percentile(hol_luma, 50)) >= 0.30
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.10, "Cast shadow must carry warm mossy-olive tint, not neutral charcoal"
+
+    # 3) Coupled 3D parity (additive r103_* keys + strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r103_calmer_raw_olive_warm_ochre_moss_turf"] is True
+    assert hol_3d["r103_broader_soft_dappled_mossy_olive_shadow_islands"] is True
+    assert hol_3d["r103_painterly_mossy_umber_bristle_feathered_cast_shadow"] is True
+    r103_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r103_")]
+    assert len(r103_keys) >= 4
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round103_05_03a_golden_wheat_meadow_wildflowers_and_cohesive_dress_hair_finish():
+    """Verify Round 103 `05-03a`:
+      1) Richer sunlit golden-wheat & sage-olive mid-ground meadow clusters, sparse tiny crisp white
+         wildflowers (strictly clear of Amy's face/cheek), and delicate golden-ochre foreground blades
+         sweeping across the lower edge of her white dress.
+      2) Heightened warm-ivory sunlit dress ridges (#FBF7EE) vs cool periwinkle-lavender shadow folds
+         (#A6B5CA) and unified cool slate-blue upper crown sheen on her dark navy-charcoal hair,
+         preserving exact hold stillness (`132 == 133`) and `0%` forbidden colors.
+      3) Coupled additive 3D parity (`r103_*` flags + strict 4-tuple RGBA pigments in `terrain_math.py`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 103 must remain bit-exact on-2s locked (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Clear sunlit peach-cream face/cheek interior (zero wildflower or grass intrusion)
+    face_m = am["head_skin_mask"].copy()
+    for _ in range(2):
+        er = face_m.copy()
+        er[1:, :] &= face_m[:-1, :]
+        er[:-1, :] &= face_m[1:, :]
+        er[:, 1:] &= face_m[:, :-1]
+        er[:, :-1] &= face_m[:, 1:]
+        face_m = er
+    assert int(face_m.sum()) >= 200
+    assert float((c132[face_m, 0] - c132[face_m, 2]).mean()) >= 0.14
+    green_on_face = face_m & (c132[..., 1] > c132[..., 0] + 0.04)
+    assert int(green_on_face.sum()) == 0, "Amy's sunlit face/cheek interior must stay 100% clear of grass"
+
+    # 2) Heightened warm-ivory sunlit dress ridges vs cool periwinkle-lavender shadow folds + cool slate hair sheen
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+    shirt_m = am.get("dress_mask", am["char_mask"] & (~am["head_skin_mask"]) & (~am["hair_mask"]))
+    assert float(np.percentile(luma[shirt_m], 95)) >= 0.88
+    hair_core = am["hair_mask"] & (luma < 0.35)
+    assert int(hair_core.sum()) >= 300
+    assert float((c132[hair_core, 2] - c132[hair_core, 0]).mean()) >= 0.08, "Hair should carry cool navy/slate-blue tone"
+
+    # 3) Coupled 3D parity (additive r103_* flags + strict 4-tuple RGBA pigments)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r103_richer_golden_wheat_sage_olive_midground_clusters"] is True
+    assert g3d["r103_sparse_crisp_white_wildflowers_clear_of_face"] is True
+    assert g3d["r103_delicate_golden_ochre_lower_dress_foreground_blades"] is True
+    assert g3d["r103_cohesive_gouache_dress_ivory_periwinkle_and_slate_hair_sheen"] is True
+    r103_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r103_")]
+    assert len(r103_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

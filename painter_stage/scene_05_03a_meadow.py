@@ -1380,14 +1380,14 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24 + 42 + 58 + 63 + 69 + Round 99: Sculpted folded linen dress planes (#FAF6EB richer cream-ivory
-    # highlight ridges vs #AAB5CC/#8695B8 deeper cool periwinkle-slate fold pockets) & rich indigo-charcoal hair!
+    # Round 24..99 + Round 103: Cohesive gouache dress & hair finish — heightened warm-ivory sunlit ridges
+    # (#FBF7EE) against cool periwinkle-lavender shadow folds (#A6B5CA) & soft unified cool slate-blue crown sheen!
     v_lift = 0.0
-    dress_cream_hi = np.array([0.960, 0.948, 0.908], dtype=np.float32)  # #FAF6EB richer sunlit cream-ivory ridge highlight
-    dress_cream    = np.array([0.938, 0.924, 0.888], dtype=np.float32)  # warm sunlit cream-ivory linen drape body
-    dress_peri_hi  = np.array([0.774, 0.806, 0.876], dtype=np.float32)  # cool periwinkle-slate transition plane
-    dress_peri_shd = np.array([0.668, 0.710, 0.802], dtype=np.float32)  # #AAB5CC deeper cool periwinkle-slate fold pocket
-    dress_peri_dp  = np.array([0.524, 0.584, 0.724], dtype=np.float32)  # #8695B8 deep cool periwinkle-slate fold crease
+    dress_cream_hi = np.array([0.962, 0.950, 0.916], dtype=np.float32)  # #FBF7EE-derived Round 103 heightened warm-ivory sunlit ridge
+    dress_cream    = np.array([0.944, 0.930, 0.896], dtype=np.float32)  # warm sunlit cream-ivory linen drape body
+    dress_peri_hi  = np.array([0.764, 0.802, 0.872], dtype=np.float32)  # cool periwinkle-lavender transition plane
+    dress_peri_shd = np.array([0.651, 0.710, 0.792], dtype=np.float32)  # #A6B5CA Round 103 cool periwinkle-lavender shadow fold
+    dress_peri_dp  = np.array([0.538, 0.602, 0.734], dtype=np.float32)  # deeper cool periwinkle-lavender fold crease
 
     # Round 88 + Round 99: Warmer peach-cream sunlit face (#F5D4B8) with soft rose-sienna cheek transition (#D4A287)
     skin_sun       = np.array([0.954, 0.832, 0.722], dtype=np.float32)  # #F5D4B8 warmer peach-cream sunlit brow/cheek highlight
@@ -1396,12 +1396,12 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     skin_jaw_cool  = np.array([0.752, 0.576, 0.494], dtype=np.float32)  # soft rose-sienna jaw underside tuck
     skin_blush     = np.array([0.908, 0.676, 0.576], dtype=np.float32)  # soft rose-sienna cheek apple blush transition
 
-    hair_deep      = np.array([0.090, 0.116, 0.186], dtype=np.float32)  # deep dark indigo-charcoal hair core
-    hair_mid       = np.array([0.156, 0.198, 0.296], dtype=np.float32)  # swept dark indigo-charcoal mid lock
-    hair_sheen     = np.array([0.294, 0.354, 0.494], dtype=np.float32)  # Round 99 sunlit indigo-charcoal crown sheen
-    hair_sepia_nav = np.array([0.348, 0.352, 0.442], dtype=np.float32)  # subtle sunlit indigo-slate crown lift
-    hair_rim_umber = np.array([0.542, 0.464, 0.394], dtype=np.float32)  # warm sunlit umber-gold hair rim strand
-    hair_rim_gold  = np.array([0.598, 0.528, 0.430], dtype=np.float32)  # warm sunlit amber-ivory crown rim strand
+    hair_deep      = np.array([0.088, 0.114, 0.184], dtype=np.float32)  # deep dark navy-charcoal hair core
+    hair_mid       = np.array([0.156, 0.200, 0.302], dtype=np.float32)  # swept dark navy-charcoal mid lock
+    hair_sheen     = np.array([0.286, 0.356, 0.498], dtype=np.float32)  # Round 103 soft unified cool slate-blue upper crown sheen
+    hair_sepia_nav = np.array([0.338, 0.412, 0.548], dtype=np.float32)  # Round 103 unified cool slate-blue crown sheen lift
+    hair_rim_umber = np.array([0.418, 0.464, 0.556], dtype=np.float32)  # Round 103 soft cool slate-blue rim sheen strand
+    hair_rim_gold  = np.array([0.468, 0.514, 0.602], dtype=np.float32)  # Round 103 soft cool slate-blue crown glint
 
     char_buf = np.zeros((bh, bw, 3), dtype=np.float32)
 
@@ -2030,10 +2030,11 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             capillary_rim=0.0,
         )
 
-    # Layer 2A-right (Round 27 + 51 + 58 + Round 96): Warmer golden-wheat & warm olive-ochre broad-brush gouache
-    # strokes warming the sunlit upper/mid meadow crest behind Amy's upper torso, shoulder & hair!
-    c_r96_golden_wheat = np.array([0.866, 0.788, 0.376], dtype=np.float32)  # #DDC960 warm sunlit golden-wheat crest stroke
-    c_r96_olive_ochre  = np.array([0.758, 0.692, 0.308], dtype=np.float32)  # #C1B04F warm olive-ochre mid-crest gouache stroke
+    # Layer 2A-right (Round 27 + 51 + 58 + Round 96 + Round 103): Richer sunlit golden-wheat & sage-olive
+    # overlapping broad-brush grass clusters enriching the mid-ground meadow around Amy!
+    c_r96_golden_wheat = np.array([0.882, 0.804, 0.384], dtype=np.float32)  # #E1CD62 Round 103 richer sunlit golden-wheat cluster
+    c_r96_olive_ochre  = np.array([0.764, 0.702, 0.314], dtype=np.float32)  # #C3B350 warm golden-olive mid-meadow gouache cluster
+    c_r103_sage_olive  = np.array([0.648, 0.678, 0.286], dtype=np.float32)  # #A5AD49 Round 103 sunlit sage-olive overlapping broad-brush cluster
     rng_rb = np.random.default_rng(2705039)
     for rbi in range(68):
         u_rb = 0.22 + (float(rbi) + float(rng_rb.uniform(0.10, 0.90))) * (0.76 / 68.0)
@@ -2064,6 +2065,32 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             float(rng_rb.uniform(-9.0, 9.0)) * s, hw_rb, flt_b_m[bi_rb], c_rb, None,
             float(rng_rb.uniform(0.62, 0.84)),
             val_mod_tex=(flt_v_m[bi_rb] if flt_v_m is not None else None), val_strength=0.064,
+            capillary_rim=0.0,
+        )
+
+    # Round 103 additive golden-wheat & sunlit sage-olive overlapping broad-brush meadow clusters around Amy
+    rng_r103 = np.random.default_rng(1030503)
+    for r103i in range(16):
+        u_103 = 0.16 + (float(r103i) + float(rng_r103.uniform(0.12, 0.88))) * (0.80 / 16.0)
+        d_103_t = float(rng_r103.uniform(0.04, 0.60))
+        xc_103 = u_103 * float(W)
+        ry_103 = float(_ridge_y(xc_103, W, H))
+        yc_103 = ry_103 + 7.0 * s + d_103_t * (float(H) * 0.84 - ry_103)
+        d_103 = float(np.clip((yc_103 - ry_103) / max(float(H) - ry_103, 1.0), 0.02, 0.98))
+        ph_103 = 4.20 * u_103 + 2.40 * d_103 - 5.40 * t_wind
+        wave_103 = 0.68 * math.sin(ph_103) + 0.32 * math.sin(0.62 * 4.20 * u_103 + 0.85 * 2.40 * d_103 - 3.35 * t_wind + 0.85)
+        L_103 = (82.0 + 90.0 * d_103) * float(rng_r103.uniform(0.86, 1.24)) * s
+        hw_103 = (13.0 + 11.5 * d_103) * float(rng_r103.uniform(0.84, 1.22)) * s
+        ang_103 = math.radians(-24.0 + float(rng_r103.uniform(-20.0, 14.0)) + 4.4 * wave_103) if (r103i % 2 == 0) else math.radians(-64.0 + float(rng_r103.uniform(-16.0, 18.0)) + 4.8 * wave_103)
+        dx_103 = 0.5 * L_103 * math.cos(ang_103)
+        dy_103 = 0.5 * L_103 * math.sin(ang_103)
+        c_103 = c_r96_golden_wheat if (r103i % 3 == 0) else (c_r103_sage_olive if (r103i % 3 == 1) else c_r96_olive_ochre)
+        bi_103 = r103i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_103 - dx_103, yc_103 - dy_103, xc_103 + dx_103 + 4.5 * s * wave_103, yc_103 + dy_103,
+            float(rng_r103.uniform(-8.5, 8.5)) * s, hw_103, flt_b_m[bi_103], c_103, None,
+            float(rng_r103.uniform(0.56, 0.76)),
+            val_mod_tex=(flt_v_m[bi_103] if flt_v_m is not None else None), val_strength=0.062,
             capillary_rim=0.0,
         )
 
@@ -2445,6 +2472,13 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.482, 22.0, 152.0,  7.6, -24.0, -48.0, 0.84, 921.3),  # delicate sunlit olive-gold tuck left of collarbone
         ( 0.876, 20.0, 212.0,  9.2,  14.0,  32.0, 0.88, 921.7),  # delicate sunlit olive-gold tuck across outer dark hair edge
         ( 0.916, 20.0, 238.0,  9.6, -18.0, -38.0, 0.90, 922.1),  # delicate sunlit olive-gold tuck framing far outer hair edge
+        # Round 103: 5 delicate sunlit golden-ochre foreground blades sweeping gracefully across the lower edge
+        # of Amy's white dress (strictly locked to cantilever wind phase -> 0.0 hold drift, 100% clear of face!)
+        ( 0.168, 22.0, 166.0,  7.6,  28.0,  54.0, 0.86, 1030.1),
+        ( 0.258, 22.0, 158.0,  7.4,  24.0,  48.0, 0.85, 1030.5),
+        ( 0.342, 22.0, 148.0,  7.0, -22.0, -44.0, 0.84, 1030.9),
+        ( 0.426, 22.0, 142.0,  6.8,  20.0,  42.0, 0.84, 1031.3),
+        ( 0.464, 22.0, 134.0,  6.6, -18.0, -38.0, 0.83, 1031.7),
     ]
     c_olive_moss_root = np.array([0.132, 0.204, 0.078], dtype=np.float32)  # Round 88 enriched deep olive-moss shadow root
     c_straw_bright = np.array([0.918, 0.846, 0.478], dtype=np.float32)     # Round 88 richer warm-ochre sunlit reed crest
@@ -2581,6 +2615,16 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.044, 0.764, 5.6, 42.0,  0.22,  0.18),
         (0.148, 0.916, 5.8, 38.0,  0.20,  0.18),
         (0.218, 0.896, 5.2, 36.0, -0.18, -0.16),
+        # Round 103: Sparse tiny crisp white wildflowers tucked naturally among mid-ground & lower-edge blades
+        # around Amy (strictly clear of her face & cheek, locked to cantilever wind phase -> 0.0 hold drift!)
+        (0.324, 0.588, 4.0, 38.0,  0.18,  0.16),
+        (0.418, 0.576, 3.8, 36.0, -0.16, -0.14),
+        (0.512, 0.562, 3.8, 36.0,  0.16,  0.14),
+        (0.752, 0.542, 4.2, 40.0, -0.18, -0.16),
+        (0.824, 0.626, 4.4, 40.0,  0.18,  0.16),
+        (0.288, 0.914, 4.0, 32.0,  0.18,  0.16),
+        (0.398, 0.918, 3.8, 32.0, -0.16, -0.14),
+        (0.492, 0.922, 3.8, 30.0,  0.16,  0.14),
     ]
     fl_cream_bright = np.array([0.960, 0.948, 0.896], dtype=np.float32)  # crisp painterly warm-white wildflower dab (<0.962)
     fl_shadow_cup = np.array([0.298, 0.356, 0.168], dtype=np.float32)    # crisp dark-olive calyx shadow for pop

@@ -1130,6 +1130,12 @@ def sculpted_straw_hat_geometry(
             "r100_lr_meadow_olive_ochre_dab": (0.562, 0.594, 0.266, 1.0),
             "r100_lr_meadow_warm_sage_dab": (0.398, 0.468, 0.220, 1.0),
             "r100_lr_meadow_deep_olive_moss": (0.196, 0.262, 0.114, 1.0),
+            "r103_hat_raw_ochre_dfb459": (0.875, 0.706, 0.349, 1.0),
+            "r103_hat_golden_straw_ebd07e": (0.922, 0.816, 0.494, 1.0),
+            "r103_hat_burnt_sienna_a87432": (0.659, 0.455, 0.196, 1.0),
+            "r103_hat_raw_umber_8f5e24": (0.561, 0.369, 0.141, 1.0),
+            "r103_ribbon_ivory_cream_faf6ec": (0.962, 0.948, 0.912, 1.0),
+            "r103_ribbon_lavender_grey_9eacc2": (0.620, 0.675, 0.761, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1146,6 +1152,8 @@ def sculpted_straw_hat_geometry(
         "r98_toasted_sienna_lower_right_crown_brim_crescent": True,
         "r98_bolder_concentric_radial_braided_straw_strokes": True,
         "r100_expressive_lr_meadow_directional_gouache_strokes": True,
+        "r103_expressive_chunky_radial_concentric_gouache_straw_weave": True,
+        "r103_sculpted_folded_ribbon_lavender_grey_creases": True,
     }
 
 
@@ -1322,7 +1330,13 @@ def sculpted_linen_skirt_geometry(
             "r100_skirt_sunlit_ivory_plane_f8f4ec": (0.962, 0.952, 0.922, 1.0),
             "r100_skirt_beveled_periwinkle_b2bdd2": (0.698, 0.741, 0.824, 1.0),
             "r100_skirt_angular_slate_facet_9ba8c0": (0.608, 0.659, 0.753, 1.0),
+            "r103_skirt_ivory_cream_top_fold_faf6ec": (0.962, 0.950, 0.914, 1.0),
+            "r103_skirt_lavender_grey_crease_9eacc2": (0.620, 0.675, 0.761, 1.0),
+            "r103_skirt_hem_grass_dark_olive": (0.238, 0.302, 0.118, 1.0),
+            "r103_skirt_hem_grass_golden_ochre": (0.808, 0.768, 0.336, 1.0),
         },
+        "r103_crisp_linen_dress_pleats_lavender_grey_creases": True,
+        "r103_grounded_hem_edge_overlapping_grass_blades": True,
     }
 
 
@@ -4067,6 +4081,9 @@ def compute_05_04a_tufted_hollow_grass(
         "r101_velvety_muted_golden_olive_raw_ochre_turf": True,
         "r101_organic_mottled_dry_brush_gouache_dabs": True,
         "r101_smooth_translucent_olive_moss_cast_shadow_no_harsh_edge": True,
+        "r103_calmer_raw_olive_warm_ochre_moss_turf": True,
+        "r103_broader_soft_dappled_mossy_olive_shadow_islands": True,
+        "r103_painterly_mossy_umber_bristle_feathered_cast_shadow": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -4169,6 +4186,10 @@ def compute_05_04a_tufted_hollow_grass(
             "r101_05_04a_turf_mid_olive_7e823c": (0.494, 0.510, 0.235, 1.0),
             "r101_05_04a_turf_deeper_moss_4f5a2b": (0.310, 0.353, 0.169, 1.0),
             "r101_05_04a_shadow_smooth_olive_moss": (0.282, 0.322, 0.145, 1.0),
+            "r103_05_04a_turf_muted_golden_olive_989d4a": (0.596, 0.616, 0.290, 1.0),
+            "r103_05_04a_turf_raw_olive_788034": (0.471, 0.502, 0.204, 1.0),
+            "r103_05_04a_turf_dappled_moss_555e25": (0.333, 0.369, 0.145, 1.0),
+            "r103_05_04a_shadow_mossy_umber_3b421d": (0.231, 0.259, 0.114, 1.0),
         },
     }
 
@@ -5040,6 +5061,10 @@ def compute_05_03a_botanical_grass_mesh(
         "r101_hazier_sun_warmed_cerulean_periwinkle_sky": True,
         "r101_broader_softer_horizon_cream_cumulus_banks": True,
         "r101_airy_sunlit_golden_ochre_warm_olive_behind_hair": True,
+        "r103_richer_golden_wheat_sage_olive_midground_clusters": True,
+        "r103_sparse_crisp_white_wildflowers_clear_of_face": True,
+        "r103_delicate_golden_ochre_lower_dress_foreground_blades": True,
+        "r103_cohesive_gouache_dress_ivory_periwinkle_and_slate_hair_sheen": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -5101,6 +5126,11 @@ def compute_05_03a_botanical_grass_mesh(
             "r101_sky_horizon_haze_d2e1ec": (0.822, 0.882, 0.924, 1.0),
             "r101_hair_bg_sunlit_golden_ochre_b8a84c": (0.722, 0.659, 0.298, 1.0),
             "r101_hair_bg_warm_olive_7e8436": (0.494, 0.518, 0.212, 1.0),
+            "r103_midground_golden_wheat_cluster": (0.882, 0.804, 0.384, 1.0),
+            "r103_midground_sage_olive_cluster": (0.542, 0.584, 0.238, 1.0),
+            "r103_dress_warm_ivory_ridge_fbf7ee": (0.962, 0.950, 0.916, 1.0),
+            "r103_dress_periwinkle_lavender_fold_a6b5ca": (0.651, 0.710, 0.792, 1.0),
+            "r103_hair_unified_cool_slate_blue_sheen": (0.286, 0.356, 0.498, 1.0),
         },
     }
 
