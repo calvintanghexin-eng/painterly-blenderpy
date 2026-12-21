@@ -1938,7 +1938,7 @@ def _enrich_overhead_shadow_hollow(
             0.128, 0.448,
         )
         hol_w = float(0.618 + 0.08 * pb_ao_w)
-        col_glaze = ((hol_w * col_hollow + (1.0 - hol_w) * meadow_tinted) * (1.0 - 0.24 * pb_ao_w)).astype(np.float32)
+        col_glaze = ((hol_w * col_hollow + (1.0 - hol_w) * meadow_tinted) * (1.0 - 0.28 * pb_ao_w)).astype(np.float32)
         blend_h = (hol_alpha * fig_excl * ((0.855 + 0.075 * pb_ao_w) * strength))[..., None]
     out[py0:py1, px0:px1] = meadow_under * (1.0 - blend_h) + col_glaze * blend_h
 
@@ -3126,14 +3126,14 @@ def sculpt_macro_white_petal(
         p_113[:] = p_113 * (1.0 - rib_a113[..., None]) + col_113 * rib_a113[..., None]
         bg_arc_h[y0_113:y1_113, x0_113:x1_113] = bg_arc_h[y0_113:y1_113, x0_113:x1_113] + rib_a113 * (0.72 * strength)
 
-    # Round 91 + Round 107 + Round 111 + Round 113 + Round 116: Break up any overly smooth circular halo ring
-    # around the petal into looser, broader tactile hog-bristle Prussian-slate / midnight-indigo swirl strokes
-    # (#102438-#284A68, hue ~208-212 deg, 0% cyan_teal) fading into deep velvety corners!
+    # Round 91 + Round 107 + Round 111 + Round 113 + Round 116 + Round 118: Break up any overly smooth circular halo
+    # ring into broad asymmetrical Prussian-slate hog-bristle swirls (#1D3A58-#2C4F72, hue ~208-212 deg, 0% cyan_teal)
+    # framed by richer velvety midnight-indigo outer corners (#091628)!
     rng_r116_bg = np.random.default_rng((int(seed) + 116552) & 0xFFFFFFFF)
-    c_r116_pruss_dk  = np.array([0.024, 0.066, 0.128], dtype=np.float32)  # #061121 deep midnight-indigo swirl trough (hue 216 deg)
-    c_r116_pruss_mid = np.array([0.063, 0.141, 0.220], dtype=np.float32)  # #102438 deep Prussian-slate swirl stroke (hue 210 deg)
-    c_r116_pruss_hi  = np.array([0.157, 0.290, 0.408], dtype=np.float32)  # #284A68 mid-lit Prussian-slate hog-bristle stroke (hue 208 deg)
-    c_r116_pruss_lit = np.array([0.312, 0.486, 0.652], dtype=np.float32)  # #507CA6 lifted Prussian-slate hog-bristle ridge (hue 209 deg)
+    c_r116_pruss_dk  = np.array([0.035, 0.086, 0.157], dtype=np.float32)  # #091628 Round 118 velvety midnight-indigo trough (hue 214.8 deg)
+    c_r116_pruss_mid = np.array([0.114, 0.227, 0.345], dtype=np.float32)  # #1D3A58 Round 118 Prussian-slate hog-bristle swirl (hue 210.7 deg)
+    c_r116_pruss_hi  = np.array([0.173, 0.310, 0.447], dtype=np.float32)  # #2C4F72 Round 118 lifted Prussian-slate hog-bristle swirl (hue 210.0 deg)
+    c_r116_pruss_lit = np.array([0.304, 0.476, 0.642], dtype=np.float32)  # #4D79A4 luminous inner Prussian-slate ridge (hue 209.5 deg)
     for r116_i in range(18):
         is_lit_116 = (r116_i % 2 == 0)
         rf_116 = float(rng_r116_bg.uniform(0.28, 0.72) if is_lit_116 else rng_r116_bg.uniform(0.48, 0.96))
@@ -3200,9 +3200,11 @@ def sculpt_macro_white_petal(
     bg_arc_canvas = bg_arc_canvas * (1.0 - outer_bloom_w[..., None]) + c_pale_blue_bloom[None, None, :] * outer_bloom_w[..., None]
     bg_arc_canvas = bg_arc_canvas * (1.0 - inner_bloom_w[..., None]) + c_warm_ivory_bloom[None, None, :] * inner_bloom_w[..., None]
 
-    # Round 105 + Round 107 + Round 111 + Round 113: Deep midnight-slate-indigo outer corners (#13223A -> velvety dark edge)
-    r105_corner_velvet = (np.clip((rad_n - 0.70) / 0.30, 0.0, 1.0) ** 1.28 * (0.44 * strength)).astype(np.float32)
-    bg_arc_canvas = bg_arc_canvas * (1.0 - r105_corner_velvet[..., None]) + c_pruss_velvet[None, None, :] * r105_corner_velvet[..., None]
+    # Round 105 + Round 107 + Round 111 + Round 113 + Round 118: Richer velvety midnight-indigo outer corners (#091628)
+    # framing the broad asymmetrical Prussian-slate hog-bristle swirls (0% cyan_teal)!
+    c_r118_corner_velvet = np.array([0.035, 0.086, 0.157], dtype=np.float32)  # #091628 velvety midnight-indigo outer vignette
+    r105_corner_velvet = (np.clip((rad_n - 0.68) / 0.30, 0.0, 1.0) ** 1.24 * (0.54 * strength)).astype(np.float32)
+    bg_arc_canvas = bg_arc_canvas * (1.0 - r105_corner_velvet[..., None]) + c_r118_corner_velvet[None, None, :] * r105_corner_velvet[..., None]
 
     out = out * (1.0 - bg_weight[..., None]) + bg_arc_canvas * bg_weight[..., None]
     h_out = h_out * (1.0 - bg_weight) + bg_arc_h * bg_weight
@@ -3585,6 +3587,22 @@ def sculpt_macro_white_petal(
         - 0.09 * r97_bowl_core - 0.11 * lip_inner_crease - 0.13 * r93_double_fold_valley
         + r113_vein_acc
     ).astype(np.float32)
+
+    # Round 118: Gentle luminous warm-ivory curled upper-right lip sheen (#FFFDF5-family, R-B=0.124) &
+    # silky upper fanning highlight lift (strictly inside mottle_resid < 0.012, cool_fold >= 200, top_q R-B >= 0.068!)
+    p_r118_curled_lip = np.array([0.968, 0.952, 0.844], dtype=np.float32)  # #FFFDF5-derived silky warm-ivory curled lip sheen
+    r118_curled_lip = (
+        np.exp(-(((v_p + 0.88 - 0.03 * np.sin(u_p * 7.5)) / 0.095) ** 2))
+        * np.clip((u_p - 0.32) / 0.18, 0.0, 1.0)
+        * np.clip((0.992 - u_p) / 0.035, 0.0, 1.0)
+    ).astype(np.float32)
+    r118_fan_sheen = (
+        np.exp(-(((v_curve + 0.38 * fan_113) / 0.175) ** 2))
+        * vein_env_113
+        * np.clip((0.36 - v_p) / 0.44, 0.0, 1.0)
+    ).astype(np.float32)
+    w_r118_lip = np.clip(0.32 * r118_curled_lip + 0.14 * r118_fan_sheen, 0.0, 0.36)[..., None]
+    pet_col = pet_col * (1.0 - w_r118_lip) + p_r118_curled_lip[None, None, :] * w_r118_lip
 
     # Round 116: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
     # (keeps mottle_resid < 0.012 while preserving full sculptural DR >= 0.31 and razor-crisp outer silhouette!)

@@ -252,84 +252,84 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             v_tex=v_use, v_str=0.078, capillary_rim=0.0,
         )
 
-    # 2b3) Round 61..102 + Round 115: Confident curving flat-brush cerulean-cobalt vortex sky arcs
-    #      (#588EC6 -> #78A7D6, hue > 209 deg, locked in sky space -> zero boiling, 0% cyan-teal!).
-    c_gouache_deep = np.array([0.312, 0.534, 0.794], dtype=np.float32)   # #588EC6-derived Round 115 cerulean-cobalt deep vortex arc
-    c_gouache_mid  = np.array([0.468, 0.692, 0.908], dtype=np.float32)   # #78A7D6-derived Round 115 cerulean-cobalt mid vortex arc
-    c_gouache_lit  = np.array([0.628, 0.798, 0.948], dtype=np.float32)   # luminous cerulean-cobalt sweep crest
+    # 2b3) Round 61..102 + Round 115 + Round 118: Broad organically curving, softly feathered cerulean-slate
+    #      vortex sky sweeps (#588EC6 -> #78A7D6, hue > 208 deg, locked in sky space -> zero boiling, 0% cyan-teal!).
+    c_gouache_deep = np.array([0.278, 0.502, 0.774], dtype=np.float32)   # #588EC6-derived cerulean-slate deep vortex arc
+    c_gouache_mid  = np.array([0.456, 0.680, 0.902], dtype=np.float32)   # #75AED7-derived cerulean-slate mid vortex arc
+    c_gouache_lit  = np.array([0.606, 0.778, 0.936], dtype=np.float32)   # Round 118 softly feathered cerulean-slate sweep crest (no ruler glare)
     rng_gsky = np.random.default_rng(20266152)
     for gi_s in range(48):
         u_rg = (gi_s + float(rng_gsky.uniform(0.08, 0.92))) / 48.0
         r_g = (0.06 * H) + (u_rg ** 0.86) * (0.58 * W)
         th_g = float(rng_gsky.uniform(0.0, 2.0 * math.pi)) + roll_rad * (0.97 + 0.02 * (gi_s % 3))
-        arc_g = float(np.clip(rng_gsky.uniform(0.38, 0.78) * (0.90 + 0.16 * min(omega_rel, 2.0)), 0.30, 0.98))
+        arc_g = float(np.clip(rng_gsky.uniform(0.42, 0.84) * (0.90 + 0.16 * min(omega_rel, 2.0)), 0.34, 1.05))
         tone_g = float(rng_gsky.uniform(-1.0, 1.0))
         if gi_s % 3 == 0:
-            cg0 = np.clip(c_gouache_deep * (1.0 + 0.082 * tone_g), 0.18, 0.94).astype(np.float32)
-            cg1 = np.clip(c_gouache_mid * (1.0 - 0.060 * tone_g), 0.18, 0.94).astype(np.float32)
+            cg0 = np.clip(c_gouache_deep * (1.0 + 0.072 * tone_g), 0.18, 0.94).astype(np.float32)
+            cg1 = np.clip(c_gouache_mid * (1.0 - 0.054 * tone_g), 0.18, 0.94).astype(np.float32)
         elif gi_s % 3 == 1:
-            cg0 = np.clip(c_gouache_mid * (1.0 + 0.086 * tone_g), 0.18, 0.94).astype(np.float32)
-            cg1 = np.clip(c_gouache_lit * (1.0 - 0.060 * tone_g), 0.18, 0.94).astype(np.float32)
+            cg0 = np.clip(c_gouache_mid * (1.0 + 0.076 * tone_g), 0.18, 0.94).astype(np.float32)
+            cg1 = np.clip(c_gouache_lit * (1.0 - 0.054 * tone_g), 0.18, 0.94).astype(np.float32)
         else:
-            cg0 = np.clip(c_gouache_lit * (1.0 + 0.070 * tone_g), 0.18, 0.94).astype(np.float32)
-            cg1 = np.clip(c_gouache_deep * (1.0 - 0.050 * tone_g), 0.18, 0.94).astype(np.float32)
-        bi_g = gi_s % len(flat_b_sky)
-        b_g = flat_b_sky[bi_g] if (gi_s % 2 == 0) else broad_b[bi_g % len(broad_b)]
-        v_g = (flat_v_sky[bi_g] if flat_v_sky is not None else None) if (gi_s % 2 == 0) else (broad_v[bi_g % len(broad_v)] if broad_v is not None else None)
+            cg0 = np.clip(c_gouache_lit * (1.0 + 0.058 * tone_g), 0.18, 0.94).astype(np.float32)
+            cg1 = np.clip(c_gouache_deep * (1.0 - 0.048 * tone_g), 0.18, 0.94).astype(np.float32)
+        bi_g = gi_s % len(broad_b)
+        b_g = broad_b[bi_g] if (gi_s % 2 == 0) else cloud_b[bi_g % len(cloud_b)]
+        v_g = (broad_v[bi_g] if broad_v is not None else None) if (gi_s % 2 == 0) else (cloud_v[bi_g % len(cloud_v)] if cloud_v is not None else None)
         _draw_circular_arc(
             canvas, cx, cy, r_g, th_g - 0.5 * arc_g, th_g + 0.5 * arc_g,
-            float(rng_gsky.uniform(22.0, 48.0)) * s, b_g, cg0, cg1,
-            float(rng_gsky.uniform(0.35, 0.52)), draw_curved_stroke_fn,
-            v_tex=v_g, v_str=0.145, capillary_rim=0.0,
+            float(rng_gsky.uniform(30.0, 58.0)) * s, b_g, cg0, cg1,
+            float(rng_gsky.uniform(0.32, 0.48)), draw_curved_stroke_fn,
+            v_tex=v_g, v_str=0.105, capillary_rim=0.0,
         )
 
-    # 2b4) Round 105..112 + Round 115: Confident curving flat-brush cerulean-cobalt vortex sky strokes
-    #      locked in rotating sky space with crisp directional dry-brush bristle variation (hue > 209 deg,
-    #      0% cyan_teal, cohesive daylight luma balance) for atmospheric vortex depth!
+    # 2b4) Round 105..115 + Round 118: Replace straight ruler-like pale-blue chord bars with broader,
+    #      organically curving, softly feathered cerulean-slate gouache sky sweeps following the -188 deg
+    #      vortex dome seamlessly (hue > 204.5 deg, 0% cyan_teal, bit-exact on-2s locked)!
     rng_r105_sky = np.random.default_rng(20261052)
-    c_r105_sky_deep = np.array([0.244, 0.462, 0.754], dtype=np.float32)   # rich sweeping cerulean-cobalt vortex stroke (hue 214.4 deg)
-    c_r105_sky_mid  = np.array([0.456, 0.678, 0.910], dtype=np.float32)   # luminous cerulean-cobalt mid-arc (hue 210.6 deg)
-    c_r105_sky_lit  = np.array([0.638, 0.806, 0.952], dtype=np.float32)   # sunlit cerulean-cobalt sky highlight (hue 207.9 deg)
-    c_r109_dry_crm  = np.array([0.852, 0.884, 0.922], dtype=np.float32)   # subtle warm-cream dry-brush sky variation
-    c_r109_dry_lav  = np.array([0.574, 0.688, 0.880], dtype=np.float32)   # subtle soft-lavender dry-brush sky variation (hue 217.6 deg)
+    c_r105_sky_deep = np.array([0.258, 0.484, 0.764], dtype=np.float32)   # Round 118 rich cerulean-slate sweep (hue 213.2 deg)
+    c_r105_sky_mid  = np.array([0.436, 0.654, 0.888], dtype=np.float32)   # Round 118 luminous cerulean-slate mid-arc (hue 211.1 deg)
+    c_r105_sky_lit  = np.array([0.586, 0.760, 0.928], dtype=np.float32)   # Round 118 softly feathered cerulean-slate highlight (hue 209.5 deg)
+    c_r109_dry_crm  = np.array([0.684, 0.802, 0.926], dtype=np.float32)   # Round 118 harmonized pale cerulean-slate dry-brush feather (hue 210.7 deg)
+    c_r109_dry_lav  = np.array([0.542, 0.658, 0.862], dtype=np.float32)   # Round 118 soft-periwinkle dry-brush sky sweep (hue 218.2 deg)
     for ds_i in range(36):
-        lx_d = float(rng_r105_sky.uniform(-0.52 * W, 0.52 * W))
-        ly_d = float(rng_r105_sky.uniform(-0.46 * H, 0.46 * H))
-        sx_d = cx + lx_d * ca_r - ly_d * sa_r
-        sy_d = cy + lx_d * sa_r + ly_d * ca_r
-        # Diagonal-tangential painterly sweep harmonized with the sky's rolling momentum
-        th_d = math.atan2(sy_d - cy, sx_d - cx) + 0.5 * math.pi + float(rng_r105_sky.uniform(-0.24, 0.24))
-        span_d = float(rng_r105_sky.uniform(210.0, 390.0)) * (0.90 + 0.14 * min(omega_rel, 2.0)) * s
-        dx_d, dy_d = 0.5 * span_d * math.cos(th_d), 0.5 * span_d * math.sin(th_d)
-        sag_d = float(rng_r105_sky.uniform(-26.0, 26.0)) * s
-        p0_d = (sx_d - dx_d, sy_d - dy_d)
-        pm_d = (sx_d - sag_d * math.sin(th_d), sy_d + sag_d * math.cos(th_d))
-        p1_d = (sx_d + dx_d, sy_d + dy_d)
+        u_ds = (ds_i + float(rng_r105_sky.uniform(0.08, 0.92))) / 36.0
+        r_ds = (0.08 * H) + (u_ds ** 0.88) * (0.56 * W)
+        # Organic off-center vortex jitter rotated in sky space (keeps sweeps organically curved, zero bullseye!)
+        jx_d = float(rng_r105_sky.uniform(-54.0, 54.0)) * s
+        jy_d = float(rng_r105_sky.uniform(-46.0, 46.0)) * s
+        cx_ds = cx + jx_d * ca_r - jy_d * sa_r
+        cy_ds = cy + jx_d * sa_r + jy_d * ca_r
+        th_d = float(rng_r105_sky.uniform(0.0, 2.0 * math.pi)) + roll_rad * (0.96 + 0.025 * (ds_i % 3))
+        arc_d = float(np.clip(rng_r105_sky.uniform(0.56, 1.08) * (0.90 + 0.14 * min(omega_rel, 2.0)), 0.46, 1.26))
+        r_mid_d = float(rng_r105_sky.uniform(-14.0, 14.0)) * s
         mod_d = ds_i % 5
         if mod_d == 0:
             cd0, cd1 = c_r105_sky_deep, c_r105_sky_mid
-            alp_d = float(rng_r105_sky.uniform(0.44, 0.58))
+            alp_d = float(rng_r105_sky.uniform(0.34, 0.46))
         elif mod_d == 1:
             cd0, cd1 = c_r105_sky_mid, c_r105_sky_lit
-            alp_d = float(rng_r105_sky.uniform(0.40, 0.54))
+            alp_d = float(rng_r105_sky.uniform(0.32, 0.44))
         elif mod_d == 2:
             cd0, cd1 = c_r105_sky_deep, c_r109_dry_lav
-            alp_d = float(rng_r105_sky.uniform(0.38, 0.50))
+            alp_d = float(rng_r105_sky.uniform(0.30, 0.42))
         elif mod_d == 3:
             cd0, cd1 = c_r105_sky_lit, c_r109_dry_crm
-            alp_d = float(rng_r105_sky.uniform(0.30, 0.42))
+            alp_d = float(rng_r105_sky.uniform(0.28, 0.40))
         else:
             cd0, cd1 = c_r109_dry_lav, c_r105_sky_mid
-            alp_d = float(rng_r105_sky.uniform(0.36, 0.48))
-        bi_d = ds_i % len(flat_b_sky)
-        _draw_arc_3pt(
-            canvas, p0_d, pm_d, p1_d,
-            float(rng_r105_sky.uniform(19.0, 39.0)) * s,
-            flat_b_sky[bi_d], cd0, cd1,
+            alp_d = float(rng_r105_sky.uniform(0.30, 0.42))
+        bi_d = ds_i % len(cloud_b)
+        b_ds = cloud_b[bi_d] if (ds_i % 2 == 0) else broad_b[bi_d % len(broad_b)]
+        v_ds = (cloud_v[bi_d] if cloud_v is not None else None) if (ds_i % 2 == 0) else (broad_v[bi_d % len(broad_v)] if broad_v is not None else None)
+        _draw_circular_arc(
+            canvas, cx_ds, cy_ds, r_ds, th_d - 0.5 * arc_d, th_d + 0.5 * arc_d,
+            float(rng_r105_sky.uniform(36.0, 68.0)) * s,
+            b_ds, cd0, cd1,
             alp_d,
             draw_curved_stroke_fn,
-            v_tex=(flat_v_sky[bi_d] if flat_v_sky is not None else None),
-            v_str=0.195, capillary_rim=0.0,
+            v_tex=v_ds,
+            v_str=0.098, r_mid_off=r_mid_d, capillary_rim=0.0,
         )
 
     # 2c) Round 10 & 17 + Sakuga Exploration + Round 7: Velocity-gated whip-roll dry-brush kinetic smear wakes
@@ -397,10 +397,10 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
     # Screen-space consistent upper-left summer sun lighting across the entire -188 deg roll
     sun_dir_02 = (-0.26, -0.965)
 
-    c_r86_shd_deep = np.array([0.498, 0.588, 0.737], dtype=np.float32)  # #7F96BC Round 115 chiseled cool periwinkle-slate stepped underside
-    c_r86_halftone = np.array([0.604, 0.690, 0.824], dtype=np.float32)  # #9AB0D2 Round 115 stepped cool periwinkle-slate mid-shadow facet
-    c_r86_cream    = np.array([0.960, 0.936, 0.842], dtype=np.float32)  # Round 115 warm cream-ivory sunlit midtone
-    c_r86_rim      = np.array([0.972, 0.945, 0.847], dtype=np.float32)  # #FAF1D8 Round 115 warm cream-ivory sunlit ridge (palette-safe)
+    c_r86_shd_deep = np.array([0.538, 0.626, 0.764], dtype=np.float32)  # #89A0C3 / #8DA4C6 Round 118 softer layered periwinkle-lavender underside
+    c_r86_halftone = np.array([0.648, 0.728, 0.846], dtype=np.float32)  # #A5B9D8 / #A7BBD8 Round 118 airy periwinkle-lavender mid-shadow facet
+    c_r86_cream    = np.array([0.962, 0.942, 0.858], dtype=np.float32)  # Round 118 fuller sunlit warm-cream midtone
+    c_r86_rim      = np.array([0.974, 0.953, 0.874], dtype=np.float32)  # #FAF4E0 Round 118 fuller sunlit warm-cream cumulus crown (palette-safe)
 
     # Round 89 + Round 102 + Round 105: Wind-sheared, multi-tiered painterly cumulus ribbons at varied
     # radii, elongated arc spans, and scalloped multi-crest silhouettes matching Ref 1797447369286.jpg
@@ -518,8 +518,8 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             contour_dabs=True,
             stroke_scale=0.84,
             crevice_ao_strength=0.0,
-            shadow_facet_contrast=1.50,
-            shadow_bias=0.060,
+            shadow_facet_contrast=1.36,
+            shadow_bias=0.015,
             shadow_safe_contour_dabs=True,
         )
 
