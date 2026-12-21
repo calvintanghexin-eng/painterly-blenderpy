@@ -22028,6 +22028,241 @@ def test_round107_05_03a_warm_ivory_dress_airy_sage_ochre_grass_and_daisies():
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 108 Tests: 05-03b Cylindrical Crown Volume, Sculpted Dress Mound &
+# Varied UR Meadow Patches; 05-04a Calm Raw-Olive Central Meadow & Warmer
+# Translucent Cast Shadow; 05-04b Airy Feathered Cumulus Plume, Crisper
+# Backlit Finger Contrast & Varied Arching Reeds
+# ===========================================================================
+
+
+def test_round108_05_03b_crown_volume_sculpted_dress_and_varied_ur_meadow():
+    """Verify Round 108 `05-03b` Overhead Straw Hat, Dress Mound & UR Meadow:
+      1) Strengthened cylindrical crown 3D definition: crisper sunlit warm-honey crown rim contrasting
+         deeper toasted-sienna/raw-umber shaded right-side crown wall, with spotless cream ribbon.
+      2) Enriched lower-left white linen dress mound with crisper sunlit warm-ivory ridge crests and
+         deeper cool slate-periwinkle fold crevices (zero stray green specks).
+      3) Upper-right meadow around hat brim broken up with chunkier, varied warm sage-olive and
+         olive-ochre flat-brush gouache grass patches while preserving ENE wind-wave flow and on-2s lock.
+      4) Coupled additive 3D parity (`r108_*` flags & strict 4-tuple RGBA in `terrain_math.py`).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(108038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=108038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=108038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 108 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Strengthened cylindrical crown 3D definition (lit UL rim vs shaded right crown wall)
+    hat_core = hat_m & (~rib_m)
+    hat_dr = float(np.percentile(luma[hat_core], 95) - np.percentile(luma[hat_core], 5))
+    assert hat_dr >= 0.24, f"Expected Round 108 cylindrical crown + brim DR >= 0.24, got {hat_dr:.4f}"
+
+    # 2) Sculpted lower-left white linen dress mound (crisper warm-ivory ridges vs deeper slate-periwinkle crevices, 0 green specks)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.28, f"Expected Round 108 linen dress fold DR >= 0.28, got {sk_dr:.4f}"
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 3) Varied upper-right meadow patches around hat brim (broken-up tonal variation, not uniform dark wash)
+    ur_meadow = (xx >= 0.68 * W) & (yy <= 0.46 * H) & (~hat_m)
+    ur_dr = float(np.percentile(luma[ur_meadow], 95) - np.percentile(luma[ur_meadow], 5))
+    assert ur_dr >= 0.14, f"Expected varied Round 108 UR meadow patch DR >= 0.14, got {ur_dr:.4f}"
+    assert float(np.median(luma[ur_meadow])) >= 0.36, f"Expected lifted varied UR meadow median >= 0.36, got {float(np.median(luma[ur_meadow])):.4f}"
+
+    # 4) Coupled additive 3D parity (`r108_*` flags & strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r108_cylindrical_crown_3d_rim_and_shaded_wall"] is True
+    assert hat_3d["r108_varied_ur_meadow_sage_olive_ochre_patches"] is True
+    assert sk_3d["r108_crisper_warm_ivory_ridges_and_deeper_slate_periwinkle_crevices"] is True
+    for name, sp, min_k in (("straw_hat", hat_3d, 4), ("linen_skirt", sk_3d, 3)):
+        r108_keys = [k for k in sp["pigments_rgba"] if k.startswith("r108_")]
+        assert len(r108_keys) >= min_k, f"{name} expected >= {min_k} Round 108 RGBA pigments"
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round108_05_04a_calm_raw_olive_central_meadow_and_warm_translucent_shadow():
+    """Verify Round 108 `05-04a` High-Angle Pullback:
+      1) Calmed central band behind boy & shadow into unified muted raw-olive & warm sage-ochre gouache
+         meadow (#7A8234-#969842), keeping boy's crisp white shirt as unmistakable focal accent & DR >= 0.44.
+      2) Lifted, warmer translucent mossy-olive cast shadow (#4E5826-#5C662E) letting painted grass brushwork
+         read through cleanly while staying 100% halo-free and bit-exact on-2s locked (`176 == 177`).
+      3) Coupled additive 3D parity (`r108_*` flags & strict 4-tuple RGBA in `terrain_math.py`).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(108041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=108041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=108041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 108 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    dr = float(np.percentile(luma, 95) - np.percentile(luma, 5))
+    assert dr >= 0.44, f"Expected 05-04a Round 108 DR >= 0.44, got {dr:.4f}"
+
+    # 1) Calmed central meadow band between shadow and boy (no over-bright chartreuse-yellow band)
+    ctr_meadow = luma[int(0.30 * H):int(0.72 * H), int(0.39 * W):int(0.47 * W)]
+    shirt_roi = luma[int(0.31 * H):int(0.47 * H), int(0.51 * W):int(0.57 * W)]
+    assert float(np.median(ctr_meadow)) <= 0.66, f"Expected calmed central raw-olive meadow median <= 0.66, got {float(np.median(ctr_meadow)):.4f}"
+    assert float(np.percentile(shirt_roi, 80)) >= float(np.median(ctr_meadow)) + 0.22
+
+    # 2) Lifted, warmer translucent mossy-olive cast shadow (#4E5826-#5C662E)
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert float(np.percentile(hol_luma, 50)) >= 0.32, f"Expected lifted translucent mossy-olive shadow >= 0.32, got {float(np.percentile(hol_luma, 50)):.4f}"
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.11
+
+    # 3) Coupled additive 3D parity (`r108_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r108_calm_muted_raw_olive_sage_ochre_central_meadow"] is True
+    assert hol_3d["r108_lifted_warmer_translucent_mossy_olive_cast_shadow"] is True
+    r108_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r108_")]
+    assert len(r108_keys) >= 4
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round108_05_04b_airy_feathered_plume_crisper_finger_contrast_and_varied_reeds():
+    """Verify Round 108 `05-04b` Backlit Hand & Sky (`05-06a..e` 100% untouched):
+      1) Airier, more feathered upper-left diagonal cumulus ribbon with crisp warm cream-ivory sunlit tufts
+         and soft cool periwinkle-lavender underside flecks, preserving an open luminous cerulean-azure sky
+         pocket (hue > 203.5 deg, sat <= 0.52, 0% cyan_teal) between fingertips and upper-right clouds.
+      2) Slightly crisper warm golden-peach finger silhouettes against deeper warm rose-terracotta palm-hollow
+         & inter-finger valley shading strictly inside `hand_mask` (keeping `is_cuff_zone` spotless) and
+         subtle organic curve variation across arching framing reeds.
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r108_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(108048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=108048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=108048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 108 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-04b Round 108 failed palette safety: {forb}"
+
+    # 1) Open luminous cerulean-azure sky pocket between fingertips and UR clouds (hue > 203.5 deg, sat <= 0.52)
+    ur_sky = out0[int(0.06 * H):int(0.34 * H), int(0.56 * W):int(0.74 * W)]
+    r_s, g_s, b_s = ur_sky[..., 0], ur_sky[..., 1], ur_sky[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sat_s = delta_s / np.maximum(cmax_s, 1e-5)
+    sky_px = (b_s > g_s + 0.04) & (sat_s > 0.18)
+    assert int(sky_px.sum()) >= 160
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.5
+    assert float(np.median(sat_s[sky_px])) <= 0.52
+
+    # 2) Crisper backlit hand modeling (central palm luminous > 0.52, strong hand value contrast)
+    palm_roi = out0[int(0.56 * H):int(0.70 * H), int(0.45 * W):int(0.55 * W)]
+    palm_luma = 0.2126 * palm_roi[..., 0] + 0.7152 * palm_roi[..., 1] + 0.0722 * palm_roi[..., 2]
+    assert float(palm_luma.mean()) > 0.52
+
+    # 3) Varied arching framing reeds with strong sunlit rim vs deep olive-umber stalk contrast
+    reed_roi = out0[int(0.54 * H):int(0.96 * H), 0:int(0.20 * W)]
+    r_veg = (reed_roi[..., 1] > reed_roi[..., 2] + 0.08) & (reed_roi[..., 0] > reed_roi[..., 2] + 0.06)
+    assert float(r_veg.mean()) >= 0.65
+    r_luma = 0.2126 * reed_roi[r_veg, 0] + 0.7152 * reed_roi[r_veg, 1] + 0.0722 * reed_roi[r_veg, 2]
+    assert float(np.percentile(r_luma, 95) - np.percentile(r_luma, 5)) >= 0.36
+
+    # 4) Coupled additive 3D parity (`r108_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    grass_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=292)
+    assert plume_3d["r108_airy_feathered_diagonal_cumulus_ribbon"] is True
+    assert plume_3d["r108_crisper_golden_peach_fingers_and_rose_terracotta_valleys"] is True
+    assert grass_3d["r108_subtle_organic_curve_varied_arching_reeds"] is True
+    for sp, min_k in ((plume_3d, 3), (grass_3d, 3)):
+        r108_keys = [k for k in sp["pigments_rgba"] if k.startswith("r108_")]
+        assert len(r108_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
