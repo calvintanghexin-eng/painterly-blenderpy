@@ -1136,6 +1136,10 @@ def sculpted_straw_hat_geometry(
             "r103_hat_raw_umber_8f5e24": (0.561, 0.369, 0.141, 1.0),
             "r103_ribbon_ivory_cream_faf6ec": (0.962, 0.948, 0.912, 1.0),
             "r103_ribbon_lavender_grey_9eacc2": (0.620, 0.675, 0.761, 1.0),
+            "r106_hat_toasted_honey_ochre_dcaa52": (0.863, 0.667, 0.322, 1.0),
+            "r106_hat_golden_straw_e7be68": (0.906, 0.745, 0.408, 1.0),
+            "r106_hat_toasted_sienna_aa722e": (0.667, 0.447, 0.180, 1.0),
+            "r106_hat_crown_groove_sienna_925e22": (0.573, 0.369, 0.133, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1154,6 +1158,8 @@ def sculpted_straw_hat_geometry(
         "r100_expressive_lr_meadow_directional_gouache_strokes": True,
         "r103_expressive_chunky_radial_concentric_gouache_straw_weave": True,
         "r103_sculpted_folded_ribbon_lavender_grey_creases": True,
+        "r106_richer_toasted_honey_ochre_golden_straw_brim": True,
+        "r106_broad_diagonal_olive_moss_golden_ochre_meadow_strokes": True,
     }
 
 
@@ -1334,9 +1340,13 @@ def sculpted_linen_skirt_geometry(
             "r103_skirt_lavender_grey_crease_9eacc2": (0.620, 0.675, 0.761, 1.0),
             "r103_skirt_hem_grass_dark_olive": (0.238, 0.302, 0.118, 1.0),
             "r103_skirt_hem_grass_golden_ochre": (0.808, 0.768, 0.336, 1.0),
+            "r106_skirt_warm_ivory_crest_f8f4ea": (0.962, 0.949, 0.912, 1.0),
+            "r106_skirt_cool_slate_lavender_b1bcd2": (0.694, 0.737, 0.824, 1.0),
+            "r106_skirt_deep_slate_lavender_9aa7bf": (0.604, 0.652, 0.738, 1.0),
         },
         "r103_crisp_linen_dress_pleats_lavender_grey_creases": True,
         "r103_grounded_hem_edge_overlapping_grass_blades": True,
+        "r106_chunkier_crinkled_diagonal_gouache_dress_planes": True,
     }
 
 
@@ -2465,6 +2475,9 @@ def sculpted_backlit_cloud_plume_geometry(
             "r104_plume_periwinkle_slate_wisp": (0.542, 0.620, 0.752, 1.0),
             "r104_hand_golden_apricot_rim_fce4be": (0.964, 0.892, 0.745, 1.0),
             "r104_hand_golden_apricot_mid_f2c694": (0.949, 0.776, 0.580, 1.0),
+            "r106_plume_golden_apricot_backlit_rim": (0.966, 0.916, 0.784, 1.0),
+            "r106_plume_periwinkle_slate_underside": (0.542, 0.620, 0.756, 1.0),
+            "r106_sky_ur_richer_cerulean_azure": (0.328, 0.462, 0.674, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2525,6 +2538,8 @@ def sculpted_backlit_cloud_plume_geometry(
         "r102_deepened_terracotta_umber_wrist_crease_and_palm_heel": True,
         "r104_fuller_sunlit_cream_ivory_fingertip_plume_and_slate_wisps": True,
         "r104_enriched_golden_apricot_finger_rims_and_inter_finger_valleys": True,
+        "r106_golden_apricot_backlit_fingertip_cloud_rim": True,
+        "r106_richer_cerulean_azure_ur_sky_diagonal_strokes": True,
     }
 
 
@@ -3462,6 +3477,7 @@ def compute_05_04b_curved_framing_grass(
         "r89_hand_and_fingertips_unobstructed": True,
         "r100_taller_darker_olive_moss_flank_stalks": True,
         "r104_dramatic_golden_ochre_rims_and_olive_umber_reed_bases": True,
+        "r106_contrasted_golden_ochre_rims_and_deep_olive_umber_reeds": True,
         "broader_arching_blade_scale": 1.16,
         "olive_moss_undersides": True,
         "hold_step": int(hold_step),
@@ -3508,6 +3524,9 @@ def compute_05_04b_curved_framing_grass(
             "r104_reed_olive_umber_base_2c3616": (0.173, 0.212, 0.086, 1.0),
             "r104_reed_olive_umber_lower_4a5622": (0.290, 0.337, 0.133, 1.0),
             "r104_reed_golden_ochre_rim_streak": (0.920, 0.832, 0.418, 1.0),
+            "r106_reed_deep_olive_umber_20280e": (0.125, 0.157, 0.055, 1.0),
+            "r106_reed_framing_olive_umber_2f3815": (0.184, 0.220, 0.082, 1.0),
+            "r106_reed_sunlit_golden_ochre_rim_eed267": (0.932, 0.824, 0.404, 1.0),
         },
     }
 
@@ -4123,6 +4142,8 @@ def compute_05_04a_tufted_hollow_grass(
         "r103_calmer_raw_olive_warm_ochre_moss_turf": True,
         "r103_broader_soft_dappled_mossy_olive_shadow_islands": True,
         "r103_painterly_mossy_umber_bristle_feathered_cast_shadow": True,
+        "r106_earthy_muted_olive_ochre_raw_sage_lower_corners": True,
+        "r106_meadow_integrated_translucent_mossy_olive_shadow": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -4229,6 +4250,9 @@ def compute_05_04a_tufted_hollow_grass(
             "r103_05_04a_turf_raw_olive_788034": (0.471, 0.502, 0.204, 1.0),
             "r103_05_04a_turf_dappled_moss_555e25": (0.333, 0.369, 0.145, 1.0),
             "r103_05_04a_shadow_mossy_umber_3b421d": (0.231, 0.259, 0.114, 1.0),
+            "r106_05_04a_corner_olive_ochre_8f9440": (0.561, 0.580, 0.251, 1.0),
+            "r106_05_04a_corner_raw_sage_7c8436": (0.486, 0.518, 0.212, 1.0),
+            "r106_05_04a_corner_muted_moss_646d2e": (0.392, 0.427, 0.180, 1.0),
         },
     }
 
