@@ -541,44 +541,44 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 101..114 + Round 117 (05-01a ONLY; 05-01b 100% untouched):
-        # Crisp, chiseled warm-ivory sunlit planes (#FBF6E8) stepping into cool periwinkle-slate shadow
-        # underbellies (#8499B6-#9EB2CC) with clean calligraphic 笔锋 edges across UL & LR cloud banks!
-        c_r87_1a_shd  = np.array([0.518, 0.600, 0.714], dtype=np.float32)  # #8499B6 Round 117 cool periwinkle-slate shadow underbelly
-        c_r87_1a_half = np.array([0.620, 0.698, 0.800], dtype=np.float32)  # #9EB2CC Round 117 cool periwinkle-slate halftone facet
-        c_r87_1a_body = np.array([0.968, 0.950, 0.884], dtype=np.float32)  # #F7F2E1 Round 117 warm-ivory sunlit gouache body
-        c_r87_1a_rim  = np.array([0.976, 0.960, 0.896], dtype=np.float32)  # #FBF6E8-derived Round 117 crisp warm-ivory sunlit plane crest
+        # Round 101..117 + Round 119 (05-01a ONLY; 05-01b 100% untouched):
+        # Sculpted stepped cool periwinkle-slate shadow terraces (#8DA5C4-#A4B8D2) diagonally across
+        # the left-side cumulus tower balancing sunlit warm-cream crowns (#FAF2DC) with crisp 笔锋 edges!
+        c_r87_1a_shd  = np.array([0.553, 0.647, 0.769], dtype=np.float32)  # #8DA5C4 Round 119 stepped cool periwinkle-slate shadow terrace
+        c_r87_1a_half = np.array([0.643, 0.722, 0.824], dtype=np.float32)  # #A4B8D2 Round 119 cool periwinkle-slate halftone terrace
+        c_r87_1a_body = np.array([0.972, 0.946, 0.864], dtype=np.float32)  # #FAF2DC-derived Round 119 warm-cream sunlit gouache body
+        c_r87_1a_rim  = np.array([0.978, 0.949, 0.863], dtype=np.float32)  # #FAF2DC Round 119 crisp warm-cream sunlit crown
         aa_c_1a = max(0.54, min(0.76, 0.68 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1 (Round 97..110 + Round 112): Angular, stacked vertical-curving 3-puff UL gouache cumulus column
-        # sweeping cleanly from upper-left into x ~ 0.16..0.38, y ~ 0.03..0.46 with crisp #FAF3E0 vs #7D93B8 facets!
+        # Group 1 (Round 97..117 + Round 119): Angular, stacked vertical-curving 3-puff UL gouache cumulus column
+        # with stepped diagonal cool periwinkle-slate shadow terraces (#8DA5C4-#A4B8D2) balancing sunlit #FAF2DC crowns!
         ul_chain_groups = [
-            # Puff 1A (angular stacked upper-left pinnacle puff with crisp #7D93B8 periwinkle-slate underside)
+            # Puff 1A (angular stacked upper-left pinnacle puff with stepped diagonal periwinkle-slate terrace)
             (
                 87011,
                 [
-                    (-0.52, 0.132, 0.084, 0.064, -30.0, -0.46),  # Crisp periwinkle-slate #7D93B8 underside
-                    (-0.42, 0.078, 0.110, 0.084, -24.0, +0.62),  # Angular warm-ivory #FAF3E0 stacked upper crest
-                    (-0.32, 0.108, 0.082, 0.062, -16.0, +0.60),  # Faceted sunlit crown sub-lobe
-                    (-0.38, 0.046, 0.060, 0.048, -22.0, +0.58),  # Angular stacked upper pinnacle
-                    (-0.43, 0.170, 0.086, 0.046, -20.0, -0.44),  # Crisp periwinkle-slate stepped shelf
+                    (-0.52, 0.132, 0.088, 0.066, -30.0, -0.52),  # Stepped cool periwinkle-slate #8DA5C4 underside terrace
+                    (-0.42, 0.078, 0.110, 0.084, -24.0, +0.58),  # Angular warm-cream #FAF2DC stacked upper crest
+                    (-0.32, 0.108, 0.082, 0.062, -16.0, +0.58),  # Faceted sunlit crown sub-lobe
+                    (-0.38, 0.046, 0.060, 0.048, -22.0, +0.56),  # Angular stacked upper pinnacle
+                    (-0.43, 0.168, 0.092, 0.050, -22.0, -0.50),  # Stepped diagonal periwinkle-slate shadow terrace
                 ],
                 [
                     (_pt_1a(-0.27, 0.090, 0.15), _pt_1a(-0.21, 0.060, 0.15), 6.4 * s, True, 0.78),
                 ],
             ),
-            # Puff 1B (angular mid-vertical-curving stacked puff sweeping cleanly downward-right)
+            # Puff 1B (angular mid-vertical-curving stacked puff with stepped diagonal periwinkle-slate shadow terraces)
             (
                 87012,
                 [
-                    (-0.65, 0.274, 0.098, 0.074, -30.0, -0.46),  # Crisp periwinkle-slate left-flank underside
-                    (-0.52, 0.212, 0.124, 0.094, -24.0, +0.62),  # Primary angular warm-ivory #FAF3E0 crest
-                    (-0.39, 0.250, 0.096, 0.074, -18.0, +0.60),  # Sunlit diagonal right faceted billow (opens sky bowl!)
-                    (-0.46, 0.180, 0.064, 0.052, -20.0, +0.58),  # Angular stacked crown facet
-                    (-0.52, 0.308, 0.096, 0.050, -20.0, -0.44),  # Coherent crisp periwinkle-slate base shadow
+                    (-0.65, 0.274, 0.102, 0.076, -30.0, -0.52),  # Crisp periwinkle-slate left-flank terrace
+                    (-0.52, 0.212, 0.124, 0.094, -24.0, +0.58),  # Primary angular warm-cream #FAF2DC crest
+                    (-0.39, 0.250, 0.096, 0.074, -18.0, +0.58),  # Sunlit diagonal right faceted billow (opens sky bowl!)
+                    (-0.46, 0.180, 0.064, 0.052, -20.0, +0.56),  # Angular stacked crown facet
+                    (-0.51, 0.304, 0.102, 0.054, -22.0, -0.50),  # Stepped diagonal periwinkle-slate mid-tower terrace
                 ],
                 [
                     (_pt_1a(-0.35, 0.250, 0.15), _pt_1a(-0.28, 0.270, 0.15), 6.4 * s, True, 0.76),
@@ -588,10 +588,10 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             (
                 87013,
                 [
-                    (-0.63, 0.414, 0.092, 0.066, -26.0, -0.46),  # Crisp periwinkle-slate lower underside
-                    (-0.50, 0.354, 0.120, 0.084, -20.0, +0.62),  # Angular warm-ivory sunlit dome
-                    (-0.38, 0.384, 0.092, 0.066, -15.0, +0.56),  # Crisp sunlit lower-right diagonal tip
-                    (-0.50, 0.440, 0.092, 0.046, -18.0, -0.44),  # Crisp periwinkle-slate base shelf
+                    (-0.63, 0.414, 0.096, 0.068, -26.0, -0.52),  # Crisp periwinkle-slate lower terrace
+                    (-0.50, 0.354, 0.120, 0.084, -20.0, +0.58),  # Angular warm-cream sunlit dome
+                    (-0.38, 0.384, 0.092, 0.066, -15.0, +0.54),  # Crisp sunlit lower-right diagonal tip
+                    (-0.49, 0.436, 0.098, 0.050, -20.0, -0.50),  # Stepped diagonal periwinkle-slate base terrace
                 ],
                 [
                     (_pt_1a(-0.34, 0.394, 0.14), _pt_1a(-0.28, 0.420, 0.14), 6.0 * s, True, 0.72),
@@ -610,7 +610,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             _se_cloud.draw_sculpted_gouache_cumulus_mass(
                 canvas,
                 p_lobes_ul,
-                sun_dir=(+0.78, -0.62),  # sunlit warm-ivory #FAF3E0 crests vs crisp cool periwinkle-slate #7D93B8 undersides!
+                sun_dir=(+0.78, -0.62),  # sunlit warm-cream #FAF2DC crowns vs stepped cool periwinkle-slate #8DA5C4-#A4B8D2 terraces!
                 c_shadow_deep=c_r87_1a_shd,
                 c_halftone=c_r87_1a_half,
                 c_body_cream=c_r87_1a_body,
@@ -621,9 +621,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.23,
-                shadow_facet_contrast=1.54,
-                shadow_bias=0.036,
+                crevice_ao_strength=0.25,
+                shadow_facet_contrast=1.26,
+                shadow_bias=0.015,
                 shadow_safe_contour_dabs=True,
             )
 
@@ -750,8 +750,8 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 internal_dabs=True,
                 contour_dabs=True,
                 crevice_ao_strength=0.21,
-                shadow_facet_contrast=1.46,
-                shadow_bias=-0.002,
+                shadow_facet_contrast=1.42,
+                shadow_bias=-0.025,
                 shadow_safe_contour_dabs=True,
             )
 
@@ -951,16 +951,16 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     #    - Smooth on-2s breeze sway (`draw_idx` is already 12fps / on-2s), 100% distinct from `05-01b`!
     import upward_grass_and_props as _ugp
 
-    # Round 57..110 + Round 117: Warmer golden-ochre sunlit edge strokes (#ACA44A-#C5BC5E) interwoven
-    # with deep olive-umber undersides (#465322) on the framing left/right grass stalks!
-    c_umber_deep = np.array([0.224, 0.271, 0.112], dtype=np.float32)  # #39451C deep olive-umber root grounding
-    c_umber_base = np.array([0.275, 0.325, 0.133], dtype=np.float32)  # #465322 Round 117 deep olive-umber reed underside
-    c_moss_dark  = np.array([0.336, 0.384, 0.162], dtype=np.float32)  # warm olive-umber reed lower body
-    c_sage_mid   = np.array([0.675, 0.643, 0.290], dtype=np.float32)  # #ACA44A Round 117 warm golden-ochre sunlit stalk body
-    c_ochre_mid  = np.array([0.773, 0.737, 0.369], dtype=np.float32)  # #C5BC5E Round 117 golden-ochre sunlit edge stroke
-    c_ochre_edge = np.array([0.824, 0.754, 0.342], dtype=np.float32)  # warmer golden-ochre blade face & rim
-    c_ochre_sun  = np.array([0.896, 0.824, 0.422], dtype=np.float32)  # warm sunlit golden-ochre highlight
-    c_ochre_tip  = np.array([0.946, 0.884, 0.496], dtype=np.float32)  # luminous warm sunlit golden-ochre tip catchlight
+    # Round 57..117 + Round 119: Enriched olive-umber base depth (#3C461B) transitioning cleanly
+    # to sunlit golden-ochre tips (#B8A84B) on the curving left/right foreground grass framing!
+    c_umber_deep = np.array([0.192, 0.232, 0.088], dtype=np.float32)  # #313B16 deep olive-umber root grounding
+    c_umber_base = np.array([0.235, 0.275, 0.106], dtype=np.float32)  # #3C461B Round 119 rich olive-umber reed base depth
+    c_moss_dark  = np.array([0.306, 0.354, 0.144], dtype=np.float32)  # rich olive-umber reed lower body
+    c_sage_mid   = np.array([0.628, 0.600, 0.264], dtype=np.float32)  # warm golden-olive sunlit stalk body
+    c_ochre_mid  = np.array([0.722, 0.659, 0.294], dtype=np.float32)  # #B8A84B Round 119 sunlit golden-ochre tip transition
+    c_ochre_edge = np.array([0.796, 0.726, 0.328], dtype=np.float32)  # warmer golden-ochre blade face & rim
+    c_ochre_sun  = np.array([0.878, 0.808, 0.402], dtype=np.float32)  # warm sunlit golden-ochre highlight
+    c_ochre_tip  = np.array([0.934, 0.868, 0.472], dtype=np.float32)  # luminous warm sunlit golden-ochre tip catchlight
 
     # 3a) Broader 3-tier tapered pointed bottom & lower-meadow arching blades (rises naturally with dive_acc!)
     bottom_tiers = [

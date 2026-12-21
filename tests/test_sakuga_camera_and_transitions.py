@@ -24536,6 +24536,217 @@ def test_round118_05_05b_silky_curled_lip_sheen_and_velvety_outer_vignette():
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 119 Tests: 05-04b Deepened Cerulean Sky Contrast / Warm Backlit Plume
+# & Smooth Linen Cuff; 05-04a Grounded Golden-Olive Meadow / Unified Cast
+# Shadow Wash & Crisp Boy Planes; 05-01a Sculpted Left Cumulus Shadow Terraces
+# & Enriched Grass Framing (`05-01b` & `05-06a..e` 100% Untouched)
+# ===========================================================================
+
+
+def test_round119_05_04b_deepened_cerulean_sky_warm_plume_and_smooth_linen_cuff():
+    """Verify Round 119 `05-04b` Reaching Hand (`05-06a..e` 100% untouched):
+      1) Deepened upper-sky cerulean gouache gradient around the diagonal cloud plume
+         (`hue > 204.5 deg`, `sat <= 0.52`, `0% cyan_teal`) avoiding washed-out white around hand.
+      2) Warm golden-cream backlit cloud plume (`#FAF1D8`), refined warm-cream rim (`#F6D8BA`) vs
+         terracotta-sienna shadow plane (`#B56A4A`-`#9A5238`), and smooth broad warm-ivory/cool-slate
+         linen sleeve cuff planes (low interior mottle).
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r119_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(119048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=119048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=119048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 119 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Deepened upper-sky cerulean gouache gradient (hue > 204.5 deg, sat <= 0.52)
+    ur_sky = out0[int(0.08 * H):int(0.42 * H), int(0.56 * W):int(0.78 * W)]
+    r_s, g_s, b_s = ur_sky[..., 0], ur_sky[..., 1], ur_sky[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sat_s = delta_s / np.maximum(cmax_s, 1e-5)
+    sky_px = (b_s > g_s + 0.04) & (sat_s > 0.22)
+    assert int(sky_px.sum()) >= 200
+    assert float(np.percentile(hue_s[sky_px], 5)) > 204.5
+    assert 0.34 <= float(np.median(sat_s[sky_px])) <= 0.52
+
+    # 2) Smooth broad linen sleeve cuff planes (low interior mottle)
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    cuff_int = (xx > 0.47 * W) & (xx < 0.56 * W) & (yy > 0.80 * H) & (yy < 0.94 * H)
+    cuff_resid = float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[cuff_int].mean())
+    assert cuff_resid < 0.018, f"Expected smooth Round 119 linen cuff interior, got resid={cuff_resid:.4f}"
+
+    # 3) Coupled additive 3D parity (`r119_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r119_deepened_cerulean_sky_gradient_around_plume_4580b8_6398c9"] is True
+    assert plume_3d["r119_warm_backlit_golden_cream_plume_faf1d8_and_terracotta_hand"] is True
+    assert plume_3d["r119_smooth_warm_ivory_and_cool_slate_linen_cuff_planes"] is True
+    r119_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r119_")]
+    assert len(r119_keys) >= 8
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round119_05_04a_grounded_golden_olive_meadow_and_cohesive_cast_shadow_wash():
+    """Verify Round 119 `05-04a` Overhead Boy & Meadow:
+      1) Grounded sun-warmed golden-olive & ochre-meadow gouache values (`#7E8432`-`#9BA03E` midtones,
+         `#B8B84A` sunlit pools) taming lemon-yellow patches around boy's feet & lower-right.
+      2) Cohesive painterly deep olive-moss cast shadow wash (low high-frequency speckle residual
+         inside cast shadow, pullback luma < 0.30, close-up olive-moss hue `G - B >= 0.16`).
+      3) Crisp broad gouache fold planes on sunlit white t-shirt & indigo-slate jeans, bit-exact
+         on-2s lock, `0% cyan_teal`, and coupled additive 3D parity (`r119_*`, strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(119041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=119041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=119041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 119 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Grounded golden-olive meadow (lower-right & feet tamed from lemon-yellow)
+    lr_feet_roi = luma[int(0.66 * H):int(0.92 * H), int(0.62 * W):int(0.92 * W)]
+    assert 0.42 <= float(np.median(lr_feet_roi)) <= 0.68
+    assert float(np.percentile(lr_feet_roi, 95)) <= 0.80
+
+    # 2) Cohesive painterly deep olive-moss cast shadow wash (low high-freq mottle speckle)
+    hol_core = out0[int(0.34 * H):int(0.64 * H), int(0.29 * W):int(0.35 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    hol_resid = float(np.abs(hol_luma - imp._gauss_f32(hol_luma, sigma=1.6)).mean())
+    assert hol_resid < 0.018, f"Expected cohesive olive-moss cast shadow wash, got resid={hol_resid:.4f}"
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.16
+
+    # 3) Coupled additive 3D parity (`r119_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r119_grounded_golden_olive_and_ochre_meadow_7e8432_9ba03e_b8b84a"] is True
+    assert hol_3d["r119_cohesive_painterly_deep_olive_moss_cast_shadow_wash"] is True
+    assert hol_3d["r119_crisper_broad_gouache_tshirt_and_indigo_jeans_planes"] is True
+    r119_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r119_05_04a_")]
+    assert len(r119_keys) >= 6
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round119_05_01a_sculpted_cumulus_shadow_terraces_and_enriched_grass_framing():
+    """Verify Round 119 `05-01a` Opening Grass Skim (`05-01b` 100% untouched):
+      1) Stepped cool periwinkle-slate shadow terraces (`#8DA5C4`-`#A4B8D2`) diagonally across
+         left-side cumulus tower balancing sunlit warm-cream crowns (`#FAF2DC`).
+      2) Enriched olive-umber base depth (`#3C461B`) transitioning to sunlit golden-ochre tips
+         (`#B8A84B`) on curving left/right foreground grass framing, preserving `05-01a` vs `05-01b` distinctness.
+      3) Bit-exact on-2s lock, `0% cyan_teal`, and coupled additive 3D parity (`r119_05_01a_*`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 119 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_f0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Sculpted cool periwinkle-slate shadow terraces vs sunlit warm-cream crowns on UL cumulus tower
+    ul_roi = im_f0[int(0.02 * H):int(0.46 * H), int(0.14 * W):int(0.42 * W)]
+    ul_luma = 0.2126 * ul_roi[..., 0] + 0.7152 * ul_roi[..., 1] + 0.0722 * ul_roi[..., 2]
+    warm_crown = (ul_luma >= 0.86) & (ul_roi[..., 0] >= ul_roi[..., 2] + 0.03)
+    peri_terrace = (ul_luma >= 0.56) & (ul_luma <= 0.84) & ((ul_roi[..., 2] - ul_roi[..., 0]) >= 0.08)
+    assert int(warm_crown.sum()) >= 300
+    assert int(peri_terrace.sum()) >= 300, f"Expected stepped periwinkle shadow terraces >= 300 px, got {int(peri_terrace.sum())}"
+
+    # 2) Enriched olive-umber base depth on lower flank grass framing
+    flank_base = np.concatenate([
+        im_f0[int(0.74 * H):, :int(0.22 * W)].reshape(-1, 3),
+        im_f0[int(0.74 * H):, int(0.78 * W):].reshape(-1, 3),
+    ], axis=0)
+    flank_luma = 0.2126 * flank_base[:, 0] + 0.7152 * flank_base[:, 1] + 0.0722 * flank_base[:, 2]
+    assert float(np.percentile(flank_luma, 15)) <= 0.34
+
+    # 3) Coupled additive 3D parity (`r119_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r119_05_01a_sculpted_stepped_periwinkle_cumulus_shadow_terraces"] is True
+    assert spec_1a["r119_05_01a_enriched_olive_umber_to_golden_ochre_grass_framing"] is True
+    assert spec_1b["r119_05_01a_sculpted_stepped_periwinkle_cumulus_shadow_terraces"] is False
+    assert billow_3d["r119_05_01a_sculpted_stepped_periwinkle_cumulus_shadow_terraces"] is True
+    assert billow_3d["r119_05_01a_enriched_olive_umber_to_golden_ochre_grass_framing"] is True
+    for sp in (spec_1a, billow_3d):
+        r119_keys = [k for k in sp["pigments_rgba"] if k.startswith("r119_05_01a_")]
+        assert len(r119_keys) >= 5
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
