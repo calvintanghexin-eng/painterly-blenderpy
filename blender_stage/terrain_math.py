@@ -2241,6 +2241,10 @@ def sculpted_cumulus_billow_geometry(
         "r110_05_01a_slender_vertical_curving_ul_cumulus_chain": True,
         "r110_05_01a_tapering_diagonal_lr_flat_brush_wisp": True,
         "r110_05_01a_sunlit_golden_ochre_upper_flank_grass_tips": True,
+        "r112_05_01a_angular_stacked_ul_cumulus_column": True,
+        "r112_05_01a_compact_low_slung_lr_cloud_bank": True,
+        "r112_05_02_chiseled_flat_brush_cumulus_facets": True,
+        "r112_05_02_sweeping_circular_sky_dry_brush_variation": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -2312,6 +2316,10 @@ def sculpted_cumulus_billow_geometry(
             "r110_05_01a_ul_cumulus_warm_ivory_faf3e0": (0.972, 0.953, 0.878, 1.0),
             "r110_05_01a_ul_cumulus_periwinkle_8498bc": (0.486, 0.568, 0.714, 1.0),
             "r110_05_01a_lr_wisp_halftone_9baecc": (0.608, 0.682, 0.798, 1.0),
+            "r112_05_01a_ul_cumulus_warm_ivory_faf3e0": (0.974, 0.953, 0.878, 1.0),
+            "r112_05_01a_ul_cumulus_periwinkle_slate_7d93b8": (0.490, 0.576, 0.722, 1.0),
+            "r112_05_02_cumulus_chiseled_crest_faf3e0": (0.972, 0.953, 0.878, 1.0),
+            "r112_05_02_cumulus_periwinkle_slate_7c90b8": (0.486, 0.565, 0.722, 1.0),
         },
     }
 
@@ -2552,6 +2560,12 @@ def sculpted_backlit_cloud_plume_geometry(
             "r110_plume_warm_cream_gold_facet": (0.964, 0.946, 0.858, 1.0),
             "r110_plume_cool_periwinkle_grey_under": (0.518, 0.600, 0.748, 1.0),
             "r110_hand_dorsal_knuckle_golden_peach": (0.954, 0.788, 0.592, 1.0),
+            "r112_hand_dorsal_peach_terracotta_be7452": (0.745, 0.455, 0.322, 1.0),
+            "r112_hand_dorsal_peach_terracotta_ce8460": (0.808, 0.518, 0.376, 1.0),
+            "r112_hand_sunlit_cream_gold_rim_fff2d2": (0.964, 0.910, 0.772, 1.0),
+            "r112_plume_angular_sunlit_puff_faf4e2": (0.964, 0.952, 0.876, 1.0),
+            "r112_plume_soft_periwinkle_under_8ea3c4": (0.556, 0.639, 0.768, 1.0),
+            "r112_corner_reed_olive_umber_root_1e260c": (0.118, 0.148, 0.048, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2619,6 +2633,10 @@ def sculpted_backlit_cloud_plume_geometry(
         "r110_crisper_cerulean_azure_diagonal_sky_sweeps": True,
         "r110_sharpened_faceted_diagonal_plume_taper": True,
         "r110_sculpted_dorsal_knuckle_and_finger_plane_modeling": True,
+        "r112_sculpted_peach_terracotta_dorsal_hand_planes": True,
+        "r112_chunky_crinkled_warm_ivory_periwinkle_linen_cuff_folds": True,
+        "r112_tighter_angular_ul_diagonal_cumulus_plume": True,
+        "r112_deepened_olive_umber_lower_corner_grass_roots": True,
     }
 
 
@@ -4841,6 +4859,12 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "r110_05_01a_ul_cumulus_periwinkle_8498bc": (0.486, 0.568, 0.714, 1.0),
             "r110_05_01a_lr_wisp_halftone_9baecc": (0.608, 0.682, 0.798, 1.0),
             "r110_05_01a_grass_upper_flank_gold_tip": (0.952, 0.884, 0.490, 1.0),
+            "r112_05_01a_ul_cumulus_warm_ivory_faf3e0": (0.974, 0.953, 0.878, 1.0),
+            "r112_05_01a_ul_cumulus_periwinkle_slate_7d93b8": (0.490, 0.576, 0.722, 1.0),
+            "r112_05_01a_flank_reed_warm_ochre_catchlight": (0.952, 0.884, 0.490, 1.0),
+            "r112_05_02_cumulus_chiseled_crest_faf3e0": (0.972, 0.953, 0.878, 1.0),
+            "r112_05_02_cumulus_periwinkle_slate_7c90b8": (0.486, 0.565, 0.722, 1.0),
+            "r112_05_02_inner_grass_ring_gold_catchlight_f1dd75": (0.946, 0.866, 0.458, 1.0),
         },
         "r95_05_01a_sweeping_gouache_sky_brushwork": (shot_id == "05-01a"),
         "r95_05_01a_sculpted_multi_tier_ul_cumulus": (shot_id == "05-01a"),
@@ -4874,6 +4898,12 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "r110_05_01a_slender_vertical_curving_ul_cumulus_chain": (shot_id == "05-01a"),
         "r110_05_01a_tapering_diagonal_lr_flat_brush_wisp": (shot_id == "05-01a"),
         "r110_05_01a_sunlit_golden_ochre_upper_flank_grass_tips": (shot_id == "05-01a"),
+        "r112_05_01a_angular_stacked_ul_cumulus_column": (shot_id == "05-01a"),
+        "r112_05_01a_compact_low_slung_lr_cloud_bank": (shot_id == "05-01a"),
+        "r112_05_01a_richer_curving_cerulean_sky_strokes_and_flank_catchlights": (shot_id == "05-01a"),
+        "r112_05_02_chiseled_flat_brush_cumulus_facets": (shot_id == "05-02"),
+        "r112_05_02_sweeping_circular_sky_dry_brush_variation": (shot_id == "05-02"),
+        "r112_05_02_selective_inner_grass_ring_golden_ochre_catchlights": (shot_id == "05-02"),
     }
 
 

@@ -3645,12 +3645,12 @@ def sculpt_rolling_cloud_sea(
     hold_step = int(frame_idx) // 2
     rng = np.random.default_rng((int(seed) + 10052 + hold_step * 977) & 0xFFFFFFFF)
 
-    c_rim = np.array([0.962, 0.946, 0.888], dtype=np.float32)       # #FAF5E6 Round 98 crisp warm-cream sunlit crest
-    c_crown = np.array([0.954, 0.936, 0.866], dtype=np.float32)     # warm sunlit cream gouache crown
-    c_warm_mid = np.array([0.930, 0.908, 0.838], dtype=np.float32)
-    c_half = np.array([0.608, 0.682, 0.788], dtype=np.float32)      # #9BAEC9 Round 105 layered periwinkle-lavender mid-shadow
-    c_peri = np.array([0.510, 0.588, 0.722], dtype=np.float32)      # #8296B8 Round 105 layered cool periwinkle-lavender underside
-    c_indigo = np.array([0.478, 0.560, 0.706], dtype=np.float32)    # cohesive cool periwinkle-lavender shadow base
+    c_rim = np.array([0.970, 0.952, 0.878], dtype=np.float32)       # #FAF3E0 Round 112 chiseled warm cream-ivory sunlit crest
+    c_crown = np.array([0.958, 0.938, 0.862], dtype=np.float32)     # warm sunlit cream-ivory gouache crown
+    c_warm_mid = np.array([0.932, 0.910, 0.836], dtype=np.float32)
+    c_half = np.array([0.592, 0.670, 0.790], dtype=np.float32)      # #97ABC9 Round 112 angular periwinkle-slate mid-shadow
+    c_peri = np.array([0.486, 0.565, 0.722], dtype=np.float32)      # #7C90B8 Round 112 chiseled cool periwinkle-slate underside
+    c_indigo = np.array([0.464, 0.548, 0.706], dtype=np.float32)    # cohesive cool periwinkle-slate shadow base
 
     # 1) Round 84 + 86: Preserve crisp flat-brush gouache 笔锋 & coherent directional shadow planes in 05-02
     #    while adding tactile interior impasto height relief (ZERO isolated dark bruise spots!)
@@ -3671,12 +3671,12 @@ def sculpt_rolling_cloud_sea(
             _stamp_impasto_dab(
                 cld_canvas, cld_h, ref_img, tooth_buf,
                 px_i, py_i,
-                float(rng.uniform(22.0, 38.0)) * s,
-                float(rng.uniform(7.5, 13.0)) * s,
+                float(rng.uniform(24.0, 40.0)) * s,
+                float(rng.uniform(6.5, 11.5)) * s,
                 ang_i, c_rim, c_crown,
-                float(rng.uniform(0.68, 0.82)) * strength,
-                1.52 * strength,
-                b_a, b_h, b_v, edge_tol=0.12, tooth_strength=0.28,
+                float(rng.uniform(0.72, 0.86)) * strength,
+                1.56 * strength,
+                b_a, b_h, b_v, edge_tol=0.11, tooth_strength=0.30,
             )
 
     # 2) Tactile interior impasto height & tier-matched glaze strictly preserving coherent shadow/halftone/lit planes
@@ -3716,11 +3716,11 @@ def sculpt_rolling_cloud_sea(
             cld_canvas, cld_h, ref_img, tooth_buf,
             float(xx_k) + float(rng.uniform(-1.5, 1.5)) * s,
             float(yy_k) + float(rng.uniform(-1.5, 1.5)) * s,
-            float(rng.uniform(22.0, 38.0)) * s,
-            float(rng.uniform(7.5, 13.5)) * s,
+            float(rng.uniform(24.0, 40.0)) * s,
+            float(rng.uniform(6.8, 12.0)) * s,
             ang_k, c0, c1,
             alp_k, h_m,
-            b_a, b_h, b_v, edge_tol=0.11, tooth_strength=0.22,
+            b_a, b_h, b_v, edge_tol=0.10, tooth_strength=0.24,
         )
 
     out = out * (1.0 - cloud_any_soft[..., None]) + cld_canvas * cloud_any_soft[..., None]
@@ -4617,10 +4617,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         # Round 51..78 + Round 80 + Round 97 + Round 100 + Round 102 + Round 106 + Round 110: Crisper luminous
         # painterly cerulean-azure sky sweeps (sat <= 0.52, hue > 203.5 deg, 0% cyan_teal) behind reaching hand
         # balanced with warm golden-apricot/cream backlighting behind the reaching fingertips!
-        c_cer_zen  = np.array([0.362, 0.496, 0.706], dtype=np.float32)  # Round 110 luminous cerulean-azure zenith (sat 0.487, hue 216.8 deg)
-        c_cer_ur_deep = np.array([0.354, 0.490, 0.702], dtype=np.float32)  # Round 110 luminous painterly cerulean-azure UR sky (sat 0.496, hue 216.8 deg)
-        c_cer_deep = np.array([0.430, 0.566, 0.768], dtype=np.float32)  # luminous painterly cerulean-azure upper-mid (sat 0.440, hue 215.9 deg)
-        c_cer_mid  = np.array([0.522, 0.666, 0.870], dtype=np.float32)  # luminous painterly mid-cerulean (sat 0.400, hue 215.2 deg)
+        c_cer_zen  = np.array([0.376, 0.510, 0.720], dtype=np.float32)  # Round 112 luminous cerulean-azure zenith (sat 0.478, hue 216.8 deg)
+        c_cer_ur_deep = np.array([0.368, 0.504, 0.716], dtype=np.float32)  # Round 112 luminous painterly cerulean-azure UR sky (sat 0.486, hue 216.8 deg)
+        c_cer_deep = np.array([0.442, 0.578, 0.780], dtype=np.float32)  # luminous painterly cerulean-azure upper-mid (sat 0.433, hue 215.9 deg)
+        c_cer_mid  = np.array([0.534, 0.678, 0.880], dtype=np.float32)  # luminous painterly mid-cerulean (sat 0.393, hue 215.0 deg)
         c_cer_haze_mid = np.array([0.562, 0.730, 0.906], dtype=np.float32)  # luminous pale warm-cerulean mid-sky haze (hue 210.7 deg)
         c_cer_haze = np.array([0.730, 0.842, 0.934], dtype=np.float32)  # luminous pale warm-cerulean convergence haze (R<=0.73, hue 207 deg)
         u_sky4 = np.clip(xx / max(float(W), 1.0), 0.0, 1.0)
@@ -4766,50 +4766,50 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     drift_u70 = 0.004 * math.sin(float(hold_step) * 0.35)
     drift_v70 = 0.002 * math.cos(float(hold_step) * 0.35)
 
-    # Round 86 + Round 93 + Round 97 + Round 104 + Round 106 + Round 108 + Round 110: Sharpened warm
-    # cream-gold sunlit facets vs soft cool periwinkle-grey undersides along the UL diagonal cumulus plume
-    # tapering cleanly toward the reaching fingertips (hue >= 203.5 deg, sat <= 0.52, 0% cyan_teal)!
-    c_r86_shd_deep = np.array([0.538, 0.618, 0.762], dtype=np.float32)  # Round 110 sharpened soft cool periwinkle-grey underside facet
-    c_r86_halftone = np.array([0.706, 0.764, 0.868], dtype=np.float32)  # Round 110 cool periwinkle-grey underside halftone
-    c_r86_cream    = np.array([0.960, 0.936, 0.848], dtype=np.float32)  # Round 110 warm cream-gold sunlit tuft body
-    c_r86_rim      = np.array([0.964, 0.946, 0.858], dtype=np.float32)  # Round 110 crisp warm cream-gold sunlit facet crest (<0.965 safe)
+    # Round 86..110 + Round 112: Tighter, more angular tapering sunlit puffs (#FAF4E2 crests vs #8EA3C4 soft
+    # undersides) emerging cleanly from behind the fingertips against luminous cerulean-azure open sky
+    # (hue >= 203.5 deg, sat <= 0.52, 0% cyan_teal)!
+    c_r86_shd_deep = np.array([0.556, 0.639, 0.768], dtype=np.float32)  # #8EA3C4 Round 112 crisp soft periwinkle-slate underside
+    c_r86_halftone = np.array([0.714, 0.770, 0.870], dtype=np.float32)  # Round 112 cool periwinkle-slate underside halftone
+    c_r86_cream    = np.array([0.962, 0.942, 0.860], dtype=np.float32)  # Round 112 warm cream-ivory sunlit tuft body
+    c_r86_rim      = np.array([0.964, 0.952, 0.876], dtype=np.float32)  # #FAF4E2-derived Round 112 crisp sunlit puff crest (<0.965 safe)
 
     aa_04b = max(0.58, min(0.80, 0.72 * s))
     du_p = drift_u70 * float(W)
     dv_p = drift_v70 * float(H)
 
     diag_plume_lobes = [
-        # (uf, vf, rx_px, ry_px, ang_deg, sun_bias) — Round 110 sharpened faceted diagonal cumulus plume tapering toward fingertips!
-        (0.03, 0.04, 52.0 * s, 32.0 * s, math.radians(+32.0), +0.34),
-        (0.11, 0.10, 54.0 * s, 35.0 * s, math.radians(+34.0), +0.32),
-        (0.14, 0.21, 62.0 * s, 44.0 * s, math.radians(+38.0), -0.04),  # Cohesive UL periwinkle-grey underside facet
-        (0.21, 0.18, 60.0 * s, 41.0 * s, math.radians(+32.0), +0.36),
-        (0.22, 0.28, 62.0 * s, 44.0 * s, math.radians(+38.0), -0.02),  # Cohesive mid-arch faceted puff
-        (0.29, 0.25, 56.0 * s, 36.0 * s, math.radians(+32.0), +0.36),
-        (0.29, 0.34, 54.0 * s, 35.0 * s, math.radians(+36.0), -0.14),  # Crisp periwinkle-grey underside facet
-        (0.32, 0.405, 36.0 * s, 22.0 * s, math.radians(+34.0), +0.26), # Feathered mid-plume bridge
-        (0.39, 0.30, 46.0 * s, 27.0 * s, math.radians(+30.0), +0.38),  # Crisp warm cream-gold sunlit facet behind fingertips
-        (0.38, 0.37, 34.0 * s, 19.0 * s, math.radians(+34.0), -0.28),  # Crisp periwinkle-grey underside fleck behind index finger
-        (0.455, 0.35, 36.0 * s, 21.0 * s, math.radians(+28.0), +0.36), # Tapering warm cream-gold nose toward index/middle fingers
-        (0.518, 0.392, 23.0 * s, 14.0 * s, math.radians(+30.0), +0.32),# Slender tapering fingertip convergence tuft
+        # (uf, vf, rx_px, ry_px, ang_deg, sun_bias) — Round 112 tighter angular tapering UL diagonal cumulus plume!
+        (0.03, 0.04, 48.0 * s, 29.0 * s, math.radians(+34.0), +0.36),
+        (0.11, 0.10, 50.0 * s, 32.0 * s, math.radians(+35.0), +0.34),
+        (0.14, 0.20, 62.0 * s, 44.0 * s, math.radians(+39.0), +0.04),  # Tighter angular UL cumulus arch core
+        (0.21, 0.175, 58.0 * s, 40.0 * s, math.radians(+33.0), +0.38),
+        (0.22, 0.275, 62.0 * s, 44.0 * s, math.radians(+39.0), +0.06), # Tighter mid-arch angular puff (closes arch notch)
+        (0.29, 0.245, 52.0 * s, 33.0 * s, math.radians(+33.0), +0.38),
+        (0.29, 0.335, 49.0 * s, 31.0 * s, math.radians(+37.0), -0.16), # Crisp #8EA3C4 underside facet
+        (0.32, 0.400, 33.0 * s, 20.0 * s, math.radians(+35.0), +0.28), # Feathered mid-plume bridge
+        (0.39, 0.298, 43.0 * s, 24.0 * s, math.radians(+31.0), +0.40), # Crisp angular #FAF4E2 facet behind fingertips
+        (0.38, 0.368, 31.0 * s, 17.0 * s, math.radians(+35.0), -0.30), # Crisp periwinkle underside fleck behind index finger
+        (0.455, 0.348, 33.0 * s, 19.0 * s, math.radians(+29.0), +0.38),# Tight tapering sunlit nose toward index/middle fingers
+        (0.518, 0.390, 21.0 * s, 12.5 * s, math.radians(+31.0), +0.34),# Slender angular fingertip convergence tuft
     ]
     plume_lobes_px = [
         (uf_l * float(W) + du_p, vf_l * float(H) + dv_p, rxl, ryl, angl, sbl)
         for (uf_l, vf_l, rxl, ryl, angl, sbl) in diag_plume_lobes
     ]
     plume_wisps = [
-        # Tapered warm cream-gold & soft cool periwinkle-grey feathered wisps tapering cleanly toward fingertips
-        (0.44 * float(W) + du_p, 0.335 * float(H) + dv_p, 0.59 * float(W) + du_p, 0.422 * float(H) + dv_p, 8.8 * s, True, 0.86),
-        (0.39 * float(W) + du_p, 0.365 * float(H) + dv_p, 0.53 * float(W) + du_p, 0.45 * float(H) + dv_p, 7.2 * s, False, 0.76),
-        (0.33 * float(W) + du_p, 0.395 * float(H) + dv_p, 0.46 * float(W) + du_p, 0.465 * float(H) + dv_p, 6.4 * s, False, 0.70),
-        (0.25 * float(W) + du_p, 0.185 * float(H) + dv_p, 0.38 * float(W) + du_p, 0.24 * float(H) + dv_p, 7.6 * s, True, 0.78),
-        (0.16 * float(W) + du_p, 0.115 * float(H) + dv_p, 0.28 * float(W) + du_p, 0.165 * float(H) + dv_p, 7.0 * s, True, 0.74),
-        (0.23 * float(W) + du_p, 0.285 * float(H) + dv_p, 0.34 * float(W) + du_p, 0.345 * float(H) + dv_p, 6.2 * s, False, 0.66),
+        # Tapered warm cream-ivory & soft cool periwinkle feathered wisps emerging cleanly from behind fingertips
+        (0.44 * float(W) + du_p, 0.335 * float(H) + dv_p, 0.59 * float(W) + du_p, 0.422 * float(H) + dv_p, 8.2 * s, True, 0.88),
+        (0.39 * float(W) + du_p, 0.365 * float(H) + dv_p, 0.53 * float(W) + du_p, 0.45 * float(H) + dv_p, 6.8 * s, False, 0.78),
+        (0.33 * float(W) + du_p, 0.395 * float(H) + dv_p, 0.46 * float(W) + du_p, 0.465 * float(H) + dv_p, 6.0 * s, False, 0.72),
+        (0.25 * float(W) + du_p, 0.185 * float(H) + dv_p, 0.38 * float(W) + du_p, 0.24 * float(H) + dv_p, 7.2 * s, True, 0.80),
+        (0.16 * float(W) + du_p, 0.115 * float(H) + dv_p, 0.28 * float(W) + du_p, 0.165 * float(H) + dv_p, 6.6 * s, True, 0.76),
+        (0.23 * float(W) + du_p, 0.285 * float(H) + dv_p, 0.34 * float(W) + du_p, 0.345 * float(H) + dv_p, 5.8 * s, False, 0.68),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         billow_canvas,
         plume_lobes_px,
-        sun_dir=(+0.72, -0.69),  # Crisp warm cream-gold upper-right facets vs soft cool periwinkle-grey lower-left undersides!
+        sun_dir=(+0.72, -0.69),  # Crisp #FAF4E2 upper-right facets vs soft #8EA3C4 lower-left undersides!
         c_shadow_deep=c_r86_shd_deep,
         c_halftone=c_r86_halftone,
         c_body_cream=c_r86_cream,
@@ -4822,9 +4822,9 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         height_buf=billow_h,
         height_add=0.56 * strength,
         alpha_out=billow_alpha_map,
-        stroke_scale=0.95,
-        crevice_ao_strength=0.17,
-        shadow_facet_contrast=1.19,
+        stroke_scale=0.90,
+        crevice_ao_strength=0.18,
+        shadow_facet_contrast=1.24,
     )
 
     # Round 100 + Round 102: Soft translucent cerulean sky pockets breaking gently through the lower-left edge
@@ -5081,9 +5081,10 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         out = out * (1.0 - inp_a4) + sky_fill_4 * inp_a4
         h_out = h_out * (1.0 - inpaint_full_4 * 0.78 * strength)
 
-        # Step 2 (Round 36..82 + Round 89 + Round 104 + Round 106): Strengthened contrast between sunlit
-        # golden-ochre reed rims (#EED267 / #F4E27F) and deep olive-umber framing stalks (#20280E / #2F3815),
+        # Step 2 (Round 36..106 + Round 112): Deepened olive-umber lower-corner grass roots (`c_g_root_deep`)
+        # for stronger foreground framing depth contrasting sunlit golden-ochre reed rims (#EED267 / #F4E27F),
         # keeping hand_mask, fingertips & is_cuff_zone 100% clean/unobstructed!
+        c_g_root_deep = np.array([0.114, 0.144, 0.046], dtype=np.float32)  # #1D250C Round 112 deepened olive-umber lower-corner root
         c_g_deep  = np.array([0.136, 0.168, 0.056], dtype=np.float32)  # #232B0E deep olive-umber lower reed base (R-B=0.080)
         c_g_moss  = np.array([0.194, 0.230, 0.082], dtype=np.float32)  # #313B15 deep olive-umber framing stalk (R-B=0.112)
         c_g_mid   = np.array([0.506, 0.480, 0.196], dtype=np.float32)  # grounded warm olive-ochre blade body
@@ -5118,8 +5119,8 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         th_span_4 = math.radians(212.0)
         tiers_4 = [
             # (n_clumps, n_sub, hw_r_f, reach_m, body_col, upper_col, rim_col, sag_lo, sag_hi, corners_only)
-            (22, 2, 0.0235, 1.16, c_g_deep, c_g_moss, c_g_mid,   0.11, 0.21, True),
-            (22, 2, 0.0108, 0.90, c_g_mid,  c_g_lit,  c_g_ochre, 0.14, 0.26, False),
+            (22, 2, 0.0235, 1.16, c_g_root_deep, c_g_deep, c_g_mid,   0.11, 0.21, True),
+            (22, 2, 0.0108, 0.90, c_g_mid,       c_g_lit,  c_g_ochre, 0.14, 0.26, False),
             (24, 2, 0.0142, 0.98, c_g_moss, c_g_mid,  c_g_ochre, 0.15, 0.27, False),
             (22, 2, 0.0168, 1.05, c_g_deep, c_g_moss, c_g_ochre, 0.14, 0.25, False),
             (16, 2, 0.0148, 0.94, c_g_mid,  c_g_lit,  c_g_ochre, 0.18, 0.30, False),
@@ -5538,31 +5539,34 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             * np.clip((hm_blur_in - 0.38) / 0.42, 0.0, 1.0)
         )
 
-        # Round 70 + Round 93 + Round 95 + Round 102 + Round 108 + Round 110: Slightly heightened warm golden-peach /
-        # rose-terracotta dorsal knuckle & finger-plane modeling strictly inside hand_mask (spotless cuff & SSS R>=0.86)!
+        # Round 70..110 + Round 112: Deepened warm peach-terracotta dorsal shadow planes (#BE7452-#CE8460)
+        # contrasting crisp sunlit warm cream-gold rim catchlights (#FFF2D2) strictly inside hand_mask
+        # (spotless cuff & luminous finger-web SSS R>=0.86)!
+        c_r112_dorsal_shd = np.array([0.745, 0.455, 0.322], dtype=np.float32)  # #BE7452 Round 112 deepened warm peach-terracotta dorsal shadow
+        c_r112_dorsal_mid = np.array([0.808, 0.518, 0.376], dtype=np.float32)  # #CE8460 Round 112 warm peach-terracotta dorsal mid-shadow
         core_depth = np.clip((hm_blur_core - 0.24) / 0.58, 0.0, 1.0)
         skin_val = np.clip(
-            0.848
+            0.880
             + 0.08 * (1.0 - hv_h)
             + 0.16 * (0.50 - hu_h)
             + 0.12 * (ref_hluma - 0.60)
             - 0.28 * is_finger_upper
-            + 0.48 * finger_lit_ridge
+            + 0.50 * finger_lit_ridge
             + 0.58 * dorsal_lit_plane
-            + 0.48 * knuckle_mounds
-            - 0.48 * finger_shd_flank
-            - 0.13 * core_depth
-            - 0.25 * palm_hollow
-            - 0.39 * knuckle_base
-            - 0.29 * knuckle_mid
-            - 0.24 * metacarpal_valleys
+            + 0.50 * knuckle_mounds
+            - 0.50 * finger_shd_flank
+            - 0.14 * core_depth
+            - 0.21 * palm_hollow
+            - 0.40 * knuckle_base
+            - 0.30 * knuckle_mid
+            - 0.25 * metacarpal_valleys
             - 0.18 * thumb_ball
-            - 0.16 * left_lower_palm_shd
-            - 0.17 * inner_thumb_web_shd
-            - 0.22 * right_palm_wrist_shd
-            - 0.18 * lower_right_heel_102
-            - 0.22 * wrist_cuff_crease_102
-            - 0.26 * wrist_shd,
+            - 0.15 * left_lower_palm_shd
+            - 0.16 * inner_thumb_web_shd
+            - 0.24 * right_palm_wrist_shd
+            - 0.19 * lower_right_heel_102
+            - 0.23 * wrist_cuff_crease_102
+            - 0.27 * wrist_shd,
             0.0, 1.0,
         )
         ts_hi_r = np.clip((skin_val - 0.72) / 0.24, 0.0, 1.0)
@@ -5636,18 +5640,18 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         bw_h = max(hx1_h - hx0_h, 12.0)
         bh_h = max(hy1_h - hy0_h, 12.0)
         hand_dabs = [
-            # (u, v, len_f, wid_f, ang_deg, c0, c1, alpha) — Round 95 crisp sculptural broad-brush anatomical planes!
-            (0.62, 0.67, 0.34, 0.22, -72.0, c_skin_shd,  c_skin_sss,  0.28), # central-right palm hollow terracotta-ochre plane
-            (0.74, 0.76, 0.34, 0.20, -68.0, c_skin_deep, c_skin_shd,  0.42), # Round 95: crisp right-side ulnar palm/wrist umber shadow
-            (0.42, 0.56, 0.32, 0.19, -62.0, c_skin_lit,  c_skin_mid,  0.30), # sunlit dorsal-hand golden-cream plane
-            (0.34, 0.70, 0.30, 0.18, -52.0, c_skin_sss,  c_skin_mid,  0.28), # thumb-ball warm peach-terracotta plane
-            (0.22, 0.65, 0.24, 0.13, -36.0, c_skin_mid,  c_skin_sss,  0.36), # grounded warm terracotta thumb plane
-            (0.54, 0.49, 0.40, 0.11, -12.0, c_skin_shd,  c_skin_deep, 0.38), # Round 95 + Round 110: deepened inter-finger webbing & knuckle valley
-            (0.44, 0.44, 0.36, 0.10, -12.0, c_skin_lit,  c_skin_mid,  0.42), # Round 110: sculpted warm golden-peach dorsal knuckle crest arc
-            (0.30, 0.33, 0.28, 0.10, -102.0, c_skin_mid, c_skin_shd,  0.44), # index finger grounded rose-terracotta plane
-            (0.47, 0.27, 0.30, 0.10, -90.0, c_skin_mid,  c_skin_shd,  0.44), # middle finger grounded rose-terracotta plane
-            (0.63, 0.31, 0.28, 0.10, -78.0, c_skin_mid,  c_skin_shd,  0.44), # ring finger grounded rose-terracotta plane
-            (0.76, 0.42, 0.24, 0.10, -66.0, c_skin_shd,  c_skin_deep, 0.44), # pinky finger shaded terracotta-umber plane
+            # (u, v, len_f, wid_f, ang_deg, c0, c1, alpha) — Round 95 + Round 110 + Round 112 sculpted peach-terracotta dorsal planes!
+            (0.66, 0.70, 0.32, 0.20, -72.0, c_r112_dorsal_shd, c_r112_dorsal_mid, 0.30), # Round 112 deepened peach-terracotta #BE7452-#CE8460 dorsal palm hollow
+            (0.74, 0.76, 0.34, 0.20, -68.0, c_skin_deep,       c_skin_shd,        0.44), # crisp right-side ulnar palm/wrist umber shadow
+            (0.42, 0.56, 0.32, 0.19, -62.0, c_skin_lit,        c_skin_mid,        0.32), # sunlit dorsal-hand golden-cream plane
+            (0.34, 0.70, 0.30, 0.18, -52.0, c_r112_dorsal_mid, c_skin_mid,        0.32), # thumb-ball warm peach-terracotta plane
+            (0.22, 0.65, 0.24, 0.13, -36.0, c_skin_mid,        c_r112_dorsal_mid, 0.38), # grounded warm terracotta thumb plane
+            (0.54, 0.49, 0.40, 0.11, -12.0, c_r112_dorsal_shd, c_skin_deep,       0.42), # Round 112 deepened inter-finger webbing & knuckle valley
+            (0.44, 0.44, 0.36, 0.10, -12.0, c_skin_lit,        c_skin_mid,        0.44), # sculpted warm golden-peach dorsal knuckle crest arc
+            (0.30, 0.33, 0.28, 0.10, -102.0, c_r112_dorsal_mid, c_r112_dorsal_shd, 0.46), # index finger sculpted peach-terracotta plane
+            (0.47, 0.27, 0.30, 0.10, -90.0,  c_r112_dorsal_mid, c_r112_dorsal_shd, 0.46), # middle finger sculpted peach-terracotta plane
+            (0.63, 0.31, 0.28, 0.10, -78.0,  c_r112_dorsal_mid, c_skin_shd,        0.46), # ring finger grounded rose-terracotta plane
+            (0.76, 0.42, 0.24, 0.10, -66.0,  c_skin_shd,        c_skin_deep,       0.46), # pinky finger shaded terracotta-umber plane
         ]
         for di_h, (du_h, dv_h, dl_h, dw_h, dang_h, dc0, dc1, dalp) in enumerate(hand_dabs):
             px_dh = hx0_h + du_h * bw_h
@@ -5683,16 +5687,16 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         palm_int_w = (
             np.clip((hv_h - 0.46) / 0.14, 0.0, 1.0)
             * np.clip((hm_blur_in - 0.50) / 0.36, 0.0, 1.0)
-            * 0.46
+            * 0.58
         )[..., None].astype(np.float32)
-        hand_paint_blended = (0.28 * hp_feathered + 0.72 * hand_paint_extrap) * (1.0 - palm_int_w) + hp_palm_smooth * palm_int_w
+        hand_paint_blended = (0.34 * hp_feathered + 0.66 * hand_paint_extrap) * (1.0 - palm_int_w) + hp_palm_smooth * palm_int_w
         hand_paint_smooth = np.clip(
             hand_paint_blended * (1.0 + 0.016 * tooth_buf[..., None]),
             0.04, 0.958,
         ).astype(np.float32)
 
-        # Round 69 + 70 + 108: Crisp warm-cream backlit web edge strictly inside thin inter-finger web valleys (zero blurry halo!)
-        web_sss_post_w = np.clip(0.94 * finger_web_sss_mask * strength, 0.0, 0.95)[..., None]
+        # Round 69 + 70 + 108 + 112: Crisp warm-cream backlit web edge strictly inside thin inter-finger web valleys (zero blurry halo!)
+        web_sss_post_w = np.clip(0.97 * finger_web_sss_mask * strength, 0.0, 0.97)[..., None]
         hand_paint_smooth = np.clip(
             hand_paint_smooth * (1.0 - web_sss_post_w) + c_web_sss * web_sss_post_w,
             0.04, 0.958,
@@ -5761,13 +5765,18 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             * np.clip(sun_facing_t, 0.0, 1.0)
             * (1.0 - 0.76 * is_finger_upper)
         )
-        c_rim_gold_in = np.array([0.954, 0.788, 0.592], dtype=np.float32)   # #F3C997 Round 108 crisper warm golden-peach inner finger rim
-        c_finger_rim  = np.array([0.964, 0.896, 0.752], dtype=np.float32)   # #FCE5C0-derived Round 108 crisp warm golden-peach backlit finger rim
-        # Round 93 + Round 95 + Round 100: Crisp focused golden-cream backlit rim (#FFF2D2) along upper-left finger
-        # silhouettes contrasting against deeper burnt-terracotta (#9E5D42) right-hand palm/finger undersides!
+        c_rim_gold_in = np.array([0.958, 0.806, 0.618], dtype=np.float32)   # Round 112 crisp warm peach-gold inner finger rim
+        c_finger_rim  = np.array([0.968, 0.892, 0.758], dtype=np.float32)   # #FFF2D2-derived Round 112 crisp sunlit warm cream-gold rim catchlight (R-G>0.07)
+        # Round 93..100 + Round 112: Crisp sunlit warm cream-gold rim catchlights (#FFF2D2) along thumb, index &
+        # middle finger silhouettes contrasting against deepened peach-terracotta (#BE7452-#CE8460) dorsal planes!
+        thumb_index_mid_boost = (
+            np.clip((0.62 - hu_h) / 0.16, 0.0, 1.0)
+            * np.clip((0.76 - hv_h) / 0.20, 0.0, 1.0)
+        ).astype(np.float32)
         left_four_fingers_mask = (
             is_finger_upper
-            * np.clip((gx_fc) / np.maximum(gmag_fc, 0.025) - 0.05, 0.0, 1.0)
+            * np.clip((gx_fc) / np.maximum(gmag_fc, 0.025) - 0.04, 0.0, 1.0)
+            * (1.0 + 0.12 * thumb_index_mid_boost)
         ).astype(np.float32)
         right_four_fingers_mask = (
             is_finger_upper
@@ -5903,17 +5912,19 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         cuff_clean = cuff_clean * (1.0 - (0.68 * wrist_cast_w)[..., None]) + c_wrist_shd[None, None, :] * (0.68 * wrist_cast_w[..., None])
         cuff_clean = np.clip(cuff_clean * (1.0 + 0.020 * tooth_buf[..., None]), 0.04, 0.960).astype(np.float32)
 
-        # Stamp broad painterly flat-brush warm-linen cloth fold slabs strictly inside cuff_draw_mask
+        # Stamp chunkier crinkled warm-ivory vs cool-periwinkle flat-brush gouache fold slabs strictly inside cuff_draw_mask
         cuff_paint_c = out.copy()
         cuff_paint_c[cuff_draw_mask] = cuff_clean[cuff_draw_mask]
         cuff_paint_h = h_out.copy()
         for ci_d, (u_cd, v_cd, l_cd, w_cd, ang_cd, cc0, cc1, calp) in enumerate([
-            (0.22, 0.34, 0.64, 0.46, 58.0, c_cuff_lit,   c_cuff_mid,   0.86),
-            (0.28, 0.72, 0.60, 0.44, 48.0, c_cuff_lit,   c_cuff_taupe, 0.80),
-            (0.46, 0.44, 0.58, 0.40, 42.0, c_cuff_taupe, c_cuff_mid,   0.78),
-            (0.64, 0.42, 0.58, 0.36, 54.0, c_cuff_shd,   c_cuff_taupe, 0.76),
-            (0.76, 0.64, 0.60, 0.38, 46.0, c_cuff_deep,  c_cuff_shd,   0.78),
-            (0.54, 0.78, 0.54, 0.34, 36.0, c_cuff_shd,   c_cuff_lit,   0.74),
+            (0.20, 0.32, 0.66, 0.46, 58.0, c_cuff_lit,   c_cuff_mid,   0.90),
+            (0.28, 0.70, 0.62, 0.44, 48.0, c_cuff_lit,   c_cuff_taupe, 0.84),
+            (0.42, 0.36, 0.56, 0.34, 38.0, c_cuff_lit,   c_cuff_shd,   0.82),  # Round 112 chunky sunlit crinkle ridge
+            (0.48, 0.52, 0.58, 0.40, 44.0, c_cuff_taupe, c_cuff_shd,   0.82),
+            (0.64, 0.40, 0.58, 0.36, 54.0, c_cuff_shd,   c_cuff_taupe, 0.80),
+            (0.76, 0.64, 0.60, 0.38, 46.0, c_cuff_deep,  c_cuff_shd,   0.84),
+            (0.54, 0.78, 0.54, 0.34, 36.0, c_cuff_shd,   c_cuff_lit,   0.78),
+            (0.68, 0.80, 0.50, 0.30, 50.0, c_cuff_deep,  c_cuff_taupe, 0.80),  # Round 112 chunky periwinkle lower-right crease
         ]):
             b_a, b_h, b_v = brushes[flat_ids_p[ci_d % len(flat_ids_p)]]
             _stamp_impasto_dab(
@@ -5921,8 +5932,8 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 cx0_z + u_cd * cw_z, cy0_z + v_cd * ch_z,
                 max(10.0 * s, l_cd * ch_z), max(8.0 * s, w_cd * cw_z),
                 math.radians(ang_cd), cc0, cc1,
-                calp * strength, 0.44 * strength,
-                b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.24,
+                calp * strength, 0.48 * strength,
+                b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.28,
             )
 
         # Round 51 + 55: Apply subtle warm-terracotta wrist contact shadow AFTER cuff fold slabs so it reads
