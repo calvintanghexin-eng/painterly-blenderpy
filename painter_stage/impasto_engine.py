@@ -2124,18 +2124,19 @@ def sculpt_macro_white_petal(
     # Round 95 + Round 100 + Round 104: Sleeker, gracefully pinched lower-left tail & crisper ruffled curled upper-right petal lip
     left_pinch = 1.0 - 0.52 * np.exp(-(((u_cl - 0.078) / 0.128) ** 2))
     concave_dip = 1.0 - 0.18 * np.exp(-(((u_cl - 0.27) / 0.17) ** 2))
-    # Round 91..96 + Round 99 + Round 100 + Round 104 + Round 105: Wavy, slightly upturned 3-pleat ruffled
-    # upper-right camellia petal crest breaking up smooth teardrop silhouette while preserving smooth column continuity (<=3.0px)!
-    lobe1_94 = 0.278 * np.exp(-(((u_cl - 0.475) / 0.132) ** 2))   # Round 105 pleat 1 crest
-    dip1_94  = -0.074 * np.exp(-(((u_cl - 0.590) / 0.068) ** 2))  # Round 105 pleat 1-2 concave valley notch
-    lobe2_94 = 0.422 * np.exp(-(((u_cl - 0.716) / 0.128) ** 2))   # Round 105 prominent upturned pleat 2 crest
-    dip2_94  = -0.098 * np.exp(-(((u_cl - 0.832) / 0.064) ** 2))  # Round 105 pleat 2-3 concave valley notch
-    lobe3_94 = 0.356 * np.exp(-(((u_cl - 0.916) / 0.094) ** 2))   # Round 105 upturned outer pleat 3 lip
+    # Round 91..96 + Round 99 + Round 100 + Round 104 + Round 105 + Round 107: Organically scalloped,
+    # multi-pleated ruffled upper-right camellia petal crest breaking up smooth ovoid silhouette while
+    # preserving smooth column continuity (<=3.0px)!
+    lobe1_94 = 0.296 * np.exp(-(((u_cl - 0.455) / 0.122) ** 2))   # Round 107 scalloped pleat 1 crest
+    dip1_94  = -0.092 * np.exp(-(((u_cl - 0.568) / 0.062) ** 2))  # Round 107 pleat 1-2 concave valley notch
+    lobe2_94 = 0.448 * np.exp(-(((u_cl - 0.692) / 0.118) ** 2))   # Round 107 prominent upturned pleat 2 crest
+    dip2_94  = -0.116 * np.exp(-(((u_cl - 0.808) / 0.058) ** 2))  # Round 107 pleat 2-3 concave valley notch
+    lobe3_94 = 0.382 * np.exp(-(((u_cl - 0.904) / 0.088) ** 2))   # Round 107 upturned outer pleat 3 ruffled lip
     upper_right_flute = (
         1.0
         + 0.25 * np.exp(-(((u_cl - 0.72) / 0.26) ** 2))
         + lobe1_94 + dip1_94 + lobe2_94 + dip2_94 + lobe3_94
-        + 0.042 * np.sin((u_cl - 0.32) * 11.6) * np.clip((u_cl - 0.28) / 0.16, 0.0, 1.0) * np.clip((0.97 - u_cl) / 0.07, 0.0, 1.0)
+        + 0.052 * np.sin((u_cl - 0.30) * 13.2) * np.clip((u_cl - 0.26) / 0.16, 0.0, 1.0) * np.clip((0.97 - u_cl) / 0.07, 0.0, 1.0)
     )
     right_slim = 1.0 - 0.105 * (np.clip((u_cl - 0.80) / 0.20, 0.0, 1.0) ** 1.25)
     rim_undul = 1.0 + 0.048 * np.sin(u_cl * 7.2 - 0.35) * np.clip((u_cl - 0.20) / 0.34, 0.0, 1.0)
@@ -2728,18 +2729,18 @@ def sculpt_macro_white_petal(
         p_tc[:] = p_tc * (1.0 - rib_atc[..., None]) + col_tc * rib_atc[..., None]
         bg_arc_h[ty0:ty1, tx0:tx1] = bg_arc_h[ty0:ty1, tx0:tx1] + rib_atc * (0.90 * strength)
 
-    # Layer A5b (Round 92..97 + Round 99 + Round 100 + Round 102 + Round 104 + Round 105): Wider, more confident
-    # circular flat-bristle indigo-slate gouache arcs (#20405C-#305A7A alternating with #091829 troughs, replacing
-    # fine stipple with broad painterly arcs, 0% cyan_teal) fading smoothly into velvety Prussian-black outer corners!
+    # Layer A5b (Round 92..97 + Round 99..105 + Round 107): Bold, broad flat-bristle concentric and sweeping
+    # hand-painted gouache brush arcs — muted slate-blue / stormy steel-blue swirled mid-ring strokes
+    # contrasting against deeper navy-indigo brush troughs & corners (0% cyan_teal, monotonic twilight luma)!
     rng_r92 = np.random.default_rng((int(seed) + 92552) & 0xFFFFFFFF)
-    c_r92_deep  = np.array([0.035, 0.094, 0.161], dtype=np.float32)  # #091829 Round 105 deep dark-indigo trough (hue 211.9 deg)
-    c_r92_mid   = np.array([0.078, 0.198, 0.298], dtype=np.float32)  # rich swirling indigo-slate mid-arc (hue 207.3 deg)
-    c_r92_slate = np.array([0.132, 0.264, 0.378], dtype=np.float32)  # #20405C-family Round 105 broad flat-bristle indigo-slate arc (hue 207.8 deg)
-    c_r92_lit   = np.array([0.246, 0.436, 0.588], dtype=np.float32)  # #305A7A-family Round 105 luminous indigo-slate gouache arc crest (hue 206.7 deg)
-    n_r92_sweeps = 64
+    c_r92_deep  = np.array([0.032, 0.088, 0.156], dtype=np.float32)  # #081628 Round 107 deep navy-indigo trough (hue 212.9 deg)
+    c_r92_mid   = np.array([0.082, 0.202, 0.308], dtype=np.float32)  # rich stormy indigo-slate mid-arc (hue 208.1 deg)
+    c_r92_slate = np.array([0.148, 0.284, 0.404], dtype=np.float32)  # #264867 Round 107 muted slate-blue broad flat-bristle arc (hue 208.1 deg)
+    c_r92_lit   = np.array([0.270, 0.454, 0.610], dtype=np.float32)  # #45749C Round 107 stormy steel-blue gouache brush arc crest (hue 207.5 deg)
+    n_r92_sweeps = 76
     for r92_i in range(n_r92_sweeps):
-        rf_92 = float(rng_r92.uniform(0.30 if (r92_i % 3 == 1) else 0.18, 1.02))
-        # Round 100 + Round 102 + Round 104 + Round 105: Asymmetrical off-center origin jitter & varied eccentricities so zero circular ring halo forms!
+        rf_92 = float(rng_r92.uniform(0.28 if (r92_i % 3 == 1) else 0.17, 1.02))
+        # Round 100..107: Asymmetrical off-center origin jitter & varied eccentricities so bold sweeping arcs feel hand-painted!
         ox_92 = float(cx_p) + float(rng_r92.uniform(-0.18, 0.18)) * float(W)
         oy_92 = float(cy_p) + float(rng_r92.uniform(-0.14, 0.14)) * float(H)
         ex_92 = float(rng_r92.uniform(1.18, 1.78))
@@ -2749,10 +2750,10 @@ def sculpt_macro_white_petal(
 
         r_92_base = max(0.11 * H, rf_92 * r_vortex_span * macro_push_scale * float(rng_r92.uniform(0.84, 1.18)))
         sdr_92 = float(rng_r92.uniform(-0.36, 0.36)) * max(r_92_base, 46.0 * s)
-        # Round 105: Wider, more confident circular flat-bristle gouache arcs (half-width 40..66 * s, longer sweeping spans 68..148 deg)
-        hw_92 = float(rng_r92.uniform(40.0, 66.0)) * s
+        # Round 107: Bold broad flat-bristle gouache brush arcs (half-width 36..64 * s, sweeping spans 64..144 deg)
+        hw_92 = float(rng_r92.uniform(36.0, 64.0)) * s
         th_92 = vortex_drift_rad * (1.18 - 0.06 * rf_92) + (2.0 * math.pi * r92_i / float(n_r92_sweeps)) + float(rng_r92.uniform(-0.32, 0.32))
-        span_92 = math.radians(float(rng_r92.uniform(68.0, 148.0)))
+        span_92 = math.radians(float(rng_r92.uniform(64.0, 144.0)))
 
         r_min_92 = max(0.0, r_92_base - 0.56 * abs(sdr_92) - hw_92 * 2.2)
         r_max_92 = r_92_base + 0.56 * abs(sdr_92) + hw_92 * 2.2
@@ -2778,54 +2779,54 @@ def sculpt_macro_white_petal(
 
         t_arc_92 = np.clip(d_ang_92 / max(float(span_92), 1e-4), 0.0, 1.0)
         r_cur_92 = float(r_92_base) + float(sdr_92) * (t_arc_92 - 0.5)
-        tap_92 = np.clip(np.sin(math.pi * t_arc_92) * 1.58, 0.0, 1.0) ** 0.52
+        tap_92 = np.clip(np.sin(math.pi * t_arc_92) * 1.64, 0.0, 1.0) ** 0.46
         ph_92 = float(r92_i * 2.39)
-        w_loc_92 = np.maximum(14.0 * s, float(hw_92) * (0.78 + 0.22 * tap_92))
+        w_loc_92 = np.maximum(14.0 * s, float(hw_92) * (0.80 + 0.20 * tap_92))
         d_perp_92 = (r_sub_92 - r_cur_92) / w_loc_92
         dp2_92 = d_perp_92 * d_perp_92
-        # Round 105: Confident broad flat-bristle gouache sweep cross-profile (replaces fine stipple with clean painterly arcs!)
-        w_cross_92 = np.exp(-1.72 * dp2_92 * dp2_92 - 0.05 * dp2_92)
+        # Round 107: Crisp, unmistakable flat-bristle gouache cross-profile with bold parallel bristle tracks!
+        w_cross_92 = np.exp(-2.15 * dp2_92 * dp2_92 - 0.04 * dp2_92)
         br_split_92 = np.clip(
-            0.80
-            + 0.28 * np.sin(d_perp_92 * 2.4 + ph_92 + 0.30 * np.sin(t_arc_92 * 3.0 + ph_92))
-            + 0.15 * np.cos(d_perp_92 * 4.2 - ph_92 * 0.6 + 0.34 * t_arc_92 * 3.6),
-            0.38, 1.20,
+            0.78
+            + 0.34 * np.sin(d_perp_92 * 3.1 + ph_92 + 0.28 * np.sin(t_arc_92 * 3.2 + ph_92))
+            + 0.18 * np.cos(d_perp_92 * 5.4 - ph_92 * 0.6 + 0.32 * t_arc_92 * 3.6),
+            0.34, 1.24,
         )
-        end_lift_92 = np.clip(0.72 + 0.32 * np.sin(t_arc_92 * 5.6 + ph_92 * 1.1) * (1.0 - 0.42 * tap_92), 0.32, 1.14)
+        end_lift_92 = np.clip(0.74 + 0.34 * np.sin(t_arc_92 * 5.8 + ph_92 * 1.1) * (1.0 - 0.40 * tap_92), 0.30, 1.16)
         tooth_92 = np.clip(0.84 + 0.32 * (tooth_buf[y0_92:y1_92, x0_92:x1_92] - 0.5), 0.66, 1.12)
         rad_pet_92 = rad_n[y0_92:y1_92, x0_92:x1_92]
         corner_fade_92 = np.clip((rad_pet_92 - 0.72) / 0.22, 0.0, 0.98)[..., None]
 
-        # Alternating bold deep Prussian navy troughs (#0D1C34) vs broad mid-slate-indigo sweeps (#25436B)
+        # Alternating bold deep navy-indigo troughs (#081628) vs muted slate-blue / stormy steel-blue gouache arcs
         if r92_i % 3 == 0:
             c92_in0, c92_in1 = c_r92_lit, c_r92_slate
             c92_out0, c92_out1 = c_r92_slate, c_r92_deep
-            alp_92 = float(rng_r92.uniform(0.78, 0.93)) * strength
+            alp_92 = float(rng_r92.uniform(0.82, 0.95)) * strength
         elif r92_i % 3 == 1:
             c92_in0, c92_in1 = c_r92_deep, c_r92_mid
             c92_out0, c92_out1 = c_r92_deep, c_pruss_velvet
-            alp_92 = float(rng_r92.uniform(0.82, 0.95)) * strength
+            alp_92 = float(rng_r92.uniform(0.84, 0.96)) * strength
         else:
             c92_in0, c92_in1 = c_r92_slate, c_r92_mid
             c92_out0, c92_out1 = c_r92_mid, c_r92_deep
-            alp_92 = float(rng_r92.uniform(0.74, 0.89)) * strength
+            alp_92 = float(rng_r92.uniform(0.78, 0.92)) * strength
 
         rib_a92 = np.where(
             in_arc_92,
-            np.clip(alp_92 * tap_92 * end_lift_92 * w_cross_92 * br_split_92 * tooth_92, 0.0, 0.92),
+            np.clip(alp_92 * tap_92 * end_lift_92 * w_cross_92 * br_split_92 * tooth_92, 0.0, 0.94),
             0.0,
         ).astype(np.float32)
         rib_a92 = np.where(td_mask_full[y0_92:y1_92, x0_92:x1_92], 0.0, rib_a92)
         if float(rib_a92.max()) < 0.01:
             continue
 
-        cm_92 = np.clip(t_arc_92 * 0.54 + 0.46 * np.clip(0.5 + 0.5 * d_perp_92, 0.0, 1.0), 0.0, 1.0)[..., None]
+        cm_92 = np.clip(t_arc_92 * 0.50 + 0.50 * np.clip(0.5 + 0.5 * d_perp_92, 0.0, 1.0), 0.0, 1.0)[..., None]
         col_92_in = c92_in0[None, None, :] * (1.0 - cm_92) + c92_in1[None, None, :] * cm_92
         col_92_out = c92_out0[None, None, :] * (1.0 - cm_92) + c92_out1[None, None, :] * cm_92
         col_92 = (col_92_in * (1.0 - corner_fade_92) + col_92_out * corner_fade_92).astype(np.float32)
         p_92 = bg_arc_canvas[y0_92:y1_92, x0_92:x1_92]
         p_92[:] = p_92 * (1.0 - rib_a92[..., None]) + col_92 * rib_a92[..., None]
-        bg_arc_h[y0_92:y1_92, x0_92:x1_92] = bg_arc_h[y0_92:y1_92, x0_92:x1_92] + rib_a92 * (1.12 * strength)
+        bg_arc_h[y0_92:y1_92, x0_92:x1_92] = bg_arc_h[y0_92:y1_92, x0_92:x1_92] + rib_a92 * (1.22 * strength)
 
     # Layer A6 (Round 99): Soft luminous slate-blue specular ripple crescents hugging the petal's lower-right wake
     # (strictly outside td_mask_full, softly feathered so gradient p95 stays < 0.060 and corners stay < 0.14!)
@@ -2833,10 +2834,10 @@ def sculpt_macro_white_petal(
     c_r99_wake_mid = np.array([0.224, 0.362, 0.528], dtype=np.float32)  # subtle slate-blue specular wake feather (hue 213 deg)
     r99_wake_specs = (
         # (rf_wake, th_start_deg, span_deg, hw_px, alp_w)
-        (0.32,  14.0, 76.0, 16.5, 0.56),
-        (0.41,  20.0, 84.0, 19.0, 0.50),
-        (0.51,  16.0, 78.0, 21.0, 0.42),
-        (0.62,  24.0, 72.0, 22.0, 0.34),
+        (0.32,  14.0, 76.0, 16.5, 0.62),
+        (0.41,  20.0, 84.0, 19.0, 0.56),
+        (0.51,  16.0, 78.0, 21.0, 0.48),
+        (0.62,  24.0, 72.0, 22.0, 0.40),
     )
     for wi_99, (rf_w99, th_w99_deg, sp_w99_deg, hw_w99, alp_w99) in enumerate(r99_wake_specs):
         r_w99 = max(0.14 * H, rf_w99 * r_vortex_span * macro_push_scale)
@@ -2853,19 +2854,19 @@ def sculpt_macro_white_petal(
         bg_arc_canvas = bg_arc_canvas * (1.0 - wake_a[..., None]) + col_w99 * wake_a[..., None]
         bg_arc_h = bg_arc_h + wake_a * (0.28 * strength)
 
-    # Round 91: Tight, subtle luminous rim separation without fuzzy airbrush halo so crisp thick-paint 笔锋 petal edge shines!
-    pet_rim_blur1 = _gauss_f32(td_alpha_full, sigma=max(2.2, 3.4 * s))
-    pet_rim_blur2 = _gauss_f32(td_alpha_full, sigma=max(6.2, 9.0 * s))
-    pet_rim_blur3 = _gauss_f32(td_alpha_full, sigma=max(11.0, 15.0 * s))
-    inner_bloom_w = np.clip((0.52 * pet_rim_blur1 + 0.24 * pet_rim_blur2) * (1.0 - td_alpha_full) * 0.32 * strength, 0.0, 0.29)
-    outer_bloom_w = np.clip(pet_rim_blur3 * (1.0 - td_alpha_full) * 0.26 * strength, 0.0, 0.24)
-    c_warm_ivory_bloom = np.array([0.840, 0.858, 0.870], dtype=np.float32)  # restrained misty warm-ivory inner bloom
-    c_pale_blue_bloom  = np.array([0.360, 0.502, 0.648], dtype=np.float32)  # restrained misty Prussian-blue outer halo (hue ~210 deg)
+    # Round 91 + Round 107: Subtle luminous soft halo hugging the petal silhouette without muddy airbrush blur
+    pet_rim_blur1 = _gauss_f32(td_alpha_full, sigma=max(2.4, 3.8 * s))
+    pet_rim_blur2 = _gauss_f32(td_alpha_full, sigma=max(6.8, 9.8 * s))
+    pet_rim_blur3 = _gauss_f32(td_alpha_full, sigma=max(12.0, 16.5 * s))
+    inner_bloom_w = np.clip((0.56 * pet_rim_blur1 + 0.28 * pet_rim_blur2) * (1.0 - td_alpha_full) * 0.38 * strength, 0.0, 0.34)
+    outer_bloom_w = np.clip(pet_rim_blur3 * (1.0 - td_alpha_full) * 0.30 * strength, 0.0, 0.28)
+    c_warm_ivory_bloom = np.array([0.858, 0.872, 0.884], dtype=np.float32)  # subtle luminous warm-ivory silhouette halo
+    c_pale_blue_bloom  = np.array([0.376, 0.518, 0.668], dtype=np.float32)  # soft stormy slate-blue outer halo (hue ~210 deg)
     bg_arc_canvas = bg_arc_canvas * (1.0 - outer_bloom_w[..., None]) + c_pale_blue_bloom[None, None, :] * outer_bloom_w[..., None]
     bg_arc_canvas = bg_arc_canvas * (1.0 - inner_bloom_w[..., None]) + c_warm_ivory_bloom[None, None, :] * inner_bloom_w[..., None]
 
-    # Round 105: Smooth outer-corner fade into velvety Prussian-black corners strictly outside the inner halo (rad_n > 0.74)
-    r105_corner_velvet = (np.clip((rad_n - 0.74) / 0.30, 0.0, 1.0) ** 1.35 * (0.24 * strength)).astype(np.float32)
+    # Round 105 + Round 107: Smooth outer-corner fade into velvety Prussian-black corners strictly outside the inner halo (rad_n > 0.74)
+    r105_corner_velvet = (np.clip((rad_n - 0.74) / 0.30, 0.0, 1.0) ** 1.35 * (0.30 * strength)).astype(np.float32)
     bg_arc_canvas = bg_arc_canvas * (1.0 - r105_corner_velvet[..., None]) + c_pruss_velvet[None, None, :] * r105_corner_velvet[..., None]
 
     out = out * (1.0 - bg_weight[..., None]) + bg_arc_canvas * bg_weight[..., None]
@@ -3110,25 +3111,31 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - w_r97_mid) + p_r97_cup_mid[None, None, :] * w_r97_mid
     pet_col = pet_col * (1.0 - w_r97_deep) + p_r97_cup_deep[None, None, :] * w_r97_deep
 
-    # Round 100 + Round 102 + Round 104 + Round 105: Crisper sculpted overlapping curved longitudinal gouache fold ridges
-    # (3 luminous warm-ivory #FFFDF5 folded ridges contrasting cool #798AA6-family/#8E9EB8 concave valleys)
+    # Round 100 + Round 102 + Round 104 + Round 105 + Round 107: Sculpted 4-ribbed radiating gouache petal
+    # carving 4 distinct curved radiating highlight ridges (warm ivory-cream) separated by silky painterly
+    # cool periwinkle-slate shadow valleys fanning from the tapered left tip toward the ruffled upper-right crest!
     r100_fold_specs = (
         # (v_base, arch_amp, ridge_w, valley_dv, ridge_str, valley_str)
-        (-0.44, -0.075, 0.154, +0.132, 0.59, 0.20),
-        (-0.10, +0.032, 0.158, +0.136, 0.59, 0.20),
-        (+0.24, +0.088, 0.160, +0.134, 0.53, 0.18),
+        (-0.56, -0.084, 0.148, +0.130, 0.64, 0.25),  # Rib 1: upper-left crest radiating ridge & silky cool valley
+        (-0.22, -0.016, 0.154, +0.134, 0.66, 0.27),  # Rib 2: upper-mid primary radiating ridge & luminous cool valley
+        (+0.12, +0.046, 0.156, +0.134, 0.64, 0.27),  # Rib 3: mid-lower sculptural radiating ridge & cool valley
+        (+0.46, +0.092, 0.150, +0.126, 0.56, 0.24),  # Rib 4: lower cupped radiating ridge & underside shadow valley
     )
-    r100_env = np.clip((u_p - 0.08) / 0.16, 0.0, 1.0) * np.clip((0.975 - u_p) / 0.06, 0.0, 1.0)
-    p_r104_valley_blend = (0.55 * p_r97_cup_mid + 0.45 * p_r97_cup_deep).astype(np.float32)
+    r100_env = np.clip((u_p - 0.07) / 0.15, 0.0, 1.0) * np.clip((0.98 - u_p) / 0.05, 0.0, 1.0)
+    p_r107_valley_ice  = np.array([0.692, 0.746, 0.824], dtype=np.float32)  # #B0BED2 luminous cool periwinkle-ice mid-valley
+    p_r107_valley_deep = np.array([0.512, 0.570, 0.674], dtype=np.float32)  # #8291AC Round 107 crisp cool periwinkle-slate radiating valley
+    p_r104_valley_blend = (0.58 * p_r107_valley_ice + 0.42 * p_r107_valley_deep).astype(np.float32)
     for r100_i, (vb100, ua100, rw100, dv100, wr100, wv100) in enumerate(r100_fold_specs):
-        p100 = vb100 * (0.36 + 0.64 * (np.clip(u_p, 0.0, 1.0) ** 0.78)) + ua100 * np.sin(math.pi * (u_p ** 0.88))
-        g100_vl = np.exp(-(((v_curve - (p100 + dv100)) / (rw100 * 1.18)) ** 2)) * r100_env
-        g100_rd = np.exp(-(((v_curve - p100) / rw100) ** 2)) * r100_env * bristle_long
-        wv_a = np.clip(wv100 * g100_vl, 0.0, 0.30)[..., None]
-        wr_a = np.clip(wr100 * g100_rd, 0.0, 0.65)[..., None]
-        pet_col = pet_col * (1.0 - wv_a) + (p_r104_valley_blend if r100_i >= 1 else p_r97_cup_mid)[None, None, :] * wv_a
-        pet_col = pet_col * (1.0 - wr_a) + (p_r99_pearl_rim if r100_i == 0 else p_r97_lip_bright)[None, None, :] * wr_a
-        ridge_height_acc += (0.16 * g100_rd - 0.10 * g100_vl).astype(np.float32)
+        # Fan cleanly from the tapered left tip (u_p ~ 0) out toward the ruffled upper-right crest (u_p ~ 1)
+        fan_u = 0.28 + 0.72 * (np.clip(u_p, 0.0, 1.0) ** 0.80)
+        p100 = vb100 * fan_u + ua100 * np.sin(math.pi * (u_p ** 0.86))
+        g100_vl = np.exp(-(((v_curve - (p100 + dv100 * fan_u)) / (rw100 * (0.86 + 0.28 * fan_u))) ** 2)) * r100_env
+        g100_rd = np.exp(-(((v_curve - p100) / (rw100 * (0.84 + 0.26 * fan_u))) ** 2)) * r100_env * bristle_long
+        wv_a = np.clip(wv100 * g100_vl, 0.0, 0.34)[..., None]
+        wr_a = np.clip(wr100 * g100_rd, 0.0, 0.68)[..., None]
+        pet_col = pet_col * (1.0 - wv_a) + (p_r104_valley_blend if r100_i in (1, 2) else p_r107_valley_ice)[None, None, :] * wv_a
+        pet_col = pet_col * (1.0 - wr_a) + (p_r99_pearl_rim if r100_i <= 1 else p_r97_lip_bright)[None, None, :] * wr_a
+        ridge_height_acc += (0.18 * g100_rd - 0.12 * g100_vl).astype(np.float32)
 
     # Round 105: Explicit sculptural 3-pleat upper-right crest ridge/valley highlights aligned to the ruffled
     # silhouette lobes (`u ~ 0.48, 0.72, 0.92`) and concave inter-pleat valleys (`u ~ 0.59, 0.83`)!
@@ -3932,9 +3939,9 @@ def sculpt_05_03a_sunlit_face_planes(
             lit_plane = np.clip((sun_f - 0.42) / 0.36, 0.0, 1.0)[..., None]
             shd_plane = np.clip((0.46 - sun_f) / 0.38, 0.0, 1.0)[..., None]
 
-            c_skin_lit = np.array([0.941, 0.800, 0.698], dtype=np.float32)  # #F0CCB2 warm sunlit peach-blush cheek
-            c_skin_mid = np.array([0.898, 0.742, 0.638], dtype=np.float32)  # warm peach-blush midtone
-            c_skin_shd = np.array([0.851, 0.682, 0.580], dtype=np.float32)  # #D9AE94 soft jawline/neck shadow
+            c_skin_lit = np.array([0.946, 0.808, 0.702], dtype=np.float32)  # #F1CEB3 warm sunlit peach-blush cheek
+            c_skin_mid = np.array([0.902, 0.748, 0.640], dtype=np.float32)  # warm peach-blush midtone
+            c_skin_shd = np.array([0.818, 0.638, 0.532], dtype=np.float32)  # #D1A388 Round 107 subtle warm-umber chin/neck shadow nestling into hair
             skin_col = c_skin_mid[None, None, :] * (1.0 - lit_plane) + c_skin_lit[None, None, :] * lit_plane
             skin_col = skin_col * (1.0 - 0.52 * shd_plane) + c_skin_shd[None, None, :] * (0.52 * shd_plane)
             # Blend 32% of clean original ref_img luminance/shading so natural cheek/neck contour stays authentic

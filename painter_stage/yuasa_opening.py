@@ -506,10 +506,10 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # Round 101 + Round 104 (05-01a ONLY; 05-01b 100% untouched): Deeper cool periwinkle-lavender underside
         # shadow facets (#7E94B6-#96A9C8) on the curving UL cumulus column against warm sunlit cream-ivory crests
         # (#FAF3E0) for bolder volumetric depth while preserving ul_cov_f4 >= 0.20 (passing test_round76_05_01a!).
-        c_r87_1a_shd  = np.array([0.494, 0.580, 0.714], dtype=np.float32)  # #7E94B6 deeper cool periwinkle-lavender underside facet
-        c_r87_1a_half = np.array([0.608, 0.680, 0.794], dtype=np.float32)  # #96A9C8-family cool periwinkle-lavender halftone bridge
-        c_r87_1a_body = np.array([0.954, 0.936, 0.876], dtype=np.float32)  # #FAF3E0-derived warm cream-ivory mid-body
-        c_r87_1a_rim  = np.array([0.964, 0.946, 0.876], dtype=np.float32)  # #FAF3E0-derived sunlit cream-ivory scalloped crest
+        c_r87_1a_shd  = np.array([0.478, 0.564, 0.706], dtype=np.float32)  # #7A90B4 Round 107 richer muted periwinkle-lavender underside
+        c_r87_1a_half = np.array([0.594, 0.668, 0.786], dtype=np.float32)  # #97AAC8 Round 107 muted periwinkle-lavender halftone facet
+        c_r87_1a_body = np.array([0.958, 0.938, 0.868], dtype=np.float32)  # #F4EFDD Round 107 warmer sunlit cream-ivory mid-body
+        c_r87_1a_rim  = np.array([0.968, 0.948, 0.866], dtype=np.float32)  # #F7F2DD Round 107 warmer sunlit cream-ivory scalloped top
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
@@ -651,56 +651,70 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
-        # Group 4 (Round 92 + Round 97 + Round 99 + Round 101 + Round 104): Lower, softer painterly horizon cloud bank
-        # tucked gently near the right grass valley with lightly broken scalloped dry-brush upper-edge wisps
-        # (strictly preserving 0.04 <= lr_cov_f4 <= 0.20 and < ul_cov_f4!)
-        lr_lobes = []
-        for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.32, 0.668, 0.110, 0.070, -15.0, +0.54),
-            (+0.44, 0.620, 0.134, 0.088, -13.0, +0.58),
-            (+0.58, 0.580, 0.142, 0.092, -12.0, +0.58),
-            (+0.72, 0.546, 0.142, 0.092, -13.0, +0.56),
-            (+0.84, 0.522, 0.130, 0.084, -16.0, +0.52),
-            # Round 104: Delicate upper-edge scalloped dry-brush crest sub-lobes breaking up the LR upper contour
-            (+0.48, 0.584, 0.056, 0.040, -18.0, +0.56),
-            (+0.64, 0.546, 0.058, 0.042, -15.0, +0.54),
-            (+0.42, 0.710, 0.090, 0.038, -12.0, -0.34),  # Deepened periwinkle-lavender #7E94B6 underside wisp
-            (+0.58, 0.680, 0.100, 0.040, -10.0, -0.36),  # Deepened periwinkle-lavender core underside
-            (+0.74, 0.650, 0.094, 0.038, -12.0, -0.36),  # Deepened outer underside
-        ):
-            px, py = _pt_1a(lu, lv, 0.34)
-            lr_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_lr0 = _pt_1a(+0.34, 0.66, 0.34)
-        w_lr1 = _pt_1a(+0.28, 0.69, 0.34)
-        w_lr2 = _pt_1a(+0.86, 0.53, 0.34)
-        w_lr3 = _pt_1a(+0.94, 0.50, 0.34)
-        # Round 104: Scalloped dry-brush upper-edge cloud wisps lightly breaking up the LR cloud bank's top edge
-        w_lr4 = _pt_1a(+0.46, 0.576, 0.34)
-        w_lr5 = _pt_1a(+0.39, 0.548, 0.34)
-        w_lr6 = _pt_1a(+0.62, 0.538, 0.34)
-        w_lr7 = _pt_1a(+0.55, 0.510, 0.34)
-        _se_cloud.draw_sculpted_gouache_cumulus_mass(
-            canvas,
-            lr_lobes,
-            sun_dir=(-0.56, -0.83),
-            c_shadow_deep=c_r87_1a_shd,
-            c_halftone=c_r87_1a_half,
-            c_body_cream=c_r87_1a_body,
-            c_rim_ivory=c_r87_1a_rim,
-            aa_px=aa_c,
-            alpha=0.95,
-            wisp_tails=[
-                (w_lr0[0], w_lr0[1], w_lr1[0], w_lr1[1], 7.0 * s, True, 0.68),
-                (w_lr2[0], w_lr2[1], w_lr3[0], w_lr3[1], 6.0 * s, True, 0.64),
-                (w_lr4[0], w_lr4[1], w_lr5[0], w_lr5[1], 5.6 * s, True, 0.62),
-                (w_lr6[0], w_lr6[1], w_lr7[0], w_lr7[1], 5.8 * s, True, 0.64),
-            ],
-            seed=85014,
-            crevice_ao_strength=0.13,
-            shadow_facet_contrast=1.22,
-            shadow_bias=-0.010,
-            shadow_safe_contour_dabs=True,
-        )
+        # Group 4 (Round 92..104 + Round 107): Sculptural, chunky flat-bristle diagonal multi-puff lower-right
+        # cumulus mass with warmer sunlit cream-ivory tops and richer muted periwinkle-lavender undersides
+        # (breaking up flat-white center while strictly preserving 0.04 <= lr_cov_f4 <= 0.20 and < ul_cov_f4!)
+        lr_puff_groups = [
+            # Puff 4A: Lower-mid diagonal billow tucked near center-right horizon
+            (
+                85014,
+                [
+                    (+0.32, 0.666, 0.110, 0.070, -15.0, +0.54),  # Warm sunlit cream-ivory top
+                    (+0.44, 0.618, 0.134, 0.088, -13.0, +0.58),  # Chunky sunlit diagonal crest
+                    (+0.48, 0.582, 0.056, 0.040, -18.0, +0.56),  # Upper scalloped crown puff
+                    (+0.40, 0.708, 0.094, 0.042, -12.0, -0.38),  # Richer muted periwinkle-lavender underside facet
+                    (+0.50, 0.678, 0.088, 0.040, -12.0, -0.36),  # Stepped diagonal shadow belly separating Puff 4A/4B
+                ],
+                [
+                    (_pt_1a(+0.34, 0.66, 0.34), _pt_1a(+0.28, 0.69, 0.34), 7.0 * s, True, 0.68),
+                    (_pt_1a(+0.46, 0.576, 0.34), _pt_1a(+0.39, 0.548, 0.34), 5.6 * s, True, 0.62),
+                ],
+            ),
+            # Puff 4B: Upper-right diagonal cumulus step with faceted cream-ivory top vs periwinkle-lavender underside
+            (
+                107014,
+                [
+                    (+0.58, 0.576, 0.142, 0.092, -12.0, +0.58),  # Warm sunlit cream-ivory mid-right crown
+                    (+0.72, 0.544, 0.142, 0.092, -13.0, +0.56),  # Diagonal ascending sunlit billow
+                    (+0.84, 0.520, 0.130, 0.084, -16.0, +0.54),  # Outer-right sunlit puff
+                    (+0.64, 0.544, 0.058, 0.042, -15.0, +0.56),  # Scalloped upper-edge dry-brush crest sub-lobe
+                    (+0.60, 0.674, 0.104, 0.044, -10.0, -0.40),  # Richer muted periwinkle-lavender core underside
+                    (+0.75, 0.646, 0.098, 0.042, -12.0, -0.38),  # Chunky outer periwinkle-lavender underside facet
+                ],
+                [
+                    (_pt_1a(+0.86, 0.53, 0.34), _pt_1a(+0.94, 0.50, 0.34), 6.0 * s, True, 0.64),
+                    (_pt_1a(+0.62, 0.538, 0.34), _pt_1a(+0.55, 0.510, 0.34), 5.8 * s, True, 0.64),
+                ],
+            ),
+        ]
+        for (p_seed_lr, p_specs_lr, p_wisps_lr_raw) in lr_puff_groups:
+            p_lobes_lr = []
+            for (lu, lv, rxf, ryf, angd, sb) in p_specs_lr:
+                px, py = _pt_1a(lu, lv, 0.34)
+                p_lobes_lr.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+            p_wisps_lr = [
+                (w0[0], w0[1], w1[0], w1[1], ww, is_lit, wa)
+                for (w0, w1, ww, is_lit, wa) in p_wisps_lr_raw
+            ]
+            _se_cloud.draw_sculpted_gouache_cumulus_mass(
+                canvas,
+                p_lobes_lr,
+                sun_dir=(-0.56, -0.83),
+                c_shadow_deep=c_r87_1a_shd,
+                c_halftone=c_r87_1a_half,
+                c_body_cream=c_r87_1a_body,
+                c_rim_ivory=c_r87_1a_rim,
+                aa_px=aa_c,
+                alpha=0.96,
+                wisp_tails=p_wisps_lr,
+                seed=p_seed_lr,
+                internal_dabs=True,
+                contour_dabs=True,
+                crevice_ao_strength=0.16,
+                shadow_facet_contrast=1.28,
+                shadow_bias=-0.012,
+                shadow_safe_contour_dabs=True,
+            )
 
         # Group 5: Downstream subtle far-right horizon puff (visible at f6..f8)
         uc_far = +1.42 + vault_du * 0.88
@@ -905,16 +919,16 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     c_moss_dark  = np.array([0.345, 0.380, 0.173], dtype=np.float32)  # #58612C warm sienna-moss reed lower body
     c_sage_mid   = np.array([0.642, 0.606, 0.272], dtype=np.float32)  # broad painterly warm olive-ochre transition
     c_ochre_mid  = np.array([0.738, 0.658, 0.292], dtype=np.float32)  # rich warm honey-ochre painterly blade face
-    c_ochre_edge = np.array([0.788, 0.696, 0.288], dtype=np.float32)  # warmer sunlit golden-ochre blade face & rim
-    c_ochre_sun  = np.array([0.868, 0.780, 0.382], dtype=np.float32)  # Round 95: warm golden-ochre sunlit highlight
-    c_ochre_tip  = np.array([0.922, 0.844, 0.452], dtype=np.float32)  # Round 95: luminous warm golden-ochre inner grass tip catchlight
+    c_ochre_edge = np.array([0.812, 0.718, 0.302], dtype=np.float32)  # Round 107 warmer sunlit golden-ochre blade face & rim
+    c_ochre_sun  = np.array([0.892, 0.804, 0.398], dtype=np.float32)  # Round 107 brighter warm golden-ochre sunlit highlight
+    c_ochre_tip  = np.array([0.944, 0.872, 0.478], dtype=np.float32)  # Round 107 luminous warm golden-ochre sunlit blade tip catchlight
 
     # 3a) Broader 3-tier tapered pointed bottom & lower-meadow arching blades (rises naturally with dive_acc!)
     bottom_tiers = [
         # (n_blades, hw_lo, hw_hi, h_base_fr, col_b, col_u, col_r, rim_s)
-        (26, 12.2, 20.0, 0.25, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.58),
-        (24, 10.0, 16.8, 0.28, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.64),
-        (20,  7.6, 13.4, 0.23, c_umber_deep, c_moss_dark,  c_ochre_edge, 0.56),
+        (28, 13.4, 21.8, 0.26, c_moss_dark,  c_sage_mid,   c_ochre_edge, 0.64),
+        (26, 11.0, 18.2, 0.29, c_sage_mid,   c_ochre_mid,  c_ochre_sun,  0.70),
+        (22,  8.4, 14.6, 0.24, c_umber_deep, c_moss_dark,  c_ochre_sun,  0.62),
     ]
     for ti, (n_bl, hw_lo, hw_hi, h_fr, cb, cu, cr, r_s) in enumerate(bottom_tiers):
         rng_bt = np.random.default_rng(83200 + ti * 419)
@@ -1020,7 +1034,7 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                     col_body=cb, col_upper=cu, col_rim=cr,
                     alpha=0.94, droop_px=droop_px, rim_strength=r_s,
                     col_tip_accent=c_ochre_tip,
-                    tip_accent_strength=(0.72 if fti == 1 else (0.64 if fti == 0 else 0.56)),
+                    tip_accent_strength=(0.78 if fti == 1 else (0.70 if fti == 0 else 0.62)),
                     rim_side=in_sgn,
                     aa_feather_px=1.75,
                 )
@@ -1068,10 +1082,37 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
         _ugp._draw_pointed_gouache_blade(
             canvas, xr_c, yr_c, xt_c, yt_c, sag_c, hwc * (0.94 + 0.16 * dive_acc) * s,
             col_body=cb_c, col_upper=cu_c, col_rim=cr_c,
-            alpha=0.94, droop_px=droop_c, rim_strength=rs_c * 0.86,
-            col_tip_accent=c_ochre_sun, tip_accent_strength=0.56,
+            alpha=0.94, droop_px=droop_c, rim_strength=rs_c * 0.90,
+            col_tip_accent=c_ochre_tip, tip_accent_strength=0.66,
             rim_side=in_sgn_c,
             aa_feather_px=2.15,
+        )
+
+    # 4c) Round 107 (05-01a ONLY): Broader painterly gouache grass overlap along the lower-center horizon seam
+    #     so the sweeping left/right grass banks meet in a lush, organic sun-kissed cradle (sky bowl 100% open!)
+    rng_cradle = np.random.default_rng(107010)
+    for csi in range(14):
+        u_cs = (csi + float(rng_cradle.uniform(0.15, 0.85))) / 14.0
+        nx_cs = -0.44 + 0.88 * u_cs
+        xr_cs = W * (0.5 + 0.5 * nx_cs)
+        yb_cs = float(_crest_at(np.clip(nx_cs, -1.0, 1.0)))
+        yr_cs = max(H + 10.0 * s, yb_cs + H * float(rng_cradle.uniform(0.14, 0.24)))
+        h_cs = H * float(rng_cradle.uniform(0.16, 0.24)) * (0.86 + 0.36 * dive_acc)
+        in_cs = 1.0 if (nx_cs < 0.0) else -1.0
+        sway_cs = 0.05 * math.sin(s_g * 0.74 + csi * 0.88)
+        xt_cs = xr_cs + h_cs * (in_cs * float(rng_cradle.uniform(0.28, 0.58)) + sway_cs)
+        yt_cs = min(yb_cs - 8.0 * s, yr_cs - h_cs * float(rng_cradle.uniform(0.74, 0.92)))
+        sag_cs = -in_cs * h_cs * float(rng_cradle.uniform(0.18, 0.28))
+        hw_cs = float(rng_cradle.uniform(13.5, 22.0)) * s
+        is_sun_cs = (csi % 2 == 0)
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_cs, yr_cs, xt_cs, yt_cs, sag_cs, hw_cs,
+            col_body=(c_sage_mid if is_sun_cs else c_moss_dark),
+            col_upper=(c_ochre_mid if is_sun_cs else c_sage_mid),
+            col_rim=(c_ochre_sun if is_sun_cs else c_ochre_edge),
+            alpha=0.92, droop_px=in_cs * h_cs * 0.09, rim_strength=0.72,
+            col_tip_accent=c_ochre_tip, tip_accent_strength=0.68,
+            rim_side=in_cs, aa_feather_px=2.0,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!

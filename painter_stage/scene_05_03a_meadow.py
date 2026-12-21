@@ -28,15 +28,15 @@ _PAINTERLY_CACHE = {}
 _C_WHEAT_TIP_HI      = np.array([0.936, 0.890, 0.582], dtype=np.float32)  # #EFE394 backlit wheat-gold seed/blade tip glint
 _C_WHEAT_GOLD_GLINT  = np.array([0.904, 0.844, 0.492], dtype=np.float32)  # #E7D77D sunlit wheat-gold crest glint
 _C_SUN_EDGE          = np.array([0.878, 0.818, 0.478], dtype=np.float32)  # #E0D17A warm pale golden-ochre rim
-_C_SUN_HI            = np.array([0.838, 0.772, 0.422], dtype=np.float32)  # #D6C56C confident warm sunlit olive-ochre upper face
-_C_HILL_GOLD_HI      = np.array([0.818, 0.758, 0.382], dtype=np.float32)  # #D1C161 Round 73 richer sunlit olive-ochre hill crest
-_C_HILL_GOLD_LO      = np.array([0.706, 0.664, 0.300], dtype=np.float32)  # #B4A94D Round 73 warm sienna-olive mid-crest
-_C_GOLDEN_SAGE       = np.array([0.608, 0.632, 0.276], dtype=np.float32)  # #9BA146 Round 73 rich sunlit olive-sage meadow tapestry
-_C_SUN_LO            = np.array([0.758, 0.684, 0.318], dtype=np.float32)  # #C1AE51 rich sunlit golden-ochre plane
-_C_CREST_STRAW       = np.array([0.822, 0.752, 0.398], dtype=np.float32)  # #D2C065 warm sunlit olive-ochre crest dab
-_C_CREST_OCHRE       = np.array([0.738, 0.652, 0.292], dtype=np.float32)  # #BCA64A warm sienna-ochre meadow highlight dab
-_C_OCHRE_MID         = np.array([0.706, 0.614, 0.268], dtype=np.float32)  # #B49D44 warm sienna-olive meadow tapestry
-_C_SAGE_HI           = np.array([0.468, 0.522, 0.198], dtype=np.float32)  # #778532 warm sage-olive midtone
+_C_SUN_HI            = np.array([0.850, 0.786, 0.446], dtype=np.float32)  # #D9C872 Round 107 airy sun-bleached wheat-ochre upper face
+_C_HILL_GOLD_HI      = np.array([0.828, 0.768, 0.402], dtype=np.float32)  # #D3C466 Round 107 sunlit wheat-ochre hill crest
+_C_HILL_GOLD_LO      = np.array([0.724, 0.682, 0.324], dtype=np.float32)  # #B9AE53 Round 107 warm sage-ochre mid-crest
+_C_GOLDEN_SAGE       = np.array([0.638, 0.658, 0.304], dtype=np.float32)  # #A3A84D Round 107 airy sage-olive meadow tapestry
+_C_SUN_LO            = np.array([0.778, 0.708, 0.348], dtype=np.float32)  # #C6B559 Round 107 sun-bleached wheat-ochre plane
+_C_CREST_STRAW       = np.array([0.836, 0.768, 0.422], dtype=np.float32)  # #D5C46C warm sunlit wheat-ochre crest dab
+_C_CREST_OCHRE       = np.array([0.752, 0.672, 0.316], dtype=np.float32)  # #C0AB51 warm sienna-ochre meadow highlight dab
+_C_OCHRE_MID         = np.array([0.720, 0.634, 0.292], dtype=np.float32)  # #B8A24A warm sienna-olive meadow tapestry
+_C_SAGE_HI           = np.array([0.494, 0.544, 0.222], dtype=np.float32)  # #7E8B39 Round 107 airy sage-olive midtone
 _C_MEADOW_FRESH      = np.array([0.412, 0.548, 0.196], dtype=np.float32)  # #698C32 rich sunlit olive-green flat-brush contrast
 _C_MEADOW_GREEN      = np.array([0.336, 0.456, 0.172], dtype=np.float32)  # #56742C deep sienna-olive meadow midtone
 _C_CRADLE_MOSS_MID   = np.array([0.298, 0.362, 0.158], dtype=np.float32)  # #4C5C28 velvety olive-moss cradle transition
@@ -1043,7 +1043,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     # Cloud 2 (Round 96 + Round 99): Fuller, richer upper-right cumulus puffs (x ~ 0.55..0.95) with warm-cream
     # crests (#FAF5E4) and sculpted cool periwinkle undersides (#96ABC9, preserving p10 luma >= 0.56!)
-    c_r96_ur_under = np.array([0.614, 0.690, 0.804], dtype=np.float32)  # #9DB0CD Round 99 cool periwinkle UR underside
+    c_r96_ur_under = np.array([0.606, 0.682, 0.798], dtype=np.float32)  # #9BAEC8 Round 99+107 cool periwinkle UR underside
     c_r99_ur_rim   = np.array([0.966, 0.952, 0.880], dtype=np.float32)  # #FAF5E4 fuller warm-cream UR crest
     dx_ur = cloud_dx * 0.88
     ur_cumulus_lobes = [
@@ -1396,14 +1396,14 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24..99 + Round 103 + Round 105: Deepened sculptural daylight white dress read — warmer sunlit
-    # cream-ivory top planes (#FBF5E8) vs cool periwinkle-slate shadow creases (#A4B3C9 / #8798BA)!
+    # Round 24..99 + Round 103 + Round 105 + Round 107: Sunlit warm ivory-cream linen dress highlights
+    # (#FBF3E2 / #F5EBDA) reducing over-cool periwinkle cast across sunlit torso while keeping crisp cool-slate shadow folds!
     v_lift = 0.0
-    dress_cream_hi = np.array([0.964, 0.950, 0.904], dtype=np.float32)  # #FBF5E8-derived Round 105 warmer sunlit cream-ivory top plane
-    dress_cream    = np.array([0.948, 0.932, 0.884], dtype=np.float32)  # Round 105 warmer sunlit cream-ivory linen drape body
-    dress_peri_hi  = np.array([0.758, 0.798, 0.870], dtype=np.float32)  # cool periwinkle-slate transition plane
-    dress_peri_shd = np.array([0.642, 0.700, 0.788], dtype=np.float32)  # #A4B3C9 Round 105 sculptural cool periwinkle-slate shadow crease
-    dress_peri_dp  = np.array([0.530, 0.594, 0.726], dtype=np.float32)  # #8798BA Round 105 deeper cool periwinkle-slate crease
+    dress_cream_hi = np.array([0.968, 0.948, 0.884], dtype=np.float32)  # #F7F2E1 Round 107 warmer sunlit ivory-cream highlight
+    dress_cream    = np.array([0.954, 0.930, 0.864], dtype=np.float32)  # #F3EDDC Round 107 warm sunlit ivory-cream linen body
+    dress_peri_hi  = np.array([0.786, 0.814, 0.866], dtype=np.float32)  # Round 107 gentler periwinkle transition plane
+    dress_peri_shd = np.array([0.638, 0.696, 0.786], dtype=np.float32)  # #A3B2C8 crisp cool-slate shadow fold
+    dress_peri_dp  = np.array([0.526, 0.590, 0.724], dtype=np.float32)  # #8696B9 deep cool-slate shadow crease
 
     # Round 88 + Round 99: Warmer peach-cream sunlit face (#F5D4B8) with soft rose-sienna cheek transition (#D4A287)
     skin_sun       = np.array([0.954, 0.832, 0.722], dtype=np.float32)  # #F5D4B8 warmer peach-cream sunlit brow/cheek highlight
@@ -1444,9 +1444,9 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             - waist_shd - torso_crease - skirt_fold_shd - under_arm_shd
         )
 
-        t_lo = np.clip((sv - 0.30) / 0.22, 0.0, 1.0)[..., None]
-        t_mid = np.clip((sv - 0.48) / 0.20, 0.0, 1.0)[..., None]
-        t_hi = np.clip((sv - 0.68) / 0.18, 0.0, 1.0)[..., None]
+        t_lo = np.clip((sv - 0.28) / 0.22, 0.0, 1.0)[..., None]
+        t_mid = np.clip((sv - 0.44) / 0.20, 0.0, 1.0)[..., None]
+        t_hi = np.clip((sv - 0.64) / 0.18, 0.0, 1.0)[..., None]
         shirt_buf = (
             dress_peri_shd * (1.0 - t_lo)
             + dress_peri_hi * (t_lo * (1.0 - t_mid))
@@ -1510,17 +1510,19 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         su_sk = np.clip((u_glob - 0.555) / 0.165, 0.0, 1.0)
         sv_sk = np.clip((v_glob - (0.640 + v_lift)) / 0.195, 0.0, 1.0)
         sk_lit = np.clip(0.88 - 0.22 * su_sk - 0.42 * sv_sk, 0.0, 1.0)
-        # Round 88 + Round 99: Warmer peach-cream sunlit cheek highlight (#F5D4B8) -> soft rose-sienna transition (#D4A287)
+        # Round 88 + Round 99 + Round 107: Warmer peach-cream sunlit cheek highlight (#F5D4B8) -> subtle warm-umber chin/neck shadow nestling into dark hair!
         skin_sun_warm = np.array([0.954, 0.832, 0.722], dtype=np.float32)
-        skin_neck_rose = np.array([0.832, 0.634, 0.528], dtype=np.float32)  # #D4A287 soft rose-sienna neck/jawline transition
-        skin_throat_shd = np.array([0.768, 0.578, 0.474], dtype=np.float32)  # warm rose-sienna neck shadow
+        skin_neck_rose = np.array([0.822, 0.622, 0.514], dtype=np.float32)   # soft rose-sienna neck/jawline transition
+        skin_throat_shd = np.array([0.718, 0.526, 0.422], dtype=np.float32)  # #B7866B Round 107 subtle warm-umber chin/neck shadow nestling into hair
         t_nk_u = np.clip((u_glob - 0.558) / 0.068, 0.0, 1.0)
         t_nk_v = np.clip((v_glob - (0.768 + v_lift)) / 0.064, 0.0, 1.0)
-        jaw_curve_shd = np.exp(-(((u_glob - 0.606) / 0.032) ** 2 + ((v_glob - (0.802 + v_lift)) / 0.030) ** 2))
+        jaw_curve_shd = np.exp(-(((u_glob - 0.608) / 0.036) ** 2 + ((v_glob - (0.802 + v_lift)) / 0.032) ** 2))
+        chin_hair_nest = np.exp(-(((u_glob - 0.658) / 0.044) ** 2 + ((v_glob - (0.812 + v_lift)) / 0.026) ** 2))
         neck_shd_w = np.clip(
-            (0.68 + 0.22 * t_nk_v + 0.08 * (1.0 - t_nk_u)) * is_neck.astype(np.float32)
-            + 0.28 * jaw_curve_shd,
-            0.0, 0.90,
+            (0.70 + 0.22 * t_nk_v + 0.08 * (1.0 - t_nk_u)) * is_neck.astype(np.float32)
+            + 0.34 * jaw_curve_shd
+            + 0.24 * chin_hair_nest * is_head_skin.astype(np.float32),
+            0.0, 0.92,
         )
         t_hi_s = np.clip((sk_lit - 0.45) / 0.34, 0.0, 1.0)[..., None]
         t_sh_s = np.clip((0.44 - sk_lit) / 0.34, 0.0, 1.0)[..., None]
@@ -2546,9 +2548,9 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.894, 20.0, 232.0,  9.0, -14.0, -32.0, 0.90, 1051.7),  # gentle counter-curving blade hugging far hair edge
         ( 0.932, 20.0, 254.0,  9.4, -18.0, -36.0, 0.91, 1052.1),  # soft golden-olive outer hair perimeter blade
     ]
-    c_olive_moss_root = np.array([0.132, 0.204, 0.078], dtype=np.float32)  # Round 88 enriched deep olive-moss shadow root
-    c_straw_bright = np.array([0.918, 0.846, 0.478], dtype=np.float32)     # Round 88 richer warm-ochre sunlit reed crest
-    c_r81_shadow_mid = np.array([0.192, 0.292, 0.110], dtype=np.float32)   # Round 81+88 deeper olive-moss pocket body
+    c_olive_moss_root = np.array([0.146, 0.218, 0.088], dtype=np.float32)  # Round 107 airier olive-moss shadow root
+    c_straw_bright = np.array([0.934, 0.872, 0.526], dtype=np.float32)     # Round 107 sun-bleached wheat-ochre sunlit reed crest
+    c_r81_shadow_mid = np.array([0.218, 0.314, 0.128], dtype=np.float32)   # Round 107 airy sage-moss pocket body
     for c_i, (u_cr, y_cr, len_cr, wid_cr, lean_cr, droop_cr, st_cr, sd_cr) in enumerate(sunlit_crest_specs):
         is_left_env = (c_i < 6)
         is_right_env = (20 <= c_i < 32)
@@ -2591,15 +2593,15 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
                 face_excl_mask=face_excl_mask, plane_bias=0.32 if is_r81_left_sunlit else 0.30,
             )
 
-    # Round 83 + Round 96: Lower-foreground olive-moss shading glaze (strictly outside Amy's silhouette
-    # and below upper golden-wheat crest, before wildflowers) to enrich framing grass depth & lock daylight_arc_luma_std <= 0.016
+    # Round 83 + Round 96 + Round 107: Lighter, airier lower-foreground sage-olive shading glaze
+    # (strictly outside Amy's silhouette, before wildflowers) preserving daylight_arc_luma_std <= 0.0155
     fg_depth_m = (
         np.clip((yy_fc / float(H) - 0.54) / 0.20, 0.0, 1.0)
         * (~char_mask).astype(np.float32)
         * (~face_excl_mask).astype(np.float32)
-        * 0.130
+        * 0.105
     )[..., None].astype(np.float32)
-    c_fg_r83_moss = np.array([0.228, 0.308, 0.120], dtype=np.float32)[None, None, :]
+    c_fg_r83_moss = np.array([0.264, 0.338, 0.148], dtype=np.float32)[None, None, :]
     canvas[:] = canvas * (1.0 - fg_depth_m) + c_fg_r83_moss * fg_depth_m
 
     # Layer 4b (Round 63 + Round 66 + Round 73): Subtle tiny warm-cream meadow wildflowers nestled naturally in the
@@ -2696,6 +2698,15 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.288, 0.914, 4.0, 32.0,  0.18,  0.16),
         (0.398, 0.918, 3.8, 32.0, -0.16, -0.14),
         (0.492, 0.922, 3.8, 30.0,  0.16,  0.14),
+        # Round 107: Delicate tiny white meadow daisy flecks nestled in the right/mid-right grass beside
+        # Amy's hair and shoulder (strictly clear of face_excl_mask & upper hair crown, locked to cantilever t_wind -> 0.0 hold drift!)
+        (0.556, 0.642, 3.6, 36.0,  0.16,  0.14),
+        (0.582, 0.598, 3.4, 34.0, -0.16, -0.14),
+        (0.848, 0.596, 3.8, 38.0, -0.18, -0.16),
+        (0.878, 0.632, 3.6, 36.0,  0.18,  0.16),
+        (0.862, 0.696, 3.8, 38.0, -0.20, -0.18),
+        (0.886, 0.748, 3.6, 38.0,  0.16,  0.14),
+        (0.916, 0.696, 3.8, 40.0, -0.18, -0.16),
     ]
     fl_cream_bright = np.array([0.960, 0.948, 0.896], dtype=np.float32)  # crisp painterly warm-white wildflower dab (<0.962)
     fl_shadow_cup = np.array([0.298, 0.356, 0.168], dtype=np.float32)    # crisp dark-olive calyx shadow for pop

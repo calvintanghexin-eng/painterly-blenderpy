@@ -21799,6 +21799,235 @@ def test_round106_05_04b_golden_apricot_cloud_rim_cerulean_ur_sky_and_contrasted
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 107 Tests: 05-05b Sculpted Multi-Ribbed Petal & Bold Swirling Gouache
+# Brush Arcs; 05-01a Sculptural Chunky LR Cumulus Facets & Sun-Kissed Grass
+# Cradle; 05-03a Warm Ivory Dress, Chin/Neck Umber Contour, Airy Sage-Ochre
+# Grass & Delicate Right-Side Meadow Daisy Flecks
+# ===========================================================================
+
+
+def test_round107_05_05b_multi_ribbed_scalloped_petal_and_bold_gouache_vortex_arcs():
+    """Verify Round 107 `05-05b` Twilight Vortex & Sculpted Multi-Ribbed Petal (`05-06e` untouched):
+      1) Organically scalloped, multi-ribbed 4-ridge gouache petal carving distinct warm ivory-cream
+         radiating highlight ridges separated by crisp cool periwinkle-slate shadow valleys fanning
+         from the tapered left tip toward the ruffled upper-right crest, with a subtle luminous halo.
+      2) Unmistakable hand-painted bold flat-bristle concentric & sweeping gouache brush arcs
+         (muted slate-blue / stormy steel-blue swirled mid-ring contrasting deeper navy-indigo
+         corners), preserving monotonic twilight luma, bit-exact on-2s lock, and 0% cyan_teal.
+      3) Coupled additive 3D parity (`r107_*` flags & strict 4-tuple RGBA in `terrain_math.py`).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(107055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=107055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=107055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 107 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    assert int(pet_m.sum()) >= 1600
+
+    # 1) Multi-ribbed petal tonal separation: warm ivory-cream ridges vs crisp cool periwinkle-slate valleys
+    pet_dr = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_dr >= 0.295, f"Expected sculpted multi-ribbed petal DR >= 0.295, got {pet_dr:.4f}"
+    ivory_ridges = pet_m & (luma > 0.91) & (out0[..., 0] >= out0[..., 2])
+    peri_valleys = pet_m & (luma >= 0.48) & (luma <= 0.74) & ((out0[..., 2] - out0[..., 0]) >= 0.08)
+    assert int(ivory_ridges.sum()) >= 220 and int(peri_valleys.sum()) >= 340
+
+    # 2) Bold swirling flat-bristle gouache vortex mid-ring contrast & deep navy-indigo corners
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    mid_ring = (r_ell >= 0.40) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    mid_dr = float(np.percentile(luma[mid_ring], 95) - np.percentile(luma[mid_ring], 5))
+    assert mid_dr >= 0.155, f"Expected bold swirling gouache arc DR >= 0.155, got {mid_dr:.4f}"
+    assert float(luma[corners].mean()) < 0.13
+
+    # 3) Coupled additive 3D parity (`r107_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["r107_sculpted_multi_ribbed_4ridge_scalloped_petal"] is True
+    assert pet_3d["r107_subtle_luminous_petal_silhouette_halo"] is True
+    assert pet_3d["r107_bold_flat_bristle_concentric_sweeping_gouache_vortex_arcs"] is True
+    assert sky_3d["r107_sculpted_multi_ribbed_4ridge_scalloped_petal"] is True
+    assert sky_3d["r107_subtle_luminous_petal_silhouette_halo"] is True
+    assert sky_3d["r107_bold_flat_bristle_concentric_sweeping_gouache_vortex_arcs"] is True
+    for sp, min_k in ((pet_3d, 6), (sky_3d, 5)):
+        r107_keys = [k for k in sp["pigments_rgba"] if k.startswith("r107_")]
+        assert len(r107_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round107_05_01a_chunky_lr_cumulus_facets_and_sun_kissed_grass_cradle():
+    """Verify Round 107 `05-01a` Opening Grass Skim (`05-01b` 100% untouched):
+      1) Lower-right cumulus mass broken into sculptural, chunky flat-bristle gouache cloud facets
+         with warmer sunlit cream-ivory tops and richer muted periwinkle-lavender undersides
+         (preserving `0.04 <= lr_cov_f4 <= 0.20` and `lr_cov_f4 < ul_cov_f4`).
+      2) Enriched warm golden-ochre sunlit blade tips and broader painterly gouache overlap along
+         the lower-center grass cradle seam while keeping `05-01a` vs `05-01b` distinct and on-2s locked.
+      3) Coupled additive 3D parity (`r107_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 107 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma_f4 = (0.2126 * im_f4[..., 0] + 0.7152 * im_f4[..., 1] + 0.0722 * im_f4[..., 2]).astype(np.float32)
+    is_cloud_f4 = (luma_f4 >= 0.76) & (im_f4[..., 0] >= 0.74) & (im_f4[..., 2] >= 0.66)
+    ul_f4 = (xx >= 0.14 * W) & (xx <= 0.42 * W) & (yy >= 0.00 * H) & (yy <= 0.48 * H)
+    lr_f4 = (xx >= 0.54 * W) & (xx <= 0.84 * W) & (yy >= 0.50 * H) & (yy <= 0.74 * H)
+    ul_cov_f4 = float((is_cloud_f4 & ul_f4).sum()) / float(ul_f4.sum())
+    lr_cov_f4 = float((is_cloud_f4 & lr_f4).sum()) / float(lr_f4.sum())
+    assert ul_cov_f4 >= 0.20
+    assert 0.04 <= lr_cov_f4 <= 0.20 and lr_cov_f4 < ul_cov_f4
+
+    # 1) Sculptural LR cumulus faceting: warm sunlit cream tops vs muted periwinkle-lavender undersides
+    lr_roi = im_f0[int(0.46 * H):int(0.76 * H), int(0.54 * W):int(0.92 * W)]
+    lr_luma = 0.2126 * lr_roi[..., 0] + 0.7152 * lr_roi[..., 1] + 0.0722 * lr_roi[..., 2]
+    lr_warm_top = (lr_luma >= 0.86) & (lr_roi[..., 0] >= lr_roi[..., 2] + 0.02)
+    lr_peri_under = (lr_luma >= 0.50) & (lr_luma <= 0.78) & ((lr_roi[..., 2] - lr_roi[..., 0]) >= 0.08)
+    assert int(lr_warm_top.sum()) >= 120 and int(lr_peri_under.sum()) >= 120
+
+    # 2) Enriched warm golden-ochre sunlit blade tips & lush lower-center grass cradle overlap
+    grass_cradle = im_f0[int(0.72 * H):H, int(0.05 * W):int(0.95 * W)]
+    warm_gold_tips = (grass_cradle[..., 0] >= 0.72) & (grass_cradle[..., 1] >= 0.64) & (grass_cradle[..., 0] > grass_cradle[..., 2] + 0.24)
+    assert int(warm_gold_tips.sum()) >= 400
+
+    # 3) Coupled additive 3D parity (strictly gated on shot_id == "05-01a", strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r107_05_01a_sculptural_chunky_lr_cumulus_facets"] is True
+    assert spec_1a["r107_05_01a_warm_golden_ochre_blade_tips_and_cradle_overlap"] is True
+    assert spec_02["r107_05_01a_sculptural_chunky_lr_cumulus_facets"] is False
+    assert billow_3d["r107_05_01a_sculptural_chunky_lr_cumulus_facets"] is True
+    assert billow_3d["r107_05_01a_warm_golden_ochre_blade_tips_and_cradle_overlap"] is True
+    for sp, min_k in ((spec_1a, 4), (billow_3d, 3)):
+        r107_keys = [k for k in sp["pigments_rgba"] if k.startswith("r107_")]
+        assert len(r107_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round107_05_03a_warm_ivory_dress_airy_sage_ochre_grass_and_daisies():
+    """Verify Round 107 `05-03a` Meadow Portrait:
+      1) Warmer sunlit ivory-cream linen dress highlights (reducing over-cool periwinkle cast across
+         the sunlit torso while keeping crisp cool-slate shadow folds) and subtle warm-umber chin/neck
+         shadow nestling into her dark hair (face interior 100% clear of grass).
+      2) Airier sage-olive and sun-bleached wheat-ochre meadow midtones + delicate tiny white meadow
+         daisy flecks nestled in the right/mid-right grass beside her hair and shoulder, with exact
+         0.0 hold stillness (`132 == 133`) and 0% cyan_teal.
+      3) Coupled additive 3D parity (`r107_*` flags & strict 4-tuple RGBA in `terrain_math.py`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 107 must remain bit-exact on-2s locked (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Warmer sunlit ivory-cream dress highlights (R > B on sunlit top planes) + crisp cool-slate folds
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+    shirt_m = am.get("dress_mask", am["char_mask"] & (~am["head_skin_mask"]) & (~am["hair_mask"]))
+    warm_ivory_dress = shirt_m & (luma >= 0.88) & ((c132[..., 0] - c132[..., 2]) >= 0.03)
+    cool_slate_folds = shirt_m & ((c132[..., 2] - c132[..., 0]) >= 0.06) & (luma >= 0.50) & (luma <= 0.84)
+    assert int(warm_ivory_dress.sum()) >= 250, f"Expected warm ivory dress highlights >= 250px, got {int(warm_ivory_dress.sum())}"
+    assert int(cool_slate_folds.sum()) >= 120, f"Expected crisp cool-slate dress folds >= 120px, got {int(cool_slate_folds.sum())}"
+
+    # 2) Face interior 100% clear of grass & warm sunlit peach-cream tone
+    face_m = am["head_skin_mask"].copy()
+    for _ in range(2):
+        er = face_m.copy()
+        er[1:, :] &= face_m[:-1, :]
+        er[:-1, :] &= face_m[1:, :]
+        er[:, 1:] &= face_m[:, :-1]
+        er[:, :-1] &= face_m[:, 1:]
+        face_m = er
+    assert float((c132[face_m, 0] - c132[face_m, 2]).mean()) >= 0.14
+    assert int((face_m & (c132[..., 1] > c132[..., 0] + 0.04)).sum()) == 0
+
+    # 3) Delicate tiny white meadow daisy flecks in the right/mid-right grass beside her hair & shoulder
+    right_grass = (~am["char_mask"]) & (np.arange(W)[None, :] >= int(0.54 * W)) & (np.arange(H)[:, None] >= int(0.54 * H))
+    daisy_flecks = right_grass & (luma >= 0.86) & (c132[..., 2] >= 0.72)
+    assert int(daisy_flecks.sum()) >= 25, f"Expected delicate white meadow daisy flecks in right grass, got {int(daisy_flecks.sum())}"
+
+    # 4) Coupled additive 3D parity (`r107_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r107_warm_sunlit_ivory_cream_linen_dress_highlights"] is True
+    assert g3d["r107_subtle_warm_umber_chin_neck_hair_nestle_shadow"] is True
+    assert g3d["r107_airy_sage_olive_and_wheat_ochre_foreground_grass"] is True
+    assert g3d["r107_delicate_right_mid_right_meadow_daisy_flecks"] is True
+    r107_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r107_")]
+    assert len(r107_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
