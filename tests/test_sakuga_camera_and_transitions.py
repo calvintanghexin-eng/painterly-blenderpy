@@ -23199,6 +23199,224 @@ def test_round112_05_04b_dorsal_hand_planes_chunky_cuff_folds_tight_plume_and_co
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 113 Tests: 05-03b Sculpted Radiating Dress Pleats / Warm Golden-Amber
+# Straw Crown & Ribbon Shadow / Chunkier Gouache Meadow; 05-04a Unified
+# Painterly Meadow (No Spotlight/Vignette) & Crisper Olive-Charcoal Shadow;
+# 05-05b Organic Cupped Blossom Veins & Moonlit Vortex Brushwork
+# ===========================================================================
+
+
+def test_round113_05_03b_radiating_dress_pleats_golden_amber_crown_and_chunky_meadow():
+    """Verify Round 113 `05-03b` Overhead Straw Hat & Sculpted Dress Hem:
+      1) Sculpted radiating diagonal dress pleats (#F7F5EE warm-cream ridges vs #9EAECC/#8596B8
+         periwinkle-lavender shadow troughs) & organic ruffled outer hem (0 green specks in interior).
+      2) Warm golden-amber straw crown (#E9BA6C/#D69948, tamed pale-lemon hotspot) with sharper
+         dark-sienna/burnt-ochre woven straw dash rings & crisper warm-umber ribbon-tail shadow.
+      3) Chunkier crisscrossing gouache meadow brushwork (#5D6B34/#7E8B42/#C4B95A), bit-exact
+         on-2s lock, `0% cyan_teal`, and coupled additive 3D parity (`r113_*`).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(113038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=113038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=113038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 113 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Sculpted radiating dress pleats (#F7F5EE ridges vs #9EAECC/#8596B8 troughs, 0 green specks)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.30, f"Expected Round 113 radiating dress pleat DR >= 0.30, got {sk_dr:.4f}"
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 2) Tamed warm golden-amber straw crown (no pale-lemon hotspot) & crisp woven straw contrast
+    hat_core = hat_m & (~rib_m)
+    hat_dr = float(np.percentile(luma[hat_core], 95) - np.percentile(luma[hat_core], 5))
+    assert hat_dr >= 0.24, f"Expected Round 113 straw hat woven DR >= 0.24, got {hat_dr:.4f}"
+    assert float(np.percentile(luma[hat_core], 98)) <= 0.86, "Expected tamed golden-amber crown apex (no pale-lemon blowout)"
+
+    # 3) Chunkier crisscrossing gouache meadow brushwork around the hat
+    meadow_around = (xx >= 0.66 * W) & (yy >= 0.12 * H) & (~hat_m)
+    assert float(np.percentile(luma[meadow_around], 95) - np.percentile(luma[meadow_around], 5)) >= 0.14
+
+    # 4) Coupled additive 3D parity (`r113_*` flags & strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r113_warm_golden_amber_straw_crown_and_sienna_dash_rings"] is True
+    assert hat_3d["r113_crisper_warm_umber_ribbon_tail_and_brim_shadow"] is True
+    assert hat_3d["r113_chunkier_crisscrossing_gouache_meadow_brushwork"] is True
+    assert sk_3d["r113_sculpted_radiating_diagonal_dress_pleats"] is True
+    assert sk_3d["r113_organic_ruffled_outer_hem_contour"] is True
+    for sp, min_k in ((hat_3d, 7), (sk_3d, 3)):
+        r113_keys = [k for k in sp["pigments_rgba"] if k.startswith("r113_")]
+        assert len(r113_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round113_05_04a_unified_gouache_meadow_no_spotlight_and_crisp_olive_charcoal_shadow():
+    """Verify Round 113 `05-04a` Overhead Boy & Unified Gouache Meadow:
+      1) Eliminated circular spotlight/vignette contrast in favor of unified crisscrossing painterly
+         meadow dabs (#BFA94B sunlit ochre, #8A963E sunlit olive, #5E6D32 cool moss).
+      2) Crisper, cleaner olive-charcoal standing cast shadow (#4A5328-#5D6633) with crisp
+         grass-blade edges interrupting the legs/feet (no muddy smudge halo).
+      3) Bit-exact on-2s lock, `0% cyan_teal`, spotless boy shirt, and coupled additive 3D parity.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(113041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=113041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=113041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 113 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Unified meadow without harsh spotlight vs dark corner vignette
+    top_ctr = luma[int(0.04 * H):int(0.18 * H), int(0.36 * W):int(0.64 * W)]
+    ll_corner = luma[int(0.80 * H):int(0.96 * H), int(0.04 * W):int(0.20 * W)]
+    lr_corner = luma[int(0.80 * H):int(0.96 * H), int(0.80 * W):int(0.96 * W)]
+    assert float(np.median(ll_corner)) >= 0.42 and float(np.median(lr_corner)) >= 0.42
+    assert float(np.median(top_ctr)) <= 0.78
+
+    # 2) Clean olive-charcoal standing cast shadow (#4A5328-#5D6633)
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert 0.30 <= float(np.percentile(hol_luma, 50)) <= 0.48
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.14
+
+    # 3) Coupled additive 3D parity (`r113_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r113_unified_crisscrossing_painterly_meadow_no_spotlight_vignette"] is True
+    assert hol_3d["r113_crisper_olive_charcoal_standing_cast_shadow_with_blade_edges"] is True
+    r113_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r113_")]
+    assert len(r113_keys) >= 5
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round113_05_05b_cupped_blossom_fanning_veins_and_moonlit_vortex_brushwork():
+    """Verify Round 113 `05-05b` Floating Petal Fanning Blossom Veins & Moonlit Vortex:
+      1) Wider, organically cupped blossom silhouette with subtly ruffled outer right tip and
+         radiating silky pearl-ivory (#F6F8FC) & pale-lavender-slate (#C2CEE2) gouache veins.
+      2) Soft atmospheric moonlit center halo hugging the water immediately around the petal,
+         framed by bolder curving thick-bristle circular sweeps into deep midnight-slate-indigo
+         corners (#13223A-#1A2E4D).
+      3) Bit-exact on-2s lock, `0% cyan_teal`, and coupled additive 3D parity (`r113_*`).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(113055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=113055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=113055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 113 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    assert int(pet_m.sum()) >= 1750, f"Expected wider Round 113 cupped blossom area >= 1750, got {int(pet_m.sum())}"
+
+    # 1) Fanning pearl-ivory & pale-lavender-slate blossom veins with strong cup relief
+    pet_dr = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_dr >= 0.30, f"Expected Round 113 blossom vein relief DR >= 0.30, got {pet_dr:.4f}"
+
+    # 2) Luminous moonlit center halo vs deep midnight-slate-indigo corners
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    inner_halo = (r_ell >= 0.28) & (r_ell <= 0.58) & (~pet_m)
+    mid_ring = (r_ell >= 0.38) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    assert float(luma[inner_halo].mean()) > float(luma[corners].mean()) + 0.08
+    assert float(np.percentile(luma[mid_ring], 95) - np.percentile(luma[mid_ring], 5)) >= 0.175
+    assert float(luma[corners].mean()) < 0.13
+
+    # 3) Coupled additive 3D parity (`r113_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    for sp in (pet_3d, sky_3d):
+        assert sp["r113_wider_organic_cupped_blossom_silhouette_and_ruffled_tip"] is True
+        assert sp["r113_fanning_silky_pearl_ivory_and_lavender_slate_veins"] is True
+        assert sp["r113_luminous_moonlit_center_halo_and_bold_midnight_sweeps"] is True
+        r113_keys = [k for k in sp["pigments_rgba"] if k.startswith("r113_")]
+        assert len(r113_keys) >= 5
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

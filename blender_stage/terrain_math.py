@@ -1148,6 +1148,13 @@ def sculpted_straw_hat_geometry(
             "r110_hat_brim_burnt_sienna_weave": (0.654, 0.438, 0.172, 1.0),
             "r110_hat_crown_ul_warm_honey_catchlight": (0.964, 0.886, 0.568, 1.0),
             "r110_hat_mr_lr_meadow_olive_ochre_slab": (0.652, 0.664, 0.296, 1.0),
+            "r113_hat_crown_golden_ochre_e9ba6c": (0.914, 0.738, 0.424, 1.0),
+            "r113_hat_crown_amber_d69948": (0.839, 0.600, 0.282, 1.0),
+            "r113_hat_woven_straw_dash_sienna": (0.455, 0.275, 0.095, 1.0),
+            "r113_hat_ribbon_tail_warm_umber_shadow": (0.228, 0.152, 0.064, 1.0),
+            "r113_meadow_deep_olive_moss_5d6b34": (0.365, 0.420, 0.204, 1.0),
+            "r113_meadow_mid_sage_7e8b42": (0.494, 0.545, 0.259, 1.0),
+            "r113_meadow_sunlit_golden_ochre_c4b95a": (0.769, 0.725, 0.353, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1173,6 +1180,9 @@ def sculpted_straw_hat_geometry(
         "r110_chunkier_radial_concentric_honey_sienna_brim_weave": True,
         "r110_crisper_ul_sunlit_warm_honey_crown_catchlight": True,
         "r110_livelier_mr_lr_meadow_olive_ochre_grass_slabs": True,
+        "r113_warm_golden_amber_straw_crown_and_sienna_dash_rings": True,
+        "r113_crisper_warm_umber_ribbon_tail_and_brim_shadow": True,
+        "r113_chunkier_crisscrossing_gouache_meadow_brushwork": True,
     }
 
 
@@ -1362,12 +1372,17 @@ def sculpted_linen_skirt_geometry(
             "r110_skirt_sunlit_warm_ivory_faf6ec": (0.964, 0.954, 0.920, 1.0),
             "r110_skirt_periwinkle_lavender_mid_96a4be": (0.674, 0.720, 0.808, 1.0),
             "r110_skirt_periwinkle_lavender_valley": (0.564, 0.618, 0.698, 1.0),
+            "r113_dress_warm_cream_ridge_f7f5ee": (0.964, 0.958, 0.930, 1.0),
+            "r113_dress_periwinkle_trough_9eaecc": (0.635, 0.692, 0.770, 1.0),
+            "r113_dress_periwinkle_deep_8596b8": (0.538, 0.598, 0.672, 1.0),
         },
         "r103_crisp_linen_dress_pleats_lavender_grey_creases": True,
         "r103_grounded_hem_edge_overlapping_grass_blades": True,
         "r106_chunkier_crinkled_diagonal_gouache_dress_planes": True,
         "r108_crisper_warm_ivory_ridges_and_deeper_slate_periwinkle_crevices": True,
         "r110_deepened_3d_ivory_ridge_vs_periwinkle_lavender_valley_contrast": True,
+        "r113_sculpted_radiating_diagonal_dress_pleats": True,
+        "r113_organic_ruffled_outer_hem_contour": True,
     }
 
 
@@ -2018,6 +2033,11 @@ def sculpted_macro_petal_geometry(
             "r111_petal_pearl_ivory_ridge_faf5e0": (0.978, 0.962, 0.878, 1.0),
             "r111_petal_hollow_periwinkle_7384a6": (0.452, 0.518, 0.652, 1.0),
             "r111_petal_submerged_bounce_8aa4c8": (0.541, 0.643, 0.784, 1.0),
+            "r113_petal_pearl_ivory_vein_f6f8fc": (0.964, 0.960, 0.916, 1.0),
+            "r113_petal_lavender_slate_vein_c2cee2": (0.761, 0.808, 0.886, 1.0),
+            "r113_water_moonlit_center_halo_glow": (0.692, 0.776, 0.878, 1.0),
+            "r113_water_midnight_slate_indigo_13223a": (0.075, 0.133, 0.227, 1.0),
+            "r113_water_circular_bristle_sweep_1a2e4d": (0.102, 0.180, 0.302, 1.0),
         },
         "r95_sleeker_tapered_left_cupped_right_camellia": True,
         "r95_high_contrast_ivory_ridge_vs_dove_cup_valley": True,
@@ -2055,6 +2075,9 @@ def sculpted_macro_petal_geometry(
         "r111_expressive_overlapping_flat_brush_indigo_water_swirls": True,
         "r111_luminous_periwinkle_silver_moonlit_ripple_arcs": True,
         "r111_crisper_pearl_ivory_cup_ridges_and_submerged_bounce_rim": True,
+        "r113_wider_organic_cupped_blossom_silhouette_and_ruffled_tip": True,
+        "r113_fanning_silky_pearl_ivory_and_lavender_slate_veins": True,
+        "r113_luminous_moonlit_center_halo_and_bold_midnight_sweeps": True,
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
         "crisp_white_impasto_bristle_ridges": True,
@@ -4250,6 +4273,8 @@ def compute_05_04a_tufted_hollow_grass(
         "r111_translucent_mossy_olive_brown_grass_integrated_shadow": True,
         "r111_chunkier_diagonal_warm_olive_meadow_and_perimeter_corners": True,
         "r111_boy_macro_warm_cream_catchlight_and_indigo_denim_strokes": True,
+        "r113_unified_crisscrossing_painterly_meadow_no_spotlight_vignette": True,
+        "r113_crisper_olive_charcoal_standing_cast_shadow_with_blade_edges": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -4369,6 +4394,11 @@ def compute_05_04a_tufted_hollow_grass(
             "r111_05_04a_diagonal_ochre_tuft_bfb853": (0.748, 0.722, 0.326, 1.0),
             "r111_05_04a_boy_shirt_warm_cream_faf6ea": (0.968, 0.954, 0.904, 1.0),
             "r111_05_04a_boy_denim_indigo_crease_2f3f55": (0.184, 0.246, 0.332, 1.0),
+            "r113_05_04a_meadow_sunlit_ochre_bfa94b": (0.749, 0.663, 0.294, 1.0),
+            "r113_05_04a_meadow_sunlit_olive_8a963e": (0.541, 0.588, 0.243, 1.0),
+            "r113_05_04a_meadow_cool_moss_5e6d32": (0.369, 0.427, 0.196, 1.0),
+            "r113_05_04a_shadow_olive_charcoal_4a5328": (0.290, 0.325, 0.157, 1.0),
+            "r113_05_04a_shadow_olive_charcoal_5d6633": (0.365, 0.400, 0.200, 1.0),
         },
     }
 
@@ -4483,6 +4513,9 @@ def compute_05_05b_circular_sky_and_petal_params(
         "r111_expressive_overlapping_flat_brush_indigo_water_swirls": True,
         "r111_luminous_periwinkle_silver_moonlit_ripple_arcs": True,
         "r111_crisper_pearl_ivory_cup_ridges_and_submerged_bounce_rim": True,
+        "r113_wider_organic_cupped_blossom_silhouette_and_ruffled_tip": True,
+        "r113_fanning_silky_pearl_ivory_and_lavender_slate_veins": True,
+        "r113_luminous_moonlit_center_halo_and_bold_midnight_sweeps": True,
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -4560,6 +4593,11 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r111_petal_pearl_ivory_ridge_faf5e0": (0.978, 0.962, 0.878, 1.0),
             "r111_petal_hollow_periwinkle_7384a6": (0.452, 0.518, 0.652, 1.0),
             "r111_petal_submerged_bounce_8aa4c8": (0.541, 0.643, 0.784, 1.0),
+            "r113_petal_pearl_ivory_vein_f6f8fc": (0.964, 0.960, 0.916, 1.0),
+            "r113_petal_lavender_slate_vein_c2cee2": (0.761, 0.808, 0.886, 1.0),
+            "r113_water_moonlit_center_halo_glow": (0.692, 0.776, 0.878, 1.0),
+            "r113_water_midnight_slate_indigo_13223a": (0.075, 0.133, 0.227, 1.0),
+            "r113_water_circular_bristle_sweep_1a2e4d": (0.102, 0.180, 0.302, 1.0),
         },
     }
 
