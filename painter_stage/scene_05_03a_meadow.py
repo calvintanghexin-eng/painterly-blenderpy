@@ -886,23 +886,23 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ry_row = _ridge_y(np.arange(W, dtype=np.float32), W, H)
     ry_2d = ry_row[None, :]
 
-    # Round 79 + Round 81 + Round 96 + Round 101: Hazier, sun-warmed cerulean-periwinkle sky gradient
-    # (#74A6CE upper -> #9EC0DF mid -> #D2E1EC pale horizon haze, all hues > 204.5 deg, 0% cyan_teal!)
-    c_zen = (sky["zenith"].astype(np.float32) * 0.12 + np.array([0.452, 0.642, 0.804], dtype=np.float32) * 0.88).astype(np.float32)  # #73A4CD sun-warmed cerulean-periwinkle zenith (hue ~206.8 deg)
-    c_mid = (sky["mid_sky"].astype(np.float32) * 0.12 + np.array([0.616, 0.752, 0.872], dtype=np.float32) * 0.88).astype(np.float32)  # #9DC0DE hazy cerulean-periwinkle mid-sky (hue ~208.1 deg)
-    c_hor = (sky["horizon"].astype(np.float32) * 0.12 + np.array([0.816, 0.880, 0.928], dtype=np.float32) * 0.88).astype(np.float32)  # #D0E0ED pale horizon haze (hue ~205.7 deg)
+    # Round 79 + Round 81 + Round 96 + Round 101 + Round 109: Crisper luminous cerulean-azure sky breathing room
+    # above Amy's head (#5E97CE upper -> #8AB7DE mid -> #CBE0EE pale horizon haze, all hues > 205 deg, 0% cyan_teal!)
+    c_zen = (sky["zenith"].astype(np.float32) * 0.12 + np.array([0.422, 0.632, 0.834], dtype=np.float32) * 0.88).astype(np.float32)  # #6CA1D5 luminous cerulean-azure zenith (hue ~209.3 deg)
+    c_mid = (sky["mid_sky"].astype(np.float32) * 0.12 + np.array([0.582, 0.742, 0.886], dtype=np.float32) * 0.88).astype(np.float32)  # #94BDE2 luminous cerulean-azure mid-sky (hue ~208.4 deg)
+    c_hor = (sky["horizon"].astype(np.float32) * 0.12 + np.array([0.798, 0.874, 0.928], dtype=np.float32) * 0.88).astype(np.float32)  # #CBDFED clean pale horizon haze (hue ~205.0 deg)
     c_sun_glow = np.array([0.954, 0.938, 0.880], dtype=np.float32)
     sky_t = np.clip(yy / np.maximum(ry_2d + 22.0 * s, 1.0), 0.0, 1.0)
     t1 = np.clip(sky_t / 0.46, 0.0, 1.0)[..., None]
     t2 = np.clip((sky_t - 0.46) / 0.54, 0.0, 1.0)[..., None]
     canvas[:] = np.where(sky_t[..., None] < 0.46, c_zen * (1.0 - t1) + c_mid * t1, c_mid * (1.0 - t2) + c_hor * t2)
-    # Round 81 + Round 101: Broader, softer pale horizon haze & warm-cream atmospheric mist behind the meadow ridge
-    haze_band = np.exp(-(((ry_2d - yy) / max(112.0 * s, 1.0)) ** 2)) * np.clip((ry_2d + 10.0 * s - yy) / max(12.0 * s, 1.0), 0.0, 1.0)
-    warm_mist_band = np.exp(-(((ry_2d - 10.0 * s - yy) / max(60.0 * s, 1.0)) ** 2)) * np.clip((ry_2d + 10.0 * s - yy) / max(10.0 * s, 1.0), 0.0, 1.0)
-    c_hor_haze = np.array([0.822, 0.882, 0.926], dtype=np.float32)       # #D2E1EC pale horizon haze (hue ~205.4 deg > 203.0)
+    # Round 81 + Round 101 + Round 109: Refined horizon haze & warm-cream atmospheric mist preserving cerulean breathing room above Amy
+    haze_band = np.exp(-(((ry_2d - yy) / max(98.0 * s, 1.0)) ** 2)) * np.clip((ry_2d + 10.0 * s - yy) / max(12.0 * s, 1.0), 0.0, 1.0)
+    warm_mist_band = np.exp(-(((ry_2d - 10.0 * s - yy) / max(52.0 * s, 1.0)) ** 2)) * np.clip((ry_2d + 10.0 * s - yy) / max(10.0 * s, 1.0), 0.0, 1.0)
+    c_hor_haze = np.array([0.812, 0.880, 0.928], dtype=np.float32)       # #CFE0ED pale horizon haze (hue ~204.8 deg > 203.0)
     c_hor_warm_mist = np.array([0.924, 0.924, 0.900], dtype=np.float32)  # #EBEBE6 sun-warmed cream atmospheric horizon mist
-    canvas[:] = canvas * (1.0 - 0.58 * haze_band[..., None]) + c_hor_haze[None, None, :] * (0.58 * haze_band[..., None])
-    canvas[:] = canvas * (1.0 - 0.34 * warm_mist_band[..., None]) + c_hor_warm_mist[None, None, :] * (0.34 * warm_mist_band[..., None])
+    canvas[:] = canvas * (1.0 - 0.46 * haze_band[..., None]) + c_hor_haze[None, None, :] * (0.46 * haze_band[..., None])
+    canvas[:] = canvas * (1.0 - 0.26 * warm_mist_band[..., None]) + c_hor_warm_mist[None, None, :] * (0.26 * warm_mist_band[..., None])
     # Subtle warm upper-left Swedish summer sunlit atmospheric glow in open sky
     u_nx = (xx / max(float(W), 1.0)) * 2.0 - 1.0
     v_ny = yy / max(float(H), 1.0)
@@ -933,9 +933,9 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.048,
         )
 
-    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101: Sun-warmed hazy cerulean-periwinkle -> pale horizon gouache wash
-    c_cerulean_hi = np.array([0.824, 0.884, 0.926], dtype=np.float32)  # #D2E1EC pale horizon haze
-    c_cerulean_dp = np.array([0.455, 0.651, 0.808], dtype=np.float32)  # #74A6CE sun-warmed cerulean-periwinkle zenith (hue ~206.7 deg)
+    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101 + Round 109: Luminous cerulean-azure -> pale horizon gouache wash
+    c_cerulean_hi = np.array([0.812, 0.880, 0.928], dtype=np.float32)  # #CFE0ED clean pale horizon haze
+    c_cerulean_dp = np.array([0.426, 0.638, 0.840], dtype=np.float32)  # #6DA3D6 luminous cerulean-azure zenith (hue ~209.3 deg)
     for di in range(40):
         dy_s = float(rng_s.uniform(-6.0, 315.0)) * s
         dx0 = float(rng_s.uniform(-110.0 * s, W * 0.80))
@@ -968,12 +968,12 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     import stroke_engine as _se_cloud
 
-    # Round 85 + Round 89 + Round 92 + Round 96: 4-tier volumetric summer cumulus palette with warm cream-ivory
-    # upper-dome crowns over lighter, cleaner cool periwinkle-lavender undersides (#AABBD4, hue > 203 deg, 0 forbidden colors!)
-    c_r85_shd_deep = np.array([0.625, 0.698, 0.810], dtype=np.float32)  # #9FB2CF / #AABBD4 cleaner cool periwinkle-lavender underside
-    c_r85_halftone = np.array([0.745, 0.800, 0.882], dtype=np.float32)  # #BECCE1 airy cool periwinkle halftone bridge
-    c_r85_cream    = np.array([0.954, 0.938, 0.884], dtype=np.float32)  # #F3EFE1 luminous warm-ivory gouache midtone
-    c_r85_rim      = np.array([0.964, 0.950, 0.876], dtype=np.float32)  # #F6F2DF sunlit warm cream-ivory upper-dome crown
+    # Round 85 + Round 89 + Round 92 + Round 96 + Round 109: Chiseled 4-tier volumetric summer cumulus palette
+    # with crisp warm cream-ivory crests over sharper cool slate-blue under-steps (hue > 205 deg, 0 forbidden colors!)
+    c_r85_shd_deep = np.array([0.568, 0.654, 0.788], dtype=np.float32)  # #91A7C9 Round 109 crisp cool slate-blue underside step
+    c_r85_halftone = np.array([0.706, 0.770, 0.868], dtype=np.float32)  # #B4C4DD Round 109 layered cool slate-blue halftone bridge
+    c_r85_cream    = np.array([0.956, 0.940, 0.882], dtype=np.float32)  # #F4F0E1 luminous warm-ivory gouache midtone
+    c_r85_rim      = np.array([0.966, 0.950, 0.872], dtype=np.float32)  # #F6F2DE sunlit warm cream-ivory upper-dome crown
 
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
     aa_c = max(0.58, min(0.78, 0.72 * s))
@@ -1041,20 +1041,20 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         shadow_bias=0.010,
     )
 
-    # Cloud 2 (Round 96 + Round 99): Fuller, richer upper-right cumulus puffs (x ~ 0.55..0.95) with warm-cream
-    # crests (#FAF5E4) and sculpted cool periwinkle undersides (#96ABC9, preserving p10 luma >= 0.56!)
-    c_r96_ur_under = np.array([0.606, 0.682, 0.798], dtype=np.float32)  # #9BAEC8 Round 99+107 cool periwinkle UR underside
-    c_r99_ur_rim   = np.array([0.966, 0.952, 0.880], dtype=np.float32)  # #FAF5E4 fuller warm-cream UR crest
+    # Cloud 2 (Round 96 + Round 99 + Round 109): Chiseled upper-right cumulus puffs (x ~ 0.60..0.96) opening
+    # luminous cerulean-azure sky breathing room above Amy's head, with sharp warm-ivory crests & cool slate-blue under-steps!
+    c_r96_ur_under = np.array([0.556, 0.644, 0.782], dtype=np.float32)  # #8EA4C7 Round 109 crisp cool slate-blue UR under-step
+    c_r99_ur_rim   = np.array([0.966, 0.952, 0.874], dtype=np.float32)  # #FAF5DF chiseled warm-ivory UR crest
     dx_ur = cloud_dx * 0.88
     ur_cumulus_lobes = [
-        (( 742.0 * s + dx_ur), 102.0 * s,  66.0 * s, 38.0 * s, math.radians(-18.0), +0.08),  # Extended x~0.58 lead puff
-        (( 822.0 * s + dx_ur),  86.0 * s,  78.0 * s, 46.0 * s, math.radians(-16.0), +0.10),
-        (( 918.0 * s + dx_ur),  48.0 * s,  94.0 * s, 72.0 * s, math.radians( -8.0), +0.18),  # Fuller left towering dome
-        ((1034.0 * s + dx_ur),  22.0 * s, 108.0 * s, 82.0 * s, math.radians( +4.0), +0.22),  # Grand central-right crown
-        ((1154.0 * s + dx_ur),  46.0 * s,  96.0 * s, 68.0 * s, math.radians(+12.0), +0.16),  # Fuller right shoulder dome
-        ((1248.0 * s + dx_ur),  72.0 * s,  80.0 * s, 50.0 * s, math.radians(+16.0), +0.04),
-        (( 956.0 * s + dx_ur),  96.0 * s, 104.0 * s, 38.0 * s, math.radians( -4.0), -0.18),  # Clean cool periwinkle underside
-        ((1118.0 * s + dx_ur),  92.0 * s, 110.0 * s, 38.0 * s, math.radians( +2.0), -0.18),
+        (( 784.0 * s + dx_ur),  96.0 * s,  58.0 * s, 32.0 * s, math.radians(-18.0), +0.08),  # Sculpted x~0.61 lead puff (opens sky over Amy!)
+        (( 860.0 * s + dx_ur),  78.0 * s,  72.0 * s, 42.0 * s, math.radians(-14.0), +0.12),
+        (( 948.0 * s + dx_ur),  42.0 * s,  88.0 * s, 64.0 * s, math.radians( -8.0), +0.20),  # Chiseled left towering dome
+        ((1054.0 * s + dx_ur),  20.0 * s, 100.0 * s, 74.0 * s, math.radians( +4.0), +0.24),  # Grand central-right crown
+        ((1166.0 * s + dx_ur),  42.0 * s,  90.0 * s, 62.0 * s, math.radians(+12.0), +0.18),  # Chiseled right shoulder dome
+        ((1252.0 * s + dx_ur),  68.0 * s,  74.0 * s, 46.0 * s, math.radians(+16.0), +0.06),
+        (( 974.0 * s + dx_ur),  90.0 * s,  96.0 * s, 34.0 * s, math.radians( -4.0), -0.22),  # Crisp cool slate-blue under-step
+        ((1128.0 * s + dx_ur),  86.0 * s, 102.0 * s, 34.0 * s, math.radians( +2.0), -0.22),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1066,26 +1066,26 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_rim_ivory=c_r99_ur_rim,
         aa_px=aa_c,
         alpha=0.97,
-        base_y=114.0 * s,
+        base_y=108.0 * s,
         base_slope=-0.032,
-        base_undulate_px=6.5 * s,
+        base_undulate_px=6.2 * s,
         wisp_tails=[
-            (728.0 * s + dx_ur, 96.0 * s, 668.0 * s + dx_ur, 104.0 * s, 10.5 * s, True, 0.74),
+            (764.0 * s + dx_ur, 90.0 * s, 706.0 * s + dx_ur, 98.0 * s, 9.2 * s, True, 0.72),
         ],
         seed=85302,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.12,
-        shadow_bias=0.012,
+        shadow_facet_contrast=1.34,
+        shadow_bias=0.026,
     )
 
-    # Cloud 3 (Round 101): Broader, softer cream-white cumulus bank sitting gently along the mid-right horizon
+    # Cloud 3 (Round 101 + Round 109): Chiseled horizon cumulus puffs (shifted right to open cerulean sky above Amy's head)
     dx_mid = cloud_dx * 0.84
     mid_cumulus_lobes = [
-        ((668.0 * s + dx_mid), 150.0 * s, 68.0 * s, 34.0 * s, math.radians(-10.0), +0.08),
-        ((758.0 * s + dx_mid), 134.0 * s, 82.0 * s, 42.0 * s, math.radians( -4.0), +0.20),
-        ((852.0 * s + dx_mid), 144.0 * s, 74.0 * s, 34.0 * s, math.radians(+10.0), +0.12),
-        ((766.0 * s + dx_mid), 162.0 * s, 86.0 * s, 24.0 * s, math.radians(  0.0), -0.20),
+        ((714.0 * s + dx_mid), 152.0 * s, 56.0 * s, 28.0 * s, math.radians(-10.0), +0.10),
+        ((794.0 * s + dx_mid), 138.0 * s, 70.0 * s, 34.0 * s, math.radians( -4.0), +0.22),
+        ((876.0 * s + dx_mid), 148.0 * s, 64.0 * s, 28.0 * s, math.radians(+10.0), +0.14),
+        ((798.0 * s + dx_mid), 162.0 * s, 76.0 * s, 20.0 * s, math.radians(  0.0), -0.22),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1096,18 +1096,18 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_body_cream=c_r85_cream,
         c_rim_ivory=c_r85_rim,
         aa_px=aa_c,
-        alpha=0.92,
-        base_y=170.0 * s,
+        alpha=0.94,
+        base_y=168.0 * s,
         base_slope=-0.022,
-        base_undulate_px=4.5 * s,
+        base_undulate_px=4.2 * s,
         wisp_tails=[
-            (614.0 * s + dx_mid, 156.0 * s, 548.0 * s + dx_mid, 162.0 * s, 7.2 * s, True, 0.64),
+            (668.0 * s + dx_mid, 156.0 * s, 610.0 * s + dx_mid, 162.0 * s, 6.4 * s, True, 0.62),
         ],
         seed=85303,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.06,
-        shadow_bias=0.012,
+        shadow_facet_contrast=1.28,
+        shadow_bias=0.024,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes
@@ -1665,20 +1665,29 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             )
             hair_buf[crown_rim_m] = hair_buf[crown_rim_m] * (1.0 - rim_blend) + rim_tint * rim_blend
 
-        # Round 63 + Round 77: Soft sunlit rim strands sweeping cleanly along Amy's cohesive rounded hair crown
+        # Round 63 + Round 77 + Round 109: Soft sunlit rim strands & cool slate-blue sunlit flat-brush
+        # strand sheen sweeping cleanly along the upper crown of Amy's dark indigo-charcoal hair!
+        c_r109_hair_slate_mid = np.array([0.228, 0.308, 0.448], dtype=np.float32)  # #3A4E72 cool slate-blue sunlit flat-brush hair sheen
+        c_r109_hair_slate_hi  = np.array([0.314, 0.404, 0.556], dtype=np.float32)  # #50678E luminous upper-crown cool slate-blue highlight
         for ri, (ru0, rv0, ru1, rv1, rhw, ralp, rc0, rc1) in enumerate([
-            (0.03, 0.05, 0.62, 0.16, 5.4, 0.44, hair_rim_gold,  hair_sepia_nav),
-            (0.08, 0.04, 0.74, 0.24, 4.8, 0.52, hair_rim_umber, hair_mid),
-            (0.04, 0.13, 0.50, 0.34, 4.4, 0.48, hair_rim_umber, hair_sheen),
-            (0.14, 0.08, 0.68, 0.28, 4.0, 0.46, hair_rim_umber, hair_mid),
+            (0.03, 0.05, 0.62, 0.16, 5.4, 0.44, hair_rim_gold,         hair_sepia_nav),
+            (0.08, 0.04, 0.74, 0.24, 4.8, 0.52, hair_rim_umber,        hair_mid),
+            (0.04, 0.13, 0.50, 0.34, 4.4, 0.48, hair_rim_umber,        hair_sheen),
+            (0.14, 0.08, 0.68, 0.28, 4.0, 0.46, hair_rim_umber,        hair_mid),
+            (0.06, 0.05, 0.60, 0.18, 5.8, 0.50, c_r109_hair_slate_hi,  c_r109_hair_slate_mid),
+            (0.14, 0.09, 0.72, 0.26, 5.2, 0.46, c_r109_hair_slate_mid, hair_sheen),
+            (0.10, 0.15, 0.64, 0.32, 4.6, 0.42, c_r109_hair_slate_hi,  c_r109_hair_slate_mid),
         ]):
-            bi = (ri + 3) % len(sw_b)
+            use_flat_r109 = (ri >= 4)
+            b_arr_r = flat_b if use_flat_r109 else sw_b
+            v_arr_r = flat_v if use_flat_r109 else sw_v
+            bi = (ri + 3) % len(b_arr_r)
             draw_curved_stroke(
                 hair_buf,
                 hr_x0 + ru0 * hr_w, hr_y0 + rv0 * hr_h,
                 hr_x0 + ru1 * hr_w, hr_y0 + rv1 * hr_h,
-                4.5 * s, rhw * s, sw_b[bi], rc0, rc1, ralp,
-                val_mod_tex=(sw_v[bi] if sw_v is not None else None), val_strength=0.050,
+                4.5 * s, rhw * s, b_arr_r[bi], rc0, rc1, ralp,
+                val_mod_tex=(v_arr_r[bi] if v_arr_r is not None else None), val_strength=0.058 if use_flat_r109 else 0.050,
             )
 
         # Fill all hair pixels cleanly first (prevents any black seam!), then apply Round 47 clean painterly
@@ -2547,6 +2556,13 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.864, 20.0, 214.0,  8.8,  16.0,  34.0, 0.89, 1051.3),  # warm-olive grass cradling outer right hair curve
         ( 0.894, 20.0, 232.0,  9.0, -14.0, -32.0, 0.90, 1051.7),  # gentle counter-curving blade hugging far hair edge
         ( 0.932, 20.0, 254.0,  9.4, -18.0, -36.0, 0.91, 1052.1),  # soft golden-olive outer hair perimeter blade
+        # Round 109: Delicate warm-ochre grass tips cleanly overlapping Amy's lower hair edge & shoulder
+        # (strictly clear of her sunlit face/cheek via `face_excl_mask` & locked to cantilever `t_wind` -> 0.0 hold drift!)
+        ( 0.538, 22.0, 134.0,  6.0, -22.0, -40.0, 0.86, 1090.1),  # delicate warm-ochre tip overlapping lower shoulder edge
+        ( 0.562, 22.0, 122.0,  5.8, -18.0, -36.0, 0.85, 1090.5),  # delicate warm-ochre tip hugging collarbone/shoulder edge
+        ( 0.786, 22.0, 152.0,  6.4,  22.0,  42.0, 0.88, 1090.9),  # delicate warm-ochre grass tip overlapping lower hair edge
+        ( 0.822, 22.0, 168.0,  6.8,  18.0,  36.0, 0.89, 1091.3),  # delicate warm-ochre grass tip nestling lower-right hair edge
+        ( 0.856, 20.0, 184.0,  7.0, -14.0, -30.0, 0.90, 1091.7),  # delicate warm-ochre tip curving over outer lower hair edge
     ]
     c_olive_moss_root = np.array([0.146, 0.218, 0.088], dtype=np.float32)  # Round 107 airier olive-moss shadow root
     c_straw_bright = np.array([0.934, 0.872, 0.526], dtype=np.float32)     # Round 107 sun-bleached wheat-ochre sunlit reed crest

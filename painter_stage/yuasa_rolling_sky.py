@@ -284,40 +284,53 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             v_tex=v_g, v_str=0.112, capillary_rim=0.0,
         )
 
-    # 2b4) Round 105: Sweeping diagonal/curved cerulean-slate gouache sky strokes locked in rotating sky space
-    #      (hue ~210 deg > 204 deg, 0% cyan_teal, cohesive daylight luma balance) for confident painterly sky flow!
+    # 2b4) Round 105 + Round 109: Sweeping flat-brush cerulean-azure gouache sky strokes locked in rotating
+    #      sky space with subtle warm-cream / soft-lavender dry-brush variation (hue ~210 deg > 204 deg,
+    #      0% cyan_teal, cohesive daylight luma balance) for confident painterly sky flow at 200% macro!
     rng_r105_sky = np.random.default_rng(20261052)
-    c_r105_sky_deep = np.array([0.242, 0.456, 0.728], dtype=np.float32)   # #3E74BA rich sweeping cerulean-slate gouache stroke (hue 213.5 deg)
-    c_r105_sky_mid  = np.array([0.392, 0.620, 0.858], dtype=np.float32)   # #649EDB luminous cerulean-slate mid-arc (hue 210.6 deg)
-    c_r105_sky_lit  = np.array([0.578, 0.752, 0.922], dtype=np.float32)   # #93C0EB sunlit cerulean-slate sky highlight (hue 209.7 deg)
-    for ds_i in range(22):
+    c_r105_sky_deep = np.array([0.268, 0.486, 0.764], dtype=np.float32)   # #447CC3 rich sweeping cerulean-azure gouache stroke (hue 213.6 deg)
+    c_r105_sky_mid  = np.array([0.426, 0.654, 0.896], dtype=np.float32)   # #6DA7E4 luminous cerulean-azure mid-arc (hue 210.9 deg)
+    c_r105_sky_lit  = np.array([0.624, 0.788, 0.946], dtype=np.float32)   # #9FC9F1 sunlit cerulean-azure sky highlight (hue 209.4 deg)
+    c_r109_dry_crm  = np.array([0.858, 0.890, 0.928], dtype=np.float32)   # #DBE3ED subtle warm-cream dry-brush sky variation
+    c_r109_dry_lav  = np.array([0.586, 0.702, 0.898], dtype=np.float32)   # #95B3E5 subtle soft-lavender dry-brush sky variation (hue 217.7 deg)
+    for ds_i in range(30):
         lx_d = float(rng_r105_sky.uniform(-0.52 * W, 0.52 * W))
         ly_d = float(rng_r105_sky.uniform(-0.46 * H, 0.46 * H))
         sx_d = cx + lx_d * ca_r - ly_d * sa_r
         sy_d = cy + lx_d * sa_r + ly_d * ca_r
         # Diagonal-tangential painterly sweep harmonized with the sky's rolling momentum
-        th_d = math.atan2(sy_d - cy, sx_d - cx) + 0.5 * math.pi + float(rng_r105_sky.uniform(-0.28, 0.28))
-        span_d = float(rng_r105_sky.uniform(195.0, 360.0)) * (0.90 + 0.14 * min(omega_rel, 2.0)) * s
+        th_d = math.atan2(sy_d - cy, sx_d - cx) + 0.5 * math.pi + float(rng_r105_sky.uniform(-0.26, 0.26))
+        span_d = float(rng_r105_sky.uniform(205.0, 380.0)) * (0.90 + 0.14 * min(omega_rel, 2.0)) * s
         dx_d, dy_d = 0.5 * span_d * math.cos(th_d), 0.5 * span_d * math.sin(th_d)
         sag_d = float(rng_r105_sky.uniform(-24.0, 24.0)) * s
         p0_d = (sx_d - dx_d, sy_d - dy_d)
         pm_d = (sx_d - sag_d * math.sin(th_d), sy_d + sag_d * math.cos(th_d))
         p1_d = (sx_d + dx_d, sy_d + dy_d)
-        if ds_i % 3 == 0:
-            cd0, cd1 = c_r105_sky_deep, np.clip(c_r105_sky_deep * 1.08, 0.16, 0.92).astype(np.float32)
-        elif ds_i % 3 == 1:
+        mod_d = ds_i % 5
+        if mod_d == 0:
             cd0, cd1 = c_r105_sky_deep, c_r105_sky_mid
-        else:
+            alp_d = float(rng_r105_sky.uniform(0.42, 0.56))
+        elif mod_d == 1:
             cd0, cd1 = c_r105_sky_mid, c_r105_sky_lit
+            alp_d = float(rng_r105_sky.uniform(0.38, 0.52))
+        elif mod_d == 2:
+            cd0, cd1 = c_r105_sky_deep, c_r109_dry_lav
+            alp_d = float(rng_r105_sky.uniform(0.36, 0.48))
+        elif mod_d == 3:
+            cd0, cd1 = c_r105_sky_lit, c_r109_dry_crm
+            alp_d = float(rng_r105_sky.uniform(0.28, 0.40))
+        else:
+            cd0, cd1 = c_r109_dry_lav, c_r105_sky_mid
+            alp_d = float(rng_r105_sky.uniform(0.34, 0.46))
         bi_d = ds_i % len(flat_b_sky)
         _draw_arc_3pt(
             canvas, p0_d, pm_d, p1_d,
-            float(rng_r105_sky.uniform(18.0, 36.0)) * s,
+            float(rng_r105_sky.uniform(20.0, 40.0)) * s,
             flat_b_sky[bi_d], cd0, cd1,
-            float(rng_r105_sky.uniform(0.34, 0.48)),
+            alp_d,
             draw_curved_stroke_fn,
             v_tex=(flat_v_sky[bi_d] if flat_v_sky is not None else None),
-            v_str=0.125, capillary_rim=0.0,
+            v_str=0.145, capillary_rim=0.0,
         )
 
     # 2c) Round 10 & 17 + Sakuga Exploration + Round 7: Velocity-gated whip-roll dry-brush kinetic smear wakes
@@ -379,16 +392,16 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
 
     s = float(H) / 720.0
     cx, cy = 0.47 * W + cx_off, 0.45 * H + cy_off
-    # Crisp painterly edge discipline (no Gaussian blur, avoids staircasing & respects Round 52 p99 < 0.135)
+    # Round 109: Crisp painterly gouache edge discipline (no Gaussian blur, avoids staircasing & respects Round 52 p99 < 0.135)
     aa_c = max(3.38, min(4.15, 4.00 * s))
 
     # Screen-space consistent upper-left summer sun lighting across the entire -188 deg roll
     sun_dir_02 = (-0.26, -0.965)
 
-    c_r86_shd_deep = np.array([0.510, 0.588, 0.722], dtype=np.float32)  # #8296B8 Round 105 layered periwinkle-lavender underside core
-    c_r86_halftone = np.array([0.608, 0.682, 0.788], dtype=np.float32)  # #9BAEC9 Round 105 layered periwinkle-lavender mid-shadow
-    c_r86_cream    = np.array([0.956, 0.936, 0.862], dtype=np.float32)  # warm sunlit cream-ivory gouache midtone
-    c_r86_rim      = np.array([0.964, 0.946, 0.878], dtype=np.float32)  # #FAF3E0 Round 105 scalloped warm sunlit cream-ivory crest
+    c_r86_shd_deep = np.array([0.482, 0.562, 0.712], dtype=np.float32)  # #7B8FB6 Round 109 crisp cool periwinkle-slate stepped underside
+    c_r86_halftone = np.array([0.594, 0.672, 0.788], dtype=np.float32)  # #97ABC9 Round 109 angular periwinkle-slate mid-shadow facet
+    c_r86_cream    = np.array([0.958, 0.938, 0.858], dtype=np.float32)  # warm sunlit cream-ivory gouache midtone
+    c_r86_rim      = np.array([0.968, 0.948, 0.874], dtype=np.float32)  # #F7F2DF Round 109 chiseled warm cream-ivory sunlit crest
 
     # Round 89 + Round 102 + Round 105: Wind-sheared, multi-tiered painterly cumulus ribbons at varied
     # radii, elongated arc spans, and scalloped multi-crest silhouettes matching Ref 1797447369286.jpg
@@ -504,10 +517,10 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             seed=cseed,
             internal_dabs=False,
             contour_dabs=True,
-            stroke_scale=0.92,
+            stroke_scale=0.88,
             crevice_ao_strength=0.0,
-            shadow_facet_contrast=1.28,
-            shadow_bias=0.052,
+            shadow_facet_contrast=1.48,
+            shadow_bias=0.068,
             shadow_safe_contour_dabs=True,
         )
 
@@ -527,12 +540,14 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
     sweep_b = brushes["sweep"]
 
     cx, cy = 0.49 * W + cx_off * 1.15, 0.48 * H + cy_off * 1.15
-    # Shared earthy olive-ochre & deep moss-umber palette matching 05-01a (Round 32/33)
+    # Shared earthy olive-ochre & deep moss-umber palette matching 05-01a (Round 32/33 + Round 109 grounded outer ring)
     c_umber = P["g_deep"]
     c_moss  = P["g_mid"]
     c_olive = P["g_lit"]
     c_ochre = P["g_sun"]
     c_gold  = np.array([0.896, 0.804, 0.388], dtype=np.float32)  # #E4CD63 Round 102 calmer warm golden-ochre rim harmonizing w/ 05-01a!
+    c_r109_toasted_olive = np.array([0.290, 0.337, 0.133], dtype=np.float32)  # #4A5622 Round 109 grounded outer-ring toasted-olive base shadow
+    c_r109_deep_moss     = np.array([0.361, 0.408, 0.169], dtype=np.float32)  # #5C682B Round 109 grounded outer-ring deep moss-green mid-shadow
     t_phys = float(draw_idx) / 12.0
     whip_bend = 0.20 * float(np.clip(omega_rel - 0.30, 0.0, 1.85))
     launch_stretch = 0.055 * float(np.clip((omega_rel - 0.65) / 1.35, 0.0, 1.0))
@@ -603,27 +618,27 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
                 droop_px = sag_sign * L_bl * float(rng_c.uniform(0.03, 0.07))
 
                 if layer_idx == 0:
-                    # Deep moss-umber grounded backing blades (#2D3819 -> #4A5422)
+                    # Round 109: Grounded outer-ring deep moss-umber & toasted-olive backing (#2D3816 -> #4A5622/#5C682B)
                     c0 = c_umber
-                    c1 = c_moss
+                    c1 = c_r109_toasted_olive if ((bi + ci) % 2 == 0) else c_r109_deep_moss
                     c_rim = None
                     rim_st = 0.0
-                    hw_px = float(rng_c.uniform(17.0, 27.0)) * s
+                    hw_px = float(rng_c.uniform(17.5, 27.5)) * s
                     alp = 0.98
                 elif layer_idx == 1:
-                    # Rich earthy olive-sage mid-blades with warm sunlit ochre tips
-                    c0 = c_moss
+                    # Round 109: Grounded toasted-olive/moss outer roots transitioning to warm olive-ochre mid-blades
+                    c0 = c_r109_toasted_olive if ((bi + ci) % 2 == 0) else c_r109_deep_moss
                     c1 = c_ochre if ((bi + ci) % 2 == 0) else c_olive
                     c_rim = c_gold if ((bi + ci) % 2 == 0) else c_ochre
-                    rim_st = 0.60
+                    rim_st = 0.62 if ((bi + ci) % 2 == 0) else 0.48
                     hw_px = float(rng_c.uniform(11.0, 18.0)) * s
                     alp = 0.98
                 else:
-                    # Sunlit earthy olive-ochre hero tips (#4A5422/#6F7A30 -> #C8BA56 with #D9CC6C edge)
-                    c0 = c_moss if (bi % 3 == 0) else c_olive
+                    # Round 109: Grounded outer moss roots with selective sunlit golden-ochre inner blade tips
+                    c0 = c_r109_deep_moss if (bi % 2 == 0) else c_olive
                     c1 = c_ochre
                     c_rim = c_gold if ((bi % 2) == 0) else c_ochre
-                    rim_st = 0.70
+                    rim_st = 0.74
                     hw_px = float(rng_c.uniform(7.2, 13.0)) * s
                     alp = 0.97
 
