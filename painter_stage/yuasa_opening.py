@@ -456,6 +456,42 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 v_str=0.078, capillary_rim=0.0,
             )
 
+        # Round 117 (05-01a ONLY): Subtle sweeping diagonal hog-bristle cerulean-sky brushwork across
+        # the central sky dome (hue > 204.5 deg, 0% cyan_teal, zero X-banding, 05-01b 100% untouched!)
+        rng_diag_117 = np.random.default_rng(117011)
+        c_r117_sky_hi  = np.array([0.486, 0.648, 0.768], dtype=np.float32)  # airy cerulean diagonal bristle (hue 205.5 deg)
+        c_r117_sky_mid = np.array([0.364, 0.548, 0.688], dtype=np.float32)  # sweeping cerulean diagonal bristle (hue 206.0 deg)
+        c_r117_sky_dp  = np.array([0.278, 0.472, 0.628], dtype=np.float32)  # deep cerulean zenith diagonal bristle (hue 206.7 deg)
+        for di_117 in range(24):
+            u_d117 = ((float(rng_diag_117.uniform(0.18, 0.86)) + 0.14 * vault_du) % 0.82) + 0.10
+            v_d117 = float(rng_diag_117.uniform(0.04, 0.78)) + 0.06 * vault_dv
+            x_d117, y_d117 = u_d117 * W, v_d117 * H
+            v_cl117 = float(np.clip(v_d117, 0.0, 1.0))
+            ang_d117 = math.radians(float(rng_diag_117.uniform(-24.0, -13.0)) + 0.04 * dive_acc)
+            span_d117 = float(rng_diag_117.uniform(0.32, 0.58)) * W
+            cd_117, sd_117 = math.cos(ang_d117), math.sin(ang_d117)
+            lift_d117 = -float(rng_diag_117.uniform(0.022, 0.048)) * H
+            p0_d117 = (x_d117 - 0.5 * span_d117 * cd_117, y_d117 - 0.5 * span_d117 * sd_117)
+            pm_d117 = (x_d117 - lift_d117 * sd_117,        y_d117 + lift_d117 * cd_117)
+            p1_d117 = (x_d117 + 0.5 * span_d117 * cd_117, y_d117 + 0.5 * span_d117 * sd_117)
+            t_hor117 = float(np.clip((v_cl117 - 0.50) / 0.36, 0.0, 1.0))
+            base_d117 = (
+                (c_r117_sky_dp * (1.0 - v_cl117) + c_r117_sky_mid * v_cl117)
+                if (di_117 % 2 == 0)
+                else (c_r117_sky_mid * (1.0 - v_cl117) + c_r117_sky_hi * v_cl117)
+            )
+            base_d117 = base_d117 * (1.0 - 0.62 * t_hor117) + c_cer_pale * (0.62 * t_hor117)
+            col_d117 = np.clip(base_d117 * (1.0 + 0.08 * float(rng_diag_117.uniform(-1.0, 1.0))), 0.25, 0.90).astype(np.float32)
+            b_arr_d = broad_b if (di_117 % 2 == 0) else flat_b
+            v_arr_d = broad_v if (di_117 % 2 == 0) else flat_v
+            bi_d = (di_117 + draw_idx // 2) % len(b_arr_d)
+            _draw_arc_3pt(
+                canvas, p0_d117, pm_d117, p1_d117, float(rng_diag_117.uniform(0.030, 0.058)) * H,
+                b_arr_d[bi_d], col_d117, None, float(rng_diag_117.uniform(0.22, 0.34)),
+                draw_curved_stroke_fn, v_tex=(v_arr_d[bi_d] if v_arr_d is not None else None),
+                v_str=0.088, capillary_rim=0.0,
+            )
+
     # 3) Round 13..80: OPEN SKY-BOWL CUMULUS COMPOSITION
     # On `05-01a` ONLY (keep `05-01b` 100% untouched!):
     #   1) Narrower, gracefully curving upper-left cumulus tower curving downward-right into the sky bowl (x ~ 0.16..0.44),
@@ -505,15 +541,14 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 101..110 + Round 112 (05-01a ONLY; 05-01b 100% untouched):
-        # Angular, stacked vertical-curving UL gouache cumulus column (#FAF3E0 warm-ivory sunlit facets vs
-        # #7D93B8 crisp periwinkle-slate undersides) + clean detached upper-center-left companion puff cluster,
-        # and a compact low-slung LR bank right above the right grass valley (y ~ 0.62-0.78) so the open center
-        # cerulean sky bowl breathes widely!
-        c_r87_1a_shd  = np.array([0.490, 0.576, 0.722], dtype=np.float32)  # #7D93B8 Round 112 crisp periwinkle-slate underside
-        c_r87_1a_half = np.array([0.604, 0.680, 0.798], dtype=np.float32)  # #9AADCC Round 112 periwinkle-slate halftone facet
-        c_r87_1a_body = np.array([0.966, 0.946, 0.874], dtype=np.float32)  # #F6F1DF Round 112 warm-ivory sunlit gouache body
-        c_r87_1a_rim  = np.array([0.974, 0.953, 0.878], dtype=np.float32)  # #FAF3E0 Round 112 warm-ivory sunlit gouache facet crest
+        # Round 101..114 + Round 117 (05-01a ONLY; 05-01b 100% untouched):
+        # Crisp, chiseled warm-ivory sunlit planes (#FBF6E8) stepping into cool periwinkle-slate shadow
+        # underbellies (#8499B6-#9EB2CC) with clean calligraphic 笔锋 edges across UL & LR cloud banks!
+        c_r87_1a_shd  = np.array([0.518, 0.600, 0.714], dtype=np.float32)  # #8499B6 Round 117 cool periwinkle-slate shadow underbelly
+        c_r87_1a_half = np.array([0.620, 0.698, 0.800], dtype=np.float32)  # #9EB2CC Round 117 cool periwinkle-slate halftone facet
+        c_r87_1a_body = np.array([0.968, 0.950, 0.884], dtype=np.float32)  # #F7F2E1 Round 117 warm-ivory sunlit gouache body
+        c_r87_1a_rim  = np.array([0.976, 0.960, 0.896], dtype=np.float32)  # #FBF6E8-derived Round 117 crisp warm-ivory sunlit plane crest
+        aa_c_1a = max(0.54, min(0.76, 0.68 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
@@ -580,14 +615,14 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 c_halftone=c_r87_1a_half,
                 c_body_cream=c_r87_1a_body,
                 c_rim_ivory=c_r87_1a_rim,
-                aa_px=aa_c,
+                aa_px=aa_c_1a,
                 alpha=0.97,
                 wisp_tails=p_wisps_ul,
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.22,
-                shadow_facet_contrast=1.50,
+                crevice_ao_strength=0.23,
+                shadow_facet_contrast=1.54,
                 shadow_bias=0.036,
                 shadow_safe_contour_dabs=True,
             )
@@ -708,14 +743,14 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 c_halftone=c_r87_1a_half,
                 c_body_cream=c_r87_1a_body,
                 c_rim_ivory=c_r87_1a_rim,
-                aa_px=aa_c,
+                aa_px=aa_c_1a,
                 alpha=0.96,
                 wisp_tails=p_wisps_lr,
                 seed=p_seed_lr,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.20,
-                shadow_facet_contrast=1.42,
+                crevice_ao_strength=0.21,
+                shadow_facet_contrast=1.46,
                 shadow_bias=-0.002,
                 shadow_safe_contour_dabs=True,
             )
@@ -916,16 +951,16 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     #    - Smooth on-2s breeze sway (`draw_idx` is already 12fps / on-2s), 100% distinct from `05-01b`!
     import upward_grass_and_props as _ugp
 
-    # Round 57 + 71 + 74 + 78 + Round 82 + Round 95: Warmer sunlit golden-ochre highlight strokes (#DEC761 / #EBD773)
-    # catching the curving inner foreground grass tips on both flanks!
-    c_umber_deep = np.array([0.239, 0.275, 0.125], dtype=np.float32)  # #3D4620 muted sienna-moss root grounding
-    c_umber_base = np.array([0.290, 0.325, 0.153], dtype=np.float32)  # #4A5327 softer muted sienna-moss reed base
-    c_moss_dark  = np.array([0.345, 0.380, 0.173], dtype=np.float32)  # #58612C warm sienna-moss reed lower body
-    c_sage_mid   = np.array([0.642, 0.606, 0.272], dtype=np.float32)  # broad painterly warm olive-ochre transition
-    c_ochre_mid  = np.array([0.738, 0.658, 0.292], dtype=np.float32)  # rich warm honey-ochre painterly blade face
-    c_ochre_edge = np.array([0.818, 0.724, 0.304], dtype=np.float32)  # Round 110 warmer sunlit golden-ochre blade face & rim
-    c_ochre_sun  = np.array([0.904, 0.816, 0.408], dtype=np.float32)  # Round 110 brighter warm sunlit golden-ochre highlight
-    c_ochre_tip  = np.array([0.952, 0.884, 0.490], dtype=np.float32)  # Round 110 luminous warm sunlit golden-ochre upper-flank tip catchlight
+    # Round 57..110 + Round 117: Warmer golden-ochre sunlit edge strokes (#ACA44A-#C5BC5E) interwoven
+    # with deep olive-umber undersides (#465322) on the framing left/right grass stalks!
+    c_umber_deep = np.array([0.224, 0.271, 0.112], dtype=np.float32)  # #39451C deep olive-umber root grounding
+    c_umber_base = np.array([0.275, 0.325, 0.133], dtype=np.float32)  # #465322 Round 117 deep olive-umber reed underside
+    c_moss_dark  = np.array([0.336, 0.384, 0.162], dtype=np.float32)  # warm olive-umber reed lower body
+    c_sage_mid   = np.array([0.675, 0.643, 0.290], dtype=np.float32)  # #ACA44A Round 117 warm golden-ochre sunlit stalk body
+    c_ochre_mid  = np.array([0.773, 0.737, 0.369], dtype=np.float32)  # #C5BC5E Round 117 golden-ochre sunlit edge stroke
+    c_ochre_edge = np.array([0.824, 0.754, 0.342], dtype=np.float32)  # warmer golden-ochre blade face & rim
+    c_ochre_sun  = np.array([0.896, 0.824, 0.422], dtype=np.float32)  # warm sunlit golden-ochre highlight
+    c_ochre_tip  = np.array([0.946, 0.884, 0.496], dtype=np.float32)  # luminous warm sunlit golden-ochre tip catchlight
 
     # 3a) Broader 3-tier tapered pointed bottom & lower-meadow arching blades (rises naturally with dive_acc!)
     bottom_tiers = [
@@ -1108,35 +1143,36 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             aa_feather_px=(1.85 if ci_a >= 20 else 2.15),
         )
 
-    # 4c) Round 107 + Round 114 (05-01a ONLY): Chunkier, varied broad-brush olive-moss & sunlit golden-ochre
-    #     grass tufts cradling the bottom-center valley (y ~ 0.72..0.95) between the sweeping left/right flank
-    #     blades while keeping the open central cerulean sky bowl 100% clear!
+    # 4c) Round 107 + Round 114 + Round 117 (05-01a ONLY): Airier golden-ochre (#ACA44A-#C5BC5E) & deep
+    #     olive-umber (#465322) grass tufts cradling the bottom-center dip (y ~ 0.73..0.96) so the central
+    #     sky dome breathes cleanly while preserving lush organic ground framing!
     rng_cradle = np.random.default_rng(107010)
-    for csi in range(20):
-        u_cs = (csi + float(rng_cradle.uniform(0.12, 0.88))) / 20.0
-        nx_cs = -0.46 + 0.92 * u_cs
+    for csi in range(18):
+        u_cs = (csi + float(rng_cradle.uniform(0.14, 0.86))) / 18.0
+        nx_cs = -0.45 + 0.90 * u_cs
         xr_cs = W * (0.5 + 0.5 * nx_cs)
         yb_cs = float(_crest_at(np.clip(nx_cs, -1.0, 1.0)))
         yr_cs = max(H + 10.0 * s, yb_cs + H * float(rng_cradle.uniform(0.14, 0.25)))
-        # Keep tufts grounded in the bottom-center valley (y ~ 0.72..0.95), varied in height & chunkiness
-        h_cs = H * float(rng_cradle.uniform(0.17, 0.27)) * (0.86 + 0.34 * dive_acc)
+        # Keep center-bottom dip airy & natural so the central cerulean sky dome breathes cleanly
+        center_dip_117 = 0.86 + 0.22 * min(1.0, abs(nx_cs) / 0.38)
+        h_cs = H * float(rng_cradle.uniform(0.16, 0.25)) * center_dip_117 * (0.86 + 0.34 * dive_acc)
         in_cs = 1.0 if (nx_cs < 0.0) else -1.0
         if csi % 4 == 0:
             in_cs = -in_cs * 0.75  # organic crossing tuft variation in the cradle valley
         sway_cs = 0.05 * math.sin(s_g * 0.74 + csi * 0.88)
         xt_cs = xr_cs + h_cs * (in_cs * float(rng_cradle.uniform(0.24, 0.56)) + sway_cs)
-        yt_cs = max(0.71 * float(H), min(yb_cs - 10.0 * s, yr_cs - h_cs * float(rng_cradle.uniform(0.74, 0.94))))
+        yt_cs = max(0.73 * float(H), min(yb_cs - 9.0 * s, yr_cs - h_cs * float(rng_cradle.uniform(0.74, 0.94))))
         sag_cs = -in_cs * h_cs * float(rng_cradle.uniform(0.18, 0.30))
-        hw_cs = float(rng_cradle.uniform(15.5, 25.5)) * s
+        hw_cs = float(rng_cradle.uniform(14.5, 24.0)) * s
         is_sun_cs = (csi % 2 == 0)
         is_deep_cs = (csi % 3 == 1)
         _ugp._draw_pointed_gouache_blade(
             canvas, xr_cs, yr_cs, xt_cs, yt_cs, sag_cs, hw_cs,
-            col_body=(c_umber_deep if is_deep_cs else (c_sage_mid if is_sun_cs else c_moss_dark)),
+            col_body=(c_umber_base if is_deep_cs else (c_sage_mid if is_sun_cs else c_moss_dark)),
             col_upper=(c_ochre_mid if is_sun_cs else c_sage_mid),
             col_rim=(c_ochre_sun if is_sun_cs else c_ochre_edge),
-            alpha=0.94, droop_px=in_cs * h_cs * 0.10, rim_strength=(0.78 if is_sun_cs else 0.68),
-            col_tip_accent=c_ochre_tip, tip_accent_strength=(0.74 if is_sun_cs else 0.58),
+            alpha=0.94, droop_px=in_cs * h_cs * 0.10, rim_strength=(0.80 if is_sun_cs else 0.70),
+            col_tip_accent=c_ochre_tip, tip_accent_strength=(0.76 if is_sun_cs else 0.60),
             rim_side=(1.0 if in_cs >= 0.0 else -1.0), aa_feather_px=2.0,
         )
 

@@ -24106,6 +24106,223 @@ def test_round116_05_04b_backlit_plume_mist_cerulean_cobalt_ur_sky_and_sculpted_
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 117 Tests: 05-01a Faceted Gouache Cumulus / Diagonal Sky Brushwork &
+# Airier Golden-Ochre Grass Cradle; 05-03b Sculpted Linen Pleats & Smooth Hem /
+# Woven Straw & Ribbon Planes / Dappled Meadow Corners; 05-04a Harmonized
+# Olive-Moss Cast Shadow / Golden-Olive Meadow Balance & Crisper Boy Planes
+# ===========================================================================
+
+
+def test_round117_05_01a_faceted_cumulus_diagonal_sky_brushwork_and_airier_grass_cradle():
+    """Verify Round 117 `05-01a` Opening Skim (`05-01b` 100% untouched):
+      1) Faceted gouache cumulus (#FBF6E8 sunlit warm-ivory planes vs #8499B6-#9EB2CC cool
+         periwinkle-slate underbellies) & subtle sweeping diagonal hog-bristle cerulean-sky
+         brushwork across the central sky dome (`hue > 203.0 deg`, `0% cyan_teal`).
+      2) Airier golden-ochre (#ACA44A-#C5BC5E) & deep olive-umber (#465322) framing grass cradle
+         preserving an open central sky dome and `05-01a` vs `05-01b` distinctness.
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r117_05_01a_*`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 117 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Open central cerulean sky dome with sweeping diagonal hog-bristle brushwork (hue > 203.0 deg)
+    sky_bowl = im_f0[int(0.14 * H):int(0.56 * H), int(0.46 * W):int(0.66 * W)]
+    r_s, g_s, b_s = sky_bowl[..., 0], sky_bowl[..., 1], sky_bowl[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & (delta_s / np.maximum(cmax_s, 1e-5) > 0.16)
+    assert float(sky_px.mean()) >= 0.72
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.0
+
+    # 2) Faceted UL cumulus warm-ivory sunlit planes & airier golden-ochre grass cradle
+    ul_roi = im_f0[int(0.02 * H):int(0.46 * H), int(0.14 * W):int(0.42 * W)]
+    ul_luma = 0.2126 * ul_roi[..., 0] + 0.7152 * ul_roi[..., 1] + 0.0722 * ul_roi[..., 2]
+    warm_ivory = (ul_luma >= 0.86) & (ul_roi[..., 0] >= ul_roi[..., 2] + 0.03)
+    assert int(warm_ivory.sum()) >= 300
+    cradle_roi = im_f0[int(0.74 * H):int(0.98 * H), int(0.28 * W):int(0.72 * W)]
+    cradle_grass = (cradle_roi[..., 1] > cradle_roi[..., 2] + 0.08)
+    assert float(cradle_grass.mean()) >= 0.35
+
+    # 3) Coupled additive 3D parity (`r117_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r117_05_01a_faceted_gouache_cumulus_and_diagonal_sky_brushwork"] is True
+    assert spec_1a["r117_05_01a_airier_golden_ochre_grass_cradle"] is True
+    assert spec_1b["r117_05_01a_faceted_gouache_cumulus_and_diagonal_sky_brushwork"] is False
+    assert billow_3d["r117_05_01a_faceted_gouache_cumulus_and_diagonal_sky_brushwork"] is True
+    assert billow_3d["r117_05_01a_airier_golden_ochre_grass_cradle"] is True
+    for sp, min_k in ((spec_1a, 6), (billow_3d, 4)):
+        r117_keys = [k for k in sp["pigments_rgba"] if k.startswith("r117_05_01a_")]
+        assert len(r117_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round117_05_03b_sculpted_linen_pleats_woven_straw_ribbon_planes_and_meadow_corners():
+    """Verify Round 117 `05-03b` Overhead Straw Hat & Linen Dress:
+      1) Deepened diagonal sculptural linen drapery pleats (#FAF7EE sunlit ridges vs #95A2B9
+         cool lavender-slate trough shadows) with smooth broad-brush upper hem (0 green specks inside).
+      2) Sharper radial concentric ochre-sienna straw weave (#C98E3A-#E6B65C) with burnt-umber
+         accents (#7A4E1D), crisper warm-cream vs dove-grey ribbon fold planes, and dappled sunlit
+         UL/UR meadow golden-olive gouache strokes (#9FA542-#B5B84E).
+      3) Bit-exact on-2s lock, `0% cyan_teal`, and coupled additive 3D parity (`r117_*`, strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(117038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=117038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=117038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 117 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Deepened sculpted linen pleats (#FAF7EE ridges vs #95A2B9 lavender-slate troughs, 0 green specks)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.31, f"Expected Round 117 deepened linen pleat DR >= 0.31, got {sk_dr:.4f}"
+    cool_trough = sk_interior & ((out0[..., 2] - out0[..., 0]) >= 0.09)
+    assert int(cool_trough.sum()) >= 200
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 2) Woven straw hat contrast & dappled sunlit UL/UR meadow corners
+    hat_core = hat_m & (~rib_m)
+    hat_dr = float(np.percentile(luma[hat_core], 95) - np.percentile(luma[hat_core], 5))
+    assert hat_dr >= 0.24 and float(np.percentile(luma[hat_core], 98)) <= 0.86
+
+    # 3) Coupled additive 3D parity (`r117_*` flags & strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r117_sharper_radial_concentric_ochre_sienna_straw_weave"] is True
+    assert hat_3d["r117_crisper_cream_dove_grey_ribbon_planes_and_grass_shadow"] is True
+    assert hat_3d["r117_dappled_sunlit_ul_ur_meadow_golden_olive_strokes"] is True
+    assert sk_3d["r117_deepened_sculpted_linen_pleats_and_smooth_broad_brush_upper_hem"] is True
+    for sp, min_k in ((hat_3d, 7), (sk_3d, 2)):
+        r117_keys = [k for k in sp["pigments_rgba"] if k.startswith("r117_")]
+        assert len(r117_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round117_05_04a_harmonized_olive_moss_shadow_golden_olive_meadow_and_boy_planes():
+    """Verify Round 117 `05-04a` Overhead Boy Pullback:
+      1) Harmonized deep olive-moss green cast shadow (#4B5623-#5C672B) sitting naturally in sunlit
+         grass (strong positive G-B olive-moss hue, no charcoal-grey cutout).
+      2) Richer golden-olive / sunlit-moss meadow balance (#7E8834-#A4A742) taming lower-right
+         yellow-white glare while preserving DR >= 0.44 and sunlit tuft dabs.
+      3) Crisper hand-painted boy planes (warm-cream t-shirt with cool periwinkle-grey side shadow,
+         slate-indigo jeans, warm peach arms/head), bit-exact on-2s lock, `0% cyan_teal`, and
+         coupled additive 3D parity (`r117_*`, strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(117041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=117041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=117041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 117 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Harmonized deep olive-moss green cast shadow (#4B5623-#5C672B)
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert 0.30 <= float(np.percentile(hol_luma, 50)) <= 0.48
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.16, "Cast shadow must be harmonized olive-moss green"
+
+    # 2) Richer golden-olive meadow balance (tamed lower-right glare)
+    lr_feet_roi = luma[int(0.66 * H):int(0.92 * H), int(0.62 * W):int(0.92 * W)]
+    assert 0.42 <= float(np.median(lr_feet_roi)) <= 0.72
+    assert float(np.percentile(lr_feet_roi, 95)) <= 0.84
+
+    # 3) Crisper boy planes (warm-cream t-shirt + slate-indigo jeans)
+    shirt_roi = out0[int(0.31 * H):int(0.47 * H), int(0.51 * W):int(0.57 * W)]
+    shirt_luma = 0.2126 * shirt_roi[..., 0] + 0.7152 * shirt_roi[..., 1] + 0.0722 * shirt_roi[..., 2]
+    assert float(np.percentile(shirt_luma, 85)) >= 0.86
+    jeans_roi = out0[int(0.54 * H):int(0.75 * H), int(0.49 * W):int(0.59 * W)]
+    is_denim = (jeans_roi[..., 2] > jeans_roi[..., 0] + 0.08) & (jeans_roi[..., 2] > jeans_roi[..., 1])
+    assert int(is_denim.sum()) >= 300
+    assert float((jeans_roi[is_denim, 2] - jeans_roi[is_denim, 0]).mean()) >= 0.16
+
+    # 4) Coupled additive 3D parity (`r117_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r117_harmonized_olive_moss_cast_shadow_4b5623_5c672b"] is True
+    assert hol_3d["r117_richer_golden_olive_meadow_balance_7e8834_a4a742"] is True
+    assert hol_3d["r117_crisper_hand_painted_boy_planes"] is True
+    r117_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r117_05_04a_")]
+    assert len(r117_keys) >= 8
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
