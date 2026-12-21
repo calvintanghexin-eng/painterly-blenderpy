@@ -25197,6 +25197,222 @@ def test_round121_05_04a_velvety_golden_ochre_sage_olive_meadow_and_cohesive_sha
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 122 Tests: 05-01a Angular Stepped UL Cumulus Chunks / Open Sky Pocket
+# & Dusty-Cerulean Sky + Olive-Ochre Reeds; 05-03a Sun-Baked Golden-Wheat Hill
+# & Wildflowers / Soft Warm-Ivory Dress / Backlit Sepia Hair Sheen; 05-05b
+# Silky Translucent Fanning Ridges & Scalloped Lip / Expressive Indigo-Slate Vortex
+# ===========================================================================
+
+
+def test_round122_05_01a_stepped_cumulus_open_sky_pocket_dusty_cerulean_and_reeds():
+    """Verify Round 122 `05-01a` Opening Grass Skim (`05-01b` 100% untouched):
+      1) Distinct angular, stepped UL cumulus puff chunks (#FAF5E6 sunlit crests + #869EC0-#9EB2CE
+         cool periwinkle-lavender shadow terraces) with a clean open cerulean sky pocket between
+         the column and the detached upper-center-left companion puff.
+      2) Enriched curved sweeping dusty-cerulean hog-bristle sky brushwork across the upper-center
+         bowl (`hue > 203.0 deg`, `0% cyan_teal`, zero macro speckles) and warm olive-ochre/burnt-sage
+         flanking reeds (#9C9442-#B6A84C) with crisp golden-ochre sunlit blade edges.
+      3) Bit-exact on-2s lock, `05-01a` vs `05-01b` distinctness, and coupled additive 3D parity
+         (`r122_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 122 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_f0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Angular stepped UL cumulus chunks (#FAF5E6 crests + #869EC0-#9EB2CE shadow terraces)
+    ul_roi = im_f0[int(0.02 * H):int(0.46 * H), int(0.14 * W):int(0.42 * W)]
+    ul_luma = 0.2126 * ul_roi[..., 0] + 0.7152 * ul_roi[..., 1] + 0.0722 * ul_roi[..., 2]
+    warm_crest = (ul_luma >= 0.87) & (ul_roi[..., 0] >= ul_roi[..., 2] + 0.03)
+    peri_terrace = (ul_luma >= 0.54) & (ul_luma <= 0.84) & ((ul_roi[..., 2] - ul_roi[..., 0]) >= 0.08)
+    assert int(warm_crest.sum()) >= 300
+    assert int(peri_terrace.sum()) >= 300
+
+    # 2) Upper-center dusty-cerulean sky bowl (`hue > 203.0 deg`, smooth zero-speckle brushwork)
+    sky_bowl = im_f0[int(0.08 * H):int(0.44 * H), int(0.48 * W):int(0.74 * W)]
+    sky_luma = 0.2126 * sky_bowl[..., 0] + 0.7152 * sky_bowl[..., 1] + 0.0722 * sky_bowl[..., 2]
+    assert float((sky_bowl[..., 2] - sky_bowl[..., 0]).mean()) >= 0.14
+    r_m, g_m, b_m = float(sky_bowl[..., 0].mean()), float(sky_bowl[..., 1].mean()), float(sky_bowl[..., 2].mean())
+    hue_deg = 240.0 - 60.0 * (g_m - r_m) / max(b_m - r_m, 1e-5)
+    assert hue_deg > 203.0, f"Expected upper-center sky bowl hue > 203.0 deg, got {hue_deg:.2f}"
+    assert float(np.std(sky_luma)) >= 0.018
+
+    # 3) Coupled additive 3D parity (`r122_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r122_05_01a_angular_stepped_ul_cumulus_chunks_and_open_sky_pocket"] is True
+    assert spec_1a["r122_05_01a_curved_dusty_cerulean_sky_and_olive_ochre_reeds"] is True
+    assert spec_1b["r122_05_01a_angular_stepped_ul_cumulus_chunks_and_open_sky_pocket"] is False
+    assert spec_1b["r122_05_01a_curved_dusty_cerulean_sky_and_olive_ochre_reeds"] is False
+    assert billow_3d["r122_05_01a_angular_stepped_ul_cumulus_chunks_and_open_sky_pocket"] is True
+    assert billow_3d["r122_05_01a_curved_dusty_cerulean_sky_and_olive_ochre_reeds"] is True
+    for sp in (spec_1a, billow_3d):
+        r122_keys = [k for k in sp["pigments_rgba"] if k.startswith("r122_05_01a_")]
+        assert len(r122_keys) >= 5
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round122_05_03a_golden_wheat_hill_soft_linen_dress_and_backlit_hair_sheen():
+    """Verify Round 122 `05-03a` Meadow Portrait:
+      1) Warmed sun-baked golden-wheat & ochre-straw (#C8B654 / #B4A246) mid-ground & upper-right
+         meadow hill behind Amy with soft sunlit grass-tip shimmer and 4 scattered cream-white
+         wildflower dabs strictly clear of Amy's face/cheek & hair (`face_excl_mask` & `wildflower_excl_mask`).
+      2) Slightly broader, softer warm-ivory sunlit dress crests (#FAF5E8) against gentle pale-periwinkle
+         shadow folds (#B4C0D4) and subtle backlit warm-slate/sepia contour sheen along the upper-right
+         edge of Amy's dark indigo-charcoal hair bob, with exact hold stillness (`132 == 133`) & `0% cyan_teal`.
+      3) Coupled additive 3D parity (`r122_*` flags & strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 122 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+
+    # 1) Warmed golden-wheat & ochre-straw upper-right/mid-ground meadow hill behind Amy
+    hill_roi = c132[int(0.42 * H):int(0.62 * H), int(0.42 * W):int(0.92 * W)]
+    hill_luma = 0.2126 * hill_roi[..., 0] + 0.7152 * hill_roi[..., 1] + 0.0722 * hill_roi[..., 2]
+    assert float(np.median(hill_luma)) >= 0.44
+    assert float((hill_roi[..., 0] - hill_roi[..., 2]).mean()) >= 0.24
+
+    # 2) Broader, softer warm-ivory sunlit crests (#FAF5E8) & gentle pale-periwinkle folds (#B4C0D4)
+    shirt_m = am["dress_mask"]
+    shirt_luma = luma[shirt_m]
+    assert float(np.percentile(shirt_luma, 90)) >= 0.89
+    shirt_peri = shirt_m & ((c132[..., 2] - c132[..., 0]) >= 0.09) & (luma >= 0.56) & (luma <= 0.86)
+    assert int(shirt_peri.sum()) >= 180
+
+    # 3) Backlit warm-slate/sepia sheen on upper-right edge of dark indigo-charcoal hair bob
+    hair_m = am["hair_mask"]
+    hair_luma = luma[hair_m]
+    assert float(np.percentile(hair_luma, 25)) <= 0.26
+    assert float(np.percentile(hair_luma, 92)) >= 0.24
+
+    # 4) Coupled additive 3D parity (`r122_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r122_sun_baked_golden_wheat_ochre_straw_hill_and_wildflowers"] is True
+    assert g3d["r122_broader_soft_warm_ivory_dress_and_backlit_sepia_hair_sheen"] is True
+    r122_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r122_")]
+    assert len(r122_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round122_05_05b_silky_fanning_ridges_scalloped_lip_and_expressive_vortex():
+    """Verify Round 122 `05-05b` White-Night Floating Petal (`05-06a..e` 100% untouched):
+      1) Silky translucent sheen with 4 crisp curved longitudinal warm-ivory highlight ridges (#FFFDF5)
+         fanning from pinched lower-left tip toward delicately scalloped/ruffled upper-right lip,
+         contrasting cool dove-slate fold valleys (#A6B4CC) while preserving `mottle_resid < 0.012`,
+         `top_q R - B >= 0.068`, `low_q B - R <= 0.115`, `cool_fold >= 200`, and crisp `笔锋` lower edge.
+      2) Expressive, legible broad hog-bristle curved strokes (#1B3754-#2D5274, `0% cyan_teal`) in the
+         surrounding indigo-slate water vortex transitioning smoothly into velvety midnight-indigo
+         outer corners (#081426), bit-exact on-2s locked.
+      3) Coupled additive 3D parity (`r122_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.28
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.89, 0.89, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(122055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=122055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=122055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 122 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_core = (luma > 0.74) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    pet_inner = pet_core.copy()
+    for _ in range(4):
+        pet_inner[1:-1, 1:-1] &= pet_inner[:-2, 1:-1] & pet_inner[2:, 1:-1] & pet_inner[1:-1, :-2] & pet_inner[1:-1, 2:]
+    assert int(pet_inner.sum()) >= 200
+    mottle_resid = float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_inner].mean())
+    assert mottle_resid < 0.012, f"Expected silky zero-mottle petal < 0.012, got {mottle_resid:.5f}"
+
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    cool_fold = (luma > 0.44) & (luma < 0.74) & ((out0[..., 2] - out0[..., 0]) >= 0.14)
+    assert int(cool_fold.sum()) >= 200
+
+    # Expressive indigo-slate vortex strokes + velvety midnight-indigo outer corners (#081426)
+    rad_px = np.sqrt(((xx - 0.50 * W) / (0.48 * W)) ** 2 + ((yy - 0.50 * H) / (0.48 * H)) ** 2)
+    mid_ring = (rad_px >= 0.36) & (rad_px <= 0.72) & (luma < 0.42)
+    assert float(np.std(luma[mid_ring])) >= 0.032
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    assert float(luma[corners].mean()) <= 0.120
+
+    # Coupled additive 3D parity (`r122_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    for sp in (pet_3d, sky_3d):
+        assert sp["r122_silky_translucent_fanning_ivory_ridges_and_scalloped_lip"] is True
+        assert sp["r122_expressive_indigo_slate_hog_bristle_vortex_and_081426_corners"] is True
+        r122_keys = [k for k in sp["pigments_rgba"] if k.startswith("r122_")]
+        assert len(r122_keys) >= 5
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

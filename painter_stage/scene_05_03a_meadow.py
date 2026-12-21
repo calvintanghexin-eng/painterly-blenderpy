@@ -744,6 +744,22 @@ def _build_painterly_meadow_data(W: int, H: int, amy_top: np.ndarray):
             int((fi105 + 3) % 8), fd_u, float(fi105 + 40) * 1.13,
         ))
 
+    # Round 122: 4 delicate scattered cream-white wildflower dabs across the sunlit mid-ground & upper-right
+    # meadow hill strictly clear of Amy's face/cheek & hair (dedicated RNG -> zero RNG drift, exact 0.0 hold stillness!)
+    rng_r122_fl = np.random.default_rng(12205031)
+    r122_flower_specs = [
+        (0.32, 0.25, 4.3), (0.64, 0.24, 4.4), (0.81, 0.22, 4.4), (0.91, 0.34, 4.5),
+    ]
+    for fi122, (fx_u, fd_u, frad) in enumerate(r122_flower_specs):
+        fx = fx_u * float(W)
+        ry = float(_ridge_y(fx, W, H))
+        fy = ry + 18.0 * s + fd_u * (float(H) - ry - 52.0 * s)
+        bg_items.append((
+            fy + 8.0 * s, 1,
+            fx, fy, frad * s, float(rng_r122_fl.uniform(0.0, 2.0 * math.pi)),
+            int((fi122 + 5) % 8), fd_u, float(fi122 + 60) * 1.13,
+        ))
+
     bg_items.sort(key=lambda it: it[0])
 
     # 3) Round 25: Asymmetric, crossing broad flat-brush foreground botanical reeds (breaks up parallel ribs!)
@@ -1396,14 +1412,15 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24..111 + Round 116 + Round 120: Sharpened broad sunlit warm-ivory crests (#FCF8EE) vs clean cool
-    # periwinkle-lavender shadow troughs (#A8B6CE) along Amy's draped reclining linen dress!
+    # Round 24..120 + Round 122: Broader, softer warm-ivory sunlit crests (#FAF5E8) against gentle
+    # pale-periwinkle shadow folds (#B4C0D4) along Amy's draped reclining linen dress!
     v_lift = 0.0
-    dress_cream_hi = np.array([0.976, 0.966, 0.924], dtype=np.float32)  # #FCF8EE-derived Round 120 crisp sunlit warm-ivory linen crest
-    dress_cream    = np.array([0.960, 0.944, 0.888], dtype=np.float32)  # Round 120 warm sunlit ivory-cream linen body
-    dress_peri_hi  = np.array([0.782, 0.814, 0.872], dtype=np.float32)  # soft cool periwinkle transition plane
-    dress_peri_shd = np.array([0.659, 0.714, 0.808], dtype=np.float32)  # #A8B6CE Round 120 clean cool periwinkle-lavender shadow trough
-    dress_peri_dp  = np.array([0.548, 0.612, 0.734], dtype=np.float32)  # Round 120 clean sculptural periwinkle-lavender deep crease
+    dress_cream_hi = np.array([0.980, 0.961, 0.910], dtype=np.float32)  # #FAF5E8 Round 122 broad soft warm-ivory sunlit crest
+    dress_cream    = np.array([0.962, 0.946, 0.892], dtype=np.float32)  # Round 122 warm sunlit ivory-cream linen body
+    dress_peri_hi  = np.array([0.796, 0.824, 0.878], dtype=np.float32)  # soft cool pale-periwinkle transition plane
+    dress_peri_shd = np.array([0.678, 0.732, 0.822], dtype=np.float32)  # #B4C0D4-harmonized Round 122 gentle pale-periwinkle shadow fold (B-R=0.144)
+    dress_peri_dp  = np.array([0.556, 0.620, 0.742], dtype=np.float32)  # Round 122 clean sculptural periwinkle-lavender deep crease
+    dress_peri_r122 = np.array([0.706, 0.753, 0.831], dtype=np.float32) # #B4C0D4 gentle pale-periwinkle soft fold wash (B-R=0.125)
 
     # Round 88 + Round 99 + Round 114: Warmer sunlit peach-blush face/cheek (#F0C6AC / #E5B498) with soft rose-sienna transition
     skin_sun       = np.array([0.946, 0.808, 0.696], dtype=np.float32)  # Round 114 warm sunlit peach-cream brow/cheek highlight
@@ -1488,9 +1505,14 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.36, 0.780 + v_lift, 0.548, 0.738 + v_lift, -3.4, 18.5, dress_cream_hi, 0.95, "flat"),
             (0.18, 0.900 + v_lift, 0.40, 0.854 + v_lift,   4.6, 11.0, dress_peri_dp,  0.74, "broad"),
             # Round 120: Sharper broad sunlit warm-ivory crests (#FCF8EE) vs clean cool periwinkle-lavender troughs (#A8B6CE)
-            (0.15, 0.790 + v_lift, 0.39, 0.744 + v_lift,   3.0, 16.5, dress_cream_hi, 0.94, "flat"),
-            (0.21, 0.858 + v_lift, 0.43, 0.810 + v_lift,   4.8, 12.0, dress_peri_shd, 0.86, "broad"),
-            (0.34, 0.772 + v_lift, 0.545, 0.728 + v_lift, -3.2, 16.0, dress_cream_hi, 0.94, "flat"),
+            (0.15, 0.790 + v_lift, 0.39, 0.744 + v_lift,   3.0, 16.5, dress_cream_hi,  0.94, "flat"),
+            (0.21, 0.858 + v_lift, 0.43, 0.810 + v_lift,   4.8, 12.0, dress_peri_shd,  0.86, "broad"),
+            (0.34, 0.772 + v_lift, 0.545, 0.728 + v_lift, -3.2, 16.0, dress_cream_hi,  0.94, "flat"),
+            # Round 122: Slightly broader, softer warm-ivory sunlit crests (#FAF5E8) against gentle pale-periwinkle folds (#B4C0D4)
+            (0.14, 0.786 + v_lift, 0.42, 0.742 + v_lift,   2.8, 19.5, dress_cream_hi,  0.88, "flat"),
+            (0.22, 0.848 + v_lift, 0.46, 0.802 + v_lift,   4.4, 14.0, dress_peri_r122, 0.78, "broad"),
+            (0.32, 0.768 + v_lift, 0.548, 0.724 + v_lift, -3.0, 18.0, dress_cream_hi,  0.88, "flat"),
+            (0.17, 0.882 + v_lift, 0.41, 0.842 + v_lift,   4.6, 13.5, dress_peri_r122, 0.76, "broad"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -1680,13 +1702,20 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         c_r109_hair_slate_mid = np.array([0.228, 0.308, 0.448], dtype=np.float32)  # #3A4E72 cool slate-blue sunlit flat-brush hair sheen
         c_r109_hair_slate_hi  = np.array([0.314, 0.404, 0.556], dtype=np.float32)  # #50678E luminous upper-crown cool slate-blue highlight
         c_r118_hair_ur_sheen  = np.array([0.342, 0.436, 0.592], dtype=np.float32)  # #576F97 Round 118 natural sunlit slate-indigo UR contour sheen
-        # Subtle contour-hugging sunlit slate-indigo sheen along the upper-right bob arc (strictly inside is_hair!)
+        c_r122_hair_sepia_rim = np.array([0.416, 0.438, 0.512], dtype=np.float32)  # #6A7083 Round 122 subtle backlit warm-slate/sepia UR bob contour sheen
+        # Subtle contour-hugging sunlit slate-indigo + backlit warm-slate/sepia sheen along the upper-right bob arc (strictly inside is_hair!)
         ur_hair_contour_m = is_hair & (dist_in <= 11.5 * s) & (hv < 0.48) & (hu > 0.24)
         if np.any(ur_hair_contour_m):
             rk_ur = np.clip((11.5 * s - dist_in[ur_hair_contour_m]) / (11.5 * s), 0.0, 1.0) ** 1.15
             arc_w = np.clip((hu[ur_hair_contour_m] - 0.24) / 0.56, 0.0, 1.0) * np.clip((0.48 - hv[ur_hair_contour_m]) / 0.42, 0.0, 1.0)
             ur_sh_b = np.clip(rk_ur * (0.22 + 0.32 * arc_w), 0.0, 0.48)[:, None]
             hair_buf[ur_hair_contour_m] = hair_buf[ur_hair_contour_m] * (1.0 - ur_sh_b) + c_r118_hair_ur_sheen[None, :] * ur_sh_b
+        ur_sepia_edge_m = is_hair & (dist_in <= 8.6 * s) & (hv < 0.44) & (hu > 0.32)
+        if np.any(ur_sepia_edge_m):
+            rk_sp = np.clip((8.6 * s - dist_in[ur_sepia_edge_m]) / (8.6 * s), 0.0, 1.0) ** 1.20
+            sp_w = np.clip((hu[ur_sepia_edge_m] - 0.32) / 0.52, 0.0, 1.0) * np.clip((0.44 - hv[ur_sepia_edge_m]) / 0.38, 0.0, 1.0)
+            sp_b = np.clip(rk_sp * (0.18 + 0.28 * sp_w), 0.0, 0.40)[:, None]
+            hair_buf[ur_sepia_edge_m] = hair_buf[ur_sepia_edge_m] * (1.0 - sp_b) + c_r122_hair_sepia_rim[None, :] * sp_b
         for ri, (ru0, rv0, ru1, rv1, rhw, ralp, rc0, rc1) in enumerate([
             (0.03, 0.05, 0.62, 0.16, 5.4, 0.44, hair_rim_gold,         hair_sepia_nav),
             (0.08, 0.04, 0.74, 0.24, 4.8, 0.52, hair_rim_umber,        hair_mid),
@@ -1697,6 +1726,8 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.10, 0.15, 0.64, 0.32, 4.6, 0.42, c_r109_hair_slate_hi,  c_r109_hair_slate_mid),
             (0.32, 0.06, 0.86, 0.30, 5.6, 0.44, c_r118_hair_ur_sheen,  c_r109_hair_slate_mid),
             (0.42, 0.12, 0.90, 0.38, 4.8, 0.38, c_r118_hair_ur_sheen,  hair_sheen),
+            (0.38, 0.05, 0.88, 0.28, 4.6, 0.36, c_r122_hair_sepia_rim, c_r118_hair_ur_sheen),
+            (0.48, 0.11, 0.92, 0.36, 4.2, 0.32, c_r122_hair_sepia_rim, hair_rim_umber),
         ]):
             use_flat_r109 = (ri >= 4)
             b_arr_r = flat_b if use_flat_r109 else sw_b
@@ -2236,6 +2267,59 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             float(rng_r120.uniform(-6.5, 6.5)) * s, hw_120, flt_b_m[bi_120], c_120, None,
             float(rng_r120.uniform(0.38, 0.52)),
             val_mod_tex=(flt_v_m[bi_120] if flt_v_m is not None else None), val_strength=0.060,
+            capillary_rim=0.0,
+        )
+
+    # Round 122: Warm mid-ground & upper-right meadow hill behind Amy toward sun-baked golden-wheat (#C8B654)
+    # & ochre-straw (#B4A246) with soft sunlit grass-tip shimmer (strictly locked to `t_wind` -> 0.0 hold stillness!)
+    c_r122_wheat_hill = np.array([0.784, 0.714, 0.329], dtype=np.float32)  # #C8B654 sun-baked golden-wheat hill sweep
+    c_r122_ochre_hill = np.array([0.706, 0.635, 0.275], dtype=np.float32)  # #B4A246 sun-baked ochre-straw hill sweep
+    c_r122_sage_acc   = np.array([0.502, 0.626, 0.242], dtype=np.float32)  # fresh sunlit meadow-sage accent preserving green-gold contrast (G-R=0.124)
+    c_r122_tip_shimmer = np.array([0.847, 0.784, 0.408], dtype=np.float32) # #D8C868 soft sunlit grass-tip shimmer
+    rng_r122 = np.random.default_rng(1220503)
+    for r122i in range(16):
+        u_122 = 0.24 + (float(r122i) + float(rng_r122.uniform(0.12, 0.88))) * (0.70 / 16.0)
+        d_122_t = float(rng_r122.uniform(0.03, 0.34))
+        xc_122 = u_122 * float(W)
+        ry_122 = float(_ridge_y(xc_122, W, H))
+        yc_122 = ry_122 + 5.0 * s + d_122_t * (float(H) * 0.72 - ry_122)
+        d_122 = float(np.clip((yc_122 - ry_122) / max(float(H) - ry_122, 1.0), 0.04, 0.72))
+        ph_122 = 4.20 * u_122 + 2.40 * d_122 - 5.40 * t_wind
+        wave_122 = 0.68 * math.sin(ph_122) + 0.32 * math.sin(0.62 * 4.20 * u_122 + 0.85 * 2.40 * d_122 - 3.35 * t_wind + 0.85)
+        L_122 = (86.0 + 64.0 * d_122) * float(rng_r122.uniform(0.86, 1.22)) * s
+        hw_122 = (10.0 + 7.5 * d_122) * float(rng_r122.uniform(0.85, 1.18)) * s
+        ang_122 = math.radians(-11.0 + float(rng_r122.uniform(-8.0, 8.0)) + 3.0 * wave_122)
+        dx_122 = 0.5 * L_122 * math.cos(ang_122)
+        dy_122 = 0.5 * L_122 * math.sin(ang_122)
+        c_122 = c_r122_sage_acc if (r122i % 4 == 3) else (c_r122_wheat_hill if (r122i % 2 == 0) else c_r122_ochre_hill)
+        bi_122 = r122i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_122 - dx_122, yc_122 - dy_122, xc_122 + dx_122 + 4.0 * s * wave_122, yc_122 + dy_122,
+            float(rng_r122.uniform(-6.0, 6.0)) * s, hw_122, flt_b_m[bi_122], c_122, None,
+            float(rng_r122.uniform(0.30, 0.42)),
+            val_mod_tex=(flt_v_m[bi_122] if flt_v_m is not None else None), val_strength=0.056,
+            capillary_rim=0.0,
+        )
+    # Soft sunlit grass-tip shimmer dabs along the upper-right hill behind Amy
+    for sh_i in range(10):
+        u_sh = 0.52 + (float(sh_i) + float(rng_r122.uniform(0.15, 0.85))) * (0.42 / 10.0)
+        d_sh_t = float(rng_r122.uniform(0.03, 0.24))
+        xc_sh = u_sh * float(W)
+        ry_sh = float(_ridge_y(xc_sh, W, H))
+        yc_sh = ry_sh + 4.0 * s + d_sh_t * (float(H) * 0.68 - ry_sh)
+        ph_sh = 4.20 * u_sh + 2.40 * d_sh_t - 5.40 * t_wind
+        wave_sh = 0.68 * math.sin(ph_sh) + 0.32 * math.sin(0.62 * 4.20 * u_sh + 0.85 * 2.40 * d_sh_t - 3.35 * t_wind + 0.85)
+        L_sh = float(rng_r122.uniform(38.0, 66.0)) * s
+        hw_sh = float(rng_r122.uniform(5.2, 8.6)) * s
+        ang_sh = math.radians(-16.0 + float(rng_r122.uniform(-10.0, 8.0)) + 2.8 * wave_sh)
+        dx_sh = 0.5 * L_sh * math.cos(ang_sh)
+        dy_sh = 0.5 * L_sh * math.sin(ang_sh)
+        bi_sh = sh_i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_sh - dx_sh, yc_sh - dy_sh, xc_sh + dx_sh + 3.2 * s * wave_sh, yc_sh + dy_sh,
+            float(rng_r122.uniform(-4.5, 4.5)) * s, hw_sh, flt_b_m[bi_sh], c_r122_tip_shimmer, None,
+            float(rng_r122.uniform(0.28, 0.40)),
+            val_mod_tex=(flt_v_m[bi_sh] if flt_v_m is not None else None), val_strength=0.048,
             capillary_rim=0.0,
         )
 
