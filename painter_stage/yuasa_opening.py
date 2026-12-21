@@ -586,25 +586,25 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.20,
-                shadow_facet_contrast=1.42,
-                shadow_bias=0.028,
+                crevice_ao_strength=0.22,
+                shadow_facet_contrast=1.50,
+                shadow_bias=0.036,
                 shadow_safe_contour_dabs=True,
             )
 
-        # Group 2 (Round 90 + Round 110 + Round 112): Clean detached upper-center-left companion puff cluster
-        # cleanly separated from the angular UL vertical-curving column & clear of open center sky bowl!
+        # Group 2 (Round 90 + Round 110 + Round 112 + Round 114): Clean detached upper-center-left companion puff cluster
+        # with widened clean cerulean sky separation from the UL cumulus column & clear of open center sky bowl!
         comp_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (-0.20, 0.166, 0.028, 0.022, -24.0, -0.48),  # Crisp cool periwinkle-slate lower-left shadow facet
-            (-0.14, 0.126, 0.036, 0.028, -14.0, +0.50),  # Sunlit warm-ivory primary crown
-            (-0.08, 0.148, 0.028, 0.022,  +6.0, +0.42),  # Secondary sunlit upper-right billow (strictly x <= 0.46!)
-            (-0.14, 0.178, 0.030, 0.018,  -8.0, -0.46),  # Coherent periwinkle-slate underside shelf
+            (-0.16, 0.168, 0.025, 0.020, -24.0, -0.50),  # Crisp cool periwinkle-slate lower-left shadow facet
+            (-0.11, 0.130, 0.033, 0.026, -14.0, +0.52),  # Sunlit warm-ivory primary crown
+            (-0.06, 0.150, 0.025, 0.020,  +6.0, +0.44),  # Secondary sunlit upper-right billow (strictly x <= 0.46!)
+            (-0.11, 0.180, 0.027, 0.017,  -8.0, -0.48),  # Coherent periwinkle-slate underside shelf
         ):
             px, py = _pt_1a(lu, lv, 0.14)
             comp_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_cp0 = _pt_1a(-0.21, 0.166, 0.14)
-        w_cp1 = _pt_1a(-0.25, 0.182, 0.14)
+        w_cp0 = _pt_1a(-0.17, 0.168, 0.14)
+        w_cp1 = _pt_1a(-0.20, 0.182, 0.14)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             comp_lobes,
@@ -615,13 +615,13 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             c_rim_ivory=c_r87_1a_rim,
             aa_px=aa_c,
             alpha=0.97,
-            wisp_tails=[(w_cp0[0], w_cp0[1], w_cp1[0], w_cp1[1], 5.0 * s, False, 0.62)],
+            wisp_tails=[(w_cp0[0], w_cp0[1], w_cp1[0], w_cp1[1], 4.6 * s, False, 0.60)],
             seed=85012,
             internal_dabs=False,
             contour_dabs=True,
-            crevice_ao_strength=0.17,
-            shadow_facet_contrast=1.45,
-            shadow_bias=0.060,
+            crevice_ao_strength=0.18,
+            shadow_facet_contrast=1.50,
+            shadow_bias=0.066,
             shadow_safe_contour_dabs=True,
         )
 
@@ -655,38 +655,38 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
-        # Group 4 (Round 92..110 + Round 112): Compact low-slung LR cloud bank tucked right above the right
-        # grass valley (y ~ 0.62-0.78) with warm-ivory (#FAF3E0) sunlit crests and crisp #7D93B8 periwinkle-slate
-        # undersides—letting the open center cerulean sky bowl breathe widely while keeping 0.04 <= lr_cov_f4 <= 0.20!
+        # Group 4 (Round 92..112 + Round 114): Tighter, crisply sculpted compact LR cloud bank above the right
+        # grass arch (y ~ 0.62-0.78) with warm-ivory (#FAF3E0) sunlit crests and crisp #7D93B8 periwinkle-slate
+        # underside shadow facets—letting the open center cerulean sky bowl breathe widely while keeping 0.04 <= lr_cov_f4 <= 0.20!
         lr_puff_groups = [
-            # Puff 4A: Compact low-slung inner diagonal wisp tucked above the center-right grass valley
+            # Puff 4A: Tighter sculpted inner diagonal wisp tucked above the center-right grass valley
             (
                 85014,
                 [
-                    (+0.32, 0.668, 0.106, 0.064, -15.0, +0.58),  # Compact warm-ivory inner wisp tip
-                    (+0.44, 0.618, 0.134, 0.086, -13.0, +0.62),  # Compact low-slung sunlit diagonal crest
-                    (+0.48, 0.584, 0.054, 0.036, -17.0, +0.60),  # Crisp scalloped low crown puff
-                    (+0.40, 0.708, 0.088, 0.038, -12.0, -0.44),  # Crisp periwinkle-slate #7D93B8 underside facet
-                    (+0.50, 0.680, 0.082, 0.036, -12.0, -0.42),  # Stepped diagonal shadow belly separating Puff 4A/4B
+                    (+0.33, 0.668, 0.106, 0.064, -15.0, +0.62),  # Compact warm-ivory inner wisp tip
+                    (+0.44, 0.618, 0.134, 0.086, -13.0, +0.66),  # Tighter sculpted sunlit diagonal crest
+                    (+0.48, 0.584, 0.054, 0.036, -17.0, +0.64),  # Crisp scalloped low crown puff
+                    (+0.40, 0.708, 0.088, 0.038, -12.0, -0.48),  # Crisper periwinkle-slate #7D93B8 underside facet
+                    (+0.50, 0.680, 0.082, 0.036, -12.0, -0.46),  # Stepped diagonal shadow belly separating Puff 4A/4B
                 ],
                 [
-                    (_pt_1a(+0.34, 0.666, 0.34), _pt_1a(+0.25, 0.700, 0.34), 6.2 * s, True, 0.72),
+                    (_pt_1a(+0.34, 0.666, 0.34), _pt_1a(+0.26, 0.698, 0.34), 6.0 * s, True, 0.72),
                     (_pt_1a(+0.46, 0.580, 0.34), _pt_1a(+0.38, 0.554, 0.34), 5.2 * s, True, 0.66),
                 ],
             ),
-            # Puff 4B: Compact low-slung outer-right cloud bank hugging the right grass valley (y ~ 0.62-0.78)
+            # Puff 4B: Tighter sculpted outer-right cloud bank hugging the right grass arch (y ~ 0.62-0.78)
             (
                 107014,
                 [
-                    (+0.58, 0.576, 0.148, 0.096, -12.0, +0.62),  # Warm sunlit warm-ivory mid-right crest
-                    (+0.72, 0.544, 0.150, 0.098, -13.0, +0.60),  # Low-slung ascending sunlit billow
-                    (+0.84, 0.520, 0.138, 0.090, -16.0, +0.58),  # Outer-right tapering sunlit puff
-                    (+0.64, 0.544, 0.060, 0.044, -15.0, +0.60),  # Scalloped upper-edge dry-brush crest sub-lobe
-                    (+0.60, 0.674, 0.098, 0.040, -10.0, -0.44),  # Crisp periwinkle-slate #7D93B8 core underside
-                    (+0.75, 0.648, 0.092, 0.038, -12.0, -0.42),  # Outer periwinkle-slate underside facet
+                    (+0.58, 0.576, 0.148, 0.096, -12.0, +0.66),  # Warm sunlit warm-ivory mid-right crest
+                    (+0.72, 0.544, 0.150, 0.098, -13.0, +0.64),  # Sculpted low-slung ascending sunlit billow
+                    (+0.84, 0.520, 0.138, 0.090, -16.0, +0.62),  # Outer-right tapering sunlit puff
+                    (+0.64, 0.544, 0.060, 0.044, -15.0, +0.64),  # Scalloped upper-edge dry-brush crest sub-lobe
+                    (+0.60, 0.674, 0.098, 0.040, -10.0, -0.48),  # Crisper periwinkle-slate #7D93B8 core underside
+                    (+0.75, 0.648, 0.092, 0.038, -12.0, -0.46),  # Outer periwinkle-slate underside facet
                 ],
                 [
-                    (_pt_1a(+0.86, 0.534, 0.34), _pt_1a(+0.95, 0.504, 0.34), 5.6 * s, True, 0.68),
+                    (_pt_1a(+0.86, 0.534, 0.34), _pt_1a(+0.94, 0.506, 0.34), 5.6 * s, True, 0.68),
                     (_pt_1a(+0.62, 0.544, 0.34), _pt_1a(+0.54, 0.516, 0.34), 5.4 * s, True, 0.66),
                 ],
             ),
@@ -714,9 +714,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_lr,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.18,
-                shadow_facet_contrast=1.36,
-                shadow_bias=-0.008,
+                crevice_ao_strength=0.20,
+                shadow_facet_contrast=1.42,
+                shadow_bias=-0.002,
                 shadow_safe_contour_dabs=True,
             )
 
@@ -1108,31 +1108,36 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             aa_feather_px=(1.85 if ci_a >= 20 else 2.15),
         )
 
-    # 4c) Round 107 (05-01a ONLY): Broader painterly gouache grass overlap along the lower-center horizon seam
-    #     so the sweeping left/right grass banks meet in a lush, organic sun-kissed cradle (sky bowl 100% open!)
+    # 4c) Round 107 + Round 114 (05-01a ONLY): Chunkier, varied broad-brush olive-moss & sunlit golden-ochre
+    #     grass tufts cradling the bottom-center valley (y ~ 0.72..0.95) between the sweeping left/right flank
+    #     blades while keeping the open central cerulean sky bowl 100% clear!
     rng_cradle = np.random.default_rng(107010)
-    for csi in range(14):
-        u_cs = (csi + float(rng_cradle.uniform(0.15, 0.85))) / 14.0
-        nx_cs = -0.44 + 0.88 * u_cs
+    for csi in range(20):
+        u_cs = (csi + float(rng_cradle.uniform(0.12, 0.88))) / 20.0
+        nx_cs = -0.46 + 0.92 * u_cs
         xr_cs = W * (0.5 + 0.5 * nx_cs)
         yb_cs = float(_crest_at(np.clip(nx_cs, -1.0, 1.0)))
-        yr_cs = max(H + 10.0 * s, yb_cs + H * float(rng_cradle.uniform(0.14, 0.24)))
-        h_cs = H * float(rng_cradle.uniform(0.16, 0.24)) * (0.86 + 0.36 * dive_acc)
+        yr_cs = max(H + 10.0 * s, yb_cs + H * float(rng_cradle.uniform(0.14, 0.25)))
+        # Keep tufts grounded in the bottom-center valley (y ~ 0.72..0.95), varied in height & chunkiness
+        h_cs = H * float(rng_cradle.uniform(0.17, 0.27)) * (0.86 + 0.34 * dive_acc)
         in_cs = 1.0 if (nx_cs < 0.0) else -1.0
+        if csi % 4 == 0:
+            in_cs = -in_cs * 0.75  # organic crossing tuft variation in the cradle valley
         sway_cs = 0.05 * math.sin(s_g * 0.74 + csi * 0.88)
-        xt_cs = xr_cs + h_cs * (in_cs * float(rng_cradle.uniform(0.28, 0.58)) + sway_cs)
-        yt_cs = min(yb_cs - 8.0 * s, yr_cs - h_cs * float(rng_cradle.uniform(0.74, 0.92)))
-        sag_cs = -in_cs * h_cs * float(rng_cradle.uniform(0.18, 0.28))
-        hw_cs = float(rng_cradle.uniform(13.5, 22.0)) * s
+        xt_cs = xr_cs + h_cs * (in_cs * float(rng_cradle.uniform(0.24, 0.56)) + sway_cs)
+        yt_cs = max(0.71 * float(H), min(yb_cs - 10.0 * s, yr_cs - h_cs * float(rng_cradle.uniform(0.74, 0.94))))
+        sag_cs = -in_cs * h_cs * float(rng_cradle.uniform(0.18, 0.30))
+        hw_cs = float(rng_cradle.uniform(15.5, 25.5)) * s
         is_sun_cs = (csi % 2 == 0)
+        is_deep_cs = (csi % 3 == 1)
         _ugp._draw_pointed_gouache_blade(
             canvas, xr_cs, yr_cs, xt_cs, yt_cs, sag_cs, hw_cs,
-            col_body=(c_sage_mid if is_sun_cs else c_moss_dark),
+            col_body=(c_umber_deep if is_deep_cs else (c_sage_mid if is_sun_cs else c_moss_dark)),
             col_upper=(c_ochre_mid if is_sun_cs else c_sage_mid),
             col_rim=(c_ochre_sun if is_sun_cs else c_ochre_edge),
-            alpha=0.92, droop_px=in_cs * h_cs * 0.09, rim_strength=0.72,
-            col_tip_accent=c_ochre_tip, tip_accent_strength=0.68,
-            rim_side=in_cs, aa_feather_px=2.0,
+            alpha=0.94, droop_px=in_cs * h_cs * 0.10, rim_strength=(0.78 if is_sun_cs else 0.68),
+            col_tip_accent=c_ochre_tip, tip_accent_strength=(0.74 if is_sun_cs else 0.58),
+            rim_side=(1.0 if in_cs >= 0.0 else -1.0), aa_feather_px=2.0,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!

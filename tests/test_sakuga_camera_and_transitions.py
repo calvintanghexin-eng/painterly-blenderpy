@@ -23416,6 +23416,259 @@ def test_round113_05_05b_cupped_blossom_fanning_veins_and_moonlit_vortex_brushwo
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 114 Tests: 05-03a Feathered Wildflowers / Clean Hair Masking / Warm
+# Peach-Blush Cheek & Golden-Ochre Meadow Depth; 05-04b Clearer Cerulean-Azure
+# Sky / Cream-Gold Cumulus Plume & Broader Framing Reeds; 05-01a Chiseled UL
+# Cumulus / Clean Sky Pocket / Sculpted LR Bank & Chunky Bottom-Center Cradle
+# ===========================================================================
+
+
+def test_round114_05_03a_feathered_wildflowers_clean_hair_warm_cheek_and_golden_meadow():
+    """Verify Round 114 `05-03a` Meadow Portrait:
+      1) Zero stray bright white wildflower specks over Amy's dark-indigo hair mask (`hair_mask`)
+         and zero grass/wildflower intrusion over her unobstructed warm sunlit peach-blush cheek
+         (`#F0C6AC`/`#E5B498` family).
+      2) Softly feathered 3-4px cream-ivory gouache wildflower dabs (`#FBF7EC` with warm-ochre center)
+         scattered in surrounding grass + enriched warm golden-ochre mid-ground/right-bank meadow tips
+         (`#CEBE5A`/`#BFA94B`).
+      3) Exact hold stillness (`132 == 133`), `0% cyan_teal`, and coupled additive 3D parity (`r114_*`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 114 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Zero stray bright white wildflower specks over Amy's dark-indigo hair interior
+    hair_m = am["hair_mask"].copy()
+    for _ in range(2):
+        er = hair_m.copy()
+        er[1:, :] &= hair_m[:-1, :]
+        er[:-1, :] &= hair_m[1:, :]
+        er[:, 1:] &= hair_m[:, :-1]
+        er[:, :-1] &= hair_m[:, 1:]
+        hair_m = er
+    hair_luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+    stray_white_on_hair = hair_m & (hair_luma >= 0.78) & (c132[..., 0] >= 0.76) & (c132[..., 2] >= 0.70)
+    assert int(stray_white_on_hair.sum()) == 0, (
+        f"Expected 0 stray white wildflower specks over Amy's dark hair, got {int(stray_white_on_hair.sum())} px"
+    )
+
+    # 2) Warm sunlit peach-blush cheek (100% unobstructed by grass)
+    face_m = am["head_skin_mask"].copy()
+    for _ in range(2):
+        er = face_m.copy()
+        er[1:, :] &= face_m[:-1, :]
+        er[:-1, :] &= face_m[1:, :]
+        er[:, 1:] &= face_m[:, :-1]
+        er[:, :-1] &= face_m[:, 1:]
+        face_m = er
+    assert int((face_m & (c132[..., 1] > c132[..., 0] + 0.04)).sum()) == 0
+    cheek_r_minus_b = float((c132[face_m, 0] - c132[face_m, 2]).mean())
+    assert cheek_r_minus_b >= 0.22, f"Expected warm peach-blush cheek (R - B >= 0.22), got {cheek_r_minus_b:.4f}"
+
+    # 3) Enriched warm golden-ochre sunlit meadow tips in mid-ground & right bank behind Amy
+    right_bank = c132[int(0.38 * H):int(0.68 * H), int(0.52 * W):int(0.96 * W)]
+    gold_ochre = (right_bank[..., 0] >= 0.56) & (right_bank[..., 1] >= 0.52) & ((right_bank[..., 0] - right_bank[..., 2]) >= 0.22)
+    assert float(gold_ochre.mean()) >= 0.14, f"Expected enriched golden-ochre right-bank meadow >= 0.14, got {float(gold_ochre.mean()):.4f}"
+
+    # 4) Coupled additive 3D parity (`r114_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r114_feathered_cream_ivory_gouache_wildflower_dabs"] is True
+    assert g3d["r114_strict_hair_and_face_wildflower_exclusion_mask"] is True
+    assert g3d["r114_warm_sunlit_peach_blush_cheek_and_golden_ochre_meadow"] is True
+    r114_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r114_")]
+    assert len(r114_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round114_05_04b_clearer_cerulean_sky_cream_gold_plume_and_broader_framing_reeds():
+    """Verify Round 114 `05-04b` Backlit Hand & Sky (`05-06a..e` 100% untouched):
+      1) Richer, clearer cerulean-azure sky behind the reaching hand (`hue > 203.5 deg`,
+         `sat <= 0.52`, `0% cyan_teal`) with confident diagonal flat-brush sky strokes.
+      2) Warmer cream-gold sunlit diagonal cumulus belly puffs (`#FCF2D6`) against crisp cool
+         periwinkle-slate undersides (`#8CA2C4`) and broader lower-corner framing grass blades
+         with deeper olive-umber undersides (`#343E1A`) & golden-ochre edges (`#C9B352`),
+         preserving `hand_mask`, finger-web SSS (`R >= 0.86`), and spotless `is_cuff_zone`.
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r114_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(114048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=114048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=114048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 114 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Clearer atmospheric cerulean-azure sky in center-right corridor behind fingers
+    cr_sky = out0[int(0.10 * H):int(0.46 * H), int(0.58 * W):int(0.76 * W)]
+    r_s, g_s, b_s = cr_sky[..., 0], cr_sky[..., 1], cr_sky[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sat_s = delta_s / np.maximum(cmax_s, 1e-5)
+    sky_px = (b_s > g_s + 0.04) & (sat_s > 0.18)
+    assert int(sky_px.sum()) >= 220
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.5
+    assert 0.30 <= float(np.median(sat_s[sky_px])) <= 0.52
+
+    # 2) Warmer cream-gold sunlit diagonal cumulus belly puffs (#FCF2D6 -> R > B + 0.08)
+    ul_plume = out0[int(0.06 * H):int(0.42 * H), int(0.08 * W):int(0.44 * W)]
+    plume_lit = (ul_plume[..., 0] >= 0.88) & (ul_plume[..., 1] >= 0.84) & ((ul_plume[..., 0] - ul_plume[..., 2]) >= 0.08)
+    assert int(plume_lit.sum()) >= 250, f"Expected warm cream-gold cumulus belly puffs >= 250 px, got {int(plume_lit.sum())}"
+
+    # 3) Finger-web SSS (R >= 0.86), spotless cuff, and broader grounded corner reeds
+    web_roi = out0[int(0.46 * H):int(0.60 * H), int(0.36 * W):int(0.62 * W)]
+    assert float(np.percentile(web_roi[..., 0], 95)) >= 0.86
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    ll_root = luma[int(0.82 * H):H, 0:int(0.18 * W)]
+    lr_root = luma[int(0.82 * H):H, int(0.82 * W):W]
+    assert float(np.percentile(np.concatenate([ll_root.ravel(), lr_root.ravel()]), 10)) <= 0.24
+
+    # 4) Coupled additive 3D parity (`r114_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    grass_3d = tm.compute_05_04b_curved_framing_grass(frame_idx=292)
+    assert plume_3d["r114_clearer_cerulean_azure_sky_behind_hand"] is True
+    assert plume_3d["r114_warmer_cream_gold_sunlit_cumulus_belly_puffs"] is True
+    assert grass_3d["r114_broader_framing_reeds_olive_umber_and_golden_ochre"] is True
+    for sp, min_k in ((plume_3d, 4), (grass_3d, 3)):
+        r114_keys = [k for k in sp["pigments_rgba"] if k.startswith("r114_")]
+        assert len(r114_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round114_05_01a_chiseled_ul_cumulus_sky_pocket_lr_bank_and_chunky_grass_cradle():
+    """Verify Round 114 `05-01a` Opening Grass Skim (`05-01b` 100% untouched):
+      1) Crisper chiseled UL cumulus column (#FAF3E0 sunlit cream facets vs #7D93B8 periwinkle-slate
+         undersides) with widened clean cerulean sky pocket separating UL column & companion cluster
+         (`hue > 203 deg`, `0% cyan_teal`).
+      2) Tighter sculpted LR cumulus bank above right grass arch (`0.04 <= lr_cov_f4 <= 0.20`,
+         `lr_cov_f4 < ul_cov_f4`) and chunkier varied bottom-center grass cradle tufts (`y ~ 0.72..0.95`).
+      3) Bit-exact on-2s lock, `05-01b` untouched, and coupled additive 3D parity (`r114_05_01a_*`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_f4 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 8, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 114 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+
+    for im_chk in (im_f0, im_f4):
+        forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_chk))
+        assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Open center cerulean sky bowl (hue > 203 deg) + UL column > sculpted LR bank
+    sky_bowl = im_f0[int(0.14 * H):int(0.56 * H), int(0.46 * W):int(0.66 * W)]
+    r_s, g_s, b_s = sky_bowl[..., 0], sky_bowl[..., 1], sky_bowl[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sky_px = (b_s > g_s + 0.04) & (delta_s / np.maximum(cmax_s, 1e-5) > 0.16)
+    assert float(sky_px.mean()) >= 0.72
+    assert float(np.percentile(hue_s[sky_px], 5)) > 203.0
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    luma_f4 = (0.2126 * im_f4[..., 0] + 0.7152 * im_f4[..., 1] + 0.0722 * im_f4[..., 2]).astype(np.float32)
+    is_cloud_f4 = (luma_f4 >= 0.76) & (im_f4[..., 0] >= 0.74) & (im_f4[..., 2] >= 0.66)
+    ul_f4 = (xx >= 0.14 * W) & (xx <= 0.42 * W) & (yy >= 0.00 * H) & (yy <= 0.48 * H)
+    lr_f4 = (xx >= 0.54 * W) & (xx <= 0.84 * W) & (yy >= 0.50 * H) & (yy <= 0.74 * H)
+    ul_cov_f4 = float((is_cloud_f4 & ul_f4).sum()) / float(ul_f4.sum())
+    lr_cov_f4 = float((is_cloud_f4 & lr_f4).sum()) / float(lr_f4.sum())
+    assert ul_cov_f4 >= 0.20 and 0.04 <= lr_cov_f4 <= 0.20 and lr_cov_f4 < ul_cov_f4
+
+    # 2) Chunkier bottom-center grass cradle tufts (y ~ 0.74..0.98, x ~ 0.28..0.72) with rich olive-moss vs gold contrast
+    cradle_roi = im_f0[int(0.74 * H):int(0.98 * H), int(0.28 * W):int(0.72 * W)]
+    cradle_grass = (cradle_roi[..., 1] > cradle_roi[..., 2] + 0.08)
+    assert float(cradle_grass.mean()) >= 0.35, f"Expected grounded bottom-center grass cradle >= 0.35, got {float(cradle_grass.mean()):.4f}"
+    cradle_luma = (0.2126 * cradle_roi[..., 0] + 0.7152 * cradle_roi[..., 1] + 0.0722 * cradle_roi[..., 2]).astype(np.float32)
+    cradle_dr = float(np.percentile(cradle_luma[cradle_grass], 90) - np.percentile(cradle_luma[cradle_grass], 10))
+    assert cradle_dr >= 0.22, f"Expected chunky varied olive-moss/gold grass cradle DR >= 0.22, got {cradle_dr:.4f}"
+
+    # 3) Coupled additive 3D parity (`r114_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r114_05_01a_chiseled_ul_cumulus_and_clean_sky_pocket"] is True
+    assert spec_1a["r114_05_01a_sculpted_lr_bank_and_chunky_bottom_center_cradle"] is True
+    assert spec_1b["r114_05_01a_chiseled_ul_cumulus_and_clean_sky_pocket"] is False
+    assert billow_3d["r114_05_01a_chiseled_ul_cumulus_and_clean_sky_pocket"] is True
+    assert billow_3d["r114_05_01a_sculpted_lr_bank_and_chunky_bottom_center_cradle"] is True
+    for sp, min_k in ((spec_1a, 3), (billow_3d, 2)):
+        r114_keys = [k for k in sp["pigments_rgba"] if k.startswith("r114_05_01a_")]
+        assert len(r114_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

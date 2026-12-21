@@ -1405,12 +1405,12 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     dress_peri_shd = np.array([0.624, 0.686, 0.778], dtype=np.float32)  # #9FAFC6 Round 111 sculpted cool periwinkle-blue fold trough (luma ~0.68, B-R=0.154)
     dress_peri_dp  = np.array([0.520, 0.584, 0.706], dtype=np.float32)  # #8595B4 Round 111 deeper sculptural periwinkle crease
 
-    # Round 88 + Round 99: Warmer peach-cream sunlit face (#F5D4B8) with soft rose-sienna cheek transition (#D4A287)
-    skin_sun       = np.array([0.954, 0.832, 0.722], dtype=np.float32)  # #F5D4B8 warmer peach-cream sunlit brow/cheek highlight
-    skin_cheek     = np.array([0.946, 0.808, 0.696], dtype=np.float32)  # warm sunlit peach-cream cheek body
-    skin_rose_shd  = np.array([0.832, 0.634, 0.528], dtype=np.float32)  # #D4A287 soft rose-sienna cheek & jawline transition
+    # Round 88 + Round 99 + Round 114: Warmer sunlit peach-blush face/cheek (#F0C6AC / #E5B498) with soft rose-sienna transition
+    skin_sun       = np.array([0.946, 0.808, 0.696], dtype=np.float32)  # Round 114 warm sunlit peach-cream brow/cheek highlight
+    skin_cheek     = np.array([0.941, 0.776, 0.675], dtype=np.float32)  # #F0C6AC Round 114 warmer sunlit peach-blush cheek body
+    skin_rose_shd  = np.array([0.858, 0.664, 0.562], dtype=np.float32)  # #E5B498-family soft rose-peach cheek & jawline transition
     skin_jaw_cool  = np.array([0.752, 0.576, 0.494], dtype=np.float32)  # soft rose-sienna jaw underside tuck
-    skin_blush     = np.array([0.908, 0.676, 0.576], dtype=np.float32)  # soft rose-sienna cheek apple blush transition
+    skin_blush     = np.array([0.898, 0.706, 0.596], dtype=np.float32)  # #E5B498 Round 114 warm sunlit peach-blush cheek apple
 
     hair_deep      = np.array([0.088, 0.114, 0.184], dtype=np.float32)  # deep dark navy-charcoal hair core
     hair_mid       = np.array([0.156, 0.200, 0.302], dtype=np.float32)  # swept dark navy-charcoal mid lock
@@ -1516,8 +1516,8 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         su_sk = np.clip((u_glob - 0.555) / 0.165, 0.0, 1.0)
         sv_sk = np.clip((v_glob - (0.640 + v_lift)) / 0.195, 0.0, 1.0)
         sk_lit = np.clip(0.88 - 0.22 * su_sk - 0.42 * sv_sk, 0.0, 1.0)
-        # Round 88 + Round 99 + Round 107: Warmer peach-cream sunlit cheek highlight (#F5D4B8) -> subtle warm-umber chin/neck shadow nestling into dark hair!
-        skin_sun_warm = np.array([0.954, 0.832, 0.722], dtype=np.float32)
+        # Round 88 + Round 99 + Round 107 + Round 114: Warmer sunlit peach-blush cheek (#F0C6AC/#E5B498) -> subtle warm-umber chin/neck shadow nestling into dark hair!
+        skin_sun_warm = np.array([0.946, 0.804, 0.694], dtype=np.float32)
         skin_neck_rose = np.array([0.822, 0.622, 0.514], dtype=np.float32)   # soft rose-sienna neck/jawline transition
         skin_throat_shd = np.array([0.718, 0.526, 0.422], dtype=np.float32)  # #B7866B Round 107 subtle warm-umber chin/neck shadow nestling into hair
         t_nk_u = np.clip((u_glob - 0.558) / 0.068, 0.0, 1.0)
@@ -1538,8 +1538,8 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         neck_col_grad = skin_neck_rose[None, None, :] * (1.0 - throat_t) + skin_throat_shd[None, None, :] * throat_t
         skin_buf = skin_buf * (1.0 - neck_shd_w[..., None]) + neck_col_grad * neck_shd_w[..., None]
 
-        # Round 99: Delicate warm rose-sienna cheek transition right on the sunlit apple & lower cheek contour
-        blush_w = (0.34 * np.exp(-(((u_glob - 0.648) / 0.034) ** 2 + ((v_glob - (0.746 + v_lift)) / 0.032) ** 2)))[..., None].astype(np.float32)
+        # Round 99 + Round 114: Warm sunlit peach-blush cheek transition (#E5B498) right on the sunlit apple & lower cheek contour
+        blush_w = (0.40 * np.exp(-(((u_glob - 0.648) / 0.038) ** 2 + ((v_glob - (0.746 + v_lift)) / 0.036) ** 2)))[..., None].astype(np.float32)
         skin_buf = skin_buf * (1.0 - blush_w) + skin_blush[None, None, :] * blush_w
 
         # Broad flat-brush gouache skin planes on enlarged upturned oval brow, cheek & soft curved jaw shadow tuck
@@ -1969,6 +1969,71 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         )
     )
 
+    # Round 114: Dilated hair + face exclusion mask so ZERO wildflower dabs or pollen specks ever land on
+    # Amy's dark-indigo hair or sunlit cheek/face (eliminates stray white specks over hair at 200% macro!)
+    hair_excl_dil = am_excl["hair_mask"].copy()
+    for _ in range(max(3, int(round(4.0 * s)))):
+        hd = hair_excl_dil.copy()
+        hd[1:, :] |= hair_excl_dil[:-1, :]
+        hd[:-1, :] |= hair_excl_dil[1:, :]
+        hd[:, 1:] |= hair_excl_dil[:, :-1]
+        hd[:, :-1] |= hair_excl_dil[:, 1:]
+        hair_excl_dil = hd
+    wildflower_excl_mask = face_excl_mask | hair_excl_dil
+
+    def _draw_feathered_gouache_wildflower(
+        dst: np.ndarray, cx_w: float, cy_w: float, r_base: float, ang0: float,
+        seed_f: float, col_petal: np.ndarray, col_center: np.ndarray,
+        excl_m: np.ndarray | None = None, draw_calyx: bool = False,
+        col_calyx: np.ndarray | None = None,
+    ):
+        """Round 114: Softly feathered 3-4px painterly cream-ivory gouache wildflower dab (#FBF7EC with subtle
+        warm-ochre center), strictly masked outside Amy's hair & face masks (zero blocky 2px square flecks!)."""
+        r_eff = float(np.clip(r_base, 3.1 * s, 5.4 * s))
+        rmax_i = int(math.ceil(r_eff * 2.15)) + 2
+        ix0 = max(0, int(math.floor(cx_w)) - rmax_i)
+        ix1 = min(W, int(math.ceil(cx_w)) + rmax_i + 1)
+        iy0 = max(0, int(math.floor(cy_w)) - rmax_i)
+        iy1 = min(H, int(math.ceil(cy_w)) + rmax_i + 1)
+        if ix1 <= ix0 or iy1 <= iy0:
+            return
+        xs_f = np.arange(ix0, ix1, dtype=np.float32) + 0.5 - float(cx_w)
+        ys_f = np.arange(iy0, iy1, dtype=np.float32) + 0.5 - float(cy_w)
+        xx_f, yy_f = np.meshgrid(xs_f, ys_f)
+        if excl_m is not None:
+            allow = (~excl_m[iy0:iy1, ix0:ix1]).astype(np.float32)
+            if float(allow.max()) <= 0.0:
+                return
+        else:
+            allow = 1.0
+        # Subtle olive calyx shadow tucked slightly below-right for natural depth on sunlit grass
+        if draw_calyx and col_calyx is not None:
+            r_cal = np.sqrt(((xx_f - 0.9 * s) / (r_eff * 1.12)) ** 2 + ((yy_f - 1.2 * s) / (r_eff * 0.92)) ** 2)
+            a_cal = (np.exp(-(r_cal ** 2.1)) * 0.38 * allow)[..., None].astype(np.float32)
+            dst[iy0:iy1, ix0:ix1] = dst[iy0:iy1, ix0:ix1] * (1.0 - a_cal) + col_calyx[None, None, :] * a_cal
+        # 4-5 softly feathered organic radial gouache petal lobes (painterly 3-4px feathered dabs!)
+        n_pet = 4 + (int(round(abs(seed_f * 7.0))) % 2)
+        pet_cov = np.zeros_like(xx_f, dtype=np.float32)
+        for pi_w in range(n_pet):
+            pa = ang0 + (2.0 * math.pi * float(pi_w) / float(n_pet)) + 0.24 * math.sin(seed_f * 1.7 + pi_w * 2.1)
+            p_off = r_eff * (0.42 + 0.12 * math.cos(seed_f * 1.3 + pi_w * 1.9))
+            pcx = math.cos(pa) * p_off
+            pcy = math.sin(pa) * p_off * 0.84
+            ca_p, sa_p = math.cos(pa), math.sin(pa)
+            dx_p = xx_f - pcx
+            dy_p = yy_f - pcy
+            lx_p = (dx_p * ca_p + dy_p * sa_p) / max(r_eff * 0.72, 1.35)
+            ly_p = (-dx_p * sa_p + dy_p * ca_p) / max(r_eff * 0.56, 1.15)
+            lobe_a = np.exp(-((lx_p * lx_p + ly_p * ly_p) ** 1.18))
+            pet_cov = np.maximum(pet_cov, lobe_a)
+        # Soft feathering curve: opaque cream-ivory core tapering smoothly over ~1.4px edge
+        pet_a = (np.clip(pet_cov * 1.06, 0.0, 0.94) * allow)[..., None].astype(np.float32)
+        dst[iy0:iy1, ix0:ix1] = dst[iy0:iy1, ix0:ix1] * (1.0 - pet_a) + col_petal[None, None, :] * pet_a
+        # Subtle warm-ochre center dab
+        r_ctr = np.sqrt((xx_f / max(r_eff * 0.44, 0.95)) ** 2 + (yy_f / max(r_eff * 0.38, 0.85)) ** 2)
+        ctr_a = (np.exp(-(r_ctr ** 2.2)) * 0.82 * allow)[..., None].astype(np.float32)
+        dst[iy0:iy1, ix0:ix1] = dst[iy0:iy1, ix0:ix1] * (1.0 - ctr_a) + col_center[None, None, :] * ctr_a
+
     # Layer 1: Unified dry-brush gouache sky + sculpted blocky cumulus clouds gliding gently rightward
     _paint_painterly_sky_and_clouds(canvas, W, H, sky, brushes, amy_top, cloud_dx, draw_curved_stroke)
 
@@ -2325,15 +2390,26 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
                 x_span=float(W), wind_amp=0.26,
             )
             c_rt = _C_SAGE_LO * (1.0 - root_sh) + (_C_MOSS_MID * 0.50 + _C_MOSS_DEEP * 0.50) * root_sh
-            c_md = (_C_MEADOW_GREEN * 0.68 + c_r83_gold_olive_m * 0.32) * (1.0 - tone_v) + (_C_MEADOW_FRESH * 0.44 + _C_OCHRE_MID * 0.56) * tone_v
-            c_sn = _C_OCHRE_MID * (1.0 - 0.56 * tone_v) + _C_SUN_HI * (0.56 * tone_v)
+            c_r114_ochre_mid = np.array([0.749, 0.663, 0.294], dtype=np.float32)  # #BFA94B Round 114 warm golden-ochre meadow midtone
+            c_r114_ochre_tip = np.array([0.808, 0.745, 0.353], dtype=np.float32)  # #CEBE5A Round 114 bold sunlit golden-ochre grass tip
+            right_bank_w = float(np.clip((x0 / max(float(W), 1.0) - 0.48) / 0.38, 0.0, 1.0))
+            c_md = (
+                (_C_MEADOW_GREEN * 0.58 + c_r83_gold_olive_m * 0.24 + c_r114_ochre_mid * 0.18) * (1.0 - tone_v)
+                + (_C_MEADOW_FRESH * 0.32 + _C_OCHRE_MID * 0.38 + c_r114_ochre_mid * 0.30) * tone_v
+            )
+            c_sn = (
+                (_C_OCHRE_MID * 0.54 + c_r114_ochre_tip * 0.46) * (1.0 - 0.56 * tone_v)
+                + (_C_SUN_HI * 0.56 + c_r114_ochre_tip * 0.44) * (0.56 * tone_v)
+            )
+            if right_bank_w > 0.05 and d_frac < 0.62:
+                c_sn = c_sn * (1.0 - 0.26 * right_bank_w) + c_r114_ochre_tip * (0.26 * right_bank_w)
             haze = max(0.0, 1.0 - d_frac / 0.24) * 0.10
-            sun_l = float(np.clip(0.28 + 0.50 * tone_v + 0.10 * pose_m["wind_load"], 0.12, 0.88))
+            sun_l = float(np.clip(0.30 + 0.50 * tone_v + 0.10 * pose_m["wind_load"] + 0.06 * right_bank_w, 0.12, 0.90))
             _draw_cantilever_ribbon_blade(
                 canvas, pose_m,
                 c_root=c_rt, c_under=_C_MOSS_MID, c_mid=c_md, c_sun=c_sn, c_edge=_C_SUN_EDGE,
                 alpha=0.84 + 0.08 * d_frac, blade_seed=b_seed,
-                sun_boost=sun_l, edge_strength=0.26 * tone_v,
+                sun_boost=sun_l, edge_strength=0.28 * tone_v + 0.06 * right_bank_w,
                 haze_k=haze, sky_hor=sky_hor,
                 plane_bias=0.18 if tone_v > 0.58 else -0.16,
             )
@@ -2367,18 +2443,13 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             )
             tip_fx = float(pose_f["points"][-1, 0])
             tip_fy = float(pose_f["points"][-1, 1])
-            f_col = (fl_w * (1.0 - 0.08 * (1.0 - fd_u)) + sky_hor * (0.08 * (1.0 - fd_u))).astype(np.float32)
-            # Soft 4-5 dab organic wildflower petals clustered naturally around the warm ochre center
-            n_dabs = 4 + (int(fbi) % 2)
-            for di_f in range(n_dabs):
-                da = fang + (2.0 * math.pi * float(di_f) / float(n_dabs)) + 0.22 * math.sin(fseed + di_f * 1.9)
-                dr = frad * (0.52 + 0.16 * math.cos(fseed * 1.3 + di_f * 2.1))
-                dab_r = frad * (0.62 + 0.14 * math.sin(fseed + di_f * 2.7))
-                draw_stamp(
-                    canvas, tip_fx + math.cos(da) * dr, tip_fy + math.sin(da) * dr * 0.84,
-                    dab_r, dab_r * 0.80, da, fp_b[(fbi + di_f) % len(fp_b)], f_col, alpha_scale=0.92,
-                )
-            draw_stamp(canvas, tip_fx, tip_fy, frad * 0.42, frad * 0.38, fang, fc_b[fbi % len(fc_b)], fl_c, alpha_scale=0.94)
+            fl_ivory_r114 = np.array([0.962, 0.950, 0.906], dtype=np.float32)  # #FBF7EC-derived Round 114 softly feathered cream-ivory gouache dab
+            fl_ochre_r114 = np.array([0.851, 0.686, 0.290], dtype=np.float32)  # #D9AF4A subtle warm-ochre wildflower center
+            f_col = (fl_ivory_r114 * (1.0 - 0.07 * (1.0 - fd_u)) + sky_hor * (0.07 * (1.0 - fd_u))).astype(np.float32)
+            _draw_feathered_gouache_wildflower(
+                canvas, tip_fx, tip_fy, max(frad * 0.86, 3.2 * s), fang, fseed,
+                f_col, fl_ochre_r114, excl_m=wildflower_excl_mask, draw_calyx=False,
+            )
 
     # Layer 2C: Subtle warm golden-sunlit meadow ridge rim along the distant grass crest behind Amy
     ry_rm = _ridge_y(np.arange(W, dtype=np.float32), W, H)[None, :]
@@ -2771,7 +2842,10 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.186, 0.932, 3.6, 28.0,  0.16,  0.14),
         (0.902, 0.934, 3.8, 30.0, -0.18, -0.16),
     ]
-    fl_cream_bright = np.array([0.960, 0.948, 0.896], dtype=np.float32)  # crisp painterly warm-white wildflower dab (<0.962)
+    # Round 114: Softly feathered 3-4px cream-ivory gouache wildflower dabs (#FBF7EC with subtle warm-ochre center)
+    # strictly masked outside BOTH Amy's face AND dilated dark-indigo hair masks (zero stray hair specks, zero 2px squares!)
+    fl_cream_bright = np.array([0.962, 0.950, 0.906], dtype=np.float32)  # #FBF7EC-derived Round 114 cream-ivory gouache dab
+    fl_ochre_center = np.array([0.851, 0.686, 0.290], dtype=np.float32)  # #D9AF4A subtle warm-ochre wildflower center
     fl_shadow_cup = np.array([0.298, 0.356, 0.168], dtype=np.float32)    # crisp dark-olive calyx shadow for pop
     for ffi, (fu_x, fu_y, fr_px, fstem_l, flean_r, fdroop_r) in enumerate(fg_flowers):
         ffx = fu_x * float(W)
@@ -2784,6 +2858,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             gust_settle=gust_settle, width_base=2.5 * s, blade_seed=float(ffi) * 2.7 + 1.3,
             x_span=float(W), wind_amp=0.25,
         )
+        tfx = float(pose_ff["points"][-1, 0])
+        tfy = float(pose_ff["points"][-1, 1])
+        itx = int(np.clip(round(tfx), 0, W - 1))
+        ity = int(np.clip(round(tfy), 0, H - 1))
+        if wildflower_excl_mask[ity, itx]:
+            continue
         # Anchor each wildflower visibly to its own slender cantilever grass stem!
         _draw_cantilever_ribbon_blade(
             canvas, pose_ff,
@@ -2791,30 +2871,13 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             c_sun=_C_SAGE_HI, c_edge=_C_SUN_LO,
             alpha=0.90, blade_seed=float(ffi) * 2.7 + 1.3,
             sun_boost=0.55, edge_strength=0.22,
-            face_excl_mask=face_excl_mask,
+            face_excl_mask=wildflower_excl_mask,
         )
-        tfx = float(pose_ff["points"][-1, 0])
-        tfy = float(pose_ff["points"][-1, 1])
-        itx = int(np.clip(round(tfx), 0, W - 1))
-        ity = int(np.clip(round(tfy), 0, H - 1))
-        if face_excl_mask[ity, itx]:
-            continue
-        # Subtle calyx shadow behind blossom so tiny cream-white petals read crisply over sunlit grass
-        draw_stamp(
-            canvas, tfx + 1.0 * s, tfy + 1.4 * s,
-            fr_px * 0.92 * s, fr_px * 0.78 * s, 0.5 * ffi,
-            fc_b[ffi % len(fc_b)], fl_shadow_cup, alpha_scale=0.52,
+        _draw_feathered_gouache_wildflower(
+            canvas, tfx, tfy, max(fr_px * 0.78 * s, 3.2 * s), 0.83 * ffi, float(ffi) * 1.37 + 0.5,
+            fl_cream_bright, fl_ochre_center, excl_m=wildflower_excl_mask,
+            draw_calyx=True, col_calyx=fl_shadow_cup,
         )
-        n_dabs = 4 + (ffi % 2)
-        for di_f in range(n_dabs):
-            da = 0.83 * ffi + (2.0 * math.pi * float(di_f) / float(n_dabs)) + 0.28 * math.sin(ffi * 1.9 + di_f * 2.1)
-            dr = fr_px * s * (0.46 + 0.14 * math.cos(ffi * 1.4 + di_f * 1.8))
-            dab_r = fr_px * s * (0.56 + 0.14 * math.sin(ffi * 2.1 + di_f * 2.5))
-            draw_stamp(
-                canvas, tfx + math.cos(da) * dr, tfy + math.sin(da) * dr * 0.84,
-                dab_r, dab_r * 0.80, da, fp_b[(ffi + di_f) % len(fp_b)], fl_cream_bright, alpha_scale=0.98,
-            )
-        draw_stamp(canvas, tfx, tfy, fr_px * 0.36 * s, fr_px * 0.32 * s, 0.7 * ffi, fc_b[ffi % len(fc_b)], fl_c, alpha_scale=0.96)
 
     # Layer 4c: Sunlit pollen/petal flecks drifting laterally across upper meadow (100% clear of Amy's face!)
     pollen_specs = [
@@ -2838,7 +2901,7 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             continue
         ix_p = int(np.clip(round(pmx), 0, W - 1))
         iy_p = int(np.clip(round(pmy), 0, H - 1))
-        if char_mask[iy_p, ix_p]:
+        if char_mask[iy_p, ix_p] or wildflower_excl_mask[iy_p, ix_p]:
             continue
         rx_m = pr_px * (1.0 + 1.65 * gust_settle) * s
         ry_m = pr_px * (0.85 - 0.15 * gust_settle) * s
