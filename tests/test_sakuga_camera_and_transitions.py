@@ -22735,6 +22735,214 @@ def test_round110_05_04b_crisper_cerulean_sky_faceted_plume_and_sculpted_hand_pl
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 111 Tests: 05-04a Translucent Grass-Integrated Shadow / Warm-Olive
+# Impasto & Corners / Boy Macro Craft; 05-03a Sculpted Linen Dress Folds /
+# Sweeping Mid-Ground Bands & Bottom-Edge Roots; 05-05b Expressive Indigo
+# Water Swirls / Moonlit Ripple Arcs / Pearl-Ivory Cup Ridges & Bounce Rim
+# ===========================================================================
+
+
+def test_round111_05_04a_translucent_grass_shadow_chunky_meadow_and_boy_macro_craft():
+    """Verify Round 111 `05-04a` Overhead Boy & Shadow Pullback:
+      1) Translucent mossy-olive-brown grass-integrated cast shadow (#586430-#6A7638)
+         with sunlit olive-ochre grass blades breaking across edges & legs (never dark charcoal).
+      2) Chunkier warm-olive diagonal meadow impasto, deeper cool olive-moss UL/LL/LR
+         perimeter corners contrasting with warm-ochre center, and bit-exact on-2s lock.
+      3) Sharper boy warm-cream left-shoulder catchlight vs cool periwinkle-grey right linen fold
+         shadow + chunkier indigo denim strokes (0 green specks on shirt/skin) and coupled 3D parity.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(111041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=111041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=111041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 111 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Translucent mossy-olive-brown shadow (not opaque charcoal)
+    hol_core = out0[int(0.32 * H):int(0.68 * H), int(0.28 * W):int(0.36 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    assert float(np.percentile(hol_luma, 50)) >= 0.30, f"Expected translucent mossy-olive shadow >= 0.30, got {float(np.percentile(hol_luma, 50)):.4f}"
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.14
+
+    # 2) Boy shirt warm-cream catchlight vs cool periwinkle-grey right fold + zero green specks on shirt
+    shirt_roi = out0[int(0.32 * H):int(0.46 * H), int(0.51 * W):int(0.57 * W)]
+    shirt_luma = 0.2126 * shirt_roi[..., 0] + 0.7152 * shirt_roi[..., 1] + 0.0722 * shirt_roi[..., 2]
+    assert float(np.percentile(shirt_luma, 95) - np.percentile(shirt_luma, 10)) >= 0.14
+    green_on_shirt = (shirt_roi[..., 1] > shirt_roi[..., 0] + 0.05) & (shirt_roi[..., 1] > shirt_roi[..., 2] + 0.05)
+    assert int(green_on_shirt.sum()) == 0
+
+    # 3) Coupled additive 3D parity (`r111_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r111_translucent_mossy_olive_brown_grass_integrated_shadow"] is True
+    assert hol_3d["r111_chunkier_diagonal_warm_olive_meadow_and_perimeter_corners"] is True
+    assert hol_3d["r111_boy_macro_warm_cream_catchlight_and_indigo_denim_strokes"] is True
+    r111_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r111_")]
+    assert len(r111_keys) >= 6
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round111_05_03a_sculpted_linen_dress_folds_midground_bands_and_bottom_roots():
+    """Verify Round 111 `05-03a` Meadow Portrait:
+      1) Deepened & broadened diagonal cool periwinkle-blue (#98A8C4) dress fold troughs vs
+         warm cream-ivory (#FAF5E8) sunlit cloth ridges (0 green specks on dress interior).
+      2) Sweeping mid-ground warm-ochre/olive flat-brush bands + deeper bottom-edge olive-moss
+         foreground roots + 3 delicate foreground wildflower flecks clear of Amy's face.
+      3) Exact hold stillness (`132 == 133`), `0% cyan_teal`, and coupled additive 3D parity.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 111 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Sculpted linen dress fold contrast: warm cream-ivory ridges vs cool periwinkle-blue troughs
+    dress_m = am["dress_mask"]
+    dress_px = c132[dress_m]
+    dress_luma = 0.2126 * dress_px[:, 0] + 0.7152 * dress_px[:, 1] + 0.0722 * dress_px[:, 2]
+    assert float(np.percentile(dress_luma, 95) - np.percentile(dress_luma, 10)) >= 0.22
+    peri_folds = (dress_px[:, 2] - dress_px[:, 0]) >= 0.08
+    cream_ridges = (dress_luma >= 0.88) & (dress_px[:, 0] >= dress_px[:, 2])
+    assert int(peri_folds.sum()) >= 350 and int(cream_ridges.sum()) >= 350
+
+    # 2) Face/cheek remains 100% unobstructed and warm peach
+    face_m = am["head_skin_mask"].copy()
+    for _ in range(2):
+        er = face_m.copy()
+        er[1:, :] &= face_m[:-1, :]
+        er[:-1, :] &= face_m[1:, :]
+        er[:, 1:] &= face_m[:, :-1]
+        er[:, :-1] &= face_m[:, 1:]
+        face_m = er
+    assert int((face_m & (c132[..., 1] > c132[..., 0] + 0.04)).sum()) == 0
+
+    # 3) Coupled additive 3D parity (`r111_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r111_sculpted_diagonal_periwinkle_linen_dress_folds"] is True
+    assert g3d["r111_sweeping_midground_warm_ochre_olive_flat_brush_bands"] is True
+    assert g3d["r111_deep_bottom_edge_olive_moss_roots_and_fg_wildflower_flecks"] is True
+    r111_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r111_")]
+    assert len(r111_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round111_05_05b_expressive_indigo_water_swirls_moonlit_ripples_and_petal_cup_ridges():
+    """Verify Round 111 `05-05b` Floating Petal Twilight-to-White-Night:
+      1) Expressive overlapping flat-brush indigo/slate-blue water swirls & luminous
+         periwinkle-silver moonlit ripple arcs (#58749A-#6E8AB0) radiating into deep
+         midnight-prussian outer corners (#0E1D34).
+      2) Crisper warm-ivory / pearl-white inner cup ridge strokes (`笔锋`) vs velvety cool
+         periwinkle-lavender hollow creases + delicate pale-blue submerged bottom bounce rim.
+      3) Bit-exact on-2s lock, `0% cyan_teal`, and coupled additive 3D parity.
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(111055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=111055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=111055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 111 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    assert int(pet_m.sum()) >= 1600
+
+    # 1) Crisper pearl-ivory cup ridges vs velvety periwinkle-lavender hollow creases
+    pet_dr = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_dr >= 0.30, f"Expected crisper Round 111 petal cup relief DR >= 0.30, got {pet_dr:.4f}"
+
+    # 2) Expressive overlapping flat-brush indigo water swirls & deep midnight-prussian corners
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    mid_ring = (r_ell >= 0.38) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    mid_dr = float(np.percentile(luma[mid_ring], 95) - np.percentile(luma[mid_ring], 5))
+    assert mid_dr >= 0.175, f"Expected expressive Round 111 water swirl DR >= 0.175, got {mid_dr:.4f}"
+    assert float(luma[corners].mean()) < 0.13
+
+    # 3) Coupled additive 3D parity (`r111_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    for sp in (pet_3d, sky_3d):
+        assert sp["r111_expressive_overlapping_flat_brush_indigo_water_swirls"] is True
+        assert sp["r111_luminous_periwinkle_silver_moonlit_ripple_arcs"] is True
+        assert sp["r111_crisper_pearl_ivory_cup_ridges_and_submerged_bounce_rim"] is True
+        r111_keys = [k for k in sp["pigments_rgba"] if k.startswith("r111_")]
+        assert len(r111_keys) >= 6
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 

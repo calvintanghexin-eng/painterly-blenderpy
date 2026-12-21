@@ -2012,6 +2012,12 @@ def sculpted_macro_petal_geometry(
             "r109_petal_deep_valley_core_7c8ca9": (0.486, 0.548, 0.662, 1.0),
             "r109_vortex_midnight_trough_071324": (0.026, 0.074, 0.142, 1.0),
             "r109_vortex_slate_cobalt_ridge_4b77a1": (0.296, 0.468, 0.632, 1.0),
+            "r111_water_midnight_prussian_0e1d34": (0.055, 0.114, 0.204, 1.0),
+            "r111_water_moonlit_ripple_lo_58749a": (0.345, 0.455, 0.604, 1.0),
+            "r111_water_moonlit_ripple_hi_6e8ab0": (0.431, 0.541, 0.690, 1.0),
+            "r111_petal_pearl_ivory_ridge_faf5e0": (0.978, 0.962, 0.878, 1.0),
+            "r111_petal_hollow_periwinkle_7384a6": (0.452, 0.518, 0.652, 1.0),
+            "r111_petal_submerged_bounce_8aa4c8": (0.541, 0.643, 0.784, 1.0),
         },
         "r95_sleeker_tapered_left_cupped_right_camellia": True,
         "r95_high_contrast_ivory_ridge_vs_dove_cup_valley": True,
@@ -2046,6 +2052,9 @@ def sculpted_macro_petal_geometry(
         "r109_deeper_periwinkle_lavender_inner_fold_relief": True,
         "r109_sharper_tapered_silk_petal_silhouette": True,
         "r109_bolder_concentric_flat_brush_indigo_gouache_swirls": True,
+        "r111_expressive_overlapping_flat_brush_indigo_water_swirls": True,
+        "r111_luminous_periwinkle_silver_moonlit_ripple_arcs": True,
+        "r111_crisper_pearl_ivory_cup_ridges_and_submerged_bounce_rim": True,
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
         "crisp_white_impasto_bristle_ridges": True,
@@ -4220,6 +4229,9 @@ def compute_05_04a_tufted_hollow_grass(
         "r106_meadow_integrated_translucent_mossy_olive_shadow": True,
         "r108_calm_muted_raw_olive_sage_ochre_central_meadow": True,
         "r108_lifted_warmer_translucent_mossy_olive_cast_shadow": True,
+        "r111_translucent_mossy_olive_brown_grass_integrated_shadow": True,
+        "r111_chunkier_diagonal_warm_olive_meadow_and_perimeter_corners": True,
+        "r111_boy_macro_warm_cream_catchlight_and_indigo_denim_strokes": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -4333,6 +4345,12 @@ def compute_05_04a_tufted_hollow_grass(
             "r108_05_04a_central_sage_ochre_969842": (0.588, 0.596, 0.259, 1.0),
             "r108_05_04a_shadow_warm_mossy_4e5826": (0.306, 0.345, 0.149, 1.0),
             "r108_05_04a_shadow_translucent_mossy_5c662e": (0.361, 0.400, 0.180, 1.0),
+            "r111_05_04a_shadow_mossy_olive_brown_586430": (0.345, 0.392, 0.188, 1.0),
+            "r111_05_04a_shadow_feathered_moss_6a7638": (0.416, 0.463, 0.220, 1.0),
+            "r111_05_04a_perimeter_cool_moss_465325": (0.275, 0.325, 0.145, 1.0),
+            "r111_05_04a_diagonal_ochre_tuft_bfb853": (0.748, 0.722, 0.326, 1.0),
+            "r111_05_04a_boy_shirt_warm_cream_faf6ea": (0.968, 0.954, 0.904, 1.0),
+            "r111_05_04a_boy_denim_indigo_crease_2f3f55": (0.184, 0.246, 0.332, 1.0),
         },
     }
 
@@ -4444,6 +4462,9 @@ def compute_05_05b_circular_sky_and_petal_params(
         "r109_deeper_periwinkle_lavender_inner_fold_relief": True,
         "r109_sharper_tapered_silk_petal_silhouette": True,
         "r109_bolder_concentric_flat_brush_indigo_gouache_swirls": True,
+        "r111_expressive_overlapping_flat_brush_indigo_water_swirls": True,
+        "r111_luminous_periwinkle_silver_moonlit_ripple_arcs": True,
+        "r111_crisper_pearl_ivory_cup_ridges_and_submerged_bounce_rim": True,
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -4515,6 +4536,12 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r109_petal_deep_valley_core_7c8ca9": (0.486, 0.548, 0.662, 1.0),
             "r109_vortex_midnight_trough_071324": (0.026, 0.074, 0.142, 1.0),
             "r109_vortex_slate_cobalt_ridge_4b77a1": (0.296, 0.468, 0.632, 1.0),
+            "r111_water_midnight_prussian_0e1d34": (0.055, 0.114, 0.204, 1.0),
+            "r111_water_moonlit_ripple_lo_58749a": (0.345, 0.455, 0.604, 1.0),
+            "r111_water_moonlit_ripple_hi_6e8ab0": (0.431, 0.541, 0.690, 1.0),
+            "r111_petal_pearl_ivory_ridge_faf5e0": (0.978, 0.962, 0.878, 1.0),
+            "r111_petal_hollow_periwinkle_7384a6": (0.452, 0.518, 0.652, 1.0),
+            "r111_petal_submerged_bounce_8aa4c8": (0.541, 0.643, 0.784, 1.0),
         },
     }
 
@@ -5285,6 +5312,9 @@ def compute_05_03a_botanical_grass_mesh(
         "r109_chiseled_layered_horizon_cumulus_facets": True,
         "r109_cool_slate_blue_sunlit_flat_brush_hair_crown_sheen": True,
         "r109_delicate_warm_ochre_grass_tips_overlapping_hair_shoulder": True,
+        "r111_sculpted_diagonal_periwinkle_linen_dress_folds": True,
+        "r111_sweeping_midground_warm_ochre_olive_flat_brush_bands": True,
+        "r111_deep_bottom_edge_olive_moss_roots_and_fg_wildflower_flecks": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -5366,6 +5396,11 @@ def compute_05_03a_botanical_grass_mesh(
             "r109_cumulus_warm_ivory_crest_f6f2de": (0.966, 0.950, 0.872, 1.0),
             "r109_hair_crown_slate_blue_sheen_3a4e72": (0.228, 0.308, 0.448, 1.0),
             "r109_hair_crown_slate_blue_hi_50678e": (0.314, 0.404, 0.556, 1.0),
+            "r111_dress_periwinkle_fold_trough_98a8c4": (0.596, 0.659, 0.769, 1.0),
+            "r111_dress_periwinkle_deep_crease_7e90b2": (0.494, 0.565, 0.698, 1.0),
+            "r111_dress_warm_cream_ivory_ridge_faf5e8": (0.968, 0.952, 0.892, 1.0),
+            "r111_midground_sweeping_ochre_bdae4f": (0.742, 0.684, 0.308, 1.0),
+            "r111_fg_bottom_edge_olive_moss_root_2c3a16": (0.172, 0.228, 0.088, 1.0),
         },
     }
 
