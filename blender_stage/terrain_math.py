@@ -1144,6 +1144,10 @@ def sculpted_straw_hat_geometry(
             "r108_hat_crown_shaded_wall_sienna_umber": (0.468, 0.296, 0.112, 1.0),
             "r108_hat_ur_meadow_warm_sage_olive": (0.522, 0.568, 0.296, 1.0),
             "r108_hat_ur_meadow_olive_ochre": (0.718, 0.696, 0.352, 1.0),
+            "r110_hat_brim_honey_ochre_weave": (0.900, 0.732, 0.356, 1.0),
+            "r110_hat_brim_burnt_sienna_weave": (0.654, 0.438, 0.172, 1.0),
+            "r110_hat_crown_ul_warm_honey_catchlight": (0.964, 0.886, 0.568, 1.0),
+            "r110_hat_mr_lr_meadow_olive_ochre_slab": (0.652, 0.664, 0.296, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1166,6 +1170,9 @@ def sculpted_straw_hat_geometry(
         "r106_broad_diagonal_olive_moss_golden_ochre_meadow_strokes": True,
         "r108_cylindrical_crown_3d_rim_and_shaded_wall": True,
         "r108_varied_ur_meadow_sage_olive_ochre_patches": True,
+        "r110_chunkier_radial_concentric_honey_sienna_brim_weave": True,
+        "r110_crisper_ul_sunlit_warm_honey_crown_catchlight": True,
+        "r110_livelier_mr_lr_meadow_olive_ochre_grass_slabs": True,
     }
 
 
@@ -1352,11 +1359,15 @@ def sculpted_linen_skirt_geometry(
             "r108_skirt_crisp_warm_ivory_ridge": (0.964, 0.952, 0.916, 1.0),
             "r108_skirt_cool_slate_periwinkle_mid": (0.684, 0.728, 0.816, 1.0),
             "r108_skirt_deep_slate_periwinkle_crevice": (0.576, 0.628, 0.710, 1.0),
+            "r110_skirt_sunlit_warm_ivory_faf6ec": (0.964, 0.954, 0.920, 1.0),
+            "r110_skirt_periwinkle_lavender_mid_96a4be": (0.674, 0.720, 0.808, 1.0),
+            "r110_skirt_periwinkle_lavender_valley": (0.564, 0.618, 0.698, 1.0),
         },
         "r103_crisp_linen_dress_pleats_lavender_grey_creases": True,
         "r103_grounded_hem_edge_overlapping_grass_blades": True,
         "r106_chunkier_crinkled_diagonal_gouache_dress_planes": True,
         "r108_crisper_warm_ivory_ridges_and_deeper_slate_periwinkle_crevices": True,
+        "r110_deepened_3d_ivory_ridge_vs_periwinkle_lavender_valley_contrast": True,
     }
 
 
@@ -2218,6 +2229,9 @@ def sculpted_cumulus_billow_geometry(
         "r109_05_02_sweeping_cerulean_gouache_sky_dry_brush_variation": True,
         "r109_05_02_chiseled_angular_cumulus_facets": True,
         "r109_05_02_grounded_toasted_olive_outer_grass_ring": True,
+        "r110_05_01a_slender_vertical_curving_ul_cumulus_chain": True,
+        "r110_05_01a_tapering_diagonal_lr_flat_brush_wisp": True,
+        "r110_05_01a_sunlit_golden_ochre_upper_flank_grass_tips": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -2286,6 +2300,9 @@ def sculpted_cumulus_billow_geometry(
             "r109_05_02_cumulus_halftone_97abc9": (0.594, 0.672, 0.788, 1.0),
             "r109_05_02_sky_dry_brush_lavender_8caae0": (0.548, 0.668, 0.878, 1.0),
             "r109_05_02_sky_dry_brush_cream_d2dce8": (0.824, 0.862, 0.908, 1.0),
+            "r110_05_01a_ul_cumulus_warm_ivory_faf3e0": (0.972, 0.953, 0.878, 1.0),
+            "r110_05_01a_ul_cumulus_periwinkle_8498bc": (0.486, 0.568, 0.714, 1.0),
+            "r110_05_01a_lr_wisp_halftone_9baecc": (0.608, 0.682, 0.798, 1.0),
         },
     }
 
@@ -2522,6 +2539,10 @@ def sculpted_backlit_cloud_plume_geometry(
             "r108_plume_feathered_cream_ivory_tuft": (0.964, 0.948, 0.872, 1.0),
             "r108_plume_periwinkle_lavender_fleck": (0.696, 0.752, 0.862, 1.0),
             "r108_hand_crisp_golden_peach_finger_rim": (0.964, 0.896, 0.752, 1.0),
+            "r110_sky_crisp_cerulean_azure_sweep": (0.362, 0.496, 0.706, 1.0),
+            "r110_plume_warm_cream_gold_facet": (0.964, 0.946, 0.858, 1.0),
+            "r110_plume_cool_periwinkle_grey_under": (0.518, 0.600, 0.748, 1.0),
+            "r110_hand_dorsal_knuckle_golden_peach": (0.954, 0.788, 0.592, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2586,6 +2607,9 @@ def sculpted_backlit_cloud_plume_geometry(
         "r106_richer_cerulean_azure_ur_sky_diagonal_strokes": True,
         "r108_airy_feathered_diagonal_cumulus_ribbon": True,
         "r108_crisper_golden_peach_fingers_and_rose_terracotta_valleys": True,
+        "r110_crisper_cerulean_azure_diagonal_sky_sweeps": True,
+        "r110_sharpened_faceted_diagonal_plume_taper": True,
+        "r110_sculpted_dorsal_knuckle_and_finger_plane_modeling": True,
     }
 
 
@@ -4786,6 +4810,10 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "r109_05_02_cumulus_stepped_under_7b8fb6": (0.482, 0.562, 0.712, 1.0),
             "r109_05_02_outer_grass_toasted_olive_4a5622": (0.290, 0.337, 0.133, 1.0),
             "r109_05_02_outer_grass_deep_moss_5c682b": (0.361, 0.408, 0.169, 1.0),
+            "r110_05_01a_ul_cumulus_warm_ivory_faf3e0": (0.972, 0.953, 0.878, 1.0),
+            "r110_05_01a_ul_cumulus_periwinkle_8498bc": (0.486, 0.568, 0.714, 1.0),
+            "r110_05_01a_lr_wisp_halftone_9baecc": (0.608, 0.682, 0.798, 1.0),
+            "r110_05_01a_grass_upper_flank_gold_tip": (0.952, 0.884, 0.490, 1.0),
         },
         "r95_05_01a_sweeping_gouache_sky_brushwork": (shot_id == "05-01a"),
         "r95_05_01a_sculpted_multi_tier_ul_cumulus": (shot_id == "05-01a"),
@@ -4816,6 +4844,9 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "r109_05_02_sweeping_cerulean_gouache_sky_dry_brush_variation": (shot_id == "05-02"),
         "r109_05_02_chiseled_angular_cumulus_facets": (shot_id == "05-02"),
         "r109_05_02_grounded_toasted_olive_outer_grass_ring": (shot_id == "05-02"),
+        "r110_05_01a_slender_vertical_curving_ul_cumulus_chain": (shot_id == "05-01a"),
+        "r110_05_01a_tapering_diagonal_lr_flat_brush_wisp": (shot_id == "05-01a"),
+        "r110_05_01a_sunlit_golden_ochre_upper_flank_grass_tips": (shot_id == "05-01a"),
     }
 
 
