@@ -728,6 +728,22 @@ def _build_painterly_meadow_data(W: int, H: int, amy_top: np.ndarray):
             int(fi % 8), fd_u, float(fi) * 1.13,
         ))
 
+    # Round 105: Additional crisp tiny sunlit white wildflowers using dedicated RNG (zero RNG drift on fg_items!)
+    rng_r105_fl = np.random.default_rng(10505031)
+    r105_flower_specs = [
+        (0.08, 0.44, 4.6), (0.26, 0.30, 4.4), (0.36, 0.22, 4.4),
+        (0.53, 0.30, 4.4), (0.74, 0.32, 4.6), (0.90, 0.28, 4.6),
+    ]
+    for fi105, (fx_u, fd_u, frad) in enumerate(r105_flower_specs):
+        fx = fx_u * float(W)
+        ry = float(_ridge_y(fx, W, H))
+        fy = ry + 18.0 * s + fd_u * (float(H) - ry - 52.0 * s)
+        bg_items.append((
+            fy + 8.0 * s, 1,
+            fx, fy, frad * s, float(rng_r105_fl.uniform(0.0, 2.0 * math.pi)),
+            int((fi105 + 3) % 8), fd_u, float(fi105 + 40) * 1.13,
+        ))
+
     bg_items.sort(key=lambda it: it[0])
 
     # 3) Round 25: Asymmetric, crossing broad flat-brush foreground botanical reeds (breaks up parallel ribs!)
@@ -1380,14 +1396,14 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24..99 + Round 103: Cohesive gouache dress & hair finish — heightened warm-ivory sunlit ridges
-    # (#FBF7EE) against cool periwinkle-lavender shadow folds (#A6B5CA) & soft unified cool slate-blue crown sheen!
+    # Round 24..99 + Round 103 + Round 105: Deepened sculptural daylight white dress read — warmer sunlit
+    # cream-ivory top planes (#FBF5E8) vs cool periwinkle-slate shadow creases (#A4B3C9 / #8798BA)!
     v_lift = 0.0
-    dress_cream_hi = np.array([0.962, 0.950, 0.916], dtype=np.float32)  # #FBF7EE-derived Round 103 heightened warm-ivory sunlit ridge
-    dress_cream    = np.array([0.944, 0.930, 0.896], dtype=np.float32)  # warm sunlit cream-ivory linen drape body
-    dress_peri_hi  = np.array([0.764, 0.802, 0.872], dtype=np.float32)  # cool periwinkle-lavender transition plane
-    dress_peri_shd = np.array([0.651, 0.710, 0.792], dtype=np.float32)  # #A6B5CA Round 103 cool periwinkle-lavender shadow fold
-    dress_peri_dp  = np.array([0.538, 0.602, 0.734], dtype=np.float32)  # deeper cool periwinkle-lavender fold crease
+    dress_cream_hi = np.array([0.964, 0.950, 0.904], dtype=np.float32)  # #FBF5E8-derived Round 105 warmer sunlit cream-ivory top plane
+    dress_cream    = np.array([0.948, 0.932, 0.884], dtype=np.float32)  # Round 105 warmer sunlit cream-ivory linen drape body
+    dress_peri_hi  = np.array([0.758, 0.798, 0.870], dtype=np.float32)  # cool periwinkle-slate transition plane
+    dress_peri_shd = np.array([0.642, 0.700, 0.788], dtype=np.float32)  # #A4B3C9 Round 105 sculptural cool periwinkle-slate shadow crease
+    dress_peri_dp  = np.array([0.530, 0.594, 0.726], dtype=np.float32)  # #8798BA Round 105 deeper cool periwinkle-slate crease
 
     # Round 88 + Round 99: Warmer peach-cream sunlit face (#F5D4B8) with soft rose-sienna cheek transition (#D4A287)
     skin_sun       = np.array([0.954, 0.832, 0.722], dtype=np.float32)  # #F5D4B8 warmer peach-cream sunlit brow/cheek highlight
@@ -1462,6 +1478,9 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.16, 0.908 + v_lift, 0.39, 0.880 + v_lift,   4.8, 14.5, dress_peri_dp,  0.80, "broad"),
             (0.28, 0.856 + v_lift, 0.44, 0.818 + v_lift,   4.5, 11.5, dress_peri_dp,  0.74, "broad"),
             (0.546, 0.706 + v_lift, 0.570, 0.788 + v_lift, -5.0, 7.5, dress_cream_hi, 0.92, "flat"),
+            # Round 105: Extra sculptural warm sunlit cream-ivory top plane vs cool periwinkle-slate fold crease
+            (0.18, 0.778 + v_lift, 0.41, 0.738 + v_lift,   3.2, 13.0, dress_cream_hi, 0.88, "flat"),
+            (0.26, 0.848 + v_lift, 0.48, 0.804 + v_lift,   4.8, 12.0, dress_peri_dp,  0.76, "broad"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -2209,6 +2228,45 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             if is_seed_stalk:
                 _draw_wispy_seed_head(canvas, pose_hb, s, draw_stamp, fp_b, blade_seed=69.0 + float(hb_idx) * 1.43)
 
+    # Layer 2B-1c (Round 105): Softer, overlapping painterly golden-olive & warm-wheat horizon grass tuft clusters
+    # breaking up the upper meadow horizon line organically along `_ridge_y` (locked to `t_wind` -> 0.0 hold drift!)
+    rng_r105_hor = np.random.default_rng(1050503)
+    c_r105_hor_wheat = np.array([0.892, 0.822, 0.412], dtype=np.float32)  # #E3D269 warm-wheat horizon tuft cluster
+    c_r105_hor_olive = np.array([0.668, 0.654, 0.284], dtype=np.float32)  # #AAA748 painterly golden-olive horizon tuft
+    for hci in range(22):
+        u_hc = 0.03 + (float(hci) + float(rng_r105_hor.uniform(0.10, 0.90))) * (0.94 / 22.0)
+        x_hc = u_hc * float(W)
+        ry_hc = float(_ridge_y(x_hc, W, H))
+        # Each cluster paints 2 overlapping soft-feathered curving tuft blades fanning gently above the ridge
+        for sub_k in range(2):
+            x_sub = x_hc + float(rng_r105_hor.uniform(-10.0, 10.0)) * s
+            y_sub = ry_hc + float(rng_r105_hor.uniform(3.0, 16.0)) * s
+            lean_hc = math.radians(float(rng_r105_hor.uniform(-22.0, -6.0)) if ((hci + sub_k) % 3 == 0) else float(rng_r105_hor.uniform(8.0, 32.0)))
+            droop_hc = math.radians(float(rng_r105_hor.uniform(-38.0, -16.0)) if lean_hc < 0.0 else float(rng_r105_hor.uniform(18.0, 44.0)))
+            len_hc = float(rng_r105_hor.uniform(44.0, 88.0)) * s
+            wid_hc = float(rng_r105_hor.uniform(6.4, 11.4)) * s
+            pose_hc = tm.eval_05_03a_cantilever_blade_pose(
+                x_root=x_sub, y_root=y_sub, depth=0.10 + 0.08 * sub_k, length=len_hc,
+                base_angle_rad=-0.5 * math.pi + lean_hc, rest_droop_rad=droop_hc * 0.68,
+                t_sec=t_wind, n_segments=5, stiffness=float(rng_r105_hor.uniform(0.84, 1.16)),
+                gust_settle=gust_settle, width_base=wid_hc, blade_seed=105.0 + float(hci * 2 + sub_k) * 1.71,
+                x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.74,
+            )
+            is_wheat_tuft = ((hci + sub_k) % 2 == 0)
+            _draw_cantilever_ribbon_blade(
+                canvas, pose_hc,
+                c_root=_C_SAGE_LO,
+                c_under=_C_MOSS_MID,
+                c_mid=c_r105_hor_olive if is_wheat_tuft else _C_GOLDEN_SAGE,
+                c_sun=c_r105_hor_wheat if is_wheat_tuft else _C_SUN_HI,
+                c_edge=_C_WHEAT_TIP_HI if is_wheat_tuft else _C_SUN_EDGE,
+                alpha=0.76, blade_seed=105.0 + float(hci * 2 + sub_k) * 1.71,
+                sun_boost=0.80 if is_wheat_tuft else 0.66,
+                edge_strength=0.38 if is_wheat_tuft else 0.26,
+                haze_k=0.14, sky_hor=sky_hor,
+                plane_bias=0.18 if is_wheat_tuft else -0.08,
+            )
+
     # Layer 2B-2 (Tier 2): Mid-meadow nestling gouache grass tufts, wispy seed-heads & organic wildflower clusters
     for it in bg_items:
         kind = it[1]
@@ -2479,6 +2537,14 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.342, 22.0, 148.0,  7.0, -22.0, -44.0, 0.84, 1030.9),
         ( 0.426, 22.0, 142.0,  6.8,  20.0,  42.0, 0.84, 1031.3),
         ( 0.464, 22.0, 134.0,  6.6, -18.0, -38.0, 0.83, 1031.7),
+        # Round 105: Gentle warm-olive grass blades curving around Amy's shoulder & dark hair perimeter
+        # (strictly clear of her sunlit face/cheek via `face_excl_mask` & locked to cantilever `t_wind`!)
+        ( 0.556, 22.0, 128.0,  6.6, -24.0, -44.0, 0.86, 1050.1),  # gentle warm-olive blade curving around lower shoulder perimeter
+        ( 0.572, 22.0, 118.0,  6.2, -20.0, -40.0, 0.85, 1050.5),  # soft collarbone/shoulder perimeter tuck
+        ( 0.844, 20.0, 192.0,  8.4,  20.0,  38.0, 0.88, 1050.9),  # warm-olive grass curving gently along lower-right hair perimeter
+        ( 0.864, 20.0, 214.0,  8.8,  16.0,  34.0, 0.89, 1051.3),  # warm-olive grass cradling outer right hair curve
+        ( 0.894, 20.0, 232.0,  9.0, -14.0, -32.0, 0.90, 1051.7),  # gentle counter-curving blade hugging far hair edge
+        ( 0.932, 20.0, 254.0,  9.4, -18.0, -36.0, 0.91, 1052.1),  # soft golden-olive outer hair perimeter blade
     ]
     c_olive_moss_root = np.array([0.132, 0.204, 0.078], dtype=np.float32)  # Round 88 enriched deep olive-moss shadow root
     c_straw_bright = np.array([0.918, 0.846, 0.478], dtype=np.float32)     # Round 88 richer warm-ochre sunlit reed crest
@@ -2548,6 +2614,11 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.832, 0.556, 4.8, 40.0,  0.18,  0.16),
         (0.882, 0.672, 5.0, 44.0, -0.24, -0.20),
         (0.848, 0.845, 5.6, 46.0,  0.20,  0.18),
+        # Round 105: Extra crisp tiny sunlit white wildflowers nestled naturally in mid/foreground grass (clear of face!)
+        (0.132, 0.862, 4.4, 42.0,  0.22,  0.18),
+        (0.286, 0.742, 4.2, 38.0, -0.18, -0.16),
+        (0.398, 0.692, 4.0, 36.0,  0.20,  0.18),
+        (0.922, 0.768, 4.6, 42.0, -0.22, -0.18),
         (0.926, 0.768, 5.4, 48.0, -0.18, -0.18),
         # Round 66: Delicate tiny white wildflowers nestled over Amy's lower white dress hem & outer dark hair edge
         (0.278, 0.856, 4.6, 38.0,  0.20,  0.18),

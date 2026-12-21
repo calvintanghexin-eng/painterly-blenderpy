@@ -21355,6 +21355,227 @@ def test_round104_05_05b_crisper_ruffled_petal_folds_and_bolder_indigo_slate_swi
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 105 Tests: 05-02 Wind-Sheared Multi-Tiered Cumulus Ribbons & Layered
+# Periwinkle Undersides; 05-03a Feathered Horizon Grass Tufts, Sunlit
+# Wildflowers & Nestled Dress/Hair Integration; 05-05b 3-Pleat Ruffled UR
+# Petal Crest & Broad Circular Flat-Bristle Indigo-Slate Gouache Vortex
+# ===========================================================================
+
+
+def test_round105_05_02_wind_sheared_multi_tiered_cumulus_and_periwinkle_undersides():
+    """Verify Round 105 `05-02` Overhead Rolling Sky:
+      1) Wind-sheared, multi-tiered painterly cumulus ribbons with scalloped warm sunlit cream-ivory
+         crests (#FAF3E0) stepping into layered periwinkle-lavender mid-shadows (#8296B8-#9BAEC9)
+         rather than flat neutral grey, with crisp dry-brush upper edges & bit-exact on-2s lock.
+      2) Sweeping diagonal/curved cerulean-slate gouache sky strokes (hue > 204 deg, 0% cyan_teal)
+         and preserved earthy golden-ochre/olive framing grass aperture ring.
+      3) Coupled additive 3D parity (`r105_05_02_*` gated on `shot_id == "05-02"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_rolling_sky as yrs
+
+    W, H = 480, 270
+    sky2 = pal.get_sky(2)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    imp_b = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(105052).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+
+    im_raw0 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 88, se.draw_curved_stroke, se.draw_stamp)
+    im_raw1 = yrs.render_rolling_sky_canvas(W, H, sky2, blib, 89, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im_raw0, im_raw1), "05-02 Round 105 raw frames must stay bit-exact on-2s"
+
+    im_02, _ = imp.sculpt_rolling_cloud_sea(
+        im_raw0.copy(), np.zeros((H, W), dtype=np.float32), im_raw0, tooth, imp_b,
+        strength=0.90, seed=105052, frame_idx=0,
+    )
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_02))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"05-02 Round 105 failed palette safety: {forb}"
+
+    # 1) Sweeping cerulean-slate gouache sky bowl (hue > 204 deg, sat in [0.36, 0.54])
+    sky_crop = im_02[int(0.24 * H):int(0.76 * H), int(0.28 * W):int(0.72 * W)]
+    is_sky = (sky_crop[..., 2] > sky_crop[..., 1] + 0.07) & (sky_crop[..., 1] > sky_crop[..., 0] + 0.07) & (sky_crop[..., 0] < 0.60)
+    assert int(is_sky.sum()) >= 300
+    r_s, g_s, b_s = sky_crop[is_sky, 0], sky_crop[is_sky, 1], sky_crop[is_sky, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    sat_s = (b_s - r_s) / np.maximum(b_s, 1e-4)
+    assert float(np.median(hue_s)) > 204.0, f"Expected cerulean-slate sky hue > 204 deg, got {float(np.median(hue_s)):.2f}"
+    assert 0.36 <= float(np.median(sat_s)) <= 0.54
+
+    # 2) Multi-tiered sunlit cream-ivory crests & layered periwinkle-lavender undersides (B-R >= 0.10, not flat grey)
+    cld_roi = im_02[int(0.14 * H):int(0.84 * H), int(0.24 * W):int(0.78 * W)]
+    cld_luma = 0.2126 * cld_roi[..., 0] + 0.7152 * cld_roi[..., 1] + 0.0722 * cld_roi[..., 2]
+    sunlit_crest = (cld_luma >= 0.86) & (cld_roi[..., 0] >= cld_roi[..., 2])
+    peri_under = (cld_luma >= 0.50) & (cld_luma <= 0.78) & ((cld_roi[..., 2] - cld_roi[..., 0]) >= 0.10)
+    assert int(sunlit_crest.sum()) >= 400 and int(peri_under.sum()) >= 400
+
+    # 3) Coupled additive 3D parity (strictly gated on shot_id == "05-02", strict 4-tuple RGBA)
+    spec_02 = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-02")
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_02["r105_05_02_wind_sheared_multi_tiered_cumulus_ribbons"] is True
+    assert spec_02["r105_05_02_layered_periwinkle_lavender_cloud_undersides"] is True
+    assert spec_02["r105_05_02_sweeping_diagonal_cerulean_slate_sky_strokes"] is True
+    assert spec_1a["r105_05_02_wind_sheared_multi_tiered_cumulus_ribbons"] is False
+    assert billow_3d["r105_05_02_wind_sheared_multi_tiered_cumulus_ribbons"] is True
+    assert billow_3d["r105_05_02_layered_periwinkle_lavender_cloud_undersides"] is True
+    for sp, min_k in ((spec_02, 4), (billow_3d, 3)):
+        r105_keys = [k for k in sp["pigments_rgba"] if k.startswith("r105_")]
+        assert len(r105_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round105_05_03a_feathered_horizon_tufts_wildflowers_and_dress_hair_integration():
+    """Verify Round 105 `05-03a` Meadow Portrait:
+      1) Softer overlapping painterly golden-olive & warm-wheat horizon grass tuft clusters breaking
+         up the upper meadow ridge, plus extra tiny sunlit white wildflowers clear of Amy's face.
+      2) Deepened sculptural daylight white dress read (warmer cream-ivory top planes vs cool
+         periwinkle-slate shadow creases) and nestled warm-olive grass blades around hair/shoulder
+         perimeter (100% clear of face/cheek), exact 0.0 hold stillness (`132 == 133`), `0% cyan_teal`.
+      3) Coupled additive 3D parity (`r105_*` flags & strict 4-tuple RGBA pigments in `terrain_math.py`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 105 must remain bit-exact on-2s locked (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Sunlit face/cheek interior strictly clear of grass or wildflower intrusion
+    face_m = am["head_skin_mask"].copy()
+    for _ in range(2):
+        er = face_m.copy()
+        er[1:, :] &= face_m[:-1, :]
+        er[:-1, :] &= face_m[1:, :]
+        er[:, 1:] &= face_m[:, :-1]
+        er[:, :-1] &= face_m[:, 1:]
+        face_m = er
+    assert int(face_m.sum()) >= 200
+    assert float((c132[face_m, 0] - c132[face_m, 2]).mean()) >= 0.14
+    green_on_face = face_m & (c132[..., 1] > c132[..., 0] + 0.04)
+    assert int(green_on_face.sum()) == 0, "Amy's sunlit face/cheek interior must stay 100% clear of grass"
+
+    # 2) Sculptural daylight white dress (warm cream-ivory top planes vs cool periwinkle-slate creases)
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+    shirt_m = am.get("dress_mask", am["char_mask"] & (~am["head_skin_mask"]) & (~am["hair_mask"]))
+    assert float(np.percentile(luma[shirt_m], 95)) >= 0.88
+    dress_cool_crease = shirt_m & ((c132[..., 2] - c132[..., 0]) >= 0.06) & (luma >= 0.50) & (luma <= 0.84)
+    assert int(dress_cool_crease.sum()) >= 120, "Dress should show sculptural cool periwinkle-slate shadow creases"
+
+    # 3) Coupled additive 3D parity (`r105_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r105_feathered_organic_horizon_golden_olive_wheat_tufts"] is True
+    assert g3d["r105_scattered_tiny_sunlit_white_wildflowers_clear_of_face"] is True
+    assert g3d["r105_sculptural_daylight_dress_ivory_vs_periwinkle_slate"] is True
+    assert g3d["r105_nestled_warm_olive_hair_shoulder_perimeter_blades"] is True
+    r105_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r105_")]
+    assert len(r105_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round105_05_05b_3pleat_ruffled_crest_and_broad_circular_indigo_vortex():
+    """Verify Round 105 `05-05b` White-Night Camellia Petal (`05-06e` stillness untouched):
+      1) Wavy, slightly upturned 3-pleat ruffled upper-right crest contrasting luminous warm-ivory
+         outer ridge highlights (#FFFDF5) vs deeper cool pearl-slate concave pleat valleys (#798AA6)
+         with crisp calligraphic `笔锋` edges at 200% macro.
+      2) Broader, more confident circular flat-bristle indigo-slate gouache arcs (#20405C-#305A7A
+         alternating with #091829 troughs, replacing fine stipple) fading smoothly into velvety
+         Prussian-black outer corners (`0% cyan_teal`).
+      3) Bit-exact on-2s lock and coupled additive 3D parity (`r105_*` + strict 4-tuple RGBA).
+    """
+    import math
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.08, 0.16, 0.34
+    ang0 = math.radians(-18.0)
+    dx, dy = xx - 0.50 * W, yy - 0.50 * H
+    u0 = dx * math.cos(ang0) + dy * math.sin(ang0)
+    v0 = -dx * math.sin(ang0) + dy * math.cos(ang0)
+    ell = ((u0 / (0.17 * W)) ** 2 + (v0 / (0.10 * H)) ** 2) <= 1.0
+    ref[ell] = np.array([0.88, 0.89, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(105055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    h0 = np.zeros((H, W), dtype=np.float32)
+
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=105055, frame_idx=0
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), h0.copy(), ref, tooth, brushes, strength=1.0, seed=105055, frame_idx=1
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 105 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma > 0.48
+    assert int(pet_m.sum()) >= 1600
+
+    # 1) Sculptural 3-pleat ruffled crest: warm-ivory ridges (#FFFDF5) vs deeper cool pearl-slate concave valleys (#798AA6)
+    pet_dr = float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 10))
+    assert pet_dr >= 0.295, f"Expected sculptural 3-pleat petal fold DR >= 0.295, got {pet_dr:.4f}"
+    ivory_hi = pet_m & (luma > 0.92)
+    slate_vl = pet_m & (luma >= 0.48) & (luma <= 0.74) & ((out0[..., 2] - out0[..., 0]) >= 0.08)
+    assert int(ivory_hi.sum()) >= 240 and int(slate_vl.sum()) >= 340
+
+    # 2) Broad circular flat-bristle indigo-slate gouache arcs in mid-ring & velvety dark outer corners
+    rx_n = (xx - 0.50 * W) / (0.50 * W)
+    ry_n = (yy - 0.50 * H) / (0.50 * H)
+    r_ell = np.sqrt((rx_n / 1.15) ** 2 + (ry_n / 0.82) ** 2)
+    mid_halo = (r_ell >= 0.40) & (r_ell <= 0.90) & (~pet_m)
+    corners = (r_ell >= 1.12) & (~pet_m)
+    assert float(np.percentile(luma[mid_halo], 95) - np.percentile(luma[mid_halo], 5)) >= 0.145
+    assert float(luma[corners].mean()) < 0.13
+
+    # 3) Coupled additive 3D parity (`r105_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    assert pet_3d["r105_wavy_upturned_3pleat_ruffled_ur_petal_crest"] is True
+    assert pet_3d["r105_deeper_pearl_slate_concave_pleat_valleys"] is True
+    assert pet_3d["r105_broad_circular_flat_bristle_indigo_slate_vortex_arcs"] is True
+    assert sky_3d["r105_wavy_upturned_3pleat_ruffled_ur_petal_crest"] is True
+    assert sky_3d["r105_broad_circular_flat_bristle_indigo_slate_vortex_arcs"] is True
+    for sp, min_k in ((pet_3d, 5), (sky_3d, 5)):
+        r105_keys = [k for k in sp["pigments_rgba"] if k.startswith("r105_")]
+        assert len(r105_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
