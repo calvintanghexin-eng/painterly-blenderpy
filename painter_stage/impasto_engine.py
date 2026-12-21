@@ -1259,12 +1259,12 @@ def integrate_overhead_figure_and_meadow(
     #    (#989D4A / #788034 / #555E25) framed by broader, softer dappled mossy-olive shadow islands near
     #    corners/top edge so the figure's crisp white shirt pops cleanly as the brightest focal accent!
     if int(is_meadow.sum()) >= max(200, int(0.05 * H * W)):
-        c_m_sun_hi = np.array([0.968, 0.916, 0.416], dtype=np.float32)   # Round 117: toned golden-olive highlight (tames LR glare, keeps DR >= 0.43)
-        c_m_gold   = np.array([0.782, 0.760, 0.326], dtype=np.float32)   # #A4A742-family Round 117 warm golden-olive impasto patch
-        c_m_ochre  = np.array([0.668, 0.674, 0.272], dtype=np.float32)   # #A4A742-derived Round 117 sunlit-moss / golden-olive turf base
-        c_m_sage   = np.array([0.520, 0.556, 0.218], dtype=np.float32)   # #7E8834-derived Round 117 sunlit-moss mid-dab
-        c_m_moss   = np.array([0.312, 0.354, 0.138], dtype=np.float32)   # #555E25-family broader dappled mossy-olive shadow island
-        c_m_ul_dp  = np.array([0.244, 0.290, 0.118], dtype=np.float32)   # grounded mossy-olive root dab (luma = 0.269)
+        c_m_sun_hi = np.array([0.946, 0.904, 0.514], dtype=np.float32)   # Round 121 velvety sun-baked golden-ochre crest (low lemon sat, full DR!)
+        c_m_gold   = np.array([0.782, 0.742, 0.390], dtype=np.float32)   # #B8AD50-derived Round 121 sun-baked golden-ochre broad flat-brush patch
+        c_m_ochre  = np.array([0.678, 0.670, 0.344], dtype=np.float32)   # #9E9D48-derived Round 121 warm sage-olive meadow turf base
+        c_m_sage   = np.array([0.496, 0.524, 0.256], dtype=np.float32)   # #737A3A-derived Round 121 dappled olive-moss mid-dab
+        c_m_moss   = np.array([0.324, 0.368, 0.158], dtype=np.float32)   # #5B642E-anchored Round 121 dappled olive-moss wash island
+        c_m_ul_dp  = np.array([0.252, 0.300, 0.130], dtype=np.float32)   # grounded mossy-olive root dab (luma 0.277 > 0.27, preserves DR >= 0.44!)
 
         # Round 103: Broader, softer dappled mossy-olive shadow islands near corners & top edge
         # (strictly outside central boy & cast shadow columns, zero dark vignette or spotlight!)
@@ -1401,31 +1401,32 @@ def integrate_overhead_figure_and_meadow(
         # & lower-right) into richer sun-warmed golden-olive & ochre-meadow gouache (#7E8432-#9BA03E, pools #B8B84A)
         center_band_r108 = np.exp(-(((u_nx_4a - np.float32(0.48)) / np.float32(0.22)) ** 2 + ((v_ny_4a - np.float32(0.50)) / np.float32(0.28)) ** 2)).astype(np.float32)
         center_band_calm_103 = (np.float32(1.0) - np.float32(0.09) * center_band_r108).astype(np.float32)
-        c_wave_gold_4a = np.array([0.952, 0.898, 0.386], dtype=np.float32)[None, None, :]  # Round 119 grounded warm golden-olive crest
-        c_wave_sage_108 = np.array([0.654, 0.656, 0.260], dtype=np.float32)[None, None, :]  # #9BA03E-derived Round 119 ochre-meadow central calm
+        c_wave_gold_4a = np.array([0.940, 0.896, 0.506], dtype=np.float32)[None, None, :]  # Round 121 velvety sun-baked golden-ochre crest (low lemon sat, full DR!)
+        c_wave_sage_108 = np.array([0.670, 0.664, 0.338], dtype=np.float32)[None, None, :]  # #9E9D48-derived Round 121 warm sage-olive central calm
         c_wave_moss_4a = np.array([0.088, 0.118, 0.044], dtype=np.float32)[None, None, :]
         hol_col_keep_sun = np.ones((H, W), dtype=np.float32)
         if cx_hol is not None:
             hol_col_keep_sun = np.clip((np.abs(xx_4a - float(cx_hol)) - 0.09 * W) / (0.05 * W), 0.0, 1.0).astype(np.float32)
         w_sun_4a = (sun_crest_4a * lr_crest_calm * center_band_calm_103 * ((0.85 - 0.10 * lower_corners_106) * strength))[..., None]
-        w_shd_4a = (np.clip(moss_trough_4a + np.float32(0.10) * dapple_island_103, 0.0, 1.0) * hol_col_keep_sun * (0.925 * strength))[..., None]
+        w_shd_4a = (np.clip(moss_trough_4a + np.float32(0.10) * dapple_island_103, 0.0, 1.0) * hol_col_keep_sun * (0.945 * strength))[..., None]
         c_wave_sun_eff = c_wave_gold_4a * (1.0 - (0.07 * center_band_r108)[..., None]) + c_wave_sage_108 * (0.07 * center_band_r108)[..., None]
         m_canvas = m_canvas * (1.0 - w_sun_4a) + c_wave_sun_eff * w_sun_4a
         m_canvas = m_canvas * (1.0 - w_shd_4a) + c_wave_moss_4a * w_shd_4a
 
-        # Round 87..117 + Round 119: Grounded sun-warmed golden-olive & ochre-meadow gouache (#7E8432-#9BA03E, pools #B8B84A)!
+        # Round 87..119 + Round 121: Velvety sun-baked golden-ochre & warm sage-olive (#B8AD50 / #9E9D48)
+        # broad flat-brush dabs with gentle #737A3A-#5B642E dappled olive-moss washes (zero lemon-yellow glare!)
         rng_fl4 = np.random.default_rng((int(seed) + 41904) & 0xFFFFFFFF)
-        c_fl4_sun  = np.array([0.948, 0.894, 0.384], dtype=np.float32)  # Round 119 grounded warm golden-olive sunlit pool (no lemon-yellow glare)
-        c_fl4_gold = np.array([0.782, 0.752, 0.312], dtype=np.float32)  # #B8B84A-family Round 119 warm sunlit golden-olive pool dab
-        c_fl4_ochr = np.array([0.664, 0.658, 0.260], dtype=np.float32)  # #9BA03E-family Round 119 rich ochre-meadow midtone dab
-        c_fl4_oliv = np.array([0.520, 0.548, 0.214], dtype=np.float32)  # #7E8432-family Round 119 grounded golden-olive bridge dab
-        c_fl4_moss = np.array([0.320, 0.358, 0.142], dtype=np.float32)  # broader dappled mossy-olive shadow dab
-        c_fl4_ul   = np.array([0.198, 0.242, 0.098], dtype=np.float32)  # grounded mossy-olive root dab (luma > 0.22)
-        c_fl4_lr_o = np.array([0.736, 0.732, 0.296], dtype=np.float32)  # #B8B84A-derived Round 119 grounded LR ochre-meadow patch
-        c_fl4_lr_m = np.array([0.530, 0.556, 0.216], dtype=np.float32)  # #7E8432-family Round 119 grounded LR olive blend dab
-        c_fl4_lc_d = np.array([0.392, 0.427, 0.180], dtype=np.float32)  # #646D2E grounded muted olive-sage corner dab
-        c_fl4_r108_raw_olive = np.array([0.494, 0.518, 0.196], dtype=np.float32)  # #7E8432 grounded golden-olive central slab
-        c_fl4_r108_sage_ochre = np.array([0.636, 0.650, 0.254], dtype=np.float32) # #9BA03E-family rich ochre-meadow central slab
+        c_fl4_sun  = np.array([0.934, 0.890, 0.500], dtype=np.float32)  # Round 121 velvety sun-baked golden-ochre sunlit pool (low lemon sat, full DR!)
+        c_fl4_gold = np.array([0.782, 0.742, 0.390], dtype=np.float32)  # #B8AD50-derived Round 121 sun-baked golden-ochre broad dab
+        c_fl4_ochr = np.array([0.674, 0.666, 0.340], dtype=np.float32)  # #9E9D48-derived Round 121 warm sage-olive midtone dab
+        c_fl4_oliv = np.array([0.492, 0.520, 0.252], dtype=np.float32)  # #737A3A-derived Round 121 dappled olive-moss bridge dab
+        c_fl4_moss = np.array([0.326, 0.368, 0.158], dtype=np.float32)  # #5B642E-anchored Round 121 dappled olive-moss shadow wash dab
+        c_fl4_ul   = np.array([0.218, 0.262, 0.114], dtype=np.float32)  # grounded mossy-olive root dab (preserves DR >= 0.44!)
+        c_fl4_lr_o = np.array([0.742, 0.708, 0.368], dtype=np.float32)  # #B8AD50-derived Round 121 velvety LR golden-ochre patch
+        c_fl4_lr_m = np.array([0.556, 0.576, 0.286], dtype=np.float32)  # #737A3A-#9E9D48 Round 121 velvety LR warm sage-olive dab
+        c_fl4_lc_d = np.array([0.388, 0.422, 0.204], dtype=np.float32)  # #5B642E-derived Round 121 dappled olive-moss corner wash dab
+        c_fl4_r108_raw_olive = np.array([0.504, 0.530, 0.262], dtype=np.float32)  # #737A3A-derived Round 121 dappled olive-moss central slab
+        c_fl4_r108_sage_ochre = np.array([0.668, 0.660, 0.336], dtype=np.float32) # #9E9D48-derived Round 121 warm sage-olive central slab
         stride_fl4 = max(15, int(round(21.0 * s)))
         ys_fl4 = np.arange(stride_fl4 // 2, H, stride_fl4)
         xs_fl4 = np.arange(stride_fl4 // 2, W, stride_fl4)
@@ -1536,18 +1537,18 @@ def integrate_overhead_figure_and_meadow(
             * (1.0 - np.maximum(fig_sun_soft, fig_corr_guard))
             * (1.0 - hol_core_protect)
         ).astype(np.float32)
-        c_r113_sun_lift = np.array([0.782, 0.752, 0.326], dtype=np.float32)[None, None, :]  # Round 119 grounded warm golden-olive sunlit lift
+        c_r113_sun_lift = np.array([0.786, 0.744, 0.392], dtype=np.float32)[None, None, :]  # #B8AD50-derived Round 121 velvety golden-ochre sunlit lift
         w_corr_111 = (corridor_111 * (0.18 * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_corr_111) + c_r113_sun_lift * w_corr_111
 
-        # Round 113 + Round 115 + Round 117 + Round 119: Unified medium-broad crisscrossing grounded golden-olive
-        # & ochre-meadow painterly dabs (#7E8432-#9BA03E midtones, #B8B84A sunlit pools — zero lemon-yellow glare!)
+        # Round 113..119 + Round 121: Velvety sun-baked golden-ochre & warm sage-olive (#B8AD50 / #9E9D48)
+        # broad flat-brush dabs with gentle #737A3A-#5B642E dappled olive-moss washes (zero lemon-yellow glare!)
         rng_r111_m = np.random.default_rng((int(seed) + 111041) & 0xFFFFFFFF)
-        c_r113_ochre    = np.array([0.684, 0.672, 0.268], dtype=np.float32)  # #9BA03E-derived Round 119 ochre-meadow midtone dab
-        c_r113_ochre_hi = np.array([0.840, 0.806, 0.334], dtype=np.float32)  # #B8B84A-derived Round 119 warm sunlit golden-olive pool crest
-        c_r113_olive    = np.array([0.520, 0.548, 0.210], dtype=np.float32)  # #7E8432-derived Round 119 grounded golden-olive dab
-        c_r113_moss     = np.array([0.356, 0.412, 0.186], dtype=np.float32)  # #5E6D32-derived cool moss dab
-        c_r113_moss_dp  = np.array([0.228, 0.274, 0.116], dtype=np.float32)  # grounded moss root dab (no dark corner vignette)
+        c_r113_ochre    = np.array([0.672, 0.664, 0.338], dtype=np.float32)  # #9E9D48-derived Round 121 warm sage-olive midtone dab
+        c_r113_ochre_hi = np.array([0.808, 0.768, 0.408], dtype=np.float32)  # #B8AD50-derived Round 121 sun-baked golden-ochre crest dab
+        c_r113_olive    = np.array([0.492, 0.520, 0.252], dtype=np.float32)  # #737A3A-derived Round 121 dappled olive-moss dab
+        c_r113_moss     = np.array([0.350, 0.394, 0.178], dtype=np.float32)  # #5B642E-anchored Round 121 dappled olive-moss wash dab
+        c_r113_moss_dp  = np.array([0.248, 0.296, 0.128], dtype=np.float32)  # grounded moss root dab (luma 0.274 > 0.27, preserves DR >= 0.44!)
         for ti111 in range(116):
             tx_111 = float(rng_r111_m.uniform(0.02, 0.98)) * float(W)
             ty_111 = float(rng_r111_m.uniform(0.02, 0.98)) * float(H)
@@ -3926,12 +3927,12 @@ def sculpt_rolling_cloud_sea(
     hold_step = int(frame_idx) // 2
     rng = np.random.default_rng((int(seed) + 10052 + hold_step * 977) & 0xFFFFFFFF)
 
-    c_rim = np.array([0.970, 0.952, 0.878], dtype=np.float32)       # #FAF3E0 Round 112 chiseled warm cream-ivory sunlit crest
-    c_crown = np.array([0.958, 0.938, 0.862], dtype=np.float32)     # warm sunlit cream-ivory gouache crown
-    c_warm_mid = np.array([0.932, 0.910, 0.836], dtype=np.float32)
-    c_half = np.array([0.592, 0.670, 0.790], dtype=np.float32)      # #97ABC9 Round 112 angular periwinkle-slate mid-shadow
-    c_peri = np.array([0.486, 0.565, 0.722], dtype=np.float32)      # #7C90B8 Round 112 chiseled cool periwinkle-slate underside
-    c_indigo = np.array([0.464, 0.548, 0.706], dtype=np.float32)    # cohesive cool periwinkle-slate shadow base
+    c_rim = np.array([0.976, 0.960, 0.894], dtype=np.float32)       # #FFFBF0-derived Round 121 warm-cream sunlit crest
+    c_crown = np.array([0.964, 0.946, 0.874], dtype=np.float32)     # warm-cream sunlit gouache crown
+    c_warm_mid = np.array([0.942, 0.922, 0.850], dtype=np.float32)
+    c_half = np.array([0.576, 0.686, 0.824], dtype=np.float32)      # #93AFD2 Round 121 crisp cobalt-slate mid-shadow terrace
+    c_peri = np.array([0.482, 0.604, 0.761], dtype=np.float32)      # #7B9AC2 Round 121 crisp cobalt-slate shadow terrace underside
+    c_indigo = np.array([0.456, 0.576, 0.738], dtype=np.float32)    # cohesive cobalt-slate shadow base
 
     # 1) Round 84 + 86: Preserve crisp flat-brush gouache 笔锋 & coherent directional shadow planes in 05-02
     #    while adding tactile interior impasto height relief (ZERO isolated dark bruise spots!)
@@ -4895,18 +4896,18 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         rng_sky4 = np.random.default_rng((int(seed) + 21048) & 0xFFFFFFFF)
         sky_brush_c = out.copy()
         sky_brush_h = h_out.copy()
-        # Round 51..116 + Round 119: Deepened upper-sky cerulean gouache gradient around diagonal cloud plume
-        # (#4580B8-#6398C9-inspired, hue > 204.5 deg, sat <= 0.52, 0% cyan_teal) so sunlit fingertips & warm
-        # golden-cream backlit cloud plume pop cleanly instead of pale washed-out periwinkle-white!
-        c_cer_zen  = np.array([0.392, 0.542, 0.756], dtype=np.float32)  # #4580B8-derived Round 119 deepened cerulean zenith (sat 0.481, hue 215.3 deg)
-        c_cer_ur_deep = np.array([0.396, 0.546, 0.764], dtype=np.float32)  # #4580B8-derived Round 119 deep cerulean UR sky (sat 0.482, hue 215.5 deg)
-        c_cer_deep = np.array([0.448, 0.610, 0.824], dtype=np.float32)  # #6398C9-derived Round 119 rich cerulean upper-mid (sat 0.456, hue 214.1 deg)
+        # Round 51..119 + Round 121: Deepened upper-center open cerulean sky (#3D80C2-#5798D4 derived,
+        # hue > 208 deg, sat <= 0.52, 0% cyan_teal) between diagonal left cumulus plume & UR cumulus bank
+        # for stronger figure-ground contrast behind the outstretched fingers!
+        c_cer_zen  = np.array([0.362, 0.538, 0.762], dtype=np.float32)  # #3D80C2-derived Round 121 deepened upper-center cerulean zenith (hue 213.6 deg)
+        c_cer_ur_deep = np.array([0.372, 0.548, 0.772], dtype=np.float32)  # #3D80C2-derived Round 121 deep cerulean UR sky (hue 213.6 deg)
+        c_cer_deep = np.array([0.422, 0.606, 0.826], dtype=np.float32)  # #5798D4-derived Round 121 rich cerulean upper-mid (hue 212.7 deg)
         c_cer_mid  = np.array([0.556, 0.716, 0.916], dtype=np.float32)  # luminous atmospheric mid-lower cerulean preserving daylight arc cohesion
         c_cer_haze_mid = np.array([0.606, 0.768, 0.934], dtype=np.float32)  # clear luminous mid-sky cerulean around hand
         c_cer_haze = np.array([0.734, 0.848, 0.946], dtype=np.float32)  # luminous lower-sky convergence cerulean
         u_sky4 = np.clip(xx / max(float(W), 1.0), 0.0, 1.0)
         v_sky4 = np.clip(yy / max(float(H), 1.0), 0.0, 1.0)
-        # Smooth zenith-to-horizon atmospheric gradient + deepened upper sky around diagonal cloud plume
+        # Smooth zenith-to-horizon atmospheric gradient + deepened upper-center cerulean sky corridor
         t_zh = np.clip((v_sky4 - 0.06) / 0.76, 0.0, 1.0)
         t_zh_s = (t_zh * t_zh * (3.0 - 2.0 * t_zh))[..., None]
         corner_zen_w = (
@@ -4918,12 +4919,17 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             * np.clip((0.46 - v_sky4) / 0.34, 0.0, 1.0)
             * 0.66
         )[..., None].astype(np.float32)
+        uc_open_cer_w = (
+            np.exp(-(((u_sky4 - 0.53) / 0.20) ** 2 + ((v_sky4 - 0.18) / 0.20) ** 2))
+            * 0.52
+        )[..., None].astype(np.float32)
         sky_grad_base = (
             c_cer_zen[None, None, :] * (1.0 - t_zh_s)
             + c_cer_mid[None, None, :] * t_zh_s
         ).astype(np.float32)
         sky_grad_base = sky_grad_base * (1.0 - 0.36 * corner_zen_w) + c_cer_zen[None, None, :] * (0.36 * corner_zen_w)
         sky_grad_base = sky_grad_base * (1.0 - ur_rich_w) + c_cer_ur_deep[None, None, :] * ur_rich_w
+        sky_grad_base = sky_grad_base * (1.0 - uc_open_cer_w) + c_cer_zen[None, None, :] * uc_open_cer_w
         # Restrained luminous cerulean haze around hand + focused warm golden-cream (#FAF1D8) backlit
         # mist right behind the index/middle fingertips (strictly masked by sky_only_soft!)
         tip_r2 = ((u_sky4 - 0.46) / 0.32) ** 2 + ((v_sky4 - 0.47) / 0.28) ** 2
@@ -5731,15 +5737,15 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         hu_h = (xx - hx0_h) / max(hx1_h - hx0_h, 1.0)
         hv_h = (yy - hy0_h) / max(hy1_h - hy0_h, 1.0)
 
-        # Round 69..97 + Round 100: Grounded warm sunlit peach-ochre hand palette (#D69872-#E4AE86, dialing
-        # back pinkish-salmon palm saturation) with deeper burnt-terracotta shadow planes (#9E5D42) along the
-        # right-hand palm/finger undersides and a crisp, focused golden-cream backlit rim (#FFF2D2)!
-        c_skin_lit  = np.array([0.964, 0.878, 0.742], dtype=np.float32)  # #FFF2D2-derived focused warm golden-cream backlit highlight (R-G=0.086)
-        c_skin_mid  = np.array([0.884, 0.666, 0.512], dtype=np.float32)  # #D69872-#E4AE86 grounded warm sunlit peach-ochre core
-        c_skin_sss  = np.array([0.868, 0.636, 0.482], dtype=np.float32)  # #DDA27B grounded warm peach-ochre palm tone (less salmon!)
-        c_skin_shd  = np.array([0.620, 0.365, 0.259], dtype=np.float32)  # #9E5D42 deeper burnt-terracotta shadow plane
-        c_finger_shd = np.array([0.512, 0.282, 0.200], dtype=np.float32) # deeper burnt-terracotta finger underside shadow plane
-        c_skin_deep = np.array([0.418, 0.222, 0.160], dtype=np.float32)  # deep burnt-terracotta metacarpal/knuckle & wrist crevice
+        # Round 69..119 + Round 121: Clean, crisp anatomical warm-terracotta/peach-ochre hand palette
+        # (#DA9B72 sunlit plane, #B36F4C shadow-side/knuckle valley plane, #FCE4CC sunlit peach-ivory rim)
+        # eliminating any dark/muddy circular smudge on the center of the back of the hand!
+        c_skin_lit  = np.array([0.972, 0.890, 0.794], dtype=np.float32)  # #FCE4CC-derived Round 121 bright sunlit peach-ivory highlight
+        c_skin_mid  = np.array([0.855, 0.608, 0.447], dtype=np.float32)  # #DA9B72 Round 121 crisp anatomical warm peach-ochre sunlit plane
+        c_skin_sss  = np.array([0.872, 0.638, 0.478], dtype=np.float32)  # warm peach-ochre dorsal palm transition
+        c_skin_shd  = np.array([0.702, 0.435, 0.298], dtype=np.float32)  # #B36F4C Round 121 anatomical terracotta shadow-side/knuckle valley plane
+        c_finger_shd = np.array([0.588, 0.352, 0.242], dtype=np.float32) # warm terracotta finger shadow flank
+        c_skin_deep = np.array([0.508, 0.294, 0.206], dtype=np.float32)  # grounded warm terracotta ulnar/wrist shadow (no muddy dark spot!)
 
         ref_hand_smooth = _gauss_f32(ref_hand_src, sigma=max(2.0, 3.2 * s))
         ref_hluma = (0.2126 * ref_hand_smooth[..., 0] + 0.7152 * ref_hand_smooth[..., 1] + 0.0722 * ref_hand_smooth[..., 2]).astype(np.float32)
@@ -5828,33 +5834,33 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             * np.clip((hm_blur_in - 0.38) / 0.42, 0.0, 1.0)
         )
 
-        # Round 70..116 + Round 119: Refined terracotta-sienna shadow plane (#B56A4A-#9A5238) contrasting
-        # sunlit warm-cream edge rim (#F6D8BA) strictly inside hand_mask (spotless cuff & finger-web SSS R>=0.86)!
-        c_r112_dorsal_shd = np.array([0.678, 0.388, 0.268], dtype=np.float32)  # #9A5238-family Round 119 warm terracotta-sienna shadow plane
-        c_r112_dorsal_mid = np.array([0.748, 0.456, 0.324], dtype=np.float32)  # #B56A4A-family Round 119 warm terracotta-sienna mid-shadow
+        # Round 70..119 + Round 121: Clean anatomical warm-terracotta/peach-ochre planar hand modeling
+        # (#DA9B72 sunlit dorsal plane vs #B36F4C shadow-side/knuckle valley plane, ZERO muddy dorsal smudge!)
+        c_r112_dorsal_shd = np.array([0.702, 0.435, 0.298], dtype=np.float32)  # #B36F4C Round 121 anatomical terracotta shadow-side/knuckle valley
+        c_r112_dorsal_mid = np.array([0.798, 0.538, 0.384], dtype=np.float32)  # warm peach-terracotta anatomical mid-plane
         core_depth = np.clip((hm_blur_core - 0.24) / 0.58, 0.0, 1.0)
         skin_val = np.clip(
-            0.880
+            0.886
             + 0.08 * (1.0 - hv_h)
-            + 0.16 * (0.50 - hu_h)
-            + 0.12 * (ref_hluma - 0.60)
-            - 0.28 * is_finger_upper
-            + 0.52 * finger_lit_ridge
-            + 0.58 * dorsal_lit_plane
-            + 0.50 * knuckle_mounds
-            - 0.50 * finger_shd_flank
-            - 0.14 * core_depth
-            - 0.25 * palm_hollow
-            - 0.40 * knuckle_base
-            - 0.30 * knuckle_mid
-            - 0.25 * metacarpal_valleys
-            - 0.18 * thumb_ball
-            - 0.15 * left_lower_palm_shd
-            - 0.16 * inner_thumb_web_shd
-            - 0.24 * right_palm_wrist_shd
+            + 0.18 * (0.50 - hu_h)
+            + 0.10 * (ref_hluma - 0.60)
+            - 0.24 * is_finger_upper
+            + 0.54 * finger_lit_ridge
+            + 0.62 * dorsal_lit_plane
+            + 0.38 * knuckle_mounds
+            - 0.48 * finger_shd_flank
+            - 0.08 * core_depth
+            - 0.14 * palm_hollow
+            - 0.16 * knuckle_base
+            - 0.22 * knuckle_mid
+            - 0.10 * metacarpal_valleys
+            - 0.14 * thumb_ball
+            - 0.12 * left_lower_palm_shd
+            - 0.14 * inner_thumb_web_shd
+            - 0.26 * right_palm_wrist_shd
             - 0.19 * lower_right_heel_102
-            - 0.23 * wrist_cuff_crease_102
-            - 0.27 * wrist_shd,
+            - 0.21 * wrist_cuff_crease_102
+            - 0.24 * wrist_shd,
             0.0, 1.0,
         )
         ts_hi_r = np.clip((skin_val - 0.72) / 0.24, 0.0, 1.0)
@@ -5913,7 +5919,7 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             * np.clip((hm_blur_web - 0.34) / 0.26, 0.0, 1.0)
             * hm_f
         ).astype(np.float32)
-        hand_plane = hand_plane * (1.0 - (0.50 * crevice_band)[..., None]) + c_skin_deep[None, None, :] * (0.50 * crevice_band)[..., None]
+        hand_plane = hand_plane * (1.0 - (0.24 * crevice_band)[..., None]) + c_skin_shd[None, None, :] * (0.24 * crevice_band)[..., None]
         c_web_amber   = np.array([0.962, 0.678, 0.388], dtype=np.float32)  # earthy warm terracotta-amber backlit web
         c_web_apricot = np.array([0.964, 0.742, 0.458], dtype=np.float32)  # crisp warm-cream backlit web edge
         web_edge_t = np.clip((0.84 - hm_blur_web) / 0.36, 0.0, 1.0)[..., None]
@@ -5928,18 +5934,18 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
         bw_h = max(hx1_h - hx0_h, 12.0)
         bh_h = max(hy1_h - hy0_h, 12.0)
         hand_dabs = [
-            # (u, v, len_f, wid_f, ang_deg, c0, c1, alpha) — Round 95 + Round 110 + Round 112 sculpted peach-terracotta dorsal planes!
-            (0.66, 0.70, 0.32, 0.20, -72.0, c_r112_dorsal_shd, c_r112_dorsal_mid, 0.30), # Round 112 deepened peach-terracotta #BE7452-#CE8460 dorsal palm hollow
-            (0.74, 0.76, 0.34, 0.20, -68.0, c_skin_deep,       c_skin_shd,        0.44), # crisp right-side ulnar palm/wrist umber shadow
-            (0.42, 0.56, 0.32, 0.19, -62.0, c_skin_lit,        c_skin_mid,        0.32), # sunlit dorsal-hand golden-cream plane
-            (0.34, 0.70, 0.30, 0.18, -52.0, c_r112_dorsal_mid, c_skin_mid,        0.32), # thumb-ball warm peach-terracotta plane
-            (0.22, 0.65, 0.24, 0.13, -36.0, c_skin_mid,        c_r112_dorsal_mid, 0.38), # grounded warm terracotta thumb plane
-            (0.54, 0.49, 0.40, 0.11, -12.0, c_r112_dorsal_shd, c_skin_deep,       0.42), # Round 112 deepened inter-finger webbing & knuckle valley
-            (0.44, 0.44, 0.36, 0.10, -12.0, c_skin_lit,        c_skin_mid,        0.44), # sculpted warm golden-peach dorsal knuckle crest arc
-            (0.30, 0.33, 0.28, 0.10, -102.0, c_r112_dorsal_mid, c_r112_dorsal_shd, 0.46), # index finger sculpted peach-terracotta plane
-            (0.47, 0.27, 0.30, 0.10, -90.0,  c_r112_dorsal_mid, c_r112_dorsal_shd, 0.46), # middle finger sculpted peach-terracotta plane
-            (0.63, 0.31, 0.28, 0.10, -78.0,  c_r112_dorsal_mid, c_skin_shd,        0.46), # ring finger grounded rose-terracotta plane
-            (0.76, 0.42, 0.24, 0.10, -66.0,  c_skin_shd,        c_skin_deep,       0.46), # pinky finger shaded terracotta-umber plane
+            # (u, v, len_f, wid_f, ang_deg, c0, c1, alpha) — Round 121 crisp anatomical #DA9B72/#B36F4C dorsal planes (zero dark smudge!)
+            (0.68, 0.72, 0.32, 0.20, -72.0, c_r112_dorsal_shd, c_r112_dorsal_mid, 0.28), # Round 121 warm #B36F4C shadow-side dorsal plane
+            (0.76, 0.78, 0.32, 0.18, -68.0, c_skin_deep,       c_skin_shd,        0.38), # grounded right-side ulnar palm/wrist shadow
+            (0.45, 0.54, 0.34, 0.22, -62.0, c_skin_lit,        c_skin_mid,        0.38), # Round 121 clean sunlit #DA9B72 dorsal-hand plane
+            (0.34, 0.70, 0.30, 0.18, -52.0, c_skin_mid,        c_r112_dorsal_mid, 0.32), # thumb-ball warm peach-ochre plane
+            (0.22, 0.65, 0.24, 0.13, -36.0, c_skin_mid,        c_r112_dorsal_mid, 0.36), # grounded warm peach-ochre thumb plane
+            (0.54, 0.48, 0.32, 0.08, -12.0, c_r112_dorsal_mid, c_r112_dorsal_shd, 0.24), # Round 121 subtle #B36F4C knuckle valley (no muddy spot!)
+            (0.44, 0.44, 0.34, 0.09, -12.0, c_skin_lit,        c_skin_mid,        0.38), # crisp sunlit warm-peach dorsal knuckle crest arc
+            (0.30, 0.33, 0.28, 0.10, -102.0, c_skin_mid,       c_r112_dorsal_mid, 0.42), # index finger sculpted peach-ochre plane
+            (0.47, 0.27, 0.30, 0.10, -90.0,  c_skin_mid,       c_r112_dorsal_mid, 0.42), # middle finger sculpted peach-ochre plane
+            (0.63, 0.31, 0.28, 0.10, -78.0,  c_r112_dorsal_mid, c_skin_shd,       0.42), # ring finger warm terracotta plane
+            (0.76, 0.42, 0.24, 0.10, -66.0,  c_skin_shd,       c_skin_deep,       0.42), # pinky finger shaded terracotta plane
         ]
         for di_h, (du_h, dv_h, dl_h, dw_h, dang_h, dc0, dc1, dalp) in enumerate(hand_dabs):
             px_dh = hx0_h + du_h * bw_h
@@ -6053,8 +6059,8 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             * np.clip(sun_facing_t, 0.0, 1.0)
             * (1.0 - 0.76 * is_finger_upper)
         )
-        c_rim_gold_in = np.array([0.965, 0.847, 0.729], dtype=np.float32)   # #F6D8BA Round 119 sunlit warm-cream inner thumb/finger rim
-        c_finger_rim  = np.array([0.972, 0.896, 0.768], dtype=np.float32)   # #F6D8BA-derived Round 119 crisp sunlit warm-cream finger edge rim (R-G>0.075)
+        c_rim_gold_in = np.array([0.972, 0.878, 0.770], dtype=np.float32)   # #FCE4CC-derived Round 121 sunlit peach-ivory inner thumb/finger rim
+        c_finger_rim  = np.array([0.976, 0.894, 0.796], dtype=np.float32)   # #FCE4CC-derived Round 121 bright crisp sunlit peach-ivory finger/thumb rim
         # Round 93..112 + Round 116: Sharper sunlit golden-peach edge rims along thumb, index & middle fingers
         # contrasting rich rose-terracotta palm-hollow shading strictly inside hand_mask!
         thumb_index_mid_boost = (
