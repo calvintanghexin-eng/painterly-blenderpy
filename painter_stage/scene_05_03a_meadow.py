@@ -1396,14 +1396,14 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     br_b = brushes.get("broad_drag", flat_b)
     br_v = brushes.get("broad_drag_val", flat_v)
 
-    # Round 24..111 + Round 116: Sculpted 3D gouache linen dress drapery — gently brightened sunlit upper crest
-    # (#FAF7EE) contrasting against cool periwinkle-lavender shadow folds!
+    # Round 24..111 + Round 116 + Round 120: Sharpened broad sunlit warm-ivory crests (#FCF8EE) vs clean cool
+    # periwinkle-lavender shadow troughs (#A8B6CE) along Amy's draped reclining linen dress!
     v_lift = 0.0
-    dress_cream_hi = np.array([0.972, 0.962, 0.916], dtype=np.float32)  # #FAF7EE-derived Round 116 luminous sunlit white linen crest
-    dress_cream    = np.array([0.958, 0.942, 0.884], dtype=np.float32)  # Round 116 warm sunlit ivory-cream linen body
-    dress_peri_hi  = np.array([0.774, 0.806, 0.864], dtype=np.float32)  # soft cool periwinkle transition plane
-    dress_peri_shd = np.array([0.624, 0.686, 0.778], dtype=np.float32)  # #9FAFC6 Round 111 sculpted cool periwinkle-blue fold trough (luma ~0.68, B-R=0.154)
-    dress_peri_dp  = np.array([0.520, 0.584, 0.706], dtype=np.float32)  # #8595B4 Round 111 deeper sculptural periwinkle crease
+    dress_cream_hi = np.array([0.976, 0.966, 0.924], dtype=np.float32)  # #FCF8EE-derived Round 120 crisp sunlit warm-ivory linen crest
+    dress_cream    = np.array([0.960, 0.944, 0.888], dtype=np.float32)  # Round 120 warm sunlit ivory-cream linen body
+    dress_peri_hi  = np.array([0.782, 0.814, 0.872], dtype=np.float32)  # soft cool periwinkle transition plane
+    dress_peri_shd = np.array([0.659, 0.714, 0.808], dtype=np.float32)  # #A8B6CE Round 120 clean cool periwinkle-lavender shadow trough
+    dress_peri_dp  = np.array([0.548, 0.612, 0.734], dtype=np.float32)  # Round 120 clean sculptural periwinkle-lavender deep crease
 
     # Round 88 + Round 99 + Round 114: Warmer sunlit peach-blush face/cheek (#F0C6AC / #E5B498) with soft rose-sienna transition
     skin_sun       = np.array([0.946, 0.808, 0.696], dtype=np.float32)  # Round 114 warm sunlit peach-cream brow/cheek highlight
@@ -1487,6 +1487,10 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.30, 0.884 + v_lift, 0.49, 0.834 + v_lift,   5.0, 11.0, dress_peri_shd, 0.78, "broad"),
             (0.36, 0.780 + v_lift, 0.548, 0.738 + v_lift, -3.4, 18.5, dress_cream_hi, 0.95, "flat"),
             (0.18, 0.900 + v_lift, 0.40, 0.854 + v_lift,   4.6, 11.0, dress_peri_dp,  0.74, "broad"),
+            # Round 120: Sharper broad sunlit warm-ivory crests (#FCF8EE) vs clean cool periwinkle-lavender troughs (#A8B6CE)
+            (0.15, 0.790 + v_lift, 0.39, 0.744 + v_lift,   3.0, 16.5, dress_cream_hi, 0.94, "flat"),
+            (0.21, 0.858 + v_lift, 0.43, 0.810 + v_lift,   4.8, 12.0, dress_peri_shd, 0.86, "broad"),
+            (0.34, 0.772 + v_lift, 0.545, 0.728 + v_lift, -3.2, 16.0, dress_cream_hi, 0.94, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -2205,6 +2209,36 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             capillary_rim=0.0,
         )
 
+    # Round 120: Soft sunlit golden-straw (#C9BC58) & warm sage-olive (#9DA446) horizontal flat-brush highlight
+    # sweeps warming the mid-ground meadow ridge behind Amy's back/hair while preserving deep olive-moss roots
+    # at the lower foreground (locked to `t_wind` -> exact 0.0 hold stillness)!
+    c_r120_straw_ridge = np.array([0.788, 0.737, 0.345], dtype=np.float32)  # #C9BC58 sunlit golden-straw ridge sweep
+    c_r120_sage_ridge  = np.array([0.532, 0.652, 0.258], dtype=np.float32)  # #9DA446-derived fresh warm sage-olive ridge sweep (G-R=0.120)
+    rng_r120 = np.random.default_rng(1200503)
+    for r120i in range(20):
+        u_120 = 0.16 + (float(r120i) + float(rng_r120.uniform(0.12, 0.88))) * (0.78 / 20.0)
+        d_120_t = float(rng_r120.uniform(0.05, 0.36))
+        xc_120 = u_120 * float(W)
+        ry_120 = float(_ridge_y(xc_120, W, H))
+        yc_120 = ry_120 + 6.0 * s + d_120_t * (float(H) * 0.78 - ry_120)
+        d_120 = float(np.clip((yc_120 - ry_120) / max(float(H) - ry_120, 1.0), 0.04, 0.76))
+        ph_120 = 4.20 * u_120 + 2.40 * d_120 - 5.40 * t_wind
+        wave_120 = 0.68 * math.sin(ph_120) + 0.32 * math.sin(0.62 * 4.20 * u_120 + 0.85 * 2.40 * d_120 - 3.35 * t_wind + 0.85)
+        L_120 = (96.0 + 72.0 * d_120) * float(rng_r120.uniform(0.86, 1.24)) * s
+        hw_120 = (11.0 + 8.5 * d_120) * float(rng_r120.uniform(0.85, 1.20)) * s
+        ang_120 = math.radians(-11.0 + float(rng_r120.uniform(-9.0, 9.0)) + 3.2 * wave_120)
+        dx_120 = 0.5 * L_120 * math.cos(ang_120)
+        dy_120 = 0.5 * L_120 * math.sin(ang_120)
+        c_120 = c_r120_straw_ridge if (r120i % 2 == 0) else c_r120_sage_ridge
+        bi_120 = r120i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_120 - dx_120, yc_120 - dy_120, xc_120 + dx_120 + 4.2 * s * wave_120, yc_120 + dy_120,
+            float(rng_r120.uniform(-6.5, 6.5)) * s, hw_120, flt_b_m[bi_120], c_120, None,
+            float(rng_r120.uniform(0.38, 0.52)),
+            val_mod_tex=(flt_v_m[bi_120] if flt_v_m is not None else None), val_strength=0.060,
+            capillary_rim=0.0,
+        )
+
     # Round 111: Gently arching sunlit warm-ochre / olive broad flat-brush bands across the mid-ground meadow
     # behind Amy (strictly locked to `t_wind` -> 0.0 hold drift, painted BEFORE Amy so her face/dress stay spotless!)
     rng_r111_mg = np.random.default_rng(1110503)
@@ -2691,6 +2725,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.048, 18.0, 388.0,  9.8,  25.0,  48.0, 0.92, 1180.5),  # airy far-left lower-corner golden-olive stalk
         ( 0.942, 18.0, 294.0,  9.4, -18.0, -36.0, 0.92, 1180.9),  # airy lower-right corner golden-olive framing stalk
         ( 0.978, 18.0, 348.0, 10.2, -22.0, -42.0, 0.94, 1181.3),  # airy far-right lower-corner golden-olive stalk
+        # Round 120: 4 delicate sunlit golden-straw grass blades arching lightly over Amy's lower skirt hem
+        # (locked to cantilever `t_wind` -> 0.0 hold drift, strictly clear of sunlit face/cheek via face_excl_mask!)
+        ( 0.126, 22.0, 154.0,  4.8,  26.0,  48.0, 0.86, 1200.1),  # delicate golden-straw blade arching over far-left skirt hem
+        ( 0.208, 22.0, 148.0,  4.6, -22.0, -42.0, 0.85, 1200.5),  # delicate golden-straw blade arching over lower skirt fold
+        ( 0.286, 24.0, 142.0,  4.5,  24.0,  44.0, 0.85, 1200.9),  # delicate golden-straw blade arching over mid-lower skirt hem
+        ( 0.398, 24.0, 136.0,  4.4, -20.0, -38.0, 0.84, 1201.3),  # delicate golden-straw blade arching over hip/skirt lower hem
     ]
     c_olive_moss_root = np.array([0.146, 0.218, 0.088], dtype=np.float32)  # Round 107 airier olive-moss shadow root
     c_straw_bright = np.array([0.934, 0.872, 0.526], dtype=np.float32)     # Round 107 sun-bleached wheat-ochre sunlit reed crest

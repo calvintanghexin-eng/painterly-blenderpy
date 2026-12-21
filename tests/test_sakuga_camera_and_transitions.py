@@ -24746,6 +24746,228 @@ def test_round119_05_01a_sculpted_cumulus_shadow_terraces_and_enriched_grass_fra
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 120 Tests: 05-03b Chunky Diagonal Meadow Brushwork / Warm Golden-Amber
+# Straw & Sculpted Crinkled Linen Folds; 05-03a Sun-Warmed Golden-Straw Meadow
+# Ridge & Crisp Sculpted Linen Dress; 05-05b Expressive Fanning Gouache Petal
+# Veins & Legible Hog-Bristle Vortex Swirls (`05-01b` & `05-06a..e` Untouched)
+# ===========================================================================
+
+
+def test_round120_05_03b_chunky_diagonal_meadow_warm_amber_straw_and_crinkled_linen():
+    """Verify Round 120 `05-03b` Overhead Straw Hat & Linen Dress:
+      1) Chunkier diagonal flat-brush gouache meadow dabs breaking up uniform upper-left yellow-green
+         (#C4B854 golden-ochre vs #8F9842 sunlit olive-sage, #4D5E2C deeper olive-moss lower-right),
+         preserving ENE wind-wave flow & bit-exact on-2s lock.
+      2) Warm honey-ochre / golden-amber straw hat (#E4B45A lit vs #B2742E shadow weave) with crisp
+         warm-ivory/linen fold contrast on the cream ribbon bow & tails (zero stray green specks).
+      3) Sculptural warm-cream (#FAF5E8) vs cool periwinkle-lavender (#9AA8C4) crinkled broad-brush
+         fold contrast along the lower-left linen dress (0 green specks), `0% cyan_teal`, and coupled
+         additive 3D parity (`r120_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(120038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=120038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=120038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 120 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Textured diagonal UL meadow breakup (non-uniform tonal variation) & grounded LR olive-moss pocket
+    ul_roi = luma[int(0.04 * H):int(0.42 * H), int(0.04 * W):int(0.40 * W)]
+    lr_roi = luma[int(0.60 * H):int(0.95 * H), int(0.66 * W):int(0.96 * W)]
+    assert float(np.std(ul_roi)) >= 0.032, f"UL meadow should have chunky tonal breakup, got std={float(np.std(ul_roi)):.4f}"
+    assert float(np.median(lr_roi)) <= 0.44, f"LR shadow pocket should stay grounded olive-moss, got {float(np.median(lr_roi)):.4f}"
+
+    # 2) Warm golden-amber straw hat & spotless crinkled linen dress folds
+    hat_core = hat_m & (~rib_m)
+    hat_dr = float(np.percentile(luma[hat_core], 95) - np.percentile(luma[hat_core], 5))
+    assert hat_dr >= 0.24 and float(np.percentile(luma[hat_core], 98)) <= 0.86
+    assert float((out0[hat_core, 0] - out0[hat_core, 2]).mean()) >= 0.34, "Straw hat should stay warm golden-amber"
+
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.31
+    cool_trough = sk_interior & ((out0[..., 2] - out0[..., 0]) >= 0.10)
+    assert int(cool_trough.sum()) >= 200
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 3) Coupled additive 3D parity (`r120_*` flags & strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r120_chunky_diagonal_flat_brush_meadow_dabs_ene_flow"] is True
+    assert hat_3d["r120_warm_honey_ochre_golden_amber_straw_and_crisp_ribbon_folds"] is True
+    assert sk_3d["r120_sculpted_warm_cream_vs_periwinkle_lavender_crinkled_linen_folds"] is True
+    for sp, min_k in ((hat_3d, 6), (sk_3d, 2)):
+        r120_keys = [k for k in sp["pigments_rgba"] if k.startswith("r120_")]
+        assert len(r120_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round120_05_03a_sun_warmed_ridge_sculpted_linen_dress_and_hem_blades():
+    """Verify Round 120 `05-03a` Meadow Portrait:
+      1) Sun-warmed golden-straw (#C9BC58) & warm sage-olive (#9DA446) horizontal flat-brush ridge sweeps
+         behind Amy's back/hair while preserving deep olive-moss depth at lower foreground roots.
+      2) Crisp sunlit warm-ivory crests (#FCF8EE) vs clean cool periwinkle-lavender shadow troughs (#A8B6CE)
+         along Amy's draped reclining linen dress with delicate golden-straw blades over lower skirt hem,
+         spotless sunlit face/cheek, exact hold stillness (`132 == 133`), and `0% cyan_teal`.
+      3) Coupled additive 3D parity (`r120_*` flags & strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 120 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]).astype(np.float32)
+
+    # 1) Sun-warmed mid-ground meadow ridge behind Amy vs deep olive-moss foreground roots
+    ridge_roi = c132[int(0.42 * H):int(0.62 * H), int(0.24 * W):int(0.84 * W)]
+    ridge_luma = 0.2126 * ridge_roi[..., 0] + 0.7152 * ridge_roi[..., 1] + 0.0722 * ridge_roi[..., 2]
+    assert float(np.median(ridge_luma)) >= 0.44
+    fg_roots = luma[int(0.88 * H):, :]
+    assert float(np.percentile(fg_roots, 15)) <= 0.34
+
+    # 2) Crisp sunlit warm-ivory dress crests vs cool periwinkle-lavender shadow troughs
+    shirt_m = am["dress_mask"]
+    shirt_luma = luma[shirt_m]
+    assert float(np.percentile(shirt_luma, 90)) >= 0.88
+    shirt_peri = shirt_m & ((c132[..., 2] - c132[..., 0]) >= 0.09) & (luma >= 0.54) & (luma <= 0.84)
+    assert int(shirt_peri.sum()) >= 180
+
+    # 3) Coupled additive 3D parity (`r120_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r120_sun_warmed_golden_straw_midground_meadow_ridge_sweeps"] is True
+    assert g3d["r120_crisp_sculpted_linen_dress_and_delicate_hem_arching_blades"] is True
+    r120_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r120_")]
+    assert len(r120_keys) >= 4
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round120_05_05b_fanning_gouache_petal_veins_and_legible_prussian_swirls():
+    """Verify Round 120 `05-05b` White-Night Floating Petal (`05-06a..e` 100% untouched):
+      1) Silky curved longitudinal warm-ivory (#FFFDF5) & cool pearl-lavender (#B8C4D8) gouache
+         brush-vein ridges fanning from pinched lower-left tip to curled upper-right lip while
+         preserving `mottle_resid < 0.012`, `top_q R - B >= 0.068`, `low_q B - R <= 0.115`,
+         `cool_fold >= 200`, and crisp `笔锋` edge.
+      2) Crisp mid-ring Prussian-slate flat hog-bristle swirling vortex strokes (#1B3754-#2B4E70,
+         `0% cyan_teal`) around the soft atmospheric halo framed by velvety midnight-indigo outer
+         corners (#091628), bit-exact on-2s locked.
+      3) Coupled additive 3D parity (`r120_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.28
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.89, 0.89, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(120055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=120055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=120055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 120 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_core = (luma > 0.74) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    pet_inner = pet_core.copy()
+    for _ in range(4):
+        pet_inner[1:-1, 1:-1] &= pet_inner[:-2, 1:-1] & pet_inner[2:, 1:-1] & pet_inner[1:-1, :-2] & pet_inner[1:-1, 2:]
+    assert int(pet_inner.sum()) >= 200
+    mottle_resid = float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_inner].mean())
+    assert mottle_resid < 0.012, f"Expected silky zero-mottle petal < 0.012, got {mottle_resid:.5f}"
+
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    cool_fold = (luma > 0.44) & (luma < 0.74) & ((out0[..., 2] - out0[..., 0]) >= 0.14)
+    assert int(cool_fold.sum()) >= 200
+
+    # Legible mid-ring Prussian-slate swirls + velvety midnight-indigo outer corners
+    rad_px = np.sqrt(((xx - 0.50 * W) / (0.48 * W)) ** 2 + ((yy - 0.50 * H) / (0.48 * H)) ** 2)
+    mid_ring = (rad_px >= 0.36) & (rad_px <= 0.72) & (luma < 0.42)
+    assert float(np.std(luma[mid_ring])) >= 0.032, "Mid-ring Prussian-slate swirls should show legible bristle texture"
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    assert float(luma[corners].mean()) <= 0.125
+
+    # Coupled additive 3D parity (`r120_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    for sp in (pet_3d, sky_3d):
+        assert sp["r120_expressive_fanning_gouache_petal_vein_ridges"] is True
+        assert sp["r120_legible_mid_ring_prussian_slate_hog_bristle_swirls"] is True
+        r120_keys = [k for k in sp["pigments_rgba"] if k.startswith("r120_")]
+        assert len(r120_keys) >= 4
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
