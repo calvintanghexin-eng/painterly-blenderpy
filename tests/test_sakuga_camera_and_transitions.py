@@ -25412,6 +25412,251 @@ def test_round122_05_05b_silky_fanning_ridges_scalloped_lip_and_expressive_vorte
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 123 Tests: 05-03b Deepened Crinkled Linen Dress & Scalloped Contour /
+# Toasted-Honey Straw, Ribbon Planes & Forest-Olive Cast Shadow; 05-04b Fuller
+# Sculpted Diagonal Cumulus Plume / Warm Hand Transitions & Crinkled Linen Cuff;
+# 05-04a Painterly Boy T-Shirt & Indigo Jeans / Warm Olive-Moss Cast Shadow /
+# Sun-Dappled Meadow Bowl & Outer Wildflowers
+# ===========================================================================
+
+
+def test_round123_05_03b_crinkled_linen_dress_scalloped_contour_hat_ribbon_and_forest_shadow():
+    """Verify Round 123 `05-03b` Hat & Crinkled Linen Dress (`05-01b` & `05-06a..e` 100% untouched):
+      1) Deepened lower-left crinkled linen dress folds alternating warm cream-ivory crests (#FAF5E8)
+         with cool lavender-periwinkle shadow valleys (#9AA8C4-#B4C0D6), organic scalloped contour,
+         0 green specks in skirt interior, and bit-exact on-2s lock.
+      2) Enriched concentric toasted-honey/warm-ochre straw crown & brim, clearer warm-cream vs
+         cool-periwinkle trailing ribbon planes, and rich cool forest-olive cast shadow (#3A4E22-#4A5E2C)
+         tucked under brim & dress edge (`0% cyan_teal`).
+      3) Coupled additive 3D parity (`r123_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(123038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=123038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=123038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 123 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Sculpted crinkled linen dress folds (#FAF5E8 crests vs #9AA8C4-#B4C0D6 cool valleys, 0 green specks)
+    sk_interior = (xx < 0.24 * W) & (yy > 0.70 * H)
+    sk_dr = float(np.percentile(luma[sk_interior], 95) - np.percentile(luma[sk_interior], 10))
+    assert sk_dr >= 0.32, f"Expected bold dress ridge-trough contrast >= 0.32, got {sk_dr:.4f}"
+    cool_trough = sk_interior & ((out0[..., 2] - out0[..., 0]) >= 0.10)
+    assert int(cool_trough.sum()) >= 220
+    green_in_skirt = sk_interior & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 2) Enriched warm toasted-honey straw hat & deep cool forest-olive cast shadow under brim
+    hat_core = hat_m & (~rib_m)
+    hat_dr = float(np.percentile(luma[hat_core], 95) - np.percentile(luma[hat_core], 5))
+    assert hat_dr >= 0.24 and float(np.percentile(luma[hat_core], 98)) <= 0.86
+    assert float((out0[hat_core, 0] - out0[hat_core, 2]).mean()) >= 0.34
+    brim_shd_roi = out0[int(0.66 * H):int(0.84 * H), int(0.54 * W):int(0.74 * W)]
+    brim_shd_luma = 0.2126 * brim_shd_roi[..., 0] + 0.7152 * brim_shd_roi[..., 1] + 0.0722 * brim_shd_roi[..., 2]
+    assert float(np.percentile(brim_shd_luma, 15)) <= 0.32
+    assert float((brim_shd_roi[..., 1] - brim_shd_roi[..., 2]).mean()) >= 0.12
+
+    # 3) Coupled additive 3D parity (`r123_*` flags & strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r123_bolder_concentric_toasted_honey_warm_ochre_straw_weave"] is True
+    assert hat_3d["r123_clearer_warm_cream_vs_cool_periwinkle_ribbon_tail_planes"] is True
+    assert hat_3d["r123_deep_cool_forest_olive_brim_and_dress_cast_shadow_3a4e22_4a5e2c"] is True
+    assert sk_3d["r123_bolder_diagonal_ridge_trough_gouache_dress_folds"] is True
+    assert sk_3d["r123_organic_painterly_scalloped_dress_outer_contour"] is True
+    for sp, min_k in ((hat_3d, 6), (sk_3d, 4)):
+        r123_keys = [k for k in sp["pigments_rgba"] if k.startswith("r123_")]
+        assert len(r123_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round123_05_04b_fuller_diagonal_cumulus_plume_warm_hand_and_crinkled_cuff():
+    """Verify Round 123 `05-04b` Upward Reaching Hand & Diagonal Cumulus Plume (`05-06a..e` 100% untouched):
+      1) Fuller, cohesive sunlit diagonal cumulus plume (#FAF4E4 crests, #E2D4B8 golden-apricot undersides,
+         #8EA4C4 cool periwinkle-slate terraces) without washing out cerulean sky (`hue > 204.5 deg`, `0% cyan_teal`).
+      2) Strictly clean anatomical back-of-hand planes (zero dark smudge, `p10 >= 0.48`) with warm
+         terracotta-sienna (#B86E52) vs peach-apricot (#F4C29E) transitions and crisp crinkled ivory-periwinkle
+         linen cuff (`cuff_resid < 0.018`), bit-exact on-2s locked.
+      3) Coupled additive 3D parity (`r123_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ref[cloud_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.64 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.32 * H) & (yy < 0.58 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.27 * H) & (yy < 0.56 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.28 * H) & (yy < 0.57 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.34 * H) & (yy < 0.59 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.55 * H) & (yy < 0.64 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.76 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(123048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=123048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=123048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 123 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Fuller cohesive diagonal cumulus plume (#FAF4E4 crests) + preserved cerulean sky (hue > 204.5 deg)
+    plume_roi = out0[int(0.06 * H):int(0.42 * H), int(0.08 * W):int(0.46 * W)]
+    plume_luma = 0.2126 * plume_roi[..., 0] + 0.7152 * plume_roi[..., 1] + 0.0722 * plume_roi[..., 2]
+    warm_crests = (plume_luma >= 0.86) & (plume_roi[..., 0] >= plume_roi[..., 2] + 0.03)
+    assert int(warm_crests.sum()) >= 1200, f"Expected fuller warm cumulus crests >= 1200 px, got {int(warm_crests.sum())}"
+
+    uc_sky = out0[int(0.08 * H):int(0.40 * H), int(0.48 * W):int(0.76 * W)]
+    r_s, g_s, b_s = uc_sky[..., 0], uc_sky[..., 1], uc_sky[..., 2]
+    cmax_s = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin_s = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta_s = np.maximum(cmax_s - cmin_s, 1e-5)
+    hue_s = np.where(cmax_s == b_s, 60.0 * (((r_s - g_s) / delta_s) + 4.0), 210.0)
+    sat_s = delta_s / np.maximum(cmax_s, 1e-5)
+    sky_px = (b_s > g_s + 0.04) & (sat_s > 0.22)
+    assert int(sky_px.sum()) >= 200
+    assert float(np.percentile(hue_s[sky_px], 5)) > 204.5
+    assert 0.34 <= float(np.median(sat_s[sky_px])) <= 0.52
+
+    # 2) Clean anatomical dorsal hand (zero dark smudge!) & crisp crinkled linen cuff
+    dorsal_center = (xx > 0.46 * W) & (xx < 0.56 * W) & (yy > 0.54 * H) & (yy < 0.68 * H)
+    assert float(np.percentile(luma[dorsal_center], 10)) >= 0.48
+    cuff_int = (xx > 0.47 * W) & (xx < 0.56 * W) & (yy > 0.80 * H) & (yy < 0.94 * H)
+    cuff_resid = float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[cuff_int].mean())
+    assert cuff_resid < 0.018
+
+    # 3) Coupled additive 3D parity (`r123_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r123_fuller_cohesive_diagonal_cumulus_plume_faf4e4_e2d4b8_8ea4c4"] is True
+    assert plume_3d["r123_warm_hand_plane_transitions_b86e52_f4c29e_zero_dorsal_smudge"] is True
+    assert plume_3d["r123_crisp_crinkled_ivory_periwinkle_linen_cuff_folds"] is True
+    r123_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r123_")]
+    assert len(r123_keys) >= 7
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round123_05_04a_painterly_boy_olive_moss_shadow_meadow_bowl_and_wildflowers():
+    """Verify Round 123 `05-04a` Overhead Boy, Ground Shadow & Meadow Bowl:
+      1) Painterly boy t-shirt with subtle cool periwinkle-slate fold shading (#B0BED2 vs #FAF7EE)
+         and indigo jeans with painterly slate-blue denim highlights (#425A78 / #6882A2-family).
+      2) Warm olive-moss / deep khaki-sage cast shadow (#4E5828-#5E6830, `hol_resid < 0.018`,
+         `G - B >= 0.16`) integrated cleanly into the meadow brushwork.
+      3) Gentle warm olive-ochre outer-corner meadow bowl vignette (#C4B852 center -> #6B7430 corners),
+         delicate outer cream-white wildflower dabs, bit-exact on-2s lock, `0% cyan_teal`, and
+         coupled additive 3D parity (`r123_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(123041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=123041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=123041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 123 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Boy white t-shirt subtle periwinkle-slate folds & painterly indigo jeans
+    tee_roi = out0[int(0.32 * H):int(0.48 * H), int(0.50 * W):int(0.58 * W)]
+    tee_luma = 0.2126 * tee_roi[..., 0] + 0.7152 * tee_roi[..., 1] + 0.0722 * tee_roi[..., 2]
+    assert float(np.percentile(tee_luma, 90)) >= 0.86
+    assert int(((tee_roi[..., 2] - tee_roi[..., 0]) >= 0.06).sum()) >= 40
+    jeans_roi = out0[int(0.54 * H):int(0.74 * H), int(0.49 * W):int(0.59 * W)]
+    assert int(((jeans_roi[..., 2] - jeans_roi[..., 0]) >= 0.12).sum()) >= 80
+
+    # 2) Warm olive-moss / deep khaki-sage cast shadow (#4E5828-#5E6830, cohesive & green-olive hue)
+    hol_core = out0[int(0.34 * H):int(0.64 * H), int(0.29 * W):int(0.35 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    hol_resid = float(np.abs(hol_luma - imp._gauss_f32(hol_luma, sigma=1.6)).mean())
+    assert hol_resid < 0.018
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.16
+
+    # 3) Sun-dappled meadow bowl (warm olive-ochre center vs gentle mossy-olive outer corners)
+    lr_feet_roi = luma[int(0.66 * H):int(0.92 * H), int(0.62 * W):int(0.92 * W)]
+    assert 0.42 <= float(np.median(lr_feet_roi)) <= 0.66
+    assert float(np.percentile(lr_feet_roi, 95)) <= 0.78
+
+    # 4) Coupled additive 3D parity (`r123_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r123_painterly_boy_tshirt_periwinkle_b0bed2_and_denim_425a78_6882a2"] is True
+    assert hol_3d["r123_warm_olive_moss_khaki_sage_cast_shadow_4e5828_5e6830"] is True
+    assert hol_3d["r123_sun_dappled_meadow_bowl_vignette_c4b852_6b7430_and_wildflowers"] is True
+    r123_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r123_05_04a_")]
+    assert len(r123_keys) >= 8
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 

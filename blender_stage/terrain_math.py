@@ -1171,6 +1171,12 @@ def sculpted_straw_hat_geometry(
             "r120_hat_straw_honey_amber_lit_e4b45a": (0.894, 0.706, 0.353, 1.0),
             "r120_hat_straw_golden_amber_shd_b2742e": (0.698, 0.455, 0.180, 1.0),
             "r120_hat_ribbon_crisp_ivory_faf5e8": (0.964, 0.946, 0.892, 1.0),
+            "r123_hat_concentric_toasted_honey": (0.922, 0.732, 0.362, 1.0),
+            "r123_hat_concentric_warm_ochre_shd": (0.684, 0.440, 0.168, 1.0),
+            "r123_ribbon_warm_cream_faf5e8": (0.966, 0.948, 0.896, 1.0),
+            "r123_ribbon_cool_periwinkle_shd": (0.568, 0.620, 0.718, 1.0),
+            "r123_brim_cast_shadow_forest_olive_3a4e22": (0.227, 0.306, 0.133, 1.0),
+            "r123_brim_cast_shadow_forest_olive_4a5e2c": (0.290, 0.369, 0.173, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1206,6 +1212,9 @@ def sculpted_straw_hat_geometry(
         "r117_dappled_sunlit_ul_ur_meadow_golden_olive_strokes": True,
         "r120_chunky_diagonal_flat_brush_meadow_dabs_ene_flow": True,
         "r120_warm_honey_ochre_golden_amber_straw_and_crisp_ribbon_folds": True,
+        "r123_bolder_concentric_toasted_honey_warm_ochre_straw_weave": True,
+        "r123_clearer_warm_cream_vs_cool_periwinkle_ribbon_tail_planes": True,
+        "r123_deep_cool_forest_olive_brim_and_dress_cast_shadow_3a4e22_4a5e2c": True,
     }
 
 
@@ -1404,6 +1413,10 @@ def sculpted_linen_skirt_geometry(
             "r117_linen_cool_lavender_slate_trough_95a2b9": (0.584, 0.635, 0.725, 1.0),
             "r120_linen_crinkled_warm_cream_faf5e8": (0.964, 0.952, 0.906, 1.0),
             "r120_linen_crinkled_periwinkle_lavender_9aa8c4": (0.604, 0.659, 0.769, 1.0),
+            "r123_dress_warm_cream_ivory_crest_faf5e8": (0.966, 0.954, 0.908, 1.0),
+            "r123_dress_lavender_periwinkle_valley_9aa8c4": (0.618, 0.666, 0.752, 1.0),
+            "r123_dress_lavender_periwinkle_bevel_b4c0d6": (0.706, 0.753, 0.839, 1.0),
+            "r123_dress_edge_forest_olive_shadow_3a4e22": (0.227, 0.306, 0.133, 1.0),
         },
         "r103_crisp_linen_dress_pleats_lavender_grey_creases": True,
         "r103_grounded_hem_edge_overlapping_grass_blades": True,
@@ -1415,6 +1428,8 @@ def sculpted_linen_skirt_geometry(
         "r115_warm_cream_ivory_linen_pleats_and_scalloped_hem_notches": True,
         "r117_deepened_sculpted_linen_pleats_and_smooth_broad_brush_upper_hem": True,
         "r120_sculpted_warm_cream_vs_periwinkle_lavender_crinkled_linen_folds": True,
+        "r123_bolder_diagonal_ridge_trough_gouache_dress_folds": True,
+        "r123_organic_painterly_scalloped_dress_outer_contour": True,
     }
 
 
@@ -2716,6 +2731,13 @@ def sculpted_backlit_cloud_plume_geometry(
             "r121_hand_sunlit_peach_ivory_rim_fce4cc": (0.976, 0.894, 0.796, 1.0),
             "r121_sky_upper_center_cerulean_3d80c2": (0.362, 0.538, 0.762, 1.0),
             "r121_sky_upper_mid_cerulean_5798d4": (0.422, 0.606, 0.826, 1.0),
+            "r123_plume_warm_ivory_crest_faf4e4": (0.978, 0.953, 0.888, 1.0),
+            "r123_plume_golden_apricot_underside_e2d4b8": (0.886, 0.831, 0.722, 1.0),
+            "r123_plume_periwinkle_slate_terrace_8ea4c4": (0.557, 0.643, 0.769, 1.0),
+            "r123_hand_terracotta_sienna_shd_b86e52": (0.722, 0.431, 0.322, 1.0),
+            "r123_hand_sunlit_peach_apricot_f4c29e": (0.957, 0.761, 0.620, 1.0),
+            "r123_cuff_crinkled_warm_ivory_faf5e8": (0.964, 0.950, 0.908, 1.0),
+            "r123_cuff_crinkled_periwinkle_9aa8c4": (0.658, 0.702, 0.786, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -2798,6 +2820,9 @@ def sculpted_backlit_cloud_plume_geometry(
         "r121_clean_anatomical_terracotta_peach_ochre_hand_da9b72_b36f4c": True,
         "r121_crisp_sunlit_peach_ivory_finger_thumb_rim_fce4cc": True,
         "r121_deepened_upper_center_open_cerulean_sky_3d80c2_5798d4": True,
+        "r123_fuller_cohesive_diagonal_cumulus_plume_faf4e4_e2d4b8_8ea4c4": True,
+        "r123_warm_hand_plane_transitions_b86e52_f4c29e_zero_dorsal_smudge": True,
+        "r123_crisp_crinkled_ivory_periwinkle_linen_cuff_folds": True,
     }
 
 
@@ -4427,6 +4452,9 @@ def compute_05_04a_tufted_hollow_grass(
         "r119_crisper_broad_gouache_tshirt_and_indigo_jeans_planes": True,
         "r121_velvety_sun_baked_golden_ochre_sage_olive_meadow_b8ad50_9e9d48": True,
         "r121_dappled_olive_moss_washes_737a3a_5b642e_and_cohesive_shadow": True,
+        "r123_painterly_boy_tshirt_periwinkle_b0bed2_and_denim_425a78_6882a2": True,
+        "r123_warm_olive_moss_khaki_sage_cast_shadow_4e5828_5e6830": True,
+        "r123_sun_dappled_meadow_bowl_vignette_c4b852_6b7430_and_wildflowers": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -4577,6 +4605,14 @@ def compute_05_04a_tufted_hollow_grass(
             "r121_05_04a_meadow_dappled_moss_737a3a": (0.451, 0.478, 0.227, 1.0),
             "r121_05_04a_meadow_dappled_moss_5b642e": (0.357, 0.392, 0.180, 1.0),
             "r121_05_04a_shadow_cohesive_olive_umber": (0.258, 0.310, 0.114, 1.0),
+            "r123_05_04a_boy_tshirt_sunlit_cream_faf7ee": (0.966, 0.955, 0.918, 1.0),
+            "r123_05_04a_boy_tshirt_periwinkle_slate_b0bed2": (0.690, 0.745, 0.824, 1.0),
+            "r123_05_04a_boy_denim_indigo_425a78": (0.286, 0.362, 0.464, 1.0),
+            "r123_05_04a_boy_denim_slate_blue_6882a2": (0.418, 0.508, 0.600, 1.0),
+            "r123_05_04a_shadow_warm_olive_moss_4e5828": (0.306, 0.345, 0.157, 1.0),
+            "r123_05_04a_shadow_khaki_sage_5e6830": (0.369, 0.408, 0.188, 1.0),
+            "r123_05_04a_meadow_bowl_center_c4b852": (0.769, 0.722, 0.322, 1.0),
+            "r123_05_04a_meadow_bowl_outer_6b7430": (0.420, 0.455, 0.188, 1.0),
         },
     }
 
