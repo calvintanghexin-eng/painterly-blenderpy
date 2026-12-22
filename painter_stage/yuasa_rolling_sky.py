@@ -73,16 +73,16 @@ def _static02_palette():
         "sky_rim":     np.array([0.506, 0.724, 0.926], dtype=np.float32),  # #5898D4-derived Round 121 luminous cerulean-cobalt vortex sky rim (hue 208.9 deg)
         "sky_streak":  np.array([0.628, 0.804, 0.950], dtype=np.float32),  # wind-swept cerulean-cobalt speed-streak (hue 207.6 deg)
         "sun_glow":    np.array([0.958, 0.934, 0.832], dtype=np.float32),  # warm summer sun atmospheric glow
-        "cld_rim":     np.array([0.978, 0.964, 0.902], dtype=np.float32),  # #FFFBF0-derived Round 121 warm-cream sunlit cumulus crest (palette-safe)
-        "cld_top":     np.array([0.968, 0.952, 0.884], dtype=np.float32),  # warm-cream sunlit crown
+        "cld_rim":     np.array([0.976, 0.958, 0.896], dtype=np.float32),  # #FAF5E6-derived Round 124 sunlit warm-ivory cumulus crest (palette-safe)
+        "cld_top":     np.array([0.968, 0.950, 0.884], dtype=np.float32),  # warm-ivory sunlit crown
         "cld_lit":     np.array([0.954, 0.936, 0.864], dtype=np.float32),  # warm luminous cream billow body
-        "cld_mid_shd": np.array([0.576, 0.686, 0.824], dtype=np.float32),  # #93AFD2 Round 121 crisp cobalt-slate mid-shadow terrace
-        "cld_shd":     np.array([0.482, 0.604, 0.761], dtype=np.float32),  # #7B9AC2 Round 121 crisp cobalt-slate shadow terrace underside
-        "cld_under":   np.array([0.456, 0.576, 0.738], dtype=np.float32),  # cohesive cobalt-slate shadow base
-        "g_deep":      np.array([0.168, 0.212, 0.088], dtype=np.float32),  # Round 121 deeper olive-moss outer corner root
-        "g_mid":       np.array([0.231, 0.298, 0.141], dtype=np.float32),  # #3B4C24 Round 121 deeper olive-moss outer corner root shadow
-        "g_lit":       np.array([0.684, 0.652, 0.302], dtype=np.float32),  # earthy olive-ochre midtone (zero bright yellow-green!)
-        "g_sun":       np.array([0.842, 0.786, 0.376], dtype=np.float32),  # #C8BC56-family Round 121 sunlit golden-ochre inner blade tip
+        "cld_mid_shd": np.array([0.596, 0.684, 0.808], dtype=np.float32),  # #98AECB Round 124 stepped periwinkle-lavender mid-shadow terrace
+        "cld_shd":     np.array([0.525, 0.620, 0.761], dtype=np.float32),  # #88A0C2-derived Round 124 cool periwinkle-lavender underside
+        "cld_under":   np.array([0.486, 0.584, 0.736], dtype=np.float32),  # cohesive cool periwinkle-lavender shadow base
+        "g_deep":      np.array([0.162, 0.208, 0.084], dtype=np.float32),  # Round 124 deeper olive-moss outer corner root
+        "g_mid":       np.array([0.220, 0.282, 0.125], dtype=np.float32),  # #384820 Round 124 deeper olive-moss outer ring shadow
+        "g_lit":       np.array([0.692, 0.654, 0.304], dtype=np.float32),  # earthy olive-ochre midtone (zero bright yellow-green!)
+        "g_sun":       np.array([0.848, 0.772, 0.364], dtype=np.float32),  # #D2BE58-family Round 124 sunlit golden-wheat/ochre inner blade tip
         "pet_cream":   np.array([0.944, 0.924, 0.828], dtype=np.float32),  # warm paper-cream floating petal
         "pet_gold":    np.array([0.930, 0.832, 0.432], dtype=np.float32),  # sunlit golden-ochre seed/petal
     }
@@ -332,6 +332,41 @@ def _paint_painterly_sky(canvas, W, H, P, brushes, draw_curved_stroke_fn, roll_r
             v_str=0.098, r_mid_off=r_mid_d, capillary_rim=0.0,
         )
 
+    # 2b5) Round 124: Expressive curving hog-bristle gouache sweeps in atmospheric painterly dusty-cerulean
+    #      (hue > 209 deg > 204.5 deg, sat ~ 0.37..0.50, 0% cyan_teal, zero macro speckles, bit-exact on-2s locked!)
+    rng_r124_sky = np.random.default_rng(20261242)
+    c_r124_dusty_dp  = np.array([0.382, 0.562, 0.764], dtype=np.float32)  # #618FC3 Round 124 atmospheric dusty-cerulean deep sweep (hue 211.7 deg)
+    c_r124_dusty_mid = np.array([0.448, 0.632, 0.822], dtype=np.float32)  # #72A1D2 Round 124 atmospheric dusty-cerulean mid sweep (hue 210.5 deg)
+    c_r124_dusty_hi  = np.array([0.556, 0.720, 0.878], dtype=np.float32)  # #8EB8E0 Round 124 atmospheric dusty-cerulean highlight sweep (hue 209.4 deg)
+    for r124_si in range(28):
+        u_124 = (r124_si + float(rng_r124_sky.uniform(0.08, 0.92))) / 28.0
+        r_124 = (0.07 * H) + (u_124 ** 0.86) * (0.54 * W)
+        jx_124 = float(rng_r124_sky.uniform(-44.0, 44.0)) * s
+        jy_124 = float(rng_r124_sky.uniform(-38.0, 38.0)) * s
+        cx_124 = cx + jx_124 * ca_r - jy_124 * sa_r
+        cy_124 = cy + jx_124 * sa_r + jy_124 * ca_r
+        th_124 = float(rng_r124_sky.uniform(0.0, 2.0 * math.pi)) + roll_rad * (0.965 + 0.02 * (r124_si % 3))
+        arc_124 = float(np.clip(rng_r124_sky.uniform(0.52, 0.98) * (0.90 + 0.14 * min(omega_rel, 2.0)), 0.44, 1.18))
+        r_mid_124 = float(rng_r124_sky.uniform(-12.0, 12.0)) * s
+        if r124_si % 3 == 0:
+            c124_0, c124_1 = c_r124_dusty_dp, c_r124_dusty_mid
+        elif r124_si % 3 == 1:
+            c124_0, c124_1 = c_r124_dusty_mid, c_r124_dusty_hi
+        else:
+            c124_0, c124_1 = c_r124_dusty_hi, c_r124_dusty_dp
+        bi_124 = r124_si % len(broad_b)
+        b_124 = broad_b[bi_124] if (r124_si % 2 == 0) else flat_b_sky[bi_124 % len(flat_b_sky)]
+        v_124 = (broad_v[bi_124] if broad_v is not None else None) if (r124_si % 2 == 0) else (flat_v_sky[bi_124 % len(flat_v_sky)] if flat_v_sky is not None else None)
+        _draw_circular_arc(
+            canvas, cx_124, cy_124, r_124, th_124 - 0.5 * arc_124, th_124 + 0.5 * arc_124,
+            float(rng_r124_sky.uniform(28.0, 56.0)) * s,
+            b_124, c124_0, c124_1,
+            float(rng_r124_sky.uniform(0.24, 0.36)),
+            draw_curved_stroke_fn,
+            v_tex=v_124,
+            v_str=0.088, r_mid_off=r_mid_124, capillary_rim=0.0,
+        )
+
     # 2c) Round 10 & 17 + Sakuga Exploration + Round 7: Velocity-gated whip-roll dry-brush kinetic smear wakes
     #     & radial acceleration speed-lines following the -188 deg ease-out curve!
     #     Crisp arrival whip boost on first 4 frames (draw_idx <= 1), easing cleanly to stillness at the settle!
@@ -391,16 +426,16 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
 
     s = float(H) / 720.0
     cx, cy = 0.47 * W + cx_off, 0.45 * H + cy_off
-    # Round 109 + Round 115: Crisp calligraphic painterly gouache edge discipline (no Gaussian blur, respects p99 < 0.135)
-    aa_c = max(3.68, min(4.25, 4.20 * s))
+    # Round 109 + Round 115 + Round 124: Crisp calligraphic painterly gouache edge discipline (no Gaussian blur, respects p99 < 0.135)
+    aa_c = max(3.52, min(4.08, 4.00 * s))
 
     # Screen-space consistent upper-left summer sun lighting across the entire -188 deg roll
     sun_dir_02 = (-0.26, -0.965)
 
-    c_r86_shd_deep = np.array([0.482, 0.604, 0.761], dtype=np.float32)  # #7B9AC2 Round 121 crisp cobalt-slate shadow terrace underside
-    c_r86_halftone = np.array([0.576, 0.686, 0.824], dtype=np.float32)  # #93AFD2 Round 121 crisp cobalt-slate mid-shadow terrace
-    c_r86_cream    = np.array([0.964, 0.946, 0.874], dtype=np.float32)  # Round 121 warm-cream sunlit cumulus body
-    c_r86_rim      = np.array([0.976, 0.960, 0.894], dtype=np.float32)  # #FFFBF0-derived Round 121 warm-cream sunlit cumulus crest (palette-safe)
+    c_r86_shd_deep = np.array([0.525, 0.620, 0.761], dtype=np.float32)  # #88A0C2-derived Round 124 cool periwinkle-lavender underside
+    c_r86_halftone = np.array([0.596, 0.684, 0.808], dtype=np.float32)  # #98AECB Round 124 stepped periwinkle-lavender mid-shadow terrace
+    c_r86_cream    = np.array([0.964, 0.946, 0.878], dtype=np.float32)  # Round 124 warm-ivory sunlit cumulus body
+    c_r86_rim      = np.array([0.976, 0.958, 0.896], dtype=np.float32)  # #FAF5E6-derived Round 124 sunlit warm-ivory cumulus crest (palette-safe)
 
     # Round 89..118 + Round 121: Asymmetric, sculptural billowing cumulus puffs drifting across an open
     # cerulean zenith (breaking up the closed circular donut ring!) matching Ref 1797447369286.jpg
@@ -475,29 +510,38 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
                 sb_screen,
             ))
 
-        # Round 105: Tapered painterly dry-brush 笔锋 wisps extending along both ends + upper sunlit crest edge
+        # Round 105 + Round 124: Tapered painterly dry-brush 笔锋 wisps extending along both ends + upper sunlit
+        # crest edge + subtle wispy trailing cloud tuft bridging toward the neighboring puff!
         th_tail_l0 = th_c - half_arc * 0.84
-        th_tail_l1 = th_c - half_arc * 1.32
+        th_tail_l1 = th_c - half_arc * 1.36
         th_tail_r0 = th_c + half_arc * 0.84
-        th_tail_r1 = th_c + half_arc * 1.34
+        th_tail_r1 = th_c + half_arc * 1.40
         th_crest_0 = th_c - half_arc * 0.44
         th_crest_1 = th_c + half_arc * 0.38
+        th_bridge_0 = th_c + half_arc * 1.04
+        th_bridge_1 = th_c + half_arc * 1.54
         r_crest_w = max(18.0 * s, r_mid - thick_px * 0.22)
+        r_bridge_w = max(18.0 * s, r_mid * 0.96)
         wisps_02 = [
             (
                 cx + r_mid * math.cos(th_tail_l0), cy + r_mid * math.sin(th_tail_l0),
                 cx + (r_mid * 1.03) * math.cos(th_tail_l1), cy + (r_mid * 1.03) * math.sin(th_tail_l1),
-                max(5.5 * s, thick_px * 0.090), True, 0.78,
+                max(5.5 * s, thick_px * 0.092), True, 0.80,
             ),
             (
                 cx + r_mid * math.cos(th_tail_r0), cy + r_mid * math.sin(th_tail_r0),
                 cx + (r_mid * 0.98) * math.cos(th_tail_r1), cy + (r_mid * 0.98) * math.sin(th_tail_r1),
-                max(5.2 * s, thick_px * 0.082), False, 0.68,
+                max(5.4 * s, thick_px * 0.086), False, 0.72,
             ),
             (
                 cx + r_crest_w * math.cos(th_crest_0), cy + r_crest_w * math.sin(th_crest_0),
                 cx + (r_crest_w * 0.98) * math.cos(th_crest_1), cy + (r_crest_w * 0.98) * math.sin(th_crest_1),
-                max(4.6 * s, thick_px * 0.072), True, 0.72,
+                max(4.6 * s, thick_px * 0.072), True, 0.74,
+            ),
+            (
+                cx + r_bridge_w * math.cos(th_bridge_0), cy + r_bridge_w * math.sin(th_bridge_0),
+                cx + (r_bridge_w * 1.02) * math.cos(th_bridge_1), cy + (r_bridge_w * 1.02) * math.sin(th_bridge_1),
+                max(4.4 * s, thick_px * 0.064), True, 0.58,
             ),
         ]
 
@@ -517,7 +561,7 @@ def _paint_billowy_static02_clouds(canvas, W, H, P, brushes, draw_curved_stroke_
             contour_dabs=True,
             stroke_scale=0.84,
             crevice_ao_strength=0.0,
-            shadow_facet_contrast=1.42,
+            shadow_facet_contrast=1.54,
             shadow_bias=0.015,
             shadow_safe_contour_dabs=True,
         )
@@ -543,10 +587,10 @@ def _paint_supple_static02_grass(canvas, W, H, P, brushes, draw_curved_stroke_fn
     c_moss  = P["g_mid"]
     c_olive = P["g_lit"]
     c_ochre = P["g_sun"]
-    c_gold  = np.array([0.892, 0.822, 0.402], dtype=np.float32)  # Round 121 organically varied golden-ochre sunlit tip (#C8BC56 family)
-    c_r112_tip_catch     = np.array([0.946, 0.876, 0.456], dtype=np.float32)  # Round 121 warm golden-ochre selective inner ring tip catchlight
-    c_r109_toasted_olive = np.array([0.214, 0.272, 0.122], dtype=np.float32)  # #3B4C24-derived Round 121 deeper olive-moss outer corner root
-    c_r109_deep_moss     = np.array([0.336, 0.394, 0.172], dtype=np.float32)  # grounded outer-ring deep olive-moss mid-shadow
+    c_gold  = np.array([0.896, 0.818, 0.396], dtype=np.float32)  # Round 124 warmed sunlit golden-wheat/ochre inner tip (#D2BE58 family)
+    c_r112_tip_catch     = np.array([0.950, 0.874, 0.448], dtype=np.float32)  # Round 124 warm sunlit golden-wheat/ochre inner ring tip catchlight
+    c_r109_toasted_olive = np.array([0.220, 0.282, 0.125], dtype=np.float32)  # #384820 Round 124 deeper olive-moss outer ring root
+    c_r109_deep_moss     = np.array([0.332, 0.388, 0.168], dtype=np.float32)  # grounded outer-ring deep olive-moss mid-shadow
     t_phys = float(draw_idx) / 12.0
     whip_bend = 0.20 * float(np.clip(omega_rel - 0.30, 0.0, 1.85))
     launch_stretch = 0.055 * float(np.clip((omega_rel - 0.65) / 1.35, 0.0, 1.0))

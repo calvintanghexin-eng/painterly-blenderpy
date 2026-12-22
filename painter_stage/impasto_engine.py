@@ -3314,6 +3314,61 @@ def sculpt_macro_white_petal(
         p_122[:] = p_122 * (1.0 - rib_a122[..., None]) + col_122 * rib_a122[..., None]
         bg_arc_h[y0_122:y1_122, x0_122:x1_122] = bg_arc_h[y0_122:y1_122, x0_122:x1_122] + rib_a122 * (0.78 * strength)
 
+    # Round 124: Bolder, chunkier curved flat-brush Prussian-slate/indigo-blue strokes (#1C3B54-#2E5674,
+    # hue ~206-209 deg, 0% cyan_teal) orbiting the floating petal and fading smoothly into velvety #081426 corners!
+    rng_r124_bg = np.random.default_rng((int(seed) + 124552) & 0xFFFFFFFF)
+    c_r124_water_lo = np.array([0.110, 0.231, 0.329], dtype=np.float32)  # #1C3B54 Round 124 chunky Prussian-slate stroke (hue 206.8 deg)
+    c_r124_water_hi = np.array([0.324, 0.472, 0.610], dtype=np.float32)  # #2E5674-lifted Round 124 chunky moonlit indigo-slate crest (hue 208.9 deg)
+    c_r124_water_dp = np.array([0.031, 0.078, 0.149], dtype=np.float32)  # #081426 deep midnight-indigo bristle furrow contrast (hue 216.1 deg)
+    for r124_i in range(8):
+        is_hi_124 = (r124_i % 2 == 0)
+        rf_124 = float(rng_r124_bg.uniform(0.50, 0.82))
+        ox_124 = float(cx_p) + float(rng_r124_bg.uniform(-0.11, 0.11)) * float(W)
+        oy_124 = float(cy_p) + float(rng_r124_bg.uniform(-0.09, 0.09)) * float(H)
+        ex_124 = float(rng_r124_bg.uniform(1.22, 1.62))
+        ey_124 = float(rng_r124_bg.uniform(0.74, 0.98))
+        rot_124 = float(rng_r124_bg.uniform(-0.28, 0.28))
+        cr_124, sr_124 = math.cos(rot_124), math.sin(rot_124)
+        r_124_base = max(0.13 * H, rf_124 * r_vortex_span * macro_push_scale)
+        sdr_124 = float(rng_r124_bg.uniform(-0.22, 0.22)) * max(r_124_base, 32.0 * s)
+        hw_124 = float(rng_r124_bg.uniform(22.0, 38.0)) * s
+        th_124 = vortex_drift_rad * (1.13 - 0.04 * rf_124) + (2.0 * math.pi * r124_i / 8.0) + float(rng_r124_bg.uniform(-0.20, 0.20))
+        span_124 = math.radians(float(rng_r124_bg.uniform(52.0, 92.0)))
+        alp_124 = float(rng_r124_bg.uniform(0.40, 0.54)) * strength
+        rad_bb_124 = (r_124_base + 0.56 * abs(sdr_124) + hw_124 * 2.1) * max(ex_124, ey_124)
+        x0_124 = max(0, int(math.floor(ox_124 - rad_bb_124)) - 2)
+        x1_124 = min(W, int(math.ceil(ox_124 + rad_bb_124)) + 2)
+        y0_124 = max(0, int(math.floor(oy_124 - rad_bb_124)) - 2)
+        y1_124 = min(H, int(math.ceil(oy_124 + rad_bb_124)) + 2)
+        if x1_124 <= x0_124 or y1_124 <= y0_124:
+            continue
+        dx_124 = xx_all[y0_124:y1_124, x0_124:x1_124] - ox_124
+        dy_124 = yy_all[y0_124:y1_124, x0_124:x1_124] - oy_124
+        rx_124 = (dx_124 * cr_124 + dy_124 * sr_124) / ex_124
+        ry_124 = (-dx_124 * sr_124 + dy_124 * cr_124) / ey_124
+        r_sub_124 = np.sqrt(rx_124 * rx_124 + ry_124 * ry_124 + 1e-6).astype(np.float32)
+        a_sub_124 = np.arctan2(ry_124, rx_124).astype(np.float32)
+        d_ang_124 = np.mod(a_sub_124 - float(th_124), 2.0 * math.pi)
+        t_arc_124 = np.clip(d_ang_124 / max(float(span_124), 1e-4), 0.0, 1.0)
+        r_cur_124 = float(r_124_base) + float(sdr_124) * (t_arc_124 - 0.5)
+        in_arc_124 = (d_ang_124 <= float(span_124)) & (np.abs(r_sub_124 - r_cur_124) <= hw_124 * 1.75)
+        if not np.any(in_arc_124):
+            continue
+        tap_124 = np.clip(np.sin(math.pi * t_arc_124) * 1.72, 0.0, 1.0) ** 0.42
+        d_perp_124 = (r_sub_124 - r_cur_124) / max(hw_124, 5.0)
+        dp2_124 = d_perp_124 * d_perp_124
+        w_cross_124 = np.exp(-3.55 * dp2_124 * dp2_124)
+        br_124 = np.clip(0.84 + 0.34 * np.sin(d_perp_124 * 4.6 + float(r124_i) * 2.3), 0.38, 1.22)
+        c124_0 = c_r124_water_hi if is_hi_124 else c_r124_water_dp
+        c124_1 = c_r124_water_lo if is_hi_124 else c_r124_water_dp
+        rib_a124 = np.where(in_arc_124, np.clip(alp_124 * tap_124 * w_cross_124 * br_124, 0.0, 0.48), 0.0).astype(np.float32)
+        rib_a124 = np.where(td_mask_full[y0_124:y1_124, x0_124:x1_124], 0.0, rib_a124)
+        cm_124 = np.clip(0.5 + 0.5 * d_perp_124, 0.0, 1.0)[..., None]
+        col_124 = (c124_0[None, None, :] * (1.0 - cm_124) + c124_1[None, None, :] * cm_124).astype(np.float32)
+        p_124 = bg_arc_canvas[y0_124:y1_124, x0_124:x1_124]
+        p_124[:] = p_124 * (1.0 - rib_a124[..., None]) + col_124 * rib_a124[..., None]
+        bg_arc_h[y0_124:y1_124, x0_124:x1_124] = bg_arc_h[y0_124:y1_124, x0_124:x1_124] + rib_a124 * (0.84 * strength)
+
     pet_rim_blur1 = _gauss_f32(td_alpha_full, sigma=max(2.4, 3.6 * s))
     pet_rim_blur2 = _gauss_f32(td_alpha_full, sigma=max(7.2, 10.6 * s))
     pet_rim_blur3 = _gauss_f32(td_alpha_full, sigma=max(14.0, 20.5 * s))
@@ -3328,8 +3383,11 @@ def sculpt_macro_white_petal(
     outer_bloom_w = np.clip(pet_rim_blur3 * bloom_swirl_116 * (1.0 - td_alpha_full) * 0.38 * strength, 0.0, 0.36)
     c_warm_ivory_bloom = np.array([0.708, 0.790, 0.888], dtype=np.float32)  # soft atmospheric moonlit periwinkle-silver inner glow
     c_pale_blue_bloom  = np.array([0.392, 0.522, 0.682], dtype=np.float32)  # atmospheric moonlit slate-blue center halo (hue ~214 deg)
+    c_r124_edge_halo   = np.array([0.742, 0.808, 0.896], dtype=np.float32)  # Round 124 subtle translucent pearlescent atmospheric edge halo (hue 214.3 deg)
+    r124_edge_halo_w = np.clip(pet_rim_blur1 * (0.72 + 0.28 * bloom_swirl_116) * (1.0 - td_alpha_full) * 0.08 * strength, 0.0, 0.08)
     bg_arc_canvas = bg_arc_canvas * (1.0 - outer_bloom_w[..., None]) + c_pale_blue_bloom[None, None, :] * outer_bloom_w[..., None]
     bg_arc_canvas = bg_arc_canvas * (1.0 - inner_bloom_w[..., None]) + c_warm_ivory_bloom[None, None, :] * inner_bloom_w[..., None]
+    bg_arc_canvas = bg_arc_canvas * (1.0 - r124_edge_halo_w[..., None]) + c_r124_edge_halo[None, None, :] * r124_edge_halo_w[..., None]
 
     # Round 105..118 + Round 122: Velvety midnight-indigo outer corners (#081426) smoothly framing
     # the expressive broad indigo-slate hog-bristle swirls (0% cyan_teal)!
@@ -3788,6 +3846,35 @@ def sculpt_macro_white_petal(
     w_r122_lip = np.clip(0.28 * r122_scallop_lip, 0.0, 0.30)[..., None]
     pet_col = pet_col * (1.0 - w_r122_lip) + p_r122_ivory_ridge[None, None, :] * w_r122_lip
     ridge_height_acc = (ridge_height_acc + r122_ridge_acc + 0.08 * r122_scallop_lip).astype(np.float32)
+
+    # Round 124: Luminous pearlescent silk-ribbon highlight folds (#FFFDF6-derived) sweeping from the pinched
+    # lower-left tip into the ruffled, softly curled upper-right crown against crisp cool dove-slate inner-cup
+    # fold valleys (#9EAEC8-derived) — strictly before silky zero-mottle polish!
+    p_r124_pearl_ribbon = np.array([0.978, 0.962, 0.856], dtype=np.float32)  # #FFFDF6-derived luminous pearlescent cream-white silk ribbon (R-B=0.122)
+    p_r124_dove_valley  = np.array([0.620, 0.682, 0.784], dtype=np.float32)  # #9EAEC8 crisp cool dove-slate inner-cup fold valley (B-R=0.164)
+    r124_crown_curl = (
+        np.exp(-(((v_p + 0.86 - 0.036 * np.sin(u_p * 10.8 - 0.5)) / 0.092) ** 2))
+        * np.clip((u_p - 0.30) / 0.18, 0.0, 1.0)
+        * np.clip((0.992 - u_p) / 0.032, 0.0, 1.0)
+    ).astype(np.float32)
+    r124_ribbon_acc = np.zeros_like(u_p, dtype=np.float32)
+    for vt_124, ua_124, vw_124, wh_124, ws_124 in (
+        (-0.54, -0.055, 0.092, 0.22, 0.12),
+        (-0.22, -0.015, 0.094, 0.24, 0.14),
+        (+0.10, +0.025, 0.098, 0.20, 0.15),
+        (+0.40, +0.060, 0.102, 0.15, 0.13),
+    ):
+        vp_124 = vt_124 * fan_120 + ua_124 * np.sin(math.pi * (u_p ** 0.85))
+        gh_124 = np.exp(-(((v_curve - vp_124) / vw_124) ** 2)) * vein_env_120 * upper_cup_hi_mask
+        gs_124 = np.exp(-(((v_curve - (vp_124 + 0.088 * fan_120)) / (vw_124 * 1.28)) ** 2)) * vein_env_120
+        w_s124 = np.clip(ws_124 * gs_124, 0.0, 0.16)[..., None]
+        w_h124 = np.clip(wh_124 * gh_124, 0.0, 0.24)[..., None]
+        pet_col = pet_col * (1.0 - w_s124) + p_r124_dove_valley[None, None, :] * w_s124
+        pet_col = pet_col * (1.0 - w_h124) + p_r124_pearl_ribbon[None, None, :] * w_h124
+        r124_ribbon_acc += (0.05 * gh_124 - 0.04 * gs_124).astype(np.float32)
+    w_r124_crown = np.clip(0.24 * r124_crown_curl, 0.0, 0.26)[..., None]
+    pet_col = pet_col * (1.0 - w_r124_crown) + p_r124_pearl_ribbon[None, None, :] * w_r124_crown
+    ridge_height_acc = (ridge_height_acc + r124_ribbon_acc + 0.06 * r124_crown_curl).astype(np.float32)
 
     # Round 116: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
     # (keeps mottle_resid < 0.012 while preserving full sculptural DR >= 0.31 and razor-crisp outer silhouette!)
