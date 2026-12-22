@@ -902,11 +902,11 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ry_row = _ridge_y(np.arange(W, dtype=np.float32), W, H)
     ry_2d = ry_row[None, :]
 
-    # Round 79..109 + Round 116 + Round 128 + Round 130: Richer horizon-to-zenith summer cerulean sky gradient
-    # (#669ED0 -> #B6D6EA-anchored, all hues > 204.0 deg, 0% cyan_teal!) framing sculptural cumulus banks
-    c_zen = (sky["zenith"].astype(np.float32) * 0.08 + np.array([0.400, 0.620, 0.816], dtype=np.float32) * 0.92).astype(np.float32)  # #669ED0 Round 130 richer summer cerulean zenith (hue ~208.3 deg)
-    c_mid = (sky["mid_sky"].astype(np.float32) * 0.08 + np.array([0.542, 0.728, 0.874], dtype=np.float32) * 0.92).astype(np.float32)  # Round 130 richer summer cerulean mid-sky (hue ~206.4 deg)
-    c_hor = (sky["horizon"].astype(np.float32) * 0.08 + np.array([0.692, 0.822, 0.912], dtype=np.float32) * 0.92).astype(np.float32)  # #B6D6EA-anchored Round 130 horizon cerulean (hue ~204.5 deg)
+    # Round 79..109 + Round 116 + Round 128 + Round 130 + Round 136: Deepened upper-sky zenith cerulean
+    # (#5F98CC -> #B6D6EA-anchored, all hues > 204.0 deg, 0% cyan_teal!) with soft pale luminous horizon transition
+    c_zen = (sky["zenith"].astype(np.float32) * 0.08 + np.array([0.372, 0.596, 0.802], dtype=np.float32) * 0.92).astype(np.float32)  # #5F98CC Round 136 deepened summer cerulean zenith (hue ~208.7 deg)
+    c_mid = (sky["mid_sky"].astype(np.float32) * 0.08 + np.array([0.534, 0.722, 0.872], dtype=np.float32) * 0.92).astype(np.float32)  # Round 136 summer cerulean mid-sky (hue ~206.5 deg)
+    c_hor = (sky["horizon"].astype(np.float32) * 0.08 + np.array([0.692, 0.822, 0.912], dtype=np.float32) * 0.92).astype(np.float32)  # #B6D6EA-anchored soft pale luminous horizon cerulean (hue ~204.5 deg)
     c_sun_glow = np.array([0.958, 0.942, 0.886], dtype=np.float32)
     sky_t = np.clip(yy / np.maximum(ry_2d + 22.0 * s, 1.0), 0.0, 1.0)
     t1 = np.clip(sky_t / 0.46, 0.0, 1.0)[..., None]
@@ -959,9 +959,9 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.048,
         )
 
-    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101 + Round 109: Luminous cerulean-azure -> pale horizon gouache wash
-    c_cerulean_hi = np.array([0.812, 0.880, 0.928], dtype=np.float32)  # #CFE0ED clean pale horizon haze
-    c_cerulean_dp = np.array([0.426, 0.638, 0.840], dtype=np.float32)  # #6DA3D6 luminous cerulean-azure zenith (hue ~209.3 deg)
+    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101 + Round 109 + Round 136: Deepened zenith cerulean-azure -> soft pale luminous horizon gouache wash
+    c_cerulean_hi = np.array([0.812, 0.880, 0.928], dtype=np.float32)  # #CFE0ED clean pale luminous horizon haze
+    c_cerulean_dp = np.array([0.392, 0.612, 0.820], dtype=np.float32)  # #649CD1 Round 136 deepened summer cerulean zenith (hue ~209.2 deg)
     for di in range(40):
         dy_s = float(rng_s.uniform(-6.0, 315.0)) * s
         dx0 = float(rng_s.uniform(-110.0 * s, W * 0.80))
@@ -994,24 +994,25 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     import stroke_engine as _se_cloud
 
-    # Round 85..109 + Round 116 + Round 118 + Round 132: Chunkier, flat-bottomed drifting cumulus banks with
-    # sunlit warm-ivory tops (#FAF5E6) and cool slate-blue bases (#9AB0C6) over the softened #B8D4E6 horizon!
-    c_r85_shd_deep = np.array([0.604, 0.690, 0.776], dtype=np.float32)  # #9AB0C6 Round 132 cool slate-blue cumulus base (hue 210.0 deg)
-    c_r85_halftone = np.array([0.718, 0.780, 0.862], dtype=np.float32)  # Round 132 airy slate-blue halftone bridge
-    c_r85_cream    = np.array([0.968, 0.950, 0.892], dtype=np.float32)  # Round 132 chunky sunlit warm-cream cumulus body
-    c_r85_rim      = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 Round 132 sunlit warm-ivory cumulus top crown
+    # Round 85..109 + Round 116 + Round 118 + Round 132 + Round 136: Articulated warm-cream crowns (#FCF5E2 / #FAF2DC)
+    # and soft cool periwinkle undersides (#8DA4C4 / #AEC0DA) on UL & UR horizon cumulus banks over #B8D4E6 horizon!
+    c_r85_shd_deep = np.array([0.553, 0.643, 0.769], dtype=np.float32)  # #8DA4C4 Round 136 soft cool periwinkle cumulus underside (hue 215.0 deg)
+    c_r85_halftone = np.array([0.682, 0.753, 0.855], dtype=np.float32)  # #AEC0DA Round 136 airy cool periwinkle halftone bridge
+    c_r85_cream    = np.array([0.980, 0.949, 0.863], dtype=np.float32)  # #FAF2DC Round 136 articulated sunlit warm-cream cumulus body
+    c_r85_rim      = np.array([0.988, 0.961, 0.886], dtype=np.float32)  # #FCF5E2 Round 136 articulated warm-cream cumulus top crown
 
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
     aa_c = max(0.58, min(0.78, 0.72 * s))
 
-    # Cloud 1 (Round 126..132): Chunkier, flat-bottomed billowing upper-left cumulus bank (x ~ 0.00..0.26)
+    # Cloud 1 (Round 126..136): Articulated upper-left cumulus bank (x ~ 0.00..0.26) with sculpted warm-cream crowns & soft cool periwinkle undersides
     ul_cumulus_lobes = [
-        (( 14.0 * s + cloud_dx),  34.0 * s, 102.0 * s, 56.0 * s, math.radians(-10.0), +0.26),  # Round 132 chunky UL edge crown
-        (( 98.0 * s + cloud_dx),  26.0 * s, 120.0 * s, 62.0 * s, math.radians( -4.0), +0.32),  # Round 132 grand chunky UL puff peak
-        ((190.0 * s + cloud_dx),  46.0 * s, 104.0 * s, 54.0 * s, math.radians( +6.0), +0.24),  # Round 132 sculpted UL mid-shoulder
-        ((272.0 * s + cloud_dx),  70.0 * s,  78.0 * s, 38.0 * s, math.radians(+12.0), +0.12),  # Round 132 trailing UL puff edge
-        (( 88.0 * s + cloud_dx),  86.0 * s, 114.0 * s, 30.0 * s, math.radians( -2.0), -0.22),  # Round 132 flat-bottomed cool slate-blue base
-        ((192.0 * s + cloud_dx),  88.0 * s,  98.0 * s, 26.0 * s, math.radians( +1.0), -0.22),
+        (( 14.0 * s + cloud_dx),  34.0 * s, 102.0 * s, 56.0 * s, math.radians(-10.0), +0.28),  # Round 136 articulated UL edge crown
+        (( 96.0 * s + cloud_dx),  22.0 * s, 116.0 * s, 60.0 * s, math.radians( -4.0), +0.35),  # Round 136 articulated UL puff peak
+        ((152.0 * s + cloud_dx),  32.0 * s,  78.0 * s, 44.0 * s, math.radians( +2.0), +0.32),  # Round 136 secondary articulated warm-cream turret
+        ((202.0 * s + cloud_dx),  48.0 * s,  98.0 * s, 50.0 * s, math.radians( +6.0), +0.24),  # Round 136 sculpted UL mid-shoulder
+        ((274.0 * s + cloud_dx),  70.0 * s,  78.0 * s, 38.0 * s, math.radians(+12.0), +0.12),  # Round 136 trailing UL puff edge
+        (( 88.0 * s + cloud_dx),  86.0 * s, 114.0 * s, 30.0 * s, math.radians( -2.0), -0.24),  # Round 136 soft cool periwinkle base
+        ((192.0 * s + cloud_dx),  88.0 * s,  98.0 * s, 26.0 * s, math.radians( +1.0), -0.24),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1032,8 +1033,8 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         seed=85301,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.24,
-        shadow_bias=0.006,
+        shadow_facet_contrast=1.30,
+        shadow_bias=0.008,
     )
 
     # Cloud 1b (Round 101 + Round 128 + Round 132): Chunkier flat-bottomed mid-left drifting cumulus bank
@@ -1067,19 +1068,20 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         shadow_bias=0.010,
     )
 
-    # Cloud 2 (Round 96..132): Chunkier, flat-bottomed upper-right cumulus bank (x ~ 0.64..0.98)
-    c_r96_ur_under = np.array([0.604, 0.690, 0.776], dtype=np.float32)  # #9AB0C6 Round 132 cool slate-blue UR flat base
-    c_r99_ur_rim   = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 Round 132 sunlit warm-ivory UR crown
+    # Cloud 2 (Round 96..136): Articulated upper-right cumulus bank (x ~ 0.64..0.98) with warm-cream crowns & soft cool periwinkle undersides
+    c_r96_ur_under = np.array([0.553, 0.643, 0.769], dtype=np.float32)  # #8DA4C4 Round 136 soft cool periwinkle UR underside
+    c_r99_ur_rim   = np.array([0.988, 0.961, 0.886], dtype=np.float32)  # #FCF5E2 Round 136 articulated warm-cream UR crown
     dx_ur = cloud_dx * 0.88
     ur_cumulus_lobes = [
-        (( 822.0 * s + dx_ur),  82.0 * s,  72.0 * s, 32.0 * s, math.radians(-10.0), +0.16),
-        (( 904.0 * s + dx_ur),  60.0 * s,  92.0 * s, 42.0 * s, math.radians( -6.0), +0.22),
-        (( 992.0 * s + dx_ur),  34.0 * s, 108.0 * s, 54.0 * s, math.radians( -4.0), +0.28),
-        ((1092.0 * s + dx_ur),  24.0 * s, 120.0 * s, 60.0 * s, math.radians( +2.0), +0.30),
-        ((1194.0 * s + dx_ur),  38.0 * s, 106.0 * s, 52.0 * s, math.radians( +6.0), +0.24),
+        (( 822.0 * s + dx_ur),  82.0 * s,  72.0 * s, 32.0 * s, math.radians(-10.0), +0.18),
+        (( 904.0 * s + dx_ur),  58.0 * s,  90.0 * s, 42.0 * s, math.radians( -6.0), +0.25),
+        (( 992.0 * s + dx_ur),  30.0 * s, 104.0 * s, 52.0 * s, math.radians( -4.0), +0.32),
+        ((1090.0 * s + dx_ur),  20.0 * s, 114.0 * s, 58.0 * s, math.radians( +2.0), +0.35),
+        ((1156.0 * s + dx_ur),  30.0 * s,  82.0 * s, 46.0 * s, math.radians( +4.0), +0.30),  # Round 136 articulated UR crown puff
+        ((1204.0 * s + dx_ur),  40.0 * s,  98.0 * s, 48.0 * s, math.radians( +6.0), +0.24),
         ((1266.0 * s + dx_ur),  62.0 * s,  84.0 * s, 38.0 * s, math.radians(+10.0), +0.12),
-        ((1008.0 * s + dx_ur),  82.0 * s, 108.0 * s, 26.0 * s, math.radians( -1.0), -0.22),  # Flat-bottomed #9AB0C6 base
-        ((1150.0 * s + dx_ur),  80.0 * s, 112.0 * s, 26.0 * s, math.radians( +1.0), -0.22),
+        ((1008.0 * s + dx_ur),  82.0 * s, 108.0 * s, 26.0 * s, math.radians( -1.0), -0.24),  # Soft cool periwinkle #8DA4C4 base
+        ((1150.0 * s + dx_ur),  80.0 * s, 112.0 * s, 26.0 * s, math.radians( +1.0), -0.24),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1101,7 +1103,7 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         mask=sky_only_mask,
         base_tangent_dabs=True,
         shadow_facet_contrast=1.36,
-        shadow_bias=0.016,
+        shadow_bias=-0.012,
     )
 
     # Cloud 3 (Round 101..132): Chunkier flat-bottomed mid-right drifting cumulus bank
@@ -2547,6 +2549,46 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             )
             if is_seed_stalk:
                 _draw_wispy_seed_head(canvas, pose_hb, s, draw_stamp, fp_b, blade_seed=69.0 + float(hb_idx) * 1.43)
+
+    # Layer 2B-1c (Round 136): Taller, airier golden-olive arching grass blades woven into the far-right midground
+    # strictly behind Amy's dark hair (painted BEFORE _paint_amy_placeholder so her sunlit face/cheek stay 100%
+    # unobstructed and locked strictly to `t_wind` -> exact 0.0 hold stillness on 132 == 133!)
+    c_r136_fr_root = np.array([0.333, 0.388, 0.149], dtype=np.float32)  # #556326 warm olive-moss blade root
+    c_r136_fr_mid  = np.array([0.698, 0.675, 0.290], dtype=np.float32)  # #B2AC4A airy golden-olive arching blade mid
+    c_r136_fr_sun  = np.array([0.784, 0.745, 0.353], dtype=np.float32)  # #C8BE5A sunlit golden-olive arching crest
+    c_r136_fr_tip  = np.array([0.878, 0.831, 0.447], dtype=np.float32)  # #E0D472 airy golden-straw tip glint
+    rng_r136_fr = np.random.default_rng(1360503)
+    for fri in range(14):
+        u_fr = 0.75 + (float(fri) + float(rng_r136_fr.uniform(0.10, 0.90))) * (0.24 / 14.0)
+        x_fr = u_fr * float(W)
+        ry_fr = float(_ridge_y(x_fr, W, H))
+        y_fr = ry_fr + float(rng_r136_fr.uniform(24.0, 148.0)) * s
+        counter_fr = (fri % 3 == 0)
+        lean_fr = math.radians(float(rng_r136_fr.uniform(-22.0, -8.0)) if counter_fr else float(rng_r136_fr.uniform(10.0, 28.0)))
+        droop_fr = math.radians(float(rng_r136_fr.uniform(-54.0, -28.0)) if counter_fr else float(rng_r136_fr.uniform(28.0, 58.0)))
+        len_fr = float(rng_r136_fr.uniform(118.0, 188.0)) * s
+        wid_fr = float(rng_r136_fr.uniform(3.8, 6.8)) * s
+        pose_fr = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=x_fr, y_root=y_fr, depth=0.34 + float(rng_r136_fr.uniform(0.0, 0.20)), length=len_fr,
+            base_angle_rad=-0.5 * math.pi + lean_fr, rest_droop_rad=droop_fr * 0.76,
+            t_sec=t_wind, n_segments=7, stiffness=float(rng_r136_fr.uniform(0.74, 1.06)),
+            gust_settle=gust_settle, width_base=wid_fr, blade_seed=136.0 + float(fri) * 2.17,
+            x_span=float(W), wind_amp=0.28,
+        )
+        _draw_cantilever_ribbon_blade(
+            canvas, pose_fr,
+            c_root=c_r136_fr_root,
+            c_under=_C_SAGE_LO,
+            c_mid=c_r136_fr_mid,
+            c_sun=c_r136_fr_sun,
+            c_edge=c_r136_fr_tip,
+            alpha=0.82,
+            blade_seed=136.0 + float(fri) * 2.17,
+            sun_boost=0.80,
+            edge_strength=0.40,
+            haze_k=0.05, sky_hor=sky_hor,
+            plane_bias=0.20 if (fri % 2 == 0) else -0.12,
+        )
 
     # Layer 2B-1c (Round 105): Softer, overlapping painterly golden-olive & warm-wheat horizon grass tuft clusters
     # breaking up the upper meadow horizon line organically along `_ridge_y` (locked to `t_wind` -> 0.0 hold drift!)
