@@ -965,25 +965,28 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.048,
         )
 
-    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101 + Round 109 + Round 136: Deepened zenith cerulean-azure -> soft pale luminous horizon gouache wash
-    c_cerulean_hi = np.array([0.812, 0.880, 0.928], dtype=np.float32)  # #CFE0ED clean pale luminous horizon haze
-    c_cerulean_dp = np.array([0.392, 0.612, 0.820], dtype=np.float32)  # #649CD1 Round 136 deepened summer cerulean zenith (hue ~209.2 deg)
-    for di in range(40):
+    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101 + Round 109 + Round 136 + Round 140:
+    # Softer pale cerulean-periwinkle flat-brush horizontal sky sweeps (hue ~210..214 deg, 0% cyan_teal)
+    # nudging 05-03a mean luma gently toward ~0.598-0.603 for tighter daylight_arc_luma_std!
+    c_cerulean_hi = np.array([0.788, 0.858, 0.916], dtype=np.float32)  # #C9DBEA Round 140 soft pale cerulean-periwinkle horizon haze
+    c_cerulean_dp = np.array([0.388, 0.588, 0.796], dtype=np.float32)  # #6396CB Round 140 softer cerulean-periwinkle zenith (hue 210.4 deg)
+    c_r140_peri_mid = np.array([0.565, 0.706, 0.855], dtype=np.float32)  # #90B4DA Round 140 pale cerulean-periwinkle horizontal sweep (hue 210.8 deg)
+    for di in range(44):
         dy_s = float(rng_s.uniform(-6.0, 315.0)) * s
         dx0 = float(rng_s.uniform(-110.0 * s, W * 0.80))
-        dlen = float(rng_s.uniform(280.0, 620.0)) * s
+        dlen = float(rng_s.uniform(300.0, 650.0)) * s
         dt = float(np.clip(dy_s / (295.0 * s), 0.0, 1.0))
         d_base = c_zen * (1.0 - dt) + c_hor_haze * dt
         d_tint = c_cerulean_dp * (1.0 - dt) + c_cerulean_hi * dt
-        d_col0 = np.clip(0.46 * d_base + 0.54 * d_tint, 0.05, 0.948).astype(np.float32)
-        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.94, 1.06)), 0.05, 0.948).astype(np.float32)
+        d_col0 = np.clip(0.36 * d_base + 0.42 * d_tint + 0.22 * c_r140_peri_mid, 0.05, 0.942).astype(np.float32)
+        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.94, 1.05)), 0.05, 0.942).astype(np.float32)
         bi_d = di % len(brd_b)
         draw_curved_stroke(
-            canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(-6.0, 12.0)) * s,
-            float(rng_s.uniform(-10.0, 10.0)) * s, float(rng_s.uniform(24.0, 48.0)) * s,
-            brd_b[bi_d] if (di % 2 == 0) else flt_b[di % len(flt_b)],
-            d_col0, d_col1, float(rng_s.uniform(0.22, 0.34)),
-            val_mod_tex=(brd_v[bi_d] if brd_v is not None else None), val_strength=0.064,
+            canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(-4.0, 8.0)) * s,
+            float(rng_s.uniform(-7.0, 7.0)) * s, float(rng_s.uniform(26.0, 52.0)) * s,
+            flt_b[di % len(flt_b)] if (di % 3 != 0) else brd_b[bi_d],
+            d_col0, d_col1, float(rng_s.uniform(0.24, 0.36)),
+            val_mod_tex=(flt_v[di % len(flt_v)] if (di % 3 != 0 and flt_v is not None) else (brd_v[bi_d] if brd_v is not None else None)), val_strength=0.058,
             capillary_rim=0.0,
         )
 
@@ -1000,13 +1003,13 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     import stroke_engine as _se_cloud
 
-    # Round 85..109 + Round 116 + Round 118 + Round 132 + Round 136 + Round 138: Sculptural flat-bottomed horizon
-    # cumulus banks with crisp 笔锋 brushwork, sunlit warm-cream crowns (#FDF6E4 / #FAF3DE), and cool
-    # periwinkle-lavender undersides (#889EC2 / #A9BCD8) over the soft pale-azure #C2DCEB horizon glow!
-    c_r85_shd_deep = np.array([0.533, 0.620, 0.761], dtype=np.float32)  # #889EC2 Round 138 cool periwinkle-lavender cumulus underside (hue 217.2 deg)
-    c_r85_halftone = np.array([0.663, 0.737, 0.847], dtype=np.float32)  # #A9BCD8 Round 138 airy periwinkle-lavender halftone bridge
-    c_r85_cream    = np.array([0.980, 0.953, 0.871], dtype=np.float32)  # #FAF3DE Round 138 sunlit warm-cream cumulus body
-    c_r85_rim      = np.array([0.992, 0.965, 0.894], dtype=np.float32)  # #FDF6E4 Round 138 crisp warm-cream cumulus top crown
+    # Round 85..109 + Round 116 + Round 118 + Round 132 + Round 136 + Round 138 + Round 140: Sculptural flat-bottomed horizon
+    # cumulus banks with crisp warm-cream crests (#FDF7E6 / #FAF3DE) and subtle cool-blue undersides (#8CA3C6 / #AEC0DB)
+    # floating over the softer pale cerulean-periwinkle horizontal sky sweeps!
+    c_r85_shd_deep = np.array([0.549, 0.639, 0.776], dtype=np.float32)  # #8CA3C6 Round 140 subtle cool-blue cumulus underside (hue 216.2 deg)
+    c_r85_halftone = np.array([0.682, 0.753, 0.859], dtype=np.float32)  # #AEC0DB Round 140 airy cool-blue halftone bridge
+    c_r85_cream    = np.array([0.980, 0.953, 0.871], dtype=np.float32)  # #FAF3DE Round 140 sunlit warm-cream cumulus body
+    c_r85_rim      = np.array([0.992, 0.969, 0.902], dtype=np.float32)  # #FDF7E6 Round 140 crisp warm-cream cumulus crest
 
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
     aa_c = max(0.56, min(0.74, 0.68 * s))
@@ -3110,6 +3113,54 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             plane_bias=0.24 if (r138_i % 2 == 0) else -0.14,
         )
 
+    # Layer 4a-r140 (Round 140): Bolder, sweeping curved broad-brush gouache foreground framing grass blades
+    # (deep olive-umber bases #2B3411/#3A4519 transitioning into warm sunlit straw-gold edges #D6C269/#E6D682)
+    # framing Amy's reclining silhouette cleanly without obscuring her sunlit face/neck or white linen dress,
+    # strictly locked to cantilever t_wind/gust_settle (exact zero-boiling hold == 0.0)!
+    c_r140_fg_root  = np.array([0.169, 0.204, 0.067], dtype=np.float32)  # #2B3411 deep olive-umber framing grass base
+    c_r140_fg_under = np.array([0.227, 0.271, 0.098], dtype=np.float32)  # #3A4519 shaded olive-umber blade underside
+    c_r140_fg_mid   = np.array([0.525, 0.549, 0.212], dtype=np.float32)  # #868C36 rich broad-brush olive-straw mid-blade
+    c_r140_fg_sun   = np.array([0.839, 0.761, 0.412], dtype=np.float32)  # #D6C269 warm sunlit straw-gold blade highlight
+    c_r140_fg_edge  = np.array([0.902, 0.839, 0.510], dtype=np.float32)  # #E6D682 luminous straw-gold sweeping edge
+    r140_fg_frame_specs = [
+        # (u_root, y_off, len_px, wid_px, lean_deg, droop_deg, stiff, seed)
+        # Left sweeping curved foreground framing cluster (stays clear of Amy's white dress torso & face)
+        (0.006, 16.0, 560.0, 23.5,  14.0,  34.0, 1.04, 1400.1),
+        (0.044, 16.0, 520.0, 22.0,  19.0,  42.0, 1.02, 1400.5),
+        (0.088, 18.0, 470.0, 21.0,  22.0,  46.0, 1.00, 1400.9),
+        (0.140, 20.0, 340.0, 19.5,  16.0,  36.0, 0.98, 1401.3),
+        (0.024, 18.0, 410.0, 20.5, -10.0, -24.0, 1.01, 1401.7),
+        # Lower-edge subtle deep-umber anchor sweeps strictly below Amy's white linen dress
+        (0.215, 22.0, 165.0, 18.5,  26.0,  44.0, 0.96, 1402.1),
+        (0.460, 22.0, 148.0, 17.5, -24.0, -40.0, 0.96, 1402.5),
+        # Right sweeping curved foreground framing cluster (frames outer dark hair without touching face/neck)
+        (0.896, 18.0, 460.0, 21.0, -22.0, -46.0, 1.00, 1402.9),
+        (0.946, 16.0, 520.0, 22.5, -18.0, -40.0, 1.02, 1403.3),
+        (0.986, 16.0, 560.0, 23.5, -14.0, -34.0, 1.04, 1403.7),
+    ]
+    dress_and_face_excl = (face_excl_mask | char_mask)
+    for r140_i, (u_l, y_l, len_l, wid_l, lean_l, droop_l, st_l, sd_l) in enumerate(r140_fg_frame_specs):
+        pose_r140 = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=u_l * float(W), y_root=float(H) + y_l * s, depth=0.992, length=len_l * s,
+            base_angle_rad=-0.5 * math.pi + math.radians(lean_l),
+            rest_droop_rad=math.radians(droop_l * 0.72),
+            t_sec=t_wind, n_segments=9, stiffness=st_l,
+            gust_settle=gust_settle, width_base=wid_l * s, blade_seed=sd_l,
+            x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.92,
+        )
+        _draw_cantilever_ribbon_blade(
+            canvas, pose_r140,
+            c_root=c_r140_fg_root,
+            c_under=c_r140_fg_under,
+            c_mid=c_r140_fg_mid,
+            c_sun=c_r140_fg_sun,
+            c_edge=c_r140_fg_edge,
+            alpha=0.95, blade_seed=sd_l,
+            sun_boost=0.76, edge_strength=0.68,
+            face_excl_mask=dress_and_face_excl,
+            plane_bias=0.22 if (r140_i % 2 == 0) else -0.18,
+        )
+
     # Round 83 + Round 96 + Round 107 + Round 111: Lower-foreground sage-olive shading glaze + deeper very
     # bottom-edge olive-moss foreground grass roots (v in 0.86..1.00) for shallow-DOF framing (strictly outside Amy!)
     fg_depth_m = (
@@ -3322,6 +3373,52 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         _draw_feathered_gouache_wildflower(
             canvas, tbx, tby, max(br_px * 0.84 * s, 3.3 * s), 0.72 * b4i + 0.35, float(b4i) * 1.9 + 128.0,
             c_r128_blossom_white, fl_ochre_center, excl_m=wildflower_excl_mask,
+            draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
+        )
+
+    # Round 140: Delicate crisp 4-petal white wildflowers nestled in the mid/foreground grass around Amy's dress
+    # (strictly masked outside face_excl_mask & wildflower_excl_mask, locked to cantilever t_wind -> 0.0 hold drift!)
+    r140_4petal_blossoms = [
+        (0.112, 0.742, 4.6, 36.0,  0.20,  0.18),
+        (0.194, 0.678, 4.4, 34.0, -0.16, -0.14),
+        (0.272, 0.696, 4.4, 34.0,  0.18,  0.16),
+        (0.358, 0.668, 4.2, 32.0, -0.16, -0.14),
+        (0.452, 0.654, 4.2, 32.0,  0.16,  0.14),
+        (0.236, 0.904, 4.6, 30.0,  0.18,  0.16),
+        (0.342, 0.918, 4.4, 28.0, -0.16, -0.14),
+        (0.438, 0.910, 4.4, 28.0,  0.16,  0.14),
+        (0.846, 0.748, 4.6, 36.0, -0.18, -0.16),
+        (0.908, 0.846, 4.8, 34.0, -0.20, -0.18),
+    ]
+    c_r140_blossom_white = np.array([0.984, 0.976, 0.941], dtype=np.float32)  # #FBF9F0 delicate crisp 4-petal white wildflower
+    for b140i, (bu_x, bu_y, br_px, bstem_l, blean_r, bdroop_r) in enumerate(r140_4petal_blossoms):
+        bfx = bu_x * float(W)
+        bfy = bu_y * float(H)
+        stalk_b140 = float(bstem_l) * s
+        pose_b140 = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=bfx, y_root=bfy + stalk_b140, depth=0.92, length=stalk_b140,
+            base_angle_rad=-0.5 * math.pi + float(blean_r), rest_droop_rad=float(bdroop_r),
+            t_sec=t_wind, n_segments=5, stiffness=0.92,
+            gust_settle=gust_settle, width_base=2.2 * s, blade_seed=float(b140i) * 3.3 + 140.4,
+            x_span=float(W), wind_amp=0.25,
+        )
+        tbx = float(pose_b140["points"][-1, 0])
+        tby = float(pose_b140["points"][-1, 1])
+        ibx = int(np.clip(round(tbx), 0, W - 1))
+        iby = int(np.clip(round(tby), 0, H - 1))
+        if wildflower_excl_mask[iby, ibx] or char_mask[iby, ibx]:
+            continue
+        _draw_cantilever_ribbon_blade(
+            canvas, pose_b140,
+            c_root=c_r140_fg_root, c_under=c_r140_fg_under, c_mid=_C_SAGE_LO,
+            c_sun=_C_SAGE_HI, c_edge=c_r140_fg_sun,
+            alpha=0.90, blade_seed=float(b140i) * 3.3 + 140.4,
+            sun_boost=0.52, edge_strength=0.22,
+            face_excl_mask=dress_and_face_excl,
+        )
+        _draw_feathered_gouache_wildflower(
+            canvas, tbx, tby, max(br_px * 0.86 * s, 3.4 * s), 0.78 * b140i + 0.25, float(b140i) * 2.1 + 140.0,
+            c_r140_blossom_white, fl_ochre_center, excl_m=dress_and_face_excl,
             draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
         )
 
