@@ -902,11 +902,11 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ry_row = _ridge_y(np.arange(W, dtype=np.float32), W, H)
     ry_2d = ry_row[None, :]
 
-    # Round 79..109 + Round 116 + Round 128: Crisp summer cerulean sky pockets (#6DA6D6 -> #A8CBE4) above the
-    # meadow ridge (breaking up the continuous pale-white horizon cloud band; all hues > 204.5 deg, 0% cyan_teal!)
-    c_zen = (sky["zenith"].astype(np.float32) * 0.10 + np.array([0.427, 0.651, 0.839], dtype=np.float32) * 0.90).astype(np.float32)  # #6DA6D6 crisp summer cerulean zenith (hue ~207.4 deg)
-    c_mid = (sky["mid_sky"].astype(np.float32) * 0.10 + np.array([0.556, 0.734, 0.876], dtype=np.float32) * 0.90).astype(np.float32)  # Round 128 airy summer cerulean mid-sky (hue ~206.6 deg)
-    c_hor = (sky["horizon"].astype(np.float32) * 0.10 + np.array([0.659, 0.796, 0.894], dtype=np.float32) * 0.90).astype(np.float32)  # #A8CBE4 Round 128 open cerulean horizon pocket (hue ~205.0 deg)
+    # Round 79..109 + Round 116 + Round 128 + Round 130: Richer horizon-to-zenith summer cerulean sky gradient
+    # (#669ED0 -> #B6D6EA-anchored, all hues > 204.0 deg, 0% cyan_teal!) framing sculptural cumulus banks
+    c_zen = (sky["zenith"].astype(np.float32) * 0.08 + np.array([0.400, 0.620, 0.816], dtype=np.float32) * 0.92).astype(np.float32)  # #669ED0 Round 130 richer summer cerulean zenith (hue ~208.3 deg)
+    c_mid = (sky["mid_sky"].astype(np.float32) * 0.08 + np.array([0.542, 0.728, 0.874], dtype=np.float32) * 0.92).astype(np.float32)  # Round 130 richer summer cerulean mid-sky (hue ~206.4 deg)
+    c_hor = (sky["horizon"].astype(np.float32) * 0.08 + np.array([0.692, 0.822, 0.912], dtype=np.float32) * 0.92).astype(np.float32)  # #B6D6EA-anchored Round 130 horizon cerulean (hue ~204.5 deg)
     c_sun_glow = np.array([0.958, 0.942, 0.886], dtype=np.float32)
     sky_t = np.clip(yy / np.maximum(ry_2d + 22.0 * s, 1.0), 0.0, 1.0)
     t1 = np.clip(sky_t / 0.46, 0.0, 1.0)[..., None]
@@ -1004,14 +1004,15 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
     aa_c = max(0.58, min(0.78, 0.72 * s))
 
-    # Cloud 1 (Round 126 + Round 128): Crisp chunky flat-topped UL cumulus puff leaving open cerulean sky pocket to the right
+    # Cloud 1 (Round 126 + Round 128 + Round 130): Billowing upper-left cumulus cloud puff peeking in from
+    # the upper-left edge (x ~ 0.00..0.24, y ~ 0.00..0.20) to balance the upper-right cumulus bank!
     ul_cumulus_lobes = [
-        (( 32.0 * s + cloud_dx),  64.0 * s, 84.0 * s, 43.0 * s, math.radians(-10.0), +0.08),
-        ((106.0 * s + cloud_dx),  41.0 * s, 102.0 * s, 53.0 * s, math.radians( -4.0), +0.26),  # Round 128 crisp chunky flat-topped UL puff
-        ((190.0 * s + cloud_dx),  50.0 * s, 90.0 * s, 48.0 * s, math.radians( +6.0), +0.20),
-        ((258.0 * s + cloud_dx),  68.0 * s, 66.0 * s, 34.0 * s, math.radians(+12.0), +0.08),
-        ((126.0 * s + cloud_dx),  80.0 * s, 96.0 * s, 27.0 * s, math.radians( -2.0), -0.20),  # Clean cool underside belly
-        ((202.0 * s + cloud_dx),  82.0 * s, 80.0 * s, 25.0 * s, math.radians( +2.0), -0.20),
+        (( 14.0 * s + cloud_dx),  34.0 * s, 96.0 * s, 54.0 * s, math.radians(-10.0), +0.26),  # Round 130 billowing UL edge crown
+        (( 96.0 * s + cloud_dx),  28.0 * s, 114.0 * s, 60.0 * s, math.radians( -4.0), +0.32), # Round 130 grand billowing UL puff peak
+        ((186.0 * s + cloud_dx),  46.0 * s, 98.0 * s, 52.0 * s, math.radians( +6.0), +0.24),  # Round 130 sculpted UL mid-shoulder
+        ((264.0 * s + cloud_dx),  70.0 * s, 72.0 * s, 38.0 * s, math.radians(+12.0), +0.12),  # Round 130 trailing UL puff edge (x ~ 0.24)
+        (( 86.0 * s + cloud_dx),  86.0 * s, 108.0 * s, 32.0 * s, math.radians( -3.0), -0.22), # Round 130 cool periwinkle underside belly
+        ((188.0 * s + cloud_dx),  88.0 * s, 92.0 * s, 28.0 * s, math.radians( +2.0), -0.22),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1023,17 +1024,17 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_rim_ivory=c_r85_rim,
         aa_px=aa_c,
         alpha=0.97,
-        base_y=96.0 * s,
+        base_y=112.0 * s,
         base_slope=-0.025,
-        base_undulate_px=5.5 * s,
+        base_undulate_px=6.2 * s,
         wisp_tails=[
-            (262.0 * s + cloud_dx, 76.0 * s, 316.0 * s + cloud_dx, 72.0 * s, 7.6 * s, True, 0.70),
+            (268.0 * s + cloud_dx, 80.0 * s, 322.0 * s + cloud_dx, 76.0 * s, 8.2 * s, True, 0.72),
         ],
         seed=85301,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.18,
-        shadow_bias=0.004,
+        shadow_facet_contrast=1.24,
+        shadow_bias=0.006,
     )
 
     # Cloud 1b (Round 101 + Round 128): Distinct chunky flat-topped mid-left cumulus puff separated by open cerulean pockets
@@ -1425,8 +1426,8 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
     # Round 24..120 + Round 122: Broader, softer warm-ivory sunlit crests (#FAF5E8) against gentle
     # pale-periwinkle shadow folds (#B4C0D4) along Amy's draped reclining linen dress!
     v_lift = 0.0
-    dress_cream_hi = np.array([0.980, 0.961, 0.910], dtype=np.float32)  # #FAF5E8 Round 122 broad soft warm-ivory sunlit crest
-    dress_cream    = np.array([0.962, 0.946, 0.892], dtype=np.float32)  # Round 122 warm sunlit ivory-cream linen body
+    dress_cream_hi = np.array([0.980, 0.961, 0.918], dtype=np.float32)  # #FAF5EA Round 130 warmer ivory-cream sunlit upper dress fold
+    dress_cream    = np.array([0.966, 0.948, 0.898], dtype=np.float32)  # Round 130 warm sunlit ivory-cream linen body
     dress_peri_hi  = np.array([0.796, 0.824, 0.878], dtype=np.float32)  # soft cool pale-periwinkle transition plane
     dress_peri_shd = np.array([0.678, 0.732, 0.822], dtype=np.float32)  # #B4C0D4-harmonized Round 122 gentle pale-periwinkle shadow fold (B-R=0.144)
     dress_peri_dp  = np.array([0.556, 0.620, 0.742], dtype=np.float32)  # Round 122 clean sculptural periwinkle-lavender deep crease
@@ -1513,6 +1514,9 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.24, 0.806 + v_lift, 0.46, 0.756 + v_lift,   3.6, 19.0, dress_cream_hi, 0.95, "flat"),
             (0.30, 0.884 + v_lift, 0.49, 0.834 + v_lift,   5.0, 11.0, dress_peri_shd, 0.78, "broad"),
             (0.36, 0.780 + v_lift, 0.548, 0.738 + v_lift, -3.4, 18.5, dress_cream_hi, 0.95, "flat"),
+            # Round 130: Warmer ivory-cream (#FAF5EA) sunlit upper dress folds catching summer sun above grass tips
+            (0.14, 0.786 + v_lift, 0.38, 0.742 + v_lift,   3.0, 16.5, dress_cream_hi, 0.92, "flat"),
+            (0.34, 0.752 + v_lift, 0.538, 0.712 + v_lift, -3.2, 16.0, dress_cream_hi, 0.92, "flat"),
             (0.18, 0.900 + v_lift, 0.40, 0.854 + v_lift,   4.6, 11.0, dress_peri_dp,  0.74, "broad"),
             # Round 120: Sharper broad sunlit warm-ivory crests (#FCF8EE) vs clean cool periwinkle-lavender troughs (#A8B6CE)
             (0.15, 0.790 + v_lift, 0.39, 0.744 + v_lift,   3.0, 16.5, dress_cream_hi,  0.94, "flat"),
@@ -2866,6 +2870,15 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.244, 22.0, 182.0,  8.6,  22.0,  42.0, 0.89, 1282.5),  # organic skirt-overlapping golden-olive blade
         ( 0.332, 24.0, 168.0,  8.0, -18.0, -36.0, 0.88, 1282.9),  # counter-sweeping deep-moss blade over lower skirt
         ( 0.422, 24.0, 154.0,  7.4,  20.0,  38.0, 0.87, 1283.3),  # organic golden-olive blade tucking across lower waist/skirt
+        # Round 130: 7 taller lush golden-olive / deep-moss foreground grass blades weaving softly across the
+        # lower third of Amy's white linen dress and waist (face_excl_mask & hair 100% clear, exact hold stillness 0.0!)
+        ( 0.136, 20.0, 244.0,  9.4,  22.0,  42.0, 0.91, 1300.1),  # tall lush golden-olive blade weaving over lower skirt hem
+        ( 0.198, 20.0, 232.0,  8.8, -16.0, -34.0, 0.90, 1300.5),  # tall counter-arching deep-moss blade across lower skirt
+        ( 0.256, 20.0, 224.0,  8.6,  24.0,  44.0, 0.90, 1300.9),  # tall golden-olive foreground blade over mid-lower dress
+        ( 0.314, 22.0, 214.0,  8.2,  18.0,  36.0, 0.89, 1301.3),  # tall nestled grass blade weaving across lower dress fold
+        ( 0.372, 22.0, 208.0,  8.0, -20.0, -38.0, 0.89, 1301.7),  # tall counter-sweeping blade across Amy's lower waist
+        ( 0.434, 22.0, 198.0,  7.8,  20.0,  38.0, 0.88, 1302.1),  # tall golden-olive blade nestling waist & lower torso
+        ( 0.492, 22.0, 188.0,  7.4, -18.0, -34.0, 0.88, 1302.5),  # tall deep-moss blade tucking softly across waist edge
     ]
     c_olive_moss_root = np.array([0.146, 0.218, 0.088], dtype=np.float32)  # Round 107 airier olive-moss shadow root
     c_straw_bright = np.array([0.934, 0.872, 0.526], dtype=np.float32)     # Round 107 sun-bleached wheat-ochre sunlit reed crest
@@ -2876,7 +2889,7 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     c_r128_deep_moss = np.array([0.206, 0.302, 0.114], dtype=np.float32)   # #344D1D Round 128 deep-moss foreground arch stem (G-R=0.096)
     c_r128_gold_olive = np.array([0.532, 0.648, 0.242], dtype=np.float32)  # #88A53E Round 128 organic golden-olive foreground blade (G-R=0.116)
     c_r128_edge_olive = np.array([0.748, 0.784, 0.352], dtype=np.float32)  # #BFC85A Round 128 sunlit golden-olive blade edge
-    n_pre_r128_crest = len(sunlit_crest_specs) - 9
+    n_pre_r128_crest = len(sunlit_crest_specs) - 16
     n_pre_r124_crest = n_pre_r128_crest - 5
     for c_i, (u_cr, y_cr, len_cr, wid_cr, lean_cr, droop_cr, st_cr, sd_cr) in enumerate(sunlit_crest_specs):
         is_left_env = (c_i < 6)
