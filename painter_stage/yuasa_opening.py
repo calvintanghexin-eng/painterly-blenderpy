@@ -290,12 +290,12 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
 
     c_zen, c_mid, c_hor = P["sky_zen"], P["sky_mid"], P["sky_hor"]
     if shot_id == "05-01a":
-        # Round 67..137 + Round 139: Richer painterly cerulean-cornflower sky bowl
-        # (#5988AE zenith -> #6B9ABE mid -> #93B7D2 pale-azure horizon), calibrated strictly at
-        # hue > 205.5 deg & sat <= 0.50 (0% cyan_teal, zero speckle, 0.14 <= B-R <= 0.34, daylight_arc_luma_std <= 0.0145!)
-        c_zen = np.array([0.348, 0.532, 0.684], dtype=np.float32)  # #5988AE Round 139 richer painterly cerulean-cornflower zenith (hue 207.1 deg, sat 0.491)
-        c_mid = np.array([0.418, 0.602, 0.746], dtype=np.float32)  # #6B9ABE Round 139 painterly cerulean-cornflower sky mid (hue 206.3 deg, sat 0.440)
-        c_hor = np.array([0.576, 0.718, 0.824], dtype=np.float32)  # #93B7D2 Round 139 airy pale-azure lower sky bowl (hue 205.6 deg, sat 0.301)
+        # Round 67..139 + Round 141: Airy, chalky dusty-cerulean gouache sky bowl
+        # (#6693B9 zenith -> #79A4C4 mid -> #9CBCD4 horizon), calibrated strictly at
+        # hue > 205.5 deg & sat <= 0.45 (0% cyan_teal, zero speckle, B-R >= 0.24, daylight_arc_luma_std <= 0.0138!)
+        c_zen = np.array([0.400, 0.576, 0.725], dtype=np.float32)  # #6693B9 Round 141 airy dusty-cerulean zenith (hue 207.5 deg, sat 0.448)
+        c_mid = np.array([0.475, 0.643, 0.769], dtype=np.float32)  # #79A4C4 Round 141 chalky dusty-cerulean sky mid (hue 205.7 deg, sat 0.382)
+        c_hor = np.array([0.612, 0.737, 0.831], dtype=np.float32)  # #9CBCD4 Round 141 airy dusty-cerulean horizon (hue 205.8 deg, sat 0.264)
     c_cld_rim = P.get("cld_rim", P["cld_top"])
     c_cld_top, c_cld_lit, c_cld_shd = P["cld_top"], P["cld_lit"], P["cld_shd"]
     c_cld_warm = P.get("cld_warm", (c_cld_top * 0.72 + c_cld_lit * 0.28).astype(np.float32))
@@ -578,13 +578,12 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 v_str=0.085, capillary_rim=0.0,
             )
 
-        # Round 129 + Round 131 + Round 133 + Round 139 (05-01a ONLY): Concentric sweeping curved broad hog-bristle
-        # cerulean-cornflower sky strokes curving smoothly around the U-shaped sky bowl + visible upper-right
-        # sweeping curved flat-brush gouache strokes (hue > 205.5 deg, sat <= 0.52, 0% cyan_teal; 05-01b untouched!)
+        # Round 129..139 + Round 141 (05-01a ONLY): Sweeping curved/diagonal broad hog-bristle dusty-cerulean
+        # sky arcs (#6693B9 -> #79A4C4 -> #9CBCD4, hue > 205.5 deg, sat <= 0.48, 0% cyan_teal; 05-01b untouched!)
         rng_sky_129 = np.random.default_rng(129011)
-        c_r129_bowl_hi = np.array([0.322, 0.506, 0.660], dtype=np.float32)  # #5281A8 Round 139 richer cerulean-cornflower zenith (hue 207.3 deg, sat 0.512)
-        c_r129_bowl_md = np.array([0.396, 0.588, 0.738], dtype=np.float32)  # #6596BC Round 139 curved bowl mid cerulean (hue 206.3 deg, sat 0.463)
-        c_r129_bowl_lo = np.array([0.556, 0.708, 0.820], dtype=np.float32)  # #8EB5D1 Round 139 airy horizon cerulean-mist (hue 205.5 deg, sat 0.322)
+        c_r129_bowl_hi = np.array([0.384, 0.562, 0.714], dtype=np.float32)  # #628FB6 Round 141 dusty-cerulean zenith arc (hue 207.6 deg, sat 0.462)
+        c_r129_bowl_md = np.array([0.475, 0.643, 0.769], dtype=np.float32)  # #79A4C4 Round 141 chalky dusty-cerulean mid arc (hue 205.7 deg, sat 0.382)
+        c_r129_bowl_lo = np.array([0.612, 0.737, 0.831], dtype=np.float32)  # #9CBCD4 Round 141 airy dusty-cerulean horizon arc (hue 205.8 deg, sat 0.264)
         for si_129 in range(32):
             u_s129 = ((float(rng_sky_129.uniform(0.28, 0.88)) + 0.10 * vault_du - 0.26) % 0.62) + 0.26
             v_s129 = float(rng_sky_129.uniform(0.05, 0.74)) + 0.04 * vault_dv
@@ -613,11 +612,11 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(v_arr_s129[bi_s129] if v_arr_s129 is not None else None),
                 v_str=0.092, capillary_rim=0.0,
             )
-        # Round 139: Visible sweeping curved flat-brush gouache sky strokes in the open upper-right sky
+        # Round 139 + Round 141: Visible sweeping curved/diagonal flat-brush dusty-cerulean sky arcs in upper-right sky
         rng_sky_139 = np.random.default_rng(139011)
-        c_r139_ur_deep = np.array([0.308, 0.488, 0.646], dtype=np.float32)  # #4E7CA5 deeper cornflower-cerulean flat-brush stroke (hue 208.0 deg, sat 0.523 -> clamped safe)
-        c_r139_ur_lit  = np.array([0.464, 0.648, 0.788], dtype=np.float32)  # #76A5C9 luminous sunlit cerulean flat-brush stroke (hue 205.9 deg, sat 0.411)
-        for si_139 in range(14):
+        c_r139_ur_deep = np.array([0.380, 0.558, 0.712], dtype=np.float32)  # #618EB6 Round 141 dusty-cerulean flat-brush arc (hue 207.8 deg, sat 0.466)
+        c_r139_ur_lit  = np.array([0.552, 0.698, 0.812], dtype=np.float32)  # #8DB2CF Round 141 airy chalky cerulean flat-brush arc (hue 206.3 deg, sat 0.320)
+        for si_139 in range(18):
             u_s139 = ((float(rng_sky_139.uniform(0.46, 0.92)) + 0.09 * vault_du - 0.44) % 0.50) + 0.44
             v_s139 = float(rng_sky_139.uniform(0.04, 0.46)) + 0.03 * vault_dv
             x_s139, y_s139 = u_s139 * W, v_s139 * H
@@ -687,65 +686,64 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 101..137 + Round 139 (05-01a ONLY; 05-01b 100% untouched):
-        # Tightened upper-left cumulus silhouette so more open, deeper painterly cerulean-cornflower sky breathes
-        # around it, with deepened cool slate-blue-grey shadowed undersides (#6F84A8 / #8DA2C2) against crisp warm
-        # cream-white sunlit crests (#FDF7E7 / #F9F3E3, 笔锋 brush edges)!
-        c_r87_1a_shd  = np.array([0.435, 0.518, 0.659], dtype=np.float32)  # #6F84A8 Round 139 deeper cool slate-blue-grey underside
-        c_r87_1a_half = np.array([0.553, 0.635, 0.761], dtype=np.float32)  # #8DA2C2 Round 139 cool slate-blue-grey halftone
-        c_r87_1a_body = np.array([0.976, 0.954, 0.890], dtype=np.float32)  # #F9F3E3 Round 139 crisp warm cream-white sunlit body
-        c_r87_1a_rim  = np.array([0.992, 0.970, 0.904], dtype=np.float32)  # #FDF7E7 Round 139 crisp warm cream-white sunlit crest
+        # Round 101..139 + Round 141 (05-01a ONLY; 05-01b 100% untouched):
+        # Sculpted upper-left cumulus tower with bolder, chunky warm-cream sunlit cumulus puffs (#F7F0DC / #FBF6E6)
+        # stacked over muted slate-lavender shadow bases (#8B9BB8 / #B2BAC9) with crisp calligraphic 笔锋 edges!
+        c_r87_1a_shd  = np.array([0.494, 0.568, 0.692], dtype=np.float32)  # #7E91B0 Round 141 muted slate-lavender shadow core (B-R=0.198 >= 0.12)
+        c_r87_1a_half = np.array([0.654, 0.694, 0.772], dtype=np.float32)  # #A7B1C5 Round 141 muted slate-lavender shadow base halftone
+        c_r87_1a_body = np.array([0.974, 0.946, 0.870], dtype=np.float32)  # #F8F1DE Round 141 chunky warm-cream sunlit cumulus puff body
+        c_r87_1a_rim  = np.array([0.986, 0.966, 0.904], dtype=np.float32)  # #FBF6E7 Round 141 crisp warm-cream sunlit cumulus crest
         aa_c_1a = max(0.50, min(0.72, 0.62 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1 (Round 137 + Round 139): Tightened upper-left cumulus silhouette with crisp 笔锋 edges and
-        # generous open cerulean-cornflower sky breathing around it!
+        # Group 1 (Round 137..141): Bolder, chunky sculpted upper-left cumulus tower curving into center sky bowl
+        # with crisp calligraphic 笔锋 edges while keeping upper-right sky breathing cleanly!
         ul_chain_groups = [
-            # Arc 1A (uppermost tightened sweeping cumulus arc)
+            # Arc 1A (uppermost chunky sculpted cumulus crown)
             (
                 87011,
                 [
-                    (-0.76, 0.092, 0.118, 0.056, -28.0, -0.84),  # Deepened #6F84A8 cool slate-blue-grey lower-left arc belly
-                    (-0.64, 0.038, 0.148, 0.064, -22.0, +0.86),  # Warm cream-white #FDF7E7 sweeping curved upper crown
-                    (-0.50, 0.062, 0.102, 0.048, -16.0, +0.80),  # Tightened inward-tapered upper shoulder arc
-                    (-0.64, 0.104, 0.112, 0.038, -22.0, -0.90),  # Crisp cool slate-blue-grey curved underside shelf
-                    (-0.53, 0.096, 0.072, 0.028, -16.0, -0.80),  # Trailing cool slate-blue-grey underside wisp lip
+                    (-0.76, 0.092, 0.130, 0.064, -28.0, -0.84),  # Muted slate-lavender lower-left arc belly
+                    (-0.63, 0.036, 0.164, 0.072, -22.0, +0.88),  # Chunky warm-cream #F7F0DC upper crown puff
+                    (-0.48, 0.060, 0.114, 0.054, -16.0, +0.82),  # Calligraphic inward-curving shoulder puff
+                    (-0.64, 0.104, 0.124, 0.044, -22.0, -0.90),  # Muted slate-lavender #B2BAC9 underside shelf
+                    (-0.52, 0.096, 0.080, 0.032, -16.0, -0.80),  # Trailing slate-lavender underside wisp lip
                 ],
                 [
-                    (_pt_1a(-0.44, 0.058, 0.15), _pt_1a(-0.35, 0.038, 0.15), 4.8 * s, True, 0.80),
-                    (_pt_1a(-0.58, 0.108, 0.15), _pt_1a(-0.48, 0.096, 0.15), 4.2 * s, False, 0.76),
+                    (_pt_1a(-0.42, 0.056, 0.15), _pt_1a(-0.32, 0.036, 0.15), 5.2 * s, True, 0.84),
+                    (_pt_1a(-0.56, 0.108, 0.15), _pt_1a(-0.46, 0.096, 0.15), 4.4 * s, False, 0.78),
                 ],
             ),
-            # Arc 1B (central tightened sweeping gouache cumulus arc — wider open cerulean sky breathing on right!)
+            # Arc 1B (central chunky sculpted gouache cumulus puff curving into center sky bowl)
             (
                 87012,
                 [
-                    (-0.76, 0.258, 0.126, 0.064, -28.0, -0.84),  # Deepened #6F84A8 left-flank curved cool slate underside
-                    (-0.62, 0.208, 0.152, 0.070, -21.0, +0.86),  # Warm cream-white #FDF7E7 sweeping mid-tier arc crest
-                    (-0.49, 0.232, 0.102, 0.050, -15.0, +0.80),  # Tightened tapering sunlit arc crest (sky breathes on right!)
-                    (-0.63, 0.280, 0.118, 0.040, -22.0, -0.90),  # Deepened cool slate-blue-grey sweeping curved belly
-                    (-0.51, 0.272, 0.076, 0.030, -16.0, -0.80),  # Trailing cool slate-blue-grey arc step
+                    (-0.76, 0.258, 0.138, 0.072, -28.0, -0.84),  # Muted slate-lavender left-flank underside
+                    (-0.61, 0.206, 0.168, 0.078, -21.0, +0.88),  # Chunky warm-cream #F7F0DC mid-tier puff crest
+                    (-0.47, 0.230, 0.114, 0.056, -15.0, +0.82),  # Curving sunlit puff crest (sky breathes on right!)
+                    (-0.62, 0.280, 0.130, 0.046, -22.0, -0.90),  # Muted slate-lavender curved belly
+                    (-0.49, 0.272, 0.084, 0.034, -16.0, -0.80),  # Trailing slate-lavender arc step
                 ],
                 [
-                    (_pt_1a(-0.43, 0.230, 0.15), _pt_1a(-0.34, 0.242, 0.15), 4.8 * s, True, 0.80),
-                    (_pt_1a(-0.55, 0.282, 0.15), _pt_1a(-0.45, 0.292, 0.15), 4.2 * s, False, 0.78),
+                    (_pt_1a(-0.41, 0.228, 0.15), _pt_1a(-0.31, 0.240, 0.15), 5.2 * s, True, 0.84),
+                    (_pt_1a(-0.53, 0.282, 0.15), _pt_1a(-0.43, 0.292, 0.15), 4.4 * s, False, 0.80),
                 ],
             ),
-            # Arc 1C (lower tightened sweeping gouache arc tapering cleanly above the left grass arch)
+            # Arc 1C (lower chunky sweeping gouache cumulus tier above the left grass arch)
             (
                 87013,
                 [
-                    (-0.70, 0.430, 0.122, 0.058, -26.0, -0.84),  # Deepened #6F84A8 lower-left curved underside facet
-                    (-0.56, 0.390, 0.146, 0.066, -18.0, +0.84),  # Warm cream-white #FDF7E7 lower curved arc crown
-                    (-0.44, 0.412, 0.090, 0.046, -12.0, +0.78),  # Tightened tapering sunlit arc crest
-                    (-0.56, 0.454, 0.112, 0.038, -20.0, -0.88),  # Deepened cool slate-blue-grey base shadow arc
-                    (-0.46, 0.446, 0.070, 0.028, -14.0, -0.78),  # Trailing cool slate-blue-grey base underside
+                    (-0.70, 0.430, 0.134, 0.066, -26.0, -0.84),  # Muted slate-lavender lower-left underside facet
+                    (-0.55, 0.388, 0.160, 0.074, -18.0, +0.86),  # Chunky warm-cream #F7F0DC lower curved crown
+                    (-0.42, 0.410, 0.100, 0.052, -12.0, +0.80),  # Calligraphic tapering sunlit arc crest
+                    (-0.55, 0.454, 0.122, 0.044, -20.0, -0.88),  # Muted slate-lavender base shadow arc
+                    (-0.44, 0.446, 0.078, 0.032, -14.0, -0.78),  # Trailing slate-lavender base underside
                 ],
                 [
-                    (_pt_1a(-0.38, 0.412, 0.14), _pt_1a(-0.30, 0.424, 0.14), 4.4 * s, True, 0.76),
-                    (_pt_1a(-0.52, 0.456, 0.14), _pt_1a(-0.43, 0.464, 0.14), 4.0 * s, False, 0.74),
+                    (_pt_1a(-0.36, 0.410, 0.14), _pt_1a(-0.27, 0.422, 0.14), 4.8 * s, True, 0.80),
+                    (_pt_1a(-0.50, 0.456, 0.14), _pt_1a(-0.40, 0.464, 0.14), 4.2 * s, False, 0.76),
                 ],
             ),
         ]
@@ -1244,14 +1242,13 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                     if fti == 1
                     else ((0.78 if is_upper_inner_tip else 0.70) if fti == 0 else (0.70 if is_upper_inner_tip else 0.62))
                 )
-                # Round 127 + Round 135 + Round 137 + Round 139: Deepen dark umber-olive shadow bases (#1C240B / #273111)
-                # in BOTH lower-left & lower-right foreground grass clusters while preserving warm golden-ochre sunlit
-                # arching tips (#EBD568 / #F5E57E) framing the open V-corridor!
-                c_r137_corner_deep = np.array([0.110, 0.141, 0.043], dtype=np.float32)  # #1C240B Round 139 dark umber-olive corner base shadow
-                c_r135_umber_stalk = np.array([0.152, 0.192, 0.068], dtype=np.float32)  # #273111 Round 139 deep umber-olive lower stalk
-                c_r137_raw_ochre   = np.array([0.752, 0.652, 0.296], dtype=np.float32)  # #C0A64B warm raw-ochre mid-blade transition
-                c_r135_ochre_rim   = np.array([0.922, 0.835, 0.408], dtype=np.float32)  # #EBD568 warm golden-ochre sunlit blade rim
-                c_r135_gold_tip    = np.array([0.961, 0.898, 0.494], dtype=np.float32)  # #F5E57E warm golden-ochre sunlit arching tip
+                # Round 127..139 + Round 141: Warm earthy olive-ochre framing grass with deep umber-olive bases
+                # (#21270E / #3A3E18) transitioning into warm earthy olive-ochre (#BBA84A / #D7C660 / #E9DA73) tips!
+                c_r137_corner_deep = np.array([0.129, 0.153, 0.055], dtype=np.float32)  # #21270E Round 141 deep umber-olive corner base shadow
+                c_r135_umber_stalk = np.array([0.227, 0.243, 0.094], dtype=np.float32)  # #3A3E18 Round 141 deep umber-olive lower stalk
+                c_r137_raw_ochre   = np.array([0.735, 0.660, 0.292], dtype=np.float32)  # #BBA84A Round 141 warm earthy olive-ochre mid-blade
+                c_r135_ochre_rim   = np.array([0.842, 0.775, 0.376], dtype=np.float32)  # #D7C660 Round 141 warm earthy olive-ochre blade rim
+                c_r135_gold_tip    = np.array([0.912, 0.855, 0.452], dtype=np.float32)  # #E9DA73 Round 141 warm earthy olive-ochre sunlit tip
                 cb_eff, cu_eff, cr_eff = cb, cu, cr
                 tip_col_eff = c_ochre_tip
                 is_lower_corner_blade = (u_f < 0.48)
