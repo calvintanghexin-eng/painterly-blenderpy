@@ -965,28 +965,29 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
             val_mod_tex=(flt_v[bi] if (si % 2 == 0) else cld_v[bi % len(cld_v)]), val_strength=0.048,
         )
 
-    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101 + Round 109 + Round 136 + Round 140:
-    # Softer pale cerulean-periwinkle flat-brush horizontal sky sweeps (hue ~210..214 deg, 0% cyan_teal)
-    # nudging 05-03a mean luma gently toward ~0.598-0.603 for tighter daylight_arc_luma_std!
-    c_cerulean_hi = np.array([0.788, 0.858, 0.916], dtype=np.float32)  # #C9DBEA Round 140 soft pale cerulean-periwinkle horizon haze
-    c_cerulean_dp = np.array([0.388, 0.588, 0.796], dtype=np.float32)  # #6396CB Round 140 softer cerulean-periwinkle zenith (hue 210.4 deg)
-    c_r140_peri_mid = np.array([0.565, 0.706, 0.855], dtype=np.float32)  # #90B4DA Round 140 pale cerulean-periwinkle horizontal sweep (hue 210.8 deg)
-    for di in range(44):
+    # Round 20 + Round 66 + Round 79 + Round 81 + Round 96 + Round 101 + Round 109 + Round 136 + Round 140 + Round 142:
+    # Soft horizontal gouache sky-wash (#8EB6D3-harmonized upper cerulean graduating smoothly into #BCD2DF-harmonized
+    # misty pale horizon with broad horizontal flat-brush streaks, hue > 206 deg, 0% cyan_teal, zero banding)!
+    c_cerulean_hi   = np.array([0.737, 0.822, 0.890], dtype=np.float32)  # #BCD2DF-harmonized Round 142 misty pale horizon wash (hue 206.7 deg)
+    c_cerulean_dp   = np.array([0.460, 0.635, 0.805], dtype=np.float32)  # softened summer cerulean zenith bridging into #8EB6D3 (hue 209.6 deg)
+    c_r140_peri_mid = np.array([0.557, 0.710, 0.835], dtype=np.float32)  # #8EB6D3-harmonized Round 142 soft upper cerulean horizontal wash (hue 207.0 deg)
+    for di in range(48):
         dy_s = float(rng_s.uniform(-6.0, 315.0)) * s
-        dx0 = float(rng_s.uniform(-110.0 * s, W * 0.80))
-        dlen = float(rng_s.uniform(300.0, 650.0)) * s
+        dx0 = float(rng_s.uniform(-120.0 * s, W * 0.78))
+        dlen = float(rng_s.uniform(340.0, 720.0)) * s
         dt = float(np.clip(dy_s / (295.0 * s), 0.0, 1.0))
         d_base = c_zen * (1.0 - dt) + c_hor_haze * dt
         d_tint = c_cerulean_dp * (1.0 - dt) + c_cerulean_hi * dt
-        d_col0 = np.clip(0.36 * d_base + 0.42 * d_tint + 0.22 * c_r140_peri_mid, 0.05, 0.942).astype(np.float32)
-        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.94, 1.05)), 0.05, 0.942).astype(np.float32)
+        d_wash = c_r140_peri_mid * (1.0 - dt) + c_cerulean_hi * dt
+        d_col0 = np.clip(0.28 * d_base + 0.36 * d_tint + 0.36 * d_wash, 0.05, 0.942).astype(np.float32)
+        d_col1 = np.clip(d_col0 * float(rng_s.uniform(0.95, 1.04)), 0.05, 0.942).astype(np.float32)
         bi_d = di % len(brd_b)
         draw_curved_stroke(
-            canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(-4.0, 8.0)) * s,
-            float(rng_s.uniform(-7.0, 7.0)) * s, float(rng_s.uniform(26.0, 52.0)) * s,
-            flt_b[di % len(flt_b)] if (di % 3 != 0) else brd_b[bi_d],
-            d_col0, d_col1, float(rng_s.uniform(0.24, 0.36)),
-            val_mod_tex=(flt_v[di % len(flt_v)] if (di % 3 != 0 and flt_v is not None) else (brd_v[bi_d] if brd_v is not None else None)), val_strength=0.058,
+            canvas, dx0, dy_s, dx0 + dlen, dy_s - float(rng_s.uniform(-2.5, 5.0)) * s,
+            float(rng_s.uniform(-4.5, 4.5)) * s, float(rng_s.uniform(28.0, 56.0)) * s,
+            flt_b[di % len(flt_b)] if (di % 4 != 0) else brd_b[bi_d],
+            d_col0, d_col1, float(rng_s.uniform(0.26, 0.38)),
+            val_mod_tex=(flt_v[di % len(flt_v)] if (di % 4 != 0 and flt_v is not None) else (brd_v[bi_d] if brd_v is not None else None)), val_strength=0.054,
             capillary_rim=0.0,
         )
 
@@ -1003,26 +1004,26 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
 
     import stroke_engine as _se_cloud
 
-    # Round 85..109 + Round 116 + Round 118 + Round 132 + Round 136 + Round 138 + Round 140: Sculptural flat-bottomed horizon
-    # cumulus banks with crisp warm-cream crests (#FDF7E6 / #FAF3DE) and subtle cool-blue undersides (#8CA3C6 / #AEC0DB)
-    # floating over the softer pale cerulean-periwinkle horizontal sky sweeps!
-    c_r85_shd_deep = np.array([0.549, 0.639, 0.776], dtype=np.float32)  # #8CA3C6 Round 140 subtle cool-blue cumulus underside (hue 216.2 deg)
-    c_r85_halftone = np.array([0.682, 0.753, 0.859], dtype=np.float32)  # #AEC0DB Round 140 airy cool-blue halftone bridge
-    c_r85_cream    = np.array([0.980, 0.953, 0.871], dtype=np.float32)  # #FAF3DE Round 140 sunlit warm-cream cumulus body
-    c_r85_rim      = np.array([0.992, 0.969, 0.902], dtype=np.float32)  # #FDF7E6 Round 140 crisp warm-cream cumulus crest
+    # Round 85..109 + Round 116 + Round 118 + Round 132 + Round 136 + Round 138 + Round 140 + Round 142:
+    # Flat-bottomed, angular broad-brush gouache cumulus strata (#F6F1E2 warm cream sunlit ridges over #A2B1C6
+    # flat cool-lavender shadow bases with crisp 笔锋 edges and subtle wispy horizontal tails)!
+    c_r85_shd_deep = np.array([0.608, 0.674, 0.776], dtype=np.float32)  # #A2B1C6-anchored Round 142 flat cool-lavender cumulus shadow base (hue 216.4 deg)
+    c_r85_halftone = np.array([0.706, 0.761, 0.847], dtype=np.float32)  # airy cool-lavender halftone bridge
+    c_r85_cream    = np.array([0.965, 0.945, 0.886], dtype=np.float32)  # #F6F1E2 Round 142 warm cream sunlit cumulus ridge body
+    c_r85_rim      = np.array([0.984, 0.965, 0.902], dtype=np.float32)  # luminous warm cream cumulus crest
 
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
-    aa_c = max(0.56, min(0.74, 0.68 * s))
+    aa_c = max(0.54, min(0.72, 0.65 * s))
 
-    # Cloud 1 (Round 126..136): Articulated upper-left cumulus bank (x ~ 0.00..0.26) with sculpted warm-cream crowns & soft cool periwinkle undersides
+    # Cloud 1 (Round 126..142): Flat-bottomed, angular upper-left cumulus strata with wispy horizontal tail
     ul_cumulus_lobes = [
-        (( 14.0 * s + cloud_dx),  34.0 * s, 102.0 * s, 56.0 * s, math.radians(-10.0), +0.28),  # Round 136 articulated UL edge crown
-        (( 96.0 * s + cloud_dx),  22.0 * s, 116.0 * s, 60.0 * s, math.radians( -4.0), +0.35),  # Round 136 articulated UL puff peak
-        ((152.0 * s + cloud_dx),  32.0 * s,  78.0 * s, 44.0 * s, math.radians( +2.0), +0.32),  # Round 136 secondary articulated warm-cream turret
-        ((202.0 * s + cloud_dx),  48.0 * s,  98.0 * s, 50.0 * s, math.radians( +6.0), +0.24),  # Round 136 sculpted UL mid-shoulder
-        ((274.0 * s + cloud_dx),  70.0 * s,  78.0 * s, 38.0 * s, math.radians(+12.0), +0.12),  # Round 136 trailing UL puff edge
-        (( 88.0 * s + cloud_dx),  86.0 * s, 114.0 * s, 30.0 * s, math.radians( -2.0), -0.24),  # Round 136 soft cool periwinkle base
-        ((192.0 * s + cloud_dx),  88.0 * s,  98.0 * s, 26.0 * s, math.radians( +1.0), -0.24),
+        (( 14.0 * s + cloud_dx),  34.0 * s, 102.0 * s, 54.0 * s, math.radians(-10.0), +0.28),
+        (( 96.0 * s + cloud_dx),  22.0 * s, 118.0 * s, 58.0 * s, math.radians( -4.0), +0.35),
+        ((154.0 * s + cloud_dx),  32.0 * s,  82.0 * s, 42.0 * s, math.radians( +2.0), +0.32),
+        ((206.0 * s + cloud_dx),  48.0 * s, 102.0 * s, 48.0 * s, math.radians( +6.0), +0.24),
+        ((278.0 * s + cloud_dx),  70.0 * s,  84.0 * s, 34.0 * s, math.radians(+10.0), +0.12),
+        (( 88.0 * s + cloud_dx),  88.0 * s, 118.0 * s, 26.0 * s, math.radians( -1.0), -0.26),
+        ((196.0 * s + cloud_dx),  90.0 * s, 104.0 * s, 24.0 * s, math.radians( +1.0), -0.26),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1034,26 +1035,27 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_rim_ivory=c_r85_rim,
         aa_px=aa_c,
         alpha=0.97,
-        base_y=108.0 * s,
-        base_slope=-0.014,
-        base_undulate_px=4.2 * s,
+        base_y=106.0 * s,
+        base_slope=-0.010,
+        base_undulate_px=2.8 * s,
         wisp_tails=[
-            (274.0 * s + cloud_dx, 80.0 * s, 326.0 * s + cloud_dx, 76.0 * s, 8.2 * s, True, 0.72),
+            (274.0 * s + cloud_dx, 80.0 * s, 336.0 * s + cloud_dx, 77.0 * s, 7.6 * s, True, 0.74),
+            (260.0 * s + cloud_dx, 94.0 * s, 318.0 * s + cloud_dx, 93.0 * s, 5.2 * s, False, 0.56),
         ],
         seed=85301,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.30,
+        shadow_facet_contrast=1.34,
         shadow_bias=0.008,
     )
 
-    # Cloud 1b (Round 101 + Round 128 + Round 132): Chunkier flat-bottomed mid-left drifting cumulus bank
+    # Cloud 1b (Round 101 + Round 128 + Round 132 + Round 142): Flat-bottomed mid-left cumulus stratum
     dx_ll = cloud_dx * 0.86
     ll_cumulus_lobes = [
-        ((352.0 * s + dx_ll), 128.0 * s, 58.0 * s, 26.0 * s, math.radians( -6.0), +0.14),
-        ((426.0 * s + dx_ll), 114.0 * s, 68.0 * s, 32.0 * s, math.radians( -2.0), +0.24),
-        ((500.0 * s + dx_ll), 126.0 * s, 58.0 * s, 26.0 * s, math.radians( +5.0), +0.14),
-        ((428.0 * s + dx_ll), 140.0 * s, 74.0 * s, 16.0 * s, math.radians(  0.0), -0.20),
+        ((350.0 * s + dx_ll), 128.0 * s, 60.0 * s, 24.0 * s, math.radians( -5.0), +0.14),
+        ((426.0 * s + dx_ll), 114.0 * s, 70.0 * s, 30.0 * s, math.radians( -2.0), +0.24),
+        ((502.0 * s + dx_ll), 126.0 * s, 62.0 * s, 24.0 * s, math.radians( +4.0), +0.14),
+        ((428.0 * s + dx_ll), 140.0 * s, 78.0 * s, 14.0 * s, math.radians(  0.0), -0.22),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1065,33 +1067,33 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_rim_ivory=c_r85_rim,
         aa_px=aa_c,
         alpha=0.95,
-        base_y=146.0 * s,
-        base_slope=-0.010,
-        base_undulate_px=2.6 * s,
+        base_y=145.0 * s,
+        base_slope=-0.007,
+        base_undulate_px=1.9 * s,
         wisp_tails=[
-            (522.0 * s + dx_ll, 130.0 * s, 570.0 * s + dx_ll, 126.0 * s, 6.2 * s, True, 0.64),
+            (522.0 * s + dx_ll, 130.0 * s, 580.0 * s + dx_ll, 128.0 * s, 5.8 * s, True, 0.66),
         ],
         seed=85304,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.14,
+        shadow_facet_contrast=1.18,
         shadow_bias=0.010,
     )
 
-    # Cloud 2 (Round 96..136): Articulated upper-right cumulus bank (x ~ 0.64..0.98) with warm-cream crowns & soft cool periwinkle undersides
-    c_r96_ur_under = np.array([0.553, 0.643, 0.769], dtype=np.float32)  # #8DA4C4 Round 136 soft cool periwinkle UR underside
-    c_r99_ur_rim   = np.array([0.988, 0.961, 0.886], dtype=np.float32)  # #FCF5E2 Round 136 articulated warm-cream UR crown
+    # Cloud 2 (Round 96..142): Flat-bottomed angular upper-right cumulus strata (#F6F1E2 over #A2B1C6)
+    c_r96_ur_under = np.array([0.624, 0.686, 0.776], dtype=np.float32)  # #A2B1C6-matched Round 142 cool-lavender UR base
+    c_r99_ur_rim   = np.array([0.976, 0.957, 0.894], dtype=np.float32)  # #F6F1E2-matched warm cream UR crest
     dx_ur = cloud_dx * 0.88
     ur_cumulus_lobes = [
-        (( 822.0 * s + dx_ur),  82.0 * s,  72.0 * s, 32.0 * s, math.radians(-10.0), +0.18),
-        (( 904.0 * s + dx_ur),  58.0 * s,  90.0 * s, 42.0 * s, math.radians( -6.0), +0.25),
-        (( 992.0 * s + dx_ur),  30.0 * s, 104.0 * s, 52.0 * s, math.radians( -4.0), +0.32),
-        ((1090.0 * s + dx_ur),  20.0 * s, 114.0 * s, 58.0 * s, math.radians( +2.0), +0.35),
-        ((1156.0 * s + dx_ur),  30.0 * s,  82.0 * s, 46.0 * s, math.radians( +4.0), +0.30),  # Round 136 articulated UR crown puff
-        ((1204.0 * s + dx_ur),  40.0 * s,  98.0 * s, 48.0 * s, math.radians( +6.0), +0.24),
-        ((1266.0 * s + dx_ur),  62.0 * s,  84.0 * s, 38.0 * s, math.radians(+10.0), +0.12),
-        ((1008.0 * s + dx_ur),  82.0 * s, 108.0 * s, 26.0 * s, math.radians( -1.0), -0.24),  # Soft cool periwinkle #8DA4C4 base
-        ((1150.0 * s + dx_ur),  80.0 * s, 112.0 * s, 26.0 * s, math.radians( +1.0), -0.24),
+        (( 820.0 * s + dx_ur),  82.0 * s,  76.0 * s, 30.0 * s, math.radians( -8.0), +0.18),
+        (( 904.0 * s + dx_ur),  58.0 * s,  92.0 * s, 40.0 * s, math.radians( -5.0), +0.25),
+        (( 992.0 * s + dx_ur),  30.0 * s, 106.0 * s, 50.0 * s, math.radians( -3.0), +0.32),
+        ((1090.0 * s + dx_ur),  20.0 * s, 116.0 * s, 56.0 * s, math.radians( +2.0), +0.35),
+        ((1156.0 * s + dx_ur),  30.0 * s,  84.0 * s, 44.0 * s, math.radians( +4.0), +0.30),
+        ((1204.0 * s + dx_ur),  40.0 * s, 100.0 * s, 46.0 * s, math.radians( +6.0), +0.24),
+        ((1266.0 * s + dx_ur),  62.0 * s,  86.0 * s, 36.0 * s, math.radians( +9.0), +0.12),
+        ((1008.0 * s + dx_ur),  84.0 * s, 114.0 * s, 23.0 * s, math.radians( -1.0), -0.26),
+        ((1150.0 * s + dx_ur),  82.0 * s, 118.0 * s, 23.0 * s, math.radians( +1.0), -0.26),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1103,26 +1105,27 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_rim_ivory=c_r99_ur_rim,
         aa_px=aa_c,
         alpha=0.97,
-        base_y=98.0 * s,
-        base_slope=-0.020,
-        base_undulate_px=4.8 * s,
+        base_y=96.0 * s,
+        base_slope=-0.014,
+        base_undulate_px=3.0 * s,
         wisp_tails=[
-            (802.0 * s + dx_ur, 82.0 * s, 752.0 * s + dx_ur, 88.0 * s, 7.8 * s, True, 0.70),
+            (802.0 * s + dx_ur, 82.0 * s, 742.0 * s + dx_ur, 86.0 * s, 7.2 * s, True, 0.72),
+            (826.0 * s + dx_ur, 92.0 * s, 768.0 * s + dx_ur, 94.0 * s, 4.8 * s, False, 0.54),
         ],
         seed=85302,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.36,
-        shadow_bias=-0.012,
+        shadow_facet_contrast=1.38,
+        shadow_bias=-0.010,
     )
 
-    # Cloud 3 (Round 101..132): Chunkier flat-bottomed mid-right drifting cumulus bank
+    # Cloud 3 (Round 101..142): Flat-bottomed mid-right cumulus stratum
     dx_mid = cloud_dx * 0.84
     mid_cumulus_lobes = [
-        ((734.0 * s + dx_mid), 136.0 * s, 56.0 * s, 25.0 * s, math.radians( -6.0), +0.14),
-        ((806.0 * s + dx_mid), 122.0 * s, 66.0 * s, 30.0 * s, math.radians( -2.0), +0.24),
-        ((878.0 * s + dx_mid), 134.0 * s, 58.0 * s, 25.0 * s, math.radians( +6.0), +0.16),
-        ((808.0 * s + dx_mid), 146.0 * s, 72.0 * s, 15.0 * s, math.radians(  0.0), -0.22),
+        ((732.0 * s + dx_mid), 136.0 * s, 58.0 * s, 23.0 * s, math.radians( -5.0), +0.14),
+        ((806.0 * s + dx_mid), 122.0 * s, 68.0 * s, 28.0 * s, math.radians( -2.0), +0.24),
+        ((880.0 * s + dx_mid), 134.0 * s, 60.0 * s, 23.0 * s, math.radians( +5.0), +0.16),
+        ((808.0 * s + dx_mid), 146.0 * s, 76.0 * s, 14.0 * s, math.radians(  0.0), -0.24),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1134,17 +1137,17 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_rim_ivory=c_r85_rim,
         aa_px=aa_c,
         alpha=0.95,
-        base_y=152.0 * s,
-        base_slope=-0.010,
-        base_undulate_px=2.6 * s,
+        base_y=151.0 * s,
+        base_slope=-0.007,
+        base_undulate_px=1.9 * s,
         wisp_tails=[
-            (700.0 * s + dx_mid, 140.0 * s, 654.0 * s + dx_mid, 144.0 * s, 5.6 * s, True, 0.58),
+            (700.0 * s + dx_mid, 140.0 * s, 646.0 * s + dx_mid, 143.0 * s, 5.4 * s, True, 0.62),
         ],
         seed=85303,
         mask=sky_only_mask,
         base_tangent_dabs=True,
-        shadow_facet_contrast=1.28,
-        shadow_bias=0.024,
+        shadow_facet_contrast=1.32,
+        shadow_bias=0.022,
     )
 
     # Seamless warm golden-ochre + olive-moss meadow base wash under the sweeping bristle strokes
@@ -1585,6 +1588,12 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.31, 0.856 + v_lift, 0.51, 0.802 + v_lift,   4.0, 11.0, np.array([0.424, 0.498, 0.635], dtype=np.float32), 0.66, "broad"),
             (0.16, 0.782 + v_lift, 0.41, 0.738 + v_lift,   2.6, 14.0, np.array([0.988, 0.973, 0.925], dtype=np.float32), 0.88, "flat"),
             (0.36, 0.748 + v_lift, 0.548, 0.708 + v_lift, -2.8, 13.5, np.array([0.988, 0.973, 0.925], dtype=np.float32), 0.90, "flat"),
+            # Round 142: Sharper angular sunlit warm-cream (#F9F6EA) vs cool-lavender-slate (#8F9FB8 / #7385A6) linen dress facets
+            (0.14, 0.872 + v_lift, 0.35, 0.822 + v_lift,   2.2, 10.5, np.array([0.561, 0.624, 0.722], dtype=np.float32), 0.76, "flat"),
+            (0.29, 0.862 + v_lift, 0.49, 0.806 + v_lift,   2.0, 10.0, np.array([0.451, 0.522, 0.651], dtype=np.float32), 0.72, "flat"),
+            (0.38, 0.884 + v_lift, 0.542, 0.830 + v_lift,  2.2,  9.5, np.array([0.561, 0.624, 0.722], dtype=np.float32), 0.70, "flat"),
+            (0.15, 0.788 + v_lift, 0.40, 0.742 + v_lift,   1.8, 13.5, np.array([0.976, 0.965, 0.918], dtype=np.float32), 0.90, "flat"),
+            (0.35, 0.754 + v_lift, 0.546, 0.712 + v_lift, -1.8, 13.0, np.array([0.976, 0.965, 0.918], dtype=np.float32), 0.92, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -2339,6 +2348,42 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             float(rng_r103.uniform(-8.5, 8.5)) * s, hw_103, flt_b_m[bi_103], c_103, None,
             float(rng_r103.uniform(0.56, 0.76)),
             val_mod_tex=(flt_v_m[bi_103] if flt_v_m is not None else None), val_strength=0.062,
+            capillary_rim=0.0,
+        )
+
+    # Round 142: Chunkier angled broad-brush olive-ochre (#9BA342, #C4B956) vs deep moss (#4B5724, #37421A)
+    # meadow grass slabs strictly below ridge & behind Amy, locked deterministically to travelling wind wave!
+    c_r142_olive  = np.array([0.608, 0.639, 0.259], dtype=np.float32)  # #9BA342 angled broad-brush olive-ochre slab
+    c_r142_ochre  = np.array([0.769, 0.725, 0.337], dtype=np.float32)  # #C4B956 sunlit warm olive-ochre slab
+    c_r142_moss1  = np.array([0.294, 0.341, 0.141], dtype=np.float32)  # #4B5724 deep moss meadow slab
+    c_r142_moss2  = np.array([0.216, 0.259, 0.102], dtype=np.float32)  # #37421A deep moss shadow trough slab
+    rng_r142 = np.random.default_rng(1420503)
+    for r142i in range(28):
+        u_142 = 0.04 + (float(r142i) + float(rng_r142.uniform(0.10, 0.90))) * (0.92 / 28.0)
+        d_142_t = float(rng_r142.uniform(0.06, 0.78))
+        xc_142 = u_142 * float(W)
+        ry_142 = float(_ridge_y(xc_142, W, H))
+        yc_142 = ry_142 + 12.0 * s + d_142_t * (float(H) * 0.88 - ry_142)
+        d_142 = float(np.clip((yc_142 - ry_142) / max(float(H) - ry_142, 1.0), 0.04, 0.98))
+        ph_142 = 4.20 * u_142 + 2.40 * d_142 - 5.40 * t_wind
+        wave_142 = 0.68 * math.sin(ph_142) + 0.32 * math.sin(0.62 * 4.20 * u_142 + 0.85 * 2.40 * d_142 - 3.35 * t_wind + 0.85)
+        L_142 = (86.0 + 104.0 * d_142) * float(rng_r142.uniform(0.84, 1.24)) * s
+        hw_142 = (16.5 + 14.0 * d_142) * float(rng_r142.uniform(0.86, 1.22)) * s
+        ang_142 = math.radians((-28.0 if (r142i % 2 == 0) else -62.0) + float(rng_r142.uniform(-14.0, 14.0)) + 4.4 * wave_142)
+        dx_142 = 0.5 * L_142 * math.cos(ang_142)
+        dy_142 = 0.5 * L_142 * math.sin(ang_142)
+        if d_142_t < 0.36:
+            c_142 = c_r142_ochre if (r142i % 2 == 0) else c_r142_olive
+        elif d_142_t < 0.62:
+            c_142 = c_r142_olive if (r142i % 3 != 0) else c_r142_moss1
+        else:
+            c_142 = c_r142_moss1 if (r142i % 2 == 0) else c_r142_moss2
+        bi_142 = r142i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_142 - dx_142, yc_142 - dy_142, xc_142 + dx_142 + 4.6 * s * wave_142, yc_142 + dy_142,
+            float(rng_r142.uniform(-6.5, 6.5)) * s, hw_142, flt_b_m[bi_142], c_142, None,
+            float(rng_r142.uniform(0.46, 0.66)),
+            val_mod_tex=(flt_v_m[bi_142] if flt_v_m is not None else None), val_strength=0.068,
             capillary_rim=0.0,
         )
 
@@ -3419,6 +3464,40 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         _draw_feathered_gouache_wildflower(
             canvas, tbx, tby, max(br_px * 0.86 * s, 3.4 * s), 0.78 * b140i + 0.25, float(b140i) * 2.1 + 140.0,
             c_r140_blossom_white, fl_ochre_center, excl_m=dress_and_face_excl,
+            draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
+        )
+
+    # Round 142: Sparse tiny crisp white wildflower dabs (#F9F6EA) nestled in mid/foreground grass
+    # (strictly outside dress_and_face_excl & wildflower_excl_mask, locked to cantilever t_wind -> 0.0 hold drift!)
+    r142_wildflower_dabs = [
+        (0.148, 0.712, 3.8, 30.0,  0.16,  0.14),
+        (0.244, 0.652, 3.6, 28.0, -0.14, -0.12),
+        (0.412, 0.638, 3.6, 28.0,  0.14,  0.12),
+        (0.288, 0.916, 3.8, 26.0, -0.16, -0.14),
+        (0.874, 0.786, 3.8, 32.0, -0.18, -0.15),
+        (0.926, 0.896, 4.0, 30.0, -0.18, -0.16),
+    ]
+    c_r142_wildflower_white = np.array([0.976, 0.965, 0.918], dtype=np.float32)  # #F9F6EA sparse tiny crisp white wildflower dab
+    for b142i, (bu_x, bu_y, br_px, bstem_l, blean_r, bdroop_r) in enumerate(r142_wildflower_dabs):
+        bfx = bu_x * float(W)
+        bfy = bu_y * float(H)
+        stalk_b142 = float(bstem_l) * s
+        pose_b142 = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=bfx, y_root=bfy + stalk_b142, depth=0.90, length=stalk_b142,
+            base_angle_rad=-0.5 * math.pi + float(blean_r), rest_droop_rad=float(bdroop_r),
+            t_sec=t_wind, n_segments=5, stiffness=0.92,
+            gust_settle=gust_settle, width_base=2.0 * s, blade_seed=float(b142i) * 3.1 + 142.4,
+            x_span=float(W), wind_amp=0.25,
+        )
+        tbx = float(pose_b142["points"][-1, 0])
+        tby = float(pose_b142["points"][-1, 1])
+        ibx = int(np.clip(round(tbx), 0, W - 1))
+        iby = int(np.clip(round(tby), 0, H - 1))
+        if wildflower_excl_mask[iby, ibx] or char_mask[iby, ibx]:
+            continue
+        _draw_feathered_gouache_wildflower(
+            canvas, tbx, tby, max(br_px * 0.84 * s, 3.1 * s), 0.64 * b142i + 0.18, float(b142i) * 2.3 + 142.0,
+            c_r142_wildflower_white, fl_ochre_center, excl_m=dress_and_face_excl,
             draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
         )
 
