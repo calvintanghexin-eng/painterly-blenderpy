@@ -26581,6 +26581,208 @@ def test_round127_05_03b_bunched_linen_folds_chunky_meadow_slabs_and_ribbon_high
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round128_05_03a_cumulus_sky_pockets_horizon_breaking_left_grass_and_4petal_blossoms():
+    """Verify Round 128 `05-03a` Meadow Portrait:
+      1) Sculptural summer cerulean sky pockets (`#6DA6D6` -> `#A8CBE4`, `hue > 203.5 deg`, `0% cyan_teal`)
+         between 3-4 crisp, chunky flat-topped cumulus puffs above the meadow ridge.
+      2) Bold foreground arch of tall broad-brush curving meadow blades on the left third sweeping up past
+         the horizon line into the sky, plus organic golden-olive & deep-moss blades overlapping Amy's lower
+         skirt and crisp tiny 4-petal white meadow blossoms (`#FAF8EE`) dotted in the mid-right grass
+         (face/cheek 100% clear, exact hold stillness `132 == 133`).
+      3) Coupled additive 3D parity (`r128_*` flags & strict 4-tuple RGBA in `terrain_math.py`).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 128 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Open summer cerulean sky pockets between crisp cumulus puffs (`hue > 203.5 deg`)
+    up_sky = c132[int(0.02 * H):int(0.24 * H), int(0.18 * W):int(0.95 * W)]
+    is_cerulean = (up_sky[..., 2] > up_sky[..., 1] + 0.06) & (up_sky[..., 1] > up_sky[..., 0] + 0.08) & (up_sky[..., 0] < 0.78)
+    assert int(is_cerulean.sum()) >= 1400
+    r_s, g_s, b_s = up_sky[is_cerulean, 0], up_sky[is_cerulean, 1], up_sky[is_cerulean, 2]
+    hue_s = 180.0 + 60.0 * (b_s - g_s) / np.maximum(b_s - r_s, 1e-4)
+    assert float(np.median(hue_s)) > 203.5
+
+    # 2) Tall horizon-breaking left-third grass blades sweeping into the upper ~24% sky
+    left_sky_band = c132[int(0.08 * H):int(0.26 * H), int(0.01 * W):int(0.30 * W)]
+    is_grass_in_sky = (left_sky_band[..., 1] > left_sky_band[..., 2] + 0.12) & (left_sky_band[..., 0] > left_sky_band[..., 2] + 0.08)
+    assert int(is_grass_in_sky.sum()) >= 350
+
+    # 3) Crisp tiny 4-petal white blossoms in mid-right grass & spotless sunlit cheek/face
+    mr_grass = c132[int(0.42 * H):int(0.70 * H), int(0.60 * W):int(0.96 * W)]
+    mr_luma = 0.2126 * mr_grass[..., 0] + 0.7152 * mr_grass[..., 1] + 0.0722 * mr_grass[..., 2]
+    is_white_blossom = (mr_luma >= 0.84) & (mr_grass[..., 2] >= 0.72)
+    assert int(is_white_blossom.sum()) >= 20
+    face_rgb = c132[am["head_skin_mask"]]
+    assert float((face_rgb[:, 0] - face_rgb[:, 2]).mean()) >= 0.14
+
+    # 4) Coupled additive 3D parity (`r128_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r128_sculptural_summer_cerulean_sky_pockets_6da6d6_a8cbe4"] is True
+    assert g3d["r128_horizon_breaking_left_grass_arch_and_4petal_blossoms_faf8ee"] is True
+    r128_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r128_05_03a_")]
+    assert len(r128_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round128_05_04a_grass_tufted_shadow_silhouette_and_olive_ochre_meadow_harmony():
+    """Verify Round 128 `05-04a` Overhead Pullback (`05-03b` untouched):
+      1) Organic tufted grass-blade dapple strokes (`#3D461E` / `#4D5726`) breaking up smooth edges of the
+         boy's cast shadow on the left while preserving pullback shadow luma `< 0.30` and `G - B >= 0.14`.
+      2) Calmed pale-yellow glare around his feet and lower-right into cohesive warm olive-ochre to
+         mossy-olive diagonal gouache slabs (`#8A9442` / `#6F7A33` / `#A8A54B`) with crisp white t-shirt,
+         blue jeans, bit-exact on-2s lock, and `0% cyan_teal`.
+      3) Coupled additive 3D parity (`r128_*` flags & strict 4-tuple RGBA in `terrain_math.py`).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(128041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=128041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=128041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 128 must remain bit-exact on-2s locked"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # 1) Lower-right & feet meadow calmed into olive-ochre harmony (no harsh pale-yellow glare)
+    lr_meadow = out0[int(0.58 * H):int(0.92 * H), int(0.68 * W):int(0.94 * W)]
+    lr_luma = 0.2126 * lr_meadow[..., 0] + 0.7152 * lr_meadow[..., 1] + 0.0722 * lr_meadow[..., 2]
+    assert 0.38 <= float(lr_luma.mean()) <= 0.66
+    assert float(np.percentile(lr_luma, 95)) <= 0.78
+    assert float((lr_meadow[..., 1] - lr_meadow[..., 2]).mean()) >= 0.20
+
+    # 2) Cast shadow grounded in deep olive-umber / mossy-olive with organic tufted edge variation
+    hol_core = (xx >= 0.295 * W) & (xx <= 0.345 * W) & (yy > 0.36 * H) & (yy < 0.56 * H)
+    assert float(luma[hol_core].mean()) <= 0.36
+    assert float((out0[hol_core, 1] - out0[hol_core, 2]).mean()) >= 0.12
+
+    # 3) Coupled additive 3D parity (`r128_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r128_grass_tufted_ground_shadow_silhouette_3d461e_4d5726"] is True
+    assert hol_3d["r128_olive_ochre_mossy_diagonal_slabs_8a9442_6f7a33_a8a54b"] is True
+    r128_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r128_05_04a_")]
+    assert len(r128_keys) >= 7
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round128_05_05b_cupped_camellia_teardrop_veins_and_velvety_midnight_teal_water():
+    """Verify Round 128 `05-05b` Floating Camellia Petal (`05-06a..e` 100% untouched):
+      1) Graceful cupped horizontal-diagonal camellia teardrop (tapered tip lower-left, broad rounded cupped
+         lobe upper-right) with delicate ribbed creamy-ivory (`#F6F2E8`) and cool lavender-grey veins
+         (`mottle_resid < 0.012`, `top_q R - B >= 0.068`, `low_q B - R <= 0.115`, `cool_fold >= 200`).
+      2) Softened concentric rings dissolved into broad velvety midnight-teal/indigo oil-brush strokes
+         (`#0E2238` -> `#1A3852` -> `#284D6B`, `0% cyan_teal`) with subtle luminous water sheen beneath
+         the petal, velvety outer corners `<= 0.120`, and bit-exact on-2s lock.
+      3) Coupled additive 3D parity (`r128_*` flags & strict 4-tuple RGBA in `terrain_math.py`).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.28
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.89, 0.89, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(128055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=128055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=128055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 128 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_core = (luma > 0.74) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    pet_inner = pet_core.copy()
+    for _ in range(4):
+        pet_inner[1:-1, 1:-1] &= pet_inner[:-2, 1:-1] & pet_inner[2:, 1:-1] & pet_inner[1:-1, :-2] & pet_inner[1:-1, 2:]
+    assert int(pet_inner.sum()) >= 200
+    mottle_resid = float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_inner].mean())
+    assert mottle_resid < 0.012
+
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    cool_fold = (luma > 0.44) & (luma < 0.74) & ((out0[..., 2] - out0[..., 0]) >= 0.14)
+    assert int(cool_fold.sum()) >= 200
+
+    # Subtle luminous water sheen directly beneath the petal vs velvety midnight-teal/indigo corners
+    under_sheen = (np.abs(xx - 0.51 * W) < 0.16 * W) & (yy > 0.57 * H) & (yy < 0.68 * H) & (luma < 0.45)
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    assert float(luma[under_sheen].mean()) > float(luma[corners].mean()) + 0.08
+    assert float(luma[corners].mean()) <= 0.120
+
+    # Coupled additive 3D parity (`r128_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    for sp in (pet_3d, sky_3d):
+        assert sp["r128_cupped_horizontal_diagonal_camellia_teardrop_and_veins"] is True
+        assert sp["r128_velvety_midnight_teal_oil_brush_water_swirl_and_under_sheen"] is True
+        r128_keys = [k for k in sp["pigments_rgba"] if k.startswith("r128_")]
+        assert len(r128_keys) >= 6
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
