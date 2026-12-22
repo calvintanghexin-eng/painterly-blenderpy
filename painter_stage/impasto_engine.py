@@ -937,6 +937,9 @@ def _paint_05_04a_relaxed_painterly_boy(
         # Round 134: Crisper cool periwinkle shadow-side gouache dabs on right torso & sleeve
         ( 0.052, 0.382, -24.0, 0.12, 0.046, True),
         ( 0.072, 0.308, -18.0, 0.10, 0.042, True),
+        # Round 138: Crisp sunlit warm-ivory left-chest plane vs cool periwinkle-grey right-side shadow plane (halo-free at 200%!)
+        (-0.044, 0.312, -16.0, 0.12, 0.046, False),
+        ( 0.048, 0.348, -22.0, 0.12, 0.046, True),
     )):
         px_d = float(cx_f) + su_d * bh - x0
         py_d = y_top + sv_d * bh - y0
@@ -1901,7 +1904,25 @@ def integrate_overhead_figure_and_meadow(
                 c0_136, c1_136, alpha_scale=float(rng_r136_m.uniform(0.16, 0.24)) * strength, height_scale=0.08,
                 b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.95, tooth_strength=0.16,
             )
-        # Final Round 132+134+136 safety soft-knee (m_p95 <= 0.818 <= 0.82) + rich moss-green trough anchor (DR >= 0.42!)
+        # Round 138: Calm any overly bright lemon-yellow pockets in the lower-right & upper-left corners into an
+        # earthier, matte golden-olive (#8E8A36) & raw-ochre (#A89A40) broad-brush gouache tapestry using a strict
+        # mid-highlight band-pass window so p95-p05 DR stays >= 0.42 on pullback while m_p95 <= 0.82!
+        c_r138_corner_olive = np.array([0.557, 0.541, 0.212], dtype=np.float32)  # #8E8A36 earthy matte golden-olive corner tapestry
+        c_r138_corner_ochre = np.array([0.659, 0.604, 0.251], dtype=np.float32)  # #A89A40 earthy matte raw-ochre corner tapestry
+        c_r138_ochre_hi     = np.array([0.753, 0.682, 0.306], dtype=np.float32)  # #C0AE4E warm matte raw-ochre highlight bridge
+        m_luma_pre138 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+        lr_pocket_138 = np.clip((u_nx_4a - np.float32(0.56)) / np.float32(0.26), np.float32(0.0), np.float32(1.0)) * np.clip((v_ny_4a - np.float32(0.54)) / np.float32(0.28), np.float32(0.0), np.float32(1.0))
+        ul_pocket_138 = np.clip((np.float32(0.44) - u_nx_4a) / np.float32(0.26), np.float32(0.0), np.float32(1.0)) * np.clip((np.float32(0.46) - v_ny_4a) / np.float32(0.28), np.float32(0.0), np.float32(1.0))
+        corner_pocket_138 = np.maximum(lr_pocket_138, ul_pocket_138).astype(np.float32)
+        lemon_hi_138 = (
+            np.clip((m_luma_pre138 - np.float32(0.64)) / np.float32(0.07), np.float32(0.0), np.float32(1.0))
+            * np.clip((np.float32(0.76) - m_luma_pre138) / np.float32(0.06), np.float32(0.0), np.float32(1.0))
+            * np.clip((m_canvas[..., 1] - m_canvas[..., 0] + np.float32(0.02)) / np.float32(0.10), np.float32(0.30), np.float32(1.0))
+        ).astype(np.float32)
+        r138_tapestry_col = c_r138_ochre_hi[None, None, :] * np.float32(0.56) + c_r138_corner_ochre[None, None, :] * np.float32(0.28) + c_r138_corner_olive[None, None, :] * np.float32(0.16)
+        w_calm_138 = np.clip(0.16 * corner_pocket_138 * lemon_hi_138 * meadow_guard_130 * strength, 0.0, 0.16)[..., None]
+        m_canvas = m_canvas * (1.0 - w_calm_138) + r138_tapestry_col * w_calm_138
+        # Final Round 132+134+136+138 safety soft-knee (m_p95 <= 0.818 <= 0.82) + rich moss-green trough anchor (DR >= 0.42!)
         m_luma_132 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
         hi_excess_132 = np.clip((m_luma_132 - np.float32(0.814)) / np.float32(0.056), np.float32(0.0), np.float32(1.0))
         w_knee_132 = (hi_excess_132 * meadow_guard_130 * (0.48 * strength))[..., None]
@@ -2556,6 +2577,18 @@ def _enrich_overhead_shadow_hollow(
         sm_den = np.maximum(_gauss_f32(shd_core_m, sigma=sm_sig), 1e-4)[..., None]
         sm_w = (shd_core_m * ((0.88 * pb_ao_w) * strength))[..., None]
         out[py0:py1, px0:px1] = roi_shd * (1.0 - sm_w) + (sm_num / sm_den) * sm_w
+        # Round 138: Lift & warm the boy's cast shadow slightly out of dark charcoal into a softer, more translucent
+        # mossy-olive gouache glaze (#4B5624 / #5D682C) while strictly preserving readable standing human silhouette
+        # (hol_core luma <= 0.36, pullback core < 0.30, G-B >= 0.12) and crisp 200% macro grass texture!
+        c_r138_shd_moss_lo = np.array([0.294, 0.337, 0.141], dtype=np.float32)[None, None, :]  # #4B5624 translucent mossy-olive cast shadow glaze
+        c_r138_shd_moss_hi = np.array([0.365, 0.408, 0.173], dtype=np.float32)[None, None, :]  # #5D682C warm sunlit-edge mossy-olive glaze
+        roi_r138 = out[py0:py1, px0:px1]
+        roi_r138_luma = (0.2126 * roi_r138[..., 0] + 0.7152 * roi_r138[..., 1] + 0.0722 * roi_r138[..., 2]).astype(np.float32)
+        dark_charcoal_lift = np.clip((np.float32(0.28) - roi_r138_luma) / np.float32(0.16), np.float32(0.18), np.float32(1.0))
+        glaze_t_138 = np.clip(0.45 + 0.45 * grass_grain, 0.0, 1.0)[..., None]
+        c_r138_glaze = c_r138_shd_moss_lo * (1.0 - glaze_t_138) + c_r138_shd_moss_hi * glaze_t_138
+        w_r138_lift = np.clip(hol_alpha * fig_excl * dark_charcoal_lift * ((0.22 - 0.10 * pb_ao_w) * strength), 0.0, 0.24)[..., None]
+        out[py0:py1, px0:px1] = roi_r138 * (1.0 - w_r138_lift) + c_r138_glaze * w_r138_lift
 
     # Re-dampen heightfield cleanly after perimeter feathers
     h_out[py0:py1, px0:px1] = h_out[py0:py1, px0:px1] * (1.0 - 0.90 * strength * hol_collar)
@@ -2718,27 +2751,26 @@ def sculpt_macro_white_petal(
     #    cradling the floating-boat cupped botanical petal (zero concentric rings, zero star-dots!).
     yy_all, xx_all = np.mgrid[0:H, 0:W].astype(np.float32)
 
-    # Round 69 + Round 74 + Round 80 + Round 88 + Round 102: Compact deeply cupped botanical petal sweeping from a
-    # subtly more graceful upward-left S-curved pinched tail through a deeper cupped belly into a ruffled upper-right lip!
+    # Round 69 + Round 74 + Round 80 + Round 88 + Round 102 + Round 138: Compact deeply cupped botanical petal sweeping
+    # from a gently curved upward-left S-curved pinched tail through a deeper cupped belly into a ruffled 3-lobe upper-right lip!
     u_cl = np.clip(u_raw_b, 0.0, 1.0)
     spine_arch = (
-        -0.46 * W_mid * ((1.0 - u_cl) ** 2.18)
-        + 0.195 * W_mid * np.exp(-(((u_cl - 0.17) / 0.125) ** 2))
-        - 0.095 * W_mid * np.exp(-(((u_cl - 0.036) / 0.075) ** 2))
+        -0.49 * W_mid * ((1.0 - u_cl) ** 2.22)
+        + 0.205 * W_mid * np.exp(-(((u_cl - 0.17) / 0.125) ** 2))
+        - 0.115 * W_mid * np.exp(-(((u_cl - 0.032) / 0.072) ** 2))
         + 0.068 * W_mid * (np.maximum(np.sin(math.pi * u_cl), 0.0) ** 1.12)
         + 0.12 * W_mid * np.maximum(np.sin(math.pi * u_cl), 0.0) * (u_cl - 0.34)
         - 0.21 * W_mid * (u_cl ** 2.00)
     )
-    # Round 95 + Round 100 + Round 104: Sleeker, gracefully pinched lower-left tail & crisper ruffled curled upper-right petal lip
-    left_pinch = 1.0 - 0.52 * np.exp(-(((u_cl - 0.078) / 0.128) ** 2))
-    concave_dip = 1.0 - 0.18 * np.exp(-(((u_cl - 0.27) / 0.17) ** 2))
-    # Round 91..107 + Round 128: Graceful cupped horizontal-diagonal camellia teardrop silhouette
-    # (tapered tip pointing lower-left, broad rounded cupped lobe upper-right — softened notches, tilt <= 18 deg!)
-    lobe1_94 = 0.260 * np.exp(-(((u_cl - 0.458) / 0.142) ** 2))   # Round 128 smooth gently cupped mid-lobe
-    dip1_94  = -0.042 * np.exp(-(((u_cl - 0.574) / 0.070) ** 2))  # Round 128 softened subtle organic pleat dip
-    lobe2_94 = 0.410 * np.exp(-(((u_cl - 0.692) / 0.138) ** 2))   # Round 128 broad rounded cupped upper-right lobe
-    dip2_94  = -0.048 * np.exp(-(((u_cl - 0.812) / 0.066) ** 2))  # Round 128 softened outer lip undulation
-    lobe3_94 = 0.312 * np.exp(-(((u_cl - 0.892) / 0.098) ** 2))   # Round 128 rounded cupped upper-right outer lip
+    # Round 95 + Round 100 + Round 104 + Round 138: Sleeker, gracefully pinched lower-left tail & expressive ruffled 3-lobe upper-right petal lip
+    left_pinch = 1.0 - 0.54 * np.exp(-(((u_cl - 0.076) / 0.124) ** 2))
+    concave_dip = 1.0 - 0.19 * np.exp(-(((u_cl - 0.27) / 0.165) ** 2))
+    # Round 91..107 + Round 128 + Round 138: Expressive organic ruffled 3-lobe upper-right camellia contour (tilt <= 18 deg!)
+    lobe1_94 = 0.285 * np.exp(-(((u_cl - 0.454) / 0.136) ** 2))   # Round 138 expressive cupped mid-lobe
+    dip1_94  = -0.066 * np.exp(-(((u_cl - 0.574) / 0.066) ** 2))  # Round 138 organic 3-lobe pleat indentation 1
+    lobe2_94 = 0.435 * np.exp(-(((u_cl - 0.692) / 0.132) ** 2))   # Round 138 expressive cupped upper-right main lobe
+    dip2_94  = -0.070 * np.exp(-(((u_cl - 0.812) / 0.064) ** 2))  # Round 138 organic 3-lobe pleat indentation 2
+    lobe3_94 = 0.332 * np.exp(-(((u_cl - 0.892) / 0.094) ** 2))   # Round 138 expressive cupped outer-right ruffled lip
     # Round 113 + Round 128: Broad rounded cupped blossom silhouette with delicate outer lip grace
     right_tip_ruffle_113 = 0.044 * np.exp(-(((u_cl - 0.920) / 0.066) ** 2))
     upper_right_flute = (
@@ -4197,6 +4229,59 @@ def sculpt_macro_white_petal(
     corner_w_136 = (np.clip((rad_c130 - np.float32(0.84)) / np.float32(0.42), np.float32(0.0), np.float32(1.0)) ** 1.35) * (1.0 - td_alpha_full) * (0.32 * strength)
     bg_arc_canvas[:] = bg_arc_canvas * (1.0 - corner_w_136[..., None]) + c_r132_corner[None, None, :] * corner_w_136[..., None]
 
+    # Round 138: Bolder concentric Prussian-navy hog-bristle gouache swirl arcs (#162E47 / #223F5C, hue ~210 deg,
+    # 0% cyan_teal) orbiting a softer organic under-petal reflection halo and fading into deep velvety midnight-indigo corners!
+    c_r138_hog_pruss = np.array([0.086, 0.180, 0.278], dtype=np.float32)  # #162E47 bold Prussian-navy hog-bristle swirl (hue 210.6 deg)
+    c_r138_hog_slate = np.array([0.133, 0.247, 0.361], dtype=np.float32)  # #223F5C expressive flat-bristle concentric arc (hue 210.0 deg)
+    rng_r138_bg = np.random.default_rng((int(seed) + 138552) & 0xFFFFFFFF)
+    for r138_i in range(14):
+        theta_138 = (float(r138_i) / 14.0) * (2.0 * math.pi) + float(rng_r138_bg.uniform(-0.14, 0.14)) + 0.16 * vortex_drift_rad
+        tier_138 = r138_i % 3
+        if tier_138 == 0:
+            ring_rx_138 = float(rng_r138_bg.uniform(0.24, 0.32)) * float(W)
+            ring_ry_138 = float(rng_r138_bg.uniform(0.23, 0.31)) * float(H)
+        elif tier_138 == 1:
+            ring_rx_138 = float(rng_r138_bg.uniform(0.33, 0.42)) * float(W)
+            ring_ry_138 = float(rng_r138_bg.uniform(0.32, 0.41)) * float(H)
+        else:
+            ring_rx_138 = float(rng_r138_bg.uniform(0.42, 0.49)) * float(W)
+            ring_ry_138 = float(rng_r138_bg.uniform(0.41, 0.48)) * float(H)
+        sx_138 = float(cx_p) + math.cos(theta_138) * ring_rx_138
+        sy_138 = float(cy_p) + math.sin(theta_138) * ring_ry_138
+        tx_orb_138 = -math.sin(theta_138) * ring_rx_138
+        ty_orb_138 = math.cos(theta_138) * ring_ry_138
+        sang_138 = math.atan2(ty_orb_138, tx_orb_138) + float(rng_r138_bg.uniform(-0.09, 0.09))
+        slen_138 = float(rng_r138_bg.uniform(195.0, 320.0)) * s
+        swid_138 = float(rng_r138_bg.uniform(34.0, 60.0)) * s
+        ca_138, sa_138 = math.cos(sang_138), math.sin(sang_138)
+        rad_bb_138 = 0.64 * slen_138 + swid_138 * 1.4
+        x0_138 = max(0, int(math.floor(sx_138 - rad_bb_138)) - 2)
+        x1_138 = min(W, int(math.ceil(sx_138 + rad_bb_138)) + 2)
+        y0_138 = max(0, int(math.floor(sy_138 - rad_bb_138)) - 2)
+        y1_138 = min(H, int(math.ceil(sy_138 + rad_bb_138)) + 2)
+        if x1_138 <= x0_138 or y1_138 <= y0_138:
+            continue
+        dx_138 = xx_all[y0_138:y1_138, x0_138:x1_138] - sx_138
+        dy_138 = yy_all[y0_138:y1_138, x0_138:x1_138] - sy_138
+        u_138 = (dx_138 * ca_138 + dy_138 * sa_138) / max(0.5 * slen_138, 12.0)
+        v_138 = (-dx_138 * sa_138 + dy_138 * ca_138) / max(0.5 * swid_138, 6.0)
+        v_138 = v_138 - 0.44 * (u_138 * u_138 - 0.40)
+        w_st_138 = np.exp(-1.55 * (u_138 * u_138) - 2.35 * (v_138 * v_138))
+        # Hog-bristle striations along the broad flat-bristle arc
+        br_138 = np.clip(0.70 + 0.42 * np.sin(v_138 * 6.8 + float(r138_i) * 2.1), 0.26, 1.20)
+        alp_138 = float(rng_r138_bg.uniform(0.32, 0.46)) * strength
+        st_a138 = np.clip(alp_138 * w_st_138 * br_138, 0.0, 0.48).astype(np.float32)
+        st_a138 = np.where(td_mask_full[y0_138:y1_138, x0_138:x1_138], 0.0, st_a138)
+        c138_0, c138_1 = (c_r138_hog_slate, c_r138_hog_pruss) if (tier_138 < 2) else (c_r138_hog_pruss, c_r132_corner)
+        cm_138 = np.clip(0.5 + 0.5 * v_138, 0.0, 1.0)[..., None]
+        col_138 = (c138_0[None, None, :] * (1.0 - cm_138) + c138_1[None, None, :] * cm_138).astype(np.float32)
+        p_138 = bg_arc_canvas[y0_138:y1_138, x0_138:x1_138]
+        p_138[:] = p_138 * (1.0 - st_a138[..., None]) + col_138 * st_a138[..., None]
+        bg_arc_h[y0_138:y1_138, x0_138:x1_138] = bg_arc_h[y0_138:y1_138, x0_138:x1_138] + st_a138 * (0.62 * strength)
+    # Re-anchor deep velvety midnight-indigo corners cleanly (corners <= 0.115, under_halo >= corners + 0.09)
+    corner_w_138 = (np.clip((rad_c130 - np.float32(0.84)) / np.float32(0.40), np.float32(0.0), np.float32(1.0)) ** 1.35) * (1.0 - td_alpha_full) * (0.30 * strength)
+    bg_arc_canvas[:] = bg_arc_canvas * (1.0 - corner_w_138[..., None]) + c_r132_corner[None, None, :] * corner_w_138[..., None]
+
     pet_rim_blur1 = _gauss_f32(td_alpha_full, sigma=max(2.4, 3.6 * s))
     pet_rim_blur2 = _gauss_f32(td_alpha_full, sigma=max(7.2, 10.6 * s))
     pet_rim_blur3 = _gauss_f32(td_alpha_full, sigma=max(14.0, 20.5 * s))
@@ -4896,6 +4981,33 @@ def sculpt_macro_white_petal(
         ridge_height_acc
         + 0.07 * np.maximum(r136_hi_band1, r136_hi_band2)
         - 0.06 * np.maximum(r136_val_band1, r136_val_band2)
+    ).astype(np.float32)
+
+    # Round 138: Heighten fanning warm-ivory impasto vein ridges (#FFFDF5 / #F7F1E2) curving over soft dove-grey /
+    # muted periwinkle inner-cup shadow troughs (#B4C0D2 / #8C9AB3) so the cupped 3-lobe camellia petal reads as a
+    # tactile botanical form (strictly BEFORE silky zero-mottle polish -> mottle_resid < 0.012, top_q R-B >= 0.068,
+    # low_q B-R <= 0.115, cool_fold >= 200!)
+    p_r138_ivory_vein = np.array([1.000, 0.992, 0.961], dtype=np.float32)  # #FFFDF5 fanning warm-ivory impasto vein ridge
+    p_r138_cream_vein = np.array([0.969, 0.945, 0.886], dtype=np.float32)  # #F7F1E2 warm-ivory secondary vein ridge
+    p_r138_dove_grey  = np.array([0.706, 0.753, 0.824], dtype=np.float32)  # #B4C0D2 soft dove-grey inner-cup shadow trough
+    p_r138_peri_deep  = np.array([0.549, 0.604, 0.702], dtype=np.float32)  # #8C9AB3 muted periwinkle inner-cup fold crease
+    r138_vein_1 = np.exp(-(((r134_fan_v + 0.50) / 0.13) ** 2)) * r134_vein_env
+    r138_vein_2 = np.exp(-(((r134_fan_v - 0.06) / 0.13) ** 2)) * r134_vein_env
+    r138_vein_3 = np.exp(-(((r134_fan_v - 0.42) / 0.14) ** 2)) * r134_vein_env * np.clip((u_p - 0.25) / 0.25, 0.0, 1.0)
+    r138_cup_t1 = np.exp(-(((r134_fan_v + 0.25) / 0.13) ** 2)) * r134_vein_env
+    r138_cup_t2 = np.exp(-(((r134_fan_v - 0.22) / 0.14) ** 2)) * r134_vein_env
+    w_r138_t1 = np.clip(0.18 * r138_cup_t1 + 0.14 * r138_cup_t2, 0.0, 0.22)[..., None]
+    w_r138_t2 = np.clip(0.14 * r138_cup_t2 * np.clip((u_p - 0.22) / 0.24, 0.0, 1.0), 0.0, 0.16)[..., None]
+    w_r138_v1 = np.clip(0.24 * np.maximum(r138_vein_1, r138_vein_3), 0.0, 0.26)[..., None]
+    w_r138_v2 = np.clip(0.22 * r138_vein_2, 0.0, 0.24)[..., None]
+    pet_col = pet_col * (1.0 - w_r138_t1) + p_r138_dove_grey[None, None, :] * w_r138_t1
+    pet_col = pet_col * (1.0 - w_r138_t2) + p_r138_peri_deep[None, None, :] * w_r138_t2
+    pet_col = pet_col * (1.0 - w_r138_v1) + p_r138_ivory_vein[None, None, :] * w_r138_v1
+    pet_col = pet_col * (1.0 - w_r138_v2) + p_r138_cream_vein[None, None, :] * w_r138_v2
+    ridge_height_acc = (
+        ridge_height_acc
+        + 0.08 * np.maximum(r138_vein_1, np.maximum(r138_vein_2, r138_vein_3))
+        - 0.06 * np.maximum(r138_cup_t1, r138_cup_t2)
     ).astype(np.float32)
 
     # Round 116: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
