@@ -1003,14 +1003,14 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     sky_only_mask = np.clip((ry_2d + 12.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0).astype(np.float32)
     aa_c = max(0.58, min(0.78, 0.72 * s))
 
-    # Cloud 1: Iconic dome-crowned upper-left summer cumulus cloud rising loftier toward the top-left edge
+    # Cloud 1 (Round 126): Broadened, slightly flattened sunlit warm-cream cumulus crests over pale-cerulean horizon
     ul_cumulus_lobes = [
-        (( 38.0 * s + cloud_dx),  70.0 * s, 76.0 * s, 52.0 * s, math.radians(-14.0), +0.06),
-        ((108.0 * s + cloud_dx),  33.0 * s, 90.0 * s, 74.0 * s, math.radians( -8.0), +0.26),  # Round 118 loftier sunlit UL dome
-        ((188.0 * s + cloud_dx),  48.0 * s, 83.0 * s, 64.0 * s, math.radians( +8.0), +0.20),
-        ((262.0 * s + cloud_dx),  74.0 * s, 64.0 * s, 44.0 * s, math.radians(+14.0), +0.08),
-        ((126.0 * s + cloud_dx),  86.0 * s, 90.0 * s, 35.0 * s, math.radians( -4.0), -0.19),  # Clean cool underside belly
-        ((208.0 * s + cloud_dx),  88.0 * s, 76.0 * s, 31.0 * s, math.radians( +4.0), -0.19),
+        (( 34.0 * s + cloud_dx),  74.0 * s, 86.0 * s, 46.0 * s, math.radians(-14.0), +0.06),
+        ((108.0 * s + cloud_dx),  42.0 * s, 102.0 * s, 63.0 * s, math.radians( -8.0), +0.26),  # Round 126 broader, slightly flattened UL crest
+        ((194.0 * s + cloud_dx),  54.0 * s, 94.0 * s, 56.0 * s, math.radians( +8.0), +0.20),
+        ((274.0 * s + cloud_dx),  76.0 * s, 72.0 * s, 39.0 * s, math.radians(+14.0), +0.08),
+        ((128.0 * s + cloud_dx),  88.0 * s, 100.0 * s, 32.0 * s, math.radians( -4.0), -0.19),  # Clean cool underside belly
+        ((214.0 * s + cloud_dx),  90.0 * s, 86.0 * s, 28.0 * s, math.radians( +4.0), -0.19),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1072,14 +1072,14 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     c_r99_ur_rim   = np.array([0.976, 0.960, 0.884], dtype=np.float32)  # #FBF6E8 Round 118 loftier sunlit warm-cream UR crown
     dx_ur = cloud_dx * 0.88
     ur_cumulus_lobes = [
-        (( 784.0 * s + dx_ur),  94.0 * s,  63.0 * s, 37.0 * s, math.radians(-18.0), +0.12),  # Sculpted x~0.61 lead puff (opens sky over Amy!)
-        (( 860.0 * s + dx_ur),  72.0 * s,  80.0 * s, 50.0 * s, math.radians(-14.0), +0.18),
-        (( 948.0 * s + dx_ur),  33.0 * s,  98.0 * s, 74.0 * s, math.radians( -8.0), +0.26),  # Round 124 chunkier stepped left towering dome
-        ((1054.0 * s + dx_ur),  14.0 * s, 112.0 * s, 85.0 * s, math.radians( +4.0), +0.30),  # Round 124 chunkier grand central-right crown
-        ((1166.0 * s + dx_ur),  35.0 * s,  99.0 * s, 71.0 * s, math.radians(+12.0), +0.24),  # Round 124 chunkier right shoulder dome
-        ((1252.0 * s + dx_ur),  66.0 * s,  78.0 * s, 50.0 * s, math.radians(+16.0), +0.08),
-        (( 974.0 * s + dx_ur),  90.0 * s,  99.0 * s, 35.0 * s, math.radians( -4.0), -0.20),  # Clean cool periwinkle-slate under-step
-        ((1128.0 * s + dx_ur),  86.0 * s, 105.0 * s, 35.0 * s, math.radians( +2.0), -0.20),
+        (( 776.0 * s + dx_ur),  96.0 * s,  72.0 * s, 33.0 * s, math.radians(-18.0), +0.12),  # Sculpted x~0.61 lead puff (opens sky over Amy!)
+        (( 856.0 * s + dx_ur),  76.0 * s,  90.0 * s, 44.0 * s, math.radians(-14.0), +0.18),
+        (( 948.0 * s + dx_ur),  41.0 * s, 110.0 * s, 64.0 * s, math.radians( -8.0), +0.26),  # Round 126 broader, slightly flattened stepped left crest
+        ((1058.0 * s + dx_ur),  24.0 * s, 126.0 * s, 73.0 * s, math.radians( +4.0), +0.30),  # Round 126 broader, slightly flattened grand UR crest
+        ((1174.0 * s + dx_ur),  42.0 * s, 112.0 * s, 62.0 * s, math.radians(+12.0), +0.24),  # Round 126 broader right shoulder crest
+        ((1260.0 * s + dx_ur),  68.0 * s,  88.0 * s, 44.0 * s, math.radians(+16.0), +0.08),
+        (( 976.0 * s + dx_ur),  92.0 * s, 110.0 * s, 31.0 * s, math.radians( -4.0), -0.20),  # Clean cool periwinkle-slate under-step
+        ((1134.0 * s + dx_ur),  88.0 * s, 116.0 * s, 31.0 * s, math.radians( +2.0), -0.20),
     ]
     _se_cloud.draw_sculpted_gouache_cumulus_mass(
         canvas,
@@ -1725,6 +1725,15 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             sp_w = np.clip((hu[ur_sepia_edge_m] - 0.32) / 0.52, 0.0, 1.0) * np.clip((0.44 - hv[ur_sepia_edge_m]) / 0.38, 0.0, 1.0)
             sp_b = np.clip(rk_sp * (0.18 + 0.28 * sp_w), 0.0, 0.40)[:, None]
             hair_buf[ur_sepia_edge_m] = hair_buf[ur_sepia_edge_m] * (1.0 - sp_b) + c_r122_hair_sepia_rim[None, :] * sp_b
+        # Round 126: Subtly soften dark indigo-charcoal outer hair contour with warm backlit olive-sepia edge bounce
+        # so Amy's head feels cradled by the backlit meadow (strictly inside is_hair & away from cheek junction!)
+        c_r126_hair_olive_sepia = np.array([0.448, 0.442, 0.312], dtype=np.float32)  # #727150 warm backlit olive-sepia edge bounce
+        outer_olive_bounce_m = is_hair & (dist_in <= 7.2 * s) & (hu > 0.28)
+        if np.any(outer_olive_bounce_m):
+            rk_ob = np.clip((7.2 * s - dist_in[outer_olive_bounce_m]) / (7.2 * s), 0.0, 1.0) ** 1.35
+            ob_w = np.clip((hu[outer_olive_bounce_m] - 0.28) / 0.56, 0.0, 1.0)
+            ob_b = np.clip(rk_ob * (0.14 + 0.22 * ob_w), 0.0, 0.34)[:, None]
+            hair_buf[outer_olive_bounce_m] = hair_buf[outer_olive_bounce_m] * (1.0 - ob_b) + c_r126_hair_olive_sepia[None, :] * ob_b
         for ri, (ru0, rv0, ru1, rv1, rhw, ralp, rc0, rc1) in enumerate([
             (0.03, 0.05, 0.62, 0.16, 5.4, 0.44, hair_rim_gold,         hair_sepia_nav),
             (0.08, 0.04, 0.74, 0.24, 4.8, 0.52, hair_rim_umber,        hair_mid),
@@ -1737,6 +1746,8 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.42, 0.12, 0.90, 0.38, 4.8, 0.38, c_r118_hair_ur_sheen,  hair_sheen),
             (0.38, 0.05, 0.88, 0.28, 4.6, 0.36, c_r122_hair_sepia_rim, c_r118_hair_ur_sheen),
             (0.48, 0.11, 0.92, 0.36, 4.2, 0.32, c_r122_hair_sepia_rim, hair_rim_umber),
+            (0.56, 0.18, 0.96, 0.56, 3.8, 0.26, c_r126_hair_olive_sepia, hair_rim_umber),
+            (0.54, 0.62, 0.92, 0.88, 3.6, 0.24, c_r126_hair_olive_sepia, hair_sepia_nav),
         ]):
             use_flat_r109 = (ri >= 4)
             b_arr_r = flat_b if use_flat_r109 else sw_b
@@ -2610,6 +2621,15 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     c_r101_hair_sun_kiss = np.array([0.690, 0.642, 0.294], dtype=np.float32)[None, None, :]
     hair_kiss_w = (hair_bg_ease * meadow_depth_m * 0.22)[..., None]
     canvas[:] = canvas * (1.0 - hair_kiss_w) + c_r101_hair_sun_kiss * hair_kiss_w
+    # Round 126: Airy sunlit warm-olive (#9EA648) & golden-wheat (#D8C864) backlighting gently cradling
+    # Amy's lower dress perimeter & outer dark hair bob (strictly outside face_excl_mask, BEFORE Amy is painted!)
+    c_r126_backlit_olive = np.array([0.568, 0.662, 0.272], dtype=np.float32)[None, None, :]  # #91A945 airy sunlit warm-olive backlight (G-R=0.094)
+    c_r126_backlit_wheat = np.array([0.810, 0.752, 0.376], dtype=np.float32)[None, None, :]  # #CFC060 airy sunlit golden-wheat backlight
+    dress_cradle_126 = np.exp(-(((xx_fc / float(W) - 0.36) / 0.18) ** 2 + ((yy_fc / float(H) - 0.86) / 0.11) ** 2)).astype(np.float32)
+    hair_cradle_126 = np.exp(-(((xx_fc / float(W) - 0.86) / 0.11) ** 2 + ((yy_fc / float(H) - 0.76) / 0.14) ** 2)).astype(np.float32)
+    r126_cradle_mask = (np.clip(np.maximum(dress_cradle_126, hair_cradle_126), 0.0, 1.0) * (~face_excl_mask).astype(np.float32) * meadow_depth_m)[..., None]
+    c_r126_cradle_col = c_r126_backlit_olive * 0.58 + c_r126_backlit_wheat * 0.42
+    canvas[:] = canvas * (1.0 - 0.16 * r126_cradle_mask) + c_r126_cradle_col * (0.16 * r126_cradle_mask)
 
     # Layer 2C-glints (Round 58): Delicate backlit wheat-gold grass-tip & seed-head glints along the upper
     # meadow crest & mid-right hill swaying on-2s with the cantilever wind solver (rendered strictly BEFORE
@@ -3021,6 +3041,13 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.082, 0.904, 3.8, 30.0,  0.20,  0.16),
         (0.186, 0.932, 3.6, 28.0,  0.16,  0.14),
         (0.902, 0.934, 3.8, 30.0, -0.18, -0.16),
+        # Round 126: 5 delicate soft-feathered cream-white wildflower dabs cradling Amy's lower dress and
+        # outer dark hair (strictly outside face_excl_mask & wildflower_excl_mask, locked to cantilever t_wind!)
+        (0.224, 0.886, 4.2, 32.0,  0.18,  0.16),
+        (0.368, 0.896, 4.0, 30.0, -0.16, -0.14),
+        (0.486, 0.864, 3.8, 28.0,  0.16,  0.14),
+        (0.874, 0.762, 4.2, 34.0, -0.18, -0.16),
+        (0.912, 0.818, 4.4, 34.0, -0.20, -0.18),
     ]
     # Round 114: Softly feathered 3-4px cream-ivory gouache wildflower dabs (#FBF7EC with subtle warm-ochre center)
     # strictly masked outside BOTH Amy's face AND dilated dark-indigo hair masks (zero stray hair specks, zero 2px squares!)

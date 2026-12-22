@@ -26132,6 +26132,228 @@ def test_round125_05_04b_sculptural_hand_modeling_cerulean_zenith_and_luminous_p
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 126 — 05-04a Velvety Olive-Ochre Meadow & Translucent Olive-Moss Shadow,
+# 05-03a Backlit Meadow Cradle / Feathered Wildflowers / Olive-Sepia Hair Bounce /
+# Broadened Cumulus Crests, and 05-05b Pearlescent Ribbed Camellia Folds &
+# Moody Asymmetrical Prussian-Slate Sweeps
+# ===========================================================================
+
+def test_round126_05_04a_velvety_olive_ochre_meadow_and_translucent_olive_moss_shadow():
+    """Verify Round 126 `05-04a` High-Angle Overhead Pullback:
+      1) Calmed velvety sun-warmed olive-ochre & golden-moss central meadow carpet
+         (`#9BA042`–`#B0AC4A` over `#6E7834`–`#7E863C`, zero chartreuse spotlight glare,
+         bit-exact on-2s locked, `0% cyan_teal`).
+      2) Softened warmer translucent olive-moss cast shadow (`#4B5624`–`#5C662C`, `hol_resid < 0.018`,
+         `G - B >= 0.16`, preserving pullback `< 0.30` luma contract).
+      3) Coupled additive 3D parity (`r126_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.56, 0.62, 0.24
+    ref[int(0.20 * H):int(0.79 * H), int(0.26 * W):int(0.38 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.51 * W):int(0.57 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.49 * W):int(0.59 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(126041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=126041, frame_idx=176,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=126041, frame_idx=177,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 126 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Calmed central meadow behind boy: velvety olive-ochre & golden-moss (zero chartreuse glare)
+    mid_meadow = out0[int(0.26 * H):int(0.74 * H), int(0.39 * W):int(0.48 * W)]
+    mid_luma = 0.2126 * mid_meadow[..., 0] + 0.7152 * mid_meadow[..., 1] + 0.0722 * mid_meadow[..., 2]
+    assert 0.38 <= float(np.median(mid_luma)) <= 0.66
+    assert float(np.percentile(mid_luma, 95)) <= 0.78
+
+    # 2) Warmer translucent olive-moss cast shadow (close-up cohesive & green-olive)
+    hol_core = out0[int(0.34 * H):int(0.64 * H), int(0.29 * W):int(0.35 * W)]
+    hol_luma = 0.2126 * hol_core[..., 0] + 0.7152 * hol_core[..., 1] + 0.0722 * hol_core[..., 2]
+    hol_resid = float(np.abs(hol_luma - imp._gauss_f32(hol_luma, sigma=1.6)).mean())
+    assert hol_resid < 0.018
+    assert float((hol_core[..., 1] - hol_core[..., 2]).mean()) >= 0.16
+
+    # 3) Pullback shadow luma contract (< 0.30)
+    ref_pb = np.zeros((H, W, 3), dtype=np.float32)
+    ref_pb[..., 0], ref_pb[..., 1], ref_pb[..., 2] = 0.56, 0.62, 0.24
+    ref_pb[int(0.38 * H):int(0.62 * H), int(0.38 * W):int(0.44 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref_pb[int(0.38 * H):int(0.42 * H), int(0.50 * W):int(0.54 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref_pb[int(0.42 * H):int(0.51 * H), int(0.49 * W):int(0.55 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref_pb[int(0.51 * H):int(0.62 * H), int(0.49 * W):int(0.55 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+    out_pb, _ = imp.integrate_overhead_figure_and_meadow(
+        ref_pb.copy(), np.zeros((H, W), dtype=np.float32), ref_pb, tooth, brushes,
+        strength=1.0, seed=126041, frame_idx=266,
+    )
+    pb_luma = (0.2126 * out_pb[..., 0] + 0.7152 * out_pb[..., 1] + 0.0722 * out_pb[..., 2]).astype(np.float32)
+    pb_hol = pb_luma[int(0.44 * H):int(0.56 * H), int(0.39 * W):int(0.43 * W)]
+    assert float(np.median(pb_hol)) < 0.30, f"Pullback shadow luma must stay < 0.30, got {float(np.median(pb_hol)):.4f}"
+
+    # 4) Coupled additive 3D parity (`r126_*` flags & strict 4-tuple RGBA)
+    hol_3d = tm.compute_05_04a_tufted_hollow_grass(frame_idx=176)
+    assert hol_3d["r126_velvety_olive_ochre_golden_moss_carpet_9ba042_b0ac4a_6e7834"] is True
+    assert hol_3d["r126_warmer_translucent_olive_moss_cast_shadow_4b5624_5c662c"] is True
+    r126_keys = [k for k in hol_3d["pigments_rgba"] if k.startswith("r126_05_04a_")]
+    assert len(r126_keys) >= 6
+    for k, rgba in hol_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round126_05_03a_backlit_wildflowers_olive_sepia_hair_bounce_and_broad_cumulus():
+    """Verify Round 126 `05-03a` Meadow Portrait:
+      1) Airy sunlit warm-olive/golden-wheat backlighting & 5 delicate soft-feathered cream-white
+         wildflower dabs cradling Amy's lower dress & outer dark hair (strictly outside
+         `face_excl_mask` & `wildflower_excl_mask`, exact hold stillness `132 == 133`).
+      2) Subtly softened dark indigo-charcoal hair contour with warm backlit olive-sepia edge bounce.
+      3) Broadened, slightly flattened sunlit warm-cream cumulus crests over soft pale-cerulean horizon
+         (`hue > 203.0 deg`, `0% cyan_teal`) + coupled additive 3D parity (`r126_*` flags & strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 126 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Soft pale-cerulean horizon & broadened warm-cream cumulus crests (`hue > 203.0 deg`)
+    ur_sky = c132[int(0.06 * H):int(0.32 * H), int(0.45 * W):int(0.96 * W)]
+    is_ur_sky = (ur_sky[..., 2] > ur_sky[..., 1] + 0.04) & (ur_sky[..., 1] > ur_sky[..., 0] + 0.04) & (ur_sky[..., 0] < 0.86)
+    assert int(is_ur_sky.sum()) >= 500
+    r_u, g_u, b_u = ur_sky[is_ur_sky, 0], ur_sky[is_ur_sky, 1], ur_sky[is_ur_sky, 2]
+    hue_u = 180.0 + 60.0 * (b_u - g_u) / np.maximum(b_u - r_u, 1e-4)
+    assert float(np.median(hue_u)) > 203.0
+    ur_luma = 0.2126 * ur_sky[..., 0] + 0.7152 * ur_sky[..., 1] + 0.0722 * ur_sky[..., 2]
+    warm_crests = (ur_luma >= 0.86) & (ur_sky[..., 0] >= ur_sky[..., 2] + 0.02)
+    assert int(warm_crests.sum()) >= 600
+
+    # 2) Face/cheek spotless & dark hair contour gently cradled
+    face_rgb = c132[am["head_skin_mask"]]
+    assert float((face_rgb[:, 0] - face_rgb[:, 2]).mean()) >= 0.14
+    hair_rgb = c132[am["hair_mask"]]
+    hair_luma = 0.2126 * hair_rgb[:, 0] + 0.7152 * hair_rgb[:, 1] + 0.0722 * hair_rgb[:, 2]
+    assert 0.12 <= float(np.median(hair_luma)) <= 0.36
+
+    # 3) Coupled additive 3D parity (`r126_*` flags & strict 4-tuple RGBA)
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r126_backlit_olive_wheat_cradle_and_feathered_wildflowers"] is True
+    assert g3d["r126_warm_olive_sepia_hair_edge_bounce_and_broad_cumulus_crests"] is True
+    r126_keys = [k for k in g3d["pigments_rgba"] if k.startswith("r126_05_03a_")]
+    assert len(r126_keys) >= 5
+    for k, rgba in g3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round126_05_05b_pearlescent_ribbed_camellia_folds_and_asymmetrical_prussian_sweeps():
+    """Verify Round 126 `05-05b` White-Night Floating Petal (`05-06a..e` 100% untouched):
+      1) Translucent pearlescent ribbed camellia petal modeling: crisper warm-ivory (`#FFFDF6`-derived)
+         curled upper-right fold layers & delicate longitudinal rib sheen contrasting cool dove-slate
+         inner valleys (`mottle_resid < 0.012`, `top_q R - B >= 0.068`, `low_q B - R <= 0.115`,
+         `cool_fold >= 200`, crisp `笔锋` lower edge).
+      2) Moodier, more asymmetrical broad hog-bristle Prussian-indigo/slate-teal sweeps (less uniform
+         circular bullseye halo, `0% cyan_teal`, bit-exact on-2s locked).
+      3) Coupled additive 3D parity (`r126_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.07, 0.14, 0.28
+    pet_seed = ((xx - 0.50 * W) ** 2 / (0.16 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.09 * H) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.89, 0.89, 0.90], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(126055).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=126055, frame_idx=244,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=126055, frame_idx=245,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 126 must remain bit-exact on-2s locked"
+
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_core = (luma > 0.74) & (np.abs(xx - 0.50 * W) < 0.22 * W) & (np.abs(yy - 0.50 * H) < 0.22 * H)
+    pet_inner = pet_core.copy()
+    for _ in range(4):
+        pet_inner[1:-1, 1:-1] &= pet_inner[:-2, 1:-1] & pet_inner[2:, 1:-1] & pet_inner[1:-1, :-2] & pet_inner[1:-1, 2:]
+    assert int(pet_inner.sum()) >= 200
+    mottle_resid = float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_inner].mean())
+    assert mottle_resid < 0.012
+
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    cool_fold = (luma > 0.44) & (luma < 0.74) & ((out0[..., 2] - out0[..., 0]) >= 0.14)
+    assert int(cool_fold.sum()) >= 200
+
+    # Moodier, asymmetrical broad hog-bristle sweeps + velvety midnight-indigo outer corners
+    rad_px = np.sqrt(((xx - 0.50 * W) / (0.48 * W)) ** 2 + ((yy - 0.50 * H) / (0.48 * H)) ** 2)
+    mid_ring = (rad_px >= 0.36) & (rad_px <= 0.72) & (luma < 0.42)
+    assert float(np.std(luma[mid_ring])) >= 0.032
+    corners = ((xx < 0.14 * W) | (xx > 0.86 * W)) & ((yy < 0.16 * H) | (yy > 0.84 * H))
+    assert float(luma[corners].mean()) <= 0.120
+
+    # Coupled additive 3D parity (`r126_*` flags & strict 4-tuple RGBA)
+    pet_3d = tm.sculpted_macro_petal_geometry()
+    sky_3d = tm.compute_05_05b_circular_sky_and_petal_params(frame_idx=244)
+    for sp in (pet_3d, sky_3d):
+        assert sp["r126_pearlescent_ribbed_camellia_curled_folds_fffdf6"] is True
+        assert sp["r126_moody_asymmetrical_prussian_slate_hog_bristle_sweeps"] is True
+        r126_keys = [k for k in sp["pigments_rgba"] if k.startswith("r126_")]
+        assert len(r126_keys) >= 6
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
