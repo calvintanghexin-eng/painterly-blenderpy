@@ -1199,6 +1199,10 @@ def sculpted_straw_hat_geometry(
             "r133_hat_brim_ribbon_cast_olive_moss_36441e": (0.212, 0.267, 0.118, 1.0),
             "r133_meadow_warm_ul_sunlight_c4b652": (0.769, 0.714, 0.322, 1.0),
             "r133_meadow_right_chunky_olive_moss": (0.278, 0.348, 0.156, 1.0),
+            "r135_hat_ul_brim_golden_ochre_bounce_f7d77a": (0.968, 0.844, 0.478, 1.0),
+            "r135_hat_lr_brim_olive_moss_pocket_303e1a": (0.188, 0.244, 0.104, 1.0),
+            "r135_hat_lr_ribbon_shadow_pocket_2f3d1a": (0.184, 0.240, 0.102, 1.0),
+            "r135_hat_lr_brim_contact_velvet_1c280f": (0.112, 0.158, 0.058, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1248,6 +1252,8 @@ def sculpted_straw_hat_geometry(
         "r131_broad_diagonal_impasto_meadow_b5ad4e_7c8a38_526228": True,
         "r133_crisper_dark_olive_moss_36441e_hat_brim_and_ribbon_cast_shadow": True,
         "r133_warmed_ul_meadow_sunlight_c4b652_to_right_chunky_olive_moss": True,
+        "r135_warm_golden_ochre_ul_hat_brim_bounce_f7d77a": True,
+        "r135_deepened_lr_olive_moss_hat_brim_and_ribbon_shadow_pocket_303e1a": True,
     }
 
 
@@ -1466,6 +1472,9 @@ def sculpted_linen_skirt_geometry(
             "r133_dress_warm_cream_ivory_f6f1e4": (0.965, 0.945, 0.894, 1.0),
             "r133_dress_muted_lavender_crease_b4bac8": (0.706, 0.729, 0.784, 1.0),
             "r133_dress_muted_taupe_lavender_9aa4b6": (0.604, 0.643, 0.714, 1.0),
+            "r135_dress_sunlit_warm_ivory_fold_f8f3e6": (0.972, 0.953, 0.902, 1.0),
+            "r135_dress_gentle_lavender_grey_facet_c3c6d2": (0.764, 0.778, 0.824, 1.0),
+            "r135_dress_angular_cool_grey_crease_aab0c0": (0.668, 0.692, 0.752, 1.0),
         },
         "r103_crisp_linen_dress_pleats_lavender_grey_creases": True,
         "r103_grounded_hem_edge_overlapping_grass_blades": True,
@@ -1485,6 +1494,7 @@ def sculpted_linen_skirt_geometry(
         "r129_sculptural_bunched_dress_mound_5_6_interlocking_folds_faf5ea_9fa8be": True,
         "r131_radiating_fan_creased_skirt_folds_f5f0e4_9da8b6_8a96a6_ruffled_hem": True,
         "r133_organically_crumpled_multi_faceted_cream_ivory_dress_f6f1e4_b4bac8_9aa4b6": True,
+        "r135_lighter_crisper_warm_ivory_angular_dress_folds_f8f3e6_c3c6d2_aab0c0": True,
     }
 
 
@@ -2478,6 +2488,8 @@ def sculpted_cumulus_billow_geometry(
         "r131_05_01a_curved_broad_brush_sky_bowl_and_bottom_center_grass_bridge": True,
         "r133_05_01a_three_articulated_ul_puffs_faf4e2_7d94b4_96acc8_and_detached_puff": True,
         "r133_05_01a_concentric_curved_sky_bowl_and_toasted_straw_cbb65a_olive_3c4a1e": True,
+        "r135_05_01a_diagonally_fragmented_ul_cumulus_puffs_fbf5e2_839aba_sky_gaps": True,
+        "r135_05_01a_right_flank_golden_ochre_tips_f4e174_over_olive_umber_2d3715": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -2617,6 +2629,11 @@ def sculpted_cumulus_billow_geometry(
             "r133_05_01a_cumulus_periwinkle_mid_96acc8": (0.588, 0.675, 0.784, 1.0),
             "r133_05_01a_grass_toasted_straw_cbb65a": (0.796, 0.714, 0.353, 1.0),
             "r133_05_01a_grass_olive_moss_3c4a1e": (0.235, 0.290, 0.118, 1.0),
+            "r135_05_01a_cumulus_warm_cream_crown_fbf5e2": (0.984, 0.960, 0.888, 1.0),
+            "r135_05_01a_cumulus_soft_periwinkle_839aba": (0.514, 0.602, 0.728, 1.0),
+            "r135_05_01a_cumulus_soft_halftone_9eb3ce": (0.620, 0.702, 0.808, 1.0),
+            "r135_05_01a_right_flank_gold_tip_f4e174": (0.958, 0.882, 0.456, 1.0),
+            "r135_05_01a_right_flank_umber_stalk_2d3715": (0.176, 0.216, 0.082, 1.0),
         },
     }
 
@@ -2923,6 +2940,11 @@ def sculpted_backlit_cloud_plume_geometry(
             "r133_hand_golden_cream_rim_fce8c8": (0.988, 0.910, 0.784, 1.0),
             "r133_plume_feathered_crown_faf4e4": (0.980, 0.957, 0.894, 1.0),
             "r133_plume_feathered_under_98aec8": (0.596, 0.682, 0.784, 1.0),
+            "r135_sky_cerulean_zenith_6b97db": (0.418, 0.592, 0.858, 1.0),
+            "r135_sky_pale_luminous_horizon_b7d7f7": (0.718, 0.842, 0.968, 1.0),
+            "r135_plume_golden_cream_backlit_puff_fbf1d0": (0.986, 0.946, 0.816, 1.0),
+            "r135_hand_peach_terracotta_shadow_b06549": (0.692, 0.398, 0.286, 1.0),
+            "r135_hand_golden_cream_backlit_rim_feedcb": (0.994, 0.928, 0.798, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -3021,6 +3043,8 @@ def sculpted_backlit_cloud_plume_geometry(
         "r131_diagonal_backlit_cumulus_plume_f7f0df_9bb2c8_and_cerulean_cobalt_sky": True,
         "r133_sculptural_terracotta_sienna_hand_planes_b56b4e_9e583e_rim_fce8c8": True,
         "r133_feathered_diagonal_plume_ribbon_faf4e4_98aec8_and_open_cerulean_pocket": True,
+        "r135_richer_cerulean_zenith_6b97db_to_pale_luminous_horizon_b7d7f7": True,
+        "r135_warmer_golden_cream_backlit_plume_puffs_fbf1d0_and_sharpened_hand_rim_feedcb": True,
     }
 
 
@@ -5503,6 +5527,11 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
             "r133_05_01a_cumulus_periwinkle_mid_96acc8": (0.588, 0.675, 0.784, 1.0),
             "r133_05_01a_grass_toasted_straw_cbb65a": (0.796, 0.714, 0.353, 1.0),
             "r133_05_01a_grass_olive_moss_3c4a1e": (0.235, 0.290, 0.118, 1.0),
+            "r135_05_01a_cumulus_warm_cream_crown_fbf5e2": (0.984, 0.960, 0.888, 1.0),
+            "r135_05_01a_cumulus_soft_periwinkle_839aba": (0.514, 0.602, 0.728, 1.0),
+            "r135_05_01a_cumulus_soft_halftone_9eb3ce": (0.620, 0.702, 0.808, 1.0),
+            "r135_05_01a_right_flank_gold_tip_f4e174": (0.958, 0.882, 0.456, 1.0),
+            "r135_05_01a_right_flank_umber_stalk_2d3715": (0.176, 0.216, 0.082, 1.0),
         },
         "r95_05_01a_sweeping_gouache_sky_brushwork": (shot_id == "05-01a"),
         "r95_05_01a_sculpted_multi_tier_ul_cumulus": (shot_id == "05-01a"),
@@ -5572,6 +5601,8 @@ def compute_05_01a_05_02_curved_framing_grass_and_sky(
         "r131_05_01a_curved_broad_brush_sky_bowl_and_bottom_center_grass_bridge": (shot_id == "05-01a"),
         "r133_05_01a_three_articulated_ul_puffs_faf4e2_7d94b4_96acc8_and_detached_puff": (shot_id == "05-01a"),
         "r133_05_01a_concentric_curved_sky_bowl_and_toasted_straw_cbb65a_olive_3c4a1e": (shot_id == "05-01a"),
+        "r135_05_01a_diagonally_fragmented_ul_cumulus_puffs_fbf5e2_839aba_sky_gaps": (shot_id == "05-01a"),
+        "r135_05_01a_right_flank_golden_ochre_tips_f4e174_over_olive_umber_2d3715": (shot_id == "05-01a"),
     }
 
 

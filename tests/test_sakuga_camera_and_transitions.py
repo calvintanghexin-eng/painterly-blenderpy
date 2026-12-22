@@ -28051,6 +28051,251 @@ def test_round134_05_05b_calligraphic_petal_veins_concentric_sapphire_swirls_and
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 135: Reference-Matched Gouache Polish (`05-01a`, `05-03b`, `05-04b`)
+# ===========================================================================
+
+def test_round135_05_01a_fragmented_ul_cumulus_puffs_and_golden_ochre_right_flank_grass():
+    """Verify Round 135 `05-01a` Opening Meadow Skim (`05-01b` 100% untouched):
+      1) Upper-left cumulus mass broken into airier, diagonally-fragmented sunlit warm-cream puffs
+         (`#FBF5E2` / `#F7F1E0`) with softer cool periwinkle-slate undersides (`#839ABA` / `#9EB3CE`)
+         and dusty-cerulean sky breathing through gaps (`hue > 204 deg`, `0% cyan_teal`).
+      2) Warmer sunlit golden-ochre tip highlights (`#F4E174` / `#EBD568`) over deeper olive-umber
+         lower stalks (`#2D3715`) on right-flank framing grass without crowding center horizon.
+      3) Coupled additive 3D parity (`r135_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 135 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_f0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Diagonally-fragmented UL cumulus puffs: warm-cream crowns, softer cool periwinkle undersides, AND sky breathing gaps
+    ul_roi = im_f0[int(0.04 * H):int(0.48 * H), int(0.14 * W):int(0.38 * W)]
+    ul_luma = 0.2126 * ul_roi[..., 0] + 0.7152 * ul_roi[..., 1] + 0.0722 * ul_roi[..., 2]
+    warm_crowns = (ul_luma >= 0.86) & (ul_roi[..., 0] >= ul_roi[..., 2] + 0.02)
+    cool_peri_under = (ul_luma >= 0.48) & (ul_luma <= 0.79) & ((ul_roi[..., 2] - ul_roi[..., 0]) >= 0.10)
+    sky_gaps = (ul_roi[..., 2] - ul_roi[..., 0] >= 0.22) & (ul_luma >= 0.40) & (ul_luma <= 0.72)
+    assert int(warm_crowns.sum()) >= 200
+    assert int(cool_peri_under.sum()) >= 360
+    assert int(sky_gaps.sum()) >= 300, "Dusty-cerulean sky must breathe through gaps between UL cumulus puffs"
+
+    # Open sky hue > 204 deg
+    open_sky = im_f0[int(0.10 * H):int(0.34 * H), int(0.49 * W):int(0.65 * W)]
+    r_s, g_s, b_s = open_sky[..., 0], open_sky[..., 1], open_sky[..., 2]
+    cmax = np.maximum(np.maximum(r_s, g_s), b_s)
+    cmin = np.minimum(np.minimum(r_s, g_s), b_s)
+    delta = np.maximum(cmax - cmin, 1e-6)
+    hue_deg = np.where(cmax == b_s, 60.0 * (((r_s - g_s) / delta) + 4.0), 210.0)
+    assert float(np.mean(hue_deg)) > 204.0, "Open dusty-cerulean sky hue must stay > 204 deg"
+
+    # 2) Right-flank framing grass: warmer sunlit golden-ochre tip highlights over deeper olive-umber lower stalks
+    flank_r = im_f0[int(0.36 * H):int(0.96 * H), int(0.75 * W):W]
+    fl_luma = 0.2126 * flank_r[..., 0] + 0.7152 * flank_r[..., 1] + 0.0722 * flank_r[..., 2]
+    gold_tips = (flank_r[..., 0] > flank_r[..., 2] + 0.28) & (fl_luma >= 0.62)
+    umber_stalks = (flank_r[..., 1] > flank_r[..., 2] + 0.05) & (fl_luma < 0.34)
+    assert int(gold_tips.sum()) >= 300, "Right-flank grass must show warmer sunlit golden-ochre tip highlights"
+    assert int(umber_stalks.sum()) >= 300, "Right-flank grass must show deeper olive-umber lower stalks"
+
+    # 3) Coupled additive 3D parity (`r135_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r135_05_01a_diagonally_fragmented_ul_cumulus_puffs_fbf5e2_839aba_sky_gaps"] is True
+    assert spec_1a["r135_05_01a_right_flank_golden_ochre_tips_f4e174_over_olive_umber_2d3715"] is True
+    assert spec_1b["r135_05_01a_diagonally_fragmented_ul_cumulus_puffs_fbf5e2_839aba_sky_gaps"] is False
+    assert spec_1b["r135_05_01a_right_flank_golden_ochre_tips_f4e174_over_olive_umber_2d3715"] is False
+    assert billow_3d["r135_05_01a_diagonally_fragmented_ul_cumulus_puffs_fbf5e2_839aba_sky_gaps"] is True
+    assert billow_3d["r135_05_01a_right_flank_golden_ochre_tips_f4e174_over_olive_umber_2d3715"] is True
+    for sp in (spec_1a, billow_3d):
+        r135_keys = [k for k in sp["pigments_rgba"] if k.startswith("r135_05_01a_")]
+        assert len(r135_keys) >= 5
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round135_05_03b_crisp_warm_ivory_dress_folds_ul_hat_bounce_and_lr_shadow_pocket():
+    """Verify Round 135 `05-03b` Overhead Straw Hat & Dress (`05-04a` 100% untouched):
+      1) Lower-left white linen dress softened from heavy blue blotches into lighter, crisper sunlit
+         warm-ivory angular gouache folds (`#F8F3E6` / `#F3EEE2`) with gentler warm-lavender/cool-grey
+         shadow facets (`#C3C6D2` / `#AAB0C0`) and zero stray green specks.
+      2) Boosted warm golden-ochre sunlit bounce (`#F7D77A`) along upper-left straw hat brim and
+         deepened olive-moss cast shadow pocket (`#303E1A` / `#1C280F`) tucked under lower-right brim & ribbons.
+      3) Coupled additive 3D parity (`r135_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(135038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=135038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=135038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 135 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Lighter sunlit warm-ivory angular folds with gentler lavender/cool-grey facets & zero stray green specks
+    sk_int = (xx < 0.28 * W) & (yy > 0.64 * H)
+    ivory_folds = sk_int & (luma >= 0.89) & (out0[..., 0] >= out0[..., 2] + 0.02)
+    gentle_facets = sk_int & (luma >= 0.58) & (luma <= 0.84) & ((out0[..., 2] - out0[..., 0]) >= 0.04)
+    assert int(ivory_folds.sum()) >= 550, "Dress must show crisp sunlit warm-ivory angular folds"
+    assert int(gentle_facets.sum()) >= 450, "Dress must show gentler warm-lavender/cool-grey shadow facets"
+    assert float((out0[gentle_facets, 2] - out0[gentle_facets, 0]).mean()) <= 0.11, "Shadow facets must stay gentle warm-lavender/cool-grey, not heavy blue"
+    green_in_skirt = sk_int & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0, "Zero stray green specks allowed in white linen dress"
+
+    # 2) UL straw hat brim golden-ochre bounce & deepened LR olive-moss cast shadow pocket
+    ul_brim = (xx > 0.43 * W) & (xx < 0.55 * W) & (yy > 0.34 * H) & (yy < 0.52 * H) & ((out0[..., 0] - out0[..., 2]) > 0.34)
+    assert int(ul_brim.sum()) >= 150
+    assert float(np.percentile(luma[ul_brim], 85)) >= 0.72, "UL straw hat brim must show warm golden-ochre sunlit bounce"
+    lr_pocket = (xx > 0.55 * W) & (xx < 0.76 * W) & (yy > 0.58 * H) & (yy < 0.78 * H) & (luma < 0.28)
+    assert int(lr_pocket.sum()) >= 120, "Deepened olive-moss cast shadow pocket must anchor lower-right hat brim"
+
+    # 3) Coupled additive 3D parity (`r135_*` flags & strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r135_warm_golden_ochre_ul_hat_brim_bounce_f7d77a"] is True
+    assert hat_3d["r135_deepened_lr_olive_moss_hat_brim_and_ribbon_shadow_pocket_303e1a"] is True
+    assert sk_3d["r135_lighter_crisper_warm_ivory_angular_dress_folds_f8f3e6_c3c6d2_aab0c0"] is True
+    for sp, min_k in ((hat_3d, 4), (sk_3d, 3)):
+        r135_keys = [k for k in sp["pigments_rgba"] if k.startswith("r135_")]
+        assert len(r135_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round135_05_04b_richer_cerulean_zenith_golden_plume_puffs_and_sharpened_hand_rim():
+    """Verify Round 135 `05-04b` Reaching Hand Against Summer Sky (`05-06a..e` 100% untouched):
+      1) Deeper summer cerulean zenith (`hue > 203.5 deg`, `sat <= 0.52`, `0% cyan_teal`) transitioning
+         smoothly to pale luminous horizon blue.
+      2) Warmer diagonal sunlit cumulus plume behind fingers with softer golden-cream backlit edge puffs.
+      3) Sharpened warm peach-terracotta vs. golden-cream backlit rim separation across palm and fingers
+         while keeping `is_cuff_zone` spotless and finger-web SSS `R >= 0.86`.
+      4) Coupled additive 3D parity (`r135_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ur_m = (xx > 0.74 * W) & (yy < 0.34 * H)
+    ref[cloud_m | ur_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.58 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.12 * H) & (yy < 0.52 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.06 * H) & (yy < 0.50 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.08 * H) & (yy < 0.51 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.15 * H) & (yy < 0.53 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.50 * H) & (yy < 0.60 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.74 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(135048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=135048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=135048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 135 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Richer summer cerulean zenith (hue > 203.5 deg, sat <= 0.52) transitioning to pale luminous horizon blue
+    zenith_roi = out0[int(0.04 * H):int(0.22 * H), int(0.52 * W):int(0.68 * W)]
+    r_z, g_z, b_z = zenith_roi[..., 0], zenith_roi[..., 1], zenith_roi[..., 2]
+    cmax_z = np.maximum(np.maximum(r_z, g_z), b_z)
+    cmin_z = np.minimum(np.minimum(r_z, g_z), b_z)
+    sat_z = (cmax_z - cmin_z) / np.maximum(cmax_z, 1e-6)
+    hue_z = np.where(cmax_z == b_z, 60.0 * (((r_z - g_z) / np.maximum(cmax_z - cmin_z, 1e-6)) + 4.0), 210.0)
+    assert float(np.mean(hue_z)) > 203.5, "05-04b zenith sky hue must stay > 203.5 deg"
+    assert float(np.mean(sat_z)) <= 0.52, "05-04b zenith sky saturation must stay <= 0.52"
+    assert float((b_z - r_z).mean()) >= 0.30, "05-04b zenith must read as richer summer cerulean"
+    horizon_roi = out0[int(0.60 * H):int(0.80 * H), int(0.24 * W):int(0.76 * W)]
+    hor_sky_m = horizon_roi[..., 2] > horizon_roi[..., 1] + 0.05
+    assert int(hor_sky_m.sum()) >= 200
+    hor_luma = float((0.2126 * horizon_roi[..., 0] + 0.7152 * horizon_roi[..., 1] + 0.0722 * horizon_roi[..., 2])[hor_sky_m].mean())
+    zen_luma = float((0.2126 * r_z + 0.7152 * g_z + 0.0722 * b_z).mean())
+    assert hor_luma > zen_luma + 0.06, "Sky must transition smoothly from deeper cerulean zenith to paler horizon blue"
+
+    # 2) Warmer golden-cream backlit edge puffs on diagonal cumulus plume behind fingers
+    plume_roi = out0[int(0.16 * H):int(0.42 * H), int(0.22 * W):int(0.46 * W)]
+    pl_luma = 0.2126 * plume_roi[..., 0] + 0.7152 * plume_roi[..., 1] + 0.0722 * plume_roi[..., 2]
+    warm_puffs = (pl_luma >= 0.84) & ((plume_roi[..., 0] - plume_roi[..., 2]) >= 0.08)
+    assert int(warm_puffs.sum()) >= 250, "Diagonal cumulus plume must show warm golden-cream backlit edge puffs"
+
+    # 3) Sharpened warm peach-terracotta vs. golden-cream backlit rim separation, spotless cuff, finger-web SSS R >= 0.86
+    skin_px = (xx > 0.30 * W) & (xx < 0.72 * W) & (yy > 0.16 * H) & (yy < 0.74 * H) & ((out0[..., 0] - out0[..., 2]) > 0.24)
+    assert int(skin_px.sum()) >= 500
+    skin_dr = float(np.percentile(luma[skin_px], 95) - np.percentile(luma[skin_px], 10))
+    assert skin_dr >= 0.22, "Hand must show sharpened peach-terracotta vs. golden-cream backlit rim contrast"
+    web_roi = out0[int(0.44 * H):int(0.56 * H), int(0.36 * W):int(0.58 * W)]
+    assert float(np.percentile(web_roi[..., 0], 98)) >= 0.86, "Finger-web subsurface scattering R must stay >= 0.86"
+    cuff_core = out0[int(0.80 * H):int(0.94 * H), int(0.47 * W):int(0.56 * W)]
+    assert float((cuff_core[..., 0] - cuff_core[..., 2]).mean()) < 0.08, "Wrist cuff zone must stay spotless"
+
+    # 4) Coupled additive 3D parity (`r135_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r135_richer_cerulean_zenith_6b97db_to_pale_luminous_horizon_b7d7f7"] is True
+    assert plume_3d["r135_warmer_golden_cream_backlit_plume_puffs_fbf1d0_and_sharpened_hand_rim_feedcb"] is True
+    r135_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r135_")]
+    assert len(r135_keys) >= 5
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
