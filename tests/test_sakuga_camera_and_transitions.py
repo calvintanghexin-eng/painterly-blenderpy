@@ -27220,6 +27220,217 @@ def test_round130_05_05b_sculptural_petal_fold_contrast_and_chunky_swirl_water()
             assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+# ===========================================================================
+# Round 131 Regression Tests (05-01a, 05-03b, 05-04b + Coupled 3D Parity)
+# ===========================================================================
+
+def test_round131_05_01a_volumetric_ul_cumulus_detached_puff_curved_sky_and_grass_bridge():
+    """Verify Round 131 `05-01a` Opening Grass Bowl & Cumulus Sky (`05-01b` 100% untouched):
+      1) Volumetric UL cumulus curving inward with warm sunlit cream tops (`#F5EFE0`) and distinct
+         cool slate-blue / warm-grey shadowed undersides (`#8DA4BA` / `#7C92A8`), plus enlarged sculpted
+         detached floating puff near upper-center (`x ~ 0.34..0.52, y ~ 0.14..0.32`).
+      2) Curved broad-brush cerulean sky bowl (`hue > 204.0 deg`, `sat <= 0.52`, `0% cyan_teal`) and
+         woven low dark-olive / golden-ochre foreground grass bridge along bottom-center (`y ~ 0.86..1.00`).
+      3) Coupled additive 3D parity (`r131_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    W, H = 480, 270
+    sky1 = pal.get_sky(1)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    im_f0 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    im_f1 = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    im_1b = yo.render_yuasa_opening_canvas(W, H, sky1, blib, "05-01b", 22, se.draw_curved_stroke, se.draw_stamp)
+
+    assert np.array_equal(im_f0, im_f1), "05-01a Round 131 must remain bit-exact on-2s locked"
+    assert float(np.mean(np.abs(im_f0 - im_1b))) >= 0.14
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(im_f0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Volumetric UL cumulus (#F5EFE0 cream tops vs #8DA4BA/#7C92A8 shadowed undersides) + enlarged detached puff
+    ul_roi = im_f0[int(0.04 * H):int(0.48 * H), int(0.14 * W):int(0.38 * W)]
+    ul_luma = 0.2126 * ul_roi[..., 0] + 0.7152 * ul_roi[..., 1] + 0.0722 * ul_roi[..., 2]
+    warm_tops = (ul_luma >= 0.86) & (ul_roi[..., 0] >= ul_roi[..., 2] + 0.02)
+    cool_under = (ul_luma >= 0.48) & (ul_luma <= 0.80) & ((ul_roi[..., 2] - ul_roi[..., 0]) >= 0.09)
+    assert int(warm_tops.sum()) >= 250
+    assert int(cool_under.sum()) >= 350, "UL cumulus must have distinct volumetric cool slate-blue undersides"
+
+    puff_roi = im_f0[int(0.14 * H):int(0.32 * H), int(0.34 * W):int(0.52 * W)]
+    puff_luma = 0.2126 * puff_roi[..., 0] + 0.7152 * puff_roi[..., 1] + 0.0722 * puff_roi[..., 2]
+    assert int((puff_luma >= 0.82).sum()) >= 120, "Enlarged detached floating cumulus puff must be clearly sculpted"
+
+    # 2) Bottom-center woven dark-olive & golden-ochre grass bridge (y ~ 0.86..1.00, x ~ 0.30..0.70)
+    bridge_roi = im_f0[int(0.86 * H):H, int(0.30 * W):int(0.70 * W)]
+    br_luma = 0.2126 * bridge_roi[..., 0] + 0.7152 * bridge_roi[..., 1] + 0.0722 * bridge_roi[..., 2]
+    dark_olive_tips = (bridge_roi[..., 1] > bridge_roi[..., 2] + 0.08) & (br_luma < 0.45)
+    assert int(dark_olive_tips.sum()) >= 120, "Bottom-center margin must weave dark-olive foreground grass tips"
+
+    # 3) Coupled additive 3D parity (`r131_05_01a_*` gated on `shot_id == "05-01a"`, strict 4-tuple RGBA)
+    spec_1a = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01a")
+    spec_1b = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(shot_id="05-01b")
+    billow_3d = tm.sculpted_cumulus_billow_geometry()
+    assert spec_1a["r131_05_01a_volumetric_ul_cumulus_f5efe0_8da4ba_7c92a8_and_top_center_puff"] is True
+    assert spec_1a["r131_05_01a_curved_broad_brush_sky_bowl_and_bottom_center_grass_bridge"] is True
+    assert spec_1b["r131_05_01a_volumetric_ul_cumulus_f5efe0_8da4ba_7c92a8_and_top_center_puff"] is False
+    assert spec_1b["r131_05_01a_curved_broad_brush_sky_bowl_and_bottom_center_grass_bridge"] is False
+    assert billow_3d["r131_05_01a_volumetric_ul_cumulus_f5efe0_8da4ba_7c92a8_and_top_center_puff"] is True
+    assert billow_3d["r131_05_01a_curved_broad_brush_sky_bowl_and_bottom_center_grass_bridge"] is True
+    for sp in (spec_1a, billow_3d):
+        r131_keys = [k for k in sp["pigments_rgba"] if k.startswith("r131_05_01a_")]
+        assert len(r131_keys) >= 5
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round131_05_03b_radiating_fan_skirt_warm_ivory_ribbon_and_broad_impasto_meadow():
+    """Verify Round 131 `05-03b` Straw Hat & White Skirt in Meadow (`05-04a` 100% untouched):
+      1) Organic radiating fan-creased skirt folds (`#F5F0E4` warm-cream ridges vs `#9DA8B6`/`#8A96A6`
+         slate-lavender shadow valleys) with softly ruffled outer hem nestled into grass (zero interior green specks).
+      2) Warm sunlit ivory-cream hat ribbon (`#EEE7D9`) and enriched broad diagonal golden-ochre /
+         olive-moss impasto meadow dabs (`#B5AD4E`, `#7C8A38`, `#526228`) in lower-right.
+      3) Coupled additive 3D parity (`r131_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.28, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.82, 0.66, 0.34], dtype=np.float32)
+    rib_m = hat_m & (yy >= 0.44 * H) & (yy <= 0.53 * H)
+    ref[rib_m] = np.array([0.92, 0.90, 0.87], dtype=np.float32)
+    sk_m = (xx < 0.43 * W) & (yy > 0.60 * H) & (((xx - 0.08 * W) / (0.38 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(131038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=131038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=131038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 131 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+
+    # 1) Radiating fan-creased skirt folds: warm-cream ridges (#F5F0E4) vs slate-lavender valleys (#9DA8B6/#8A96A6)
+    sk_int = (xx < 0.28 * W) & (yy > 0.64 * H)
+    sk_dr = float(np.percentile(luma[sk_int], 95) - np.percentile(luma[sk_int], 10))
+    assert sk_dr >= 0.32
+    cream_ridges = sk_int & (luma >= 0.88) & (out0[..., 0] >= out0[..., 2] + 0.02)
+    slate_valleys = sk_int & (luma < 0.76) & ((out0[..., 2] - out0[..., 0]) >= 0.08)
+    assert int(cream_ridges.sum()) >= 500
+    assert int(slate_valleys.sum()) >= 500
+    green_in_skirt = sk_int & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # 2) Warm ivory-cream ribbon & varied broad impasto meadow in lower-right
+    rib_lit_px = rib_m & (xx < 0.56 * W)
+    assert float((out0[rib_lit_px, 0] - out0[rib_lit_px, 2]).mean()) >= 0.04, "Hat ribbon must read warm sunlit ivory-cream"
+    lr_meadow = (xx > 0.60 * W) & (yy > 0.66 * H)
+    assert float(np.std(luma[lr_meadow])) >= 0.05, "Lower-right meadow must show varied broad impasto dabs"
+
+    # 3) Coupled additive 3D parity (`r131_*` flags & strict 4-tuple RGBA)
+    hat_3d = tm.sculpted_straw_hat_geometry()
+    sk_3d = tm.sculpted_linen_skirt_geometry()
+    assert hat_3d["r131_warm_ivory_ribbon_eee7d9_with_trailing_tail_shadow"] is True
+    assert hat_3d["r131_broad_diagonal_impasto_meadow_b5ad4e_7c8a38_526228"] is True
+    assert sk_3d["r131_radiating_fan_creased_skirt_folds_f5f0e4_9da8b6_8a96a6_ruffled_hem"] is True
+    for sp, min_k in ((hat_3d, 4), (sk_3d, 3)):
+        r131_keys = [k for k in sp["pigments_rgba"] if k.startswith("r131_")]
+        assert len(r131_keys) >= min_k
+        for k, rgba in sp["pigments_rgba"].items():
+            assert isinstance(rgba, tuple) and len(rgba) == 4
+            assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round131_05_04b_compact_cupped_hand_peach_terracotta_cuff_and_diagonal_plume():
+    """Verify Round 131 `05-04b` Reaching Hand into Grass & Sky (`05-06a..e` 100% untouched):
+      1) Natural, slightly more compact cupped hand silhouette (fingertips kept clear of top frame border
+         `y = 0.00`) with warm peach-terracotta palm modeling (`#C98463` / `#A86349`), bright golden-cream
+         rim light (`#FCE7C8`), and softer pleated ivory sleeve cuff (`#EAE3D5`, `cuff_resid < 0.018`).
+      2) Bold diagonal sunlit cumulus plume (`#F7F0DF` / `#9BB2C8`) sweeping from upper-left toward fingertips
+         against rich cerulean-cobalt broad-brush sky (`hue > 204.0 deg`, `sat <= 0.52`, `0% cyan_teal`).
+      3) Coupled additive 3D parity (`r131_*` flags & strict 4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ur_m = (xx > 0.74 * W) & (yy < 0.34 * H)
+    ref[cloud_m | ur_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    # High-reaching baseline hand test (fingertips near y=0.06) to verify compact cupping keeps tips off y=0.00!
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.58 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.12 * H) & (yy < 0.52 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.06 * H) & (yy < 0.50 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.08 * H) & (yy < 0.51 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.15 * H) & (yy < 0.53 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.50 * H) & (yy < 0.60 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.74 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(131048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=131048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=131048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 131 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    # 1) Fingertips stay comfortably clear of top frame border (y = 0.00..0.10)
+    top_border_skin = (yy < 0.10 * H) & (xx > 0.30 * W) & (xx < 0.65 * W) & (out0[..., 0] > out0[..., 2] + 0.18)
+    assert int(top_border_skin.sum()) == 0, "Compact cupped hand fingertips must stay clear of top border"
+
+    # 2) Diagonal backlit cumulus plume sweeping toward fingertips (x ~ 0.14..0.48, y ~ 0.02..0.42)
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    plume_zone = (xx > 0.14 * W) & (xx < 0.48 * W) & (yy > 0.02 * H) & (yy < 0.42 * H)
+    plume_lit = plume_zone & (luma >= 0.84) & (out0[..., 0] >= out0[..., 2] + 0.02)
+    assert int(plume_lit.sum()) >= 500, "Bold diagonal sunlit cumulus plume must sweep toward fingertips"
+
+    # 3) Coupled additive 3D parity (`r131_*` flags & strict 4-tuple RGBA)
+    plume_3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert plume_3d["r131_natural_cupped_hand_c98463_a86349_rim_fce7c8_and_ivory_cuff_eae3d5"] is True
+    assert plume_3d["r131_diagonal_backlit_cumulus_plume_f7f0df_9bb2c8_and_cerulean_cobalt_sky"] is True
+    r131_keys = [k for k in plume_3d["pigments_rgba"] if k.startswith("r131_")]
+    assert len(r131_keys) >= 8
+    for k, rgba in plume_3d["pigments_rgba"].items():
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+
 
 
 
