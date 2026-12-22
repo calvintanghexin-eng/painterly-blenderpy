@@ -855,18 +855,18 @@ def _paint_05_04a_relaxed_painterly_boy(
     a_sk = (m_skin * strength)[..., None]
     roi[:] = roi * (1.0 - a_sk) + col_skin * a_sk
 
-    # 3) Round 52..119 + Round 123: Painterly denim brushwork on indigo jeans (#425A78-family midtone
-    # with sunlit slate-blue highlights #6882A2-family, preserving B-R <= 0.185!)
-    dn_lit = np.array([0.418, 0.508, 0.600], dtype=np.float32)  # #6882A2-family Round 123 sunlit slate-blue denim highlight (B-R=0.182)
-    dn_mid = np.array([0.286, 0.362, 0.464], dtype=np.float32)  # #425A78-family Round 123 painterly indigo denim midtone (B-R=0.178)
-    dn_shd = np.array([0.204, 0.264, 0.356], dtype=np.float32)  # deeper indigo-slate denim fold crease
-    dn_rim = np.array([0.492, 0.574, 0.662], dtype=np.float32)  # crisp sunlit slate-blue denim knee/rim catchlight
-    knee_f = 0.28 * np.tanh(2.4 * np.sin(vy * 24.0 - ux * 9.0)) + 0.11 * brush_var + 0.028 * gouache_grain
-    t_dn = np.clip(0.58 - 2.45 * ux - 0.16 * (vy - 0.68) + knee_f, 0.0, 1.0)
-    td_hi = np.clip((t_dn - 0.54) / 0.13, 0.0, 1.0)[..., None]
-    td_lo = np.clip((t_dn - 0.28) / 0.15, 0.0, 1.0)[..., None]
+    # 3) Round 52..119 + Round 123 + Round 132: Softer dusty indigo-slate (#425A78-harmonized) painterly denim
+    # brushwork on the boy's trousers while keeping crisp silhouette readability and B-R <= 0.185!
+    dn_lit = np.array([0.398, 0.484, 0.578], dtype=np.float32)  # #627A96-harmonized Round 132 soft dusty indigo-slate highlight (B-R=0.180)
+    dn_mid = np.array([0.278, 0.354, 0.456], dtype=np.float32)  # #425A78-harmonized Round 132 dusty indigo-slate trouser midtone (B-R=0.178)
+    dn_shd = np.array([0.198, 0.256, 0.346], dtype=np.float32)  # #324158 softer dusty indigo-slate trouser crease (B-R=0.148)
+    dn_rim = np.array([0.468, 0.548, 0.636], dtype=np.float32)  # soft dusty slate-blue trouser rim catchlight (B-R=0.168)
+    knee_f = 0.26 * np.tanh(2.2 * np.sin(vy * 22.0 - ux * 8.5)) + 0.13 * brush_var + 0.032 * gouache_grain
+    t_dn = np.clip(0.58 - 2.30 * ux - 0.16 * (vy - 0.68) + knee_f, 0.0, 1.0)
+    td_hi = np.clip((t_dn - 0.52) / 0.16, 0.0, 1.0)[..., None]
+    td_lo = np.clip((t_dn - 0.26) / 0.18, 0.0, 1.0)[..., None]
     col_tr = dn_shd * (1.0 - td_lo) + dn_mid * (td_lo * (1.0 - td_hi)) + dn_lit * (td_lo * td_hi)
-    dn_r_rim = np.clip((ux - 0.055) / 0.065, 0.0, 1.0) * np.clip(1.0 - np.abs(vy - 0.68) / 0.24, 0.0, 1.0) * 0.42
+    dn_r_rim = np.clip((ux - 0.055) / 0.068, 0.0, 1.0) * np.clip(1.0 - np.abs(vy - 0.68) / 0.24, 0.0, 1.0) * 0.36
     col_tr = col_tr * (1.0 - dn_r_rim[..., None]) + dn_rim * dn_r_rim[..., None]
     a_tr = (m_trousers * strength)[..., None]
     roi[:] = roi * (1.0 - a_tr) + col_tr * a_tr
@@ -1724,6 +1724,60 @@ def integrate_overhead_figure_and_meadow(
         w_trough_130 = (lo_trough_130 * meadow_guard_130 * (0.22 * strength))[..., None]
         m_canvas = m_canvas * (1.0 - w_trough_130) + (c_r130_deep_olive * np.float32(0.70))[None, None, :] * w_trough_130
 
+        # Round 132: Further calm residual pale cream-yellow wash near lower-center / lower-right feet & corner
+        # into a richer, evenly dappled raw-ochre / warm-olive / moss-green flat-brush impasto carpet
+        # (#A8A344, #8B8F3A, #6E7730) keeping open-meadow m_p95 <= 0.82 comfortably GREEN!
+        rng_r132_m = np.random.default_rng((int(seed) + 132041) & 0xFFFFFFFF)
+        c_r132_raw_ochre  = np.array([0.659, 0.639, 0.267], dtype=np.float32)  # #A8A344 raw-ochre flat-brush impasto
+        c_r132_warm_olive = np.array([0.545, 0.561, 0.227], dtype=np.float32)  # #8B8F3A warm-olive flat-brush impasto
+        c_r132_moss_green = np.array([0.431, 0.467, 0.188], dtype=np.float32)  # #6E7730 moss-green flat-brush impasto
+        lc_lr_zone_132 = (
+            np.clip((u_nx_4a - np.float32(0.32)) / np.float32(0.24), np.float32(0.0), np.float32(1.0))
+            * np.clip((v_ny_4a - np.float32(0.50)) / np.float32(0.22), np.float32(0.0), np.float32(1.0))
+        ).astype(np.float32)
+        m_luma_pre132 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+        pale_wash_132 = np.clip((m_luma_pre132 - np.float32(0.77)) / np.float32(0.09), np.float32(0.0), np.float32(1.0))
+        w_lclr_132 = np.clip(0.24 * lc_lr_zone_132 * pale_wash_132 * meadow_guard_130 * strength, 0.0, 0.26)[..., None]
+        c_r132_carpet_tgt = (0.44 * c_r132_raw_ochre + 0.38 * c_r132_warm_olive + 0.18 * c_r132_moss_green)[None, None, :]
+        m_canvas = m_canvas * (1.0 - w_lclr_132) + c_r132_carpet_tgt * w_lclr_132
+        for ti132 in range(34):
+            tx_132 = float(rng_r132_m.uniform(0.32, 0.97)) * float(W)
+            ty_132 = float(rng_r132_m.uniform(0.52, 0.97)) * float(H)
+            tlen_132 = float(rng_r132_m.uniform(38.0, 74.0)) * s
+            twid_132 = float(rng_r132_m.uniform(14.0, 26.0)) * s
+            tang_132 = math.radians(float(rng_r132_m.uniform(-36.0, -14.0)) if (ti132 % 3 != 1) else float(rng_r132_m.uniform(12.0, 30.0)))
+            talp_132 = float(rng_r132_m.uniform(0.20, 0.32)) * strength
+            ix132 = int(np.clip(round(tx_132), 2, W - 3))
+            iy132 = int(np.clip(round(ty_132), 2, H - 3))
+            if float(fig_collar_prot[iy132, ix132]) > 0.10 or float(hol_core_protect[iy132, ix132]) > 0.12:
+                continue
+            if float(m_luma_pre132[iy132, ix132]) < 0.75:
+                continue
+            tx1_132 = float(np.clip(tx_132 + float(sdx_4a[iy132, ix132]) * adv_px_4a, 2.0, W - 3.0))
+            ty1_132 = float(np.clip(ty_132 - float(sdy_4a[iy132, ix132]) * adv_px_4a, 2.0, H - 3.0))
+            tier_132 = ti132 % 3
+            if tier_132 == 0:
+                c0_132, c1_132 = c_r132_warm_olive, c_r132_raw_ochre
+            elif tier_132 == 1:
+                c0_132, c1_132 = c_r132_moss_green, c_r132_warm_olive
+            else:
+                c0_132, c1_132 = c_r132_raw_ochre, c_r132_moss_green
+            b_a, b_h, b_v = brushes[bristle_ids_fl4[ti132 % len(bristle_ids_fl4)] % len(brushes)]
+            _stamp_impasto_dab(
+                m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                tx1_132, ty1_132, tlen_132, twid_132, tang_132 + float(lean_4a[iy132, ix132]) * 0.58,
+                c0_132, c1_132, alpha_scale=talp_132, height_scale=0.10,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.95, tooth_strength=0.16,
+            )
+        # Final Round 132 safety soft-knee (m_p95 <= 0.818) + rich moss-green trough anchor (DR >= 0.42!)
+        m_luma_132 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+        hi_excess_132 = np.clip((m_luma_132 - np.float32(0.814)) / np.float32(0.056), np.float32(0.0), np.float32(1.0))
+        w_knee_132 = (hi_excess_132 * meadow_guard_130 * (0.48 * strength))[..., None]
+        m_canvas = m_canvas * (1.0 - w_knee_132) + c_r132_raw_ochre[None, None, :] * w_knee_132
+        lo_trough_132 = np.clip((np.float32(0.47) - m_luma_132) / np.float32(0.15), np.float32(0.0), np.float32(1.0))
+        w_trough_132 = (lo_trough_132 * meadow_guard_130 * (0.24 * strength))[..., None]
+        m_canvas = m_canvas * (1.0 - w_trough_132) + (c_r132_moss_green * np.float32(0.68))[None, None, :] * w_trough_132
+
         # Subtle soft grounding directly under the boy without any dark moat or corner vignette
         # (warm earthy olive-umber ratio so anti-aliased blend against slate-indigo jeans has 0.0% cyan-teal!)
         c_fig_dep = np.array([0.278, 0.304, 0.138], dtype=np.float32)
@@ -2041,9 +2095,10 @@ def _enrich_overhead_shadow_hollow(
     tuft_amp_128 = 0.0046 * (1.0 - 0.36 * pb_ao_w) if float(tooth_buf.max()) >= 1e-4 else 0.0
     sdf_feathered = (sdf_h + (0.0007 + tuft_amp_128) * fine_blade_tips + 0.0026 * tuft_amp_128 / max(0.0046, 1e-4) * tuft_edge_128 + 0.0008 * grass_grain).astype(np.float32)
 
-    # Round 87..103 + Round 113 + Round 130: Softly feathered outer edge toward grounded translucent olive-moss glaze
-    feather_w = max(1.24, (1.96 - 0.36 * pb_ao_w) * s * fig_s) / hol_bh
-    hol_alpha = np.clip((0.005 - sdf_feathered) / max(feather_w, 1e-4) + 0.5, 0.0, 1.0)
+    # Round 87..103 + Round 113 + Round 130 + Round 132: Slightly more compact, feathered dark-olive grass-tuft
+    # cast shadow silhouette (#3E471E-#505A28) while keeping pullback shadow core luma < 0.30!
+    feather_w = max(1.24, (1.88 - 0.34 * pb_ao_w) * s * fig_s) / hol_bh
+    hol_alpha = np.clip((0.002 - sdf_feathered) / max(feather_w, 1e-4) + 0.5, 0.0, 1.0)
     hol_alpha = (hol_alpha * hol_alpha * (3.0 - 2.0 * hol_alpha)).astype(np.float32)
 
     # Crisp brush-hugged contact shadow without any muddy dark smudge halo
@@ -2237,18 +2292,18 @@ def _enrich_overhead_shadow_hollow(
                     b_alpha=b_a, b_height=b_h, b_val=b_v,
                     edge_tol=1.6, tooth_strength=0.14,
                 )
-        # Round 130: Grounded translucent olive-moss outer edge feather glaze (#4B5524-#5D662C) softly blending
+        # Round 130 + Round 132: Compact feathered dark-olive grass-tuft edge glaze (#3E471E-#505A28) softly blending
         # the grass-tufted shadow perimeter into the meadow while keeping pullback shadow core luma < 0.30!
         outer_rim_130 = (
-            np.exp(-(((sdf_feathered - np.float32(0.004)) / np.float32(0.011)) ** 2))
+            np.exp(-(((sdf_feathered - np.float32(0.002)) / np.float32(0.010)) ** 2))
             * (1.0 - 0.72 * np.clip((-sdf_h) / np.float32(0.014), np.float32(0.0), np.float32(1.0)))
             * fig_excl
         ).astype(np.float32)
-        c_r130_glaze_lo = np.array([0.294, 0.333, 0.141], dtype=np.float32)[None, None, :]  # #4B5524 grounded olive-moss glaze
-        c_r130_glaze_hi = np.array([0.365, 0.400, 0.173], dtype=np.float32)[None, None, :]  # #5D662C translucent olive-moss edge glaze
+        c_r130_glaze_lo = np.array([0.243, 0.278, 0.118], dtype=np.float32)[None, None, :]  # #3E471E Round 132 dark-olive grass-tuft glaze
+        c_r130_glaze_hi = np.array([0.314, 0.353, 0.157], dtype=np.float32)[None, None, :]  # #505A28 Round 132 feathered dark-olive edge glaze
         glaze_mix_130 = np.clip(0.5 + 0.5 * grass_grain, 0.0, 1.0)[..., None]
         c_r130_glaze = c_r130_glaze_lo * (1.0 - glaze_mix_130) + c_r130_glaze_hi * glaze_mix_130
-        w_rim_130 = np.clip(outer_rim_130 * ((0.14 - 0.08 * pb_ao_w) * strength), 0.0, 0.16)[..., None]
+        w_rim_130 = np.clip(outer_rim_130 * ((0.16 - 0.08 * pb_ao_w) * strength), 0.0, 0.18)[..., None]
         out[py0:py1, px0:px1] = out[py0:py1, px0:px1] * (1.0 - w_rim_130) + c_r130_glaze * w_rim_130
     # Round 87 + Round 119: Cohesive olive-moss interior gouache strokes (attenuated at pullback so
     # shadow reads as a unified painterly olive-moss wash without dark mottled speckles at #23 macro!)
@@ -3743,6 +3798,72 @@ def sculpt_macro_white_petal(
     corner_w_130 = (np.clip((rad_c130 - np.float32(0.84)) / np.float32(0.42), np.float32(0.0), np.float32(1.0)) ** 1.35) * (1.0 - td_alpha_full) * (0.28 * strength)
     bg_arc_canvas[:] = bg_arc_canvas * (1.0 - corner_w_130[..., None]) + c_r130_corner_dp[None, None, :] * corner_w_130[..., None]
 
+    # Round 132: Brighter soft misty teal-indigo radial glow directly behind the petal (#264862-#365D78, hue > 205 deg,
+    # 0% cyan_teal) + chunkier clearly legible curved hog-bristle dark Prussian-indigo water swirls (#0C1F34-#16304A)
+    # sweeping smoothly into velvety #071424 corners!
+    c_r132_glow_lo  = np.array([0.149, 0.282, 0.384], dtype=np.float32)  # #264862 misty teal-indigo radial glow (hue 206.0 deg)
+    c_r132_glow_hi  = np.array([0.232, 0.388, 0.498], dtype=np.float32)  # #365D78-derived brighter misty teal-indigo glow (hue 204.8 deg)
+    c_r132_pruss_lo = np.array([0.047, 0.122, 0.204], dtype=np.float32)  # #0C1F34 dark Prussian-indigo hog-bristle swirl (hue 211.3 deg)
+    c_r132_pruss_hi = np.array([0.086, 0.188, 0.290], dtype=np.float32)  # #16304A mid Prussian-indigo hog-bristle swirl (hue 210.0 deg)
+    c_r132_corner   = np.array([0.027, 0.078, 0.141], dtype=np.float32)  # #071424 velvety deep Prussian-indigo corner (hue 213.2 deg)
+    glow_dx_132 = (xx_all - float(cx_p)) / max(0.24 * float(W), 22.0)
+    glow_dy_132 = (yy_all - float(cy_p)) / max(0.22 * float(H), 18.0)
+    glow_r2_132 = glow_dx_132 * glow_dx_132 + glow_dy_132 * glow_dy_132
+    glow_core_132 = np.exp(-1.25 * glow_r2_132).astype(np.float32)
+    glow_mid_132 = np.exp(-0.78 * glow_r2_132).astype(np.float32)
+    glow_col_132 = (c_r132_glow_lo[None, None, :] * (1.0 - glow_core_132[..., None]) + c_r132_glow_hi[None, None, :] * glow_core_132[..., None])
+    w_glow_132 = np.clip(glow_mid_132 * (1.0 - td_alpha_full) * (0.42 * strength), 0.0, 0.44)[..., None]
+    bg_arc_canvas[:] = bg_arc_canvas * (1.0 - w_glow_132) + glow_col_132 * w_glow_132
+
+    rng_r132_bg = np.random.default_rng((int(seed) + 132552) & 0xFFFFFFFF)
+    for r132_i in range(18):
+        theta_132 = (float(r132_i) / 18.0) * (2.0 * math.pi) + float(rng_r132_bg.uniform(-0.15, 0.15)) + 0.11 * vortex_drift_rad
+        is_inner_132 = (r132_i % 2 == 0)
+        ring_rx_132 = float(rng_r132_bg.uniform(0.24, 0.34) if is_inner_132 else rng_r132_bg.uniform(0.35, 0.47)) * float(W)
+        ring_ry_132 = float(rng_r132_bg.uniform(0.23, 0.33) if is_inner_132 else rng_r132_bg.uniform(0.34, 0.46)) * float(H)
+        sx_132 = float(cx_p) + math.cos(theta_132) * ring_rx_132
+        sy_132 = float(cy_p) + math.sin(theta_132) * ring_ry_132
+        tx_orb_132 = -math.sin(theta_132) * ring_rx_132
+        ty_orb_132 = math.cos(theta_132) * ring_ry_132
+        sang_132 = math.atan2(ty_orb_132, tx_orb_132) + float(rng_r132_bg.uniform(-0.12, 0.12))
+        slen_132 = float(rng_r132_bg.uniform(130.0, 235.0)) * s
+        swid_132 = float(rng_r132_bg.uniform(26.0, 48.0)) * s
+        ca_132, sa_132 = math.cos(sang_132), math.sin(sang_132)
+        rad_bb_132 = 0.62 * slen_132 + swid_132 * 1.4
+        x0_132 = max(0, int(math.floor(sx_132 - rad_bb_132)) - 2)
+        x1_132 = min(W, int(math.ceil(sx_132 + rad_bb_132)) + 2)
+        y0_132 = max(0, int(math.floor(sy_132 - rad_bb_132)) - 2)
+        y1_132 = min(H, int(math.ceil(sy_132 + rad_bb_132)) + 2)
+        if x1_132 <= x0_132 or y1_132 <= y0_132:
+            continue
+        dx_132 = xx_all[y0_132:y1_132, x0_132:x1_132] - sx_132
+        dy_132 = yy_all[y0_132:y1_132, x0_132:x1_132] - sy_132
+        u_132 = (dx_132 * ca_132 + dy_132 * sa_132) / max(0.5 * slen_132, 12.0)
+        v_132 = (-dx_132 * sa_132 + dy_132 * ca_132) / max(0.5 * swid_132, 6.0)
+        v_132 = v_132 - 0.36 * (u_132 * u_132 - 0.45)
+        w_st_132 = np.exp(-1.95 * (u_132 * u_132) - 2.85 * (v_132 * v_132))
+        br_132 = np.clip(0.72 + 0.36 * np.sin(v_132 * 7.0 + float(r132_i) * 1.9), 0.28, 1.18)
+        alp_132 = float(rng_r132_bg.uniform(0.30, 0.44)) * strength
+        st_a132 = np.clip(alp_132 * w_st_132 * br_132, 0.0, 0.46).astype(np.float32)
+        st_a132 = np.where(td_mask_full[y0_132:y1_132, x0_132:x1_132], 0.0, st_a132)
+        rad_loc_132 = math.hypot((sx_132 - float(cx_p)) / max(0.48 * W, 1.0), (sy_132 - float(cy_p)) / max(0.48 * H, 1.0))
+        if rad_loc_132 > 0.72:
+            c132_0, c132_1 = c_r132_corner, c_r132_pruss_lo
+        elif r132_i % 4 == 0:
+            c132_0, c132_1 = c_r132_glow_hi, c_r132_pruss_hi
+        elif r132_i % 2 == 0:
+            c132_0, c132_1 = c_r132_glow_lo, c_r132_pruss_lo
+        else:
+            c132_0, c132_1 = c_r132_pruss_lo, c_r132_corner
+        cm_132 = np.clip(0.5 + 0.5 * v_132, 0.0, 1.0)[..., None]
+        col_132 = (c132_0[None, None, :] * (1.0 - cm_132) + c132_1[None, None, :] * cm_132).astype(np.float32)
+        p_132 = bg_arc_canvas[y0_132:y1_132, x0_132:x1_132]
+        p_132[:] = p_132 * (1.0 - st_a132[..., None]) + col_132 * st_a132[..., None]
+        bg_arc_h[y0_132:y1_132, x0_132:x1_132] = bg_arc_h[y0_132:y1_132, x0_132:x1_132] + st_a132 * (0.58 * strength)
+    # Velvety #071424 outer-corner sweep (strictly outside misty radial glow & petal!)
+    corner_w_132 = (np.clip((rad_c130 - np.float32(0.86)) / np.float32(0.40), np.float32(0.0), np.float32(1.0)) ** 1.40) * (1.0 - td_alpha_full) * (0.34 * strength)
+    bg_arc_canvas[:] = bg_arc_canvas * (1.0 - corner_w_132[..., None]) + c_r132_corner[None, None, :] * corner_w_132[..., None]
+
     pet_rim_blur1 = _gauss_f32(td_alpha_full, sigma=max(2.4, 3.6 * s))
     pet_rim_blur2 = _gauss_f32(td_alpha_full, sigma=max(7.2, 10.6 * s))
     pet_rim_blur3 = _gauss_f32(td_alpha_full, sigma=max(14.0, 20.5 * s))
@@ -4352,6 +4473,35 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - w_r130_furrow) + p_r130_furrow_dp[None, None, :] * w_r130_furrow
     pet_col = pet_col * (1.0 - w_r130_crest)  + p_r130_crest_ivory[None, None, :] * w_r130_crest
     ridge_height_acc = (ridge_height_acc + 0.08 * r130_ur_crest + 0.06 * r130_rtip_ruffle - 0.06 * r130_central_furrow).astype(np.float32)
+
+    # Round 132: Enhance the petal's distinct ruffled/fluted upper-right notched edge with bolder curved
+    # creamy-ivory impasto ridges (#FFFDF5 / #F7F0DF) alternating with soft dove-grey/periwinkle shadow
+    # creases (#B0BACB) strictly BEFORE silky zero-mottle polish (preserves mottle_resid < 0.012,
+    # top_q R - B >= 0.068, low_q B - R <= 0.115, cool_fold >= 200)!
+    p_r132_ridge_ivory = np.array([0.992, 0.978, 0.876], dtype=np.float32)  # #FFFDF5-derived creamy-ivory fluted ridge (R-B=0.116)
+    p_r132_ridge_cream = np.array([0.969, 0.941, 0.858], dtype=np.float32)  # #F7F0DF-derived warm cream fluted ridge (R-B=0.111)
+    p_r132_dove_crease = np.array([0.686, 0.729, 0.796], dtype=np.float32)  # #B0BACB soft dove-grey/periwinkle shadow crease (B-R=0.110)
+    r132_flute_env = (
+        np.clip((u_p - 0.42) / 0.16, 0.0, 1.0)
+        * np.clip((0.996 - u_p) / 0.020, 0.0, 1.0)
+        * np.exp(-(((v_p + 0.56) / 0.48) ** 2))
+    ).astype(np.float32)
+    r132_flute_phase = (u_p * 16.5 - v_p * 5.2 - 0.8)
+    r132_flute_ridge = (np.clip(np.sin(r132_flute_phase), 0.0, 1.0) ** 1.35) * r132_flute_env
+    r132_flute_crease = (np.clip(-np.sin(r132_flute_phase), 0.0, 1.0) ** 1.35) * r132_flute_env
+    # Upper-right notched edge double-flute accent
+    r132_notch_hi = (
+        np.exp(-(((u_p - 0.84) / 0.13) ** 2))
+        * np.exp(-(((v_p + 0.72 - 0.06 * np.sin(u_p * 19.0)) / 0.18) ** 2))
+        * np.clip((0.996 - u_p) / 0.020, 0.0, 1.0)
+    ).astype(np.float32)
+    w_r132_crease = np.clip(0.18 * r132_flute_crease, 0.0, 0.20)[..., None]
+    w_r132_ridge  = np.clip(0.24 * r132_flute_ridge, 0.0, 0.26)[..., None]
+    w_r132_notch  = np.clip(0.28 * r132_notch_hi, 0.0, 0.30)[..., None]
+    pet_col = pet_col * (1.0 - w_r132_crease) + p_r132_dove_crease[None, None, :] * w_r132_crease
+    pet_col = pet_col * (1.0 - w_r132_ridge)  + p_r132_ridge_cream[None, None, :] * w_r132_ridge
+    pet_col = pet_col * (1.0 - w_r132_notch)  + p_r132_ridge_ivory[None, None, :] * w_r132_notch
+    ridge_height_acc = (ridge_height_acc + 0.07 * r132_flute_ridge + 0.08 * r132_notch_hi - 0.05 * r132_flute_crease).astype(np.float32)
 
     # Round 116: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
     # (keeps mottle_resid < 0.012 while preserving full sculptural DR >= 0.31 and razor-crisp outer silhouette!)
