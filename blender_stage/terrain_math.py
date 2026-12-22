@@ -2190,6 +2190,15 @@ def sculpted_macro_petal_geometry(
             "r132_water_prussian_swirl_lo_0c1f34": (0.047, 0.122, 0.204, 1.0),
             "r132_water_prussian_swirl_hi_16304a": (0.086, 0.188, 0.290, 1.0),
             "r132_water_velvet_corner_071424": (0.027, 0.078, 0.141, 1.0),
+            "r134_petal_calligraphic_vein_ivory_fffbf0": (0.996, 0.980, 0.878, 1.0),
+            "r134_petal_cupped_cream_crest_f8eed8": (0.973, 0.933, 0.847, 1.0),
+            "r134_petal_periwinkle_fold_trough_9eaac2": (0.620, 0.667, 0.761, 1.0),
+            "r134_petal_periwinkle_deep_crease_8c9ab8": (0.549, 0.604, 0.722, 1.0),
+            "r134_water_concentric_prussian_navy_0a1c32": (0.039, 0.110, 0.196, 1.0),
+            "r134_water_muted_sapphire_swirl_1d3c5c": (0.114, 0.235, 0.361, 1.0),
+            "r134_water_muted_sapphire_crest_2b5074": (0.169, 0.314, 0.455, 1.0),
+            "r134_water_under_petal_reflection_3b6284": (0.231, 0.384, 0.518, 1.0),
+            "r134_water_under_petal_reflection_hi_527aa0": (0.322, 0.478, 0.627, 1.0),
         },
         "r95_sleeker_tapered_left_cupped_right_camellia": True,
         "r95_high_contrast_ivory_ridge_vs_dove_cup_valley": True,
@@ -2248,6 +2257,8 @@ def sculpted_macro_petal_geometry(
         "r130_chunky_curved_hog_bristle_water_swirls_142f46_21445e_091828": True,
         "r132_fluted_notched_petal_ridges_fffdf5_f7f0df_vs_b0bacb": True,
         "r132_misty_teal_indigo_glow_264862_365d78_and_prussian_swirls_0c1f34_16304a_071424": True,
+        "r134_calligraphic_petal_vein_ridges_fffbf0_f8eed8_vs_periwinkle_troughs_9eaac2_8c9ab8": True,
+        "r134_concentric_prussian_sapphire_swirls_0a1c32_1d3c5c_2b5074_and_under_petal_reflection_halo": True,
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
         "crisp_white_impasto_bristle_ridges": True,
@@ -4650,6 +4661,8 @@ def compute_05_04a_tufted_hollow_grass(
         "r130_softened_translucent_olive_moss_shadow_glaze_4b5524_5d662c": True,
         "r132_dappled_raw_ochre_olive_moss_carpet_a8a344_8b8f3a_6e7730": True,
         "r132_compact_feathered_dark_olive_shadow_3e471e_505a28_and_dusty_indigo_trousers_425a78": True,
+        "r134_feathered_grass_tuft_shadow_edges_465022_8f983e_and_tonal_bowl_b2a842_to_4e5a24": True,
+        "r134_crisper_boy_tshirt_periwinkle_98aac4_8498b8_and_indigo_inner_leg_fold_243348": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -4832,6 +4845,13 @@ def compute_05_04a_tufted_hollow_grass(
             "r132_05_04a_shadow_dark_olive_tuft_3e471e": (0.243, 0.278, 0.118, 1.0),
             "r132_05_04a_shadow_dark_olive_edge_505a28": (0.314, 0.353, 0.157, 1.0),
             "r132_05_04a_trousers_dusty_indigo_425a78": (0.278, 0.354, 0.456, 1.0),
+            "r134_05_04a_shadow_grass_tuft_465022": (0.275, 0.314, 0.133, 1.0),
+            "r134_05_04a_shadow_meadow_tip_8f983e": (0.561, 0.596, 0.243, 1.0),
+            "r134_05_04a_bowl_center_ochre_b2a842": (0.698, 0.659, 0.259, 1.0),
+            "r134_05_04a_bowl_corner_moss_4e5a24": (0.306, 0.353, 0.141, 1.0),
+            "r134_05_04a_tshirt_periwinkle_shd_98aac4": (0.596, 0.667, 0.769, 1.0),
+            "r134_05_04a_tshirt_periwinkle_dp_8498b8": (0.518, 0.596, 0.722, 1.0),
+            "r134_05_04a_jeans_inner_leg_fold_243348": (0.141, 0.200, 0.282, 1.0),
         },
     }
 
@@ -4967,6 +4987,8 @@ def compute_05_05b_circular_sky_and_petal_params(
         "r130_chunky_curved_hog_bristle_water_swirls_142f46_21445e_091828": True,
         "r132_fluted_notched_petal_ridges_fffdf5_f7f0df_vs_b0bacb": True,
         "r132_misty_teal_indigo_glow_264862_365d78_and_prussian_swirls_0c1f34_16304a_071424": True,
+        "r134_calligraphic_petal_vein_ridges_fffbf0_f8eed8_vs_periwinkle_troughs_9eaac2_8c9ab8": True,
+        "r134_concentric_prussian_sapphire_swirls_0a1c32_1d3c5c_2b5074_and_under_petal_reflection_halo": True,
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -5099,6 +5121,15 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r132_water_prussian_swirl_lo_0c1f34": (0.047, 0.122, 0.204, 1.0),
             "r132_water_prussian_swirl_hi_16304a": (0.086, 0.188, 0.290, 1.0),
             "r132_water_velvet_corner_071424": (0.027, 0.078, 0.141, 1.0),
+            "r134_petal_calligraphic_vein_ivory_fffbf0": (0.996, 0.980, 0.878, 1.0),
+            "r134_petal_cupped_cream_crest_f8eed8": (0.973, 0.933, 0.847, 1.0),
+            "r134_petal_periwinkle_fold_trough_9eaac2": (0.620, 0.667, 0.761, 1.0),
+            "r134_petal_periwinkle_deep_crease_8c9ab8": (0.549, 0.604, 0.722, 1.0),
+            "r134_water_concentric_prussian_navy_0a1c32": (0.039, 0.110, 0.196, 1.0),
+            "r134_water_muted_sapphire_swirl_1d3c5c": (0.114, 0.235, 0.361, 1.0),
+            "r134_water_muted_sapphire_crest_2b5074": (0.169, 0.314, 0.455, 1.0),
+            "r134_water_under_petal_reflection_3b6284": (0.231, 0.384, 0.518, 1.0),
+            "r134_water_under_petal_reflection_hi_527aa0": (0.322, 0.478, 0.627, 1.0),
         },
     }
 
@@ -6004,6 +6035,8 @@ def compute_05_03a_botanical_grass_mesh(
         "r130_tall_foreground_grass_weaving_dress_waist_and_faf5ea_folds": True,
         "r132_misty_horizon_b8d4e6_chunky_flat_cumulus_faf5e6_9ab0c6_and_straw_ridge_haze": True,
         "r132_refined_nestled_hair_silhouette_and_diagonal_ivory_slate_dress_folds": True,
+        "r134_periwinkle_slate_dress_folds_8a9cb8_6f83a4_and_golden_ochre_hair_rim_c89f4e": True,
+        "r134_midground_olive_moss_shadow_troughs_4c5b22_3f4d1c_behind_amy": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -6139,6 +6172,12 @@ def compute_05_03a_botanical_grass_mesh(
             "r132_05_03a_cumulus_base_9ab0c6": (0.604, 0.690, 0.776, 1.0),
             "r132_05_03a_mid_meadow_straw_haze": (0.878, 0.818, 0.442, 1.0),
             "r132_05_03a_dress_diagonal_slate_fold": (0.643, 0.714, 0.808, 1.0),
+            "r134_05_03a_dress_periwinkle_slate_8a9cb8": (0.541, 0.612, 0.722, 1.0),
+            "r134_05_03a_dress_periwinkle_deep_6f83a4": (0.435, 0.514, 0.643, 1.0),
+            "r134_05_03a_hair_golden_ochre_rim_c89f4e": (0.784, 0.624, 0.306, 1.0),
+            "r134_05_03a_hair_golden_ochre_lo_b4893e": (0.706, 0.537, 0.243, 1.0),
+            "r134_05_03a_meadow_olive_trough_4c5b22": (0.298, 0.357, 0.133, 1.0),
+            "r134_05_03a_meadow_olive_trough_dp_3f4d1c": (0.247, 0.302, 0.110, 1.0),
         },
     }
 

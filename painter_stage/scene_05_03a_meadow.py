@@ -1174,6 +1174,24 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ).astype(np.float32)
     w_r132_straw = np.clip(0.26 * r132_ridge_haze, 0.0, 0.28)[..., None]
     meadow_base = meadow_base * (1.0 - w_r132_straw) + c_r132_straw_haze[None, None, :] * w_r132_straw
+    # Round 134: Weave slightly deeper olive-moss shadow troughs into the midground meadow band directly
+    # behind Amy's torso and head to increase figure-ground tonal pop (keeping daylight_arc_luma_std <= 0.0145!)
+    c_r134_olive_trough_mid = np.array([0.298, 0.357, 0.133], dtype=np.float32)  # #4C5B22 olive-moss shadow trough
+    c_r134_olive_trough_dp  = np.array([0.247, 0.302, 0.110], dtype=np.float32)  # #3F4D1C deeper olive-moss trough accent
+    r134_band_env = (
+        np.exp(-(((u_2d - 0.50) / 0.32) ** 2))
+        * np.exp(-(((v_2d - 0.635) / 0.095) ** 2))
+    ).astype(np.float32)
+    r134_trough_wave = np.clip(
+        0.54 + 0.32 * np.sin(u_2d * 21.0 - v_2d * 14.0 + 0.65) + 0.18 * np.cos(u_2d * 34.0 + v_2d * 18.0 - 0.4),
+        0.0, 1.0,
+    ).astype(np.float32)
+    r134_trough_col = (
+        c_r134_olive_trough_mid[None, None, :] * (1.0 - r134_trough_wave[..., None])
+        + c_r134_olive_trough_dp[None, None, :] * r134_trough_wave[..., None]
+    )
+    w_r134_trough = np.clip(0.21 * r134_band_env * (0.45 + 0.55 * r134_trough_wave) * (1.0 - 0.35 * chin_sun_lift), 0.0, 0.22)[..., None]
+    meadow_base = meadow_base * (1.0 - w_r134_trough) + r134_trough_col * w_r134_trough
     ridge_mask = np.clip((yy - (ry_2d + 3.0 * s)) / (5.0 * s), 0.0, 1.0)[..., None]
     canvas[:] = canvas * (1.0 - ridge_mask) + meadow_base * ridge_mask
 
@@ -1540,6 +1558,16 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.20, 0.856 + v_lift, 0.44, 0.804 + v_lift,   4.0, 11.5, np.array([0.643, 0.714, 0.808], dtype=np.float32), 0.68, "broad"),
             (0.31, 0.808 + v_lift, 0.532, 0.752 + v_lift, -2.6, 13.5, np.array([0.980, 0.961, 0.902], dtype=np.float32), 0.76, "flat"),
             (0.34, 0.864 + v_lift, 0.540, 0.810 + v_lift,  4.2, 11.0, np.array([0.643, 0.714, 0.808], dtype=np.float32), 0.66, "broad"),
+            # Round 134: Richer broad-brush cool periwinkle-slate fabric folds (#8A9CB8 / #6F83A4) across bodice
+            # and skirt hem while preserving the sunlit warm ivory upper ridge (#FAF5EA) for tactile cloth volume
+            (0.12, 0.868 + v_lift, 0.34, 0.822 + v_lift,   4.6, 13.0, np.array([0.541, 0.612, 0.722], dtype=np.float32), 0.74, "broad"),
+            (0.16, 0.904 + v_lift, 0.39, 0.858 + v_lift,   4.8, 12.0, np.array([0.435, 0.514, 0.643], dtype=np.float32), 0.66, "broad"),
+            (0.29, 0.848 + v_lift, 0.48, 0.794 + v_lift,   4.2, 12.5, np.array([0.541, 0.612, 0.722], dtype=np.float32), 0.72, "broad"),
+            (0.37, 0.876 + v_lift, 0.544, 0.818 + v_lift,  4.4, 12.0, np.array([0.435, 0.514, 0.643], dtype=np.float32), 0.68, "broad"),
+            (0.41, 0.822 + v_lift, 0.548, 0.774 + v_lift,  3.4, 10.5, np.array([0.541, 0.612, 0.722], dtype=np.float32), 0.62, "flat"),
+            # Preserve sunlit warm-ivory upper ridge catchlight over the sculpted cool periwinkle-slate bodice/skirt folds
+            (0.14, 0.784 + v_lift, 0.39, 0.740 + v_lift,   2.8, 15.0, dress_cream_hi, 0.86, "flat"),
+            (0.35, 0.752 + v_lift, 0.546, 0.710 + v_lift, -3.0, 14.5, dress_cream_hi, 0.88, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -1752,6 +1780,17 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             ob_w = np.clip((hu[outer_olive_bounce_m] - 0.28) / 0.56, 0.0, 1.0)
             ob_b = np.clip(rk_ob * (0.14 + 0.22 * ob_w), 0.0, 0.34)[:, None]
             hair_buf[outer_olive_bounce_m] = hair_buf[outer_olive_bounce_m] * (1.0 - ob_b) + c_r126_hair_olive_sepia[None, :] * ob_b
+        # Round 134: Crisp warm golden-ochre backlit rim stroke (#C89F4E / #B4893E) along the top crown and
+        # upper-right shoulder contour of Amy's dark indigo hair (strictly inside is_hair, face 100% untouched!)
+        c_r134_hair_gold_hi = np.array([0.784, 0.624, 0.306], dtype=np.float32)  # #C89F4E warm golden-ochre backlit hair rim
+        c_r134_hair_gold_lo = np.array([0.706, 0.537, 0.243], dtype=np.float32)  # #B4893E rich golden-ochre backlit contour
+        r134_gold_rim_m = is_hair & (dist_in <= 5.4 * s) & (hv < 0.44) & (hu > 0.06)
+        if np.any(r134_gold_rim_m):
+            rk_g = np.clip((5.4 * s - dist_in[r134_gold_rim_m]) / (5.4 * s), 0.0, 1.0) ** 1.40
+            g_arc = np.clip((0.44 - hv[r134_gold_rim_m]) / 0.36, 0.0, 1.0) * np.clip((hu[r134_gold_rim_m] - 0.06) / 0.32, 0.25, 1.0)
+            g_blend = np.clip(rk_g * (0.28 + 0.34 * g_arc), 0.0, 0.58)[:, None]
+            g_col = c_r134_hair_gold_lo[None, :] * (1.0 - 0.55 * rk_g[:, None]) + c_r134_hair_gold_hi[None, :] * (0.55 * rk_g[:, None])
+            hair_buf[r134_gold_rim_m] = hair_buf[r134_gold_rim_m] * (1.0 - g_blend) + g_col * g_blend
         for ri, (ru0, rv0, ru1, rv1, rhw, ralp, rc0, rc1) in enumerate([
             (0.03, 0.05, 0.62, 0.16, 5.4, 0.44, hair_rim_gold,         hair_sepia_nav),
             (0.08, 0.04, 0.74, 0.24, 4.8, 0.52, hair_rim_umber,        hair_mid),
@@ -1766,6 +1805,10 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.48, 0.11, 0.92, 0.36, 4.2, 0.32, c_r122_hair_sepia_rim, hair_rim_umber),
             (0.56, 0.18, 0.96, 0.56, 3.8, 0.26, c_r126_hair_olive_sepia, hair_rim_umber),
             (0.54, 0.62, 0.92, 0.88, 3.6, 0.24, c_r126_hair_olive_sepia, hair_sepia_nav),
+            # Round 134: Crisp warm golden-ochre backlit rim strokes along top crown & upper-right shoulder contour
+            (0.08, 0.03, 0.56, 0.11, 2.8, 0.66, c_r134_hair_gold_hi,   c_r134_hair_gold_lo),
+            (0.46, 0.07, 0.84, 0.24, 2.6, 0.62, c_r134_hair_gold_hi,   c_r134_hair_gold_lo),
+            (0.72, 0.19, 0.94, 0.42, 2.4, 0.52, c_r134_hair_gold_lo,   c_r126_hair_olive_sepia),
         ]):
             use_flat_r109 = (ri >= 4)
             b_arr_r = flat_b if use_flat_r109 else sw_b
