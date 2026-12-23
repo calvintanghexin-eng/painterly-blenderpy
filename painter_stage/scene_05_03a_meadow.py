@@ -948,6 +948,20 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         * np.clip((ry_2d + 6.0 * s - yy) / max(10.0 * s, 1.0), 0.0, 1.0)
     ).astype(np.float32)
     canvas[:] = canvas * (1.0 - 0.11 * r148_hor_env[..., None]) + c_r148_hor_cerulean[None, None, :] * (0.11 * r148_hor_env[..., None])
+    # Round 150: Subtle luminous warm-cerulean & cream horizon transition cushioning the lower sky-to-meadow seam
+    # (hue 204.6 deg & warm cream -> 0% cyan_teal, keeping daylight_arc_luma_std <= 0.0138!)
+    c_r150_hor_luminous = np.array([0.804, 0.886, 0.941], dtype=np.float32)  # #CDE2F0 luminous pale-cerulean horizon bridge (hue 204.6 deg)
+    c_r150_hor_warm     = np.array([0.973, 0.949, 0.886], dtype=np.float32)  # #F8F2E2 sunlit warm-cream horizon transition
+    r150_hor_sky_env = (
+        np.exp(-(((ry_2d - 10.0 * s - yy) / max(46.0 * s, 1.0)) ** 2))
+        * np.clip((ry_2d + 5.0 * s - yy) / max(8.0 * s, 1.0), 0.0, 1.0)
+    ).astype(np.float32)
+    r150_hor_warm_env = (
+        np.exp(-(((ry_2d - 4.0 * s - yy) / max(24.0 * s, 1.0)) ** 2))
+        * np.clip((ry_2d + 3.0 * s - yy) / max(7.0 * s, 1.0), 0.0, 1.0)
+    ).astype(np.float32)
+    canvas[:] = canvas * (1.0 - 0.075 * r150_hor_sky_env[..., None]) + c_r150_hor_luminous[None, None, :] * (0.075 * r150_hor_sky_env[..., None])
+    canvas[:] = canvas * (1.0 - 0.060 * r150_hor_warm_env[..., None]) + c_r150_hor_warm[None, None, :] * (0.060 * r150_hor_warm_env[..., None])
     # Round 124 + Round 128: Open summer cerulean pocket across upper-mid & upper-right sky (hue 205.4 deg > 203.0 deg)
     ur_x_w = np.clip((xx / max(float(W), 1.0) - 0.32) / 0.44, 0.0, 1.0)
     ur_airy_band = (
@@ -1633,6 +1647,13 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.32, 0.858 + v_lift, 0.518, 0.802 + v_lift,  2.4, 10.5, np.array([0.561, 0.635, 0.761], dtype=np.float32), 0.66, "broad"),
             (0.18, 0.772 + v_lift, 0.43, 0.730 + v_lift,   1.6, 14.0, np.array([0.984, 0.969, 0.925], dtype=np.float32), 0.90, "flat"),
             (0.36, 0.742 + v_lift, 0.546, 0.704 + v_lift, -1.6, 13.5, np.array([0.984, 0.969, 0.925], dtype=np.float32), 0.92, "flat"),
+            # Round 150: Bold angled broad-brush cool-periwinkle/lavender-grey dress fold facets (#6C82AA / #8498BC)
+            # contrasted against crisp sunlit warm-ivory ridges (#FCF9EE) across Amy's torso and skirt
+            (0.13, 0.876 + v_lift, 0.34, 0.822 + v_lift,   1.8, 12.2, np.array([0.424, 0.510, 0.667], dtype=np.float32), 0.74, "flat"),
+            (0.27, 0.866 + v_lift, 0.48, 0.806 + v_lift,   1.6, 11.8, np.array([0.518, 0.596, 0.737], dtype=np.float32), 0.72, "flat"),
+            (0.39, 0.872 + v_lift, 0.544, 0.816 + v_lift,  1.8, 11.0, np.array([0.424, 0.510, 0.667], dtype=np.float32), 0.70, "flat"),
+            (0.15, 0.776 + v_lift, 0.42, 0.730 + v_lift,   1.4, 15.0, np.array([0.988, 0.976, 0.933], dtype=np.float32), 0.92, "flat"),
+            (0.34, 0.744 + v_lift, 0.548, 0.702 + v_lift, -1.4, 14.5, np.array([0.988, 0.976, 0.933], dtype=np.float32), 0.94, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -2028,6 +2049,11 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
         (0.742, 0.660 + v_lift, 0.846, 0.692 + v_lift, -4.2, 2.6, np.array([0.212, 0.275, 0.392], dtype=np.float32), np.array([0.294, 0.365, 0.494], dtype=np.float32), 0.54, 1.06),
         (0.758, 0.714 + v_lift, 0.868, 0.754 + v_lift,  3.8, 2.4, np.array([0.212, 0.275, 0.392], dtype=np.float32), np.array([0.294, 0.365, 0.494], dtype=np.float32), 0.48, 1.02),
         (0.754, 0.778 + v_lift, 0.862, 0.828 + v_lift,  4.2, 2.2, np.array([0.165, 0.220, 0.335], dtype=np.float32), np.array([0.255, 0.322, 0.445], dtype=np.float32), 0.46, 0.94),
+        # Round 150: Tightened painted dark-indigo hair lock silhouette (#121A2E -> #1D2944) cleanly framing crown & lower edge against grass
+        (0.726, 0.652 + v_lift, 0.824, 0.690 + v_lift, -3.6, 4.4, np.array([0.071, 0.102, 0.180], dtype=np.float32), np.array([0.114, 0.161, 0.267], dtype=np.float32), 0.84, 1.02),
+        (0.746, 0.706 + v_lift, 0.862, 0.756 + v_lift,  3.4, 4.6, np.array([0.071, 0.102, 0.180], dtype=np.float32), np.array([0.114, 0.161, 0.267], dtype=np.float32), 0.86, 0.98),
+        (0.742, 0.776 + v_lift, 0.868, 0.838 + v_lift,  4.0, 4.4, np.array([0.071, 0.102, 0.180], dtype=np.float32), np.array([0.114, 0.161, 0.267], dtype=np.float32), 0.84, 0.92),
+        (0.718, 0.834 + v_lift, 0.842, 0.902 + v_lift,  4.2, 4.0, np.array([0.071, 0.102, 0.180], dtype=np.float32), np.array([0.114, 0.161, 0.267], dtype=np.float32), 0.82, 0.86),
     ]
     for li, (u0_h, v0_h, u1_h, v1_h, sag_h, hw_h, c0_h, c1_h, alp_h, fl_w) in enumerate(spilling_locks):
         ph_h = 0.78 * li + 0.45
@@ -3149,6 +3175,14 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.388, 22.0, 188.0,  8.4,  20.0,  38.0, 0.87, 1482.5),  # nestled tuft cradling lower waist perimeter
         ( 0.848, 20.0, 246.0,  9.2, -22.0, -40.0, 0.90, 1482.9),  # nestled tuft framing outer dark hair perimeter
         ( 0.896, 20.0, 268.0,  9.8, -18.0, -34.0, 0.91, 1483.3),  # nestled right-side tuft framing outer hair edge
+        # Round 150: 6 broader curving golden-ochre/olive grass-blade ribbons sweeping diagonally across Amy's
+        # lower dress hem (strictly respecting face_excl_mask, locked to cantilever t_wind -> 0.0 hold drift!)
+        ( 0.146, 22.0, 242.0, 13.0,  28.0,  50.0, 0.92, 1500.1),  # broad curving golden-ochre ribbon over lower-left hem
+        ( 0.214, 22.0, 228.0, 12.4,  26.0,  46.0, 0.90, 1500.5),  # broad curving olive-gold ribbon across lower skirt fold
+        ( 0.282, 22.0, 214.0, 11.8, -22.0, -42.0, 0.89, 1500.9),  # counter-sweeping golden-ochre ribbon over mid-hem
+        ( 0.354, 22.0, 204.0, 11.4,  24.0,  44.0, 0.89, 1501.3),  # sweeping olive-gold ribbon cradling lower bodice hem
+        ( 0.428, 22.0, 192.0, 10.8, -20.0, -38.0, 0.88, 1501.7),  # soft sunlit-ochre ribbon across lower waist hem
+        ( 0.872, 20.0, 264.0, 11.8, -24.0, -42.0, 0.91, 1502.1),  # broad curving right-side golden-olive ribbon framing hair
     ]
     c_olive_moss_root = np.array([0.146, 0.218, 0.088], dtype=np.float32)  # Round 107 airier olive-moss shadow root
     c_straw_bright = np.array([0.934, 0.872, 0.526], dtype=np.float32)     # Round 107 sun-bleached wheat-ochre sunlit reed crest
@@ -3166,7 +3200,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     c_r148_deep_under  = np.array([0.180, 0.243, 0.086], dtype=np.float32) # #2E3E16 Round 148 deep olive blade underside
     c_r148_warm_ochre  = np.array([0.859, 0.796, 0.353], dtype=np.float32) # #DBCB5A Round 148 warm golden-ochre sunlit body
     c_r148_gold_edge   = np.array([0.910, 0.855, 0.447], dtype=np.float32) # #E8DA72 Round 148 warm golden-ochre sunlit edge
-    n_pre_r148_crest = len(sunlit_crest_specs) - 9
+    c_r150_rib_under   = np.array([0.169, 0.231, 0.078], dtype=np.float32) # #2B3B14 Round 150 broad hem-ribbon deep olive underside
+    c_r150_rib_olive   = np.array([0.588, 0.643, 0.235], dtype=np.float32) # #96A43C Round 150 broad curving olive-gold ribbon
+    c_r150_rib_ochre   = np.array([0.847, 0.776, 0.322], dtype=np.float32) # #D8C652 Round 150 broad curving golden-ochre ribbon
+    c_r150_rib_edge    = np.array([0.918, 0.859, 0.455], dtype=np.float32) # #EADB74 Round 150 broad ribbon sunlit edge
+    n_pre_r150_crest = len(sunlit_crest_specs) - 6
+    n_pre_r148_crest = n_pre_r150_crest - 9
     n_pre_r146_crest = n_pre_r148_crest - 9
     n_pre_r128_crest = n_pre_r146_crest - 16
     n_pre_r124_crest = n_pre_r128_crest - 5
@@ -3174,25 +3213,39 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         is_left_env = (c_i < 6)
         is_right_env = (20 <= c_i < 32)
         is_r81_shd_pocket = (32 <= c_i < 36)
-        is_r148_fg_arch = (c_i >= n_pre_r148_crest)
+        is_r150_hem_ribbon = (c_i >= n_pre_r150_crest)
+        is_r148_fg_arch = (n_pre_r148_crest <= c_i < n_pre_r150_crest)
         is_r146_fg_ribbon = (n_pre_r146_crest <= c_i < n_pre_r148_crest)
         is_r128_fg_arch = (n_pre_r128_crest <= c_i < n_pre_r146_crest)
         is_r124_fg_layer = (n_pre_r124_crest <= c_i < n_pre_r128_crest)
-        is_r81_left_sunlit = (c_i >= 36) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch)
-        is_deep_env = is_left_env or is_right_env or is_r81_shd_pocket or is_r81_left_sunlit or is_r124_fg_layer or is_r128_fg_arch or is_r146_fg_ribbon or is_r148_fg_arch
+        is_r81_left_sunlit = (c_i >= 36) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch) and (not is_r150_hem_ribbon)
+        is_deep_env = is_left_env or is_right_env or is_r81_shd_pocket or is_r81_left_sunlit or is_r124_fg_layer or is_r128_fg_arch or is_r146_fg_ribbon or is_r148_fg_arch or is_r150_hem_ribbon
         # Round 96: Gently slim/soften mid-torso crossing blades (u in [0.28, 0.53]) so Amy's white linen dress reads cleanly
-        in_torso_cr = (0.28 <= u_cr <= 0.53) and (not is_left_env) and (not is_right_env) and (not is_r81_shd_pocket) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch)
+        in_torso_cr = (0.28 <= u_cr <= 0.53) and (not is_left_env) and (not is_right_env) and (not is_r81_shd_pocket) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch) and (not is_r150_hem_ribbon)
         len_cr_eff = len_cr * (0.82 if in_torso_cr else 1.0)
         wid_cr_eff = wid_cr * (0.80 if in_torso_cr else 1.0)
         pose_cr = tm.eval_05_03a_cantilever_blade_pose(
-            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.996 if is_r148_fg_arch else (0.995 if is_r146_fg_ribbon else (0.99 if is_r128_fg_arch else (0.98 if is_r124_fg_layer else (0.97 if is_r81_left_sunlit else (0.96 if is_deep_env else 0.95))))), length=len_cr_eff * s,
+            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.997 if is_r150_hem_ribbon else (0.996 if is_r148_fg_arch else (0.995 if is_r146_fg_ribbon else (0.99 if is_r128_fg_arch else (0.98 if is_r124_fg_layer else (0.97 if is_r81_left_sunlit else (0.96 if is_deep_env else 0.95)))))), length=len_cr_eff * s,
             base_angle_rad=-0.5 * math.pi + math.radians(lean_cr),
             rest_droop_rad=math.radians(droop_cr * 0.72),
             t_sec=t_wind, n_segments=9, stiffness=st_cr,
             gust_settle=gust_settle, width_base=wid_cr_eff * s, blade_seed=sd_cr,
-            x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.91 if is_r148_fg_arch else (0.90 if is_r146_fg_ribbon else (0.88 if is_r128_fg_arch else 0.86)),
+            x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.92 if is_r150_hem_ribbon else (0.91 if is_r148_fg_arch else (0.90 if is_r146_fg_ribbon else (0.88 if is_r128_fg_arch else 0.86))),
         )
-        if is_r148_fg_arch:
+        if is_r150_hem_ribbon:
+            r150_idx = c_i - n_pre_r150_crest
+            is_ochre_r150 = (r150_idx % 2 == 0)
+            _draw_cantilever_ribbon_blade(
+                canvas, pose_cr,
+                c_root=c_r150_rib_under,
+                c_under=c_r150_rib_under,
+                c_mid=c_r150_rib_ochre if is_ochre_r150 else c_r150_rib_olive,
+                c_sun=c_r150_rib_ochre, c_edge=c_r150_rib_edge,
+                alpha=0.88, blade_seed=sd_cr,
+                sun_boost=0.82 if is_ochre_r150 else 0.72, edge_strength=0.68,
+                face_excl_mask=face_excl_mask, plane_bias=0.20,
+            )
+        elif is_r148_fg_arch:
             r148_idx = c_i - n_pre_r148_crest
             is_ochre_r148 = (r148_idx % 2 == 0)
             _draw_cantilever_ribbon_blade(
@@ -3412,86 +3465,33 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         (0.624, 0.518, 4.3, 38.0, -0.18, -0.16),
         (0.742, 0.506, 4.6, 42.0, -0.20, -0.18),
         (0.896, 0.536, 4.8, 44.0, -0.22, -0.18),
-        # Round 83: Subtle tiny white wildflower/clover dots tucked organically in the lower-right grass
-        # (strictly clear of Amy's face, neck, collar & hair silhouette, locked to cantilever hold phase!)
-        (0.764, 0.916, 3.8, 34.0, -0.18, -0.16),
-        (0.828, 0.934, 3.6, 32.0,  0.16,  0.14),
-        (0.884, 0.918, 4.0, 36.0, -0.20, -0.18),
-        (0.938, 0.894, 3.8, 36.0, -0.18, -0.16),
-        (0.956, 0.728, 3.6, 34.0, -0.22, -0.18),
-        (0.918, 0.634, 3.8, 38.0, -0.18, -0.16),
-        # Round 88: 14 crisp, tiny painterly white 4-5 dab meadow wildflowers nestled naturally in the grass
-        # around Amy (especially to the right of her dark hair and in the lower-left/lower-right foreground,
-        # strictly locked to on-2s cantilever breeze sway and 100% clear of face_excl_mask!)
-        # Round 92: 6 delicate tiny crisp white wildflowers gently tucked along Amy's lower dress waist/hem & outer hair edge
-        (0.246, 0.872, 4.4, 34.0,  0.20,  0.18),
-        (0.352, 0.862, 4.2, 32.0, -0.18, -0.16),
-        (0.448, 0.880, 4.0, 32.0,  0.18,  0.16),
-        (0.506, 0.892, 3.8, 30.0, -0.20, -0.18),
-        (0.878, 0.798, 4.4, 36.0, -0.18, -0.16),
-        (0.908, 0.842, 4.6, 36.0, -0.20, -0.18),
-        (0.858, 0.618, 6.2, 42.0, -0.18, -0.16),
-        (0.892, 0.722, 6.6, 46.0, -0.20, -0.18),
-        (0.936, 0.664, 6.0, 44.0, -0.22, -0.18),
-        (0.962, 0.794, 6.4, 46.0, -0.18, -0.16),
-        (0.914, 0.832, 6.8, 44.0, -0.16, -0.16),
-        (0.876, 0.878, 6.2, 40.0,  0.18,  0.16),
-        (0.946, 0.922, 6.4, 38.0, -0.20, -0.18),
-        (0.818, 0.596, 5.8, 42.0,  0.16,  0.14),
-        (0.068, 0.824, 6.4, 44.0,  0.22,  0.18),
-        (0.118, 0.892, 6.8, 42.0,  0.24,  0.20),
-        (0.184, 0.838, 6.0, 40.0, -0.18, -0.16),
-        (0.246, 0.908, 6.4, 38.0,  0.20,  0.18),
-        (0.326, 0.848, 5.8, 38.0, -0.16, -0.14),
-        (0.088, 0.664, 5.8, 44.0,  0.20,  0.18),
-        # Round 93: Additional delicate 4-5 dab crisp white wildflowers scattered naturally through the
-        # lower-right meadow beside her dark hair and along the lower-left foreground grass (face 100% clear!)
-        (0.842, 0.668, 5.4, 40.0, -0.18, -0.16),
-        (0.904, 0.758, 5.8, 42.0, -0.20, -0.18),
-        (0.948, 0.858, 5.6, 40.0, -0.18, -0.16),
-        (0.864, 0.928, 5.2, 36.0,  0.16,  0.14),
-        (0.796, 0.936, 5.0, 34.0, -0.16, -0.14),
-        (0.044, 0.764, 5.6, 42.0,  0.22,  0.18),
-        (0.148, 0.916, 5.8, 38.0,  0.20,  0.18),
-        (0.218, 0.896, 5.2, 36.0, -0.18, -0.16),
-        # Round 103: Sparse tiny crisp white wildflowers tucked naturally among mid-ground & lower-edge blades
-        # around Amy (strictly clear of her face & cheek, locked to cantilever wind phase -> 0.0 hold drift!)
-        (0.324, 0.588, 4.0, 38.0,  0.18,  0.16),
-        (0.418, 0.576, 3.8, 36.0, -0.16, -0.14),
-        (0.512, 0.562, 3.8, 36.0,  0.16,  0.14),
-        (0.752, 0.542, 4.2, 40.0, -0.18, -0.16),
-        (0.824, 0.626, 4.4, 40.0,  0.18,  0.16),
-        (0.288, 0.914, 4.0, 32.0,  0.18,  0.16),
-        (0.398, 0.918, 3.8, 32.0, -0.16, -0.14),
-        (0.492, 0.922, 3.8, 30.0,  0.16,  0.14),
-        # Round 107: Delicate tiny white meadow daisy flecks nestled in the right/mid-right grass beside
-        # Amy's hair and shoulder (strictly clear of face_excl_mask & upper hair crown, locked to cantilever t_wind -> 0.0 hold drift!)
-        (0.556, 0.642, 3.6, 36.0,  0.16,  0.14),
-        (0.582, 0.598, 3.4, 34.0, -0.16, -0.14),
-        (0.848, 0.596, 3.8, 38.0, -0.18, -0.16),
-        (0.878, 0.632, 3.6, 36.0,  0.18,  0.16),
-        (0.862, 0.696, 3.8, 38.0, -0.20, -0.18),
-        (0.886, 0.748, 3.6, 38.0,  0.16,  0.14),
-        (0.916, 0.696, 3.8, 40.0, -0.18, -0.16),
-        # Round 111: 3 delicate tiny warm-ivory wildflower flecks tucked into lower-left / lower-right
-        # foreground grass (strictly clear of Amy's sunlit face, cheek, and neck; locked to cantilever t_wind!)
-        (0.082, 0.904, 3.8, 30.0,  0.20,  0.16),
-        (0.186, 0.932, 3.6, 28.0,  0.16,  0.14),
-        (0.902, 0.934, 3.8, 30.0, -0.18, -0.16),
-        # Round 126: 5 delicate soft-feathered cream-white wildflower dabs cradling Amy's lower dress and
-        # outer dark hair (strictly outside face_excl_mask & wildflower_excl_mask, locked to cantilever t_wind!)
-        (0.224, 0.886, 4.2, 32.0,  0.18,  0.16),
-        (0.368, 0.896, 4.0, 30.0, -0.16, -0.14),
-        (0.486, 0.864, 3.8, 28.0,  0.16,  0.14),
-        (0.874, 0.762, 4.2, 34.0, -0.18, -0.16),
-        (0.912, 0.818, 4.4, 34.0, -0.20, -0.18),
-        # Round 148: 5 delicate 5-petal white wildflowers tucked naturally in the right-side grass
-        # (strictly outside face_excl_mask & wildflower_excl_mask, locked to cantilever t_wind -> 0.0 hold drift!)
-        (0.778, 0.612, 4.8, 40.0, -0.18, -0.16),
-        (0.838, 0.642, 4.6, 38.0,  0.16,  0.14),
-        (0.902, 0.708, 5.0, 42.0, -0.20, -0.18),
-        (0.934, 0.792, 4.8, 40.0, -0.18, -0.16),
-        (0.886, 0.874, 4.6, 36.0,  0.16,  0.14),
+        # Round 150: Replaced fine stippled white dot noise (< 4.2px scatter) with deliberate, larger
+        # hand-painted 5-petal gouache daisy clusters (6.4..7.8px, locked to cantilever t_wind -> 0.0 hold drift!)
+        (0.862, 0.622, 6.8, 44.0, -0.18, -0.16),
+        (0.896, 0.718, 7.4, 46.0, -0.20, -0.18),
+        (0.938, 0.668, 6.6, 44.0, -0.22, -0.18),
+        (0.954, 0.794, 7.2, 46.0, -0.18, -0.16),
+        (0.910, 0.842, 7.6, 44.0, -0.16, -0.16),
+        (0.874, 0.892, 6.8, 40.0,  0.18,  0.16),
+        (0.942, 0.920, 7.0, 38.0, -0.20, -0.18),
+        (0.818, 0.596, 6.4, 42.0,  0.16,  0.14),
+        (0.072, 0.828, 7.0, 44.0,  0.22,  0.18),
+        (0.122, 0.896, 7.4, 42.0,  0.24,  0.20),
+        (0.188, 0.844, 6.6, 40.0, -0.18, -0.16),
+        (0.248, 0.906, 6.8, 38.0,  0.20,  0.18),
+        (0.326, 0.854, 6.4, 38.0, -0.16, -0.14),
+        (0.092, 0.668, 6.4, 44.0,  0.20,  0.18),
+        (0.842, 0.668, 6.2, 40.0, -0.18, -0.16),
+        (0.904, 0.758, 6.6, 42.0, -0.20, -0.18),
+        (0.948, 0.858, 6.4, 40.0, -0.18, -0.16),
+        (0.864, 0.928, 6.2, 36.0,  0.16,  0.14),
+        (0.148, 0.916, 6.4, 38.0,  0.20,  0.18),
+        (0.218, 0.896, 6.0, 36.0, -0.18, -0.16),
+        (0.778, 0.612, 6.4, 40.0, -0.18, -0.16),
+        (0.838, 0.642, 6.2, 38.0,  0.16,  0.14),
+        (0.902, 0.708, 6.8, 42.0, -0.20, -0.18),
+        (0.934, 0.792, 6.4, 40.0, -0.18, -0.16),
+        (0.886, 0.874, 6.2, 36.0,  0.16,  0.14),
     ]
     # Round 114: Softly feathered 3-4px cream-ivory gouache wildflower dabs (#FBF7EC with subtle warm-ochre center)
     # strictly masked outside BOTH Amy's face AND dilated dark-indigo hair masks (zero stray hair specks, zero 2px squares!)
