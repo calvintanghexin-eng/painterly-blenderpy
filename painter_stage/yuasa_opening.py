@@ -777,67 +777,70 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
 
     if shot_id == "05-01a":
         # Round 101..159 (05-01a ONLY; 05-01b 100% untouched):
-        # Chiseled upper-left cumulus separation with a clearer cerulean sky channel between puffs,
-        # faceted warm-ivory sunlit edges (#FAF3E0 / #FDF8E9) and muted periwinkle-slate shadow planes (#6B7FA6 / #8A9EC1)!
-        c_r87_1a_shd  = np.array([0.420, 0.498, 0.651], dtype=np.float32)  # #6B7FA6 Round 159 muted periwinkle-slate shadow plane (B-R=0.231 >= 0.14)
-        c_r87_1a_half = np.array([0.541, 0.620, 0.757], dtype=np.float32)  # #8A9EC1 Round 159 muted periwinkle-slate halftone (B-R=0.216)
-        c_r87_1a_body = np.array([0.980, 0.953, 0.878], dtype=np.float32)  # #FAF3E0 Round 159 faceted warm-ivory flat-brush body plane
-        c_r87_1a_rim  = np.array([0.992, 0.973, 0.914], dtype=np.float32)  # #FDF8E9 Round 159 chiseled warm-ivory sunlit 笔锋 edge (R-B=0.078)
-        aa_c_1a = max(0.50, min(0.72, 0.62 * s))
+        # Round 161 (05-01a ONLY): Broken, airier upper-left diagonal cloud puffs with crisp 笔锋 brush edges
+        # and stepped warm-cream (#FAF2DF / #FDF7E8) vs cool periwinkle-lavender (#7385AE / #91A3C7) planes
+        # so more open dusty-cerulean sky breathes along the upper-left edge!
+        c_r87_1a_shd  = np.array([0.451, 0.522, 0.682], dtype=np.float32)  # #7385AE Round 161 cool periwinkle-lavender shadow plane (B-R=0.231 >= 0.14)
+        c_r87_1a_half = np.array([0.569, 0.639, 0.780], dtype=np.float32)  # #91A3C7 Round 161 cool periwinkle-lavender halftone (B-R=0.211)
+        c_r87_1a_body = np.array([0.980, 0.949, 0.875], dtype=np.float32)  # #FAF2DF Round 161 warm-cream stepped gouache puff body
+        c_r87_1a_rim  = np.array([0.992, 0.969, 0.910], dtype=np.float32)  # #FDF7E8 Round 161 crisp warm-cream sunlit 笔锋 edge (R-B=0.082)
+        aa_c_1a = max(0.48, min(0.70, 0.60 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1 (Round 137..159): Chiseled upper-left cumulus puffs with clearer cerulean sky channel between
-        # Puff 1A and Puff 1B (less solid bright white block on upper-left) and crisp faceted warm-ivory vs periwinkle-slate planes!
+        # Group 1 (Round 137..161): Broken, airier stepped upper-left diagonal cloud puffs with crisp 笔锋 edges
+        # so open dusty-cerulean sky breathes between Puff 1A, 1B, 1C and along the upper-left corner!
         ul_chain_groups = [
-            # Puff 1A (chiseled upper-left crown puff lifted slightly up-left to open a clearer cerulean sky channel below it)
+            # Puff 1A (airier, broken upper-left diagonal puff stepped slightly so cerulean sky breathes at UL edge)
             (
                 87011,
                 [
-                    (-0.78, 0.074, 0.114, 0.052, -30.0, -0.92),  # Muted periwinkle-slate lower-left carved belly
-                    (-0.65, 0.028, 0.162, 0.072, -24.0, +0.94),  # Faceted warm-ivory sunlit upper crown puff
-                    (-0.49, 0.052, 0.114, 0.052, -14.0, +0.88),  # Chiseled curving diagonal shoulder puff
-                    (-0.57, 0.018, 0.070, 0.036, -18.0, +0.96),  # Round 159 faceted sunlit 笔锋 crown sub-puff
-                    (-0.63, 0.088, 0.116, 0.038, -23.0, -0.96),  # Brush-carved periwinkle-slate underside shelf
-                    (-0.51, 0.082, 0.078, 0.028, -16.0, -0.88),  # Trailing underside 笔锋 lip
+                    (-0.78, 0.072, 0.115, 0.054, -30.0, -0.94),  # Cool periwinkle-lavender lower-left carved belly
+                    (-0.64, 0.026, 0.165, 0.074, -24.0, +0.94),  # Stepped warm-cream sunlit upper crown puff
+                    (-0.48, 0.051, 0.116, 0.053, -14.0, +0.88),  # Crisp 笔锋 diagonal shoulder puff
+                    (-0.56, 0.016, 0.071, 0.037, -18.0, +0.96),  # Round 161 chiseled sunlit 笔锋 crown sub-puff
+                    (-0.62, 0.086, 0.118, 0.039, -23.0, -0.96),  # Brush-carved periwinkle-lavender underside shelf
+                    (-0.50, 0.080, 0.079, 0.029, -16.0, -0.90),  # Trailing underside 笔锋 lip
                 ],
                 [
-                    (_pt_1a(-0.45, 0.042, 0.15), _pt_1a(-0.31, 0.024, 0.15), 4.8 * s, True, 0.90),
-                    (_pt_1a(-0.56, 0.012, 0.15), _pt_1a(-0.44, 0.004, 0.15), 4.1 * s, True, 0.84),
-                    (_pt_1a(-0.58, 0.088, 0.15), _pt_1a(-0.45, 0.078, 0.15), 4.4 * s, False, 0.86),
+                    (_pt_1a(-0.43, 0.038, 0.15), _pt_1a(-0.29, 0.020, 0.15), 4.5 * s, True, 0.92),
+                    (_pt_1a(-0.54, 0.008, 0.15), _pt_1a(-0.41, 0.000, 0.15), 3.9 * s, True, 0.86),
+                    (_pt_1a(-0.56, 0.082, 0.15), _pt_1a(-0.42, 0.072, 0.15), 4.2 * s, False, 0.88),
                 ],
             ),
-            # Puff 1B (chiseled mid-upper puff stepped slightly lower-right so a clear cerulean sky channel breathes above it)
+            # Puff 1B (broken mid-upper diagonal puff separated by a clear dusty-cerulean sky channel)
             (
                 87012,
                 [
-                    (-0.73, 0.264, 0.118, 0.054, -28.0, -0.92),  # Muted periwinkle-slate left-flank carved underside
-                    (-0.59, 0.208, 0.166, 0.075, -22.0, +0.94),  # Faceted warm-ivory mid-diagonal sunlit puff crest
-                    (-0.43, 0.232, 0.118, 0.052, -12.0, +0.88),  # Organic curving diagonal leading crest
-                    (-0.51, 0.192, 0.066, 0.035, -16.0, +0.96),  # Round 159 chiseled sunlit 笔锋 sub-puff
-                    (-0.57, 0.280, 0.124, 0.042, -22.0, -0.96),  # Brush-carved periwinkle-slate curved belly
-                    (-0.44, 0.272, 0.084, 0.030, -15.0, -0.88),  # Trailing underside step
+                    (-0.73, 0.266, 0.119, 0.056, -28.0, -0.94),  # Cool periwinkle-lavender left-flank carved underside
+                    (-0.58, 0.212, 0.169, 0.077, -22.0, +0.94),  # Stepped warm-cream mid-diagonal sunlit puff crest
+                    (-0.42, 0.236, 0.120, 0.053, -12.0, +0.88),  # Calligraphic curving diagonal leading crest
+                    (-0.50, 0.196, 0.068, 0.036, -16.0, +0.96),  # Round 161 crisp sunlit 笔锋 sub-puff
+                    (-0.56, 0.282, 0.125, 0.043, -22.0, -0.96),  # Brush-carved periwinkle-lavender curved belly
+                    (-0.43, 0.274, 0.085, 0.031, -15.0, -0.90),  # Trailing underside step
                 ],
                 [
-                    (_pt_1a(-0.37, 0.236, 0.15), _pt_1a(-0.24, 0.248, 0.15), 4.9 * s, True, 0.90),
-                    (_pt_1a(-0.49, 0.288, 0.15), _pt_1a(-0.36, 0.300, 0.15), 4.5 * s, False, 0.86),
+                    (_pt_1a(-0.36, 0.240, 0.15), _pt_1a(-0.22, 0.250, 0.15), 4.6 * s, True, 0.92),
+                    (_pt_1a(-0.47, 0.196, 0.15), _pt_1a(-0.34, 0.188, 0.15), 3.8 * s, True, 0.86),
+                    (_pt_1a(-0.47, 0.290, 0.15), _pt_1a(-0.33, 0.302, 0.15), 4.3 * s, False, 0.88),
                 ],
             ),
-            # Puff 1C (lower-diagonal sculpted curving cumulus puff stepped further toward center above left grass arch)
+            # Puff 1C (broken lower-diagonal sculpted puff stepped further toward center above left grass arch)
             (
                 87013,
                 [
-                    (-0.68, 0.430, 0.118, 0.056, -26.0, -0.92),  # Muted periwinkle-slate lower-left underside facet
-                    (-0.53, 0.384, 0.164, 0.070, -18.0, +0.92),  # Faceted warm-ivory lower curved crown
-                    (-0.38, 0.406, 0.114, 0.050, -10.0, +0.86),  # Calligraphic tapering sunlit arc crest
-                    (-0.46, 0.372, 0.064, 0.032, -14.0, +0.94),  # Round 159 chiseled sunlit 笔锋 sub-lobe
-                    (-0.52, 0.448, 0.118, 0.040, -20.0, -0.94),  # Brush-carved periwinkle-slate base shadow arc
-                    (-0.40, 0.440, 0.078, 0.029, -13.0, -0.86),  # Trailing underside base wisp
+                    (-0.68, 0.432, 0.119, 0.057, -26.0, -0.94),  # Cool periwinkle-lavender lower-left underside facet
+                    (-0.52, 0.388, 0.167, 0.072, -18.0, +0.92),  # Stepped warm-cream lower curved crown
+                    (-0.37, 0.410, 0.116, 0.051, -10.0, +0.86),  # Calligraphic tapering sunlit arc crest
+                    (-0.45, 0.376, 0.066, 0.033, -14.0, +0.94),  # Round 161 crisp sunlit 笔锋 sub-lobe
+                    (-0.51, 0.450, 0.119, 0.041, -20.0, -0.96),  # Brush-carved periwinkle-lavender base shadow arc
+                    (-0.39, 0.442, 0.079, 0.030, -13.0, -0.88),  # Trailing underside base wisp
                 ],
                 [
-                    (_pt_1a(-0.32, 0.410, 0.14), _pt_1a(-0.21, 0.422, 0.14), 4.6 * s, True, 0.86),
-                    (_pt_1a(-0.46, 0.454, 0.14), _pt_1a(-0.34, 0.464, 0.14), 4.3 * s, False, 0.84),
+                    (_pt_1a(-0.31, 0.414, 0.14), _pt_1a(-0.19, 0.424, 0.14), 4.4 * s, True, 0.88),
+                    (_pt_1a(-0.43, 0.376, 0.14), _pt_1a(-0.31, 0.368, 0.14), 3.7 * s, True, 0.84),
+                    (_pt_1a(-0.44, 0.456, 0.14), _pt_1a(-0.31, 0.466, 0.14), 4.1 * s, False, 0.86),
                 ],
             ),
         ]
@@ -853,7 +856,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             _se_cloud.draw_sculpted_gouache_cumulus_mass(
                 canvas,
                 p_lobes_ul,
-                sun_dir=(+0.72, -0.69),  # crisp warm cream-white crowns vs cool periwinkle-slate undersides!
+                sun_dir=(+0.72, -0.69),  # crisp warm cream crowns vs cool periwinkle-lavender undersides!
                 c_shadow_deep=c_r87_1a_shd,
                 c_halftone=c_r87_1a_half,
                 c_body_cream=c_r87_1a_body,
@@ -864,9 +867,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.58,
-                shadow_facet_contrast=2.18,
-                shadow_bias=-0.180,
+                crevice_ao_strength=0.60,
+                shadow_facet_contrast=2.24,
+                shadow_bias=-0.165,
                 shadow_safe_contour_dabs=True,
             )
 
@@ -1604,6 +1607,54 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=(0.82 if is_crest_157 else 0.56),
             col_tip_accent=c_r157_crest_gl, tip_accent_strength=(0.76 if is_crest_157 else 0.42),
             rim_side=(1.0 if in_157 >= 0.0 else -1.0), aa_feather_px=1.85,
+        )
+
+    # 4f) Round 161 (05-01a ONLY): Richer sunlit golden-ochre interspersed foreground grass highlights & warm
+    #     painterly tips (#D9C554 / #EBD96E / #B5A740 over #3C4818 olive roots) woven into the bottom-left and
+    #     bottom-right dark olive-green grass rims so the foreground arch feels airy and dappled!
+    c_r161_olive_root = np.array([0.235, 0.282, 0.094], dtype=np.float32)  # #3C4818 grounded olive root anchor
+    c_r161_ochre_mid  = np.array([0.710, 0.655, 0.251], dtype=np.float32)  # #B5A740 warm sunlit olive-ochre body
+    c_r161_gold_hi    = np.array([0.851, 0.773, 0.329], dtype=np.float32)  # #D9C554 sunlit golden-ochre highlight blade
+    c_r161_gold_tip   = np.array([0.922, 0.851, 0.431], dtype=np.float32)  # #EBD96E warm painterly sunlit grass tip
+    r161_sunlit_rim_blades = [
+        # Bottom-left grass rim sunlit golden-ochre interspersed blades
+        (-1.0, 0.015, 0.99, 0.145, 0.72, 11.5, 0.22),
+        (-1.0, 0.055, 1.00, 0.195, 0.76, 10.5, 0.21),
+        (-1.0, 0.095, 1.01, 0.235, 0.79,  9.8, 0.20),
+        (-1.0, 0.135, 1.00, 0.270, 0.82,  9.2, 0.19),
+        (-1.0, 0.175, 1.01, 0.305, 0.84,  8.8, 0.18),
+        (-1.0, 0.030, 0.94, 0.175, 0.64, 11.0, 0.23),
+        (-1.0, 0.075, 0.96, 0.215, 0.70, 10.2, 0.22),
+        (-1.0, 0.220, 1.01, 0.340, 0.86,  8.5, 0.18),
+        # Bottom-right grass rim sunlit golden-ochre interspersed blades
+        (+1.0, 0.985, 0.99, 0.855, 0.72, 11.5, 0.22),
+        (+1.0, 0.945, 1.00, 0.805, 0.76, 10.5, 0.21),
+        (+1.0, 0.905, 1.01, 0.765, 0.79,  9.8, 0.20),
+        (+1.0, 0.865, 1.00, 0.730, 0.82,  9.2, 0.19),
+        (+1.0, 0.825, 1.01, 0.695, 0.84,  8.8, 0.18),
+        (+1.0, 0.970, 0.94, 0.825, 0.64, 11.0, 0.23),
+        (+1.0, 0.925, 0.96, 0.785, 0.70, 10.2, 0.22),
+        (+1.0, 0.780, 1.01, 0.660, 0.86,  8.5, 0.18),
+    ]
+    for bi_161, (b_side1, xrf1, yrf1, xtf1, ytf1, hwb1, sagf1) in enumerate(r161_sunlit_rim_blades):
+        in_sgn1 = -b_side1
+        xr1 = xrf1 * float(W)
+        yr1 = yrf1 * float(H)
+        sway1 = 0.030 * math.sin(s_g * 0.76 + bi_161 * 0.79)
+        xt1 = xtf1 * float(W) + sway1 * float(W) * 0.11 - 0.022 * dive_acc * float(W)
+        yt1 = max(0.56 * float(H), (ytf1 - 0.025 * dive_acc) * float(H))
+        dy1 = max(28.0 * s, yr1 - yt1)
+        sag1 = -in_sgn1 * dy1 * sagf1
+        is_bright_161 = (bi_161 % 2 == 0)
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr1, yr1, xt1, yt1, sag1, hwb1 * (0.94 + 0.14 * dive_acc) * s,
+            col_body=c_r161_olive_root,
+            col_upper=(c_r161_gold_hi if is_bright_161 else c_r161_ochre_mid),
+            col_rim=(c_r161_gold_tip if is_bright_161 else c_r161_gold_hi),
+            alpha=0.88, droop_px=in_sgn1 * dy1 * 0.08,
+            rim_strength=(0.88 if is_bright_161 else 0.78),
+            col_tip_accent=c_r161_gold_tip, tip_accent_strength=(0.86 if is_bright_161 else 0.74),
+            rim_side=in_sgn1, aa_feather_px=1.65,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
