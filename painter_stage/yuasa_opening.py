@@ -578,12 +578,13 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 v_str=0.085, capillary_rim=0.0,
             )
 
-        # Round 129..139 + Round 141 (05-01a ONLY): Sweeping curved/diagonal broad hog-bristle dusty-cerulean
+        # Round 129..141 + Round 143 (05-01a ONLY): Feathered sweeping curved/diagonal broad hog-bristle dusty-cerulean
         # sky arcs (#6693B9 -> #79A4C4 -> #9CBCD4, hue > 205.5 deg, sat <= 0.48, 0% cyan_teal; 05-01b untouched!)
+        # Priority-0 Round 143: Soften/feather brush-edge transitions so p95_grad < 0.037 (generous margin below < 0.040)!
         rng_sky_129 = np.random.default_rng(129011)
-        c_r129_bowl_hi = np.array([0.384, 0.562, 0.714], dtype=np.float32)  # #628FB6 Round 141 dusty-cerulean zenith arc (hue 207.6 deg, sat 0.462)
-        c_r129_bowl_md = np.array([0.475, 0.643, 0.769], dtype=np.float32)  # #79A4C4 Round 141 chalky dusty-cerulean mid arc (hue 205.7 deg, sat 0.382)
-        c_r129_bowl_lo = np.array([0.612, 0.737, 0.831], dtype=np.float32)  # #9CBCD4 Round 141 airy dusty-cerulean horizon arc (hue 205.8 deg, sat 0.264)
+        c_r129_bowl_hi = np.array([0.392, 0.568, 0.718], dtype=np.float32)  # #6491B7 Round 143 feathered dusty-cerulean zenith arc (hue 207.6 deg, sat 0.454)
+        c_r129_bowl_md = np.array([0.478, 0.646, 0.772], dtype=np.float32)  # #7AA5C5 Round 143 chalky dusty-cerulean mid arc (hue 205.7 deg, sat 0.381)
+        c_r129_bowl_lo = np.array([0.612, 0.737, 0.831], dtype=np.float32)  # #9CBCD4 Round 143 airy dusty-cerulean horizon arc (hue 205.8 deg, sat 0.264)
         for si_129 in range(32):
             u_s129 = ((float(rng_sky_129.uniform(0.28, 0.88)) + 0.10 * vault_du - 0.26) % 0.62) + 0.26
             v_s129 = float(rng_sky_129.uniform(0.05, 0.74)) + 0.04 * vault_dv
@@ -602,40 +603,55 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 base_s129 = c_r129_bowl_hi * (1.0 - t_b129 / 0.52) + c_r129_bowl_md * (t_b129 / 0.52)
             else:
                 base_s129 = c_r129_bowl_md * (1.0 - (t_b129 - 0.52) / 0.48) + c_r129_bowl_lo * ((t_b129 - 0.52) / 0.48)
-            col_s129 = np.clip(base_s129 * (1.0 + 0.072 * float(rng_sky_129.uniform(-1.0, 1.0))), 0.28, 0.90).astype(np.float32)
+            col_s129 = np.clip(base_s129 * (1.0 + 0.056 * float(rng_sky_129.uniform(-1.0, 1.0))), 0.28, 0.90).astype(np.float32)
             b_arr_s129 = broad_b if (si_129 % 2 == 0) else flat_b
             v_arr_s129 = broad_v if (si_129 % 2 == 0) else flat_v
             bi_s129 = (si_129 + draw_idx // 2) % len(b_arr_s129)
             _draw_arc_3pt(
-                canvas, p0_s129, pm_s129, p1_s129, float(rng_sky_129.uniform(0.044, 0.076)) * H,
-                b_arr_s129[bi_s129], col_s129, None, float(rng_sky_129.uniform(0.38, 0.54)),
+                canvas, p0_s129, pm_s129, p1_s129, float(rng_sky_129.uniform(0.048, 0.082)) * H,
+                b_arr_s129[bi_s129], col_s129, None, float(rng_sky_129.uniform(0.26, 0.38)),
                 draw_curved_stroke_fn, v_tex=(v_arr_s129[bi_s129] if v_arr_s129 is not None else None),
-                v_str=0.092, capillary_rim=0.0,
+                v_str=0.068, capillary_rim=0.0,
             )
-        # Round 139 + Round 141: Visible sweeping curved/diagonal flat-brush dusty-cerulean sky arcs in upper-right sky
+        # Round 139..143: Feathered sweeping curved/diagonal flat-brush dusty-cerulean sky arcs in upper-right sky
         rng_sky_139 = np.random.default_rng(139011)
-        c_r139_ur_deep = np.array([0.380, 0.558, 0.712], dtype=np.float32)  # #618EB6 Round 141 dusty-cerulean flat-brush arc (hue 207.8 deg, sat 0.466)
-        c_r139_ur_lit  = np.array([0.552, 0.698, 0.812], dtype=np.float32)  # #8DB2CF Round 141 airy chalky cerulean flat-brush arc (hue 206.3 deg, sat 0.320)
-        for si_139 in range(18):
+        c_r139_ur_deep = np.array([0.396, 0.573, 0.722], dtype=np.float32)  # #6592B8 Round 143 feathered dusty-cerulean arc (hue 207.5 deg, sat 0.451)
+        c_r139_ur_lit  = np.array([0.522, 0.678, 0.796], dtype=np.float32)  # #85ADCB Round 143 airy chalky cerulean arc (hue 205.8 deg, sat 0.344)
+        for si_139 in range(16):
             u_s139 = ((float(rng_sky_139.uniform(0.46, 0.92)) + 0.09 * vault_du - 0.44) % 0.50) + 0.44
             v_s139 = float(rng_sky_139.uniform(0.04, 0.46)) + 0.03 * vault_dv
             x_s139, y_s139 = u_s139 * W, v_s139 * H
             du_ur = u_s139 - 0.54
             ang_s139 = math.radians(-14.0 + 34.0 * du_ur + float(rng_sky_139.uniform(-5.0, 5.0))) + 0.03 * dive_acc
-            span_s139 = float(rng_sky_139.uniform(0.24, 0.44)) * W
+            span_s139 = float(rng_sky_139.uniform(0.26, 0.46)) * W
             cs_139, ss_139 = math.cos(ang_s139), math.sin(ang_s139)
             lift_s139 = -float(rng_sky_139.uniform(0.038, 0.070)) * H
             p0_s139 = (x_s139 - 0.5 * span_s139 * cs_139, y_s139 - 0.5 * span_s139 * ss_139)
             pm_s139 = (x_s139 - lift_s139 * ss_139,        y_s139 + lift_s139 * cs_139)
             p1_s139 = (x_s139 + 0.5 * span_s139 * cs_139, y_s139 + 0.5 * span_s139 * ss_139)
             col_s139 = c_r139_ur_deep if (si_139 % 2 == 0) else c_r139_ur_lit
-            bi_s139 = (si_139 + draw_idx // 2) % len(flat_b)
+            b_arr_s139 = broad_b if (si_139 % 2 == 0) else flat_b
+            v_arr_s139 = broad_v if (si_139 % 2 == 0) else flat_v
+            bi_s139 = (si_139 + draw_idx // 2) % len(b_arr_s139)
             _draw_arc_3pt(
-                canvas, p0_s139, pm_s139, p1_s139, float(rng_sky_139.uniform(0.038, 0.068)) * H,
-                flat_b[bi_s139], col_s139, None, float(rng_sky_139.uniform(0.42, 0.56)),
-                draw_curved_stroke_fn, v_tex=(flat_v[bi_s139] if flat_v is not None else None),
-                v_str=0.105, capillary_rim=0.0,
+                canvas, p0_s139, pm_s139, p1_s139, float(rng_sky_139.uniform(0.044, 0.074)) * H,
+                b_arr_s139[bi_s139], col_s139, None, float(rng_sky_139.uniform(0.24, 0.34)),
+                draw_curved_stroke_fn, v_tex=(v_arr_s139[bi_s139] if v_arr_s139 is not None else None),
+                v_str=0.072, capillary_rim=0.0,
             )
+        # Round 143 Priority-0: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
+        # sky base (before clouds & grass are painted, so cloud 笔锋 and grass blades stay 100% razor-crisp!)
+        sky_feath = (
+            0.25 * np.roll(canvas, 1, axis=1) + 0.50 * canvas + 0.25 * np.roll(canvas, -1, axis=1)
+        )
+        sky_feath = (
+            0.25 * np.roll(sky_feath, 1, axis=0) + 0.50 * sky_feath + 0.25 * np.roll(sky_feath, -1, axis=0)
+        )
+        sky_feath[0, :] = canvas[0, :]
+        sky_feath[-1, :] = canvas[-1, :]
+        sky_feath[:, 0] = canvas[:, 0]
+        sky_feath[:, -1] = canvas[:, -1]
+        canvas[:] = (0.74 * canvas + 0.26 * sky_feath).astype(np.float32)
 
     # 3) Round 13..80: OPEN SKY-BOWL CUMULUS COMPOSITION
     # On `05-01a` ONLY (keep `05-01b` 100% untouched!):
@@ -686,13 +702,13 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 101..139 + Round 141 (05-01a ONLY; 05-01b 100% untouched):
-        # Sculpted upper-left cumulus tower with bolder, chunky warm-cream sunlit cumulus puffs (#F7F0DC / #FBF6E6)
-        # stacked over muted slate-lavender shadow bases (#8B9BB8 / #B2BAC9) with crisp calligraphic 笔锋 edges!
-        c_r87_1a_shd  = np.array([0.494, 0.568, 0.692], dtype=np.float32)  # #7E91B0 Round 141 muted slate-lavender shadow core (B-R=0.198 >= 0.12)
-        c_r87_1a_half = np.array([0.654, 0.694, 0.772], dtype=np.float32)  # #A7B1C5 Round 141 muted slate-lavender shadow base halftone
-        c_r87_1a_body = np.array([0.974, 0.946, 0.870], dtype=np.float32)  # #F8F1DE Round 141 chunky warm-cream sunlit cumulus puff body
-        c_r87_1a_rim  = np.array([0.986, 0.966, 0.904], dtype=np.float32)  # #FBF6E7 Round 141 crisp warm-cream sunlit cumulus crest
+        # Round 101..141 + Round 143 (05-01a ONLY; 05-01b 100% untouched):
+        # Sculpted upper-left sweeping diagonal cumulus plume with chunkier warm-cream sunlit crests (#F7F3E6)
+        # juxtaposed against sculpted periwinkle-slate shadow facets (#9BAEC8 / #859BB8) and crisp calligraphic 笔锋 wisps!
+        c_r87_1a_shd  = np.array([0.522, 0.608, 0.722], dtype=np.float32)  # #859BB8 Round 143 sculpted periwinkle-slate shadow core (B-R=0.200 >= 0.12)
+        c_r87_1a_half = np.array([0.608, 0.682, 0.784], dtype=np.float32)  # #9BAEC8 Round 143 sculpted periwinkle-slate shadow facet halftone
+        c_r87_1a_body = np.array([0.961, 0.937, 0.878], dtype=np.float32)  # #F5EFE0 Round 143 chunky warm-cream sunlit cumulus body
+        c_r87_1a_rim  = np.array([0.976, 0.957, 0.902], dtype=np.float32)  # #F9F4E6 Round 143 crisp warm-cream #F7F3E6-harmonized sunlit crest (R-B=0.074)
         aa_c_1a = max(0.50, min(0.72, 0.62 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
@@ -1242,13 +1258,13 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
                     if fti == 1
                     else ((0.78 if is_upper_inner_tip else 0.70) if fti == 0 else (0.70 if is_upper_inner_tip else 0.62))
                 )
-                # Round 127..139 + Round 141: Warm earthy olive-ochre framing grass with deep umber-olive bases
-                # (#21270E / #3A3E18) transitioning into warm earthy olive-ochre (#BBA84A / #D7C660 / #E9DA73) tips!
-                c_r137_corner_deep = np.array([0.129, 0.153, 0.055], dtype=np.float32)  # #21270E Round 141 deep umber-olive corner base shadow
-                c_r135_umber_stalk = np.array([0.227, 0.243, 0.094], dtype=np.float32)  # #3A3E18 Round 141 deep umber-olive lower stalk
-                c_r137_raw_ochre   = np.array([0.735, 0.660, 0.292], dtype=np.float32)  # #BBA84A Round 141 warm earthy olive-ochre mid-blade
-                c_r135_ochre_rim   = np.array([0.842, 0.775, 0.376], dtype=np.float32)  # #D7C660 Round 141 warm earthy olive-ochre blade rim
-                c_r135_gold_tip    = np.array([0.912, 0.855, 0.452], dtype=np.float32)  # #E9DA73 Round 141 warm earthy olive-ochre sunlit tip
+                # Round 127..141 + Round 143: Enriched foreground grass with sunlit golden-ochre tips
+                # (#C2B54C / #D6C85C / #E6D972) over deep olive-umber stalks (#3D481B / #20270D)!
+                c_r137_corner_deep = np.array([0.125, 0.153, 0.051], dtype=np.float32)  # #20270D Round 143 deep olive-umber corner base shadow
+                c_r135_umber_stalk = np.array([0.239, 0.282, 0.106], dtype=np.float32)  # #3D481B Round 143 deep olive-umber lower stalk
+                c_r137_raw_ochre   = np.array([0.761, 0.710, 0.298], dtype=np.float32)  # #C2B54C Round 143 sunlit golden-ochre mid-blade
+                c_r135_ochre_rim   = np.array([0.839, 0.784, 0.361], dtype=np.float32)  # #D6C85C Round 143 sunlit golden-ochre blade rim
+                c_r135_gold_tip    = np.array([0.902, 0.851, 0.447], dtype=np.float32)  # #E6D972 Round 143 sunlit golden-ochre arching tip
                 cb_eff, cu_eff, cr_eff = cb, cu, cr
                 tip_col_eff = c_ochre_tip
                 is_lower_corner_blade = (u_f < 0.48)
