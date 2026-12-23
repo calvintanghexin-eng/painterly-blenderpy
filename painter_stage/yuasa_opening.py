@@ -649,25 +649,25 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(v_arr_s139[bi_s139] if v_arr_s139 is not None else None),
                 v_str=0.080, capillary_rim=0.0,
             )
-        # Round 153 (05-01a ONLY): Subtle concentric curved flat-brush gouache sky arcs sweeping gently
-        # around the central sunlit sky bowl (cerulean #4C8CC4, muted zenith slate #3C78B4, palette-safe
-        # pale horizon cyan #9AC6E6 hue=205.3 deg -> 0% cyan_teal, anchored cleanly to camera motion, zero boiling!)
+        # Round 153..155 (05-01a ONLY): Bolder sweeping curved broad-brush gouache sky arcs across the cerulean
+        # sky bowl (mixing deeper cobalt-cerulean #487CB0 / #4474A8 and warm pale cyan #84B2D8, palette-safe
+        # hue > 205 deg -> 0% cyan_teal, anchored cleanly to camera motion, zero boiling!)
         rng_sky_153 = np.random.default_rng(153011)
-        c_r153_cerulean = np.array([0.345, 0.533, 0.710], dtype=np.float32)  # #5888B5 palette-safe cerulean (H=209.0, S=0.51)
-        c_r153_zen_slate = np.array([0.318, 0.494, 0.675], dtype=np.float32)  # #517EAC muted zenith slate (H=210.4, S=0.52)
-        c_r153_hor_cyan = np.array([0.467, 0.647, 0.800], dtype=np.float32)  # #77A5CC pale horizon cyan (H=207.6, S=0.41, 0% cyan_teal)
-        for si_153 in range(18):
+        c_r153_cerulean = np.array([0.353, 0.533, 0.706], dtype=np.float32)  # #5A88B4 Round 155 bold dusty cobalt-cerulean arc (H=209.4, S=0.50)
+        c_r153_zen_slate = np.array([0.329, 0.498, 0.671], dtype=np.float32)  # #547FAB Round 155 deeper zenith cobalt-cerulean (H=210.4, S=0.51)
+        c_r153_hor_cyan = np.array([0.518, 0.690, 0.835], dtype=np.float32)  # #84B0D5 Round 155 warm pale cyan sky arc (H=207.4, S=0.38, 0% cyan_teal)
+        for si_153 in range(24):
             ring_f = (si_153 % 6) / 5.0
-            u_s153 = ((float(rng_sky_153.uniform(0.22, 0.88)) + 0.08 * vault_du - 0.20) % 0.70) + 0.20
-            v_s153 = 0.06 + 0.72 * ring_f + float(rng_sky_153.uniform(-0.04, 0.04)) + 0.03 * vault_dv
+            u_s153 = ((float(rng_sky_153.uniform(0.20, 0.90)) + 0.08 * vault_du - 0.18) % 0.74) + 0.18
+            v_s153 = 0.05 + 0.74 * ring_f + float(rng_sky_153.uniform(-0.04, 0.04)) + 0.03 * vault_dv
             v_s153 = float(np.clip(v_s153, 0.04, 0.82))
             x_s153, y_s153 = u_s153 * W, v_s153 * H
             du_153 = u_s153 - 0.50
             dv_153 = max(0.18, 0.86 - v_s153)
-            ang_s153 = math.radians(math.degrees(math.atan2(du_153 * 0.80, dv_153)) * 0.76 + float(rng_sky_153.uniform(-3.5, 3.5))) + 0.03 * dive_acc
-            span_s153 = float(rng_sky_153.uniform(0.38, 0.62)) * W
+            ang_s153 = math.radians(math.degrees(math.atan2(du_153 * 0.82, dv_153)) * 0.78 + float(rng_sky_153.uniform(-3.5, 3.5))) + 0.03 * dive_acc
+            span_s153 = float(rng_sky_153.uniform(0.40, 0.66)) * W
             cs_153, ss_153 = math.cos(ang_s153), math.sin(ang_s153)
-            lift_s153 = -float(rng_sky_153.uniform(0.056, 0.102)) * H * (0.62 + 0.38 * (1.0 - ring_f))
+            lift_s153 = -float(rng_sky_153.uniform(0.060, 0.108)) * H * (0.62 + 0.38 * (1.0 - ring_f))
             p0_s153 = (x_s153 - 0.5 * span_s153 * cs_153, y_s153 - 0.5 * span_s153 * ss_153)
             pm_s153 = (x_s153 - lift_s153 * ss_153,        y_s153 + lift_s153 * cs_153)
             p1_s153 = (x_s153 + 0.5 * span_s153 * cs_153, y_s153 + 0.5 * span_s153 * ss_153)
@@ -676,10 +676,10 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             v_arr_s153 = flat_v if (si_153 % 2 == 0) else broad_v
             bi_s153 = (si_153 + draw_idx // 2) % len(b_arr_s153)
             _draw_arc_3pt(
-                canvas, p0_s153, pm_s153, p1_s153, float(rng_sky_153.uniform(0.054, 0.088)) * H,
-                b_arr_s153[bi_s153], col_s153, None, float(rng_sky_153.uniform(0.28, 0.40)),
+                canvas, p0_s153, pm_s153, p1_s153, float(rng_sky_153.uniform(0.058, 0.094)) * H,
+                b_arr_s153[bi_s153], col_s153, None, float(rng_sky_153.uniform(0.32, 0.44)),
                 draw_curved_stroke_fn, v_tex=(v_arr_s153[bi_s153] if v_arr_s153 is not None else None),
-                v_str=0.072, capillary_rim=0.0,
+                v_str=0.078, capillary_rim=0.0,
             )
         # Round 143..153: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive curved brushwork while keeping p95_grad < 0.037!)
@@ -744,13 +744,13 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 101..153 (05-01a ONLY; 05-01b 100% untouched):
-        # Sculpted cloud-base planes & crisp 笔锋 edges: cool periwinkle-slate undersides
-        # (#92A8C6 / #7E96B8) carved cleanly against warm butter-cream sunlit ridges (#FAF5E6)!
-        c_r87_1a_shd  = np.array([0.467, 0.553, 0.690], dtype=np.float32)  # #778DB0 Round 153 deepened cool periwinkle-slate cloud underside core (B-R=0.223 >= 0.12)
-        c_r87_1a_half = np.array([0.573, 0.651, 0.776], dtype=np.float32)  # #92A6C6 Round 153 cool periwinkle-slate underside halftone (B-R=0.203)
-        c_r87_1a_body = np.array([0.969, 0.941, 0.863], dtype=np.float32)  # #F7F0DC Round 153 warm butter-cream flat-brush body plane
-        c_r87_1a_rim  = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 Round 153 warm butter-cream sunlit chisel ridge (R-B=0.078)
+        # Round 101..155 (05-01a ONLY; 05-01b 100% untouched):
+        # Sculpted cloud-base planes & angular 笔锋 edges: crisper cool periwinkle-lavender shadow undersides
+        # (#7187AC / #8CA2C4) carved cleanly beneath warm-cream sunlit tops (#FCF6E7 / #F8F1DD)!
+        c_r87_1a_shd  = np.array([0.451, 0.537, 0.682], dtype=np.float32)  # #7389AE Round 155 crisper cool periwinkle-lavender cloud underside core (B-R=0.231 >= 0.12)
+        c_r87_1a_half = np.array([0.569, 0.651, 0.780], dtype=np.float32)  # #91A6C7 Round 155 cool periwinkle-lavender underside halftone (B-R=0.211)
+        c_r87_1a_body = np.array([0.973, 0.945, 0.867], dtype=np.float32)  # #F8F1DD Round 155 warm-cream flat-brush body plane
+        c_r87_1a_rim  = np.array([0.988, 0.965, 0.906], dtype=np.float32)  # #FCF6E7 Round 155 luminous warm-cream sunlit top ridge (R-B=0.082)
         aa_c_1a = max(0.50, min(0.72, 0.62 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
@@ -828,9 +828,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.54,
-                shadow_facet_contrast=2.06,
-                shadow_bias=-0.175,
+                crevice_ao_strength=0.56,
+                shadow_facet_contrast=2.12,
+                shadow_bias=-0.178,
                 shadow_safe_contour_dabs=True,
             )
 
@@ -1402,21 +1402,23 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             aa_feather_px=(1.85 if ci_a >= 20 else 2.15),
         )
 
-    # 4b2) Round 153 (05-01a ONLY): Broad flat-brush olive-ochre & warm golden-wheat dry-brush flanking
-    #      grass strokes on left/right arches so blades feel like lush gouache paint rather than thin curves!
-    c_r153_olive_ochre = np.array([0.455, 0.486, 0.184], dtype=np.float32)  # #747C2F broad olive-ochre gouache body
-    c_r153_gold_wheat  = np.array([0.855, 0.784, 0.369], dtype=np.float32)  # #DAC85E warm golden-wheat dry-brush edge
+    # 4b2) Round 153..155 (05-01a ONLY): Deepened earthy olive-ochre & warm golden-wheat broader tapered
+    #      gouache flanking grass clusters on left/right arches (keeping 05-01b 100% untouched!)
+    c_r153_olive_ochre = np.array([0.420, 0.455, 0.161], dtype=np.float32)  # #6B7429 Round 155 deepened earthy olive-ochre gouache body
+    c_r153_gold_wheat  = np.array([0.875, 0.800, 0.376], dtype=np.float32)  # #DFCC60 Round 155 warm golden-wheat dry-brush edge
     r153_broad_flank_specs = [
-        (-1.0, -0.025, 0.94, 0.215, 0.240, 23.5, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.90),
-        (-1.0,  0.015, 0.98, 0.255, 0.340, 22.0, 0.23, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.92),
-        (-1.0, -0.018, 0.76, 0.185, 0.165, 21.0, 0.25, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.92),
-        (-1.0,  0.045, 1.00, 0.280, 0.470, 20.5, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.92),
-        (-1.0, -0.020, 0.62, 0.145, 0.120, 19.0, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.88),
-        (+1.0,  1.025, 0.94, 0.785, 0.245, 23.5, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.90),
-        (+1.0,  0.985, 0.98, 0.745, 0.345, 22.0, 0.23, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.92),
-        (+1.0,  1.018, 0.76, 0.815, 0.170, 21.0, 0.25, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.92),
-        (+1.0,  0.955, 1.00, 0.725, 0.475, 20.5, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.92),
-        (+1.0,  1.020, 0.62, 0.855, 0.125, 19.0, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.88),
+        (-1.0, -0.025, 0.94, 0.215, 0.240, 25.0, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.92),
+        (-1.0,  0.015, 0.98, 0.255, 0.340, 23.5, 0.23, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.94),
+        (-1.0, -0.018, 0.76, 0.185, 0.165, 22.5, 0.25, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.94),
+        (-1.0,  0.045, 1.00, 0.280, 0.470, 22.0, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.94),
+        (-1.0, -0.020, 0.62, 0.145, 0.120, 20.5, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.90),
+        (-1.0,  0.032, 0.88, 0.235, 0.295, 21.5, 0.24, c_moss_dark,        c_r153_olive_ochre, c_ochre_sun,       0.90),
+        (+1.0,  1.025, 0.94, 0.798, 0.245, 23.5, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.92),
+        (+1.0,  0.985, 0.98, 0.775, 0.345, 22.0, 0.23, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.94),
+        (+1.0,  1.018, 0.76, 0.825, 0.170, 21.0, 0.25, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.94),
+        (+1.0,  0.955, 1.00, 0.760, 0.500, 20.5, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.94),
+        (+1.0,  1.020, 0.62, 0.865, 0.125, 19.0, 0.24, c_moss_dark,        c_r153_olive_ochre, c_r153_gold_wheat, 0.90),
+        (+1.0,  1.025, 1.00, 0.920, 0.760, 21.0, 0.22, c_moss_dark,        c_r153_olive_ochre, c_ochre_sun,       0.90),
     ]
     for bi_153, (b_side, xrf, yrf, xtf, ytf, hwb, sagf, cb_b, cu_b, cr_b, rs_b) in enumerate(r153_broad_flank_specs):
         in_sgn_b = -b_side
