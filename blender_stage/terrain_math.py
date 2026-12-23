@@ -7894,6 +7894,90 @@ def r156_05_05b_sculptural_petal_swirling_indigo_teal_water_palette() -> dict:
     }
 
 
+# ---------------------------------------------------------------------------
+# Round 157 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Gouache Fidelity Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R157_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "sky_cerulean_teal_zen_5286ae": (0.322, 0.525, 0.682, 1.0),
+    "sky_cerulean_teal_mid_679bc0": (0.404, 0.608, 0.753, 1.0),
+    "sky_cerulean_mist_8ab8d8": (0.541, 0.722, 0.847, 1.0),
+    "sky_vault_cerulean_588bb1": (0.345, 0.545, 0.694, 1.0),
+    "cloud_slate_violet_7082aa": (0.439, 0.510, 0.667, 1.0),
+    "cloud_slate_half_8e9fc3": (0.557, 0.624, 0.765, 1.0),
+    "cloud_cream_body_f9f2de": (0.976, 0.949, 0.871, 1.0),
+    "cloud_cream_rim_fdf7e7": (0.992, 0.969, 0.906, 1.0),
+    "grass_gold_olive_crest_e4d264": (0.894, 0.824, 0.392, 1.0),
+    "grass_olive_brown_base_242a0d": (0.141, 0.165, 0.051, 1.0),
+    "grass_olive_root_333b16": (0.200, 0.231, 0.086, 1.0),
+}
+
+R157_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "skirt_ivory_ridge_fdf8e9": (0.992, 0.973, 0.914, 1.0),
+    "skirt_ivory_plane_f8f3e6": (0.973, 0.953, 0.902, 1.0),
+    "skirt_taupe_bevel_e0dde0": (0.878, 0.867, 0.878, 1.0),
+    "skirt_lav_taupe_b7b8c9": (0.718, 0.722, 0.788, 1.0),
+    "skirt_lav_core_9699b3": (0.588, 0.600, 0.700, 1.0),
+    "meadow_ochre_sage_beb555": (0.745, 0.710, 0.333, 1.0),
+    "meadow_muted_sage_a4a24b": (0.643, 0.635, 0.294, 1.0),
+    "meadow_ul_calm_b5ac4e": (0.710, 0.675, 0.306, 1.0),
+    "hat_toasted_ochre_d99a3e": (0.851, 0.604, 0.243, 1.0),
+    "hat_round_bevel_e4b45a": (0.894, 0.706, 0.353, 1.0),
+    "hat_toasted_sienna_b06f28": (0.690, 0.435, 0.157, 1.0),
+    "ribbon_warm_cream_f9f3e4": (0.976, 0.953, 0.894, 1.0),
+}
+
+R157_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "sky_cerulean_teal_zen_6a97ce": (0.416, 0.594, 0.806, 1.0),
+    "sky_cerulean_teal_mid_7ca9e0": (0.486, 0.664, 0.880, 1.0),
+    "sky_cerulean_airy_a6ccf2": (0.650, 0.802, 0.950, 1.0),
+    "hand_peach_lit_fbdfb6": (0.984, 0.875, 0.714, 1.0),
+    "hand_peach_ochre_d59569": (0.835, 0.584, 0.412, 1.0),
+    "hand_apricot_sss_f1b583": (0.945, 0.710, 0.514, 1.0),
+    "hand_terracotta_soft_ad7151": (0.678, 0.443, 0.318, 1.0),
+    "hand_wrist_blend_8b5d50": (0.545, 0.365, 0.314, 1.0),
+    "cuff_wrist_soft_9e776d": (0.620, 0.467, 0.427, 1.0),
+    "plume_cream_top_fdf7ea": (0.992, 0.969, 0.918, 1.0),
+    "plume_peri_under_8ea5c9": (0.555, 0.647, 0.790, 1.0),
+}
+
+
+def r157_05_01a_cerulean_teal_sky_organic_puffs_golden_grass_palette() -> dict:
+    """Return Round 157 3D parity palette & parameters for 05-01a airier dusty cerulean-teal sky, organic curving puffs & golden-olive/olive-brown grass."""
+    return {
+        "shot_id": "05-01a",
+        "r157_sweeping_cerulean_teal_sky_arcs": 28,
+        "r157_olive_brown_bottom_base_strokes": 20,
+        "r157_organic_curving_cumulus_puffs_enabled": True,
+        "pigments_rgba": dict(R157_05_01A_PALETTE_RGBA),
+    }
+
+
+def r157_05_03b_crinkled_linen_skirt_ochre_meadow_round_hat_palette() -> dict:
+    """Return Round 157 3D parity palette & parameters for 05-03b tighter crinkled linen skirt folds, muted ochre-sage meadow & rounder toasted-ochre hat."""
+    return {
+        "shot_id": "05-03b",
+        "r157_crinkled_skirt_fold_troughs": 6,
+        "r157_dry_brush_skirt_strokes": 336,
+        "r157_ul_lemon_glare_calm_enabled": True,
+        "r157_rounder_hat_crown_brim_transition_enabled": True,
+        "pigments_rgba": dict(R157_05_03B_PALETTE_RGBA),
+    }
+
+
+def r157_05_04b_slender_hand_soft_wrist_feathered_plume_sky_palette() -> dict:
+    """Return Round 157 3D parity palette & parameters for 05-04b slimmer longer tapered hand, soft wrist transition & feathered cumulus puffs over cerulean-teal sky."""
+    return {
+        "shot_id": "05-04b",
+        "r157_textured_cerulean_teal_sky_strokes": 204,
+        "r157_organic_feathered_plume_lobes": 14,
+        "r157_slender_tapered_fingers_enabled": True,
+        "r157_soft_peach_terracotta_wrist_blend_enabled": True,
+        "pigments_rgba": dict(R157_05_04B_PALETTE_RGBA),
+    }
+
+
 
 
 
