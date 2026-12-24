@@ -1139,6 +1139,52 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
+        # Round 179 (05-01a ONLY): 6 crisp stepped warm-ivory (#FAF3DF) sunlit top facets contrasting cool
+        # dusty-periwinkle (#7E94B8, hue=217.2 deg) lower-left underside terraces with delicate feathered
+        # `笔锋` wisp tails on the upper-left cumulus column (x in [0.16, 0.42], y in [0.02, 0.36];
+        # preserves upper_a B>G >= 0.58, p95_grad < 0.037, hue > 203.0 deg, 0% cyan_teal!)
+        c_r179_ul_ivory = np.array([0.980, 0.953, 0.875], dtype=np.float32)  # #FAF3DF crisp stepped warm-ivory sunlit top facet
+        c_r179_ul_peri  = np.array([0.494, 0.580, 0.722], dtype=np.float32)  # #7E94B8 cool dusty-periwinkle underside terrace (H=217.2 deg)
+        c_r179_ul_half  = np.array([0.612, 0.690, 0.808], dtype=np.float32)  # #9CB0CE soft periwinkle stepped halftone
+        r179_ul_specs = [
+            (-0.56, 0.088, 0.056, 0.030, -18.0, +0.94),  # Sunlit warm-ivory top facet 1 (x ~ 0.22)
+            (-0.42, 0.148, 0.058, 0.032, -16.0, +0.95),  # Sunlit warm-ivory top facet 2 (x ~ 0.29)
+            (-0.32, 0.242, 0.054, 0.028, -14.0, +0.92),  # Sunlit warm-ivory top facet 3 (x ~ 0.34)
+            (-0.60, 0.158, 0.052, 0.024, -14.0, -0.88),  # Cool dusty-periwinkle lower-left underside terrace 1 (x ~ 0.20)
+            (-0.47, 0.232, 0.054, 0.024, -12.0, -0.86),  # Cool dusty-periwinkle lower-left underside terrace 2 (x ~ 0.265)
+            (-0.36, 0.312, 0.050, 0.022, -10.0, -0.84),  # Cool dusty-periwinkle lower-left underside terrace 3 (x ~ 0.32)
+        ]
+        r179_ul_lobes = []
+        for (lu79, lv79, rxf79, ryf79, ang79, sb79) in r179_ul_specs:
+            px79, py79 = _pt_1a(lu79, lv79, 0.15)
+            r179_ul_lobes.append((px79, py79, rxf79 * W * fov_scale, ryf79 * H * fov_scale, math.radians(ang79), sb79))
+        w179_0a, w179_0b = _pt_1a(-0.50, 0.076, 0.15), _pt_1a(-0.41, 0.064, 0.15)
+        w179_1a, w179_1b = _pt_1a(-0.36, 0.140, 0.15), _pt_1a(-0.27, 0.128, 0.15)
+        w179_2a, w179_2b = _pt_1a(-0.26, 0.236, 0.15), _pt_1a(-0.18, 0.226, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r179_ul_lobes,
+            sun_dir=(+0.70, -0.71),
+            c_shadow_deep=c_r179_ul_peri,
+            c_halftone=c_r179_ul_half,
+            c_body_cream=c_r179_ul_ivory,
+            c_rim_ivory=c_r179_ul_ivory,
+            aa_px=aa_c_1a * 1.12,
+            alpha=0.64,
+            wisp_tails=[
+                (w179_0a[0], w179_0a[1], w179_0b[0], w179_0b[1], 3.4 * s, True, 0.66),
+                (w179_1a[0], w179_1a[1], w179_1b[0], w179_1b[1], 3.2 * s, True, 0.64),
+                (w179_2a[0], w179_2a[1], w179_2b[0], w179_2b[1], 3.0 * s, True, 0.62),
+            ],
+            seed=179012,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.14,
+            shadow_facet_contrast=1.42,
+            shadow_bias=-0.18,
+            shadow_safe_contour_dabs=True,
+        )
+
         # Group 3 (Round 129): Tucked far-right trailing cumulus puff (x ~ 0.78..0.94) so center-right
         # cerulean sky bowl (x ~ 0.42..0.80, y ~ 0.06..0.52) stays wide open while preserving ur_stack >= 0.06!
         ur_lobes = []
@@ -2060,6 +2106,43 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.74,
             col_tip_accent=c_r175_rim_straw, tip_accent_strength=0.78,
             rim_side=lsgn_75, aa_feather_px=1.35,
+        )
+
+    # 4i) Round 179 (05-01a ONLY): 6 subtle warm sunlit golden-wheat (#D8C85C) rim-edge catchlights
+    #     against deep olive-moss (#38461C) stalks along the lower-center-left (x in [0.14, 0.34],
+    #     y in [0.58, 0.90]) and lower-center-right (x in [0.66, 0.88], y in [0.58, 0.90]) inner framing
+    #     reed tips, on-2s wind-locked via s_g while keeping the center sky corridor open & luma neutral!
+    c_r179_reed_stalk = np.array([0.220, 0.275, 0.110], dtype=np.float32)  # #38461C deep olive-moss inner framing stalk
+    c_r179_reed_wheat = np.array([0.847, 0.784, 0.361], dtype=np.float32)  # #D8C85C warm sunlit golden-wheat rim-edge catchlight
+    r179_inner_reed_tips = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, lean_sgn, sag_f) — 3 lower-center-left + 3 lower-center-right
+        (0.165, 0.888, 0.218, 0.628, 4.0, +1.0, 0.14),
+        (0.215, 0.896, 0.274, 0.668, 3.8, +1.0, 0.13),
+        (0.268, 0.898, 0.322, 0.724, 3.6, +1.0, 0.12),
+        (0.848, 0.888, 0.792, 0.624, 4.0, -1.0, 0.14),
+        (0.794, 0.896, 0.734, 0.666, 3.8, -1.0, 0.13),
+        (0.738, 0.898, 0.682, 0.722, 3.6, -1.0, 0.12),
+    ]
+    for ri_179, (ur_79, vr_79, ut_79, vt_79, hw_79, lsgn_79, sagf_79) in enumerate(r179_inner_reed_tips):
+        xr_79 = ur_79 * float(W)
+        yr_79 = vr_79 * float(H)
+        sway_79 = 0.014 * math.sin(s_g * 0.72 + ri_179 * 1.07)
+        if lsgn_79 > 0.0:
+            xt_79 = float(np.clip(ut_79 + sway_79 * 0.42, 0.14, 0.34)) * float(W)
+        else:
+            xt_79 = float(np.clip(ut_79 + sway_79 * 0.42, 0.66, 0.88)) * float(W)
+        yt_79 = float(np.clip(vt_79 - 0.010 * dive_acc, 0.585, 0.885)) * float(H)
+        dy_79 = max(18.0 * s, yr_79 - yt_79)
+        sag_79 = lsgn_79 * dy_79 * sagf_79
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_79, yr_79, xt_79, yt_79, sag_79, hw_79 * s,
+            col_body=c_r179_reed_stalk,
+            col_upper=(c_r179_reed_stalk * 0.45 + c_r179_reed_wheat * 0.55).astype(np.float32),
+            col_rim=c_r179_reed_wheat,
+            alpha=0.70, droop_px=lsgn_79 * dy_79 * 0.05,
+            rim_strength=0.82,
+            col_tip_accent=c_r179_reed_wheat, tip_accent_strength=0.76,
+            rim_side=lsgn_79, aa_feather_px=1.30,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
