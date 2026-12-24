@@ -1349,6 +1349,7 @@ def sculpted_straw_hat_geometry(
         "r163_chunky_diagonal_meadow_slabs_ochre_aba044_97943e_vs_moss_455821_2e3e15": True,
         "r165_warmer_olive_sage_7c843c_and_sunlit_golden_ochre_c2b24c_meadow_corner_dabs": True,
         "r167_concentric_crown_impasto_ebc35a_804614_crisp_crease_ring_and_faceted_ribbon_tails": True,
+        "r169_mellowed_ul_sun_baked_golden_olive_warm_ochre_meadow_b6a64a_9e9742": True,
     }
 
 
@@ -1657,6 +1658,7 @@ def sculpted_linen_skirt_geometry(
         "r163_crisper_sculptural_fan_linen_pleats_fcf6e6_vs_bbb8c8_9594ac": True,
         "r165_softer_crumpled_ivory_pleats_warm_ochre_d9cca8_pale_lav_c4c1d0_and_painterly_hem": True,
         "r167_directional_fan_linen_creases_6_troughs_fef9eb_vs_c0bed0_9a9bb7": True,
+        "r169_organically_gathered_crinkled_radial_linen_folds_7_valleys_fbf7ec_f4efe2_vs_9eaec7_b8c5d8": True,
     }
 
 
@@ -2836,6 +2838,7 @@ def sculpted_cumulus_billow_geometry(
         "r165_05_01a_muted_dusty_slate_cerulean_fisheye_dome_arcs_5d82a4_7095b6_86a7c5": True,
         "r165_05_01a_broken_stepped_cumulus_6879a8_f5ecd8_detached_puff_and_broad_grass_tapers": True,
         "r167_05_01a_slimmer_c_arc_cumulus_ul_sky_breathing_6273a6_8898c6_and_20_circular_dome_arcs": True,
+        "r169_05_01a_soft_gouache_cumulus_7484b4_93a3ce_ivory_fff7e4_bifeng_and_airy_cerulean_bowl": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3625,6 +3628,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r165_broken_diagonal_warm_ivory_f5ecda_cool_slate_8095be_cumulus_ribbon": True,
         "r165_hand_terracotta_peach_dorsal_de9b73_cool_shadow_7d5b56_and_flank_grass_impasto": True,
         "r167_ul_corner_cerulean_sky_breathing_broken_plume_and_warm_peach_terracotta_hand_e3a074_d4885b": True,
+        "r169_golden_ivory_plume_bifeng_fff6e2_f3e7cc_9db1ce_and_deep_ur_cerulean_cobalt_sky_628fc9": True,
     }
 
 
@@ -9226,6 +9230,78 @@ def r168_05_05b_broad_crescent_water_strokes_and_s_curve_petal_fold_palette() ->
         "r168_translucent_tip_wisps_enabled": True,
         "r168_zero_harsh_concentric_rings_enabled": True,
         "pigments_rgba": dict(R168_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 169 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R169_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "cloud_soft_peri_facet_7484b4": (0.455, 0.518, 0.706, 1.0),
+    "cloud_soft_peri_half_93a3ce": (0.576, 0.639, 0.808, 1.0),
+    "cloud_warm_ivory_body_f8eed6": (0.973, 0.933, 0.839, 1.0),
+    "cloud_warm_ivory_crown_fff7e4": (1.000, 0.969, 0.894, 1.0),
+    "sky_bowl_airy_87abce": (0.529, 0.671, 0.808, 1.0),
+    "sky_bowl_mist_99bad8": (0.600, 0.729, 0.847, 1.0),
+    "sky_dome_airy_8fb0d0": (0.561, 0.690, 0.816, 1.0),
+}
+
+R169_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "skirt_cream_ridge_fbf7ec": (0.984, 0.969, 0.925, 1.0),
+    "skirt_cream_plane_f4efe2": (0.957, 0.937, 0.886, 1.0),
+    "skirt_bevel_ece6d9": (0.925, 0.902, 0.851, 1.0),
+    "skirt_dove_half_b8c5d8": (0.722, 0.773, 0.847, 1.0),
+    "skirt_dove_valley_9eaec7": (0.620, 0.682, 0.780, 1.0),
+    "skirt_dove_deep_969eb7": (0.588, 0.620, 0.718, 1.0),
+    "meadow_golden_olive_b6a64a": (0.714, 0.651, 0.290, 1.0),
+    "meadow_warm_ochre_9e9742": (0.620, 0.592, 0.259, 1.0),
+}
+
+R169_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "plume_warm_cream_fff6e2": (1.000, 0.965, 0.886, 1.0),
+    "plume_golden_ivory_f3e7cc": (0.953, 0.906, 0.800, 1.0),
+    "plume_soft_peri_shd_9db1ce": (0.616, 0.694, 0.808, 1.0),
+    "plume_soft_peri_half_b2c3de": (0.698, 0.765, 0.871, 1.0),
+    "sky_ur_cobalt_deep_628fc9": (0.384, 0.561, 0.788, 1.0),
+    "sky_ur_cobalt_stroke_618dc6": (0.380, 0.553, 0.776, 1.0),
+}
+
+
+def r169_05_01a_soft_gouache_cumulus_ivory_bifeng_and_airy_cerulean_bowl_palette() -> dict:
+    """Return Round 169 3D parity palette & parameters for 05-01a softer painterly blue-lavender gouache cumulus shadow facets (#7484B4/#93A3CE), warm creamy-ivory crowns (#FFF7E4/#F8EED6) with subtle calligraphic 笔锋 edge breakup, and 4 airier concentric sweeping cerulean sky arcs in the central sky bowl (B > G >= 0.57, 0% cyan_teal)."""
+    return {
+        "shot_id": "05-01a",
+        "r169_airy_central_bowl_cerulean_arcs": 4,
+        "r169_bifeng_ivory_edge_wisps_added": 3,
+        "r169_softer_gouache_shadow_facets_enabled": True,
+        "r169_warm_creamy_ivory_crowns_enabled": True,
+        "pigments_rgba": dict(R169_05_01A_PALETTE_RGBA),
+    }
+
+
+def r169_05_03b_crinkled_radial_linen_folds_and_mellow_golden_olive_meadow_palette() -> dict:
+    """Return Round 169 3D parity palette & parameters for 05-03b organically gathered, crinkled radial linen folds fanning from the lower-left corner (7 non-uniform valleys + 6 gathered sunlit ridges, faceted dove-blue/periwinkle valleys #9EAEC7/#B8C5D8 vs warm creamy-white ridges #FBF7EC/#F4EFE2) and mellowed sun-baked golden-olive / warm ochre upper-left meadow highlights (#B6A64A/#9E9742)."""
+    return {
+        "shot_id": "05-03b",
+        "r169_crinkled_radial_linen_valleys": 7,
+        "r169_gathered_sunlit_linen_ridges": 6,
+        "r169_faceted_dove_blue_periwinkle_valleys_enabled": True,
+        "r169_mellowed_ul_golden_olive_ochre_meadow_enabled": True,
+        "pigments_rgba": dict(R169_05_03B_PALETTE_RGBA),
+    }
+
+
+def r169_05_04b_golden_ivory_plume_bifeng_and_deep_ur_cerulean_cobalt_sky_palette() -> dict:
+    """Return Round 169 3D parity palette & parameters for 05-04b fuller warm-cream/golden-ivory calligraphic 笔锋 wispy edge breakup (#FFF6E2/#F3E7CC against soft periwinkle-lavender cloud shadow #9DB1CE) behind the reaching fingertips, plus subtly deepened upper-right cerulean-cobalt sky brushwork (#628FC9/#618DC6, hue > 203.5 deg, sat <= 0.52, 0% cyan_teal)."""
+    return {
+        "shot_id": "05-04b",
+        "r169_plume_ivory_bifeng_wisp_tails_added": 4,
+        "r169_plume_ivory_bifeng_edge_dabs_added": 6,
+        "r169_deepened_ur_cerulean_cobalt_sky_enabled": True,
+        "r169_spotless_cuff_and_warm_web_sss_enabled": True,
+        "pigments_rgba": dict(R169_05_04B_PALETTE_RGBA),
     }
 
 

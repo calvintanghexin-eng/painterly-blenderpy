@@ -744,12 +744,12 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(v_arr_s163[bi_s163] if v_arr_s163 is not None else None),
                 v_str=0.074, capillary_rim=0.0,
             )
-        # Round 165..167 (05-01a ONLY): 20 gentle curved sweeping circular gouache dusty slate-cerulean sky arcs
-        # following the fisheye dome (#5A80A4 / #6E94B7 / #87A8C7; hue 208.5..209.2 deg > 203 deg, 0% cyan_teal)
+        # Round 165..169 (05-01a ONLY): 20 gentle curved sweeping circular gouache dusty slate-cerulean sky arcs
+        # + 4 airier central-bowl concentric cerulean arcs (#5A80A4 / #6E94B7 / #8FB0D0; hue 208.8..209.6 deg > 203.5 deg, 0% cyan_teal)
         rng_sky_165 = np.random.default_rng(165011)
-        c_r165_slate_cer  = np.array([0.353, 0.502, 0.643], dtype=np.float32)  # #5A80A4 Round 167 dusty slate-cerulean dome arc (H=209.0 deg)
-        c_r165_slate_mid  = np.array([0.431, 0.580, 0.718], dtype=np.float32)  # #6E94B7 Round 167 mid dusty slate-cerulean dome arc (H=208.8 deg)
-        c_r165_slate_airy = np.array([0.529, 0.659, 0.780], dtype=np.float32)  # #87A8C7 Round 167 airy dusty slate-cerulean dome arc (H=208.9 deg)
+        c_r165_slate_cer  = np.array([0.306, 0.455, 0.600], dtype=np.float32)  # #4E7499 Round 169 balanced slate-cerulean dome arc (H=209.6 deg)
+        c_r165_slate_mid  = np.array([0.384, 0.533, 0.675], dtype=np.float32)  # #6288AC Round 169 balanced mid cerulean dome arc (H=209.3 deg)
+        c_r165_slate_airy = np.array([0.522, 0.655, 0.784], dtype=np.float32)  # #85A7C8 Round 169 airier cerulean central-bowl dome arc (H=209.5 deg)
         for si_165 in range(20):
             t_arc_165 = (si_165 + 0.5) / 20.0
             rad_u_165 = 0.22 + 0.39 * (si_165 % 4) / 3.0 + float(rng_sky_165.uniform(-0.02, 0.02))
@@ -773,6 +773,31 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 b_arr_s165[bi_s165], col_s165, None, float(rng_sky_165.uniform(0.24, 0.34)),
                 draw_curved_stroke_fn, v_tex=(v_arr_s165[bi_s165] if v_arr_s165 is not None else None),
                 v_str=0.088, capillary_rim=0.0,
+            )
+        # Round 169 (05-01a ONLY): 4 slightly airier concentric sweeping cerulean arcs in central sky bowl
+        rng_sky_169 = np.random.default_rng(169011)
+        c_r169_bowl_airy = np.array([0.494, 0.635, 0.776], dtype=np.float32)  # #7EA2C6 airy concentric cerulean bowl arc (H=210.0 deg)
+        c_r169_bowl_mist = np.array([0.557, 0.682, 0.816], dtype=np.float32)  # #8EAED0 soft airy cerulean highlight arc (H=211.0 deg)
+        for si_169 in range(4):
+            rad_u_169 = 0.24 + 0.095 * si_169
+            theta_169 = math.radians(-118.0 + 18.0 * si_169 + float(rng_sky_169.uniform(-4.0, 4.0)))
+            u_s169 = float(np.clip(0.54 + rad_u_169 * math.cos(theta_169) + 0.04 * vault_du, 0.34, 0.76))
+            v_s169 = float(np.clip(0.74 + rad_u_169 * 1.32 * math.sin(theta_169) + 0.03 * vault_dv, 0.08, 0.48))
+            x_s169, y_s169 = u_s169 * W, v_s169 * H
+            ang_s169 = theta_169 + 0.5 * math.pi + float(rng_sky_169.uniform(-0.03, 0.03)) + 0.018 * dive_acc
+            span_s169 = float(rng_sky_169.uniform(0.28, 0.44)) * W
+            cs_169, ss_169 = math.cos(ang_s169), math.sin(ang_s169)
+            lift_s169 = -float(rng_sky_169.uniform(0.048, 0.078)) * H
+            p0_s169 = (x_s169 - 0.5 * span_s169 * cs_169, y_s169 - 0.5 * span_s169 * ss_169)
+            pm_s169 = (x_s169 - lift_s169 * ss_169,        y_s169 + lift_s169 * cs_169)
+            p1_s169 = (x_s169 + 0.5 * span_s169 * cs_169, y_s169 + 0.5 * span_s169 * ss_169)
+            col_s169 = c_r169_bowl_airy if (si_169 % 2 == 0) else c_r169_bowl_mist
+            bi_s169 = (si_169 + draw_idx // 2) % len(broad_b)
+            _draw_arc_3pt(
+                canvas, p0_s169, pm_s169, p1_s169, float(rng_sky_169.uniform(0.038, 0.060)) * H,
+                broad_b[bi_s169], col_s169, None, float(rng_sky_169.uniform(0.13, 0.17)),
+                draw_curved_stroke_fn, v_tex=(broad_v[bi_s169] if broad_v is not None else None),
+                v_str=0.072, capillary_rim=0.0,
             )
         # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
@@ -837,75 +862,77 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 101..167 (05-01a ONLY; 05-01b 100% untouched):
-        # Round 167 (05-01a ONLY): Priority-0 generator fix + visual match — slim/carve back the oversized
-        # flat-white upper-left cumulus mass into a slimmer, sculpted curving C-arc column with open
-        # dusty-cerulean sky breathing behind its upper-left flank, richer periwinkle-lavender (B > G)
-        # shadow planes (#6273A6 / #8898C6) along the cloud undersides, restoring upper_a (B > G) >= 0.58!
-        c_r87_1a_shd  = np.array([0.384, 0.451, 0.651], dtype=np.float32)  # #6273A6 Round 167 richer periwinkle-lavender shadow plane (B-G=0.200, B-R=0.267)
-        c_r87_1a_half = np.array([0.533, 0.596, 0.776], dtype=np.float32)  # #8898C6 Round 167 periwinkle-lavender shadow halftone (B-G=0.180, B-R=0.243)
-        c_r87_1a_body = np.array([0.961, 0.925, 0.847], dtype=np.float32)  # #F5ECD8 Round 167 warm-cream sculpted C-arc cumulus body
-        c_r87_1a_rim  = np.array([0.980, 0.949, 0.878], dtype=np.float32)  # #FAF2E0 Round 167 warm-cream sunlit crown dab (R-B=0.102)
+        # Round 101..169 (05-01a ONLY; 05-01b 100% untouched):
+        # Round 169 (05-01a ONLY): Soften upper-left cumulus blue-lavender shadow wedges slightly so they read
+        # as softer painterly gouache facets (#7484B4 / #93A3CE, B > G) rather than sharp dark-slate triangles,
+        # and enrich sunlit cumulus crowns with warm creamy-ivory brushwork (#FFF7E4 / #F8EED6) + subtle 笔锋!
+        c_r87_1a_shd  = np.array([0.455, 0.518, 0.706], dtype=np.float32)  # #7484B4 Round 169 softer painterly periwinkle-lavender shadow facet (B-G=0.188, B-R=0.251)
+        c_r87_1a_half = np.array([0.576, 0.639, 0.808], dtype=np.float32)  # #93A3CE Round 169 soft periwinkle-lavender gouache halftone (B-G=0.169, B-R=0.232)
+        c_r87_1a_body = np.array([0.973, 0.933, 0.839], dtype=np.float32)  # #F8EED6 Round 169 warm creamy-ivory sculpted C-arc cumulus body
+        c_r87_1a_rim  = np.array([1.000, 0.969, 0.894], dtype=np.float32)  # #FFF7E4 Round 169 warm creamy-ivory sunlit crown brushwork (R-B=0.106)
         aa_c_1a = max(0.50, min(0.72, 0.62 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1 (Round 137..167): Slimmer, sculpted curving C-arc upper-left cumulus column with open
-        # dusty-cerulean sky breathing behind its upper-left flank and richer periwinkle-lavender (B > G) undersides!
+        # Group 1 (Round 137..169): Sculpted curving C-arc upper-left cumulus column with softer painterly
+        # blue-lavender gouache shadow facets, warm creamy-ivory crowns (#FFF7E4/#F8EED6) & calligraphic 笔锋!
         ul_chain_groups = [
-            # Puff 1A (slimmer sculpted upper-left C-arc crown with open dusty-cerulean sky behind UL flank)
+            # Puff 1A (sculpted upper-left C-arc crown with softer gouache facets & warm creamy-ivory 笔锋)
             (
                 87011,
                 [
-                    (-0.69, 0.082, 0.094, 0.050, -30.0, -0.94),  # Richer periwinkle-lavender (B>G) lower-left carved belly
-                    (-0.59, 0.032, 0.160, 0.074, -24.0, +0.96),  # Sculpted warm-cream C-arc upper crown
-                    (-0.46, 0.054, 0.114, 0.054, -15.0, +0.90),  # Stepped shoulder puff
-                    (-0.53, 0.018, 0.064, 0.036, -18.0, +0.98),  # Compact warm-cream sunlit crown dab
-                    (-0.59, 0.090, 0.114, 0.042, -23.0, -0.94),  # Rich periwinkle-lavender shadow tier shelf
-                    (-0.47, 0.084, 0.078, 0.032, -16.0, -0.90),  # Trailing underside 笔锋 lip
+                    (-0.69, 0.082, 0.094, 0.050, -30.0, -0.78),  # Softer periwinkle-lavender (B>G) lower-left gouache facet
+                    (-0.59, 0.032, 0.160, 0.074, -24.0, +0.96),  # Sculpted warm creamy-ivory C-arc upper crown
+                    (-0.46, 0.054, 0.114, 0.054, -15.0, +0.92),  # Stepped sunlit shoulder puff
+                    (-0.53, 0.018, 0.064, 0.036, -18.0, +0.98),  # Compact warm creamy-ivory sunlit crown dab
+                    (-0.59, 0.090, 0.114, 0.042, -23.0, -0.76),  # Softer periwinkle-lavender shadow tier shelf
+                    (-0.47, 0.084, 0.078, 0.032, -16.0, -0.74),  # Trailing underside 笔锋 lip
                 ],
                 [
                     (_pt_1a(-0.43, 0.042, 0.15), _pt_1a(-0.32, 0.026, 0.15), 3.7 * s, True, 0.86),
-                    (_pt_1a(-0.53, 0.012, 0.15), _pt_1a(-0.42, 0.004, 0.15), 3.2 * s, True, 0.82),
-                    (_pt_1a(-0.55, 0.084, 0.15), _pt_1a(-0.42, 0.074, 0.15), 4.0 * s, False, 0.92),
-                    (_pt_1a(-0.72, 0.064, 0.15), _pt_1a(-0.81, 0.052, 0.15), 3.8 * s, False, 0.86),  # Outer-left calligraphic 笔锋 edge dab
+                    (_pt_1a(-0.53, 0.012, 0.15), _pt_1a(-0.42, 0.004, 0.15), 3.2 * s, True, 0.84),
+                    (_pt_1a(-0.40, 0.062, 0.15), _pt_1a(-0.29, 0.054, 0.15), 2.8 * s, True, 0.78),  # Round 169 subtle warm creamy-ivory 笔锋 edge breakup
+                    (_pt_1a(-0.55, 0.084, 0.15), _pt_1a(-0.42, 0.074, 0.15), 3.8 * s, False, 0.82),
+                    (_pt_1a(-0.72, 0.064, 0.15), _pt_1a(-0.81, 0.052, 0.15), 3.6 * s, False, 0.78),  # Outer-left calligraphic 笔锋 edge dab
                 ],
             ),
-            # Puff 1B (slimmer sculpted mid-upper C-arc puff with open sky behind UL flank & rich lavender underside)
+            # Puff 1B (sculpted mid-upper C-arc puff with softer lavender gouache facets & warm creamy-ivory 笔锋)
             (
                 87012,
                 [
-                    (-0.67, 0.278, 0.098, 0.052, -28.0, -0.94),  # Richer periwinkle-lavender left-flank carved underside
-                    (-0.55, 0.224, 0.174, 0.079, -22.0, +0.96),  # Sculpted warm-cream mid-diagonal C-arc puff
-                    (-0.42, 0.246, 0.122, 0.056, -13.0, +0.90),  # Diagonally-stepped leading crest
-                    (-0.49, 0.206, 0.066, 0.037, -16.0, +0.98),  # Compact warm-cream sunlit crown dab
-                    (-0.54, 0.294, 0.120, 0.044, -22.0, -0.94),  # Rich periwinkle-lavender curved shadow belly
-                    (-0.43, 0.286, 0.082, 0.032, -15.0, -0.90),  # Trailing underside step
+                    (-0.67, 0.278, 0.098, 0.052, -28.0, -0.78),  # Softer periwinkle-lavender left-flank gouache facet
+                    (-0.55, 0.224, 0.174, 0.079, -22.0, +0.96),  # Sculpted warm creamy-ivory mid-diagonal C-arc puff
+                    (-0.42, 0.246, 0.122, 0.056, -13.0, +0.92),  # Diagonally-stepped leading crest
+                    (-0.49, 0.206, 0.066, 0.037, -16.0, +0.98),  # Compact warm creamy-ivory sunlit crown dab
+                    (-0.54, 0.294, 0.120, 0.044, -22.0, -0.76),  # Softer periwinkle-lavender curved shadow belly
+                    (-0.43, 0.286, 0.082, 0.032, -15.0, -0.74),  # Trailing underside step
                 ],
                 [
                     (_pt_1a(-0.38, 0.250, 0.15), _pt_1a(-0.27, 0.260, 0.15), 3.8 * s, True, 0.86),
-                    (_pt_1a(-0.47, 0.210, 0.15), _pt_1a(-0.36, 0.202, 0.15), 3.2 * s, True, 0.82),
-                    (_pt_1a(-0.47, 0.296, 0.15), _pt_1a(-0.34, 0.308, 0.15), 4.1 * s, False, 0.92),
-                    (_pt_1a(-0.69, 0.260, 0.15), _pt_1a(-0.79, 0.246, 0.15), 3.8 * s, False, 0.86),  # Outer-left calligraphic 笔锋 edge dab
+                    (_pt_1a(-0.47, 0.210, 0.15), _pt_1a(-0.36, 0.202, 0.15), 3.2 * s, True, 0.84),
+                    (_pt_1a(-0.37, 0.228, 0.15), _pt_1a(-0.26, 0.220, 0.15), 2.9 * s, True, 0.80),  # Round 169 subtle warm creamy-ivory 笔锋 edge breakup
+                    (_pt_1a(-0.47, 0.296, 0.15), _pt_1a(-0.34, 0.308, 0.15), 3.8 * s, False, 0.82),
+                    (_pt_1a(-0.69, 0.260, 0.15), _pt_1a(-0.79, 0.246, 0.15), 3.6 * s, False, 0.78),  # Outer-left calligraphic 笔锋 edge dab
                 ],
             ),
-            # Puff 1C (slimmer lower-diagonal C-arc puff stepped cleanly above left grass arch)
+            # Puff 1C (lower-diagonal C-arc puff with softer gouache underside facets & warm creamy-ivory 笔锋)
             (
                 87013,
                 [
-                    (-0.62, 0.452, 0.098, 0.052, -26.0, -0.94),  # Richer periwinkle-lavender lower-left underside facet
-                    (-0.49, 0.408, 0.186, 0.088, -18.0, +0.96),  # Sculpted warm-cream lower C-arc crown
-                    (-0.40, 0.428, 0.114, 0.060, -10.0, +0.90),  # Calligraphic tapering sunlit arc crest
-                    (-0.46, 0.390, 0.066, 0.036, -14.0, +0.98),  # Compact warm-cream sunlit crown sub-lobe
-                    (-0.49, 0.472, 0.116, 0.043, -20.0, -0.94),  # Rich periwinkle-lavender base shadow arc
-                    (-0.40, 0.464, 0.074, 0.030, -13.0, -0.88),  # Trailing underside base wisp
+                    (-0.62, 0.452, 0.098, 0.052, -26.0, -0.78),  # Softer periwinkle-lavender lower-left underside facet
+                    (-0.49, 0.408, 0.186, 0.088, -18.0, +0.96),  # Sculpted warm creamy-ivory lower C-arc crown
+                    (-0.40, 0.428, 0.114, 0.060, -10.0, +0.92),  # Calligraphic tapering sunlit arc crest
+                    (-0.46, 0.390, 0.066, 0.036, -14.0, +0.98),  # Compact warm creamy-ivory sunlit crown sub-lobe
+                    (-0.49, 0.472, 0.116, 0.043, -20.0, -0.76),  # Softer periwinkle-lavender base shadow arc
+                    (-0.40, 0.464, 0.074, 0.030, -13.0, -0.72),  # Trailing underside base wisp
                 ],
                 [
                     (_pt_1a(-0.36, 0.424, 0.14), _pt_1a(-0.26, 0.434, 0.14), 3.4 * s, True, 0.84),
-                    (_pt_1a(-0.42, 0.390, 0.14), _pt_1a(-0.32, 0.382, 0.14), 3.0 * s, True, 0.80),
-                    (_pt_1a(-0.43, 0.464, 0.14), _pt_1a(-0.30, 0.474, 0.14), 4.0 * s, False, 0.90),
-                    (_pt_1a(-0.63, 0.432, 0.14), _pt_1a(-0.73, 0.418, 0.14), 3.8 * s, False, 0.84),  # Outer-left calligraphic 笔锋 edge dab
+                    (_pt_1a(-0.42, 0.390, 0.14), _pt_1a(-0.32, 0.382, 0.14), 3.0 * s, True, 0.82),
+                    (_pt_1a(-0.34, 0.404, 0.14), _pt_1a(-0.24, 0.396, 0.14), 2.7 * s, True, 0.78),  # Round 169 subtle warm creamy-ivory 笔锋 edge breakup
+                    (_pt_1a(-0.43, 0.464, 0.14), _pt_1a(-0.30, 0.474, 0.14), 3.7 * s, False, 0.80),
+                    (_pt_1a(-0.63, 0.432, 0.14), _pt_1a(-0.73, 0.418, 0.14), 3.6 * s, False, 0.76),  # Outer-left calligraphic 笔锋 edge dab
                 ],
             ),
         ]
@@ -921,7 +948,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             _se_cloud.draw_sculpted_gouache_cumulus_mass(
                 canvas,
                 p_lobes_ul,
-                sun_dir=(+0.72, -0.69),  # sculpted warm-cream C-arc crowns vs richer periwinkle-lavender (B>G) undersides!
+                sun_dir=(+0.72, -0.69),  # warm creamy-ivory C-arc crowns vs softer periwinkle-lavender (B>G) gouache facets!
                 c_shadow_deep=c_r87_1a_shd,
                 c_halftone=c_r87_1a_half,
                 c_body_cream=c_r87_1a_body,
@@ -932,9 +959,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.60,
-                shadow_facet_contrast=2.20,
-                shadow_bias=-0.098,
+                crevice_ao_strength=0.42,
+                shadow_facet_contrast=1.62,
+                shadow_bias=-0.088,
                 shadow_safe_contour_dabs=True,
             )
 
