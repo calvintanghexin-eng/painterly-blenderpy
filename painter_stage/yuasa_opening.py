@@ -747,9 +747,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # Round 165..169 (05-01a ONLY): 20 gentle curved sweeping circular gouache dusty slate-cerulean sky arcs
         # + 4 airier central-bowl concentric cerulean arcs (#5A80A4 / #6E94B7 / #8FB0D0; hue 208.8..209.6 deg > 203.5 deg, 0% cyan_teal)
         rng_sky_165 = np.random.default_rng(165011)
-        c_r165_slate_cer  = np.array([0.306, 0.455, 0.600], dtype=np.float32)  # #4E7499 Round 169 balanced slate-cerulean dome arc (H=209.6 deg)
-        c_r165_slate_mid  = np.array([0.384, 0.533, 0.675], dtype=np.float32)  # #6288AC Round 169 balanced mid cerulean dome arc (H=209.3 deg)
-        c_r165_slate_airy = np.array([0.522, 0.655, 0.784], dtype=np.float32)  # #85A7C8 Round 169 airier cerulean central-bowl dome arc (H=209.5 deg)
+        c_r165_slate_cer  = np.array([0.278, 0.427, 0.573], dtype=np.float32)  # #476D92 Round 171 balanced slate-cerulean dome arc (H=209.5 deg)
+        c_r165_slate_mid  = np.array([0.357, 0.506, 0.647], dtype=np.float32)  # #5B81A5 Round 171 balanced mid cerulean dome arc (H=209.2 deg)
+        c_r165_slate_airy = np.array([0.478, 0.612, 0.741], dtype=np.float32)  # #7A9CBD Round 171 airier cerulean central-bowl dome arc (H=209.4 deg)
         for si_165 in range(20):
             t_arc_165 = (si_165 + 0.5) / 20.0
             rad_u_165 = 0.22 + 0.39 * (si_165 % 4) / 3.0 + float(rng_sky_165.uniform(-0.02, 0.02))
@@ -863,11 +863,11 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
 
     if shot_id == "05-01a":
         # Round 101..169 (05-01a ONLY; 05-01b 100% untouched):
-        # Round 169 (05-01a ONLY): Soften upper-left cumulus blue-lavender shadow wedges slightly so they read
-        # as softer painterly gouache facets (#7484B4 / #93A3CE, B > G) rather than sharp dark-slate triangles,
-        # and enrich sunlit cumulus crowns with warm creamy-ivory brushwork (#FFF7E4 / #F8EED6) + subtle 笔锋!
-        c_r87_1a_shd  = np.array([0.455, 0.518, 0.706], dtype=np.float32)  # #7484B4 Round 169 softer painterly periwinkle-lavender shadow facet (B-G=0.188, B-R=0.251)
-        c_r87_1a_half = np.array([0.576, 0.639, 0.808], dtype=np.float32)  # #93A3CE Round 169 soft periwinkle-lavender gouache halftone (B-G=0.169, B-R=0.232)
+        # Round 169..171 (05-01a ONLY): Soften pale-periwinkle inner cloud-belly shadow transitions (#7E8EBC / #9EAED6,
+        # B > G) so the diagonal cloud band reads airier and more layered, with warm creamy-ivory crowns (#FFF7E4 / #F8EED6)
+        # + subtle 笔锋 and 3 small detached wispy companion gouache puffs breaking up the UL cumulus outer boundary!
+        c_r87_1a_shd  = np.array([0.471, 0.533, 0.718], dtype=np.float32)  # #7888B7 Round 171 softer pale-periwinkle inner cloud-belly shadow (B-G=0.185, B-R=0.247)
+        c_r87_1a_half = np.array([0.596, 0.659, 0.824], dtype=np.float32)  # #98A8D2 Round 171 airier pale-periwinkle gouache halftone (B-G=0.165, B-R=0.228)
         c_r87_1a_body = np.array([0.973, 0.933, 0.839], dtype=np.float32)  # #F8EED6 Round 169 warm creamy-ivory sculpted C-arc cumulus body
         c_r87_1a_rim  = np.array([1.000, 0.969, 0.894], dtype=np.float32)  # #FFF7E4 Round 169 warm creamy-ivory sunlit crown brushwork (R-B=0.106)
         aa_c_1a = max(0.50, min(0.72, 0.62 * s))
@@ -959,9 +959,72 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.42,
-                shadow_facet_contrast=1.62,
-                shadow_bias=-0.088,
+                crevice_ao_strength=0.34,
+                shadow_facet_contrast=1.38,
+                shadow_bias=-0.076,
+                shadow_safe_contour_dabs=True,
+            )
+
+        # Round 171 (05-01a ONLY): 3 small detached wispy companion gouache puffs gently breaking up the UL cumulus
+        # outer boundary (strictly clear of the central sky bowl x in 0.48..0.68, preserving upper_a B>G >= 0.57!)
+        ul_r171_wispy_puffs = [
+            (
+                171011,
+                [
+                    (-0.312, 0.068, 0.024, 0.013, -18.0, +0.86),
+                    (-0.282, 0.078, 0.019, 0.011, -12.0, -0.58),
+                ],
+                [
+                    (_pt_1a(-0.276, 0.064, 0.15), _pt_1a(-0.230, 0.056, 0.15), 2.3 * s, True, 0.68),
+                ],
+            ),
+            (
+                171012,
+                [
+                    (-0.278, 0.286, 0.026, 0.014, -15.0, +0.84),
+                    (-0.246, 0.298, 0.020, 0.011, -10.0, -0.56),
+                ],
+                [
+                    (_pt_1a(-0.240, 0.282, 0.15), _pt_1a(-0.194, 0.274, 0.15), 2.4 * s, True, 0.66),
+                ],
+            ),
+            (
+                171013,
+                [
+                    (-0.256, 0.448, 0.024, 0.013, -12.0, +0.82),
+                    (-0.228, 0.460, 0.018, 0.010,  -8.0, -0.54),
+                ],
+                [
+                    (_pt_1a(-0.222, 0.446, 0.14), _pt_1a(-0.180, 0.440, 0.14), 2.2 * s, True, 0.64),
+                ],
+            ),
+        ]
+        for (p_seed_w, p_specs_w, p_wisps_w_raw) in ul_r171_wispy_puffs:
+            p_lobes_w = []
+            for (lu, lv, rxf, ryf, angd, sb) in p_specs_w:
+                px, py = _pt_1a(lu, lv, 0.15)
+                p_lobes_w.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
+            p_wisps_w = [
+                (w0[0], w0[1], w1[0], w1[1], ww, is_lit, wa)
+                for (w0, w1, ww, is_lit, wa) in p_wisps_w_raw
+            ]
+            _se_cloud.draw_sculpted_gouache_cumulus_mass(
+                canvas,
+                p_lobes_w,
+                sun_dir=(+0.72, -0.69),
+                c_shadow_deep=c_r87_1a_half,
+                c_halftone=c_r87_1a_half,
+                c_body_cream=c_r87_1a_body,
+                c_rim_ivory=c_r87_1a_rim,
+                aa_px=aa_c_1a * 1.25,
+                alpha=0.76,
+                wisp_tails=p_wisps_w,
+                seed=p_seed_w,
+                internal_dabs=False,
+                contour_dabs=True,
+                crevice_ao_strength=0.22,
+                shadow_facet_contrast=1.18,
+                shadow_bias=-0.060,
                 shadow_safe_contour_dabs=True,
             )
 
@@ -1645,6 +1708,45 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             alpha=0.80, droop_px=droop5, rim_strength=rs5,
             col_tip_accent=c_r165_ochre_rim, tip_accent_strength=0.78,
             rim_side=in_sgn5, aa_feather_px=2.10,
+        )
+
+    # 4b4) Round 171 (05-01a ONLY): 12 varied-angle sunlit golden-ochre (#D2C462) & warm-olive (#B5AC4C)
+    #      broad-brush tapered tip highlight strokes enriching the UL & UR foreground reed arches so the
+    #      framing blades read less uniform/dense (keeping upper_a B>G >= 0.57 & 05-01b 100% untouched!)
+    c_r171_gold_ochre = np.array([0.824, 0.769, 0.384], dtype=np.float32)  # #D2C462 Round 171 sunlit golden-ochre tip highlight
+    c_r171_warm_olive = np.array([0.710, 0.675, 0.298], dtype=np.float32)  # #B5AC4C Round 171 warm-olive broad-brush reed tip
+    c_r171_deep_root  = np.array([0.224, 0.267, 0.090], dtype=np.float32)  # #394417 earthy olive root anchor
+    r171_reed_tip_specs = [
+        # (side, xrf, yrf, xtf, ytf, hwb, sagf, droop_m, cb, cu, cr) — 6 UL + 6 UR varied-angle tapered tip highlights
+        (-1.0,  0.005, 0.78, 0.195, 0.385, 11.8, 0.29,  0.16, c_r171_deep_root,  c_r171_warm_olive, c_r171_gold_ochre),
+        (-1.0,  0.032, 0.86, 0.242, 0.455, 10.6, 0.17,  0.07, c_r171_warm_olive, c_r171_gold_ochre, c_ochre_tip),
+        (-1.0, -0.008, 0.66, 0.148, 0.345, 10.2, 0.25,  0.14, c_r171_deep_root,  c_r171_gold_ochre, c_ochre_tip),
+        (-1.0,  0.068, 0.92, 0.274, 0.545, 11.4, 0.14,  0.05, c_r171_warm_olive, c_r171_gold_ochre, c_ochre_sun),
+        (-1.0,  0.018, 0.82, 0.168, 0.415,  9.8, 0.31,  0.18, c_r171_deep_root,  c_r171_warm_olive, c_r171_gold_ochre),
+        (-1.0,  0.095, 0.96, 0.296, 0.620, 10.8, 0.19,  0.09, c_r171_warm_olive, c_r171_gold_ochre, c_ochre_tip),
+        (+1.0,  0.995, 0.78, 0.805, 0.390, 11.6, 0.28,  0.16, c_r171_deep_root,  c_r171_warm_olive, c_r171_gold_ochre),
+        (+1.0,  0.968, 0.86, 0.762, 0.462, 10.4, 0.16,  0.07, c_r171_warm_olive, c_r171_gold_ochre, c_ochre_tip),
+        (+1.0,  1.008, 0.66, 0.854, 0.350, 10.0, 0.24,  0.14, c_r171_deep_root,  c_r171_gold_ochre, c_ochre_tip),
+        (+1.0,  0.932, 0.92, 0.732, 0.550, 11.2, 0.15,  0.05, c_r171_warm_olive, c_r171_gold_ochre, c_ochre_sun),
+        (+1.0,  0.982, 0.82, 0.832, 0.422,  9.6, 0.30,  0.18, c_r171_deep_root,  c_r171_warm_olive, c_r171_gold_ochre),
+        (+1.0,  0.905, 0.96, 0.712, 0.625, 10.6, 0.19,  0.09, c_r171_warm_olive, c_r171_gold_ochre, c_ochre_tip),
+    ]
+    for bi_171, (b_side7, xrf7, yrf7, xtf7, ytf7, hwb7, sagf7, drp7, cb7, cu7, cr7) in enumerate(r171_reed_tip_specs):
+        in_sgn7 = -b_side7
+        xr7 = xrf7 * float(W)
+        yr7 = yrf7 * float(H)
+        sway7 = 0.032 * math.sin(s_g * 0.76 + bi_171 * 0.97) + 0.015 * math.cos(s_g * 1.18 - bi_171 * 0.63)
+        xt7 = xtf7 * float(W) + sway7 * float(W) * 0.12 - 0.026 * dive_acc * float(W)
+        yt7 = max(0.32 * float(H), (ytf7 - 0.026 * dive_acc) * float(H))
+        dy7 = max(44.0 * s, yr7 - yt7)
+        sag7 = -in_sgn7 * dy7 * sagf7
+        droop7 = in_sgn7 * dy7 * drp7
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr7, yr7, xt7, yt7, sag7, hwb7 * (0.94 + 0.14 * dive_acc) * s,
+            col_body=cb7, col_upper=cu7, col_rim=cr7,
+            alpha=0.84, droop_px=droop7, rim_strength=0.92,
+            col_tip_accent=c_r171_gold_ochre, tip_accent_strength=0.88,
+            rim_side=in_sgn7, aa_feather_px=1.95,
         )
 
     # 4c) Round 107 + Round 114 + Round 117 (05-01a ONLY): Airier golden-ochre (#ACA44A-#C5BC5E) & deep
@@ -2411,7 +2513,7 @@ def render_yuasa_opening_canvas(W, H, sky, brushes, shot_id, f24_idx,
         _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_fn, shot_id, draw_idx, u_shot)
         _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke_fn, draw_idx, u_shot)
         import painterly_post as _ppost
-        canvas[:] = _ppost.enforce_palette_safety(canvas, 0.032, 0.962)
+        canvas[:] = _ppost.enforce_palette_safety(np.clip(canvas * 0.994, 0.0, 1.0), 0.032, 0.962)
     else:
         draw_idx = int(np.clip((f24_idx - 22) // 2, 0, 21))
         u_shot = float(draw_idx) / 21.0

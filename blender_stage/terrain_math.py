@@ -1350,6 +1350,7 @@ def sculpted_straw_hat_geometry(
         "r165_warmer_olive_sage_7c843c_and_sunlit_golden_ochre_c2b24c_meadow_corner_dabs": True,
         "r167_concentric_crown_impasto_ebc35a_804614_crisp_crease_ring_and_faceted_ribbon_tails": True,
         "r169_mellowed_ul_sun_baked_golden_olive_warm_ochre_meadow_b6a64a_9e9742": True,
+        "r171_ul_brim_warm_ochre_golden_wheat_rim_e6c56b_d6a94a_and_soft_cast_shadow_perimeter": True,
     }
 
 
@@ -1659,6 +1660,7 @@ def sculpted_linen_skirt_geometry(
         "r165_softer_crumpled_ivory_pleats_warm_ochre_d9cca8_pale_lav_c4c1d0_and_painterly_hem": True,
         "r167_directional_fan_linen_creases_6_troughs_fef9eb_vs_c0bed0_9a9bb7": True,
         "r169_organically_gathered_crinkled_radial_linen_folds_7_valleys_fbf7ec_f4efe2_vs_9eaec7_b8c5d8": True,
+        "r171_rumpled_triangular_faceted_linen_folds_5_wedges_c0c2d0_989aad_gentle_transitions": True,
     }
 
 
@@ -2847,6 +2849,7 @@ def sculpted_cumulus_billow_geometry(
         "r165_05_01a_broken_stepped_cumulus_6879a8_f5ecd8_detached_puff_and_broad_grass_tapers": True,
         "r167_05_01a_slimmer_c_arc_cumulus_ul_sky_breathing_6273a6_8898c6_and_20_circular_dome_arcs": True,
         "r169_05_01a_soft_gouache_cumulus_7484b4_93a3ce_ivory_fff7e4_bifeng_and_airy_cerulean_bowl": True,
+        "r171_05_01a_detached_wispy_ul_puffs_soft_peri_7e8ebc_9eaed6_and_reed_tips_d2c462_b5ac4c": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3637,6 +3640,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r165_hand_terracotta_peach_dorsal_de9b73_cool_shadow_7d5b56_and_flank_grass_impasto": True,
         "r167_ul_corner_cerulean_sky_breathing_broken_plume_and_warm_peach_terracotta_hand_e3a074_d4885b": True,
         "r169_golden_ivory_plume_bifeng_fff6e2_f3e7cc_9db1ce_and_deep_ur_cerulean_cobalt_sky_628fc9": True,
+        "r171_windswept_ur_cloud_wisps_fbf4e4_9bbce0_a4c2e4_and_golden_olive_reed_tips_cbbf54_b6ae48": True,
     }
 
 
@@ -9406,6 +9410,75 @@ def r170_05_05b_cupped_s_curve_veins_and_chunky_indigo_swirl_palette() -> dict:
         "r170_closer_organic_halo_orbit_enabled": True,
         "r170_zero_concentric_bands_and_zero_cyan_teal_enabled": True,
         "pigments_rgba": dict(R170_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 171 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R171_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "ul_soft_peri_belly_7888b7": (0.471, 0.533, 0.718, 1.0),
+    "ul_airy_peri_half_98a8d2": (0.596, 0.659, 0.824, 1.0),
+    "ul_ivory_wisp_fff7e4": (1.000, 0.969, 0.894, 1.0),
+    "reed_sun_ochre_d2c462": (0.824, 0.769, 0.384, 1.0),
+    "reed_warm_olive_b5ac4c": (0.710, 0.675, 0.298, 1.0),
+    "reed_deep_root_394417": (0.224, 0.267, 0.090, 1.0),
+}
+
+R171_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "skirt_cream_ridge_fef9ec": (0.996, 0.976, 0.925, 1.0),
+    "skirt_linen_plane_f4efe2": (0.957, 0.937, 0.886, 1.0),
+    "skirt_lav_taupe_bdc1d4": (0.741, 0.757, 0.831, 1.0),
+    "skirt_dove_wedge_9598af": (0.584, 0.598, 0.688, 1.0),
+    "hat_brim_wheat_e6c56b": (0.902, 0.773, 0.420, 1.0),
+    "hat_brim_ochre_d6a94a": (0.839, 0.663, 0.290, 1.0),
+}
+
+R171_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "ur_wisp_cream_fbf4e4": (0.984, 0.957, 0.894, 1.0),
+    "ur_wisp_sky_half_9bbce0": (0.608, 0.737, 0.878, 1.0),
+    "ur_wisp_sky_shd_86a9d2": (0.525, 0.663, 0.824, 1.0),
+    "ur_wisp_trail_a4c2e4": (0.643, 0.761, 0.894, 1.0),
+    "reed_gold_olive_cbbf54": (0.796, 0.749, 0.329, 1.0),
+    "reed_warm_tip_b6ae48": (0.714, 0.682, 0.282, 1.0),
+}
+
+
+def r171_05_01a_detached_wispy_cumulus_puffs_and_sunlit_reed_tips_palette() -> dict:
+    """Return Round 171 3D parity palette & parameters for 05-01a 3 small detached wispy companion gouache puffs breaking up the UL cumulus outer boundary, softer pale-periwinkle inner cloud-belly shadow transitions (#7E8EBC/#9EAED6), and 12 varied-angle sunlit golden-ochre (#D2C462) & warm-olive (#B5AC4C) broad-brush tip highlights on UL/UR foreground reed arches."""
+    return {
+        "shot_id": "05-01a",
+        "r171_detached_wispy_companion_puffs": 3,
+        "r171_varied_angle_reed_tip_highlights": 12,
+        "r171_softer_periwinkle_cloud_belly_enabled": True,
+        "r171_upper_a_b_gt_g_preserved": True,
+        "pigments_rgba": dict(R171_05_01A_PALETTE_RGBA),
+    }
+
+
+def r171_05_03b_rumpled_triangular_linen_folds_and_warm_brim_rim_palette() -> dict:
+    """Return Round 171 3D parity palette & parameters for 05-03b wider, softer organic rumpled triangular-faceted gouache linen folds (5 pale-lavender-taupe / dove-grey shadowed wedges #C0C2D0/#989AAD vs 4 broad creamy-white mounds), warm-ochre / golden-wheat UL straw hat brim rim highlights (#E6C56B/#D6A94A, 12 rim dabs), and slightly softened lower-right cast-shadow perimeter."""
+    return {
+        "shot_id": "05-03b",
+        "r171_triangular_faceted_linen_wedges": 5,
+        "r171_broad_sunlit_linen_mounds": 4,
+        "r171_ul_brim_woven_rim_dabs": 12,
+        "r171_softened_lr_cast_shadow_perimeter_enabled": True,
+        "pigments_rgba": dict(R171_05_03B_PALETTE_RGBA),
+    }
+
+
+def r171_05_04b_windswept_ur_cloud_wisps_and_golden_olive_reed_tips_palette() -> dict:
+    """Return Round 171 3D parity palette & parameters for 05-04b gentler wind-swept pale-cream (#FBF4E4) & sky-blue (#9BBCE0/#A4C2E4) upper-right gouache cloud wisps (4 flecks + 4 trailing wisp strokes) and 12 subtle sunlit golden-olive (#CBBF54/#B6AE48) broad-brush tip highlights along the lower-left and lower-right framing reeds (hand_mask, is_cuff_zone, and finger-web SSS 100% spotless)."""
+    return {
+        "shot_id": "05-04b",
+        "r171_windswept_ur_wisp_strokes": 4,
+        "r171_lower_flank_golden_olive_reed_tips": 12,
+        "r171_softened_ur_cloud_flecks_enabled": True,
+        "r171_spotless_hand_cuff_and_web_sss_enabled": True,
+        "pigments_rgba": dict(R171_05_04B_PALETTE_RGBA),
     }
 
 
