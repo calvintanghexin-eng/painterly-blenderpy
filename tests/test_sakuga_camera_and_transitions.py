@@ -37374,6 +37374,238 @@ def test_round177_05_04b_knuckle_terracotta_finger_rim_and_ur_bifeng_wisps():
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round178_05_03a_midground_wheat_highlights_and_ur_cumulus_facets():
+    """Verify Round 178 `05-03a` Meadow Portrait (`Seq 5`):
+      1) 7 subtle warmer sunlit golden-wheat (`#D8C85E` / `#C4B64E`) diagonal breeze-swept grass highlights
+         across the midground meadow slope behind Amy's white dress (`x in [0.18, 0.56]`, `y in [0.46, 0.68]`),
+         keeping Amy's face/cheek, dark hair, and white linen dress 100% clear (`clean_linen >= 0.46`).
+      2) 5 subtle cool dove-periwinkle (`#9EB2CE`) base-step facets contrasting warm ivory-cream (`#FAF5E6`)
+         upper billows across the upper-right cumulus bank (`x in [0.62, 0.94]`, `y in [0.02, 0.24]`,
+         `hue > 203.0 deg`, `0% cyan_teal`).
+      3) Exact `0.0` hold stillness (`frame 132 == frame 133`), `0` forbidden colors, and strictly additive
+         `R178_05_03A_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    masks = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[masks["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a Round 178 must keep exact 0.0 hold stillness (132 == 133)"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Midground golden-wheat breeze highlights behind Amy's white dress (x in [0.18, 0.56], y in [0.46, 0.68])
+    mg_roi = im0[int(0.46 * H):int(0.68 * H), int(0.18 * W):int(0.56 * W)]
+    mg_warm = (mg_roi[..., 0] > mg_roi[..., 2] + 0.14) & (mg_roi[..., 1] > mg_roi[..., 2] + 0.14)
+    assert float(mg_warm.mean()) >= 0.35, f"05-03a midground golden-wheat highlights too weak: {float(mg_warm.mean()):.3f}"
+
+    # 2) Upper-right cumulus bank (x in [0.62, 0.94], y in [0.02, 0.24]) with cool dove-periwinkle base-step facets vs warm ivory billows
+    ur_roi = im0[int(0.02 * H):int(0.24 * H), int(0.62 * W):int(0.94 * W)]
+    ur_luma = 0.2126 * ur_roi[..., 0] + 0.7152 * ur_roi[..., 1] + 0.0722 * ur_roi[..., 2]
+    assert float(np.percentile(ur_luma, 92)) >= 0.84
+    ur_cool = (ur_roi[..., 2] > ur_roi[..., 0] + 0.04) & (ur_luma >= 0.55)
+    assert int(ur_cool.sum()) >= 200
+    # Verify hue > 203.0 deg on cool cloud/sky pixels in upper-right band
+    cr = ur_roi[ur_cool]
+    cmax = np.max(cr, axis=1)
+    cmin = np.min(cr, axis=1)
+    cdel = np.maximum(cmax - cmin, 1e-6)
+    hue = np.where(cmax == cr[:, 2], 60.0 * (((cr[:, 0] - cr[:, 1]) / cdel) + 4.0), 210.0)
+    assert float(np.median(hue)) > 203.0
+
+    # 3) Clean sunlit white dress linen >= 0.46 & unobstructed sunlit cheek/face
+    face_m = masks["head_skin_mask"]
+    face_luma = 0.2126 * im0[face_m, 0] + 0.7152 * im0[face_m, 1] + 0.0722 * im0[face_m, 2]
+    assert float(face_luma.mean()) >= 0.72
+    assert float((im0[face_m, 0] - im0[face_m, 2]).mean()) >= 0.14
+    dress_m = masks["dress_mask"]
+    torso_dress = dress_m & (np.arange(W)[None, :] >= int(0.26 * W)) & (np.arange(W)[None, :] <= int(0.55 * W))
+    luma_all = 0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]
+    clean_linen = torso_dress & (luma_all > 0.68) & (np.abs(im0[..., 0] - im0[..., 2]) < 0.16)
+    assert float(clean_linen.sum()) / max(float(torso_dress.sum()), 1.0) >= 0.46
+
+    # 4) Strictly additive Round 178 3D RGBA parity
+    assert len(tm.R178_05_03A_PALETTE_RGBA) >= 4
+    h3a = tm.r178_05_03a_midground_wheat_highlights_and_ur_cumulus_facets_palette()
+    assert h3a["shot_id"] == "05-03a"
+    assert h3a["r178_midground_wheat_breeze_highlights"] == 7
+    assert h3a["r178_ur_cumulus_base_step_facets"] == 5
+    assert h3a["r178_face_hair_dress_unobstructed_and_clean_linen_preserved"] is True
+    assert h3a["r178_hold_stillness_and_zero_cyan_teal_preserved"] is True
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r178_midground_golden_wheat_d8c85e_c4b64e_breeze_highlights_behind_dress"] is True
+    assert g3d["r178_upper_right_cumulus_cool_dove_periwinkle_9eb2ce_base_step_facets"] is True
+    assert len([k for k in g3d["pigments_rgba"] if k.startswith("r178_05_03a_")]) >= 4
+    for rgba in list(tm.R178_05_03A_PALETTE_RGBA.values()) + list(h3a["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round178_05_04a_left_flank_turf_sweeps_and_trouser_knee_planes():
+    """Verify Round 178 `05-04a` Overhead Boy + Cast Shadow (`Seq 7`; `05-03b` untouched):
+      1) 7 broader warm golden-ochre (`#B8AF4A`) and muted olive-sage (`#7E8A38`) horizontal-diagonal gouache
+         turf sweeps flanking the cast shadow (`u in [0.04, 0.34]`, `v in [0.48, 0.88]`, strictly outside
+         cast-shadow core & boy masks), preserving `m_p95 <= 0.82` and `DR >= 0.44`.
+      2) Cool slate-blue (`#5A7094`) sunlit left-knee gouache highlight planes contrasting deeper indigo
+         (`#2C3E5E`) inner-leg crease depth strictly inside the boy's dark-indigo trouser mask, preserving
+         bit-exact on-2s lock and denim `B - R` range.
+      3) Strictly additive `R178_05_04A_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.62, 0.64, 0.25
+    ref[int(0.24 * H):int(0.70 * H), int(0.32 * W):int(0.43 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.55 * W):int(0.61 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.53 * W):int(0.63 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.53 * W):int(0.63 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(178041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=178041, frame_idx=180,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=178041, frame_idx=181,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 178 must remain bit-exact on-2s locked"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Global DR >= 0.44 & m_p95 <= 0.82, plus left-flank meadow turf sweeps (u in [0.04, 0.34], v in [0.48, 0.88])
+    luma = 0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]
+    assert float(np.percentile(luma, 95)) <= 0.82
+    assert float(np.percentile(luma, 95) - np.percentile(luma, 5)) >= 0.44
+    lf_roi = out0[int(0.48 * H):int(0.88 * H), int(0.04 * W):int(0.34 * W)]
+    lf_luma = 0.2126 * lf_roi[..., 0] + 0.7152 * lf_roi[..., 1] + 0.0722 * lf_roi[..., 2]
+    assert 0.42 <= float(lf_luma.mean()) <= 0.74
+    assert float((lf_roi[..., 1] - lf_roi[..., 2]).mean()) >= 0.20
+
+    # 2) Dark-indigo trousers show sunlit left-knee plane vs deeper inner-leg crease with slate-indigo B > R
+    tr_roi = out0[int(0.52 * H):int(0.78 * H), int(0.52 * W):int(0.64 * W)]
+    tr_blue = (tr_roi[..., 2] > tr_roi[..., 0] + 0.08) & (tr_roi[..., 2] > tr_roi[..., 1] + 0.03)
+    assert int(tr_blue.sum()) >= 250
+    tr_luma = 0.2126 * tr_roi[..., 0] + 0.7152 * tr_roi[..., 1] + 0.0722 * tr_roi[..., 2]
+    assert float(np.percentile(tr_luma[tr_blue], 90) - np.percentile(tr_luma[tr_blue], 10)) >= 0.06
+
+    # 3) Strictly additive Round 178 3D RGBA parity
+    assert len(tm.R178_05_04A_PALETTE_RGBA) >= 4
+    h4a = tm.r178_05_04a_left_flank_turf_sweeps_and_trouser_knee_planes_palette()
+    assert h4a["shot_id"] == "05-04a"
+    assert h4a["r178_left_flank_gouache_turf_sweeps"] == 7
+    assert h4a["r178_trouser_left_knee_highlight_enabled"] is True
+    assert h4a["r178_strictly_outside_shadow_core_and_boy_for_turf"] is True
+    assert h4a["r178_on2s_lock_and_dr_preserved"] is True
+    m3d = tm.compute_05_04a_tufted_hollow_grass()
+    assert m3d["r178_left_flank_golden_ochre_b8af4a_olive_sage_7e8a38_broad_gouache_turf_sweeps"] is True
+    assert m3d["r178_indigo_trouser_sunlit_left_knee_5a7094_vs_inner_crease_2c3e5e_gouache_planes"] is True
+    assert len([k for k in m3d["pigments_rgba"] if k.startswith("r178_05_04a_")]) >= 4
+    for rgba in list(tm.R178_05_04A_PALETTE_RGBA.values()) + list(h4a["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round178_05_05b_silk_rib_strokes_and_ul_water_vortex_sweeps():
+    """Verify Round 178 `05-05b` Floating White Petal (`Seq 8`; `05-05a` & `05-06a..e` untouched):
+      1) 5 delicate silky curved warm-ivory (`#FDF8E8`) longitudinal rib strokes fanning outward from the
+         pinched left tip over cool pearl-periwinkle (`#A8B6CE`) inner-cup folds (`u_p in [-0.82, 0.20]`,
+         preserving `mottle_resid < 0.012`, `top_q R - B >= 0.068`, `low_q B - R <= 0.115`, `cool_fold >= 200`).
+      2) 6 subtle broad curved midnight-slate (`#1A3554` / `#244468`, strictly `0% cyan_teal`) water vortex
+         sweeps across the upper-left dark Prussian-navy water (`x in [0.08, 0.44]`, `y in [0.12, 0.42]`,
+         strictly outside petal mask, bit-exact on-2s lock, smooth water drift across holds).
+      3) Strictly additive `R178_05_05B_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.06, 0.12, 0.22
+    pet_seed = (((xx - 0.50 * W) / (0.16 * W)) ** 2 + ((yy - 0.50 * H) / (0.14 * H)) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.92, 0.90, 0.84], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(178552).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=178552, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=178552, frame_idx=1,
+    )
+    out2, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=178552, frame_idx=2,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 178 must remain bit-exact on-2s locked"
+    assert not np.array_equal(out0, out2), "05-05b Round 178 must preserve smooth water drift across holds"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Cupped petal longitudinal silk rib strokes within all petal guardrails
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma >= 0.55
+    assert int(pet_m.sum()) >= 1200
+    assert float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_m].mean()) < 0.012
+    assert float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 5)) >= 0.22
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    cool_fold = pet_px & (luma < 0.86) & ((out0[..., 2] - out0[..., 0]) >= 0.035)
+    assert int(cool_fold.sum()) >= 200
+
+    # 2) Upper-left midnight-slate water vortex sweeps (x in [0.08, 0.44], y in [0.12, 0.42])
+    ul_m = (xx >= 0.08 * W) & (xx <= 0.44 * W) & (yy >= 0.12 * H) & (yy <= 0.42 * H) & (luma < 0.45)
+    assert int(ul_m.sum()) >= 1500
+    assert float((out0[..., 2] - out0[..., 1])[ul_m].mean()) >= 0.07
+    assert float(np.std(luma[ul_m])) >= 0.014
+
+    # 3) Strictly additive Round 178 3D RGBA parity
+    assert len(tm.R178_05_05B_PALETTE_RGBA) >= 4
+    h5b = tm.r178_05_05b_silk_rib_strokes_and_ul_water_vortex_sweeps_palette()
+    assert h5b["shot_id"] == "05-05b"
+    assert h5b["r178_petal_silk_rib_stroke_count"] == 5
+    assert h5b["r178_ul_water_vortex_sweep_count"] == 6
+    assert h5b["r178_zero_cyan_teal_and_low_mottle_preserved"] is True
+    assert h5b["r178_on2s_lock_and_smooth_water_drift_preserved"] is True
+    p3d = tm.sculpted_macro_petal_geometry()
+    assert p3d["r178_tapered_tail_warm_ivory_fdf8e8_silk_ribs_over_pearl_periwinkle_a8b6ce_cup_folds"] is True
+    assert p3d["r178_upper_left_midnight_slate_1a3554_244468_water_vortex_sweeps_zero_cyan_teal"] is True
+    c3d = tm.compute_05_05b_circular_sky_and_petal_params()
+    assert c3d["r178_tapered_tail_warm_ivory_fdf8e8_silk_ribs_over_pearl_periwinkle_a8b6ce_cup_folds"] is True
+    assert c3d["r178_upper_left_midnight_slate_1a3554_244468_water_vortex_sweeps_zero_cyan_teal"] is True
+    for rgba in list(tm.R178_05_05B_PALETTE_RGBA.values()) + list(h5b["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 

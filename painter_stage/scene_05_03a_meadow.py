@@ -1241,6 +1241,32 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         shadow_facet_contrast=1.16,
         shadow_bias=-0.108,
     )
+    # Round 178: 5 subtle cool dove-periwinkle (#9EB2CE, hue 215.0 deg > 203.0 deg, 0% cyan_teal) base-step
+    # facets contrasting warm ivory-cream (#FAF5E6) upper billows across the upper-right cumulus bank
+    # (x in [0.62, 0.94], y in [0.02, 0.24], gated strictly inside existing UR cloud pixels -> zero hold drift!)
+    c_r178_ur_peri  = np.array([0.620, 0.698, 0.808], dtype=np.float32)  # #9EB2CE cool dove-periwinkle UR base-step facet
+    c_r178_ur_ivory = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 warm ivory-cream UR upper billow highlight
+    ur_luma_178 = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]).astype(np.float32)
+    ur_cld_gate_178 = (
+        np.clip((ur_luma_178 - np.float32(0.68)) / np.float32(0.08), np.float32(0.0), np.float32(1.0))
+        * np.clip((sky_only_mask - np.float32(0.45)) / np.float32(0.25), np.float32(0.0), np.float32(1.0))
+    ).astype(np.float32)
+    r178_ur_facets = (
+        (0.66, 0.145, 0.056, 0.022, 0.12, True),
+        (0.74, 0.125, 0.064, 0.024, 0.14, True),
+        (0.82, 0.120, 0.068, 0.024, 0.14, True),
+        (0.89, 0.130, 0.058, 0.022, 0.12, True),
+        (0.79, 0.058, 0.072, 0.026, 0.13, False),
+    )
+    for fx_178, fy_178, rx_178, ry_178, fa_178, is_base_178 in r178_ur_facets:
+        cx_178 = fx_178 * float(W) + dx_ur
+        cy_178 = fy_178 * float(H)
+        ex_178 = (xx - cx_178) / max(rx_178 * float(W), 2.0)
+        ey_178 = (yy - cy_178) / max(ry_178 * float(H), 2.0)
+        f_env_178 = np.exp(-(ex_178 * ex_178 + ey_178 * ey_178)).astype(np.float32)
+        w_f178 = (f_env_178 * ur_cld_gate_178 * np.float32(fa_178))[..., None]
+        c_f178 = c_r178_ur_peri if is_base_178 else c_r178_ur_ivory
+        canvas[:] = canvas * (1.0 - w_f178) + c_f178[None, None, :] * w_f178
 
     # Cloud 3 (Round 101..168): Enriched multi-lobed mid-right horizon cumulus puff (warm-cream top + soft periwinkle underside)
     dx_mid = cloud_dx * 0.84
@@ -2846,6 +2872,34 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             float(rng_r174_ur.uniform(-8.5, -3.0)) * s, hw_174, flt_b_m[bi_174], c_174_ur, None,
             float(rng_r174_ur.uniform(0.28, 0.42)),
             val_mod_tex=(flt_v_m[bi_174] if flt_v_m is not None else None), val_strength=0.052,
+            capillary_rim=0.0,
+        )
+
+    # Round 178: 7 subtle warmer sunlit golden-wheat (#D8C85E / #C4B64E) diagonal breeze-swept grass highlights
+    # across the midground meadow slope behind Amy's white dress (x in [0.18, 0.56], y in [0.46, 0.68], painted
+    # strictly BEFORE Amy so her face/cheek, dark hair, and white linen dress stay 100% clear, locked to t_wind -> 0.0 hold!)
+    rng_r178_mg = np.random.default_rng(17805031)
+    c_r178_wheat_hi = np.array([0.847, 0.784, 0.369], dtype=np.float32)  # #D8C85E warmer sunlit golden-wheat highlight
+    c_r178_wheat_md = np.array([0.769, 0.714, 0.306], dtype=np.float32)  # #C4B64E sunlit golden-wheat breeze stroke
+    for mg178_i in range(7):
+        u_178 = 0.19 + (float(mg178_i) + float(rng_r178_mg.uniform(0.14, 0.86))) * (0.36 / 7.0)
+        v_178 = float(rng_r178_mg.uniform(0.47, 0.66))
+        xc_178 = u_178 * float(W)
+        yc_178 = v_178 * float(H)
+        ph_178 = 4.20 * u_178 + 2.40 * v_178 - 5.40 * t_wind
+        wave_178 = 0.68 * math.sin(ph_178) + 0.32 * math.sin(0.62 * 4.20 * u_178 + 0.85 * 2.40 * v_178 - 3.35 * t_wind + 0.85)
+        L_178 = float(rng_r178_mg.uniform(62.0, 118.0)) * s
+        hw_178 = float(rng_r178_mg.uniform(10.0, 17.5)) * s
+        ang_178 = math.radians(-16.0 + float(rng_r178_mg.uniform(-10.0, 8.0)) + 2.6 * wave_178)
+        dx_178 = 0.5 * L_178 * math.cos(ang_178)
+        dy_178 = 0.5 * L_178 * math.sin(ang_178)
+        c_178_mg = c_r178_wheat_hi if (mg178_i % 2 == 0) else c_r178_wheat_md
+        bi_178 = mg178_i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_178 - dx_178, yc_178 - dy_178, xc_178 + dx_178 + 3.0 * s * wave_178, yc_178 + dy_178,
+            float(rng_r178_mg.uniform(-7.0, -2.5)) * s, hw_178, flt_b_m[bi_178], c_178_mg, None,
+            float(rng_r178_mg.uniform(0.22, 0.32)),
+            val_mod_tex=(flt_v_m[bi_178] if flt_v_m is not None else None), val_strength=0.050,
             capillary_rim=0.0,
         )
 
