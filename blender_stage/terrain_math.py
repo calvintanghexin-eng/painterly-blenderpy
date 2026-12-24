@@ -2459,6 +2459,13 @@ def sculpted_macro_petal_geometry(
             "r162_petal_dove_soft_a4b0c2": (0.643, 0.690, 0.761, 1.0),
             "r162_petal_lip_crisp_fffef8": (1.000, 0.996, 0.973, 1.0),
             "r162_petal_lip_under_7f8fa8": (0.498, 0.561, 0.659, 1.0),
+            "r164_water_prussian_ind_0c1d34": (0.047, 0.114, 0.204, 1.0),
+            "r164_water_midnight_sl_132a45": (0.075, 0.165, 0.271, 1.0),
+            "r164_water_slate_crest_1a3554": (0.102, 0.208, 0.329, 1.0),
+            "r164_petal_cream_crest_fffae6": (1.000, 0.980, 0.902, 1.0),
+            "r164_petal_ivory_rib_faf1d7": (0.980, 0.945, 0.843, 1.0),
+            "r164_petal_pearl_under_9ca9be": (0.612, 0.663, 0.745, 1.0),
+            "r164_petal_pearl_soft_b4c0d2": (0.706, 0.753, 0.824, 1.0),
         },
         "r95_sleeker_tapered_left_cupped_right_camellia": True,
         "r95_high_contrast_ivory_ridge_vs_dove_cup_valley": True,
@@ -2547,6 +2554,8 @@ def sculpted_macro_petal_geometry(
         "r160_directional_hog_bristle_water_strokes_0a1b30_15334d_284d6e_orbiting_halo": True,
         "r162_sculptural_petal_fold_veins_fffbf0_vs_dove_8a98ae_and_crisp_curled_lip_fffef8": True,
         "r162_broken_halo_hog_bristle_sweeps_0a192e_132e47_1e3d5c_zero_cyan_teal": True,
+        "r164_curved_bifeng_petal_rib_ridges_fffae6_faf1d7_and_pearl_blue_under_9ca9be": True,
+        "r164_chunky_hog_bristle_prussian_indigo_0c1d34_midnight_slate_132a45_1a3554_swirls": True,
         "compact_cupped_petal_width_scale": 0.84,
         "deep_nocturnal_prussian_indigo_vortex": True,
         "crisp_white_impasto_bristle_ridges": True,
@@ -5233,6 +5242,8 @@ def compute_05_04a_tufted_hollow_grass(
         "r160_clean_lower_left_shadow_flank_94983e_crisp_single_figure_shadow": True,
         "r162_earthy_olive_ochre_9a9442_warm_sage_7d833a_shoulder_and_foot_flanks": True,
         "r162_directional_olive_moss_4e5d24_6b742e_shadow_limb_grass_feathering": True,
+        "r164_translucent_moss_olive_4a5324_warm_umber_585b2a_feathered_cast_shadow": True,
+        "r164_calmed_waist_feet_halo_and_overlapping_olive_sage_7d843b_ochre_9f9944_slabs": True,
         "hold_step": hold_step,
         "verts": np.asarray(verts, dtype=np.float32),
         "faces": faces,
@@ -5527,6 +5538,12 @@ def compute_05_04a_tufted_hollow_grass(
             "r162_05_04a_flank_ochre_dab_b2a54a": (0.698, 0.647, 0.290, 1.0),
             "r162_05_04a_shadow_feather_moss_4e5d24": (0.306, 0.365, 0.141, 1.0),
             "r162_05_04a_shadow_feather_blade_6b742e": (0.420, 0.455, 0.180, 1.0),
+            "r164_05_04a_olive_sage_slab_7d843b": (0.490, 0.518, 0.231, 1.0),
+            "r164_05_04a_warm_ochre_slab_9f9944": (0.624, 0.600, 0.267, 1.0),
+            "r164_05_04a_muted_gold_slab_b3a74c": (0.702, 0.655, 0.298, 1.0),
+            "r164_05_04a_shd_moss_4a5324": (0.290, 0.325, 0.141, 1.0),
+            "r164_05_04a_shd_umber_585b2a": (0.345, 0.357, 0.165, 1.0),
+            "r164_05_04a_shd_feather_6e7634": (0.431, 0.463, 0.204, 1.0),
         },
     }
 
@@ -5692,6 +5709,8 @@ def compute_05_05b_circular_sky_and_petal_params(
         "r160_directional_hog_bristle_water_strokes_0a1b30_15334d_284d6e_orbiting_halo": True,
         "r162_sculptural_petal_fold_veins_fffbf0_vs_dove_8a98ae_and_crisp_curled_lip_fffef8": True,
         "r162_broken_halo_hog_bristle_sweeps_0a192e_132e47_1e3d5c_zero_cyan_teal": True,
+        "r164_curved_bifeng_petal_rib_ridges_fffae6_faf1d7_and_pearl_blue_under_9ca9be": True,
+        "r164_chunky_hog_bristle_prussian_indigo_0c1d34_midnight_slate_132a45_1a3554_swirls": True,
         "pigments": {
             "prussian_deep": np.array([0.050, 0.118, 0.244], dtype=np.float32),              # #0D1E3E rich Prussian-navy sweep
             "prussian_mid": np.array([0.076, 0.174, 0.320], dtype=np.float32),               # #132C52 velvety Prussian-indigo mid sweep
@@ -5935,6 +5954,13 @@ def compute_05_05b_circular_sky_and_petal_params(
             "r162_petal_dove_soft_a4b0c2": (0.643, 0.690, 0.761, 1.0),
             "r162_petal_lip_crisp_fffef8": (1.000, 0.996, 0.973, 1.0),
             "r162_petal_lip_under_7f8fa8": (0.498, 0.561, 0.659, 1.0),
+            "r164_water_prussian_ind_0c1d34": (0.047, 0.114, 0.204, 1.0),
+            "r164_water_midnight_sl_132a45": (0.075, 0.165, 0.271, 1.0),
+            "r164_water_slate_crest_1a3554": (0.102, 0.208, 0.329, 1.0),
+            "r164_petal_cream_crest_fffae6": (1.000, 0.980, 0.902, 1.0),
+            "r164_petal_ivory_rib_faf1d7": (0.980, 0.945, 0.843, 1.0),
+            "r164_petal_pearl_under_9ca9be": (0.612, 0.663, 0.745, 1.0),
+            "r164_petal_pearl_soft_b4c0d2": (0.706, 0.753, 0.824, 1.0),
         },
     }
 
@@ -6967,6 +6993,8 @@ def compute_05_03a_botanical_grass_mesh(
         "r160_left_third_arching_grass_blades_2d3e16_4a5e24_c4b84e_ddd064": True,
         "r162_warm_pearl_cream_fbf7ec_pale_dove_lavender_c8c6d0_lower_left_dress_folds": True,
         "r162_right_hair_tuck_sunlit_golden_olive_9ea03e_ochre_tips_e4ce5c_and_left_straw_rims_ebdc6e": True,
+        "r164_continuous_creamy_ivory_f6f0e0_dress_folds_and_diagonal_pearl_lavender_cfcbd8_ribs": True,
+        "r164_taller_left_arching_golden_olive_reeds_8f963b_b4ad46_and_feathered_horizon_tips": True,
         "pigments": {
             "sunlit_yellow_olive": np.array([0.886, 0.831, 0.486], dtype=np.float32),   # #E2D47C warm golden-straw upper face
             "hill_crest_gold_hi": np.array([0.848, 0.794, 0.418], dtype=np.float32),    # #D8CA6B sunlit golden-ochre hill crest
@@ -7233,6 +7261,16 @@ def compute_05_03a_botanical_grass_mesh(
             "r162_05_03a_hair_tuck_tip_e4ce5c": (0.894, 0.808, 0.361, 1.0),
             "r162_05_03a_left_straw_mid_d8c654": (0.847, 0.776, 0.329, 1.0),
             "r162_05_03a_left_straw_rim_ebdc6e": (0.922, 0.863, 0.431, 1.0),
+            "r164_05_03a_dress_creamy_ivory_f6f0e0": (0.965, 0.941, 0.878, 1.0),
+            "r164_05_03a_dress_linen_mid_f2ead6": (0.949, 0.918, 0.839, 1.0),
+            "r164_05_03a_dress_pearl_lav_cfcbd8": (0.812, 0.796, 0.847, 1.0),
+            "r164_05_03a_dress_lav_rib_bebace": (0.745, 0.729, 0.800, 1.0),
+            "r164_05_03a_hor_tip_olive_9ea242": (0.620, 0.635, 0.259, 1.0),
+            "r164_05_03a_hor_tip_ochre_d0c458": (0.816, 0.769, 0.345, 1.0),
+            "r164_05_03a_left_reed_root_2c3c15": (0.173, 0.235, 0.082, 1.0),
+            "r164_05_03a_left_reed_olive_8f963b": (0.561, 0.588, 0.231, 1.0),
+            "r164_05_03a_left_reed_gold_b4ad46": (0.706, 0.678, 0.275, 1.0),
+            "r164_05_03a_left_reed_tip_dfcf60": (0.875, 0.812, 0.376, 1.0),
         },
     }
 
@@ -8672,6 +8710,87 @@ def r163_05_04b_volumetric_plume_bifeng_wisps_and_sculpted_hand_rim_palette() ->
         "r163_tempered_volumetric_plume_enabled": True,
         "r163_sharper_golden_peach_rim_and_knuckle_planes_enabled": True,
         "pigments_rgba": dict(R163_05_04B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 164 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Even-Round Hero Gouache Polish: 05-03a, 05-04a, 05-05b
+# ---------------------------------------------------------------------------
+
+R164_05_03A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "dress_creamy_ivory_f6f0e0": (0.965, 0.941, 0.878, 1.0),
+    "dress_linen_mid_f2ead6": (0.949, 0.918, 0.839, 1.0),
+    "dress_pearl_lav_cfcbd8": (0.812, 0.796, 0.847, 1.0),
+    "dress_lav_rib_bebace": (0.745, 0.729, 0.800, 1.0),
+    "hor_tip_olive_9ea242": (0.620, 0.635, 0.259, 1.0),
+    "hor_tip_ochre_d0c458": (0.816, 0.769, 0.345, 1.0),
+    "left_reed_root_2c3c15": (0.173, 0.235, 0.082, 1.0),
+    "left_reed_olive_8f963b": (0.561, 0.588, 0.231, 1.0),
+    "left_reed_gold_b4ad46": (0.706, 0.678, 0.275, 1.0),
+    "left_reed_tip_dfcf60": (0.875, 0.812, 0.376, 1.0),
+}
+
+R164_05_04A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "olive_sage_slab_7d843b": (0.490, 0.518, 0.231, 1.0),
+    "warm_ochre_slab_9f9944": (0.624, 0.600, 0.267, 1.0),
+    "muted_gold_slab_b3a74c": (0.702, 0.655, 0.298, 1.0),
+    "shd_moss_4a5324": (0.290, 0.325, 0.141, 1.0),
+    "shd_umber_585b2a": (0.345, 0.357, 0.165, 1.0),
+    "shd_feather_6e7634": (0.431, 0.463, 0.204, 1.0),
+    "meadow_gold_olive_9ba042": (0.608, 0.627, 0.259, 1.0),
+    "meadow_sun_ochre_bab14a": (0.729, 0.694, 0.290, 1.0),
+    "shirt_cream_fbf6e8": (0.984, 0.965, 0.910, 1.0),
+    "denim_slate_4e6a94": (0.306, 0.416, 0.580, 1.0),
+}
+
+R164_05_05B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "water_prussian_ind_0c1d34": (0.047, 0.114, 0.204, 1.0),
+    "water_midnight_sl_132a45": (0.075, 0.165, 0.271, 1.0),
+    "water_slate_crest_1a3554": (0.102, 0.208, 0.329, 1.0),
+    "petal_cream_crest_fffae6": (1.000, 0.980, 0.902, 1.0),
+    "petal_ivory_rib_faf1d7": (0.980, 0.945, 0.843, 1.0),
+    "petal_pearl_under_9ca9be": (0.612, 0.663, 0.745, 1.0),
+    "petal_pearl_soft_b4c0d2": (0.706, 0.753, 0.824, 1.0),
+    "petal_lip_crisp_fffef8": (1.000, 0.996, 0.973, 1.0),
+    "water_midnight_corner_091628": (0.035, 0.086, 0.157, 1.0),
+    "water_bristle_cr_284d6e": (0.157, 0.302, 0.431, 1.0),
+}
+
+
+def r164_05_03a_continuous_creamy_ivory_folds_left_reeds_and_soft_horizon_palette() -> dict:
+    """Return Round 164 3D parity palette & parameters for 05-03a continuous creamy-ivory linen dress folds with diagonal pearl-lavender crease ribs, 5 taller left-side arching golden-olive meadow reed stalks, and 16 feathered olive-ochre horizon grass tips."""
+    return {
+        "shot_id": "05-03a",
+        "r164_continuous_creamy_ivory_fold_strokes": 8,
+        "r164_horizon_feather_grass_tips": 16,
+        "r164_taller_left_arching_reed_stalks": 5,
+        "r164_creamy_ivory_dress_softener_enabled": True,
+        "pigments_rgba": dict(R164_05_03A_PALETTE_RGBA),
+    }
+
+
+def r164_05_04a_translucent_moss_olive_shadow_and_even_olive_ochre_tapestry_palette() -> dict:
+    """Return Round 164 3D parity palette & parameters for 05-04a warmer translucent moss-olive/warm-umber cast shadow with feathered gouache edges and calmer, even overlapping olive-sage/warm-ochre gouache slabs."""
+    return {
+        "shot_id": "05-04a",
+        "r164_overlapping_olive_ochre_slabs": 20,
+        "r164_shadow_feathered_edge_dabs": 10,
+        "r164_translucent_moss_umber_shadow_lift_enabled": True,
+        "r164_waist_feet_chartreuse_halo_temper_enabled": True,
+        "pigments_rgba": dict(R164_05_04A_PALETTE_RGBA),
+    }
+
+
+def r164_05_05b_curved_petal_bifeng_ribs_and_chunky_prussian_water_swirls_palette() -> dict:
+    """Return Round 164 3D parity palette & parameters for 05-05b expressive curved creamy-white/warm-ivory gouache petal rib ridges (笔锋) with narrower tapered left tail, subtly ruffled right tip, and 16 chunkier hog-bristle dark Prussian-indigo/midnight-slate water swirl dabs."""
+    return {
+        "shot_id": "05-05b",
+        "r164_curved_bifeng_petal_rib_ridges": 5,
+        "r164_soft_pearl_blue_underside_troughs": 4,
+        "r164_chunky_prussian_indigo_water_swirls": 16,
+        "r164_tapered_left_tail_and_ruffled_right_tip_enabled": True,
+        "pigments_rgba": dict(R164_05_05B_PALETTE_RGBA),
     }
 
 
