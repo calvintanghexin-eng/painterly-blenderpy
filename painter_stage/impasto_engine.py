@@ -1020,6 +1020,31 @@ def _paint_05_04a_relaxed_painterly_boy(
             alpha_scale=(0.42 if is_peri_172 else 0.46) * strength, height_scale=0.0,
             b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=2.1, tooth_strength=0.11,
         )
+    # Round 180: 5 subtle soft cool periwinkle-grey (#A8B6CC) gouache fold depth strokes along the right half
+    # of m_tee (torso/sleeve shadow fold) contrasting warm cream-white (#FAF6EC) sunlit left shoulder
+    c_r180_tee_peri  = np.array([0.659, 0.714, 0.800], dtype=np.float32)  # #A8B6CC soft cool periwinkle-grey right-side fold depth
+    c_r180_tee_cream = np.array([0.980, 0.965, 0.925], dtype=np.float32)  # #FAF6EC warm cream-white sunlit left shoulder
+    for r180_si, (su_180, sv_180, sang_180, slen_180, swid_180, is_shd_180) in enumerate((
+        ( 0.044, 0.278, -22.0, 0.11, 0.042, True),
+        ( 0.068, 0.332, -26.0, 0.12, 0.044, True),
+        ( 0.056, 0.398, -20.0, 0.11, 0.042, True),
+        ( 0.098, 0.268,  38.0, 0.10, 0.038, True),
+        ( 0.082, 0.354, -24.0, 0.10, 0.040, True),
+        (-0.072, 0.246, -18.0, 0.12, 0.044, False),
+        (-0.054, 0.298, -14.0, 0.12, 0.044, False),
+    )):
+        px_180 = float(cx_f) + su_180 * bh - x0
+        py_180 = y_top + sv_180 * bh - y0
+        b_a, b_h, b_v = brushes[flat_boy_ids[r180_si % len(flat_boy_ids)]]
+        c_180_0 = c_r180_tee_peri if is_shd_180 else c_r180_tee_cream
+        c_180_1 = sh_shd if is_shd_180 else sh_rim
+        _stamp_impasto_dab(
+            boy_dab_buf, boy_dab_h, boy_dab_buf, tooth_roi,
+            px_180, py_180, max(4.5, slen_180 * bh), max(2.4, swid_180 * bh),
+            math.radians(sang_180), c_180_0, c_180_1,
+            alpha_scale=(0.36 if is_shd_180 else 0.42) * strength, height_scale=0.0,
+            b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=2.1, tooth_strength=0.11,
+        )
     # Chunkier flat-brush indigo denim jeans gouache strokes
     for jdi, (ju_d, jv_d, jang_d, jlen_d, jwid_d, is_lit_d) in enumerate((
         (-0.056, 0.585, 80.0, 0.15, 0.048, True),
@@ -3076,6 +3101,44 @@ def integrate_overhead_figure_and_meadow(
             np.clip((m_luma_pre178 - np.float32(0.76)) / np.float32(0.05), np.float32(0.0), np.float32(1.0)) * np.float32(pb_coh_58),
         )[..., None]
         m_canvas[:] = m_canvas * (1.0 - keep_ext_178) + m_canvas_pre178 * keep_ext_178
+        # Round 180: 7 broader warm golden-ochre (#C2B44E) & sunlit olive-sage (#8E963E) diagonal flat-brush
+        # grass slabs in the upper-right sunlit meadow quadrant (u in [0.64, 0.94], v in [0.08, 0.42],
+        # strictly outside boy & cast-shadow masks, preserving m_p95 <= 0.82 and DR >= 0.44!)
+        c_r180_ur_ochre = np.array([0.761, 0.706, 0.306], dtype=np.float32)  # #C2B44E warm golden-ochre upper-right meadow slab
+        c_r180_ur_sage  = np.array([0.557, 0.588, 0.243], dtype=np.float32)  # #8E963E sunlit olive-sage upper-right meadow slab
+        m_canvas_pre180 = m_canvas.copy()
+        m_luma_pre180 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+        rng_r180_ur = np.random.default_rng((int(seed) + 180041) & 0xFFFFFFFF)
+        for ti180 in range(7):
+            tx_180 = float(rng_r180_ur.uniform(0.64, 0.94)) * float(W)
+            ty_180 = float(rng_r180_ur.uniform(0.08, 0.42)) * float(H)
+            ix180 = int(np.clip(round(tx_180), 2, W - 3))
+            iy180 = int(np.clip(round(ty_180), 2, H - 3))
+            if float(fig_collar_prot[iy180, ix180]) > 0.08 or float(hol_core_protect[iy180, ix180]) > 0.08:
+                continue
+            if float(m_luma_pre180[iy180, ix180]) < 0.42:
+                continue
+            tlen_180 = float(rng_r180_ur.uniform(58.0, 102.0)) * s
+            twid_180 = float(rng_r180_ur.uniform(26.0, 46.0)) * s
+            tang_180 = math.radians(float(rng_r180_ur.uniform(-42.0, -14.0)))
+            if ti180 % 2 == 0:
+                c0_180, c1_180 = c_r180_ur_ochre, c_r180_ur_sage
+            else:
+                c0_180, c1_180 = c_r180_ur_sage, c_r180_ur_ochre
+            tx1_180 = float(np.clip(tx_180 + float(sdx_4a[iy180, ix180]) * adv_px_4a, 2.0, W - 3.0))
+            ty1_180 = float(np.clip(ty_180 - float(sdy_4a[iy180, ix180]) * adv_px_4a, 2.0, H - 3.0))
+            b_a, b_h, b_v = brushes[bristle_ids_fl4[ti180 % len(bristle_ids_fl4)] % len(brushes)]
+            _stamp_impasto_dab(
+                m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                tx1_180, ty1_180, tlen_180, twid_180, tang_180 + float(lean_4a[iy180, ix180]) * 0.22,
+                c0_180, c1_180, alpha_scale=float(rng_r180_ur.uniform(0.14, 0.21)) * r160_pb_scale * strength, height_scale=0.04,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.95, tooth_strength=0.13,
+            )
+        keep_ext_180 = np.maximum(
+            np.clip((np.float32(0.45) - m_luma_pre180) / np.float32(0.05), np.float32(0.0), np.float32(1.0)),
+            np.clip((m_luma_pre180 - np.float32(0.76)) / np.float32(0.05), np.float32(0.0), np.float32(1.0)) * np.float32(pb_coh_58),
+        )[..., None]
+        m_canvas[:] = m_canvas * (1.0 - keep_ext_180) + m_canvas_pre180 * keep_ext_180
         # Gentle broad-brush speckle-softening pass strictly on open meadow midtones outside hol_core_protect & figure
         # (preserves full 95th-5th percentile DR >= 0.425 while calming midtone micro-speckling!)
         m_luma_144s = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
@@ -7301,6 +7364,54 @@ def sculpt_macro_white_petal(
         p_178[:] = p_178 * (1.0 - st_a178[..., None]) + col_178 * st_a178[..., None]
         bg_arc_h[y0_178:y1_178, x0_178:x1_178] = bg_arc_h[y0_178:y1_178, x0_178:x1_178] + st_a178 * (0.95 * strength)
 
+    # Round 180: 6 subtle broad curved midnight-indigo (#142B46 hue 212.4 deg / #1E3C5E hue 211.9 deg,
+    # strictly 0% cyan_teal) vortex sweeps in the lower-right dark water (x in [0.56, 0.92], y in [0.58, 0.88],
+    # strictly outside td_mask_full) completing the swirling flow around the petal!
+    c_r180_lr_dk = np.array([0.078, 0.169, 0.275], dtype=np.float32)  # #142B46 midnight-indigo lower-right vortex shadow
+    c_r180_lr_md = np.array([0.118, 0.235, 0.369], dtype=np.float32)  # #1E3C5E midnight-indigo lower-right vortex crest
+    rng_r180_lr = np.random.default_rng((int(seed) + 180552) & 0xFFFFFFFF)
+    for r180_i in range(6):
+        frac_180 = (float(r180_i) + 0.5) / 6.0
+        wx_180 = float(np.clip(0.58 + 0.32 * frac_180 + float(rng_r180_lr.uniform(-0.03, 0.03)) + 0.020 * math.sin(vortex_drift_rad * 2.0 + float(r180_i)), 0.56, 0.92)) * float(W)
+        wy_180 = float(np.clip(0.60 + 0.26 * ((r180_i % 3) / 2.0) + float(rng_r180_lr.uniform(-0.02, 0.02)), 0.58, 0.88)) * float(H)
+        wang_180 = math.atan2(wy_180 - 0.50 * float(H), wx_180 - 0.50 * float(W)) + 0.5 * math.pi + float(rng_r180_lr.uniform(-0.18, 0.18)) + 0.05 * math.cos(vortex_drift_rad + float(r180_i))
+        wlen_180 = float(rng_r180_lr.uniform(108.0, 180.0)) * s
+        wwid_180 = float(rng_r180_lr.uniform(22.0, 38.0)) * s
+        ca_180, sa_180 = math.cos(wang_180), math.sin(wang_180)
+        rad_bb_180 = 0.72 * wlen_180 + wwid_180 * 1.5
+        x0_180 = max(0, int(math.floor(wx_180 - rad_bb_180)) - 2)
+        x1_180 = min(W, int(math.ceil(wx_180 + rad_bb_180)) + 2)
+        y0_180 = max(0, int(math.floor(wy_180 - rad_bb_180)) - 2)
+        y1_180 = min(H, int(math.ceil(wy_180 + rad_bb_180)) + 2)
+        if x1_180 <= x0_180 or y1_180 <= y0_180:
+            continue
+        dx_180 = xx_all[y0_180:y1_180, x0_180:x1_180] - wx_180
+        dy_180 = yy_all[y0_180:y1_180, x0_180:x1_180] - wy_180
+        u_180 = (dx_180 * ca_180 + dy_180 * sa_180) / max(0.5 * wlen_180, 14.0)
+        v_180 = (-dx_180 * sa_180 + dy_180 * ca_180) / max(0.5 * wwid_180, 6.0)
+        curv_180 = float(rng_r180_lr.uniform(0.24, 0.42))
+        v_180 = v_180 + curv_180 * (u_180 * u_180 - 0.34)
+        w_st_180 = np.exp(-1.32 * (u_180 * u_180) - 2.60 * (v_180 * v_180)) * np.clip(1.0 - 0.22 * (u_180 * u_180), 0.16, 1.0)
+        br_180 = np.clip(
+            0.40 + 0.66 * np.sin(v_180 * 10.4 + float(r180_i) * 2.0 + 0.52 * u_180)
+            + 0.30 * np.cos(v_180 * 16.8 - float(r180_i) * 1.3),
+            0.08, 1.38,
+        )
+        alp_180 = float(rng_r180_lr.uniform(0.11, 0.17)) * strength
+        st_a180 = np.clip(alp_180 * w_st_180 * br_180, 0.0, 0.22).astype(np.float32)
+        st_a180 = np.where(td_mask_full[y0_180:y1_180, x0_180:x1_180], 0.0, st_a180)
+        if r180_i % 2 == 0:
+            c180_0, c180_1 = c_r180_lr_md, c_r180_lr_dk
+        else:
+            c180_0, c180_1 = c_r180_lr_dk, c_r180_lr_md
+        cm_180 = np.clip(0.5 + 0.5 * v_180, 0.0, 1.0)[..., None]
+        col_180 = (c180_0[None, None, :] * (1.0 - cm_180) + c180_1[None, None, :] * cm_180).astype(np.float32)
+        p_180 = bg_arc_canvas[y0_180:y1_180, x0_180:x1_180]
+        bg_luma_180 = (0.2126 * p_180[..., 0] + 0.7152 * p_180[..., 1] + 0.0722 * p_180[..., 2]).astype(np.float32)
+        st_a180 = st_a180 * np.clip((np.float32(0.285) - bg_luma_180) / np.float32(0.055), np.float32(0.0), np.float32(1.0)) * np.clip((bg_luma_180 - np.float32(0.090)) / np.float32(0.035), np.float32(0.0), np.float32(1.0))
+        p_180[:] = p_180 * (1.0 - st_a180[..., None]) + col_180 * st_a180[..., None]
+        bg_arc_h[y0_180:y1_180, x0_180:x1_180] = bg_arc_h[y0_180:y1_180, x0_180:x1_180] + st_a180 * (0.95 * strength)
+
     # Round 105..118 + Round 122 + Round 140: Deep prussian-teal-indigo outer corners (#0E1F30 -> #081426)
     c_r118_corner_velvet = np.array([0.035, 0.086, 0.157], dtype=np.float32)  # #091628 deep prussian-teal-indigo outer corner anchor (hue 214.9 deg)
     r105_corner_velvet = (np.clip((rad_n - 0.67) / 0.30, 0.0, 1.0) ** 1.22 * (0.58 * strength)).astype(np.float32)
@@ -8707,6 +8818,33 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - w_r178_fold) + p_r178_pearl_peri[None, None, :] * w_r178_fold
     pet_col = pet_col * (1.0 - w_r178_silk) + p_r178_silk_ivory[None, None, :] * w_r178_silk
     ridge_height_acc = (ridge_height_acc + 0.06 * r178_silk_ribs - 0.03 * r178_cup_folds).astype(np.float32)
+
+    # Round 180: 5 luminous warm cream-ivory (#FFFDF2) backlit edge catchlights along the curled upper-right
+    # rim (u_p in [0.15, 0.88]) contrasting soft cool dove-periwinkle (#9BAAC4) inner-cup trough shading
+    # (strictly preserving mottle_resid < 0.012, top_q R - B >= 0.068, low_q B - R <= 0.115, and cool_fold >= 200!)
+    p_r180_rim_ivory = np.array([1.000, 0.992, 0.949], dtype=np.float32)  # #FFFDF2 luminous warm cream-ivory backlit rim catchlight
+    p_r180_trough_pr = np.array([0.608, 0.667, 0.769], dtype=np.float32)  # #9BAAC4 soft cool dove-periwinkle inner-cup trough
+    r180_rim_gate = (
+        np.clip((u_p - 0.13) / 0.10, 0.0, 1.0)
+        * np.clip((0.91 - u_p) / 0.09, 0.0, 1.0)
+        * np.clip(0.84 + 0.18 * bristle_long, 0.60, 1.08)
+    ).astype(np.float32)
+    r180_rim_catch = np.zeros_like(u_p, dtype=np.float32)
+    for rc_u_180, rc_v_180 in ((0.22, -0.78), (0.38, -0.82), (0.54, -0.84), (0.70, -0.85), (0.83, -0.82)):
+        r180_rim_catch = np.maximum(
+            r180_rim_catch,
+            np.exp(-(((u_p - rc_u_180) / 0.14) ** 2 + ((v_p - rc_v_180) / 0.088) ** 2)).astype(np.float32),
+        )
+    r180_rim_catch = (r180_rim_catch * r180_rim_gate).astype(np.float32)
+    r180_cup_trough = (
+        np.exp(-(((v_p + 0.44 - 0.032 * np.sin(u_p * 8.2 - 0.3)) / 0.16) ** 2))
+        * r180_rim_gate
+    ).astype(np.float32)
+    w_r180_rim    = np.clip(0.13 * r180_rim_catch, 0.0, 0.15)[..., None]
+    w_r180_trough = np.clip(0.068 * r180_cup_trough, 0.0, 0.078)[..., None]
+    pet_col = pet_col * (1.0 - w_r180_trough) + p_r180_trough_pr[None, None, :] * w_r180_trough
+    pet_col = pet_col * (1.0 - w_r180_rim) + p_r180_rim_ivory[None, None, :] * w_r180_rim
+    ridge_height_acc = (ridge_height_acc + 0.07 * r180_rim_catch - 0.03 * r180_cup_trough).astype(np.float32)
 
     # Round 116 + Round 144 + Round 150 + Round 154: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
     # (keeps mottle_resid < 0.012 while letting the 6 expressive curved broad-brush gouache ribs read crisply at 200% macro!)
