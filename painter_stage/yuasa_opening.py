@@ -832,6 +832,40 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(broad_v[bi_173] if broad_v is not None else None),
                 v_str=0.060, capillary_rim=0.0,
             )
+        # Round 177 (05-01a ONLY): 7 subtle sweeping curved dusty-cerulean (#6A9BC7 / #82B0D6, hue 207.2-208.4 deg)
+        # dry-brush atmospheric arcs across the open center-upper sky bowl (x in [0.44, 0.78], y in [0.06, 0.42])
+        # echoing the fisheye bowl curvature while preserving hue > 203.0 deg, 0% cyan_teal, and p95_grad < 0.037!
+        rng_sky_177 = np.random.default_rng(177011)
+        c_r177_arc_deep = np.array([0.416, 0.608, 0.780], dtype=np.float32)  # #6A9BC7 dusty-cerulean dry-brush arc (H=208.4 deg)
+        c_r177_arc_soft = np.array([0.510, 0.690, 0.839], dtype=np.float32)  # #82B0D6 soft dusty-cerulean bowl arc (H=207.2 deg)
+        r177_bowl_arcs = [
+            # (u_c, v_c, span_u, lift_v, wid_v, ang_deg, alpha_a) — strictly within x in [0.44, 0.78], y in [0.06, 0.42]
+            (0.54, 0.09, 0.24, -0.024, 0.032, -8.5, 0.13),
+            (0.66, 0.12, 0.22, -0.026, 0.034,  9.5, 0.14),
+            (0.58, 0.18, 0.28, -0.030, 0.036, -4.0, 0.14),
+            (0.70, 0.22, 0.20, -0.024, 0.032, 12.0, 0.13),
+            (0.55, 0.28, 0.26, -0.028, 0.035, -5.5, 0.14),
+            (0.67, 0.33, 0.22, -0.024, 0.032,  8.0, 0.13),
+            (0.60, 0.39, 0.26, -0.026, 0.034,  2.5, 0.12),
+        ]
+        for si_177, (u_a177, v_a177, sp_177, lf_177, wd_177, ad_177, alp_177) in enumerate(r177_bowl_arcs):
+            x_a177 = float(np.clip(u_a177 + 0.030 * vault_du, 0.44, 0.78)) * W
+            y_a177 = float(np.clip(v_a177 + 0.022 * vault_dv, 0.06, 0.42)) * H
+            ang_a177 = math.radians(ad_177 + float(rng_sky_177.uniform(-1.8, 1.8))) + 0.012 * dive_acc
+            cs_177, ss_177 = math.cos(ang_a177), math.sin(ang_a177)
+            span_px177 = sp_177 * W
+            lift_px177 = lf_177 * H
+            p0_177 = (x_a177 - 0.5 * span_px177 * cs_177, y_a177 - 0.5 * span_px177 * ss_177)
+            pm_177 = (x_a177 - lift_px177 * ss_177,       y_a177 + lift_px177 * cs_177)
+            p1_177 = (x_a177 + 0.5 * span_px177 * cs_177, y_a177 + 0.5 * span_px177 * ss_177)
+            col_a177 = c_r177_arc_deep if (si_177 % 2 == 0) else c_r177_arc_soft
+            bi_177 = (si_177 + 3 + draw_idx // 2) % len(broad_b)
+            _draw_arc_3pt(
+                canvas, p0_177, pm_177, p1_177, wd_177 * H,
+                broad_b[bi_177], col_a177, None, alp_177,
+                draw_curved_stroke_fn, v_tex=(broad_v[bi_177] if broad_v is not None else None),
+                v_str=0.075, capillary_rim=0.0,
+            )
         # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
         sky_feath = (
@@ -1201,6 +1235,42 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 shadow_bias=-0.095,
                 shadow_safe_contour_dabs=True,
             )
+
+        # Round 177 (05-01a ONLY): Warmer sunlit ivory-cream (#FAF2DC) upper crests contrasting soft cool
+        # periwinkle (#869EC0, hue=215.0 deg) underside facets on the lower-right cumulus bank
+        # (x in [0.64, 0.88], y in [0.46, 0.68]; preserves upper_a B>G >= 0.57 & daylight_arc_luma_std <= 0.0138!)
+        c_r177_lr_ivory = np.array([0.980, 0.949, 0.863], dtype=np.float32)  # #FAF2DC warmer sunlit ivory-cream crest
+        c_r177_lr_peri  = np.array([0.525, 0.620, 0.753], dtype=np.float32)  # #869EC0 soft cool periwinkle underside facet (H=215.0 deg)
+        c_r177_lr_half  = np.array([0.663, 0.737, 0.847], dtype=np.float32)  # #A9BCD8 soft periwinkle halftone transition
+        r177_lr_specs = [
+            (+0.38, 0.552, 0.088, 0.052, -15.0, +0.94),  # Sunlit warm ivory-cream upper crest 1 (x ~ 0.69)
+            (+0.50, 0.520, 0.096, 0.054, -15.0, +0.96),  # Sunlit warm ivory-cream upper crest 2 (x ~ 0.75)
+            (+0.64, 0.492, 0.088, 0.050, -16.0, +0.92),  # Outer-right sunlit ivory-cream upper crest 3 (x ~ 0.82)
+            (+0.45, 0.650, 0.072, 0.028, -12.0, -0.84),  # Soft cool periwinkle underside facet 1 (x ~ 0.725)
+            (+0.59, 0.626, 0.074, 0.028, -12.0, -0.82),  # Soft cool periwinkle underside facet 2 (x ~ 0.795)
+        ]
+        r177_lr_lobes = []
+        for (lu77, lv77, rxf77, ryf77, ang77, sb77) in r177_lr_specs:
+            px77, py77 = _pt_1a(lu77, lv77, 0.34)
+            r177_lr_lobes.append((px77, py77, rxf77 * W * fov_scale, ryf77 * H * fov_scale, math.radians(ang77), sb77))
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r177_lr_lobes,
+            sun_dir=(-0.56, -0.83),
+            c_shadow_deep=c_r177_lr_peri,
+            c_halftone=c_r177_lr_half,
+            c_body_cream=c_r177_lr_ivory,
+            c_rim_ivory=c_r177_lr_ivory,
+            aa_px=aa_c_1a * 1.15,
+            alpha=0.66,
+            seed=177014,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.08,
+            shadow_facet_contrast=1.30,
+            shadow_bias=-0.24,
+            shadow_safe_contour_dabs=True,
+        )
 
         # Group 5: Downstream subtle far-right horizon puff (visible at f6..f8)
         uc_far = +1.42 + vault_du * 0.88

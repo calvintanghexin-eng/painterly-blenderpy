@@ -1353,6 +1353,7 @@ def sculpted_straw_hat_geometry(
         "r171_ul_brim_warm_ochre_golden_wheat_rim_e6c56b_d6a94a_and_soft_cast_shadow_perimeter": True,
         "r173_lr_hat_shadow_transition_slabs_8e943d_6c7934_and_ribbon_linen_sheen_faf5e6_efe8d4": True,
         "r175_ul_meadow_slabs_c6bc56_8e9b42_and_honey_gold_brim_weave_catchlights_f1d27a": True,
+        "r177_ribbon_tail_underside_fold_creases_9ba8c0_and_skirt_pleats_faf5e8_a8b4cc": True,
     }
 
 
@@ -1665,6 +1666,7 @@ def sculpted_linen_skirt_geometry(
         "r171_rumpled_triangular_faceted_linen_folds_5_wedges_c0c2d0_989aad_gentle_transitions": True,
         "r173_05_03b_ribbon_linen_sheen_faf5e6_efe8d4_and_skirt_masks_preserved": True,
         "r175_05_03b_ul_meadow_slabs_c6bc56_8e9b42_strictly_outside_skirt_mask_preserved": True,
+        "r177_05_03b_skirt_faceted_pleat_crests_faf5e8_valley_feathers_a8b4cc_and_ribbon_creases_9ba8c0": True,
     }
 
 
@@ -2874,6 +2876,7 @@ def sculpted_cumulus_billow_geometry(
         "r171_05_01a_detached_wispy_ul_puffs_soft_peri_7e8ebc_9eaed6_and_reed_tips_d2c462_b5ac4c": True,
         "r173_05_01a_airy_cerulean_sky_bowl_haze_89b8df_a2c9e8_and_reed_root_grounding_3a461c_4b5824": True,
         "r175_05_01a_detached_ucl_puff_8296b8_fcf6e6_and_horizon_meadow_rim_straw_tips_ddd06e": True,
+        "r177_05_01a_sky_bowl_cerulean_arcs_6a9bc7_82b0d6_and_lr_cumulus_facets_faf2dc_869ec0": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3667,6 +3670,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r171_windswept_ur_cloud_wisps_fbf4e4_9bbce0_a4c2e4_and_golden_olive_reed_tips_cbbf54_b6ae48": True,
         "r173_feathered_inner_left_ul_plume_wisps_faf7ee_ccd6eb_and_apricot_palm_bounce_f4c3a0_e9ac84": True,
         "r175_finger_sky_haze_sweeps_8ebee4_a4cee9_and_right_reed_rib_catchlights_dcc862": True,
+        "r177_knuckle_terracotta_ae6a4c_9a5a3e_finger_rim_fce0b4_and_ur_bifeng_wisps_faf4e2": True,
     }
 
 
@@ -9881,6 +9885,70 @@ def r176_05_05b_ur_lip_catchlight_crease_and_wake_ripples_palette() -> dict:
         "r176_ur_lip_catchlight_and_crease_enabled": True,
         "r176_zero_cyan_teal_and_low_mottle_preserved": True,
         "pigments_rgba": dict(R176_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 177 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R177_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "sky_bowl_arc_cerulean_6a9bc7": (0.416, 0.608, 0.780, 1.0),
+    "sky_bowl_arc_soft_82b0d6": (0.510, 0.690, 0.839, 1.0),
+    "lr_cumulus_crest_ivory_faf2dc": (0.980, 0.949, 0.863, 1.0),
+    "lr_cumulus_underside_peri_869ec0": (0.525, 0.620, 0.753, 1.0),
+    "lr_cumulus_halftone_a9bcd8": (0.663, 0.737, 0.847, 1.0),
+}
+
+R177_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "skirt_pleat_crest_ivory_faf5e8": (0.980, 0.961, 0.910, 1.0),
+    "skirt_pleat_valley_peri_a8b4cc": (0.659, 0.706, 0.800, 1.0),
+    "ribbon_underside_crease_9ba8c0": (0.608, 0.659, 0.753, 1.0),
+    "ribbon_underside_soft_b4bfd3": (0.706, 0.749, 0.827, 1.0),
+}
+
+R177_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "knuckle_valley_terracotta_ae6a4c": (0.682, 0.416, 0.298, 1.0),
+    "knuckle_valley_sienna_9a5a3e": (0.604, 0.353, 0.243, 1.0),
+    "finger_rim_golden_peach_fce0b4": (0.988, 0.878, 0.706, 1.0),
+    "ur_bifeng_top_wisp_faf4e2": (0.980, 0.957, 0.886, 1.0),
+}
+
+
+def r177_05_01a_sky_bowl_cerulean_arcs_and_lr_cumulus_facets_palette() -> dict:
+    """Return Round 177 3D parity palette & parameters for 05-01a 7 subtle sweeping curved dusty-cerulean (#6A9BC7/#82B0D6) dry-brush atmospheric arcs across the open center-upper sky bowl (x in [0.44, 0.78], y in [0.06, 0.42]) and warmer sunlit ivory-cream (#FAF2DC) upper crests contrasting soft cool periwinkle (#869EC0) underside facets on the lower-right cumulus bank (x in [0.64, 0.88], y in [0.46, 0.68])."""
+    return {
+        "shot_id": "05-01a",
+        "r177_sky_bowl_dry_brush_arcs": 7,
+        "r177_lr_cumulus_facet_lobes": 5,
+        "r177_cerulean_hue_and_zero_cyan_teal_preserved": True,
+        "r177_upper_a_b_gt_g_and_on2s_lock_preserved": True,
+        "pigments_rgba": dict(R177_05_01A_PALETTE_RGBA),
+    }
+
+
+def r177_05_03b_skirt_faceted_pleats_and_ribbon_underside_creases_palette() -> dict:
+    """Return Round 177 3D parity palette & parameters for 05-03b 6 crisp warm-ivory (#FAF5E8) angled crest edge highlights alternating with 6 soft pale-periwinkle (#A8B4CC) valley feathers across the white linen skirt's lower-left faceted pleats (u in [0.02, 0.44], v in [0.62, 0.98], strictly inside skirt mask) and 5 subtle cool lavender-slate (#9BA8C0) underside fold creases along the right-hand fluttering ribbon tails (u in [0.62, 0.86], v in [0.36, 0.58])."""
+    return {
+        "shot_id": "05-03b",
+        "r177_skirt_pleat_crest_highlights": 6,
+        "r177_skirt_pleat_valley_feathers": 6,
+        "r177_ribbon_underside_fold_creases": 5,
+        "r177_skirt_dr_p10_br_and_zero_green_specks_preserved": True,
+        "pigments_rgba": dict(R177_05_03B_PALETTE_RGBA),
+    }
+
+
+def r177_05_04b_knuckle_terracotta_finger_rim_and_ur_bifeng_wisps_palette() -> dict:
+    """Return Round 177 3D parity palette & parameters for 05-04b deepened inter-finger knuckle-valley terracotta-sienna warmth (#AE6A4C/#9A5A3E) contrasting crisp backlit golden-peach (#FCE0B4) rim catchlights along the sunlit left edges of the index and middle fingers (strictly inside hand_mask & outside is_cuff_zone) plus 5 soft warm-cream (#FAF4E2) feathery bifeng sunlit top wisps on the upper-right broken cumulus flecks (x in [0.68, 0.96], y in [0.04, 0.24])."""
+    return {
+        "shot_id": "05-04b",
+        "r177_knuckle_valley_terracotta_dabs": 4,
+        "r177_ur_bifeng_sunlit_top_wisps": 5,
+        "r177_index_middle_left_rim_catchlight_enabled": True,
+        "r177_sky_hue_cuff_and_finger_web_sss_preserved": True,
+        "pigments_rgba": dict(R177_05_04B_PALETTE_RGBA),
     }
 
 

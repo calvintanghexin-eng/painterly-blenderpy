@@ -10355,6 +10355,32 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 wc0, wc1, wa7 * strength, 0.14 * strength,
                 b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.18,
             )
+        # Round 177 (05-04b ONLY): 5 soft warm-cream (#FAF4E2) feathery `笔锋` sunlit top wisps on the
+        # upper-right broken cumulus flecks (x in [0.68, 0.96], y in [0.04, 0.24], strictly gated by ur_mask;
+        # preserves sat <= 0.52, hue > 203.5 deg, 0% cyan_teal!)
+        c_r177_ur_bifeng = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 soft warm-cream feathery top wisp
+        c_r177_ur_top_hi = np.array([0.992, 0.973, 0.914], dtype=np.float32)  # #FDF8E9 sunlit cream wisp edge partner
+        r177_ur_bifeng_specs = [
+            # (u, v, len_px, wid_px, ang_deg, alpha) — strictly in x in [0.68, 0.96], y in [0.04, 0.24]
+            (0.84, 0.062, 46.0, 8.6, -21.0, 0.56),
+            (0.92, 0.050, 42.0, 8.0, -19.0, 0.54),
+            (0.73, 0.138, 44.0, 8.4, -22.0, 0.52),
+            (0.80, 0.128, 40.0, 7.8, -20.0, 0.50),
+            (0.91, 0.214, 48.0, 8.8, -20.0, 0.54),
+        ]
+        for wi_177, (wu_77, wv_77, wl_77, ww_77, wang_77, walp_77) in enumerate(r177_ur_bifeng_specs):
+            px_w77, py_w77 = wu_77 * float(W), wv_77 * float(H)
+            ix_w77 = int(np.clip(round(px_w77), 0, W - 1))
+            iy_w77 = int(np.clip(round(py_w77), 0, H - 1))
+            if ur_mask[iy_w77, ix_w77] < 0.85:
+                continue
+            b_a, b_h, b_v = brushes[(1, 5, 2, 6, 3)[wi_177 % 5]]
+            _stamp_impasto_dab(
+                out, h_out, out, tooth_buf,
+                px_w77, py_w77, wl_77 * s, ww_77 * s, math.radians(wang_77),
+                c_r177_ur_bifeng, c_r177_ur_top_hi, walp_77 * strength, 0.15 * strength,
+                b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.16,
+            )
         if override_mask_out is not None:
             override_mask_out[:] = np.maximum(override_mask_out, ur_inp * np.clip(strength * 1.05, 0.0, 1.0))
             override_mask_out[:] = np.maximum(override_mask_out, ur_alpha_acc * np.clip(strength * 1.06, 0.0, 1.0))
@@ -11169,6 +11195,17 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             (0.49, 0.48, 0.24, 0.11, -20.0, c_r173_palm_apricot, c_r173_palm_peach, 0.32),
             (0.44, 0.55, 0.24, 0.12, -52.0, c_r173_palm_peach,   c_r165_dorsal_peach, 0.30),
         ])
+        # Round 177 (05-04b ONLY): Deepen inter-finger knuckle-valley warmth on the outstretched fingers & dorsal hand
+        # strictly inside hand_mask (outside is_cuff_zone) with subtle warm terracotta-sienna (#AE6A4C / #9A5A3E),
+        # preserving finger-web SSS R >= 0.86 & spotless white cuff!
+        c_r177_knuckle_terra  = np.array([0.682, 0.416, 0.298], dtype=np.float32)  # #AE6A4C warm terracotta-sienna knuckle valley
+        c_r177_knuckle_sienna = np.array([0.604, 0.353, 0.243], dtype=np.float32)  # #9A5A3E deeper warm terracotta-sienna crease
+        hand_dabs.extend([
+            (0.39, 0.39, 0.18, 0.08, -14.0, c_r177_knuckle_terra, c_r177_knuckle_sienna, 0.36),  # index-middle knuckle valley
+            (0.55, 0.38, 0.18, 0.08, -10.0, c_r177_knuckle_terra, c_r177_knuckle_sienna, 0.38),  # middle-ring knuckle valley
+            (0.68, 0.44, 0.16, 0.08,  -8.0, c_r177_knuckle_sienna, c_r177_knuckle_terra, 0.36),  # ring-pinky knuckle valley
+            (0.48, 0.51, 0.22, 0.09, -18.0, c_r177_knuckle_terra, c_r167_knuckle_terra,  0.32),  # dorsal mid-knuckle warmth
+        ])
         for di_h, (du_h, dv_h, dl_h, dw_h, dang_h, dc0, dc1, dalp) in enumerate(hand_dabs):
             px_dh = hx0_h + du_h * bw_h
             py_dh = hy0_h + dv_h * bh_h
@@ -11323,6 +11360,23 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             crisp_w = np.where(is_cuff_zone, 0.0, crisp_w)
         out = out * (1.0 - gold_w[..., None]) + c_rim_gold_in[None, None, :] * gold_w[..., None]
         out = out * (1.0 - crisp_w[..., None]) + c_finger_rim[None, None, :] * crisp_w[..., None]
+        # Round 177 (05-04b ONLY): Crisp backlit golden-peach (#FCE0B4) rim catchlights along the sunlit left
+        # edges of the index and middle fingers strictly inside hand_mask & outside is_cuff_zone!
+        c_r177_finger_catch = np.array([0.988, 0.878, 0.706], dtype=np.float32)  # #FCE0B4 backlit golden-peach finger catchlight
+        idx_mid_left_w = (
+            is_finger_upper
+            * np.clip((hu_h - 0.18) / 0.10, 0.0, 1.0)
+            * np.clip((0.60 - hu_h) / 0.10, 0.0, 1.0)
+            * np.clip((gx_fc) / np.maximum(gmag_fc, 0.024) - 0.06, 0.0, 1.0)
+            * rim_optical
+            * hand_alpha
+            * finger_zone
+            * (0.58 * strength)
+        ).astype(np.float32)
+        if np.any(is_cuff_zone):
+            idx_mid_left_w = np.where(is_cuff_zone, 0.0, idx_mid_left_w)
+        idx_mid_left_w = np.clip(idx_mid_left_w, 0.0, 0.62)
+        out = out * (1.0 - idx_mid_left_w[..., None]) + c_r177_finger_catch[None, None, :] * idx_mid_left_w[..., None]
         h_out = h_out + crisp_w * hand_alpha * 0.14
 
         # 4c. Delicate directional atmospheric light wrap strictly along sun-facing upper-left edges
@@ -13977,6 +14031,36 @@ def sculpt_straw_hat_and_linen_skirt(
                 out = (out * (1.0 - rib_sheen_m) + rib_sheen_canvas * rib_sheen_m).astype(np.float32)
                 h_out = (h_out * (1.0 - rib_sheen_m[..., 0]) + rib_sheen_h * rib_sheen_m[..., 0]).astype(np.float32)
 
+                # Round 177 (05-03b ONLY): 5 subtle cool lavender-slate (#9BA8C0) underside fold creases along the
+                # right-hand fluttering ribbon tails (u in [0.62, 0.86], v in [0.36, 0.58], strictly masked to
+                # ribbon_full_mask * bow_gate) for crisper 3D drape!
+                c_r177_rib_crease = np.array([0.608, 0.659, 0.753], dtype=np.float32)  # #9BA8C0 cool lavender-slate underside crease
+                c_r177_rib_soft   = np.array([0.706, 0.749, 0.827], dtype=np.float32)  # #B4BFD3 soft periwinkle-slate ribbon shadow
+                rib_cr_canvas = out.copy()
+                rib_cr_h = h_out.copy()
+                for ci_177r, (x_arr_c, y_arr_c, idx_c, wl_c, ww_c, dy_off_c, alp_c) in enumerate((
+                    (x_t1, y_t1,  4, 18.0, 4.4, 2.5, 0.42),
+                    (x_t1, y_t1,  9, 17.0, 4.2, 2.6, 0.44),
+                    (x_t1, y_t1, 14, 15.0, 3.8, 2.2, 0.38),
+                    (x_t2, y_t2,  5, 16.0, 4.0, 2.4, 0.40),
+                    (x_t2, y_t2, 11, 15.0, 3.8, 2.2, 0.38),
+                )):
+                    px_cr = float(x_arr_c[idx_c])
+                    py_cr = float(y_arr_c[idx_c]) + dy_off_c * s
+                    ang_cr = math.atan2(
+                        float(y_arr_c[min(idx_c + 1, len(y_arr_c) - 1)] - y_arr_c[max(idx_c - 1, 0)]),
+                        float(x_arr_c[min(idx_c + 1, len(x_arr_c) - 1)] - x_arr_c[max(idx_c - 1, 0)]),
+                    )
+                    b_a, b_h, b_v = brushes[flat_ids_h[(ci_177r + 2) % len(flat_ids_h)]]
+                    _stamp_impasto_dab(
+                        rib_cr_canvas, rib_cr_h, out, tooth_buf,
+                        px_cr, py_cr, wl_c * s, ww_c * s, ang_cr,
+                        c_r177_rib_crease, c_r177_rib_soft, alp_c * strength, 0.10 * strength,
+                        b_a, b_h, b_v, edge_tol=0.90, tooth_strength=0.16,
+                    )
+                out = (out * (1.0 - rib_sheen_m) + rib_cr_canvas * rib_sheen_m).astype(np.float32)
+                h_out = (h_out * (1.0 - rib_sheen_m[..., 0]) + rib_cr_h * rib_sheen_m[..., 0]).astype(np.float32)
+
                 # Deeper olive-moss cast shadow directly under the fuller sculpted tied fabric bow/knot
                 sh_kd = np.sqrt(((xx - (knot_x + 3.4 * s)) / (k_rx * 2.02)) ** 2 + ((yy - (knot_y + 5.4 * s)) / (k_ry * 1.82)) ** 2)
                 sh_ka = (np.clip((1.08 - sh_kd) / 0.36, 0.0, 1.0) * bow_gate * (0.62 * strength))[..., None]
@@ -14367,6 +14451,53 @@ def sculpt_straw_hat_and_linen_skirt(
         sk_canvas = sk_canvas * (1.0 - valley_glaze) + c_linen_deep[None, None, :] * valley_glaze
         sk_canvas = np.clip(sk_canvas * (1.0 + 0.032 * (tooth_buf - 0.5)[..., None]), 0.04, 0.978).astype(np.float32)
         sk_h = sk_h + sharp_ridge * (0.28 * strength)
+
+        # Round 177 (05-03b ONLY): 6 crisp warm-ivory (#FAF5E8) angled crest edge highlights alternating with
+        # 6 soft pale-periwinkle (#A8B4CC) valley feathers across the white linen skirt's lower-left faceted
+        # pleats (u in [0.02, 0.44], v in [0.62, 0.98], strictly inside sk_canvas / skirt_mask; preserves
+        # sk_dr >= 0.33, p10 > 0.62, p95(B-R) <= 0.135, and 0 green specks!)
+        c_r177_sk_ivory = np.array([0.980, 0.961, 0.910], dtype=np.float32)  # #FAF5E8 crisp warm-ivory pleat crest highlight
+        c_r177_sk_peri  = np.array([0.659, 0.706, 0.800], dtype=np.float32)  # #A8B4CC soft pale-periwinkle valley feather
+        r177_sk_crest_dabs = [
+            # (u, v, len_px, wid_px, ang_deg, alpha) — 6 angled warm-ivory crest edge highlights in u in [0.02, 0.44], v in [0.62, 0.98]
+            (0.06, 0.70, 44.0, 10.0, -68.0, 0.46),
+            (0.14, 0.74, 48.0, 10.5, -52.0, 0.48),
+            (0.22, 0.79, 50.0, 11.0, -34.0, 0.48),
+            (0.11, 0.87, 46.0, 10.5, -48.0, 0.46),
+            (0.27, 0.88, 48.0, 10.5, -24.0, 0.46),
+            (0.36, 0.93, 44.0, 10.0, -14.0, 0.44),
+        ]
+        r177_sk_valley_dabs = [
+            # (u, v, len_px, wid_px, ang_deg, alpha) — 6 alternating pale-periwinkle valley feathers
+            (0.09, 0.72, 42.0, 11.0, -60.0, 0.34),
+            (0.18, 0.77, 46.0, 11.5, -42.0, 0.36),
+            (0.25, 0.83, 46.0, 11.5, -28.0, 0.36),
+            (0.15, 0.90, 44.0, 11.0, -40.0, 0.34),
+            (0.31, 0.91, 44.0, 11.0, -18.0, 0.34),
+            (0.05, 0.82, 40.0, 10.5, -66.0, 0.32),
+        ]
+        sk_r177_c = sk_canvas.copy()
+        sk_r177_h = sk_h.copy()
+        for ci_sk77, (cu_77, cv_77, cl_77, cw_77, cang_77, calp_77) in enumerate(r177_sk_crest_dabs):
+            b_a, b_h, b_v = brushes[flat_ids_sk[ci_sk77 % len(flat_ids_sk)]]
+            _stamp_impasto_dab(
+                sk_r177_c, sk_r177_h, ref_img, tooth_buf,
+                cu_77 * float(W), cv_77 * float(H), cl_77 * s, cw_77 * s, math.radians(cang_77),
+                c_r177_sk_ivory, c_linen_cream, calp_77 * strength, 0.24 * strength,
+                b_a, b_h, b_v, edge_tol=0.68, tooth_strength=0.22,
+            )
+        for vi_sk77, (vu_77, vv_77, vl_77, vw_77, vang_77, valp_77) in enumerate(r177_sk_valley_dabs):
+            b_a, b_h, b_v = brushes[flat_ids_sk[(vi_sk77 + 2) % len(flat_ids_sk)]]
+            _stamp_impasto_dab(
+                sk_r177_c, sk_r177_h, ref_img, tooth_buf,
+                vu_77 * float(W), vv_77 * float(H), vl_77 * s, vw_77 * s, math.radians(vang_77),
+                c_r177_sk_peri, c_linen_peri, valp_77 * strength, 0.14 * strength,
+                b_a, b_h, b_v, edge_tol=0.68, tooth_strength=0.22,
+            )
+        # Blend crest/valley feathers strictly respecting existing ridge/valley structure (preserves sk_dr & p95(B-R))
+        sk_r177_w = np.clip(0.55 * sharp_ridge + 0.48 * shd_soft, 0.0, 0.60)[..., None].astype(np.float32)
+        sk_canvas = np.clip(sk_canvas * (1.0 - sk_r177_w) + sk_r177_c * sk_r177_w, 0.04, 0.978).astype(np.float32)
+        sk_h = (sk_h * (1.0 - sk_r177_w[..., 0]) + sk_r177_h * sk_r177_w[..., 0]).astype(np.float32)
 
         # Round 75..149: Softer, painterly ruffled hem edge undulating organically into the meadow grass
         hem_asym = (
