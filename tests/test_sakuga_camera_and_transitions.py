@@ -36943,6 +36943,224 @@ def test_round175_05_04b_finger_sky_haze_sweeps_and_right_reed_catchlights():
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round176_05_03a_far_left_reeds_and_horizon_glow_wisps():
+    """Verify Round 176 `05-03a` Meadow Portrait (`Seq 5`):
+      1) 6 fuller, broader golden-olive (`#9EA544`) & deep-moss (`#3E4F20`) arched foreground reed ribbons
+         along the far-left edge curving up into the upper-left sky (`x in [0.02, 0.24]`, `y in [0.16, 0.62]`,
+         on-2s wind-locked, 100% outside Amy's face/cheek and hair silhouette).
+      2) Subtle warm-cream (`#EBF0EC` / `#F4F1E0`) horizontal atmospheric gouache glow wisps along the pale
+         cerulean sky just above the meadow ridge (`y in [0.22, 0.34]`).
+      3) Preserved `clean_linen >= 0.46`, exact `0.0` hold stillness (`frame 132 == frame 133`), `0` forbidden
+         colors (`0% cyan_teal`), and strictly additive `R176_05_03A_PALETTE_RGBA` + helper + 3D parity flags.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as s3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    masks = s3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[masks["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    im0 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    im1 = s3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(im0, im1), "05-03a Round 176 must keep exact 0.0 hold stillness (132 == 133)"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(im0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Far-left arched foreground reed ribbons curving up into upper-left sky (x in [0.02, 0.24], y in [0.16, 0.62])
+    fl_roi = im0[int(0.16 * H):int(0.62 * H), int(0.02 * W):int(0.24 * W)]
+    fl_reed = (fl_roi[..., 1] > fl_roi[..., 2] + 0.08) & (fl_roi[..., 0] > fl_roi[..., 2] + 0.05)
+    assert float(fl_reed.mean()) >= 0.22, f"05-03a far-left arched reed ribbons too sparse: {float(fl_reed.mean()):.3f}"
+
+    # 2) Pale cerulean sky above meadow ridge (y in [0.22, 0.34]) with luminous warm-cream glow wisps
+    hor_roi = im0[int(0.22 * H):int(0.34 * H), int(0.32 * W):int(0.88 * W)]
+    hor_luma = 0.2126 * hor_roi[..., 0] + 0.7152 * hor_roi[..., 1] + 0.0722 * hor_roi[..., 2]
+    assert float(hor_luma.mean()) >= 0.68, f"05-03a horizon glow wisps too dark: {float(hor_luma.mean()):.3f}"
+
+    # 3) Clean sunlit white dress linen >= 0.46 & unobstructed sunlit cheek/face
+    face_m = masks["head_skin_mask"]
+    face_luma = 0.2126 * im0[face_m, 0] + 0.7152 * im0[face_m, 1] + 0.0722 * im0[face_m, 2]
+    assert float(face_luma.mean()) >= 0.72
+    assert float((im0[face_m, 0] - im0[face_m, 2]).mean()) >= 0.14
+    dress_m = masks["dress_mask"]
+    torso_dress = dress_m & (np.arange(W)[None, :] >= int(0.26 * W)) & (np.arange(W)[None, :] <= int(0.55 * W))
+    luma_all = 0.2126 * im0[..., 0] + 0.7152 * im0[..., 1] + 0.0722 * im0[..., 2]
+    clean_linen = torso_dress & (luma_all > 0.68) & (np.abs(im0[..., 0] - im0[..., 2]) < 0.16)
+    assert float(clean_linen.sum()) / max(float(torso_dress.sum()), 1.0) >= 0.46
+
+    # 4) Strictly additive Round 176 3D RGBA parity
+    assert len(tm.R176_05_03A_PALETTE_RGBA) >= 5
+    h3a = tm.r176_05_03a_far_left_reeds_and_horizon_glow_wisps_palette()
+    assert h3a["shot_id"] == "05-03a"
+    assert h3a["r176_far_left_arched_reed_ribbons"] == 6
+    assert h3a["r176_horizon_glow_wisps_enabled"] is True
+    assert h3a["r176_face_hair_unobstructed_and_clean_linen_preserved"] is True
+    assert h3a["r176_hold_stillness_zero_drift_enabled"] is True
+    g3d = tm.compute_05_03a_botanical_grass_mesh()
+    assert g3d["r176_far_left_arched_fg_reed_ribbons_9ea544_3e4f20_outside_face_and_hair"] is True
+    assert g3d["r176_horizon_sky_warm_cream_glow_wisps_ebf0ec_f4f1e0_above_meadow_ridge"] is True
+    assert len([k for k in g3d["pigments_rgba"] if k.startswith("r176_05_03a_")]) >= 4
+    for rgba in list(tm.R176_05_03A_PALETTE_RGBA.values()) + list(h3a["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round176_05_04a_ur_meadow_slabs_and_shadow_shoulder_feathers():
+    """Verify Round 176 `05-04a` Overhead Ascent (`Seq 7`; `05-03b` untouched):
+      1) 7 broader sunlit golden-olive (`#ABA848`) & warm-sage (`#808D3B`) diagonal gouache grass slabs
+         softening the upper-right meadow slope (`u in [0.68, 0.96]`, `v in [0.06, 0.42]`, strictly outside
+         boy/shadow masks), preserving `m_p95 <= 0.82` and `DR >= 0.44`.
+      2) 5 subtle translucent olive-moss (`#56622A`) grass-blade edge feathers along the cast shadow's outer
+         shoulder/arm silhouette, preserving cast shadow readability and bit-exact on-2s lock.
+      3) Strictly additive `R176_05_04A_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.62, 0.64, 0.25
+    ref[int(0.24 * H):int(0.70 * H), int(0.32 * W):int(0.43 * W)] = np.array([0.24, 0.30, 0.13], dtype=np.float32)
+    ref[int(0.20 * H):int(0.28 * H), int(0.55 * W):int(0.61 * W)] = np.array([0.16, 0.18, 0.25], dtype=np.float32)
+    ref[int(0.28 * H):int(0.50 * H), int(0.53 * W):int(0.63 * W)] = np.array([0.92, 0.91, 0.88], dtype=np.float32)
+    ref[int(0.50 * H):int(0.79 * H), int(0.53 * W):int(0.63 * W)] = np.array([0.24, 0.31, 0.48], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(176041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=176041, frame_idx=180,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=176041, frame_idx=181,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 176 must remain bit-exact on-2s locked"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Global DR >= 0.44 & m_p95 <= 0.82, plus warm golden-olive upper-right meadow slope
+    luma = 0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]
+    assert float(np.percentile(luma, 95)) <= 0.82
+    assert float(np.percentile(luma, 95) - np.percentile(luma, 5)) >= 0.44
+    ur_roi = out0[int(0.06 * H):int(0.42 * H), int(0.68 * W):int(0.96 * W)]
+    ur_luma = 0.2126 * ur_roi[..., 0] + 0.7152 * ur_roi[..., 1] + 0.0722 * ur_roi[..., 2]
+    assert 0.44 <= float(ur_luma.mean()) <= 0.74
+    assert float((ur_roi[..., 1] - ur_roi[..., 2]).mean()) >= 0.22
+
+    # 2) Cast shadow core & feathered shoulder/arm edge preserved
+    shd_roi = out0[int(0.24 * H):int(0.52 * H), int(0.34 * W):int(0.41 * W)]
+    shd_luma = 0.2126 * shd_roi[..., 0] + 0.7152 * shd_roi[..., 1] + 0.0722 * shd_roi[..., 2]
+    assert 0.16 <= float(shd_luma.mean()) <= 0.36
+
+    # 3) Strictly additive Round 176 3D RGBA parity
+    assert len(tm.R176_05_04A_PALETTE_RGBA) >= 4
+    h4a = tm.r176_05_04a_ur_meadow_slabs_and_shadow_shoulder_feathers_palette()
+    assert h4a["shot_id"] == "05-04a"
+    assert h4a["r176_ur_meadow_slope_slabs"] == 7
+    assert h4a["r176_shadow_shoulder_arm_feathers"] == 5
+    assert h4a["r176_strictly_outside_boy_and_shadow_core"] is True
+    assert h4a["r176_on2s_lock_and_dr_preserved"] is True
+    m3d = tm.compute_05_04a_tufted_hollow_grass()
+    assert m3d["r176_upper_right_golden_olive_aba848_warm_sage_808d3b_diagonal_meadow_slabs"] is True
+    assert m3d["r176_cast_shadow_shoulder_arm_olive_moss_56622a_grass_blade_edge_feathers"] is True
+    assert len([k for k in m3d["pigments_rgba"] if k.startswith("r176_05_04a_")]) >= 4
+    for rgba in list(tm.R176_05_04A_PALETTE_RGBA.values()) + list(h4a["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round176_05_05b_ur_lip_catchlight_crease_and_wake_ripples():
+    """Verify Round 176 `05-05b` Floating Petal (`Seq 8`; `05-05a` & `05-06a..e` untouched):
+      1) Warm luminous cream-ivory (`#FFFDF2`) rim catchlight along the cupped petal's curled upper-right lip
+         (`u_p > 0.45`) contrasting a delicate cool dove-periwinkle (`#B6C4DC`) inner cup crease just beneath
+         the lip (`mottle_resid < 0.012`, `top_q R - B >= 0.068`, `low_q B - R <= 0.115`, `cool_fold >= 200`).
+      2) 6 subtle broader curved midnight-indigo (`#142946` / `#1D375B`, strictly `0% cyan_teal`) horizontal-
+         elliptical wake ripples directly below the petal (`y in [0.60, 0.82]`, `x in [0.24, 0.76]`, strictly
+         outside petal mask, bit-exact on-2s lock, smooth water drift across holds).
+      3) Strictly additive `R176_05_05B_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.06, 0.12, 0.22
+    pet_seed = (((xx - 0.50 * W) / (0.16 * W)) ** 2 + ((yy - 0.50 * H) / (0.14 * H)) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.92, 0.90, 0.84], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(176552).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=176552, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=176552, frame_idx=1,
+    )
+    out2, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=176552, frame_idx=2,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 176 must remain bit-exact on-2s locked"
+    assert not np.array_equal(out0, out2), "05-05b Round 176 must preserve smooth water drift across holds"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Curled upper-right lip catchlight & dove-periwinkle inner cup crease within all petal guardrails
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    pet_m = luma >= 0.55
+    assert int(pet_m.sum()) >= 1200
+    assert float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_m].mean()) < 0.012
+    assert float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 5)) >= 0.22
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    cool_fold = pet_px & (luma < 0.86) & ((out0[..., 2] - out0[..., 0]) >= 0.035)
+    assert int(cool_fold.sum()) >= 200
+
+    # 2) Horizontal-elliptical midnight-indigo wake ripples directly below petal (y in [0.60, 0.82], x in [0.24, 0.76])
+    wake_m = (yy >= 0.60 * H) & (yy <= 0.82 * H) & (xx >= 0.24 * W) & (xx <= 0.76 * W) & (luma < 0.45)
+    assert int(wake_m.sum()) >= 1500
+    assert float((out0[..., 2] - out0[..., 1])[wake_m].mean()) >= 0.08
+    assert float(np.std(luma[wake_m])) >= 0.014
+
+    # 3) Strictly additive Round 176 3D RGBA parity
+    assert len(tm.R176_05_05B_PALETTE_RGBA) >= 4
+    h5b = tm.r176_05_05b_ur_lip_catchlight_crease_and_wake_ripples_palette()
+    assert h5b["shot_id"] == "05-05b"
+    assert h5b["r176_wake_ripple_count"] == 6
+    assert h5b["r176_ur_lip_catchlight_and_crease_enabled"] is True
+    assert h5b["r176_zero_cyan_teal_and_low_mottle_preserved"] is True
+    p3d = tm.sculpted_macro_petal_geometry()
+    assert p3d["r176_curled_ur_lip_cream_ivory_fffdf2_and_dove_periwinkle_b6c4dc_inner_cup_crease"] is True
+    assert p3d["r176_horizontal_elliptical_midnight_indigo_142946_1d375b_wake_ripples_zero_cyan_teal"] is True
+    c3d = tm.compute_05_05b_circular_sky_and_petal_params()
+    assert c3d["r176_curled_ur_lip_cream_ivory_fffdf2_and_dove_periwinkle_b6c4dc_inner_cup_crease"] is True
+    assert c3d["r176_horizontal_elliptical_midnight_indigo_142946_1d375b_wake_ripples_zero_cyan_teal"] is True
+    for rgba in list(tm.R176_05_05B_PALETTE_RGBA.values()) + list(h5b["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
