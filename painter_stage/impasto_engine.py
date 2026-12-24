@@ -10013,6 +10013,39 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     billow_canvas = (billow_canvas * (1.0 - sky_w173) + r173_ul_wisp_canvas * sky_w173).astype(np.float32)
     billow_h = (billow_h * (1.0 - sky_strict_mask) + r173_ul_wisp_h * sky_strict_mask).astype(np.float32)
 
+    # Round 175 (05-04b ONLY): 7 broader airy diagonal pale-cerulean (#8EBEE4 / #A4CEE9) sunlit atmospheric
+    # haze sweeps in the open sky behind the splayed fingers (x in [0.38, 0.68], y in [0.28, 0.68], strictly
+    # outside hand_mask and is_cuff_zone via sky_strict_mask; preserves hue > 203.5 deg, 0% cyan_teal, sat <= 0.52!)
+    c_r175_haze_cer  = np.array([0.557, 0.745, 0.894], dtype=np.float32)  # #8EBEE4 airy pale-cerulean atmospheric haze sweep (H=206.5 deg)
+    c_r175_haze_pale = np.array([0.643, 0.808, 0.914], dtype=np.float32)  # #A4CEE9 luminous pale-cerulean sky haze behind fingers
+    r175_sky_haze_canvas = billow_canvas.copy()
+    r175_sky_haze_h = billow_h.copy()
+    for hi_175, (hu_175, hv_175, hl_175, hw_175, hang_175, hc0_175, hc1_175, halp_175) in enumerate((
+        (0.415, 0.335, 76.0, 22.0, -32.0, c_r175_haze_cer,  c_r175_haze_pale, 0.24),
+        (0.515, 0.315, 82.0, 24.0, -29.0, c_r175_haze_pale, c_r175_haze_cer,  0.22),
+        (0.615, 0.355, 78.0, 23.0, -27.0, c_r175_haze_cer,  c_r175_haze_pale, 0.23),
+        (0.445, 0.455, 84.0, 25.0, -31.0, c_r175_haze_pale, c_r175_haze_cer,  0.25),
+        (0.565, 0.475, 80.0, 24.0, -28.0, c_r175_haze_cer,  c_r175_haze_pale, 0.24),
+        (0.645, 0.545, 74.0, 22.0, -26.0, c_r175_haze_pale, c_r175_haze_cer,  0.23),
+        (0.495, 0.615, 78.0, 23.0, -30.0, c_r175_haze_cer,  c_r175_haze_pale, 0.22),
+    )):
+        px_h175, py_h175 = hu_175 * float(W), hv_175 * float(H)
+        ix_h175 = int(np.clip(round(px_h175), 0, W - 1))
+        iy_h175 = int(np.clip(round(py_h175), 0, H - 1))
+        if sky_strict_mask[iy_h175, ix_h175] < 0.85:
+            continue
+        b_a, b_h, b_v = brushes[(1, 5, 2, 6)[hi_175 % 4]]
+        _stamp_impasto_dab(
+            r175_sky_haze_canvas, r175_sky_haze_h, billow_canvas, tooth_buf,
+            px_h175, py_h175, hl_175 * s, hw_175 * s, math.radians(hang_175),
+            hc0_175, hc1_175, halp_175 * strength, 0.08 * strength,
+            b_a, b_h, b_v, edge_tol=0.95, tooth_strength=0.14,
+        )
+    sky_haze_gate_175 = (sky_strict_mask * (~hand_mask).astype(np.float32) * (~cuff_excl).astype(np.float32))
+    sky_haze_w175 = sky_haze_gate_175[..., None]
+    billow_canvas = (billow_canvas * (1.0 - sky_haze_w175) + r175_sky_haze_canvas * sky_haze_w175).astype(np.float32)
+    billow_h = (billow_h * (1.0 - sky_haze_gate_175) + r175_sky_haze_h * sky_haze_gate_175).astype(np.float32)
+
     out = billow_canvas
     h_out = billow_h
     if override_mask_out is not None:
@@ -10548,6 +10581,41 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 rim_strength=(0.84 if is_r78_arch else 0.76), tooth_buf=tooth_buf,
                 col_tip_accent=(c_arch_tip if is_r78_arch else c_g_tip), tip_accent_strength=(0.75 if is_r78_arch else 0.72),
                 aa_feather_px=2.15,
+            )
+
+        # Round 175 (05-04b ONLY): 5 crisp warm golden-straw (#DCC862) sunlit edge catchlights along the
+        # upward-curving ribs of the right-hand foreground reed cluster (x in [0.72, 0.98], y in [0.48, 0.95],
+        # on-2s wind-locked via t_breeze_4 and strictly gated by allow_grass outside hand_mask & is_cuff_zone!)
+        c_r175_reed_straw = np.array([0.863, 0.784, 0.384], dtype=np.float32)  # #DCC862 crisp warm golden-straw reed catchlight
+        c_r175_reed_rib   = np.array([0.776, 0.714, 0.306], dtype=np.float32)  # #C6B64E warm golden-olive reed rib partner
+        r175_right_reed_catchlights = [
+            # (u_root, v_root, u_tip, v_tip, hw_f, sag_f) — 5 upward-curving sunlit rib catchlights in x in [0.72, 0.98], y in [0.48, 0.95]
+            (0.968, 0.940, 0.928, 0.515, 0.0044, 0.13),
+            (0.946, 0.945, 0.892, 0.635, 0.0046, 0.15),
+            (0.916, 0.942, 0.842, 0.640, 0.0045, 0.16),
+            (0.882, 0.938, 0.788, 0.655, 0.0044, 0.16),
+            (0.842, 0.935, 0.738, 0.675, 0.0042, 0.15),
+        ]
+        for ci_r75, (ur_75r, vr_75r, ut_75r, vt_75r, hwf_75r, sf_75r) in enumerate(r175_right_reed_catchlights):
+            x0_75r = ur_75r * float(W)
+            y0_75r = vr_75r * float(H)
+            sw_75r = 0.07 * math.sin(3.10 * t_breeze_4 + (ci_r75 + 12) * 0.85) + 0.10 * ag * (-1.0)
+            vx_75r = ut_75r * float(W) - x0_75r
+            vy_75r = vt_75r * float(H) - y0_75r
+            cs_75r, sn_75r = math.cos(sw_75r), math.sin(sw_75r)
+            x1_75r = float(np.clip(x0_75r + vx_75r * cs_75r - vy_75r * sn_75r, 0.72 * W, 0.98 * W))
+            y1_75r = float(np.clip(y0_75r + vx_75r * sn_75r + vy_75r * cs_75r, 0.48 * H, 0.94 * H))
+            L_75r = math.hypot(x1_75r - x0_75r, y1_75r - y0_75r)
+            if L_75r < 10.0:
+                continue
+            _ugp._draw_pointed_gouache_blade(
+                blade_canvas_4, x0_75r, y0_75r, x1_75r, y1_75r,
+                sf_75r * L_75r, hwf_75r * float(W),
+                c_r175_reed_rib, col_upper=c_r175_reed_straw, col_rim=c_r175_reed_straw,
+                alpha=0.82, droop_px=0.045 * L_75r,
+                rim_strength=0.88, tooth_buf=tooth_buf,
+                col_tip_accent=c_r175_reed_straw, tip_accent_strength=0.86,
+                aa_feather_px=1.65,
             )
 
         # Round 31: Graceful slender-to-medium lower-border tapered pointed grass blades rising naturally
@@ -13419,6 +13487,32 @@ def sculpt_straw_hat_and_linen_skirt(
                 b_a, b_h, b_v, edge_tol=0.70, tooth_strength=0.24,
             )
 
+        # Round 175 (05-03b ONLY): Subtle warm honey-gold (#F1D27A) gouache weave catchlights along the
+        # sunlit upper-left outer rim of the straw hat brim (strictly inside hat_brim_mask & no_rib_f!)
+        c_r175_honey_hi  = np.array([0.945, 0.824, 0.478], dtype=np.float32)  # #F1D27A warm honey-gold brim weave catchlight
+        c_r175_honey_mid = np.array([0.894, 0.745, 0.384], dtype=np.float32)  # #E4BE62 warm honey-ochre weave partner
+        rng_rim175 = np.random.default_rng((int(seed) + 175038) & 0xFFFFFFFF)
+        for ri_75 in range(7):
+            th_75 = math.radians(182.0 + (ri_75 + float(rng_rim175.uniform(0.18, 0.82))) * (96.0 / 7.0))
+            r_75 = float(rng_rim175.uniform(0.89, 0.96))
+            px_75 = hx + math.cos(th_75) * (rx_hat * r_75)
+            py_75 = hy + math.sin(th_75) * (ry_hat * r_75)
+            ix_75 = int(np.clip(round(px_75), 0, W - 1))
+            iy_75 = int(np.clip(round(py_75), 0, H - 1))
+            if not hat_brim_mask[iy_75, ix_75] or float(no_rib_f[iy_75, ix_75]) < 0.85:
+                continue
+            ang_75 = math.atan2(math.cos(th_75) * ry_hat, -math.sin(th_75) * rx_hat) + float(rng_rim175.uniform(-0.08, 0.08))
+            b_a, b_h, b_v = brushes[flat_ids_h[(ri_75 + 2) % len(flat_ids_h)]]
+            _stamp_impasto_dab(
+                hat_canvas, hat_h, ref_img, tooth_buf,
+                px_75, py_75,
+                float(rng_rim175.uniform(18.0, 28.0)) * s,
+                float(rng_rim175.uniform(5.2, 8.2)) * s,
+                ang_75, c_r175_honey_hi, c_r175_honey_mid,
+                float(rng_rim175.uniform(0.42, 0.56)) * strength, 0.88 * strength,
+                b_a, b_h, b_v, edge_tol=0.72, tooth_strength=0.22,
+            )
+
         # Full-opacity composite of the rebuilt woven straw hat (Round 48: composite woven straw across the full
         # hat_brim_soft including underneath ribbon_band so subpixel anti-aliased ribbon edges blend into woven straw!)
         hat_comp = hat_brim_soft * float(np.clip(0.98 * strength, 0.0, 0.99))
@@ -13883,6 +13977,39 @@ def sculpt_straw_hat_and_linen_skirt(
                 px_s73, py_s73, sl_73 * s, sw_73 * s, math.radians(sang_73),
                 c0_73, c1_73, salp_73 * strength, 0.48 * strength,
                 b_a, b_h, b_v, edge_tol=0.86, tooth_strength=0.28,
+            )
+
+        # Round 175 (05-03b ONLY): 7 broader painterly golden-wheat (#C6BC56) & sunlit-olive (#8E9B42)
+        # horizontal-diagonal gouache slabs in the upper-left sunlit meadow zone (u in [0.02, 0.36],
+        # v in [0.04, 0.38], strictly outside hat, ribbon, and white skirt masks) to soften the transition
+        # into the upper-middle grass!
+        c_r175_ul_wheat = np.array([0.776, 0.737, 0.337], dtype=np.float32)  # #C6BC56 painterly golden-wheat UL meadow slab
+        c_r175_ul_olive = np.array([0.557, 0.608, 0.259], dtype=np.float32)  # #8E9B42 sunlit-olive UL meadow transition slab
+        r175_ul_slabs = [
+            # (u, v, len_px, wid_px, ang_deg, use_wheat_primary, alpha) — strictly in u in [0.02, 0.36], v in [0.04, 0.38]
+            (0.08, 0.08, 72.0, 22.0, -16.0, True,  0.36),
+            (0.22, 0.09, 76.0, 23.0, -18.0, False, 0.38),
+            (0.32, 0.14, 68.0, 21.0, -21.0, True,  0.35),
+            (0.11, 0.20, 74.0, 24.0, -15.0, False, 0.38),
+            (0.25, 0.23, 78.0, 24.0, -19.0, True,  0.37),
+            (0.14, 0.33, 70.0, 22.0, -14.0, True,  0.35),
+            (0.30, 0.34, 72.0, 22.0, -22.0, False, 0.37),
+        ]
+        for si_175u, (su_75, sv_75, sl_75, sw_75, sang_75, is_wh_75, salp_75) in enumerate(r175_ul_slabs):
+            px_s75 = su_75 * float(W)
+            py_s75 = sv_75 * float(H)
+            ix_s75 = int(np.clip(round(px_s75), 0, W - 1))
+            iy_s75 = int(np.clip(round(py_s75), 0, H - 1))
+            if skirt_mask[iy_s75, ix_s75] or hat_brim_mask[iy_s75, ix_s75]:
+                continue
+            b_a, b_h, b_v = brushes[flat_ids_h[(si_175u + 1) % len(flat_ids_h)]]
+            c0_75 = c_r175_ul_wheat if is_wh_75 else c_r175_ul_olive
+            c1_75 = c_r175_ul_olive if is_wh_75 else c_r175_ul_wheat
+            _stamp_impasto_dab(
+                tuft_canvas, tuft_h_tmp, ref_img, tooth_buf,
+                px_s75, py_s75, sl_75 * s, sw_75 * s, math.radians(sang_75),
+                c0_75, c1_75, salp_75 * strength, 0.44 * strength,
+                b_a, b_h, b_v, edge_tol=0.86, tooth_strength=0.26,
             )
 
         # Round 46 + 52: Strictly respect filled `hat_brim_soft` AND `ribbon_full_mask` (bow + flowing tails!)

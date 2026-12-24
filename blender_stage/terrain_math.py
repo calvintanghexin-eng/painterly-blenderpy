@@ -1352,6 +1352,7 @@ def sculpted_straw_hat_geometry(
         "r169_mellowed_ul_sun_baked_golden_olive_warm_ochre_meadow_b6a64a_9e9742": True,
         "r171_ul_brim_warm_ochre_golden_wheat_rim_e6c56b_d6a94a_and_soft_cast_shadow_perimeter": True,
         "r173_lr_hat_shadow_transition_slabs_8e943d_6c7934_and_ribbon_linen_sheen_faf5e6_efe8d4": True,
+        "r175_ul_meadow_slabs_c6bc56_8e9b42_and_honey_gold_brim_weave_catchlights_f1d27a": True,
     }
 
 
@@ -1663,6 +1664,7 @@ def sculpted_linen_skirt_geometry(
         "r169_organically_gathered_crinkled_radial_linen_folds_7_valleys_fbf7ec_f4efe2_vs_9eaec7_b8c5d8": True,
         "r171_rumpled_triangular_faceted_linen_folds_5_wedges_c0c2d0_989aad_gentle_transitions": True,
         "r173_05_03b_ribbon_linen_sheen_faf5e6_efe8d4_and_skirt_masks_preserved": True,
+        "r175_05_03b_ul_meadow_slabs_c6bc56_8e9b42_strictly_outside_skirt_mask_preserved": True,
     }
 
 
@@ -2865,6 +2867,7 @@ def sculpted_cumulus_billow_geometry(
         "r169_05_01a_soft_gouache_cumulus_7484b4_93a3ce_ivory_fff7e4_bifeng_and_airy_cerulean_bowl": True,
         "r171_05_01a_detached_wispy_ul_puffs_soft_peri_7e8ebc_9eaed6_and_reed_tips_d2c462_b5ac4c": True,
         "r173_05_01a_airy_cerulean_sky_bowl_haze_89b8df_a2c9e8_and_reed_root_grounding_3a461c_4b5824": True,
+        "r175_05_01a_detached_ucl_puff_8296b8_fcf6e6_and_horizon_meadow_rim_straw_tips_ddd06e": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3657,6 +3660,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r169_golden_ivory_plume_bifeng_fff6e2_f3e7cc_9db1ce_and_deep_ur_cerulean_cobalt_sky_628fc9": True,
         "r171_windswept_ur_cloud_wisps_fbf4e4_9bbce0_a4c2e4_and_golden_olive_reed_tips_cbbf54_b6ae48": True,
         "r173_feathered_inner_left_ul_plume_wisps_faf7ee_ccd6eb_and_apricot_palm_bounce_f4c3a0_e9ac84": True,
+        "r175_finger_sky_haze_sweeps_8ebee4_a4cee9_and_right_reed_rib_catchlights_dcc862": True,
     }
 
 
@@ -9725,6 +9729,71 @@ def r174_05_05b_longitudinal_petal_veining_and_halo_vortex_arcs_palette() -> dic
         "r174_longitudinal_cream_silver_veining_enabled": True,
         "r174_zero_cyan_teal_and_low_mottle_preserved": True,
         "pigments_rgba": dict(R174_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 175 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R175_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "detached_puff_peri_shd_8296b8": (0.510, 0.588, 0.722, 1.0),
+    "detached_puff_peri_half_9aaed0": (0.604, 0.682, 0.816, 1.0),
+    "detached_puff_cream_body_f5ecd4": (0.961, 0.925, 0.831, 1.0),
+    "detached_puff_cream_rim_fcf6e6": (0.988, 0.965, 0.902, 1.0),
+    "horizon_rim_straw_ddd06e": (0.867, 0.816, 0.431, 1.0),
+    "horizon_rim_gold_c8bc58": (0.784, 0.737, 0.345, 1.0),
+}
+
+R175_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "ul_meadow_wheat_c6bc56": (0.776, 0.737, 0.337, 1.0),
+    "ul_meadow_olive_8e9b42": (0.557, 0.608, 0.259, 1.0),
+    "hat_brim_honey_gold_f1d27a": (0.945, 0.824, 0.478, 1.0),
+    "hat_brim_honey_ochre_e4be62": (0.894, 0.745, 0.384, 1.0),
+}
+
+R175_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "finger_sky_haze_cer_8ebee4": (0.557, 0.745, 0.894, 1.0),
+    "finger_sky_haze_pale_a4cee9": (0.643, 0.808, 0.914, 1.0),
+    "right_reed_catchlight_straw_dcc862": (0.863, 0.784, 0.384, 1.0),
+    "right_reed_catchlight_rib_c6b64e": (0.776, 0.714, 0.306, 1.0),
+}
+
+
+def r175_05_01a_detached_puff_and_horizon_meadow_rim_tips_palette() -> dict:
+    """Return Round 175 3D parity palette & parameters for 05-01a detached upper-center-left cumulus puff (x in [0.34, 0.48], y in [0.12, 0.28]) with soft warm-cream crests (#FCF6E6/#F5ECD4) above a crisp stepped cool-periwinkle shadow base (#8296B8) and 6 delicate sunlit golden-straw (#DDD06E/#C8BC58) grass tips along the lower-center horizon meadow rim (x in [0.38, 0.64], y in [0.88, 1.00], on-2s wind-locked)."""
+    return {
+        "shot_id": "05-01a",
+        "r175_detached_ucl_puff_stepped_lobes": 5,
+        "r175_horizon_meadow_rim_straw_tips": 6,
+        "r175_cerulean_hue_and_zero_cyan_teal_preserved": True,
+        "r175_upper_a_b_gt_g_and_on2s_lock_preserved": True,
+        "pigments_rgba": dict(R175_05_01A_PALETTE_RGBA),
+    }
+
+
+def r175_05_03b_ul_meadow_slabs_and_honey_gold_brim_catchlights_palette() -> dict:
+    """Return Round 175 3D parity palette & parameters for 05-03b 7 broader painterly golden-wheat (#C6BC56) & sunlit-olive (#8E9B42) horizontal-diagonal gouache slabs in the upper-left sunlit meadow zone (u in [0.02, 0.36], v in [0.04, 0.38], strictly outside hat & skirt masks) and 7 subtle warm honey-gold (#F1D27A/#E4BE62) gouache weave catchlights along the sunlit upper-left outer rim of the straw hat brim."""
+    return {
+        "shot_id": "05-03b",
+        "r175_ul_sunlit_meadow_slabs": 7,
+        "r175_ul_hat_brim_honey_gold_catchlights": 7,
+        "r175_strictly_outside_hat_and_skirt_masks": True,
+        "r175_skirt_dr_and_zero_green_specks_preserved": True,
+        "pigments_rgba": dict(R175_05_03B_PALETTE_RGBA),
+    }
+
+
+def r175_05_04b_finger_sky_haze_sweeps_and_right_reed_catchlights_palette() -> dict:
+    """Return Round 175 3D parity palette & parameters for 05-04b 7 broader airy diagonal pale-cerulean (#8EBEE4/#A4CEE9) sunlit atmospheric haze sweeps in the open sky behind the splayed fingers (x in [0.38, 0.68], y in [0.28, 0.68], strictly outside hand_mask & is_cuff_zone) and 5 crisp warm golden-straw (#DCC862) sunlit edge catchlights along the upward-curving ribs of the right-hand foreground reed cluster (x in [0.72, 0.98], y in [0.48, 0.95], on-2s wind-locked)."""
+    return {
+        "shot_id": "05-04b",
+        "r175_finger_sky_haze_sweeps": 7,
+        "r175_right_reed_rib_catchlights": 5,
+        "r175_sky_hue_and_zero_cyan_teal_preserved": True,
+        "r175_cuff_and_finger_web_sss_preserved": True,
+        "pigments_rgba": dict(R175_05_04B_PALETTE_RGBA),
     }
 
 

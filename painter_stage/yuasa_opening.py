@@ -1061,31 +1061,36 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 shadow_safe_contour_dabs=True,
             )
 
-        # Group 2 (Round 133..165): Delicate, airy detached mid-upper puff curving gracefully toward center-left
-        # with slender warm-cream crest, soft periwinkle-lavender underside & feathered wisp tails (clears x=0.475)!
+        # Group 2 (Round 133..165 + Round 175): Detached upper-center-left cumulus puff (x in [0.34, 0.48],
+        # y in [0.12, 0.28]) with softer warm-cream sunlit crests above a crisp stepped cool-periwinkle shadow
+        # base (#8296B8, halftone #9AAED0), matching calligraphic gouache cloud massing while clearing x=0.48!
+        c_r175_puff_shd  = np.array([0.510, 0.588, 0.722], dtype=np.float32)  # #8296B8 crisp stepped cool-periwinkle shadow base (H=217.9 deg)
+        c_r175_puff_half = np.array([0.604, 0.682, 0.816], dtype=np.float32)  # #9AAED0 cool-periwinkle stepped halftone (H=217.8 deg)
+        c_r175_puff_body = np.array([0.961, 0.925, 0.831], dtype=np.float32)  # #F5ECD4 soft warm-cream sunlit puff body
+        c_r175_puff_rim  = np.array([0.988, 0.965, 0.902], dtype=np.float32)  # #FCF6E6 soft warm-cream sunlit crest
         comp_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (-0.214, 0.192, 0.036, 0.020, -26.0, -0.90),  # Delicate periwinkle-lavender lower-left curved lobe
-            (-0.156, 0.152, 0.048, 0.026, -18.0, +0.76),  # Airy sunlit warm-cream curving center-left crest
-            (-0.098, 0.168, 0.034, 0.020,  -8.0, +0.68),  # Delicate trailing sunlit arc billow (clears x=0.475)
-            (-0.150, 0.198, 0.044, 0.017, -14.0, -0.92),  # Soft periwinkle-lavender curved shadowed belly
-            (-0.096, 0.192, 0.028, 0.014,  -6.0, -0.84),  # Airy periwinkle-lavender underside wisp terrace
+            (-0.228, 0.194, 0.036, 0.019, -24.0, -0.92),  # Crisp stepped cool-periwinkle lower-left base lobe
+            (-0.168, 0.150, 0.048, 0.025, -17.0, +0.80),  # Softer warm-cream sunlit upper-center-left crest
+            (-0.106, 0.166, 0.035, 0.020,  -9.0, +0.72),  # Calligraphic trailing sunlit warm-cream crest (x <= 0.48)
+            (-0.158, 0.198, 0.046, 0.016, -13.0, -0.95),  # Crisp stepped cool-periwinkle (#8296B8) shadow base terrace
+            (-0.102, 0.193, 0.030, 0.014,  -6.0, -0.88),  # Stepped cool-periwinkle trailing underside base
         ):
             px, py = _pt_1a(lu, lv, 0.14)
             comp_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
-        w_cp0 = _pt_1a(-0.218, 0.188, 0.14)
-        w_cp1 = _pt_1a(-0.264, 0.204, 0.14)
-        w_cp2 = _pt_1a(-0.092, 0.164, 0.14)
-        w_cp3 = _pt_1a(-0.052, 0.154, 0.14)
+        w_cp0 = _pt_1a(-0.232, 0.190, 0.14)
+        w_cp1 = _pt_1a(-0.278, 0.205, 0.14)
+        w_cp2 = _pt_1a(-0.098, 0.162, 0.14)
+        w_cp3 = _pt_1a(-0.056, 0.152, 0.14)
         _se_cloud.draw_sculpted_gouache_cumulus_mass(
             canvas,
             comp_lobes,
             sun_dir=(+0.72, -0.69),
-            c_shadow_deep=c_r87_1a_shd,
-            c_halftone=c_r87_1a_half,
-            c_body_cream=c_r87_1a_body,
-            c_rim_ivory=c_r87_1a_rim,
-            aa_px=aa_c_1a,
+            c_shadow_deep=c_r175_puff_shd,
+            c_halftone=c_r175_puff_half,
+            c_body_cream=c_r175_puff_body,
+            c_rim_ivory=c_r175_puff_rim,
+            aa_px=aa_c_1a * 1.05,
             alpha=0.95,
             wisp_tails=[
                 (w_cp0[0], w_cp0[1], w_cp1[0], w_cp1[1], 4.0 * s, False, 0.66),
@@ -1094,9 +1099,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             seed=85012,
             internal_dabs=True,
             contour_dabs=True,
-            crevice_ao_strength=0.44,
-            shadow_facet_contrast=1.92,
-            shadow_bias=-0.145,
+            crevice_ao_strength=0.46,
+            shadow_facet_contrast=2.04,
+            shadow_bias=-0.155,
             shadow_safe_contour_dabs=True,
         )
 
@@ -1950,6 +1955,41 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             broad_b[bi_r173], rcol, None, ralp,
             draw_curved_stroke_fn, v_tex=(broad_v[bi_r173] if broad_v is not None else None),
             v_str=0.085, capillary_rim=0.0,
+        )
+
+    # 4h) Round 175 (05-01a ONLY): 6 small delicate sunlit golden-straw (#DDD06E / #C8BC58) grass tips
+    #     fanning upward along the lower-center horizon meadow rim (x in [0.38, 0.64], y in [0.88, 1.00],
+    #     on-2s wind-locked via s_g) into the pale horizon haze for an organic hand-painted transition!
+    c_r175_rim_root  = np.array([0.467, 0.502, 0.216], dtype=np.float32)  # #778037 soft warm-olive lower-center base
+    c_r175_rim_straw = np.array([0.867, 0.816, 0.431], dtype=np.float32)  # #DDD06E sunlit golden-straw delicate grass tip
+    c_r175_rim_gold  = np.array([0.784, 0.737, 0.345], dtype=np.float32)  # #C8BC58 warm golden-straw mid-tip
+    r175_center_rim_tips = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, lean_sgn, sag_f) — 6 delicate tips fanning across [0.38, 0.64]
+        (0.402, 1.004, 0.388, 0.902, 4.4, -1.0, 0.16),
+        (0.448, 1.006, 0.436, 0.916, 4.0, -1.0, 0.14),
+        (0.494, 1.005, 0.486, 0.922, 3.8, -1.0, 0.12),
+        (0.532, 1.005, 0.542, 0.920, 3.9, +1.0, 0.12),
+        (0.578, 1.006, 0.592, 0.912, 4.1, +1.0, 0.14),
+        (0.622, 1.004, 0.636, 0.898, 4.4, +1.0, 0.16),
+    ]
+    for ti_175, (ur_75, vr_75, ut_75, vt_75, hw_75, lsgn_75, sagf_75) in enumerate(r175_center_rim_tips):
+        xr_75 = ur_75 * float(W)
+        yr_75 = vr_75 * float(H)
+        sway_75 = 0.016 * math.sin(s_g * 0.72 + ti_175 * 0.91)
+        xt_75 = float(np.clip(ut_75 + sway_75 * 0.45, 0.38, 0.64)) * float(W)
+        yt_75 = float(np.clip(vt_75 - 0.012 * dive_acc, 0.885, 0.960)) * float(H)
+        dy_75 = max(14.0 * s, yr_75 - yt_75)
+        sag_75 = lsgn_75 * dy_75 * sagf_75
+        is_hi_75 = (ti_175 % 2 == 0)
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_75, yr_75, xt_75, yt_75, sag_75, hw_75 * s,
+            col_body=c_r175_rim_root,
+            col_upper=(c_r175_rim_straw if is_hi_75 else c_r175_rim_gold),
+            col_rim=c_r175_rim_straw,
+            alpha=0.72, droop_px=lsgn_75 * dy_75 * 0.05,
+            rim_strength=0.74,
+            col_tip_accent=c_r175_rim_straw, tip_accent_strength=0.78,
+            rim_side=lsgn_75, aa_feather_px=1.35,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
