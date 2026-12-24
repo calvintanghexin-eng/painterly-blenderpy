@@ -1348,6 +1348,7 @@ def sculpted_straw_hat_geometry(
         "r161_harmonized_ul_meadow_golden_olive_91943f_sunlit_ochre_ada146_a29d45": True,
         "r163_chunky_diagonal_meadow_slabs_ochre_aba044_97943e_vs_moss_455821_2e3e15": True,
         "r165_warmer_olive_sage_7c843c_and_sunlit_golden_ochre_c2b24c_meadow_corner_dabs": True,
+        "r167_concentric_crown_impasto_ebc35a_804614_crisp_crease_ring_and_faceted_ribbon_tails": True,
     }
 
 
@@ -1655,6 +1656,7 @@ def sculpted_linen_skirt_geometry(
         "r161_soft_gathered_linen_folds_5_troughs_fdf8ea_vs_c2c1d2_999ab4": True,
         "r163_crisper_sculptural_fan_linen_pleats_fcf6e6_vs_bbb8c8_9594ac": True,
         "r165_softer_crumpled_ivory_pleats_warm_ochre_d9cca8_pale_lav_c4c1d0_and_painterly_hem": True,
+        "r167_directional_fan_linen_creases_6_troughs_fef9eb_vs_c0bed0_9a9bb7": True,
     }
 
 
@@ -2824,6 +2826,7 @@ def sculpted_cumulus_billow_geometry(
         "r163_05_01a_curved_dry_brush_dusty_cerulean_wind_arc_5384b0_6b9bc4_83b0d4": True,
         "r165_05_01a_muted_dusty_slate_cerulean_fisheye_dome_arcs_5d82a4_7095b6_86a7c5": True,
         "r165_05_01a_broken_stepped_cumulus_6879a8_f5ecd8_detached_puff_and_broad_grass_tapers": True,
+        "r167_05_01a_slimmer_c_arc_cumulus_ul_sky_breathing_6273a6_8898c6_and_20_circular_dome_arcs": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3612,6 +3615,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r163_sharper_golden_peach_hand_rim_ffe2b0_f8c48a_and_sculpted_knuckle_palm_planes": True,
         "r165_broken_diagonal_warm_ivory_f5ecda_cool_slate_8095be_cumulus_ribbon": True,
         "r165_hand_terracotta_peach_dorsal_de9b73_cool_shadow_7d5b56_and_flank_grass_impasto": True,
+        "r167_ul_corner_cerulean_sky_breathing_broken_plume_and_warm_peach_terracotta_hand_e3a074_d4885b": True,
     }
 
 
@@ -9028,6 +9032,89 @@ def r166_05_05b_silky_cupped_flute_ribs_scalloped_lip_and_broad_vortex_arcs_pale
         "r166_broad_prussian_dry_brush_vortex_arcs": 14,
         "r166_organically_scalloped_upper_right_lip_enabled": True,
         "pigments_rgba": dict(R166_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 167 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish + Priority-0 Generator Fix: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R167_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "sky_dome_arc_deep_5a80a4": (0.353, 0.502, 0.643, 1.0),
+    "sky_dome_arc_mid_6e94b7": (0.431, 0.580, 0.718, 1.0),
+    "sky_dome_arc_airy_87a8c7": (0.529, 0.659, 0.780, 1.0),
+    "cloud_peri_shd_6273a6": (0.384, 0.451, 0.651, 1.0),
+    "cloud_peri_half_8898c6": (0.533, 0.596, 0.776, 1.0),
+    "cloud_c_arc_body_f5ecd8": (0.961, 0.925, 0.847, 1.0),
+    "cloud_c_arc_rim_faf2e0": (0.980, 0.949, 0.878, 1.0),
+    "grass_dk_olive_262f0e": (0.149, 0.184, 0.055, 1.0),
+    "grass_warm_ochre_b7a444": (0.718, 0.643, 0.267, 1.0),
+    "grass_ochre_rim_d6c258": (0.839, 0.761, 0.345, 1.0),
+}
+
+R167_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "skirt_fan_ridge_fef9eb": (0.996, 0.976, 0.922, 1.0),
+    "skirt_fan_cream_f6efe0": (0.965, 0.937, 0.878, 1.0),
+    "skirt_fan_bevel_ece5d8": (0.925, 0.898, 0.847, 1.0),
+    "skirt_peri_half_c0bed0": (0.753, 0.745, 0.816, 1.0),
+    "skirt_peri_trough_9a9bb7": (0.604, 0.609, 0.717, 1.0),
+    "crown_gold_impasto_ebc35a": (0.922, 0.765, 0.353, 1.0),
+    "crown_ochre_impasto_d69e3b": (0.839, 0.620, 0.231, 1.0),
+    "crown_sienna_impasto_804614": (0.502, 0.275, 0.078, 1.0),
+    "crown_crease_umber_5f2f0a": (0.373, 0.184, 0.039, 1.0),
+    "ribbon_tail_lit_faf5e8": (0.980, 0.961, 0.910, 1.0),
+    "ribbon_tail_cool_7e92b2": (0.494, 0.573, 0.698, 1.0),
+}
+
+R167_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "plume_cool_slate_9baed5": (0.608, 0.682, 0.835, 1.0),
+    "plume_slate_half_b0c0e1": (0.690, 0.752, 0.882, 1.0),
+    "plume_warm_ivory_f5ecda": (0.961, 0.925, 0.855, 1.0),
+    "plume_ivory_crown_faf2e0": (0.980, 0.949, 0.878, 1.0),
+    "hand_dorsal_peach_e3a074": (0.890, 0.627, 0.455, 1.0),
+    "hand_knuckle_terra_d4885b": (0.831, 0.533, 0.357, 1.0),
+    "hand_cool_shadow_7d5b56": (0.490, 0.357, 0.337, 1.0),
+    "hand_rim_inner_f9c78d": (0.976, 0.780, 0.553, 1.0),
+    "hand_rim_crisp_ffe4b4": (1.000, 0.894, 0.706, 1.0),
+    "flank_dk_olive_1e280a": (0.118, 0.157, 0.039, 1.0),
+    "flank_gold_ochre_d9c554": (0.851, 0.773, 0.329, 1.0),
+}
+
+
+def r167_05_01a_c_arc_cumulus_ul_sky_breathing_and_dome_arcs_palette() -> dict:
+    """Return Round 167 3D parity palette & parameters for 05-01a slimmer sculpted curving C-arc upper-left cumulus column with open dusty-cerulean sky breathing behind its upper-left flank, richer periwinkle-lavender (B > G) underside shadow planes, and 20 sweeping circular gouache center-dome sky arcs."""
+    return {
+        "shot_id": "05-01a",
+        "r167_circular_dome_sky_arcs": 20,
+        "r167_c_arc_ul_cumulus_puffs": 3,
+        "r167_ul_flank_open_cerulean_breathing_enabled": True,
+        "r167_richer_periwinkle_undersides_b_gt_g_enabled": True,
+        "pigments_rgba": dict(R167_05_01A_PALETTE_RGBA),
+    }
+
+
+def r167_05_03b_directional_fan_linen_creases_crown_impasto_and_faceted_ribbons_palette() -> dict:
+    """Return Round 167 3D parity palette & parameters for 05-03b crisp directional diagonal fan-shaped gouache linen skirt pleats (6 shadow troughs alternating with 5 warm cream-ivory ridges), deepened concentric golden-straw & burnt-sienna crown impasto with crisper crown-base crease ring, and faceted warm-white/cool-shadow trailing ribbon folds."""
+    return {
+        "shot_id": "05-03b",
+        "r167_directional_fan_linen_troughs": 6,
+        "r167_directional_fan_linen_ridges": 5,
+        "r167_concentric_crown_impasto_dabs": 40,
+        "r167_faceted_ribbon_tail_folds_enabled": True,
+        "pigments_rgba": dict(R167_05_03B_PALETTE_RGBA),
+    }
+
+
+def r167_05_04b_ul_sky_breathing_broken_plume_and_warm_hand_brush_sculpting_palette() -> dict:
+    """Return Round 167 3D parity palette & parameters for 05-04b upper-left corner open cerulean sky breathing with distinct broken diagonal cumulus plume sweeping toward fingertips, plus warmer peach-terracotta knuckle/palm-plane gouache brush sculpting and crisp sunlit warm rim ridges strictly inside hand_mask."""
+    return {
+        "shot_id": "05-04b",
+        "r167_ul_corner_cerulean_sky_pockets": 3,
+        "r167_broken_plume_ribbon_lobes": 15,
+        "r167_warm_peach_terracotta_hand_planes": 14,
+        "r167_crisp_sunlit_warm_rim_ridges_enabled": True,
+        "pigments_rgba": dict(R167_05_04B_PALETTE_RGBA),
     }
 
 

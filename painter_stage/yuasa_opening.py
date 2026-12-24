@@ -744,23 +744,23 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(v_arr_s163[bi_s163] if v_arr_s163 is not None else None),
                 v_str=0.074, capillary_rim=0.0,
             )
-        # Round 165 (05-01a ONLY): 16 gentle curved sweeping dry-brush muted dusty slate-cerulean sky arcs
-        # following the fisheye dome (#5D82A4 / #7095B6 / #86A7C5; hue 208.5..209.2 deg > 203 deg, 0% cyan_teal)
+        # Round 165..167 (05-01a ONLY): 20 gentle curved sweeping circular gouache dusty slate-cerulean sky arcs
+        # following the fisheye dome (#5A80A4 / #6E94B7 / #87A8C7; hue 208.5..209.2 deg > 203 deg, 0% cyan_teal)
         rng_sky_165 = np.random.default_rng(165011)
-        c_r165_slate_cer  = np.array([0.365, 0.510, 0.643], dtype=np.float32)  # #5D82A4 muted dusty slate-cerulean dome arc (H=208.7 deg)
-        c_r165_slate_mid  = np.array([0.439, 0.584, 0.714], dtype=np.float32)  # #7095B6 mid dusty slate-cerulean dome arc (H=208.3 deg)
-        c_r165_slate_airy = np.array([0.525, 0.655, 0.773], dtype=np.float32)  # #86A7C5 airy dusty slate-cerulean dome arc (H=208.6 deg)
-        for si_165 in range(16):
-            t_arc_165 = (si_165 + 0.5) / 16.0
-            rad_u_165 = 0.24 + 0.38 * (si_165 % 4) / 3.0 + float(rng_sky_165.uniform(-0.02, 0.02))
+        c_r165_slate_cer  = np.array([0.353, 0.502, 0.643], dtype=np.float32)  # #5A80A4 Round 167 dusty slate-cerulean dome arc (H=209.0 deg)
+        c_r165_slate_mid  = np.array([0.431, 0.580, 0.718], dtype=np.float32)  # #6E94B7 Round 167 mid dusty slate-cerulean dome arc (H=208.8 deg)
+        c_r165_slate_airy = np.array([0.529, 0.659, 0.780], dtype=np.float32)  # #87A8C7 Round 167 airy dusty slate-cerulean dome arc (H=208.9 deg)
+        for si_165 in range(20):
+            t_arc_165 = (si_165 + 0.5) / 20.0
+            rad_u_165 = 0.22 + 0.39 * (si_165 % 4) / 3.0 + float(rng_sky_165.uniform(-0.02, 0.02))
             theta_165 = math.radians(-152.0 + 124.0 * t_arc_165 + float(rng_sky_165.uniform(-5.0, 5.0)))
             u_s165 = float(np.clip(0.50 + rad_u_165 * math.cos(theta_165) + 0.05 * vault_du, 0.14, 0.86))
             v_s165 = float(np.clip(0.78 + rad_u_165 * 1.38 * math.sin(theta_165) + 0.03 * vault_dv, 0.04, 0.66))
             x_s165, y_s165 = u_s165 * W, v_s165 * H
             ang_s165 = theta_165 + 0.5 * math.pi + float(rng_sky_165.uniform(-0.04, 0.04)) + 0.020 * dive_acc
-            span_s165 = float(rng_sky_165.uniform(0.30, 0.50)) * W
+            span_s165 = float(rng_sky_165.uniform(0.30, 0.52)) * W
             cs_165, ss_165 = math.cos(ang_s165), math.sin(ang_s165)
-            lift_s165 = -float(rng_sky_165.uniform(0.052, 0.088)) * H
+            lift_s165 = -float(rng_sky_165.uniform(0.054, 0.090)) * H
             p0_s165 = (x_s165 - 0.5 * span_s165 * cs_165, y_s165 - 0.5 * span_s165 * ss_165)
             pm_s165 = (x_s165 - lift_s165 * ss_165,        y_s165 + lift_s165 * cs_165)
             p1_s165 = (x_s165 + 0.5 * span_s165 * cs_165, y_s165 + 0.5 * span_s165 * ss_165)
@@ -769,13 +769,13 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             v_arr_s165 = broad_v if (si_165 % 2 == 0) else flat_v
             bi_s165 = (si_165 + draw_idx // 2) % len(b_arr_s165)
             _draw_arc_3pt(
-                canvas, p0_s165, pm_s165, p1_s165, float(rng_sky_165.uniform(0.044, 0.072)) * H,
-                b_arr_s165[bi_s165], col_s165, None, float(rng_sky_165.uniform(0.20, 0.30)),
+                canvas, p0_s165, pm_s165, p1_s165, float(rng_sky_165.uniform(0.044, 0.074)) * H,
+                b_arr_s165[bi_s165], col_s165, None, float(rng_sky_165.uniform(0.24, 0.34)),
                 draw_curved_stroke_fn, v_tex=(v_arr_s165[bi_s165] if v_arr_s165 is not None else None),
-                v_str=0.070, capillary_rim=0.0,
+                v_str=0.088, capillary_rim=0.0,
             )
-        # Round 143..157: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
-        # sky base (preserving expressive curved brushwork while keeping p95_grad < 0.037!)
+        # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
+        # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
         sky_feath = (
             0.25 * np.roll(canvas, 1, axis=1) + 0.50 * canvas + 0.25 * np.roll(canvas, -1, axis=1)
         )
@@ -786,7 +786,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         sky_feath[-1, :] = canvas[-1, :]
         sky_feath[:, 0] = canvas[:, 0]
         sky_feath[:, -1] = canvas[:, -1]
-        canvas[:] = (0.83 * canvas + 0.17 * sky_feath).astype(np.float32)
+        canvas[:] = (0.84 * canvas + 0.16 * sky_feath).astype(np.float32)
 
     # 3) Round 13..80: OPEN SKY-BOWL CUMULUS COMPOSITION
     # On `05-01a` ONLY (keep `05-01b` 100% untouched!):
@@ -837,74 +837,75 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
     aa_c = max(0.58, min(0.80, 0.72 * s))
 
     if shot_id == "05-01a":
-        # Round 101..165 (05-01a ONLY; 05-01b 100% untouched):
-        # Round 165 (05-01a ONLY): Break up upper-left cloud mass into more distinct sculpted, stepped
-        # warm-cream cumulus puffs (#F5ECD8 / #FAF2E0) with cooler periwinkle-lavender shadow tiers
-        # (#6879A8 / #8E9EC8) and a delicate airy detached mid-upper puff curving toward center-left!
-        c_r87_1a_shd  = np.array([0.408, 0.475, 0.659], dtype=np.float32)  # #6879A8 Round 165 cooler periwinkle-lavender shadow tier (B-R=0.251 >= 0.14)
-        c_r87_1a_half = np.array([0.557, 0.620, 0.784], dtype=np.float32)  # #8E9EC8 Round 165 periwinkle-lavender shadow halftone (B-R=0.227)
-        c_r87_1a_body = np.array([0.961, 0.925, 0.847], dtype=np.float32)  # #F5ECD8 Round 165 warm-cream stepped cumulus body
-        c_r87_1a_rim  = np.array([0.980, 0.949, 0.878], dtype=np.float32)  # #FAF2E0 Round 165 warm-cream sunlit crown dab (R-B=0.102)
+        # Round 101..167 (05-01a ONLY; 05-01b 100% untouched):
+        # Round 167 (05-01a ONLY): Priority-0 generator fix + visual match — slim/carve back the oversized
+        # flat-white upper-left cumulus mass into a slimmer, sculpted curving C-arc column with open
+        # dusty-cerulean sky breathing behind its upper-left flank, richer periwinkle-lavender (B > G)
+        # shadow planes (#6273A6 / #8898C6) along the cloud undersides, restoring upper_a (B > G) >= 0.58!
+        c_r87_1a_shd  = np.array([0.384, 0.451, 0.651], dtype=np.float32)  # #6273A6 Round 167 richer periwinkle-lavender shadow plane (B-G=0.200, B-R=0.267)
+        c_r87_1a_half = np.array([0.533, 0.596, 0.776], dtype=np.float32)  # #8898C6 Round 167 periwinkle-lavender shadow halftone (B-G=0.180, B-R=0.243)
+        c_r87_1a_body = np.array([0.961, 0.925, 0.847], dtype=np.float32)  # #F5ECD8 Round 167 warm-cream sculpted C-arc cumulus body
+        c_r87_1a_rim  = np.array([0.980, 0.949, 0.878], dtype=np.float32)  # #FAF2E0 Round 167 warm-cream sunlit crown dab (R-B=0.102)
         aa_c_1a = max(0.50, min(0.72, 0.62 * s))
 
         def _pt_1a(u0_p, v0_p, plx_p):
             return _sky_map(u0_p + vault_du * plx_p, v0_p + vault_dv * plx_p, W, H, tilt_k, dy_cam, fov_scale)
 
-        # Group 1 (Round 137..165): More distinct sculpted, stepped upper-left warm-cream cumulus puffs with
-        # cooler periwinkle-lavender shadow tiers and breathing dusty slate-cerulean channels between Puffs 1A/1B/1C!
+        # Group 1 (Round 137..167): Slimmer, sculpted curving C-arc upper-left cumulus column with open
+        # dusty-cerulean sky breathing behind its upper-left flank and richer periwinkle-lavender (B > G) undersides!
         ul_chain_groups = [
-            # Puff 1A (distinct sculpted upper-left stepped puff with cooler periwinkle-lavender shadow tier)
+            # Puff 1A (slimmer sculpted upper-left C-arc crown with open dusty-cerulean sky behind UL flank)
             (
                 87011,
                 [
-                    (-0.75, 0.078, 0.100, 0.052, -30.0, -0.92),  # Cooler periwinkle-lavender lower-left carved belly
-                    (-0.63, 0.030, 0.174, 0.080, -24.0, +0.96),  # Sculpted warm-cream sunlit upper crown puff
-                    (-0.48, 0.052, 0.124, 0.059, -15.0, +0.90),  # Stepped shoulder puff
-                    (-0.56, 0.016, 0.068, 0.038, -18.0, +0.98),  # Compact warm-cream sunlit crown dab
-                    (-0.61, 0.088, 0.114, 0.040, -23.0, -0.92),  # Periwinkle-lavender shadow tier shelf
-                    (-0.49, 0.082, 0.076, 0.030, -16.0, -0.88),  # Trailing underside 笔锋 lip
+                    (-0.69, 0.082, 0.094, 0.050, -30.0, -0.94),  # Richer periwinkle-lavender (B>G) lower-left carved belly
+                    (-0.59, 0.032, 0.160, 0.074, -24.0, +0.96),  # Sculpted warm-cream C-arc upper crown
+                    (-0.46, 0.054, 0.114, 0.054, -15.0, +0.90),  # Stepped shoulder puff
+                    (-0.53, 0.018, 0.064, 0.036, -18.0, +0.98),  # Compact warm-cream sunlit crown dab
+                    (-0.59, 0.090, 0.114, 0.042, -23.0, -0.94),  # Rich periwinkle-lavender shadow tier shelf
+                    (-0.47, 0.084, 0.078, 0.032, -16.0, -0.90),  # Trailing underside 笔锋 lip
                 ],
                 [
-                    (_pt_1a(-0.45, 0.038, 0.15), _pt_1a(-0.33, 0.022, 0.15), 4.0 * s, True, 0.88),
-                    (_pt_1a(-0.55, 0.008, 0.15), _pt_1a(-0.43, 0.000, 0.15), 3.4 * s, True, 0.84),
-                    (_pt_1a(-0.57, 0.082, 0.15), _pt_1a(-0.43, 0.072, 0.15), 4.0 * s, False, 0.90),
-                    (_pt_1a(-0.77, 0.058, 0.15), _pt_1a(-0.88, 0.044, 0.15), 4.2 * s, False, 0.86),  # Outer-left calligraphic 笔锋 edge dab
+                    (_pt_1a(-0.43, 0.042, 0.15), _pt_1a(-0.32, 0.026, 0.15), 3.7 * s, True, 0.86),
+                    (_pt_1a(-0.53, 0.012, 0.15), _pt_1a(-0.42, 0.004, 0.15), 3.2 * s, True, 0.82),
+                    (_pt_1a(-0.55, 0.084, 0.15), _pt_1a(-0.42, 0.074, 0.15), 4.0 * s, False, 0.92),
+                    (_pt_1a(-0.72, 0.064, 0.15), _pt_1a(-0.81, 0.052, 0.15), 3.8 * s, False, 0.86),  # Outer-left calligraphic 笔锋 edge dab
                 ],
             ),
-            # Puff 1B (distinct stepped mid-upper puff separated by breathing slate-cerulean sky channel)
+            # Puff 1B (slimmer sculpted mid-upper C-arc puff with open sky behind UL flank & rich lavender underside)
             (
                 87012,
                 [
-                    (-0.70, 0.282, 0.104, 0.053, -28.0, -0.92),  # Cooler periwinkle-lavender left-flank carved underside
-                    (-0.57, 0.228, 0.176, 0.081, -22.0, +0.96),  # Sculpted warm-cream mid-diagonal sunlit puff
-                    (-0.42, 0.248, 0.126, 0.058, -13.0, +0.90),  # Diagonally-stepped leading crest
-                    (-0.50, 0.208, 0.068, 0.037, -16.0, +0.98),  # Compact warm-cream sunlit crown dab
-                    (-0.55, 0.296, 0.120, 0.042, -22.0, -0.92),  # Periwinkle-lavender curved shadow belly
-                    (-0.43, 0.288, 0.080, 0.031, -15.0, -0.88),  # Trailing underside step
+                    (-0.67, 0.278, 0.098, 0.052, -28.0, -0.94),  # Richer periwinkle-lavender left-flank carved underside
+                    (-0.55, 0.224, 0.174, 0.079, -22.0, +0.96),  # Sculpted warm-cream mid-diagonal C-arc puff
+                    (-0.42, 0.246, 0.122, 0.056, -13.0, +0.90),  # Diagonally-stepped leading crest
+                    (-0.49, 0.206, 0.066, 0.037, -16.0, +0.98),  # Compact warm-cream sunlit crown dab
+                    (-0.54, 0.294, 0.120, 0.044, -22.0, -0.94),  # Rich periwinkle-lavender curved shadow belly
+                    (-0.43, 0.286, 0.082, 0.032, -15.0, -0.90),  # Trailing underside step
                 ],
                 [
-                    (_pt_1a(-0.38, 0.250, 0.15), _pt_1a(-0.26, 0.260, 0.15), 4.1 * s, True, 0.88),
-                    (_pt_1a(-0.48, 0.208, 0.15), _pt_1a(-0.36, 0.200, 0.15), 3.4 * s, True, 0.84),
-                    (_pt_1a(-0.48, 0.298, 0.15), _pt_1a(-0.34, 0.310, 0.15), 4.1 * s, False, 0.90),
-                    (_pt_1a(-0.73, 0.260, 0.15), _pt_1a(-0.84, 0.246, 0.15), 4.2 * s, False, 0.86),  # Outer-left calligraphic 笔锋 edge dab
+                    (_pt_1a(-0.38, 0.250, 0.15), _pt_1a(-0.27, 0.260, 0.15), 3.8 * s, True, 0.86),
+                    (_pt_1a(-0.47, 0.210, 0.15), _pt_1a(-0.36, 0.202, 0.15), 3.2 * s, True, 0.82),
+                    (_pt_1a(-0.47, 0.296, 0.15), _pt_1a(-0.34, 0.308, 0.15), 4.1 * s, False, 0.92),
+                    (_pt_1a(-0.69, 0.260, 0.15), _pt_1a(-0.79, 0.246, 0.15), 3.8 * s, False, 0.86),  # Outer-left calligraphic 笔锋 edge dab
                 ],
             ),
-            # Puff 1C (distinct lower-diagonal sculpted puff stepped cleanly above left grass arch)
+            # Puff 1C (slimmer lower-diagonal C-arc puff stepped cleanly above left grass arch)
             (
                 87013,
                 [
-                    (-0.64, 0.450, 0.104, 0.054, -26.0, -0.92),  # Cooler periwinkle-lavender lower-left underside facet
-                    (-0.50, 0.402, 0.174, 0.078, -18.0, +0.94),  # Sculpted warm-cream lower curved crown
-                    (-0.36, 0.422, 0.122, 0.057, -10.0, +0.88),  # Calligraphic tapering sunlit arc crest
-                    (-0.44, 0.386, 0.066, 0.036, -14.0, +0.96),  # Compact warm-cream sunlit crown sub-lobe
-                    (-0.49, 0.466, 0.116, 0.041, -20.0, -0.92),  # Periwinkle-lavender base shadow arc
-                    (-0.38, 0.458, 0.076, 0.030, -13.0, -0.86),  # Trailing underside base wisp
+                    (-0.62, 0.452, 0.098, 0.052, -26.0, -0.94),  # Richer periwinkle-lavender lower-left underside facet
+                    (-0.49, 0.408, 0.186, 0.088, -18.0, +0.96),  # Sculpted warm-cream lower C-arc crown
+                    (-0.40, 0.428, 0.114, 0.060, -10.0, +0.90),  # Calligraphic tapering sunlit arc crest
+                    (-0.46, 0.390, 0.066, 0.036, -14.0, +0.98),  # Compact warm-cream sunlit crown sub-lobe
+                    (-0.49, 0.472, 0.116, 0.043, -20.0, -0.94),  # Rich periwinkle-lavender base shadow arc
+                    (-0.40, 0.464, 0.074, 0.030, -13.0, -0.88),  # Trailing underside base wisp
                 ],
                 [
-                    (_pt_1a(-0.32, 0.424, 0.14), _pt_1a(-0.20, 0.434, 0.14), 4.0 * s, True, 0.86),
-                    (_pt_1a(-0.43, 0.388, 0.14), _pt_1a(-0.32, 0.380, 0.14), 3.2 * s, True, 0.82),
-                    (_pt_1a(-0.44, 0.464, 0.14), _pt_1a(-0.31, 0.474, 0.14), 4.0 * s, False, 0.88),
-                    (_pt_1a(-0.67, 0.432, 0.14), _pt_1a(-0.78, 0.418, 0.14), 4.0 * s, False, 0.84),  # Outer-left calligraphic 笔锋 edge dab
+                    (_pt_1a(-0.36, 0.424, 0.14), _pt_1a(-0.26, 0.434, 0.14), 3.4 * s, True, 0.84),
+                    (_pt_1a(-0.42, 0.390, 0.14), _pt_1a(-0.32, 0.382, 0.14), 3.0 * s, True, 0.80),
+                    (_pt_1a(-0.43, 0.464, 0.14), _pt_1a(-0.30, 0.474, 0.14), 4.0 * s, False, 0.90),
+                    (_pt_1a(-0.63, 0.432, 0.14), _pt_1a(-0.73, 0.418, 0.14), 3.8 * s, False, 0.84),  # Outer-left calligraphic 笔锋 edge dab
                 ],
             ),
         ]
@@ -920,7 +921,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             _se_cloud.draw_sculpted_gouache_cumulus_mass(
                 canvas,
                 p_lobes_ul,
-                sun_dir=(+0.72, -0.69),  # sculpted warm-cream stepped crowns vs cooler periwinkle-lavender shadow tiers!
+                sun_dir=(+0.72, -0.69),  # sculpted warm-cream C-arc crowns vs richer periwinkle-lavender (B>G) undersides!
                 c_shadow_deep=c_r87_1a_shd,
                 c_halftone=c_r87_1a_half,
                 c_body_cream=c_r87_1a_body,
@@ -931,9 +932,9 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 seed=p_seed_ul,
                 internal_dabs=True,
                 contour_dabs=True,
-                crevice_ao_strength=0.58,
-                shadow_facet_contrast=2.16,
-                shadow_bias=-0.095,
+                crevice_ao_strength=0.60,
+                shadow_facet_contrast=2.20,
+                shadow_bias=-0.098,
                 shadow_safe_contour_dabs=True,
             )
 
@@ -980,10 +981,10 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
         # cerulean sky bowl (x ~ 0.42..0.80, y ~ 0.06..0.52) stays wide open while preserving ur_stack >= 0.06!
         ur_lobes = []
         for (lu, lv, rxf, ryf, angd, sb) in (
-            (+0.66, 0.17, 0.056, 0.052, -16.0, -0.28),
-            (+0.74, 0.14, 0.066, 0.062, -10.0, +0.34),
-            (+0.82, 0.17, 0.058, 0.054,  +6.0, +0.22),
-            (+0.75, 0.21, 0.056, 0.040,  -4.0, -0.50),
+            (+0.66, 0.17, 0.060, 0.055, -16.0, -0.24),
+            (+0.74, 0.14, 0.070, 0.065, -10.0, +0.38),
+            (+0.82, 0.17, 0.062, 0.057,  +6.0, +0.26),
+            (+0.75, 0.21, 0.058, 0.042,  -4.0, -0.46),
         ):
             px, py = _pt_1a(lu, lv, 0.24)
             ur_lobes.append((px, py, rxf * W * fov_scale, ryf * H * fov_scale, math.radians(angd), sb))
@@ -1014,14 +1015,14 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             (
                 85014,
                 [
-                    (+0.34, 0.664, 0.108, 0.064, -18.0, +0.68),  # Compact warm-cream inner horizon puff tip
-                    (+0.45, 0.612, 0.144, 0.088, -15.0, +0.74),  # Sculpted sunlit diagonal crest
-                    (+0.49, 0.576, 0.060, 0.038, -20.0, +0.78),  # Crisp curving warm-cream 笔锋 crown puff
-                    (+0.41, 0.704, 0.092, 0.040, -12.0, -0.82),  # Round 157 cooler slate-violet underside
-                    (+0.51, 0.676, 0.086, 0.038, -12.0, -0.80),  # Round 157 stepped slate-violet belly
+                    (+0.40, 0.664, 0.106, 0.064, -18.0, +0.68),  # Compact warm-cream inner horizon puff tip
+                    (+0.49, 0.612, 0.154, 0.096, -15.0, +0.74),  # Sculpted sunlit diagonal crest
+                    (+0.52, 0.576, 0.058, 0.038, -20.0, +0.78),  # Crisp curving warm-cream 笔锋 crown puff
+                    (+0.44, 0.704, 0.092, 0.040, -12.0, -0.82),  # Round 157 cooler slate-violet underside
+                    (+0.53, 0.676, 0.086, 0.038, -12.0, -0.80),  # Round 157 stepped slate-violet belly
                 ],
                 [
-                    (_pt_1a(+0.35, 0.664, 0.34), _pt_1a(+0.26, 0.696, 0.34), 5.6 * s, True, 0.74),
+                    (_pt_1a(+0.40, 0.664, 0.34), _pt_1a(+0.31, 0.696, 0.34), 5.4 * s, True, 0.74),
                     (_pt_1a(+0.47, 0.574, 0.34), _pt_1a(+0.38, 0.548, 0.34), 5.0 * s, True, 0.68),
                 ],
             ),
@@ -1032,6 +1033,7 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                     (+0.60, 0.566, 0.154, 0.096, -14.0, +0.72),  # Warm sunlit cream mid-right curving crest
                     (+0.75, 0.534, 0.164, 0.104, -15.0, +0.72),  # Organic curving ascending sunlit billow
                     (+0.88, 0.506, 0.160, 0.100, -17.0, +0.70),  # Outer-right tapering sunlit puff (x >= 0.84)
+                    (+0.585, 0.486, 0.112, 0.050, -15.0, +0.84),  # Round 167 curving sunlit upper-right crown crest (below y=0.46, left of right grass)
                     (+0.67, 0.532, 0.068, 0.044, -18.0, +0.78),  # Curving warm-cream 笔锋 upper-edge sub-puff
                     (+0.80, 0.496, 0.058, 0.036, -16.0, +0.78),  # Round 157 outer-right sunlit 笔锋 crown puff
                     (+0.63, 0.664, 0.102, 0.042, -10.0, -0.82),  # Round 157 cooler slate-violet core underside
@@ -1492,7 +1494,8 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
         yr_c = yrf * float(H)
         sway_c = 0.036 * math.sin(s_g * 0.76 + ci_a * 0.92) + 0.018 * math.cos(s_g * 1.18 - ci_a * 0.61)
         xt_c = xtf * float(W) + sway_c * float(W) * 0.14 - 0.03 * dive_acc * float(W)
-        yt_c = max(0.045 * float(H), (ytf - 0.035 * dive_acc) * float(H))
+        ytf_r167 = ytf + 0.118 * max(0.0, 0.45 - ytf) / 0.45  # Round 167: let upper-flank cerulean sky breathe cleanly (B>G >= 0.58)
+        yt_c = max(0.085 * float(H), (ytf_r167 - 0.035 * dive_acc) * float(H))
         dy_c = max(48.0 * s, yr_c - yt_c)
         sag_c = -in_sgn_c * dy_c * sagf
         droop_c = in_sgn_c * dy_c * (0.13 if ci_a >= 20 else 0.11)
@@ -1512,18 +1515,18 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     c_r159_flank_ochre = np.array([0.608, 0.580, 0.231], dtype=np.float32)  # #9B943B warm-ochre flat-brush flank mass
     c_r159_flank_gold  = np.array([0.769, 0.722, 0.306], dtype=np.float32)  # #C4B84E sunlit warm-ochre tuft crest
     r159_mid_flank_tufts = [
-        (-1.0, -0.02, 0.92, 0.19, 0.36, 30.0, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
-        (-1.0,  0.03, 0.96, 0.24, 0.48, 28.5, 0.19, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
-        (-1.0, -0.01, 0.74, 0.16, 0.24, 27.0, 0.21, c_r159_flank_umber, c_r159_flank_ochre, c_r159_flank_gold),
-        (-1.0,  0.06, 1.00, 0.27, 0.62, 26.0, 0.18, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
-        (-1.0, -0.02, 0.58, 0.12, 0.18, 25.0, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
-        (-1.0,  0.08, 0.98, 0.22, 0.56, 26.5, 0.19, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
-        (+1.0,  1.02, 0.92, 0.82, 0.38, 29.0, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
-        (+1.0,  0.97, 0.96, 0.78, 0.50, 27.5, 0.19, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
-        (+1.0,  1.01, 0.74, 0.85, 0.26, 26.0, 0.21, c_r159_flank_umber, c_r159_flank_ochre, c_r159_flank_gold),
-        (+1.0,  0.94, 1.00, 0.76, 0.64, 25.5, 0.18, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
-        (+1.0,  1.02, 0.58, 0.89, 0.20, 24.0, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
-        (+1.0,  0.92, 0.98, 0.80, 0.58, 26.0, 0.19, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
+        (-1.0, -0.02, 0.92, 0.19, 0.46, 26.0, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
+        (-1.0,  0.03, 0.96, 0.24, 0.52, 26.0, 0.19, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
+        (-1.0, -0.01, 0.82, 0.15, 0.44, 22.0, 0.21, c_r159_flank_umber, c_r159_flank_ochre, c_r159_flank_gold),
+        (-1.0,  0.06, 1.00, 0.27, 0.62, 25.0, 0.18, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
+        (-1.0, -0.02, 0.76, 0.12, 0.42, 20.0, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
+        (-1.0,  0.08, 0.98, 0.22, 0.56, 25.5, 0.19, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
+        (+1.0,  1.02, 0.92, 0.82, 0.47, 25.0, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
+        (+1.0,  0.97, 0.96, 0.78, 0.53, 25.5, 0.19, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
+        (+1.0,  1.01, 0.82, 0.85, 0.45, 21.5, 0.21, c_r159_flank_umber, c_r159_flank_ochre, c_r159_flank_gold),
+        (+1.0,  0.94, 1.00, 0.76, 0.64, 24.5, 0.18, c_r159_flank_olive, c_r159_flank_ochre, c_r159_flank_gold),
+        (+1.0,  1.02, 0.76, 0.89, 0.43, 19.5, 0.20, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
+        (+1.0,  0.92, 0.98, 0.80, 0.58, 25.0, 0.19, c_r159_flank_umber, c_r159_flank_olive, c_r159_flank_ochre),
     ]
     for bi_159, (b_side9, xrf9, yrf9, xtf9, ytf9, hwb9, sagf9, cb9, cu9, cr9) in enumerate(r159_mid_flank_tufts):
         in_sgn9 = -b_side9
@@ -1548,18 +1551,18 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     c_r153_gold_wheat  = np.array([0.894, 0.824, 0.392], dtype=np.float32)  # #E4D264 Round 157 warm golden-olive sunlit crest stroke
     c_r157_olive_brown = np.array([0.165, 0.192, 0.063], dtype=np.float32)  # #2A3110 Round 157 layered dark olive-brown base stroke
     r153_broad_flank_specs = [
-        (-1.0, -0.025, 0.94, 0.215, 0.240, 25.0, 0.24, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.94),
-        (-1.0,  0.015, 0.98, 0.255, 0.340, 23.5, 0.23, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
-        (-1.0, -0.018, 0.76, 0.185, 0.165, 22.5, 0.25, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.95),
-        (-1.0,  0.045, 1.00, 0.280, 0.470, 22.0, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
-        (-1.0, -0.020, 0.62, 0.145, 0.120, 20.5, 0.24, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.92),
-        (-1.0,  0.032, 0.88, 0.235, 0.295, 21.5, 0.24, c_r157_olive_brown, c_r153_olive_ochre, c_ochre_sun,       0.92),
-        (+1.0,  1.025, 0.94, 0.798, 0.245, 23.5, 0.24, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.94),
-        (+1.0,  0.985, 0.98, 0.775, 0.345, 22.0, 0.23, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
-        (+1.0,  1.018, 0.76, 0.825, 0.170, 21.0, 0.25, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.95),
-        (+1.0,  0.955, 1.00, 0.760, 0.500, 20.5, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
-        (+1.0,  1.020, 0.62, 0.865, 0.125, 19.0, 0.24, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.92),
-        (+1.0,  1.025, 1.00, 0.920, 0.760, 21.0, 0.22, c_r157_olive_brown, c_r153_olive_ochre, c_ochre_sun,       0.92),
+        (-1.0, -0.025, 0.94, 0.205, 0.380, 21.0, 0.23, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.94),
+        (-1.0,  0.015, 0.98, 0.245, 0.440, 20.5, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
+        (-1.0, -0.018, 0.80, 0.165, 0.330, 19.0, 0.24, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.95),
+        (-1.0,  0.045, 1.00, 0.275, 0.510, 20.0, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
+        (-1.0, -0.020, 0.72, 0.130, 0.310, 17.5, 0.23, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.92),
+        (-1.0,  0.032, 0.90, 0.225, 0.400, 19.5, 0.23, c_r157_olive_brown, c_r153_olive_ochre, c_ochre_sun,       0.92),
+        (+1.0,  1.025, 0.94, 0.805, 0.385, 20.5, 0.23, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.94),
+        (+1.0,  0.985, 0.98, 0.778, 0.445, 19.5, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
+        (+1.0,  1.018, 0.80, 0.840, 0.335, 18.5, 0.24, c_ochre_mid,        c_ochre_edge,       c_r153_gold_wheat, 0.95),
+        (+1.0,  0.955, 1.00, 0.760, 0.520, 19.5, 0.22, c_ochre_mid,        c_r153_gold_wheat,  c_ochre_sun,       0.95),
+        (+1.0,  1.020, 0.72, 0.875, 0.315, 17.0, 0.23, c_r157_olive_brown, c_r153_olive_ochre, c_r153_gold_wheat, 0.92),
+        (+1.0,  1.025, 1.00, 0.920, 0.760, 20.0, 0.22, c_r157_olive_brown, c_r153_olive_ochre, c_ochre_sun,       0.92),
     ]
     for bi_153, (b_side, xrf, yrf, xtf, ytf, hwb, sagf, cb_b, cu_b, cr_b, rs_b) in enumerate(r153_broad_flank_specs):
         in_sgn_b = -b_side
@@ -1586,18 +1589,18 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
     c_r165_warm_ochre = np.array([0.718, 0.643, 0.267], dtype=np.float32)  # #B7A444 warm-ochre gouache brushwork taper
     c_r165_ochre_rim  = np.array([0.839, 0.761, 0.345], dtype=np.float32)  # #D6C258 sunlit warm-ochre taper rim
     r165_arch_taper_specs = [
-        (-1.0, -0.028, 0.90, 0.205, 0.215, 28.5, 0.24, c_r165_dark_olive, c_r165_olive_body, c_r165_ochre_rim, 0.90),
-        (-1.0,  0.008, 0.96, 0.248, 0.325, 27.5, 0.23, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
-        (-1.0, -0.020, 0.72, 0.175, 0.155, 26.0, 0.25, c_r165_dark_olive, c_r165_warm_ochre, c_r165_ochre_rim, 0.92),
-        (-1.0,  0.042, 0.99, 0.274, 0.455, 26.5, 0.22, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
-        (-1.0, -0.024, 0.56, 0.135, 0.115, 23.5, 0.24, c_r165_dark_olive, c_r165_olive_body, c_r165_warm_ochre, 0.88),
-        (-1.0,  0.068, 1.00, 0.298, 0.575, 25.5, 0.21, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
-        (+1.0,  1.028, 0.90, 0.802, 0.220, 27.5, 0.24, c_r165_dark_olive, c_r165_olive_body, c_r165_ochre_rim, 0.90),
-        (+1.0,  0.992, 0.96, 0.768, 0.330, 26.5, 0.23, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
-        (+1.0,  1.020, 0.72, 0.832, 0.160, 25.0, 0.25, c_r165_dark_olive, c_r165_warm_ochre, c_r165_ochre_rim, 0.92),
-        (+1.0,  0.958, 0.99, 0.746, 0.468, 26.0, 0.22, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
-        (+1.0,  1.024, 0.56, 0.870, 0.120, 23.0, 0.24, c_r165_dark_olive, c_r165_olive_body, c_r165_warm_ochre, 0.88),
-        (+1.0,  0.932, 1.00, 0.722, 0.580, 25.0, 0.21, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
+        (-1.0, -0.028, 0.94, 0.185, 0.465, 19.5, 0.22, c_r165_dark_olive, c_r165_olive_body, c_r165_ochre_rim, 0.90),
+        (-1.0,  0.008, 0.98, 0.228, 0.515, 19.0, 0.21, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
+        (-1.0, -0.020, 0.84, 0.155, 0.435, 18.0, 0.23, c_r165_dark_olive, c_r165_warm_ochre, c_r165_ochre_rim, 0.92),
+        (-1.0,  0.042, 0.99, 0.258, 0.565, 19.0, 0.21, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
+        (-1.0, -0.024, 0.76, 0.125, 0.425, 16.5, 0.22, c_r165_dark_olive, c_r165_olive_body, c_r165_warm_ochre, 0.88),
+        (-1.0,  0.068, 1.00, 0.285, 0.625, 18.5, 0.20, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
+        (+1.0,  1.028, 0.94, 0.822, 0.470, 19.0, 0.22, c_r165_dark_olive, c_r165_olive_body, c_r165_ochre_rim, 0.90),
+        (+1.0,  0.992, 0.98, 0.782, 0.520, 18.5, 0.21, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
+        (+1.0,  1.020, 0.84, 0.852, 0.440, 17.5, 0.23, c_r165_dark_olive, c_r165_warm_ochre, c_r165_ochre_rim, 0.92),
+        (+1.0,  0.958, 0.99, 0.752, 0.570, 18.5, 0.21, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
+        (+1.0,  1.024, 0.76, 0.880, 0.430, 16.5, 0.22, c_r165_dark_olive, c_r165_olive_body, c_r165_warm_ochre, 0.88),
+        (+1.0,  0.932, 1.00, 0.728, 0.630, 18.0, 0.20, c_r165_warm_ochre, c_r165_ochre_rim,  c_ochre_sun,      0.94),
     ]
     for bi_165, (b_side5, xrf5, yrf5, xtf5, ytf5, hwb5, sagf5, cb5, cu5, cr5, rs5) in enumerate(r165_arch_taper_specs):
         in_sgn5 = -b_side5
