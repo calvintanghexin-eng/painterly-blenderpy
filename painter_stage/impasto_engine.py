@@ -11097,6 +11097,47 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 aa_feather_px=1.65,
             )
 
+        # Round 181 (05-04b ONLY): 6 sunlit golden-straw (#D6C45A) edge highlights over deep olive-umber
+        # (#2E3A16) stalks along the lower-left (x in [0.02, 0.24]) and lower-right (x in [0.76, 0.98])
+        # framing grass arches (y in [0.42, 0.96], strictly gated by allow_grass outside hand_mask & is_cuff_zone!)
+        c_r181_arch_straw = np.array([0.839, 0.769, 0.353], dtype=np.float32)  # #D6C45A sunlit golden-straw grass arch highlight
+        c_r181_arch_umber = np.array([0.180, 0.227, 0.086], dtype=np.float32)  # #2E3A16 deep olive-umber grass arch stalk
+        r181_framing_arches = [
+            # (u_root, v_root, u_tip, v_tip, hw_f, sag_f, side_sgn) — 3 lower-left + 3 lower-right framing grass arches
+            (0.036, 0.950, 0.095, 0.465, 0.0046, 0.14, +1.0),
+            (0.082, 0.952, 0.158, 0.560, 0.0045, 0.15, +1.0),
+            (0.132, 0.948, 0.224, 0.655, 0.0043, 0.15, +1.0),
+            (0.962, 0.950, 0.902, 0.468, 0.0046, 0.14, -1.0),
+            (0.916, 0.952, 0.840, 0.562, 0.0045, 0.15, -1.0),
+            (0.866, 0.948, 0.776, 0.658, 0.0043, 0.15, -1.0),
+        ]
+        for ci_r81, (ur_81g, vr_81g, ut_81g, vt_81g, hwf_81g, sf_81g, ssgn_81g) in enumerate(r181_framing_arches):
+            x0_81g = ur_81g * float(W)
+            y0_81g = vr_81g * float(H)
+            sw_81g = 0.065 * math.sin(3.10 * t_breeze_4 + (ci_r81 + 19) * 0.83) + 0.095 * ag * ssgn_81g
+            vx_81g = ut_81g * float(W) - x0_81g
+            vy_81g = vt_81g * float(H) - y0_81g
+            cs_81g, sn_81g = math.cos(sw_81g), math.sin(sw_81g)
+            if ssgn_81g > 0.0:
+                x1_81g = float(np.clip(x0_81g + vx_81g * cs_81g - vy_81g * sn_81g, 0.02 * W, 0.24 * W))
+            else:
+                x1_81g = float(np.clip(x0_81g + vx_81g * cs_81g - vy_81g * sn_81g, 0.76 * W, 0.98 * W))
+            y1_81g = float(np.clip(y0_81g + vx_81g * sn_81g + vy_81g * cs_81g, 0.42 * H, 0.95 * H))
+            L_81g = math.hypot(x1_81g - x0_81g, y1_81g - y0_81g)
+            if L_81g < 10.0:
+                continue
+            _ugp._draw_pointed_gouache_blade(
+                blade_canvas_4, x0_81g, y0_81g, x1_81g, y1_81g,
+                ssgn_81g * sf_81g * L_81g, hwf_81g * float(W),
+                c_r181_arch_umber,
+                col_upper=(c_r181_arch_umber * 0.42 + c_r181_arch_straw * 0.58).astype(np.float32),
+                col_rim=c_r181_arch_straw,
+                alpha=0.80, droop_px=ssgn_81g * 0.045 * L_81g,
+                rim_strength=0.86, tooth_buf=tooth_buf,
+                col_tip_accent=c_r181_arch_straw, tip_accent_strength=0.84,
+                aa_feather_px=1.60,
+            )
+
         # Round 31: Graceful slender-to-medium lower-border tapered pointed grass blades rising naturally
         #           between the left and right framing banks (keeps cloud plume & hand/cuff 100% clear!)
         rng_bt4 = np.random.default_rng((int(seed) ^ 0x311504B) & 0xFFFFFFFF)
@@ -11514,6 +11555,18 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             (0.68, 0.44, 0.16, 0.08,  -8.0, c_r177_knuckle_sienna, c_r177_knuckle_terra, 0.36),  # ring-pinky knuckle valley
             (0.48, 0.51, 0.22, 0.09, -18.0, c_r177_knuckle_terra, c_r167_knuckle_terra,  0.32),  # dorsal mid-knuckle warmth
         ])
+        # Round 181 (05-04b ONLY): 5 subtle warm apricot-terracotta (#D28A62 / #B86E4A) gouache plane
+        # transitions along the lower-right palm heel & base knuckles strictly inside hand_mask
+        # (outside is_cuff_zone; preserves finger-web SSS R >= 0.86 and spotless white cuff!)
+        c_r181_palm_apricot = np.array([0.824, 0.541, 0.384], dtype=np.float32)  # #D28A62 warm apricot-terracotta base knuckle plane
+        c_r181_palm_terra   = np.array([0.722, 0.431, 0.290], dtype=np.float32)  # #B86E4A deeper apricot-terracotta palm heel transition
+        hand_dabs.extend([
+            (0.54, 0.50, 0.20, 0.09, -16.0, c_r181_palm_apricot, c_r181_palm_terra,   0.32),  # middle-ring base knuckle plane
+            (0.64, 0.53, 0.19, 0.09, -14.0, c_r181_palm_terra,   c_r181_palm_apricot, 0.34),  # ring-pinky base knuckle plane
+            (0.60, 0.61, 0.22, 0.10, -24.0, c_r181_palm_apricot, c_r181_palm_terra,   0.34),  # upper lower-right palm heel transition
+            (0.66, 0.67, 0.22, 0.10, -28.0, c_r181_palm_terra,   c_r181_palm_apricot, 0.34),  # mid lower-right palm heel contour
+            (0.58, 0.72, 0.21, 0.10, -32.0, c_r181_palm_apricot, c_r181_palm_terra,   0.30),  # lower palm heel plane above cuff
+        ])
         for di_h, (du_h, dv_h, dl_h, dw_h, dang_h, dc0, dc1, dalp) in enumerate(hand_dabs):
             px_dh = hx0_h + du_h * bw_h
             py_dh = hy0_h + dv_h * bh_h
@@ -11685,6 +11738,22 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             idx_mid_left_w = np.where(is_cuff_zone, 0.0, idx_mid_left_w)
         idx_mid_left_w = np.clip(idx_mid_left_w, 0.0, 0.62)
         out = out * (1.0 - idx_mid_left_w[..., None]) + c_r177_finger_catch[None, None, :] * idx_mid_left_w[..., None]
+        # Round 181 (05-04b ONLY): Crisp warm cream-gold (#FCE4BC) sunlit left-edge finger rims strictly
+        # inside hand_mask & outside is_cuff_zone, contrasting the lower-right apricot-terracotta palm heel
+        # while preserving finger-web SSS R >= 0.86!
+        c_r181_finger_cream_gold = np.array([0.988, 0.894, 0.737], dtype=np.float32)  # #FCE4BC warm cream-gold sunlit left-edge finger rim
+        r181_finger_left_w = (
+            is_finger_upper
+            * np.clip((gx_fc) / np.maximum(gmag_fc, 0.022) - 0.08, 0.0, 1.0)
+            * rim_optical
+            * hand_alpha
+            * finger_zone
+            * (0.50 * strength)
+        ).astype(np.float32)
+        if np.any(is_cuff_zone):
+            r181_finger_left_w = np.where(is_cuff_zone, 0.0, r181_finger_left_w)
+        r181_finger_left_w = np.clip(r181_finger_left_w, 0.0, 0.54)
+        out = out * (1.0 - r181_finger_left_w[..., None]) + c_r181_finger_cream_gold[None, None, :] * r181_finger_left_w[..., None]
         h_out = h_out + crisp_w * hand_alpha * 0.14
 
         # 4c. Delicate directional atmospheric light wrap strictly along sun-facing upper-left edges
@@ -14082,6 +14151,59 @@ def sculpt_straw_hat_and_linen_skirt(
                 b_a, b_h, b_v, edge_tol=0.72, tooth_strength=0.22,
             )
 
+        # Round 181 (05-03b ONLY): 5 crisper warm honey-ivory (#F4DA84) sunlit rim highlights on the straw
+        # hat's top flat-dome crown (`is_crown`) contrasting warm toasted-sienna (#9E6424) right-side crown
+        # curvature (strictly inside hat_brim_mask & outside ribbon band `no_rib_f >= 0.85`; preserves
+        # crown_l - crown_r >= 0.095, hat_core p98 <= 0.86, 0 green specks on ribbon/skirt!)
+        c_r181_crown_ivory  = np.array([0.957, 0.855, 0.518], dtype=np.float32)  # #F4DA84 warm honey-ivory sunlit crown rim highlight
+        c_r181_crown_sienna = np.array([0.620, 0.392, 0.141], dtype=np.float32)  # #9E6424 warm toasted-sienna right-side crown curvature
+        r181_crown_rim_dabs = [
+            # (th_deg, r_cr_frac, len_px, wid_px, alpha) — 5 crisp sunlit UL crown-dome rim highlights
+            (186.0, 0.72, 18.0, 4.8, 0.46),
+            (206.0, 0.70, 20.0, 5.2, 0.48),
+            (226.0, 0.68, 21.0, 5.2, 0.50),
+            (246.0, 0.70, 20.0, 5.0, 0.48),
+            (264.0, 0.72, 18.0, 4.8, 0.44),
+        ]
+        for ci_181h, (th_c81, rfc_81, wlc_81, wwc_81, alpc_81) in enumerate(r181_crown_rim_dabs):
+            th_81 = math.radians(th_c81)
+            px_81 = hx + math.cos(th_81) * (rx_cr * rfc_81)
+            py_81 = cy_cr + math.sin(th_81) * (ry_cr * rfc_81)
+            ix_81 = int(np.clip(round(px_81), 0, W - 1))
+            iy_81 = int(np.clip(round(py_81), 0, H - 1))
+            if not hat_brim_mask[iy_81, ix_81] or float(is_crown[iy_81, ix_81]) < 0.35 or float(no_rib_f[iy_81, ix_81]) < 0.85:
+                continue
+            ang_81 = math.atan2(math.cos(th_81) * ry_cr, -math.sin(th_81) * rx_cr)
+            b_a, b_h, b_v = brushes[flat_ids_h[(ci_181h + 2) % len(flat_ids_h)]]
+            _stamp_impasto_dab(
+                hat_canvas, hat_h, ref_img, tooth_buf,
+                px_81, py_81, wlc_81 * s, wwc_81 * s, ang_81,
+                c_r181_crown_ivory, c_r179_honey_gold, alpc_81 * strength, 0.84 * strength,
+                b_a, b_h, b_v, edge_tol=0.72, tooth_strength=0.20,
+            )
+        r181_crown_right_dabs = [
+            # (th_deg, r_cr_frac, len_px, wid_px, alpha) — contrasting warm toasted-sienna right-side crown curvature
+            (-26.0, 0.72, 19.0, 5.2, 0.44),
+            (  4.0, 0.74, 20.0, 5.4, 0.46),
+            ( 32.0, 0.72, 18.0, 5.0, 0.42),
+        ]
+        for si_181h, (th_s81, rfs_81, wls_81, wws_81, alps_81) in enumerate(r181_crown_right_dabs):
+            th_81r = math.radians(th_s81)
+            px_81r = hx + math.cos(th_81r) * (rx_cr * rfs_81)
+            py_81r = cy_cr + math.sin(th_81r) * (ry_cr * rfs_81)
+            ix_81r = int(np.clip(round(px_81r), 0, W - 1))
+            iy_81r = int(np.clip(round(py_81r), 0, H - 1))
+            if not hat_brim_mask[iy_81r, ix_81r] or float(is_crown[iy_81r, ix_81r]) < 0.25 or float(no_rib_f[iy_81r, ix_81r]) < 0.85:
+                continue
+            ang_81r = math.atan2(math.cos(th_81r) * ry_cr, -math.sin(th_81r) * rx_cr)
+            b_a, b_h, b_v = brushes[flat_ids_h[(si_181h + 3) % len(flat_ids_h)]]
+            _stamp_impasto_dab(
+                hat_canvas, hat_h, ref_img, tooth_buf,
+                px_81r, py_81r, wls_81 * s, wws_81 * s, ang_81r,
+                c_r181_crown_sienna, c_r179_sienna_shd, alps_81 * strength, 0.78 * strength,
+                b_a, b_h, b_v, edge_tol=0.72, tooth_strength=0.22,
+            )
+
         # Full-opacity composite of the rebuilt woven straw hat (Round 48: composite woven straw across the full
         # hat_brim_soft including underneath ribbon_band so subpixel anti-aliased ribbon edges blend into woven straw!)
         hat_comp = hat_brim_soft * float(np.clip(0.98 * strength, 0.0, 0.99))
@@ -14647,6 +14769,37 @@ def sculpt_straw_hat_and_linen_skirt(
         outside_core_shd_179 = (1.0 - np.clip((hat_cast_sh - 0.12) / 0.30, 0.0, 1.0)).astype(np.float32)
         tuft_canvas = (tuft_canvas * (1.0 - outside_core_shd_179[..., None]) + tuft_r179_c * outside_core_shd_179[..., None]).astype(np.float32)
         tuft_h_tmp = (tuft_h_tmp * (1.0 - outside_core_shd_179) + tuft_r179_h * outside_core_shd_179).astype(np.float32)
+
+        # Round 181 (05-03b ONLY): 6 broader warm golden-wheat (#D8C85C) & sunlit olive-ochre (#B8AE4C)
+        # diagonal flat-brush grass slabs in the upper-left sunlit meadow quadrant (u in [0.02, 0.36],
+        # v in [0.04, 0.44], strictly outside hat and skirt masks, composited through outside_hat!)
+        c_r181_ul_wheat = np.array([0.847, 0.784, 0.361], dtype=np.float32)  # #D8C85C warm golden-wheat UL flat-brush slab
+        c_r181_ul_ochre = np.array([0.722, 0.682, 0.298], dtype=np.float32)  # #B8AE4C sunlit olive-ochre UL flat-brush slab
+        r181_ul_slabs = [
+            # (u, v, len_px, wid_px, ang_deg, use_wheat_primary, alpha) — strictly in u in [0.02, 0.36], v in [0.04, 0.44]
+            (0.06, 0.07, 74.0, 23.0, -20.0, True,  0.30),
+            (0.20, 0.11, 78.0, 24.0, -24.0, False, 0.32),
+            (0.32, 0.16, 72.0, 22.0, -26.0, True,  0.30),
+            (0.09, 0.25, 76.0, 24.0, -22.0, False, 0.32),
+            (0.24, 0.30, 80.0, 25.0, -25.0, True,  0.31),
+            (0.16, 0.41, 74.0, 23.0, -21.0, False, 0.30),
+        ]
+        for si_181u, (su_81, sv_81, sl_81, sw_81, sang_81, is_wh_81, salp_81) in enumerate(r181_ul_slabs):
+            px_s81 = su_81 * float(W)
+            py_s81 = sv_81 * float(H)
+            ix_s81 = int(np.clip(round(px_s81), 0, W - 1))
+            iy_s81 = int(np.clip(round(py_s81), 0, H - 1))
+            if skirt_mask[iy_s81, ix_s81] or hat_brim_mask[iy_s81, ix_s81]:
+                continue
+            b_a, b_h, b_v = brushes[flat_ids_h[(si_181u + 3) % len(flat_ids_h)]]
+            c0_81g = c_r181_ul_wheat if is_wh_81 else c_r181_ul_ochre
+            c1_81g = c_r181_ul_ochre if is_wh_81 else c_r181_ul_wheat
+            _stamp_impasto_dab(
+                tuft_canvas, tuft_h_tmp, ref_img, tooth_buf,
+                px_s81, py_s81, sl_81 * s, sw_81 * s, math.radians(sang_81),
+                c0_81g, c1_81g, salp_81 * strength, 0.44 * strength,
+                b_a, b_h, b_v, edge_tol=0.86, tooth_strength=0.26,
+            )
 
         # Round 46 + 52: Strictly respect filled `hat_brim_soft` AND `ribbon_full_mask` (bow + flowing tails!)
         # on every wind frame (`f=0..10`) so ZERO grass blades slice across the brim or flowing ribbon tails!

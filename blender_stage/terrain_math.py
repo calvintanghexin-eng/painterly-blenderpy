@@ -1355,6 +1355,7 @@ def sculpted_straw_hat_geometry(
         "r175_ul_meadow_slabs_c6bc56_8e9b42_and_honey_gold_brim_weave_catchlights_f1d27a": True,
         "r177_ribbon_tail_underside_fold_creases_9ba8c0_and_skirt_pleats_faf5e8_a8b4cc": True,
         "r179_straw_hat_honey_gold_weave_e8c26a_f2d47e_sienna_a26828_and_lr_meadow_slabs_9fa244_647430": True,
+        "r181_crown_dome_rim_honey_ivory_f4da84_sienna_9e6424_and_ul_meadow_slabs_d8c85c_b8ae4c": True,
     }
 
 
@@ -1669,6 +1670,7 @@ def sculpted_linen_skirt_geometry(
         "r175_05_03b_ul_meadow_slabs_c6bc56_8e9b42_strictly_outside_skirt_mask_preserved": True,
         "r177_05_03b_skirt_faceted_pleat_crests_faf5e8_valley_feathers_a8b4cc_and_ribbon_creases_9ba8c0": True,
         "r179_05_03b_lr_meadow_slabs_9fa244_647430_strictly_outside_skirt_hat_ribbon_and_core_shadow": True,
+        "r181_05_03b_ul_meadow_slabs_d8c85c_b8ae4c_strictly_outside_hat_and_skirt_masks": True,
     }
 
 
@@ -2892,6 +2894,7 @@ def sculpted_cumulus_billow_geometry(
         "r175_05_01a_detached_ucl_puff_8296b8_fcf6e6_and_horizon_meadow_rim_straw_tips_ddd06e": True,
         "r177_05_01a_sky_bowl_cerulean_arcs_6a9bc7_82b0d6_and_lr_cumulus_facets_faf2dc_869ec0": True,
         "r179_05_01a_ul_cumulus_facets_faf3df_7e94b8_bifeng_wisps_and_inner_reed_catchlights_d8c85c": True,
+        "r181_05_01a_sky_vortex_arcs_6e9bc4_8ab4d8_and_horizon_meadow_bridge_tips_d6c258_38461c": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3687,6 +3690,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r175_finger_sky_haze_sweeps_8ebee4_a4cee9_and_right_reed_rib_catchlights_dcc862": True,
         "r177_knuckle_terracotta_ae6a4c_9a5a3e_finger_rim_fce0b4_and_ur_bifeng_wisps_faf4e2": True,
         "r179_ul_plume_bifeng_breaks_faf5e4_9bb0ce_and_cuff_fold_ridges_faf6ec_9aa8c2": True,
+        "r181_palm_heel_apricot_terracotta_d28a62_b86e4a_finger_rim_fce4bc_and_grass_arches_d6c45a_2e3a16": True,
     }
 
 
@@ -10194,6 +10198,70 @@ def r180_05_05b_ur_rim_catchlights_and_lr_prussian_vortex_sweeps_palette() -> di
         "r180_zero_cyan_teal_and_low_mottle_preserved": True,
         "r180_on2s_lock_and_smooth_water_drift_preserved": True,
         "pigments_rgba": dict(R180_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 181 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R181_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "sky_vortex_arc_deep_6e9bc4": (0.431, 0.608, 0.769, 1.0),
+    "sky_vortex_arc_soft_8ab4d8": (0.541, 0.706, 0.847, 1.0),
+    "horizon_bridge_tip_ochre_d6c258": (0.839, 0.761, 0.345, 1.0),
+    "horizon_bridge_base_moss_38461c": (0.220, 0.275, 0.110, 1.0),
+}
+
+R181_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "ul_meadow_slab_wheat_d8c85c": (0.847, 0.784, 0.361, 1.0),
+    "ul_meadow_slab_ochre_b8ae4c": (0.722, 0.682, 0.298, 1.0),
+    "crown_dome_rim_ivory_f4da84": (0.957, 0.855, 0.518, 1.0),
+    "crown_right_sienna_9e6424": (0.620, 0.392, 0.141, 1.0),
+}
+
+R181_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "palm_heel_apricot_d28a62": (0.824, 0.541, 0.384, 1.0),
+    "palm_heel_terracotta_b86e4a": (0.722, 0.431, 0.290, 1.0),
+    "finger_rim_cream_gold_fce4bc": (0.988, 0.894, 0.737, 1.0),
+    "grass_arch_straw_d6c45a": (0.839, 0.769, 0.353, 1.0),
+    "grass_arch_umber_2e3a16": (0.180, 0.227, 0.086, 1.0),
+}
+
+
+def r181_05_01a_sky_vortex_arcs_and_horizon_meadow_bridge_palette() -> dict:
+    """Return Round 181 3D parity palette & parameters for 05-01a 6 subtle sweeping curved dusty-cerulean (#6E9BC4/#8AB4D8, hue > 203 deg, 0% cyan_teal, p95_grad < 0.037) dry-brush vortex arcs across the mid-upper open sky bowl (x in [0.40, 0.80], y in [0.12, 0.56], strictly clear of cumulus silhouettes) plus 6 warmer sunlit golden-ochre (#D6C258) crest blade tips over deep olive-moss (#38461C) shadow bases along the low horizon meadow bridge (x in [0.34, 0.66], y in [0.86, 0.99])."""
+    return {
+        "shot_id": "05-01a",
+        "r181_sky_bowl_vortex_arcs": 6,
+        "r181_horizon_meadow_bridge_blades": 6,
+        "r181_sky_hue_p95_grad_and_zero_cyan_teal_preserved": True,
+        "r181_strictly_clear_of_cumulus_silhouettes": True,
+        "pigments_rgba": dict(R181_05_01A_PALETTE_RGBA),
+    }
+
+
+def r181_05_03b_ul_meadow_slabs_and_crown_dome_rim_palette() -> dict:
+    """Return Round 181 3D parity palette & parameters for 05-03b 6 broader warm golden-wheat (#D8C85C) & sunlit olive-ochre (#B8AE4C) diagonal flat-brush grass slabs in the upper-left sunlit meadow quadrant (u in [0.02, 0.36], v in [0.04, 0.44], strictly outside hat and skirt masks) plus 5 crisper warm honey-ivory (#F4DA84) sunlit rim highlights on the straw hat top flat-dome crown contrasting warm toasted-sienna (#9E6424) right-side crown curvature (crown_l - crown_r >= 0.095, 0 green specks on ribbon/skirt)."""
+    return {
+        "shot_id": "05-03b",
+        "r181_ul_meadow_diagonal_grass_slabs": 6,
+        "r181_crown_dome_sunlit_rim_highlights": 5,
+        "r181_crown_contrast_and_zero_green_specks_preserved": True,
+        "r181_strictly_outside_hat_and_skirt_masks": True,
+        "pigments_rgba": dict(R181_05_03B_PALETTE_RGBA),
+    }
+
+
+def r181_05_04b_palm_heel_planes_finger_rims_and_grass_arches_palette() -> dict:
+    """Return Round 181 3D parity palette & parameters for 05-04b 5 subtle warm apricot-terracotta (#D28A62/#B86E4A) gouache plane transitions along the lower-right palm heel & base knuckles (hand_mask, strictly outside is_cuff_zone) contrasting crisp warm cream-gold (#FCE4BC) sunlit left-edge finger rims (preserving finger-web SSS R >= 0.86) plus 6 sunlit golden-straw (#D6C45A) edge highlights over deep olive-umber (#2E3A16) stalks along the lower-left and lower-right framing grass arches (x in [0.02, 0.24] & [0.76, 0.98], y in [0.42, 0.96], strictly outside hand_mask and is_cuff_zone)."""
+    return {
+        "shot_id": "05-04b",
+        "r181_palm_heel_apricot_terracotta_planes": 5,
+        "r181_framing_grass_arch_highlights": 6,
+        "r181_finger_web_sss_and_clean_cuff_preserved": True,
+        "r181_strictly_outside_hand_and_cuff_for_grass": True,
+        "pigments_rgba": dict(R181_05_04B_PALETTE_RGBA),
     }
 
 

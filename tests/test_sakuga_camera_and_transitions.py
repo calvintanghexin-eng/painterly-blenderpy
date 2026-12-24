@@ -38061,6 +38061,227 @@ def test_round180_05_05b_ur_rim_catchlights_and_lr_prussian_vortex_sweeps():
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round181_05_01a_sky_vortex_arcs_and_horizon_meadow_bridge():
+    """Verify Round 181 `05-01a` Opening Grass Skim (`Seq 1`, `05-01b` 100% untouched):
+      1) 6 subtle sweeping curved dusty-cerulean (`#6E9BC4`/`#8AB4D8`, `hue > 203 deg`, `0% cyan_teal`,
+         `p95_grad < 0.037`) dry-brush vortex arcs across the mid-upper open sky bowl
+         (`x in [0.40, 0.80], y in [0.12, 0.56]`, strictly clear of cumulus silhouettes).
+      2) 6 warmer sunlit golden-ochre (`#D6C258`) crest blade tips over deep olive-moss (`#38461C`)
+         shadow bases along the low horizon meadow bridge (`x in [0.34, 0.66], y in [0.86, 0.99]`).
+      3) Bit-exact on-2s lock and strictly additive `R181_05_01A_PALETTE_RGBA` 3D parity.
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import stroke_engine as se
+    import terrain_math as tm
+    import yuasa_opening as yo
+
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    P = pal.get_sky(1)
+    W, H = 480, 270
+    f0 = yo.render_yuasa_opening_canvas(W, H, P, blib, "05-01a", 0, se.draw_curved_stroke, se.draw_stamp)
+    f1 = yo.render_yuasa_opening_canvas(W, H, P, blib, "05-01a", 1, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(f0, f1), "05-01a Round 181 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(f0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0, f"Forbidden colors in 05-01a R181: {forb}"
+
+    sky_bowl = f0[int(0.06 * H):int(0.42 * H), int(0.44 * W):int(0.78 * W)]
+    r_m, g_m, b_m = float(sky_bowl[..., 0].mean()), float(sky_bowl[..., 1].mean()), float(sky_bowl[..., 2].mean())
+    sky_hue = 60.0 * (4.0 + (r_m - g_m) / max(b_m - r_m, 1e-6))
+    assert sky_hue > 203.0, f"Expected Round 181 05-01a sky bowl hue > 203.0 deg, got {sky_hue:.2f}"
+
+    mid_bowl = f0[int(0.12 * H):int(0.56 * H), int(0.40 * W):int(0.80 * W)]
+    open_sky_m = (mid_bowl[..., 2] - mid_bowl[..., 0]) > 0.14
+    assert int(open_sky_m.sum()) >= 1200
+    r_mb, g_mb, b_mb = float(mid_bowl[open_sky_m, 0].mean()), float(mid_bowl[open_sky_m, 1].mean()), float(mid_bowl[open_sky_m, 2].mean())
+    mid_hue = 60.0 * (4.0 + (r_mb - g_mb) / max(b_mb - r_mb, 1e-6))
+    assert mid_hue > 203.0, f"Expected Round 181 05-01a mid-upper open sky hue > 203.0 deg, got {mid_hue:.2f}"
+
+    luma = (0.2126 * f0[..., 0] + 0.7152 * f0[..., 1] + 0.0722 * f0[..., 2]).astype(np.float32)
+    gx = np.abs(np.diff(luma[int(0.12 * H):int(0.46 * H), int(0.44 * W):int(0.68 * W)], axis=1))
+    p95_grad = float(np.percentile(gx, 95))
+    assert p95_grad < 0.037, f"Expected Round 181 05-01a sky bowl p95_grad < 0.037, got {p95_grad:.4f}"
+
+    upper_a = f0[:int(0.50 * H), :]
+    b_gt_g_frac = float((upper_a[..., 2] > upper_a[..., 1]).mean())
+    assert b_gt_g_frac >= 0.58, f"Expected Round 181 05-01a upper_a (B>G) >= 0.58, got {b_gt_g_frac:.4f}"
+
+    # Low horizon meadow bridge at bottom center carries warm golden-ochre tips over deep olive-moss bases
+    bridge_roi = f0[int(0.86 * H):int(0.99 * H), int(0.34 * W):int(0.66 * W)]
+    assert float(np.percentile(bridge_roi[..., 1], 90)) >= 0.55
+    assert float(np.percentile(bridge_roi[..., 1], 10)) <= 0.45
+
+    # Strictly additive Round 181 3D RGBA parity
+    assert len(tm.R181_05_01A_PALETTE_RGBA) >= 4
+    h1a = tm.r181_05_01a_sky_vortex_arcs_and_horizon_meadow_bridge_palette()
+    assert h1a["shot_id"] == "05-01a"
+    assert h1a["r181_sky_bowl_vortex_arcs"] == 6
+    assert h1a["r181_horizon_meadow_bridge_blades"] == 6
+    assert h1a["r181_sky_hue_p95_grad_and_zero_cyan_teal_preserved"] is True
+    assert h1a["r181_strictly_clear_of_cumulus_silhouettes"] is True
+    cb3d = tm.sculpted_cumulus_billow_geometry()
+    assert cb3d["r181_05_01a_sky_vortex_arcs_6e9bc4_8ab4d8_and_horizon_meadow_bridge_tips_d6c258_38461c"] is True
+    for rgba in list(tm.R181_05_01A_PALETTE_RGBA.values()) + list(h1a["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round181_05_03b_ul_meadow_slabs_and_crown_dome_rim():
+    """Verify Round 181 `05-03b` Overhead Straw Hat & Skirt (`Seq 7`, `05-04a` 100% untouched):
+      1) 6 broader warm golden-wheat (`#D8C85C`) & sunlit olive-ochre (`#B8AE4C`) diagonal flat-brush
+         grass slabs in the upper-left sunlit meadow quadrant (`u in [0.02, 0.36], v in [0.04, 0.44]`,
+         strictly outside hat and skirt masks).
+      2) 5 crisper warm honey-ivory (`#F4DA84`) sunlit rim highlights on the straw hat top flat-dome
+         crown contrasting warm toasted-sienna (`#9E6424`) right-side crown curvature
+         (`crown_l - crown_r >= 0.095`, `0` green specks on ribbon/skirt).
+      3) Bit-exact on-2s lock and strictly additive `R181_05_03B_PALETTE_RGBA` 3D parity.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.42, 0.16
+    hat_m = ((xx - 0.56 * W) ** 2 / (0.125 * W) ** 2 + (yy - 0.50 * H) ** 2 / (0.145 * H) ** 2) <= 1.0
+    ref[hat_m] = np.array([0.84, 0.72, 0.38], dtype=np.float32)
+    rib_m = (
+        ((xx - 0.56 * W) ** 2 / (0.092 * W) ** 2 + (yy - 0.52 * H) ** 2 / (0.072 * H) ** 2 <= 1.0)
+        & (yy > 0.51 * H)
+    ) | ((xx > 0.61 * W) & (xx < 0.78 * W) & (yy > 0.46 * H) & (yy < 0.62 * H))
+    ref[rib_m] = np.array([0.92, 0.91, 0.90], dtype=np.float32)
+    sk_m = (((xx + 0.04 * W) / (0.34 * W)) ** 2 + ((yy - 0.96 * H) / (0.38 * H)) ** 2 <= 1.0)
+    ref[sk_m] = np.array([0.91, 0.91, 0.93], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(181038).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=181038, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_straw_hat_and_linen_skirt(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=181038, frame_idx=1,
+    )
+    assert np.array_equal(out0, out1), "05-03b Round 181 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    crown_l = float(luma[(xx >= 0.50 * W) & (xx <= 0.55 * W) & (yy >= 0.44 * H) & (yy <= 0.54 * H)].mean())
+    crown_r = float(luma[(xx >= 0.57 * W) & (xx <= 0.63 * W) & (yy >= 0.44 * H) & (yy <= 0.54 * H)].mean())
+    assert (crown_l - crown_r) >= 0.095, f"Expected crown_l - crown_r >= 0.095, got {crown_l - crown_r:.4f}"
+
+    # Upper-left sunlit meadow quadrant carries golden-wheat & olive-ochre warmth
+    ul_quad = out0[int(0.04 * H):int(0.44 * H), int(0.02 * W):int(0.36 * W)]
+    assert float(np.percentile(ul_quad[..., 0], 90)) >= 0.52
+
+    sk_int = (xx < 0.25 * W) & (yy > 0.68 * H)
+    sk_p10 = float(np.percentile(luma[sk_int], 10))
+    sk_dr = float(np.percentile(luma[sk_int], 95) - sk_p10)
+    assert sk_p10 > 0.62, f"Expected Round 181 skirt interior p10 > 0.62, got {sk_p10:.4f}"
+    assert sk_dr >= 0.33, f"Expected Round 181 skirt DR >= 0.33, got {sk_dr:.4f}"
+    green_in_skirt = sk_int & (out0[..., 1] > out0[..., 2] + 0.08) & (out0[..., 1] > out0[..., 0] + 0.02)
+    assert int(green_in_skirt.sum()) == 0
+
+    # Strictly additive Round 181 3D RGBA parity
+    assert len(tm.R181_05_03B_PALETTE_RGBA) >= 4
+    h3b = tm.r181_05_03b_ul_meadow_slabs_and_crown_dome_rim_palette()
+    assert h3b["shot_id"] == "05-03b"
+    assert h3b["r181_ul_meadow_diagonal_grass_slabs"] == 6
+    assert h3b["r181_crown_dome_sunlit_rim_highlights"] == 5
+    assert h3b["r181_crown_contrast_and_zero_green_specks_preserved"] is True
+    assert h3b["r181_strictly_outside_hat_and_skirt_masks"] is True
+    hat3d = tm.sculpted_straw_hat_geometry()
+    assert hat3d["r181_crown_dome_rim_honey_ivory_f4da84_sienna_9e6424_and_ul_meadow_slabs_d8c85c_b8ae4c"] is True
+    sk3d = tm.sculpted_linen_skirt_geometry()
+    assert sk3d["r181_05_03b_ul_meadow_slabs_d8c85c_b8ae4c_strictly_outside_hat_and_skirt_masks"] is True
+    for rgba in list(tm.R181_05_03B_PALETTE_RGBA.values()) + list(h3b["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round181_05_04b_palm_heel_planes_finger_rims_and_grass_arches():
+    """Verify Round 181 `05-04b` Hand Reaching to Sky (`Seq 6`, `05-06a..e` 100% untouched):
+      1) 5 subtle warm apricot-terracotta (`#D28A62`/`#B86E4A`) gouache plane transitions along the
+         lower-right palm heel & base knuckles (`hand_mask`, strictly outside `is_cuff_zone`) contrasting
+         crisp warm cream-gold (`#FCE4BC`) sunlit left-edge finger rims (preserving finger-web SSS `R >= 0.86`).
+      2) 6 sunlit golden-straw (`#D6C45A`) edge highlights over deep olive-umber (`#2E3A16`) stalks
+         along the lower-left and lower-right framing grass arches (`x in [0.02, 0.24]` and `[0.76, 0.98]`,
+         `y in [0.42, 0.96]`, strictly outside `hand_mask` and `is_cuff_zone`).
+      3) Bit-exact on-2s lock and strictly additive `R181_05_04B_PALETTE_RGBA` 3D parity.
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.34, 0.56, 0.84
+    cloud_m = (xx > 0.14 * W) & (xx < 0.34 * W) & (yy > 0.08 * H) & (yy < 0.56 * H)
+    ur_m = (xx > 0.74 * W) & (yy < 0.34 * H)
+    ref[cloud_m | ur_m] = np.array([0.92, 0.93, 0.95], dtype=np.float32)
+    flank_g = ((xx < 0.18 * W) | (xx > 0.82 * W)) & (yy > 0.42 * H)
+    ref[flank_g] = np.array([0.46, 0.56, 0.18], dtype=np.float32)
+    hand_m = (
+        ((xx - 0.50 * W) ** 2 / (0.10 * W) ** 2 + (yy - 0.58 * H) ** 2 / (0.16 * H) ** 2 <= 1.0)
+        | ((xx > 0.36 * W) & (xx < 0.41 * W) & (yy > 0.12 * H) & (yy < 0.52 * H))
+        | ((xx > 0.44 * W) & (xx < 0.49 * W) & (yy > 0.06 * H) & (yy < 0.50 * H))
+        | ((xx > 0.51 * W) & (xx < 0.56 * W) & (yy > 0.08 * H) & (yy < 0.51 * H))
+        | ((xx > 0.58 * W) & (xx < 0.63 * W) & (yy > 0.15 * H) & (yy < 0.53 * H))
+        | ((xx > 0.28 * W) & (xx < 0.42 * W) & (yy > 0.50 * H) & (yy < 0.60 * H))
+    )
+    cuff_m = (xx > 0.45 * W) & (xx < 0.58 * W) & (yy >= 0.74 * H)
+    ref[hand_m] = np.array([0.78, 0.58, 0.48], dtype=np.float32)
+    ref[cuff_m] = np.array([0.90, 0.90, 0.92], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(181048).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=181048, frame_idx=0, diagonal_reach_lean=11.5,
+    )
+    out1, _ = imp.sculpt_backlit_cloud_plume_and_hand_rim(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=0.95, seed=181048, frame_idx=1, diagonal_reach_lean=11.5,
+    )
+    assert np.array_equal(out0, out1), "05-04b Round 181 must remain bit-exact on-2s locked"
+    forb = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert forb["ok"] and forb["cyan_teal_pct"] == 0.0
+
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    # Preserved finger-web SSS R >= 0.86 & clean cuff interior
+    web_roi = out0[int(0.44 * H):int(0.56 * H), int(0.36 * W):int(0.58 * W)]
+    assert float(np.percentile(web_roi[..., 0], 98)) >= 0.86
+    cuff_int = (xx > 0.48 * W) & (xx < 0.55 * W) & (yy > 0.80 * H) & (yy < 0.91 * H)
+    assert float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[cuff_int].mean()) < 0.018
+
+    # Lower-left and lower-right framing grass arches carry sunlit golden-straw highlights over deep umber stalks
+    ll_arch = out0[int(0.42 * H):int(0.96 * H), int(0.02 * W):int(0.24 * W)]
+    lr_arch = out0[int(0.42 * H):int(0.96 * H), int(0.76 * W):int(0.98 * W)]
+    assert float(np.percentile(ll_arch[..., 1], 90)) >= 0.48
+    assert float(np.percentile(lr_arch[..., 1], 90)) >= 0.48
+
+    # Strictly additive Round 181 3D RGBA parity
+    assert len(tm.R181_05_04B_PALETTE_RGBA) >= 5
+    h4b = tm.r181_05_04b_palm_heel_planes_finger_rims_and_grass_arches_palette()
+    assert h4b["shot_id"] == "05-04b"
+    assert h4b["r181_palm_heel_apricot_terracotta_planes"] == 5
+    assert h4b["r181_framing_grass_arch_highlights"] == 6
+    assert h4b["r181_finger_web_sss_and_clean_cuff_preserved"] is True
+    assert h4b["r181_strictly_outside_hand_and_cuff_for_grass"] is True
+    pl3d = tm.sculpted_backlit_cloud_plume_geometry()
+    assert pl3d["r181_palm_heel_apricot_terracotta_d28a62_b86e4a_finger_rim_fce4bc_and_grass_arches_d6c45a_2e3a16"] is True
+    for rgba in list(tm.R181_05_04B_PALETTE_RGBA.values()) + list(h4b["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 

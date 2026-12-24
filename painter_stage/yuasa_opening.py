@@ -866,6 +866,39 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(broad_v[bi_177] if broad_v is not None else None),
                 v_str=0.075, capillary_rim=0.0,
             )
+        # Round 181 (05-01a ONLY): 6 subtle sweeping curved dusty-cerulean (#6E9BC4 / #8AB4D8, hue 207.7-208.6 deg)
+        # dry-brush vortex arcs across the mid-upper open sky bowl (x in [0.40, 0.80], y in [0.12, 0.56],
+        # painted pre-cloud so strictly clear of cumulus silhouettes; preserves hue > 203 deg, 0% cyan_teal, p95_grad < 0.037!)
+        rng_sky_181 = np.random.default_rng(181011)
+        c_r181_vortex_deep = np.array([0.431, 0.608, 0.769], dtype=np.float32)  # #6E9BC4 dusty-cerulean vortex arc (H=208.6 deg)
+        c_r181_vortex_soft = np.array([0.541, 0.706, 0.847], dtype=np.float32)  # #8AB4D8 soft dusty-cerulean vortex arc (H=207.7 deg)
+        r181_vortex_arcs = [
+            # (u_c, v_c, span_u, lift_v, wid_v, ang_deg, alpha_a) — strictly within x in [0.40, 0.80], y in [0.12, 0.56]
+            (0.50, 0.15, 0.22, -0.026, 0.032, -10.5, 0.11),
+            (0.68, 0.19, 0.20, -0.028, 0.033,  11.0, 0.12),
+            (0.56, 0.29, 0.26, -0.032, 0.035,  -4.5, 0.12),
+            (0.71, 0.36, 0.18, -0.026, 0.031,  12.5, 0.11),
+            (0.52, 0.44, 0.24, -0.028, 0.033,  -6.5, 0.12),
+            (0.64, 0.52, 0.22, -0.024, 0.031,   7.5, 0.11),
+        ]
+        for si_181, (u_a181, v_a181, sp_181, lf_181, wd_181, ad_181, alp_181) in enumerate(r181_vortex_arcs):
+            x_a181 = float(np.clip(u_a181 + 0.028 * vault_du, 0.40, 0.80)) * W
+            y_a181 = float(np.clip(v_a181 + 0.020 * vault_dv, 0.12, 0.56)) * H
+            ang_a181 = math.radians(ad_181 + float(rng_sky_181.uniform(-1.6, 1.6))) + 0.011 * dive_acc
+            cs_181, ss_181 = math.cos(ang_a181), math.sin(ang_a181)
+            span_px181 = sp_181 * W
+            lift_px181 = lf_181 * H
+            p0_181 = (x_a181 - 0.5 * span_px181 * cs_181, y_a181 - 0.5 * span_px181 * ss_181)
+            pm_181 = (x_a181 - lift_px181 * ss_181,       y_a181 + lift_px181 * cs_181)
+            p1_181 = (x_a181 + 0.5 * span_px181 * cs_181, y_a181 + 0.5 * span_px181 * ss_181)
+            col_a181 = c_r181_vortex_deep if (si_181 % 2 == 0) else c_r181_vortex_soft
+            bi_181 = (si_181 + 1 + draw_idx // 2) % len(broad_b)
+            _draw_arc_3pt(
+                canvas, p0_181, pm_181, p1_181, wd_181 * H,
+                broad_b[bi_181], col_a181, None, alp_181,
+                draw_curved_stroke_fn, v_tex=(broad_v[bi_181] if broad_v is not None else None),
+                v_str=0.070, capillary_rim=0.0,
+            )
         # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
         sky_feath = (
@@ -2143,6 +2176,39 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.82,
             col_tip_accent=c_r179_reed_wheat, tip_accent_strength=0.76,
             rim_side=lsgn_79, aa_feather_px=1.30,
+        )
+
+    # 4j) Round 181 (05-01a ONLY): 6 warmer sunlit golden-ochre (#D6C258) crest blade tips over deep
+    #     olive-moss (#38461C) shadow bases along the low horizon meadow bridge at bottom center
+    #     (x in [0.34, 0.66], y in [0.86, 0.99], on-2s wind-locked via s_g)!
+    c_r181_bridge_moss  = np.array([0.220, 0.275, 0.110], dtype=np.float32)  # #38461C deep olive-moss horizon bridge shadow base
+    c_r181_bridge_ochre = np.array([0.839, 0.761, 0.345], dtype=np.float32)  # #D6C258 warm sunlit golden-ochre crest blade tip
+    r181_horizon_bridge_tips = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, lean_sgn, sag_f) — 6 blades across x in [0.34, 0.66], y in [0.86, 0.99]
+        (0.362, 0.988, 0.348, 0.878, 4.2, -1.0, 0.15),
+        (0.418, 0.990, 0.406, 0.892, 4.0, -1.0, 0.13),
+        (0.474, 0.990, 0.466, 0.902, 3.8, -1.0, 0.12),
+        (0.528, 0.990, 0.538, 0.900, 3.8, +1.0, 0.12),
+        (0.584, 0.990, 0.598, 0.890, 4.0, +1.0, 0.13),
+        (0.640, 0.988, 0.654, 0.876, 4.2, +1.0, 0.15),
+    ]
+    for bi_181, (ur_81, vr_81, ut_81, vt_81, hw_81, lsgn_81, sagf_81) in enumerate(r181_horizon_bridge_tips):
+        xr_81 = ur_81 * float(W)
+        yr_81 = vr_81 * float(H)
+        sway_81 = 0.015 * math.sin(s_g * 0.72 + bi_181 * 0.97)
+        xt_81 = float(np.clip(ut_81 + sway_81 * 0.42, 0.34, 0.66)) * float(W)
+        yt_81 = float(np.clip(vt_81 - 0.010 * dive_acc, 0.865, 0.960)) * float(H)
+        dy_81 = max(14.0 * s, yr_81 - yt_81)
+        sag_81 = lsgn_81 * dy_81 * sagf_81
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_81, yr_81, xt_81, yt_81, sag_81, hw_81 * s,
+            col_body=c_r181_bridge_moss,
+            col_upper=(c_r181_bridge_moss * 0.38 + c_r181_bridge_ochre * 0.62).astype(np.float32),
+            col_rim=c_r181_bridge_ochre,
+            alpha=0.72, droop_px=lsgn_81 * dy_81 * 0.05,
+            rim_strength=0.80,
+            col_tip_accent=c_r181_bridge_ochre, tip_accent_strength=0.82,
+            rim_side=lsgn_81, aa_feather_px=1.30,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
