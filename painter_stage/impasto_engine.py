@@ -9839,6 +9839,35 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     )[..., None].astype(np.float32)
     billow_canvas = billow_canvas * (1.0 - apricot_under_w) + c_plume_apricot_123[None, None, :] * apricot_under_w
 
+    # Round 173 (05-04b ONLY): 4 airy, feathered cream-ivory (#FAF7EE) & pale-periwinkle (#CCD6EB, hue 220.8 deg)
+    # gouache wisp dabs softening the inner-left boundary of the diagonal UL cloud plume behind the outstretched
+    # fingertips (strictly gated by sky_strict_mask; preserves hue > 203.5 deg, 0% cyan_teal, sat <= 0.50/0.52!)
+    c_r173_ul_ivory = np.array([0.980, 0.969, 0.933], dtype=np.float32)  # #FAF7EE feathered cream-ivory inner-left plume wisp
+    c_r173_ul_peri  = np.array([0.800, 0.839, 0.922], dtype=np.float32)  # #CCD6EB feathered pale-periwinkle inner-left wisp (hue=220.8 deg)
+    r173_ul_wisp_canvas = billow_canvas.copy()
+    r173_ul_wisp_h = billow_h.copy()
+    for wi_173, (wu_173, wv_173, wl_173, ww_173, wang_173, wc0_173, wc1_173, walp_173) in enumerate((
+        (0.325, 0.215, 58.0, 14.0, -34.0, c_r173_ul_ivory, c_r173_ul_peri,  0.46),
+        (0.372, 0.278, 64.0, 15.0, -31.0, c_r173_ul_peri,  c_r173_ul_ivory, 0.44),
+        (0.418, 0.342, 60.0, 14.5, -28.0, c_r173_ul_ivory, c_r173_ul_peri,  0.42),
+        (0.462, 0.398, 52.0, 13.0, -25.0, c_r173_ul_peri,  c_r173_ul_ivory, 0.38),
+    )):
+        px_w173, py_w173 = wu_173 * float(W), wv_173 * float(H)
+        ix_w173 = int(np.clip(round(px_w173), 0, W - 1))
+        iy_w173 = int(np.clip(round(py_w173), 0, H - 1))
+        if sky_strict_mask[iy_w173, ix_w173] < 0.85:
+            continue
+        b_a, b_h, b_v = brushes[(2, 6, 1, 5)[wi_173 % 4]]
+        _stamp_impasto_dab(
+            r173_ul_wisp_canvas, r173_ul_wisp_h, billow_canvas, tooth_buf,
+            px_w173, py_w173, wl_173 * s, ww_173 * s, math.radians(wang_173),
+            wc0_173, wc1_173, walp_173 * strength, 0.14 * strength,
+            b_a, b_h, b_v, edge_tol=0.95, tooth_strength=0.16,
+        )
+    sky_w173 = sky_strict_mask[..., None]
+    billow_canvas = (billow_canvas * (1.0 - sky_w173) + r173_ul_wisp_canvas * sky_w173).astype(np.float32)
+    billow_h = (billow_h * (1.0 - sky_strict_mask) + r173_ul_wisp_h * sky_strict_mask).astype(np.float32)
+
     out = billow_canvas
     h_out = billow_h
     if override_mask_out is not None:
@@ -10773,6 +10802,15 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             (0.63, 0.31, 0.28, 0.10, -78.0,  c_r167_knuckle_terra, c_r165_cool_palm_shd, 0.44), # ring finger subtle warm-to-cool plane
             (0.76, 0.42, 0.24, 0.10, -66.0,  c_r165_cool_palm_shd, c_skin_deep,      0.44), # pinky finger subtle cool-shadow plane
         ]
+        # Round 173 (05-04b ONLY): Subtle warm sunlit apricot-peach bounce (#F4C3A0 / #E9AC84) along the
+        # upper palm & knuckle ridge strictly inside hand_mask (preserves is_cuff_zone, finger-web SSS R>=0.86, zero sky spill!)
+        c_r173_palm_apricot = np.array([0.957, 0.765, 0.627], dtype=np.float32)  # #F4C3A0 sunlit apricot-peach knuckle bounce
+        c_r173_palm_peach   = np.array([0.914, 0.675, 0.518], dtype=np.float32)  # #E9AC84 warm sunlit apricot-peach upper palm plane
+        hand_dabs.extend([
+            (0.41, 0.46, 0.22, 0.10, -16.0, c_r173_palm_apricot, c_r173_palm_peach, 0.34),
+            (0.49, 0.48, 0.24, 0.11, -20.0, c_r173_palm_apricot, c_r173_palm_peach, 0.32),
+            (0.44, 0.55, 0.24, 0.12, -52.0, c_r173_palm_peach,   c_r165_dorsal_peach, 0.30),
+        ])
         for di_h, (du_h, dv_h, dl_h, dw_h, dang_h, dc0, dc1, dalp) in enumerate(hand_dabs):
             px_dh = hx0_h + du_h * bw_h
             py_dh = hy0_h + dv_h * bh_h
@@ -13526,6 +13564,35 @@ def sculpt_straw_hat_and_linen_skirt(
                 w_t1 = (15.4 * s) * (0.88 + 0.28 * np.sin(ts_r * math.pi * 0.82)) * (1.0 - 0.56 * (ts_r ** 1.40))
                 _paint_draped_ribbon_tail(x_t1, y_t1, w_t1, is_back_tail=False)
 
+                # Round 173 (05-03b ONLY): 4 subtle warm-cream (#FAF5E6 / #EFE8D4) sunlit gouache fold highlights
+                # along the trailing white ribbon tails right of the hat bow (strictly masked to ribbon_full_mask * bow_gate!)
+                c_r173_rib_cream = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 warm-cream sunlit ribbon linen sheen
+                c_r173_rib_linen = np.array([0.937, 0.910, 0.831], dtype=np.float32)  # #EFE8D4 soft warm-linen ribbon fold highlight
+                rib_sheen_canvas = out.copy()
+                rib_sheen_h = h_out.copy()
+                for si_173r, (x_arr_r, y_arr_r, idx_r, wl_r, ww_r, alp_r) in enumerate((
+                    (x_t1, y_t1,  5, 22.0, 6.2, 0.54),
+                    (x_t1, y_t1, 11, 20.0, 5.6, 0.50),
+                    (x_t2, y_t2,  6, 19.0, 5.4, 0.46),
+                    (x_t2, y_t2, 12, 17.0, 5.0, 0.42),
+                )):
+                    px_sr = float(x_arr_r[idx_r])
+                    py_sr = float(y_arr_r[idx_r])
+                    ang_sr = math.atan2(
+                        float(y_arr_r[min(idx_r + 1, len(y_arr_r) - 1)] - y_arr_r[max(idx_r - 1, 0)]),
+                        float(x_arr_r[min(idx_r + 1, len(x_arr_r) - 1)] - x_arr_r[max(idx_r - 1, 0)]),
+                    )
+                    b_a, b_h, b_v = brushes[flat_ids_h[si_173r % len(flat_ids_h)]]
+                    _stamp_impasto_dab(
+                        rib_sheen_canvas, rib_sheen_h, out, tooth_buf,
+                        px_sr, py_sr, wl_r * s, ww_r * s, ang_sr,
+                        c_r173_rib_cream, c_r173_rib_linen, alp_r * strength, 0.16 * strength,
+                        b_a, b_h, b_v, edge_tol=0.90, tooth_strength=0.18,
+                    )
+                rib_sheen_m = np.clip(ribbon_full_mask * bow_gate, 0.0, 1.0)[..., None]
+                out = (out * (1.0 - rib_sheen_m) + rib_sheen_canvas * rib_sheen_m).astype(np.float32)
+                h_out = (h_out * (1.0 - rib_sheen_m[..., 0]) + rib_sheen_h * rib_sheen_m[..., 0]).astype(np.float32)
+
                 # Deeper olive-moss cast shadow directly under the fuller sculpted tied fabric bow/knot
                 sh_kd = np.sqrt(((xx - (knot_x + 3.4 * s)) / (k_rx * 2.02)) ** 2 + ((yy - (knot_y + 5.4 * s)) / (k_ry * 1.82)) ** 2)
                 sh_ka = (np.clip((1.08 - sh_kd) / 0.36, 0.0, 1.0) * bow_gate * (0.62 * strength))[..., None]
@@ -13639,11 +13706,45 @@ def sculpt_straw_hat_and_linen_skirt(
         # Round 71: Removed ~6 stray tiny dark comma tufts (`lr_tuft_anchors`) in the extreme bottom-right corner
         # of 05-03b so the bold chunky diagonal meadow slabs read cleanly edge-to-edge.
 
+        # Round 173 (05-03b ONLY): 9 broader earthy golden-olive (#8E943D) & warm-sage (#6C7934) gouache grass
+        # slabs along the lower-right hat-shadow transition zone (u in [0.58, 0.96], v in [0.46, 0.94]),
+        # strictly outside hat, ribbon, and skirt masks for richer painterly blending out of the hat shadow!
+        c_r173_lr_olive = np.array([0.557, 0.580, 0.239], dtype=np.float32)  # #8E943D earthy golden-olive transition slab
+        c_r173_lr_sage  = np.array([0.424, 0.475, 0.204], dtype=np.float32)  # #6C7934 warm-sage hat-shadow transition slab
+        r173_lr_slabs = [
+            # (u, v, len_px, wid_px, ang_deg, use_olive_primary, alpha) — strictly in outer transition perimeter
+            (0.62, 0.86, 68.0, 22.0, -34.0, True,  0.40),
+            (0.69, 0.90, 74.0, 24.0, -38.0, False, 0.42),
+            (0.76, 0.66, 66.0, 21.0, -30.0, True,  0.40),
+            (0.75, 0.86, 78.0, 25.0, -40.0, False, 0.44),
+            (0.78, 0.54, 64.0, 20.0, -28.0, True,  0.38),
+            (0.81, 0.74, 72.0, 23.0, -35.0, False, 0.42),
+            (0.85, 0.89, 76.0, 24.0, -42.0, True,  0.42),
+            (0.88, 0.60, 68.0, 22.0, -32.0, False, 0.40),
+            (0.92, 0.78, 70.0, 23.0, -36.0, True,  0.40),
+        ]
+        for si_173g, (su_73, sv_73, sl_73, sw_73, sang_73, is_ol_73, salp_73) in enumerate(r173_lr_slabs):
+            px_s73 = su_73 * float(W)
+            py_s73 = sv_73 * float(H)
+            ix_s73 = int(np.clip(round(px_s73), 0, W - 1))
+            iy_s73 = int(np.clip(round(py_s73), 0, H - 1))
+            if skirt_mask[iy_s73, ix_s73]:
+                continue
+            b_a, b_h, b_v = brushes[flat_ids_h[si_173g % len(flat_ids_h)]]
+            c0_73 = c_r173_lr_olive if is_ol_73 else c_r173_lr_sage
+            c1_73 = c_r173_lr_sage if is_ol_73 else c_r173_lr_olive
+            _stamp_impasto_dab(
+                tuft_canvas, tuft_h_tmp, ref_img, tooth_buf,
+                px_s73, py_s73, sl_73 * s, sw_73 * s, math.radians(sang_73),
+                c0_73, c1_73, salp_73 * strength, 0.48 * strength,
+                b_a, b_h, b_v, edge_tol=0.86, tooth_strength=0.28,
+            )
+
         # Round 46 + 52: Strictly respect filled `hat_brim_soft` AND `ribbon_full_mask` (bow + flowing tails!)
         # on every wind frame (`f=0..10`) so ZERO grass blades slice across the brim or flowing ribbon tails!
         hat_protect = np.maximum(hat_soft, hat_brim_soft)
         rib_protect = np.maximum(ribbon_cand.astype(np.float32), ribbon_full_mask)
-        outside_hat = ((1.0 - hat_protect) * (1.0 - rib_protect))[..., None]
+        outside_hat = ((1.0 - hat_protect) * (1.0 - rib_protect) * (~skirt_mask).astype(np.float32))[..., None]
         out = out * (1.0 - outside_hat) + tuft_canvas * outside_hat
 
     # 2. Round 20 + 61 + Round 125: FULL-OPACITY Expanded, Voluminous Radiating Linen Dress Corner

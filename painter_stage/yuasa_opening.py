@@ -799,6 +799,39 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(broad_v[bi_s169] if broad_v is not None else None),
                 v_str=0.072, capillary_rim=0.0,
             )
+        # Round 173 (05-01a ONLY): 6 broader, airy pale-cerulean (#89B8DF / #A2C9E8, hue 206.6-207.2 deg > 203.0 deg)
+        # curved horizontal gouache cloud-haze brush sweeps across the mid-center sky bowl so it feels lighter
+        # and more hand-brushed while preserving 0% cyan_teal, p95_grad < 0.037, and upper_a (B>G) >= 0.57!
+        rng_sky_173 = np.random.default_rng(173011)
+        c_r173_haze_cer  = np.array([0.537, 0.722, 0.875], dtype=np.float32)  # #89B8DF pale-cerulean curved sky-bowl haze (H=207.2 deg)
+        c_r173_haze_airy = np.array([0.635, 0.788, 0.910], dtype=np.float32)  # #A2C9E8 airier pale-cerulean cloud-haze sweep (H=206.6 deg)
+        r173_haze_specs = [
+            # (u_c, v_c, span_u, lift_v, wid_v, ang_deg, alpha_h)
+            (0.47, 0.14, 0.34, -0.028, 0.046, -5.0, 0.14),
+            (0.58, 0.21, 0.38, -0.034, 0.052,  3.5, 0.15),
+            (0.49, 0.29, 0.42, -0.030, 0.054, -2.5, 0.14),
+            (0.60, 0.36, 0.36, -0.026, 0.048,  4.0, 0.13),
+            (0.52, 0.44, 0.40, -0.032, 0.050, -1.8, 0.13),
+            (0.64, 0.28, 0.32, -0.024, 0.044,  5.2, 0.12),
+        ]
+        for si_173, (u_h173, v_h173, sp_173, lf_173, wd_173, ad_173, alp_173) in enumerate(r173_haze_specs):
+            x_h173 = float(np.clip(u_h173 + 0.035 * vault_du, 0.30, 0.78)) * W
+            y_h173 = float(np.clip(v_h173 + 0.025 * vault_dv, 0.08, 0.50)) * H
+            ang_h173 = math.radians(ad_173 + float(rng_sky_173.uniform(-2.0, 2.0))) + 0.014 * dive_acc
+            cs_173, ss_173 = math.cos(ang_h173), math.sin(ang_h173)
+            span_px173 = sp_173 * W
+            lift_px173 = lf_173 * H
+            p0_173 = (x_h173 - 0.5 * span_px173 * cs_173, y_h173 - 0.5 * span_px173 * ss_173)
+            pm_173 = (x_h173 - lift_px173 * ss_173,       y_h173 + lift_px173 * cs_173)
+            p1_173 = (x_h173 + 0.5 * span_px173 * cs_173, y_h173 + 0.5 * span_px173 * ss_173)
+            col_h173 = c_r173_haze_cer if (si_173 % 2 == 0) else c_r173_haze_airy
+            bi_173 = (si_173 + 1 + draw_idx // 2) % len(broad_b)
+            _draw_arc_3pt(
+                canvas, p0_173, pm_173, p1_173, wd_173 * H,
+                broad_b[bi_173], col_h173, None, alp_173,
+                draw_curved_stroke_fn, v_tex=(broad_v[bi_173] if broad_v is not None else None),
+                v_str=0.060, capillary_rim=0.0,
+            )
         # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
         sky_feath = (
@@ -1889,6 +1922,34 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=(0.88 if is_bright_161 else 0.78),
             col_tip_accent=c_r161_gold_tip, tip_accent_strength=(0.86 if is_bright_161 else 0.74),
             rim_side=in_sgn1, aa_feather_px=1.65,
+        )
+
+    # 4g) Round 173 (05-01a ONLY): 5 subtle deeper olive-umber (#3A461C / #4B5824) broad-brush grounding
+    #     dabs at the extreme lower-left and lower-right reed bases so foreground reed tufts anchor richly
+    #     like the reference while keeping upper_a (B>G) >= 0.57 and 05-01b 100% untouched!
+    c_r173_root_deep = np.array([0.227, 0.275, 0.110], dtype=np.float32)  # #3A461C deeper olive-umber reed-root anchor
+    c_r173_root_mid  = np.array([0.294, 0.345, 0.141], dtype=np.float32)  # #4B5824 warm olive-umber reed-root dab
+    r173_root_dabs = [
+        # (side, u0, v0, u1, v1, wid_v, col, alpha) — 3 extreme lower-left + 2 extreme lower-right grounding dabs
+        (-1.0, 0.005, 0.990, 0.125, 0.885, 0.058, c_r173_root_deep, 0.74),
+        (-1.0, 0.055, 1.005, 0.185, 0.915, 0.052, c_r173_root_mid,  0.68),
+        (-1.0, 0.012, 0.935, 0.110, 0.845, 0.048, c_r173_root_deep, 0.64),
+        (+1.0, 0.995, 0.990, 0.875, 0.885, 0.058, c_r173_root_deep, 0.74),
+        (+1.0, 0.945, 1.005, 0.815, 0.915, 0.052, c_r173_root_mid,  0.68),
+    ]
+    for ri_173, (r_side, ru0, rv0, ru1, rv1, rwid_v, rcol, ralp) in enumerate(r173_root_dabs):
+        p0_r173 = (ru0 * float(W), rv0 * float(H))
+        p1_r173 = (ru1 * float(W), rv1 * float(H))
+        pm_r173 = (
+            0.5 * (p0_r173[0] + p1_r173[0]) - r_side * 0.012 * float(W),
+            0.5 * (p0_r173[1] + p1_r173[1]) - 0.014 * float(H),
+        )
+        bi_r173 = (ri_173 + 2) % len(broad_b)
+        _draw_arc_3pt(
+            canvas, p0_r173, pm_r173, p1_r173, rwid_v * float(H),
+            broad_b[bi_r173], rcol, None, ralp,
+            draw_curved_stroke_fn, v_tex=(broad_v[bi_r173] if broad_v is not None else None),
+            v_str=0.085, capillary_rim=0.0,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!

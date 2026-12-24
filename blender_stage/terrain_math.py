@@ -1351,6 +1351,7 @@ def sculpted_straw_hat_geometry(
         "r167_concentric_crown_impasto_ebc35a_804614_crisp_crease_ring_and_faceted_ribbon_tails": True,
         "r169_mellowed_ul_sun_baked_golden_olive_warm_ochre_meadow_b6a64a_9e9742": True,
         "r171_ul_brim_warm_ochre_golden_wheat_rim_e6c56b_d6a94a_and_soft_cast_shadow_perimeter": True,
+        "r173_lr_hat_shadow_transition_slabs_8e943d_6c7934_and_ribbon_linen_sheen_faf5e6_efe8d4": True,
     }
 
 
@@ -1661,6 +1662,7 @@ def sculpted_linen_skirt_geometry(
         "r167_directional_fan_linen_creases_6_troughs_fef9eb_vs_c0bed0_9a9bb7": True,
         "r169_organically_gathered_crinkled_radial_linen_folds_7_valleys_fbf7ec_f4efe2_vs_9eaec7_b8c5d8": True,
         "r171_rumpled_triangular_faceted_linen_folds_5_wedges_c0c2d0_989aad_gentle_transitions": True,
+        "r173_05_03b_ribbon_linen_sheen_faf5e6_efe8d4_and_skirt_masks_preserved": True,
     }
 
 
@@ -2856,6 +2858,7 @@ def sculpted_cumulus_billow_geometry(
         "r167_05_01a_slimmer_c_arc_cumulus_ul_sky_breathing_6273a6_8898c6_and_20_circular_dome_arcs": True,
         "r169_05_01a_soft_gouache_cumulus_7484b4_93a3ce_ivory_fff7e4_bifeng_and_airy_cerulean_bowl": True,
         "r171_05_01a_detached_wispy_ul_puffs_soft_peri_7e8ebc_9eaed6_and_reed_tips_d2c462_b5ac4c": True,
+        "r173_05_01a_airy_cerulean_sky_bowl_haze_89b8df_a2c9e8_and_reed_root_grounding_3a461c_4b5824": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3647,6 +3650,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r167_ul_corner_cerulean_sky_breathing_broken_plume_and_warm_peach_terracotta_hand_e3a074_d4885b": True,
         "r169_golden_ivory_plume_bifeng_fff6e2_f3e7cc_9db1ce_and_deep_ur_cerulean_cobalt_sky_628fc9": True,
         "r171_windswept_ur_cloud_wisps_fbf4e4_9bbce0_a4c2e4_and_golden_olive_reed_tips_cbbf54_b6ae48": True,
+        "r173_feathered_inner_left_ul_plume_wisps_faf7ee_ccd6eb_and_apricot_palm_bounce_f4c3a0_e9ac84": True,
     }
 
 
@@ -9569,6 +9573,69 @@ def r172_05_05b_pearlescent_cup_glow_and_loose_outer_water_sweeps_palette() -> d
         "r172_slate_lavender_inner_crease_enabled": True,
         "r172_zero_cyan_teal_and_low_mottle_preserved": True,
         "pigments_rgba": dict(R172_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 173 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R173_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "sky_bowl_haze_cer_89b8df": (0.537, 0.722, 0.875, 1.0),
+    "sky_bowl_haze_airy_a2c9e8": (0.635, 0.788, 0.910, 1.0),
+    "reed_root_deep_3a461c": (0.227, 0.275, 0.110, 1.0),
+    "reed_root_mid_4b5824": (0.294, 0.345, 0.141, 1.0),
+}
+
+R173_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "lr_shadow_slab_olive_8e943d": (0.557, 0.580, 0.239, 1.0),
+    "lr_shadow_slab_sage_6c7934": (0.424, 0.475, 0.204, 1.0),
+    "ribbon_sheen_cream_faf5e6": (0.980, 0.961, 0.902, 1.0),
+    "ribbon_sheen_linen_efe8d4": (0.937, 0.910, 0.831, 1.0),
+}
+
+R173_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "ul_plume_wisp_ivory_faf7ee": (0.980, 0.969, 0.933, 1.0),
+    "ul_plume_wisp_peri_ccd6eb": (0.800, 0.839, 0.922, 1.0),
+    "palm_bounce_apricot_f4c3a0": (0.957, 0.765, 0.627, 1.0),
+    "palm_bounce_peach_e9ac84": (0.914, 0.675, 0.518, 1.0),
+}
+
+
+def r173_05_01a_airy_sky_bowl_haze_and_reed_root_grounding_palette() -> dict:
+    """Return Round 173 3D parity palette & parameters for 05-01a 6 broader airy pale-cerulean (#89B8DF/#A2C9E8, hue > 203.0 deg) curved horizontal gouache cloud-haze sweeps across the mid-center sky bowl and 5 deeper olive-umber (#3A461C/#4B5824) reed-root grounding dabs at extreme lower-left and lower-right bases."""
+    return {
+        "shot_id": "05-01a",
+        "r173_airy_sky_bowl_haze_sweeps": 6,
+        "r173_reed_root_grounding_dabs": 5,
+        "r173_cerulean_hue_and_zero_cyan_teal_preserved": True,
+        "r173_upper_a_b_gt_g_preserved": True,
+        "pigments_rgba": dict(R173_05_01A_PALETTE_RGBA),
+    }
+
+
+def r173_05_03b_hat_shadow_transition_slabs_and_ribbon_linen_sheen_palette() -> dict:
+    """Return Round 173 3D parity palette & parameters for 05-03b 9 broader earthy golden-olive (#8E943D) & warm-sage (#6C7934) gouache grass slabs along the lower-right hat-shadow transition zone (u in [0.58, 0.96], v in [0.46, 0.94], outside hat/skirt masks) and 4 warm-cream (#FAF5E6/#EFE8D4) sunlit linen sheen highlights along the trailing ribbon tails."""
+    return {
+        "shot_id": "05-03b",
+        "r173_lr_hat_shadow_transition_slabs": 9,
+        "r173_ribbon_tail_linen_sheen_highlights": 4,
+        "r173_strictly_outside_hat_and_skirt_masks": True,
+        "r173_skirt_dr_and_zero_green_specks_preserved": True,
+        "pigments_rgba": dict(R173_05_03B_PALETTE_RGBA),
+    }
+
+
+def r173_05_04b_feathered_ul_plume_wisps_and_apricot_palm_bounce_palette() -> dict:
+    """Return Round 173 3D parity palette & parameters for 05-04b 4 airy feathered cream-ivory (#FAF7EE) & pale-periwinkle (#CCD6EB) gouache wisp dabs softening the inner-left boundary of the diagonal UL cloud plume behind the outstretched fingertips and warm sunlit apricot-peach (#F4C3A0/#E9AC84) upper palm/knuckle bounce strictly inside hand_mask."""
+    return {
+        "shot_id": "05-04b",
+        "r173_feathered_ul_plume_wisp_dabs": 4,
+        "r173_apricot_palm_knuckle_bounce_dabs": 3,
+        "r173_sky_hue_and_zero_cyan_teal_preserved": True,
+        "r173_cuff_and_finger_web_sss_preserved": True,
+        "pigments_rgba": dict(R173_05_04B_PALETTE_RGBA),
     }
 
 
