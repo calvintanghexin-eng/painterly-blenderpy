@@ -2945,6 +2945,44 @@ def integrate_overhead_figure_and_meadow(
             np.clip((m_luma_pre172 - np.float32(0.76)) / np.float32(0.05), np.float32(0.0), np.float32(1.0)) * np.float32(pb_coh_58),
         )[..., None]
         m_canvas[:] = m_canvas * (1.0 - keep_ext_172) + m_canvas_pre172 * keep_ext_172
+        # Round 174: 7 broader, softer sunlit golden-ochre (#B3AE4A) & warm-sage (#85903E) gouache meadow slabs
+        # in the mid-left meadow beside the cast shadow (u in [0.06, 0.28], v in [0.34, 0.72], strictly outside
+        # hol_core_protect, fig_collar_prot, and cast shadow core) unifying left-to-right warmth (m_p95 <= 0.82, DR >= 0.44!)
+        c_r174_ml_ochre = np.array([0.702, 0.682, 0.290], dtype=np.float32)  # #B3AE4A sunlit golden-ochre mid-left meadow slab
+        c_r174_ml_sage  = np.array([0.522, 0.565, 0.243], dtype=np.float32)  # #85903E warm-sage mid-left meadow slab
+        m_canvas_pre174 = m_canvas.copy()
+        m_luma_pre174 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+        rng_r174_ml = np.random.default_rng((int(seed) + 174041) & 0xFFFFFFFF)
+        for ti174 in range(7):
+            tx_174 = float(rng_r174_ml.uniform(0.06, 0.27)) * float(W)
+            ty_174 = float(rng_r174_ml.uniform(0.34, 0.72)) * float(H)
+            ix174 = int(np.clip(round(tx_174), 2, W - 3))
+            iy174 = int(np.clip(round(ty_174), 2, H - 3))
+            if float(fig_collar_prot[iy174, ix174]) > 0.08 or float(hol_core_protect[iy174, ix174]) > 0.08:
+                continue
+            if float(m_luma_pre174[iy174, ix174]) < 0.42:
+                continue
+            tlen_174 = float(rng_r174_ml.uniform(54.0, 96.0)) * s
+            twid_174 = float(rng_r174_ml.uniform(26.0, 46.0)) * s
+            tang_174 = math.radians(float(rng_r174_ml.uniform(-38.0, 38.0)))
+            if ti174 % 2 == 0:
+                c0_174, c1_174 = c_r174_ml_ochre, c_r174_ml_sage
+            else:
+                c0_174, c1_174 = c_r174_ml_sage, c_r174_ml_ochre
+            tx1_174 = float(np.clip(tx_174 + float(sdx_4a[iy174, ix174]) * adv_px_4a, 2.0, W - 3.0))
+            ty1_174 = float(np.clip(ty_174 - float(sdy_4a[iy174, ix174]) * adv_px_4a, 2.0, H - 3.0))
+            b_a, b_h, b_v = brushes[bristle_ids_fl4[ti174 % len(bristle_ids_fl4)] % len(brushes)]
+            _stamp_impasto_dab(
+                m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                tx1_174, ty1_174, tlen_174, twid_174, tang_174 + float(lean_4a[iy174, ix174]) * 0.22,
+                c0_174, c1_174, alpha_scale=float(rng_r174_ml.uniform(0.14, 0.22)) * r160_pb_scale * strength, height_scale=0.04,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.95, tooth_strength=0.13,
+            )
+        keep_ext_174 = np.maximum(
+            np.clip((np.float32(0.45) - m_luma_pre174) / np.float32(0.05), np.float32(0.0), np.float32(1.0)),
+            np.clip((m_luma_pre174 - np.float32(0.76)) / np.float32(0.05), np.float32(0.0), np.float32(1.0)) * np.float32(pb_coh_58),
+        )[..., None]
+        m_canvas[:] = m_canvas * (1.0 - keep_ext_174) + m_canvas_pre174 * keep_ext_174
         # Gentle broad-brush speckle-softening pass strictly on open meadow midtones outside hol_core_protect & figure
         # (preserves full 95th-5th percentile DR >= 0.425 while calming midtone micro-speckling!)
         m_luma_144s = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
@@ -3321,13 +3359,45 @@ def integrate_overhead_figure_and_meadow(
     )
 
     # 2) Round 28: Paint the clean, silky-smooth anti-aliased relaxed supine A-stance painterly boy!
-    _paint_05_04a_relaxed_painterly_boy(
+    boy_mask_174 = _paint_05_04a_relaxed_painterly_boy(
         out, h_out, tooth_buf, brushes,
         cx_f=cx_f_w, cy_f=cy_f_w, bh_f=float(bh_f),
         old_fig_mask=fig_mask,
         strength=strength, seed=seed, frame_idx=frame_idx,
         emboss_suppress_out=emboss_suppress_out,
     )
+
+    # Round 174: 5 subtle warm-sage (#85903E / #9DA446) ground-contact grass tufts right around the boy's
+    # shoes, strictly masked outside the figure/shoe silhouette (boy_mask_174 <= 0.02, on-2s hold-locked!)
+    if boy_mask_174 is not None:
+        c_r174_tuft_sage = np.array([0.522, 0.565, 0.243], dtype=np.float32)  # #85903E warm-sage shoe ground-contact tuft
+        c_r174_tuft_lit  = np.array([0.616, 0.643, 0.275], dtype=np.float32)  # #9DA446 sunlit sage-olive shoe ground-contact tip
+        out_r174_tuft = out.copy()
+        h_r174_tuft = h_out.copy()
+        t_wind_174 = float(int(frame_idx) // 2) / 12.0
+        y_top_174 = float(cy_f_w) - 0.50 * float(bh_f)
+        fig_s_174 = float(np.clip(float(bh_f) / (0.48 * float(H)), 0.45, 1.35))
+        shoe_tufts_174 = (
+            (-0.186, 0.968, -30.0, 12.0, 4.4),
+            (-0.158, 1.006, -14.0, 13.0, 4.8),
+            ( 0.000, 0.996,  -8.0, 12.5, 4.6),
+            (+0.160, 1.006, +16.0, 13.0, 4.8),
+            (+0.188, 0.966, +28.0, 12.0, 4.4),
+        )
+        for ti_s174, (su_174, sv_174, sang_174, slen_174, swid_174) in enumerate(shoe_tufts_174):
+            tx_s174 = float(cx_f_w) + su_174 * float(bh_f)
+            ty_s174 = y_top_174 + sv_174 * float(bh_f)
+            sway_174 = 0.07 * math.sin(t_wind_174 * 1.2 + ti_s174 * 0.9)
+            b_a, b_h, b_v = brushes[ti_s174 % len(brushes)]
+            _stamp_impasto_dab(
+                out_r174_tuft, h_r174_tuft, out_r174_tuft, tooth_buf,
+                tx_s174, ty_s174, slen_174 * s * fig_s_174, swid_174 * s * fig_s_174,
+                math.radians(sang_174) + sway_174, c_r174_tuft_sage, c_r174_tuft_lit,
+                alpha_scale=0.38 * strength, height_scale=0.0,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=1.8, tooth_strength=0.14,
+            )
+        outside_boy_174 = (boy_mask_174 <= np.float32(0.02))[..., None]
+        out = np.where(outside_boy_174, out_r174_tuft, out)
 
     return out.astype(np.float32), h_out.astype(np.float32)
 
@@ -6957,6 +7027,56 @@ def sculpt_macro_white_petal(
         p_172[:] = p_172 * (1.0 - st_a172[..., None]) + col_172 * st_a172[..., None]
         bg_arc_h[y0_172:y1_172, x0_172:x1_172] = bg_arc_h[y0_172:y1_172, x0_172:x1_172] + st_a172 * (1.10 * strength)
 
+    # Round 174: 9 slightly broader sweeping slate-indigo (#1E3960 hue 215.5 deg / #284874 hue 214.7 deg)
+    # dry-brush vortex arcs in the dark-indigo water directly framing the outer halo (0% cyan_teal!)
+    c_r174_slate_dk = np.array([0.118, 0.224, 0.376], dtype=np.float32)  # #1E3960 slate-indigo halo-framing vortex arc
+    c_r174_slate_md = np.array([0.157, 0.282, 0.455], dtype=np.float32)  # #284874 lighter slate-indigo dry-brush halo arc
+    rng_r174_halo = np.random.default_rng((int(seed) + 174552) & 0xFFFFFFFF)
+    for r174_i in range(9):
+        theta_174 = (float(r174_i) / 9.0) * (2.0 * math.pi) + float(rng_r174_halo.uniform(-0.28, 0.28)) + 0.66 * vortex_drift_rad
+        asym_174 = 1.0 + 0.14 * math.cos(theta_174 * 2.0 + 0.42) + 0.10 * math.sin(theta_174 * 3.0 - 0.36)
+        ring_rx_174 = float(rng_r174_halo.uniform(0.24, 0.38)) * float(W) * asym_174
+        ring_ry_174 = float(rng_r174_halo.uniform(0.23, 0.36)) * float(H) * asym_174
+        sx_174 = float(cx_p) + math.cos(theta_174) * ring_rx_174
+        sy_174 = float(cy_p) + math.sin(theta_174) * ring_ry_174
+        tx_orb_174 = -math.sin(theta_174) * ring_rx_174
+        ty_orb_174 = math.cos(theta_174) * ring_ry_174
+        sang_174 = math.atan2(ty_orb_174, tx_orb_174) + float(rng_r174_halo.uniform(-0.30, 0.30))
+        slen_174 = float(rng_r174_halo.uniform(136.0, 238.0)) * s
+        swid_174 = float(rng_r174_halo.uniform(42.0, 72.0)) * s
+        ca_174, sa_174 = math.cos(sang_174), math.sin(sang_174)
+        rad_bb_174 = 0.74 * slen_174 + swid_174 * 1.5
+        x0_174 = max(0, int(math.floor(sx_174 - rad_bb_174)) - 2)
+        x1_174 = min(W, int(math.ceil(sx_174 + rad_bb_174)) + 2)
+        y0_174 = max(0, int(math.floor(sy_174 - rad_bb_174)) - 2)
+        y1_174 = min(H, int(math.ceil(sy_174 + rad_bb_174)) + 2)
+        if x1_174 <= x0_174 or y1_174 <= y0_174:
+            continue
+        dx_174 = xx_all[y0_174:y1_174, x0_174:x1_174] - sx_174
+        dy_174 = yy_all[y0_174:y1_174, x0_174:x1_174] - sy_174
+        u_174 = (dx_174 * ca_174 + dy_174 * sa_174) / max(0.5 * slen_174, 15.0)
+        v_174 = (-dx_174 * sa_174 + dy_174 * ca_174) / max(0.5 * swid_174, 7.0)
+        curv_174 = float(rng_r174_halo.uniform(0.38, 0.82)) * (1.0 if (r174_i % 2 == 0) else -0.76)
+        v_174 = v_174 - curv_174 * (u_174 * u_174 - 0.30)
+        w_st_174 = np.exp(-1.26 * (u_174 * u_174) - 2.70 * (v_174 * v_174)) * np.clip(1.0 - 0.24 * (u_174 * u_174), 0.15, 1.0)
+        br_174 = np.clip(
+            0.36 + 0.74 * np.sin(v_174 * 11.6 + float(r174_i) * 2.3 + 0.64 * u_174)
+            + 0.36 * np.cos(v_174 * 18.8 - float(r174_i) * 1.6),
+            0.05, 1.44,
+        )
+        alp_174 = float(rng_r174_halo.uniform(0.16, 0.26)) * strength
+        st_a174 = np.clip(alp_174 * w_st_174 * br_174, 0.0, 0.30).astype(np.float32)
+        st_a174 = np.where(td_mask_full[y0_174:y1_174, x0_174:x1_174], 0.0, st_a174)
+        if r174_i % 2 == 0:
+            c174_0, c174_1 = c_r174_slate_md, c_r174_slate_dk
+        else:
+            c174_0, c174_1 = c_r174_slate_dk, c_r174_slate_md
+        cm_174 = np.clip(0.5 + 0.5 * v_174, 0.0, 1.0)[..., None]
+        col_174 = (c174_0[None, None, :] * (1.0 - cm_174) + c174_1[None, None, :] * cm_174).astype(np.float32)
+        p_174 = bg_arc_canvas[y0_174:y1_174, x0_174:x1_174]
+        p_174[:] = p_174 * (1.0 - st_a174[..., None]) + col_174 * st_a174[..., None]
+        bg_arc_h[y0_174:y1_174, x0_174:x1_174] = bg_arc_h[y0_174:y1_174, x0_174:x1_174] + st_a174 * (1.08 * strength)
+
     # Round 105..118 + Round 122 + Round 140: Deep prussian-teal-indigo outer corners (#0E1F30 -> #081426)
     c_r118_corner_velvet = np.array([0.035, 0.086, 0.157], dtype=np.float32)  # #091628 deep prussian-teal-indigo outer corner anchor (hue 214.9 deg)
     r105_corner_velvet = (np.clip((rad_n - 0.67) / 0.30, 0.0, 1.0) ** 1.22 * (0.58 * strength)).astype(np.float32)
@@ -8280,6 +8400,31 @@ def sculpt_macro_white_petal(
     pet_col = pet_col * (1.0 - w_r172_crease) + p_r172_slate_lav[None, None, :] * w_r172_crease
     pet_col = pet_col * (1.0 - w_r172_glow) + p_r172_pearl_ivory[None, None, :] * w_r172_glow
     ridge_height_acc = (ridge_height_acc + 0.10 * np.maximum(r172_ur_rim_glow, r172_central_vein) - 0.05 * r172_inner_crease).astype(np.float32)
+
+    # Round 174: Subtle curved longitudinal creamy-white (#FAF6EC) & pale-silver (#DCE4F2) gouache bristle
+    # veining sweeping inside the petal from the pinched lower-left tip toward the cupped upper-right rim
+    # (preserving mottle_resid < 0.012, top_q R - B >= 0.068, low_q B - R <= 0.115, cool_fold >= 200!)
+    p_r174_cream_vein  = np.array([0.980, 0.965, 0.925], dtype=np.float32)  # #FAF6EC curved longitudinal creamy-white bristle vein
+    p_r174_silver_vein = np.array([0.863, 0.894, 0.949], dtype=np.float32)  # #DCE4F2 subtle pale-silver inner bristle vein
+    r174_long_env = (
+        np.clip((u_p - 0.05) / 0.12, 0.0, 1.0)
+        * np.clip((0.96 - u_p) / 0.10, 0.0, 1.0)
+        * np.clip(0.84 + 0.18 * bristle_long, 0.60, 1.08)
+    ).astype(np.float32)
+    r174_cream_ribs = (
+        np.exp(-(((r170_flow_s + 0.30) / 0.092) ** 2))
+        + 0.78 * np.exp(-(((r170_flow_s - 0.02) / 0.088) ** 2))
+    ) * r174_long_env * np.clip((0.68 - v_p) / 0.88, 0.25, 1.0)
+    r174_silver_ribs = (
+        np.exp(-(((r170_flow_s - 0.18) / 0.095) ** 2))
+        * r174_long_env
+        * np.clip((v_p + 0.20) / 0.56, 0.0, 1.0)
+    ).astype(np.float32)
+    w_r174_cream  = np.clip(0.16 * r174_cream_ribs, 0.0, 0.18)[..., None]
+    w_r174_silver = np.clip(0.09 * r174_silver_ribs, 0.0, 0.10)[..., None]
+    pet_col = pet_col * (1.0 - w_r174_silver) + p_r174_silver_vein[None, None, :] * w_r174_silver
+    pet_col = pet_col * (1.0 - w_r174_cream) + p_r174_cream_vein[None, None, :] * w_r174_cream
+    ridge_height_acc = (ridge_height_acc + 0.07 * r174_cream_ribs + 0.03 * r174_silver_ribs).astype(np.float32)
 
     # Round 116 + Round 144 + Round 150 + Round 154: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
     # (keeps mottle_resid < 0.012 while letting the 6 expressive curved broad-brush gouache ribs read crisply at 200% macro!)
