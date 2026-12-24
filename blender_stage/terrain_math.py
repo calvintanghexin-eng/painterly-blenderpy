@@ -1271,6 +1271,10 @@ def sculpted_straw_hat_geometry(
             "r163_meadow_slab_ochre_mid_97943e": (0.592, 0.580, 0.243, 1.0),
             "r163_meadow_slab_moss_mid_455821": (0.271, 0.345, 0.129, 1.0),
             "r163_meadow_slab_moss_dk_2e3e15": (0.180, 0.243, 0.082, 1.0),
+            "r165_meadow_corner_olive_sage_7c843c": (0.486, 0.518, 0.235, 1.0),
+            "r165_meadow_corner_warm_sage_8f9542": (0.561, 0.584, 0.259, 1.0),
+            "r165_meadow_corner_gold_ochre_c2b24c": (0.761, 0.698, 0.298, 1.0),
+            "r165_meadow_corner_sun_ochre_d1c158": (0.820, 0.757, 0.345, 1.0),
         },
         "r89_chunkier_directional_meadow_gouache_dabs": True,
         "r89_sharp_flat_top_straw_crown_rim": True,
@@ -1343,6 +1347,7 @@ def sculpted_straw_hat_geometry(
         "r159_calmer_ul_olive_ochre_sage_meadow_afa84c_979844_aba44a": True,
         "r161_harmonized_ul_meadow_golden_olive_91943f_sunlit_ochre_ada146_a29d45": True,
         "r163_chunky_diagonal_meadow_slabs_ochre_aba044_97943e_vs_moss_455821_2e3e15": True,
+        "r165_warmer_olive_sage_7c843c_and_sunlit_golden_ochre_c2b24c_meadow_corner_dabs": True,
     }
 
 
@@ -1611,6 +1616,12 @@ def sculpted_linen_skirt_geometry(
             "r163_skirt_ivory_bevel_e4dfda": (0.894, 0.875, 0.855, 1.0),
             "r163_skirt_grey_lav_half_bbb8c8": (0.733, 0.722, 0.784, 1.0),
             "r163_skirt_grey_lav_crease_9594ac": (0.584, 0.580, 0.686, 1.0),
+            "r165_skirt_creamy_ivory_fcf6e8": (0.988, 0.965, 0.910, 1.0),
+            "r165_skirt_ivory_bevel_eae3d6": (0.918, 0.890, 0.839, 1.0),
+            "r165_skirt_pale_lav_c4c1d0": (0.769, 0.757, 0.816, 1.0),
+            "r165_skirt_lav_pocket_9f9fb6": (0.624, 0.624, 0.714, 1.0),
+            "r165_skirt_warm_ochre_pocket_d9cca8": (0.851, 0.800, 0.659, 1.0),
+            "r165_skirt_hem_edge_f5eedb": (0.961, 0.933, 0.859, 1.0),
         },
         "r103_crisp_linen_dress_pleats_lavender_grey_creases": True,
         "r103_grounded_hem_edge_overlapping_grass_blades": True,
@@ -1643,6 +1654,7 @@ def sculpted_linen_skirt_geometry(
         "r159_tighter_faceted_skirt_pleats_7_troughs_fdf8e9_vs_b6b9c6_9297ac": True,
         "r161_soft_gathered_linen_folds_5_troughs_fdf8ea_vs_c2c1d2_999ab4": True,
         "r163_crisper_sculptural_fan_linen_pleats_fcf6e6_vs_bbb8c8_9594ac": True,
+        "r165_softer_crumpled_ivory_pleats_warm_ochre_d9cca8_pale_lav_c4c1d0_and_painterly_hem": True,
     }
 
 
@@ -2801,6 +2813,8 @@ def sculpted_cumulus_billow_geometry(
         "r161_05_01a_sunlit_golden_ochre_fg_grass_highlights_d9c554_ebd96e": True,
         "r163_05_01a_narrower_stepped_ul_cumulus_tempered_f5ebd6_deep_6e81ac_bifeng": True,
         "r163_05_01a_curved_dry_brush_dusty_cerulean_wind_arc_5384b0_6b9bc4_83b0d4": True,
+        "r165_05_01a_muted_dusty_slate_cerulean_fisheye_dome_arcs_5d82a4_7095b6_86a7c5": True,
+        "r165_05_01a_broken_stepped_cumulus_6879a8_f5ecd8_detached_puff_and_broad_grass_tapers": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3035,6 +3049,14 @@ def sculpted_cumulus_billow_geometry(
             "r163_05_01a_sky_wind_cer_5384b0": (0.325, 0.518, 0.690, 1.0),
             "r163_05_01a_sky_wind_mid_6b9bc4": (0.420, 0.608, 0.769, 1.0),
             "r163_05_01a_sky_wind_airy_83b0d4": (0.514, 0.690, 0.831, 1.0),
+            "r165_05_01a_sky_slate_cer_5d82a4": (0.365, 0.510, 0.643, 1.0),
+            "r165_05_01a_sky_slate_mid_7095b6": (0.439, 0.584, 0.714, 1.0),
+            "r165_05_01a_sky_slate_airy_86a7c5": (0.525, 0.655, 0.773, 1.0),
+            "r165_05_01a_cloud_peri_lav_6879a8": (0.408, 0.475, 0.659, 1.0),
+            "r165_05_01a_cloud_peri_half_8e9ec8": (0.557, 0.620, 0.784, 1.0),
+            "r165_05_01a_cloud_cream_f5ecd8": (0.961, 0.925, 0.847, 1.0),
+            "r165_05_01a_grass_dk_olive_262f0e": (0.149, 0.184, 0.055, 1.0),
+            "r165_05_01a_grass_warm_ochre_b7a444": (0.718, 0.643, 0.267, 1.0),
         },
     }
 
@@ -3446,6 +3468,13 @@ def sculpted_backlit_cloud_plume_geometry(
             "r163_plume_cream_crown_faf3e2": (0.980, 0.953, 0.886, 1.0),
             "r163_hand_gold_rim_ffe2b0": (1.000, 0.886, 0.690, 1.0),
             "r163_hand_peach_in_f8c48a": (0.973, 0.769, 0.541, 1.0),
+            "r165_plume_cool_slate_8095be": (0.502, 0.584, 0.745, 1.0),
+            "r165_plume_slate_half_9fb2d6": (0.624, 0.698, 0.839, 1.0),
+            "r165_plume_warm_ivory_f5ecda": (0.961, 0.925, 0.855, 1.0),
+            "r165_hand_dorsal_peach_de9b73": (0.871, 0.608, 0.451, 1.0),
+            "r165_hand_cool_shd_7d5b56": (0.490, 0.357, 0.337, 1.0),
+            "r165_flank_dk_olive_1e280a": (0.118, 0.157, 0.039, 1.0),
+            "r165_flank_gold_ochre_d9c554": (0.851, 0.773, 0.329, 1.0),
         },
         "narrowed_diagonal_cumulus_plume": True,
         "dusty_painterly_cerulean_sky_hue_safe": True,
@@ -3572,6 +3601,8 @@ def sculpted_backlit_cloud_plume_geometry(
         "r161_crisp_ul_diagonal_plume_peri_under_839ac4_a4b8da_and_bifeng_edges": True,
         "r163_tempered_volumetric_plume_f3ebd9_vs_7e93bc_9cb0d4_and_bifeng_underside_wisps": True,
         "r163_sharper_golden_peach_hand_rim_ffe2b0_f8c48a_and_sculpted_knuckle_palm_planes": True,
+        "r165_broken_diagonal_warm_ivory_f5ecda_cool_slate_8095be_cumulus_ribbon": True,
+        "r165_hand_terracotta_peach_dorsal_de9b73_cool_shadow_7d5b56_and_flank_grass_impasto": True,
     }
 
 
@@ -8791,6 +8822,93 @@ def r164_05_05b_curved_petal_bifeng_ribs_and_chunky_prussian_water_swirls_palett
         "r164_chunky_prussian_indigo_water_swirls": 16,
         "r164_tapered_left_tail_and_ruffled_right_tip_enabled": True,
         "pigments_rgba": dict(R164_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 165 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Gouache Polish: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R165_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "sky_slate_cerulean_5d82a4": (0.365, 0.510, 0.643, 1.0),
+    "sky_slate_mid_7095b6": (0.439, 0.584, 0.714, 1.0),
+    "sky_slate_airy_86a7c5": (0.525, 0.655, 0.773, 1.0),
+    "sky_wind_dusty_5a82a8": (0.353, 0.510, 0.659, 1.0),
+    "cloud_peri_lav_6879a8": (0.408, 0.475, 0.659, 1.0),
+    "cloud_peri_half_8e9ec8": (0.557, 0.620, 0.784, 1.0),
+    "cloud_warm_cream_f5ecd8": (0.961, 0.925, 0.847, 1.0),
+    "cloud_crown_dab_faf2e0": (0.980, 0.949, 0.878, 1.0),
+    "grass_dark_olive_262f0e": (0.149, 0.184, 0.055, 1.0),
+    "grass_olive_body_3b4719": (0.231, 0.278, 0.098, 1.0),
+    "grass_warm_ochre_b7a444": (0.718, 0.643, 0.267, 1.0),
+    "grass_ochre_rim_d6c258": (0.839, 0.761, 0.345, 1.0),
+}
+
+R165_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "skirt_creamy_ivory_fcf6e8": (0.988, 0.965, 0.910, 1.0),
+    "skirt_ivory_plane_f6efe0": (0.965, 0.937, 0.878, 1.0),
+    "skirt_ivory_bevel_eae3d6": (0.918, 0.890, 0.839, 1.0),
+    "skirt_pale_lav_c4c1d0": (0.769, 0.757, 0.816, 1.0),
+    "skirt_lav_pocket_9f9fb6": (0.624, 0.624, 0.714, 1.0),
+    "skirt_warm_ochre_pocket_d9cca8": (0.851, 0.800, 0.659, 1.0),
+    "skirt_hem_edge_ivory_f5eedb": (0.961, 0.933, 0.859, 1.0),
+    "skirt_hem_edge_ochre_dfd5be": (0.875, 0.835, 0.745, 1.0),
+    "meadow_olive_sage_7c843c": (0.486, 0.518, 0.235, 1.0),
+    "meadow_warm_sage_8f9542": (0.561, 0.584, 0.259, 1.0),
+    "meadow_gold_ochre_c2b24c": (0.761, 0.698, 0.298, 1.0),
+    "meadow_sun_ochre_d1c158": (0.820, 0.757, 0.345, 1.0),
+}
+
+R165_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "plume_cool_slate_8095be": (0.502, 0.584, 0.745, 1.0),
+    "plume_slate_half_9fb2d6": (0.624, 0.698, 0.839, 1.0),
+    "plume_warm_ivory_f5ecda": (0.961, 0.925, 0.855, 1.0),
+    "plume_ivory_crown_faf2e0": (0.980, 0.949, 0.878, 1.0),
+    "hand_dorsal_peach_de9b73": (0.871, 0.608, 0.451, 1.0),
+    "hand_cool_shadow_7d5b56": (0.490, 0.357, 0.337, 1.0),
+    "hand_gold_rim_ffe2b0": (1.000, 0.886, 0.690, 1.0),
+    "hand_peach_in_f8c48a": (0.973, 0.769, 0.541, 1.0),
+    "flank_dk_olive_1e280a": (0.118, 0.157, 0.039, 1.0),
+    "flank_mid_olive_313f14": (0.192, 0.247, 0.078, 1.0),
+    "flank_gold_ochre_d9c554": (0.851, 0.773, 0.329, 1.0),
+    "flank_gold_hi_ebd96a": (0.922, 0.851, 0.416, 1.0),
+}
+
+
+def r165_05_01a_muted_slate_sky_broken_cumulus_and_broad_grass_tapers_palette() -> dict:
+    """Return Round 165 3D parity palette & parameters for 05-01a muted dusty slate-cerulean fisheye dome dry-brush arcs, broken stepped warm-cream cumulus puffs with cooler periwinkle-lavender shadow tiers & airy detached mid-upper puff, and broader dark-olive & warm-ochre framing grass tapers."""
+    return {
+        "shot_id": "05-01a",
+        "r165_fisheye_dome_slate_cerulean_arcs": 16,
+        "r165_stepped_ul_cumulus_puffs": 3,
+        "r165_detached_mid_upper_puff_enabled": True,
+        "r165_broad_framing_grass_tapers": 12,
+        "pigments_rgba": dict(R165_05_01A_PALETTE_RGBA),
+    }
+
+
+def r165_05_03b_soft_crumpled_ivory_pleats_painterly_hem_and_warm_meadow_corners_palette() -> dict:
+    """Return Round 165 3D parity palette & parameters for 05-03b creamier softer crumpled ivory linen pleats with gentler warm-ochre & pale-lavender shadow pockets, organic painterly gouache fabric edge, and warmer muted olive-sage & sunlit golden-ochre meadow corner dabs."""
+    return {
+        "shot_id": "05-03b",
+        "r165_soft_crumpled_linen_troughs": 5,
+        "r165_painterly_fabric_edge_dabs": 14,
+        "r165_warm_meadow_corner_dabs": 24,
+        "r165_warm_ochre_and_pale_lavender_pockets_enabled": True,
+        "pigments_rgba": dict(R165_05_03B_PALETTE_RGBA),
+    }
+
+
+def r165_05_04b_broken_diagonal_plume_dorsal_hand_modeling_and_flank_grass_contrast_palette() -> dict:
+    """Return Round 165 3D parity palette & parameters for 05-04b textured broken diagonal ribbon of warm-ivory and cool-slate cumulus puffs tapering behind fingertips, warm terracotta-peach dorsal ridge & subtle cool-shadow hand modeling, and enriched dark-olive & golden-ochre lower-flank grass impasto contrast."""
+    return {
+        "shot_id": "05-04b",
+        "r165_broken_plume_ribbon_lobes": 14,
+        "r165_plume_sky_pocket_breaks": 5,
+        "r165_lower_flank_grass_impasto_strokes": 18,
+        "r165_hand_dorsal_peach_and_cool_shadow_modeling_enabled": True,
+        "pigments_rgba": dict(R165_05_04B_PALETTE_RGBA),
     }
 
 
