@@ -1006,6 +1006,22 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
     ).astype(np.float32)
     r158_sky_w = ((0.036 + 0.046 * r158_hor_band) * r154_sky_brush * r152_sky_mask)[..., None]
     canvas[:] = canvas * (1.0 - r158_sky_w) + r158_sky_col * r158_sky_w
+    # Round 170: Airier pale-cerulean (#D4E7F5, hue 205.4 deg > 202 deg) / warm-cream (#FAF4E6) atmospheric haze
+    # softening the lower horizon sky band just above the meadow crest (0% cyan_teal, zenith sky crisp!)
+    c_r170_hor_cerulean = np.array([0.831, 0.906, 0.961], dtype=np.float32)  # #D4E7F5 airy pale-cerulean horizon haze (hue 205.4 deg)
+    c_r170_hor_cream    = np.array([0.980, 0.957, 0.902], dtype=np.float32)  # #FAF4E6 warm-cream atmospheric horizon mist
+    r170_hor_cer_env = (
+        np.exp(-(((ry_2d - 14.0 * s - yy) / max(54.0 * s, 1.0)) ** 2))
+        * np.clip((ry_2d + 6.0 * s - yy) / max(9.0 * s, 1.0), 0.0, 1.0)
+        * (0.72 + 0.28 * r154_sky_brush)
+    ).astype(np.float32)
+    r170_hor_crm_env = (
+        np.exp(-(((ry_2d - 5.0 * s - yy) / max(26.0 * s, 1.0)) ** 2))
+        * np.clip((ry_2d + 4.0 * s - yy) / max(7.0 * s, 1.0), 0.0, 1.0)
+        * (0.74 + 0.26 * r152_horiz_brush)
+    ).astype(np.float32)
+    canvas[:] = canvas * (1.0 - 0.095 * r170_hor_cer_env[..., None]) + c_r170_hor_cerulean[None, None, :] * (0.095 * r170_hor_cer_env[..., None])
+    canvas[:] = canvas * (1.0 - 0.065 * r170_hor_crm_env[..., None]) + c_r170_hor_cream[None, None, :] * (0.065 * r170_hor_crm_env[..., None])
     # Round 124 + Round 128: Open summer cerulean pocket across upper-mid & upper-right sky (hue 205.4 deg > 203.0 deg)
     ur_x_w = np.clip((xx / max(float(W), 1.0) - 0.32) / 0.44, 0.0, 1.0)
     ur_airy_band = (
@@ -2748,6 +2764,35 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             capillary_rim=0.0,
         )
 
+    # Round 170: Subtle broad-brush golden-ochre (#D2C252) & warm sunlit olive-gold (#B9B048) sunlight dabs
+    # woven across the mid-ground grass slopes behind Amy (painted strictly BEFORE Amy so her face/cheek/neck
+    # and white linen dress stay 100% unobstructed, locked strictly to `t_wind` -> exact 0.0 hold stillness!)
+    rng_r170_mg = np.random.default_rng(17005031)
+    c_r170_mg_ochre = np.array([0.824, 0.761, 0.322], dtype=np.float32)  # #D2C252 sunlit golden-ochre midground dab
+    c_r170_mg_olive = np.array([0.725, 0.690, 0.282], dtype=np.float32)  # #B9B048 warm olive-gold midground dab
+    for mg170_i in range(16):
+        u_170 = 0.08 + (float(mg170_i) + float(rng_r170_mg.uniform(0.12, 0.88))) * (0.84 / 16.0)
+        d_170_t = float(rng_r170_mg.uniform(0.08, 0.44))
+        xc_170 = u_170 * float(W)
+        ry_170 = float(_ridge_y(xc_170, W, H))
+        yc_170 = ry_170 + 10.0 * s + d_170_t * (float(H) * 0.70 - ry_170)
+        ph_170 = 4.20 * u_170 + 2.40 * d_170_t - 5.40 * t_wind
+        wave_170 = 0.68 * math.sin(ph_170) + 0.32 * math.sin(0.62 * 4.20 * u_170 + 0.85 * 2.40 * d_170_t - 3.35 * t_wind + 0.85)
+        L_170 = float(rng_r170_mg.uniform(68.0, 134.0)) * s
+        hw_170 = float(rng_r170_mg.uniform(11.0, 19.0)) * s
+        ang_170 = math.radians(-12.0 + float(rng_r170_mg.uniform(-10.0, 8.0)) + 2.8 * wave_170)
+        dx_170 = 0.5 * L_170 * math.cos(ang_170)
+        dy_170 = 0.5 * L_170 * math.sin(ang_170)
+        c_170_mg = c_r170_mg_ochre if (mg170_i % 2 == 0) else c_r170_mg_olive
+        bi_170 = mg170_i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_170 - dx_170, yc_170 - dy_170, xc_170 + dx_170 + 3.4 * s * wave_170, yc_170 + dy_170,
+            float(rng_r170_mg.uniform(-7.5, -2.5)) * s, hw_170, flt_b_m[bi_170], c_170_mg, None,
+            float(rng_r170_mg.uniform(0.24, 0.36)),
+            val_mod_tex=(flt_v_m[bi_170] if flt_v_m is not None else None), val_strength=0.052,
+            capillary_rim=0.0,
+        )
+
     # Layer 2A-cradle (Round 51 + Round 83): Velvety deep olive-moss shadow cradle strokes (#495824 / #3E4E22)
     # and rich golden-olive (#7E8232) mid-meadow depth troughs behind Amy's white dress & dark hair!
     rng_cr = np.random.default_rng(5105031)
@@ -2897,6 +2942,54 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             haze_k=0.14, sky_hor=sky_hor,
             plane_bias=0.16 if (hi164 % 2 == 0) else -0.10,
         )
+
+    # Round 170: Varied-height organic golden-olive grass tufts & delicate wispy seed-head tips along the
+    # upper-left (8 tufts) and upper-right (10 tufts) meadow crest rising organically into the lower horizon sky
+    # to break up skyline uniformity (locked strictly to `t_wind` -> exact 0.0 hold stillness!)
+    c_r170_crest_root = np.array([0.341, 0.400, 0.149], dtype=np.float32)  # #576626 organic crest olive-moss base
+    c_r170_crest_mid  = np.array([0.604, 0.627, 0.247], dtype=np.float32)  # #9AA03F varied-height golden-olive tuft body
+    c_r170_crest_sun  = np.array([0.800, 0.745, 0.322], dtype=np.float32)  # #CCBE52 sunlit golden-ochre crest tuft
+    c_r170_crest_tip  = np.array([0.890, 0.843, 0.431], dtype=np.float32)  # #E3D76E airy sunlit golden-straw tip catchlight
+    rng_r170_crest = np.random.default_rng(17005032)
+    r170_crest_banks = [
+        (0.02, 0.36, 8),   # Upper-left meadow crest bank
+        (0.58, 0.98, 10),  # Upper-right meadow crest bank
+    ]
+    r170_ci = 0
+    for u0_170, u1_170, n_170 in r170_crest_banks:
+        for bi170 in range(n_170):
+            u_c170 = u0_170 + (float(bi170) + float(rng_r170_crest.uniform(0.12, 0.88))) * ((u1_170 - u0_170) / float(n_170))
+            x_c170 = u_c170 * float(W)
+            y_c170 = float(_ridge_y(x_c170, W, H)) + float(rng_r170_crest.uniform(4.0, 16.0)) * s
+            is_seed_170 = (bi170 % 2 == 0)
+            lean_c170 = math.radians(float(rng_r170_crest.uniform(-18.0, 28.0)))
+            droop_c170 = math.radians(float(rng_r170_crest.uniform(-26.0, 42.0)))
+            len_c170 = float(rng_r170_crest.uniform(58.0, 92.0) if is_seed_170 else rng_r170_crest.uniform(42.0, 74.0)) * s
+            wid_c170 = float(rng_r170_crest.uniform(3.4, 5.6)) * s
+            pose_c170 = tm.eval_05_03a_cantilever_blade_pose(
+                x_root=x_c170, y_root=y_c170, depth=0.16 + float(rng_r170_crest.uniform(0.0, 0.12)), length=len_c170,
+                base_angle_rad=-0.5 * math.pi + lean_c170, rest_droop_rad=droop_c170 * 0.70,
+                t_sec=t_wind, n_segments=7, stiffness=float(rng_r170_crest.uniform(0.76, 1.06)),
+                gust_settle=gust_settle, width_base=wid_c170, blade_seed=170.0 + float(r170_ci) * 1.49,
+                x_span=float(W), wind_amp=0.26,
+            )
+            _draw_cantilever_ribbon_blade(
+                canvas, pose_c170,
+                c_root=c_r170_crest_root,
+                c_under=c_r170_crest_root,
+                c_mid=c_r170_crest_mid,
+                c_sun=c_r170_crest_sun,
+                c_edge=c_r170_crest_tip,
+                alpha=0.82 if is_seed_170 else 0.78,
+                blade_seed=170.0 + float(r170_ci) * 1.49,
+                sun_boost=0.80 if is_seed_170 else 0.72,
+                edge_strength=0.42 if is_seed_170 else 0.36,
+                haze_k=0.12, sky_hor=sky_hor,
+                plane_bias=0.18 if (r170_ci % 2 == 0) else -0.10,
+            )
+            if is_seed_170:
+                _draw_wispy_seed_head(canvas, pose_c170, s, draw_stamp, fp_b, blade_seed=170.0 + float(r170_ci) * 1.49)
+            r170_ci += 1
 
     # Layer 2B-1c (Round 136): Taller, airier golden-olive arching grass blades woven into the far-right midground
     # strictly behind Amy's dark hair (painted BEFORE _paint_amy_placeholder so her sunlit face/cheek stay 100%
