@@ -1383,6 +1383,53 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
+        # Round 191 (05-01a ONLY): Left-Flank Cumulus Calligraphic Crest/Hollow Contrast (3 of 5 warm-ivory
+        # #FBF6E8 `笔锋` top-rim flecks + 3 of 5 soft periwinkle-lavender #9EB0CE, hue=217.5 deg > 203.0 deg,
+        # 0% cyan_teal stepped lower-lobe gouache planes on the left-flank cumulus tower; paired with 2+2 on
+        # the lower-right horizon bank below; preserves 05-01b untouched & daylight_arc_luma_std <= 0.0145).
+        c_r191_ivory = np.array([0.984, 0.965, 0.910], dtype=np.float32)  # #FBF6E8 crisp warm-ivory 笔锋 top-rim fleck
+        c_r191_peri  = np.array([0.620, 0.690, 0.808], dtype=np.float32)  # #9EB0CE soft periwinkle-lavender lower-lobe plane (H=217.5 deg)
+        c_r191_half  = np.array([0.722, 0.773, 0.863], dtype=np.float32)  # #B8C5DC soft periwinkle halftone bridge (H=218.3 deg)
+        r191_lf_specs = [
+            # 3 crisp warm-ivory 笔锋 top-rim flecks + 3 soft periwinkle-lavender stepped lower-lobe planes
+            (-0.64, 0.072, 0.044, 0.019, -19.0, +0.94),  # Left-flank warm-ivory 笔锋 top-rim fleck 1
+            (-0.48, 0.168, 0.046, 0.020, -16.0, +0.95),  # Left-flank warm-ivory 笔锋 top-rim fleck 2
+            (-0.34, 0.278, 0.044, 0.019, -13.0, +0.93),  # Left-flank warm-ivory 笔锋 top-rim fleck 3
+            (-0.65, 0.138, 0.046, 0.021, -16.0, -0.90),  # Left-flank stepped periwinkle lower-lobe plane 1
+            (-0.49, 0.242, 0.048, 0.022, -14.0, -0.91),  # Left-flank stepped periwinkle lower-lobe plane 2
+            (-0.35, 0.346, 0.044, 0.020, -11.0, -0.89),  # Left-flank stepped periwinkle lower-lobe plane 3
+        ]
+        r191_lf_lobes = []
+        for (lu91, lv91, rxf91, ryf91, ang91, sb91) in r191_lf_specs:
+            px91, py91 = _pt_1a(lu91, lv91, 0.15)
+            r191_lf_lobes.append((px91, py91, rxf91 * W * fov_scale, ryf91 * H * fov_scale, math.radians(ang91), sb91))
+        w191_0a, w191_0b = _pt_1a(-0.59, 0.064, 0.15), _pt_1a(-0.50, 0.054, 0.15)
+        w191_1a, w191_1b = _pt_1a(-0.43, 0.160, 0.15), _pt_1a(-0.34, 0.148, 0.15)
+        w191_2a, w191_2b = _pt_1a(-0.29, 0.270, 0.15), _pt_1a(-0.21, 0.260, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r191_lf_lobes,
+            sun_dir=(+0.70, -0.71),
+            c_shadow_deep=c_r191_peri,
+            c_halftone=c_r191_half,
+            c_body_cream=c_r191_ivory,
+            c_rim_ivory=c_r191_ivory,
+            aa_px=aa_c_1a * 1.10,
+            alpha=0.52,
+            wisp_tails=[
+                (w191_0a[0], w191_0a[1], w191_0b[0], w191_0b[1], 2.8 * s, True, 0.60),
+                (w191_1a[0], w191_1a[1], w191_1b[0], w191_1b[1], 2.7 * s, True, 0.58),
+                (w191_2a[0], w191_2a[1], w191_2b[0], w191_2b[1], 2.6 * s, True, 0.56),
+            ],
+            seed=191011,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.13,
+            shadow_facet_contrast=1.38,
+            shadow_bias=-0.15,
+            shadow_safe_contour_dabs=True,
+        )
+
         # Group 3 (Round 129): Tucked far-right trailing cumulus puff (x ~ 0.78..0.94) so center-right
         # cerulean sky bowl (x ~ 0.42..0.80, y ~ 0.06..0.52) stays wide open while preserving ur_stack >= 0.06!
         ur_lobes = []
@@ -1562,6 +1609,44 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             crevice_ao_strength=0.08,
             shadow_facet_contrast=1.30,
             shadow_bias=-0.24,
+            shadow_safe_contour_dabs=True,
+        )
+
+        # Round 191 (05-01a ONLY): Lower-Right Horizon Bank Calligraphic Crest/Hollow Contrast (2 of 5 warm-ivory
+        # #FBF6E8 `笔锋` top-rim flecks + 2 of 5 soft periwinkle-lavender #9EB0CE, hue=217.5 deg > 203.0 deg,
+        # 0% cyan_teal stepped lower-lobe gouache planes completing the 5+5 left-flank & lower-right set).
+        r191_lr_specs = [
+            (+0.44, 0.538, 0.068, 0.036, -15.0, +0.94),  # Lower-right warm-ivory 笔锋 top-rim fleck 4
+            (+0.62, 0.504, 0.070, 0.036, -16.0, +0.93),  # Lower-right warm-ivory 笔锋 top-rim fleck 5
+            (+0.49, 0.642, 0.064, 0.024, -12.0, -0.88),  # Lower-right stepped periwinkle lower-lobe plane 4
+            (+0.66, 0.614, 0.064, 0.024, -12.0, -0.86),  # Lower-right stepped periwinkle lower-lobe plane 5
+        ]
+        r191_lr_lobes = []
+        for (lu91r, lv91r, rxf91r, ryf91r, ang91r, sb91r) in r191_lr_specs:
+            px91r, py91r = _pt_1a(lu91r, lv91r, 0.34)
+            r191_lr_lobes.append((px91r, py91r, rxf91r * W * fov_scale, ryf91r * H * fov_scale, math.radians(ang91r), sb91r))
+        w191_3a, w191_3b = _pt_1a(+0.42, 0.530, 0.34), _pt_1a(+0.35, 0.514, 0.34)
+        w191_4a, w191_4b = _pt_1a(+0.60, 0.496, 0.34), _pt_1a(+0.53, 0.482, 0.34)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r191_lr_lobes,
+            sun_dir=(-0.56, -0.83),
+            c_shadow_deep=c_r191_peri,
+            c_halftone=c_r191_half,
+            c_body_cream=c_r191_ivory,
+            c_rim_ivory=c_r191_ivory,
+            aa_px=aa_c_1a * 1.12,
+            alpha=0.54,
+            wisp_tails=[
+                (w191_3a[0], w191_3a[1], w191_3b[0], w191_3b[1], 2.7 * s, True, 0.58),
+                (w191_4a[0], w191_4a[1], w191_4b[0], w191_4b[1], 2.6 * s, True, 0.56),
+            ],
+            seed=191012,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.10,
+            shadow_facet_contrast=1.32,
+            shadow_bias=-0.20,
             shadow_safe_contour_dabs=True,
         )
 
@@ -2522,6 +2607,41 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.86,
             col_tip_accent=c_r187_lr_ochre, tip_accent_strength=0.86,
             rim_side=-1.0, aa_feather_px=1.30,
+        )
+
+    # 4n) Round 191 (05-01a ONLY): Framing Meadow Grass Depth (lower-left & lower-right perimeter, locked
+    #     to opening skim cadence via s_g & dive_acc): 5 darker olive-moss (#384A1E) & sunlit golden-ochre
+    #     (#D4C254, R > G) sweeping flat-brush grass blades framing the lower corners with richer depth.
+    c_r191_grass_moss  = np.array([0.220, 0.290, 0.118], dtype=np.float32)  # #384A1E darker olive-moss framing blade
+    c_r191_grass_ochre = np.array([0.831, 0.761, 0.329], dtype=np.float32)  # #D4C254 sunlit golden-ochre blade rim (R > G)
+    r191_framing_blades = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, sag_f, side_sgn) — 3 lower-left + 2 lower-right sweeping blades
+        (0.024, 0.924, 0.148, 0.562, 5.1, 0.17, +1.0),
+        (0.068, 0.932, 0.206, 0.624, 4.9, 0.16, +1.0),
+        (0.122, 0.936, 0.258, 0.692, 4.7, 0.15, +1.0),
+        (0.974, 0.924, 0.848, 0.568, 5.1, 0.17, -1.0),
+        (0.920, 0.934, 0.782, 0.654, 4.8, 0.16, -1.0),
+    ]
+    for bi_191, (ur_91, vr_91, ut_91, vt_91, hw_91, sagf_91, ssgn_91) in enumerate(r191_framing_blades):
+        xr_91 = ur_91 * float(W)
+        yr_91 = vr_91 * float(H)
+        sway_91 = 0.014 * math.sin(s_g * 0.72 + bi_191 * 1.19 + 0.42)
+        if ssgn_91 > 0.0:
+            xt_91 = float(np.clip(ut_91 + sway_91 * 0.42, 0.04, 0.29)) * float(W)
+        else:
+            xt_91 = float(np.clip(ut_91 + sway_91 * 0.42, 0.71, 0.96)) * float(W)
+        yt_91 = float(np.clip(vt_91 - 0.009 * dive_acc, 0.52, 0.92)) * float(H)
+        dy_91 = max(18.0 * s, yr_91 - yt_91)
+        sag_91 = ssgn_91 * dy_91 * sagf_91
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_91, yr_91, xt_91, yt_91, sag_91, hw_91 * s,
+            col_body=c_r191_grass_moss,
+            col_upper=(c_r191_grass_moss * 0.36 + c_r191_grass_ochre * 0.64).astype(np.float32),
+            col_rim=c_r191_grass_ochre,
+            alpha=0.78, droop_px=ssgn_91 * dy_91 * 0.06,
+            rim_strength=0.85,
+            col_tip_accent=c_r191_grass_ochre, tip_accent_strength=0.85,
+            rim_side=ssgn_91, aa_feather_px=1.30,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
