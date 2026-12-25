@@ -1463,6 +1463,62 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
+        # Round 195 (05-01a ONLY): Upper-Left Cumulus Tower Stepped `笔锋` Facets (`x in [0.12, 0.42],
+        # y in [0.03, 0.44]`): 5 crisp warm-ivory (#FAF4E2) stepped `笔锋` sunlit top facets over 5 soft
+        # periwinkle (#8EA4C6, hue=216.4 deg > 203.0 deg, 0% cyan_teal) shadow underside planes,
+        # deterministically anchored to the cloud layer (`_pt_1a`) with fixed seed for zero shimmer
+        # (preserves p95_grad < 0.037, upper_a B>G >= 0.57/0.58, crisp cerulean sky bowl, 05-01b untouched).
+        c_r195_ul_ivory = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 crisp warm-ivory stepped 笔锋 top facet
+        c_r195_ul_peri  = np.array([0.557, 0.643, 0.776], dtype=np.float32)  # #8EA4C6 soft periwinkle shadow underside plane (H=216.4 deg)
+        c_r195_ul_half  = np.array([0.690, 0.761, 0.863], dtype=np.float32)  # #B0C2DC soft periwinkle halftone bridge (H=215.5 deg)
+        r195_ul_specs = [
+            # 5 crisp warm-ivory 笔锋 sunlit top facets + 5 soft periwinkle shadow underside planes
+            (-0.70, 0.048, 0.026, 0.011, -20.0, +0.94),
+            (-0.59, 0.118, 0.028, 0.012, -18.0, +0.95),
+            (-0.47, 0.198, 0.028, 0.012, -16.0, +0.94),
+            (-0.36, 0.284, 0.026, 0.011, -14.0, +0.93),
+            (-0.26, 0.366, 0.024, 0.010, -12.0, +0.92),
+            (-0.71, 0.098, 0.044, 0.019, -17.0, -0.92),
+            (-0.60, 0.174, 0.046, 0.020, -15.0, -0.93),
+            (-0.48, 0.258, 0.045, 0.019, -13.0, -0.92),
+            (-0.37, 0.344, 0.043, 0.018, -11.0, -0.91),
+            (-0.27, 0.418, 0.040, 0.017,  -9.0, -0.90),
+        ]
+        r195_ul_lobes = []
+        for (lu95, lv95, rxf95, ryf95, ang95, sb95) in r195_ul_specs:
+            px95, py95 = _pt_1a(lu95, lv95, 0.15)
+            r195_ul_lobes.append((px95, py95, rxf95 * W * fov_scale, ryf95 * H * fov_scale, math.radians(ang95), sb95))
+        w195_0a, w195_0b = _pt_1a(-0.66, 0.044, 0.15), _pt_1a(-0.60, 0.038, 0.15)
+        w195_1a, w195_1b = _pt_1a(-0.55, 0.114, 0.15), _pt_1a(-0.49, 0.106, 0.15)
+        w195_2a, w195_2b = _pt_1a(-0.43, 0.194, 0.15), _pt_1a(-0.37, 0.186, 0.15)
+        w195_3a, w195_3b = _pt_1a(-0.32, 0.280, 0.15), _pt_1a(-0.26, 0.272, 0.15)
+        w195_4a, w195_4b = _pt_1a(-0.22, 0.362, 0.15), _pt_1a(-0.17, 0.356, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r195_ul_lobes,
+            sun_dir=(+0.70, -0.71),
+            c_shadow_deep=c_r195_ul_peri,
+            c_halftone=c_r195_ul_half,
+            c_body_cream=c_r195_ul_ivory,
+            c_rim_ivory=c_r195_ul_ivory,
+            aa_px=aa_c_1a * 1.10,
+            alpha=0.52,
+            wisp_tails=[
+                (w195_0a[0], w195_0a[1], w195_0b[0], w195_0b[1], 2.2 * s, True, 0.56),
+                (w195_1a[0], w195_1a[1], w195_1b[0], w195_1b[1], 2.1 * s, True, 0.55),
+                (w195_2a[0], w195_2a[1], w195_2b[0], w195_2b[1], 2.1 * s, True, 0.54),
+                (w195_3a[0], w195_3a[1], w195_3b[0], w195_3b[1], 2.0 * s, True, 0.53),
+                (w195_4a[0], w195_4a[1], w195_4b[0], w195_4b[1], 1.9 * s, True, 0.52),
+            ],
+            seed=195011,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.12,
+            shadow_facet_contrast=1.40,
+            shadow_bias=-0.04,
+            shadow_safe_contour_dabs=True,
+        )
+
         # Group 3 (Round 129): Tucked far-right trailing cumulus puff (x ~ 0.78..0.94) so center-right
         # cerulean sky bowl (x ~ 0.42..0.80, y ~ 0.06..0.52) stays wide open while preserving ur_stack >= 0.06!
         ur_lobes = []
@@ -2757,6 +2813,41 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.85,
             col_tip_accent=c_r191_grass_ochre, tip_accent_strength=0.85,
             rim_side=ssgn_91, aa_feather_px=1.30,
+        )
+
+    # 4o) Round 195 (05-01a ONLY): Lower-Left & Lower-Right Framing Grass Arches Rim Catchlights
+    #     (locked to opening skim cadence via s_g & dive_acc): 5 subtle sunlit golden-ochre (#D6C258)
+    #     rim catchlights over deep olive-moss (#36461A) base stalks framing the lower corners.
+    c_r195_grass_moss  = np.array([0.212, 0.275, 0.102], dtype=np.float32)  # #36461A deep olive-moss base stalk
+    c_r195_grass_ochre = np.array([0.839, 0.761, 0.345], dtype=np.float32)  # #D6C258 sunlit golden-ochre rim catchlight
+    r195_arch_blades = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, sag_f, side_sgn) — 3 lower-left + 2 lower-right framing arches
+        (0.036, 0.916, 0.162, 0.542, 4.9, 0.17, +1.0),
+        (0.088, 0.926, 0.224, 0.608, 4.7, 0.16, +1.0),
+        (0.146, 0.932, 0.276, 0.680, 4.5, 0.15, +1.0),
+        (0.958, 0.918, 0.832, 0.548, 4.9, 0.17, -1.0),
+        (0.902, 0.928, 0.768, 0.636, 4.6, 0.16, -1.0),
+    ]
+    for bi_195, (ur_95, vr_95, ut_95, vt_95, hw_95, sagf_95, ssgn_95) in enumerate(r195_arch_blades):
+        xr_95 = ur_95 * float(W)
+        yr_95 = vr_95 * float(H)
+        sway_95 = 0.014 * math.sin(s_g * 0.72 + bi_195 * 1.23 + 0.55)
+        if ssgn_95 > 0.0:
+            xt_95 = float(np.clip(ut_95 + sway_95 * 0.42, 0.04, 0.30)) * float(W)
+        else:
+            xt_95 = float(np.clip(ut_95 + sway_95 * 0.42, 0.70, 0.96)) * float(W)
+        yt_95 = float(np.clip(vt_95 - 0.009 * dive_acc, 0.50, 0.92)) * float(H)
+        dy_95 = max(18.0 * s, yr_95 - yt_95)
+        sag_95 = ssgn_95 * dy_95 * sagf_95
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_95, yr_95, xt_95, yt_95, sag_95, hw_95 * s,
+            col_body=c_r195_grass_moss,
+            col_upper=(c_r195_grass_moss * 0.34 + c_r195_grass_ochre * 0.66).astype(np.float32),
+            col_rim=c_r195_grass_ochre,
+            alpha=0.76, droop_px=ssgn_95 * dy_95 * 0.06,
+            rim_strength=0.86,
+            col_tip_accent=c_r195_grass_ochre, tip_accent_strength=0.86,
+            rim_side=ssgn_95, aa_feather_px=1.30,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!

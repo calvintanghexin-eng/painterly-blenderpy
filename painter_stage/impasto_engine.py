@@ -11773,6 +11773,42 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     billow_canvas = (billow_canvas * (1.0 - ul_plume_w191) + r193_ul_wisp_canvas * ul_plume_w191).astype(np.float32)
     billow_h = (billow_h * (1.0 - ul_plume_gate_191) + r193_ul_wisp_h * ul_plume_gate_191).astype(np.float32)
 
+    # Round 195 (05-04b ONLY): Upper-Left Diagonal Cloud Plume Calligraphic `笔锋` Crests & Hollows
+    # (strictly outside hand_mask & cuff_excl via sky_strict_mask >= 0.85 and ul_plume_gate_191):
+    # 5 crisp warm-cream (#FAF5E6) calligraphic `笔锋` sunlit crest dabs over 5 soft periwinkle-slate
+    # (#94A8C6, hue=216.0 deg > 203.0 deg, 0% cyan_teal, sat <= 0.52) underside hollows.
+    c_r195_ul_cream = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 crisp warm-cream 笔锋 sunlit crest dab
+    c_r195_ul_peri  = np.array([0.580, 0.659, 0.776], dtype=np.float32)  # #94A8C6 soft periwinkle-slate underside hollow (H=216.0 deg)
+    r195_ul_plume_canvas = billow_canvas.copy()
+    r195_ul_plume_h = billow_h.copy()
+    for pi_195, (pu_95, pv_95, pl_95, pw_95, pang_95, pc0_95, pc1_95, palp_95) in enumerate((
+        # 5 crisp warm-cream 笔锋 sunlit crest dabs + 5 soft periwinkle-slate underside hollows
+        (0.108, 0.078, 48.0, 12.5, -37.0, c_r195_ul_cream, c_r183_puff_gold, 0.40),
+        (0.184, 0.146, 52.0, 13.0, -34.5, c_r195_ul_cream, c_r183_puff_gold, 0.41),
+        (0.258, 0.218, 50.0, 12.5, -32.0, c_r195_ul_cream, c_r183_puff_gold, 0.40),
+        (0.332, 0.290, 48.0, 12.0, -30.0, c_r195_ul_cream, c_r183_puff_gold, 0.39),
+        (0.402, 0.358, 44.0, 11.5, -28.0, c_r195_ul_cream, c_r183_puff_gold, 0.38),
+        (0.100, 0.132, 46.0, 12.0, -35.5, c_r195_ul_peri,  c_r195_ul_cream,  0.30),
+        (0.172, 0.204, 48.0, 12.5, -33.0, c_r195_ul_peri,  c_r195_ul_cream,  0.31),
+        (0.246, 0.276, 46.0, 12.0, -30.5, c_r195_ul_peri,  c_r195_ul_cream,  0.30),
+        (0.318, 0.348, 44.0, 11.5, -28.5, c_r195_ul_peri,  c_r195_ul_cream,  0.29),
+        (0.388, 0.414, 42.0, 11.0, -26.5, c_r195_ul_peri,  c_r195_ul_cream,  0.28),
+    )):
+        px_p95, py_p95 = pu_95 * float(W), pv_95 * float(H)
+        ix_p95 = int(np.clip(round(px_p95), 0, W - 1))
+        iy_p95 = int(np.clip(round(py_p95), 0, H - 1))
+        if sky_strict_mask[iy_p95, ix_p95] < 0.85 or hand_mask[iy_p95, ix_p95] or cuff_excl[iy_p95, ix_p95]:
+            continue
+        b_a, b_h, b_v = brushes[(2, 6, 1, 5, 3)[pi_195 % 5]]
+        _stamp_impasto_dab(
+            r195_ul_plume_canvas, r195_ul_plume_h, billow_canvas, tooth_buf,
+            px_p95, py_p95, pl_95 * s, pw_95 * s, math.radians(pang_95),
+            pc0_95, pc1_95, palp_95 * strength, 0.13 * strength,
+            b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.16,
+        )
+    billow_canvas = (billow_canvas * (1.0 - ul_plume_w191) + r195_ul_plume_canvas * ul_plume_w191).astype(np.float32)
+    billow_h = (billow_h * (1.0 - ul_plume_gate_191) + r195_ul_plume_h * ul_plume_gate_191).astype(np.float32)
+
     c_r183_wind_cer  = np.array([0.420, 0.612, 0.784], dtype=np.float32)  # #6B9CC8 dry-brush cerulean wind stroke (H=208.4 deg, sat=0.464)
     c_r183_wind_soft = np.array([0.518, 0.698, 0.855], dtype=np.float32)  # #84B2DA soft dry-brush cerulean wind stroke (H=207.9 deg, sat=0.394)
     r183_mr_wind_canvas = billow_canvas.copy()
@@ -13060,6 +13096,23 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
             (0.59, 0.42, 0.18, 0.075, -14.0, c_r193_palm_sienna,  c_r181_palm_terra,     0.26),  # right-side knuckle terracotta-sienna shadow 1
             (0.62, 0.54, 0.20, 0.085, -18.0, c_r193_palm_sienna,  c_r181_palm_terra,     0.26),  # right-side palm terracotta-sienna shadow 2
             (0.56, 0.63, 0.19, 0.080, -22.0, c_r193_palm_sienna,  c_r181_palm_terra,     0.25),  # lower-right dorsal palm shadow plane 3
+        ])
+        # Round 195 (05-04b ONLY): 5 Subtle Warm Backlit Golden-Peach (#FCE2B6) Left-Edge Rim Catchlights
+        # contrasting 5 Warm Terracotta-Sienna (#B46A48) Right-Side Palm/Knuckle Shadow Planes strictly
+        # inside `hand_mask` (preserve spotless `is_cuff_zone`, finger-web SSS R >= 0.86, 05-06a..e untouched).
+        c_r195_rim_peach    = np.array([0.988, 0.886, 0.714], dtype=np.float32)  # #FCE2B6 warm backlit golden-peach left-edge rim catchlight
+        c_r195_palm_sienna  = np.array([0.706, 0.416, 0.282], dtype=np.float32)  # #B46A48 warm terracotta-sienna right-side shadow plane
+        hand_dabs.extend([
+            (0.32, 0.18, 0.15, 0.052, -18.0, c_r195_rim_peach,   c_r185_dorsal_apricot, 0.27),  # left-edge index rim catchlight 1
+            (0.43, 0.15, 0.15, 0.052, -14.0, c_r195_rim_peach,   c_r185_dorsal_apricot, 0.27),  # left-edge middle rim catchlight 2
+            (0.34, 0.30, 0.16, 0.055, -19.0, c_r195_rim_peach,   c_r185_dorsal_apricot, 0.26),  # left-edge lower index rim catchlight 3
+            (0.38, 0.44, 0.17, 0.058, -21.0, c_r195_rim_peach,   c_r185_dorsal_apricot, 0.26),  # left-edge thumb-web rim catchlight 4
+            (0.40, 0.56, 0.17, 0.060, -23.0, c_r195_rim_peach,   c_r185_dorsal_apricot, 0.25),  # left-edge lower palm rim catchlight 5
+            (0.57, 0.36, 0.17, 0.070, -13.0, c_r195_palm_sienna, c_r181_palm_terra,     0.25),  # right-side upper knuckle shadow plane 1
+            (0.61, 0.46, 0.18, 0.075, -16.0, c_r195_palm_sienna, c_r181_palm_terra,     0.25),  # right-side mid-knuckle shadow plane 2
+            (0.63, 0.56, 0.19, 0.080, -19.0, c_r195_palm_sienna, c_r181_palm_terra,     0.25),  # right-side outer palm shadow plane 3
+            (0.58, 0.64, 0.18, 0.076, -21.0, c_r195_palm_sienna, c_r181_palm_terra,     0.24),  # right-side lower palm shadow plane 4
+            (0.53, 0.68, 0.17, 0.072, -24.0, c_r195_palm_sienna, c_r181_palm_terra,     0.23),  # right-side heel shadow plane 5
         ])
         for di_h, (du_h, dv_h, dl_h, dw_h, dang_h, dc0, dc1, dalp) in enumerate(hand_dabs):
             px_dh = hx0_h + du_h * bw_h
@@ -15834,6 +15887,45 @@ def sculpt_straw_hat_and_linen_skirt(
                 b_a, b_h, b_v, edge_tol=0.72, tooth_strength=0.22,
             )
 
+        # Round 195 (05-03b ONLY): Concentric Braided-Weave Crown/Brim Highlights & Shadow Accents
+        # strictly inside `hat_brim_mask` outside the ribbon band (`no_rib_f >= 0.85`): 5 warm
+        # golden-straw (#EED078) concentric braided-weave crown/brim highlight dabs (sunlit left side)
+        # contrasting 5 toasted-sienna (#9E6424) weave shadow accents (shaded right side; preserves
+        # crown_l - crown_r >= 0.095, hat_mean_luma >= 0.62, 0 stray green specks).
+        c_r195_hat_straw  = np.array([0.933, 0.816, 0.471], dtype=np.float32)  # #EED078 warm golden-straw concentric weave highlight
+        c_r195_hat_sienna = np.array([0.620, 0.392, 0.141], dtype=np.float32)  # #9E6424 toasted-sienna concentric weave shadow accent
+        r195_hat_weave_dabs = [
+            # (th_deg, r_frac, len_px, wid_px, is_gold_hi, alpha) — 5 sunlit golden-straw + 5 shaded toasted-sienna
+            (168.0, 0.34, 24.0, 5.8, True,  0.44),  # sunlit left crown concentric golden-straw highlight 1
+            (204.0, 0.36, 25.0, 6.0, True,  0.45),  # sunlit upper-left crown concentric golden-straw highlight 2
+            (186.0, 0.76, 28.0, 6.6, True,  0.45),  # sunlit left brim concentric golden-straw highlight 3
+            (218.0, 0.82, 29.0, 6.8, True,  0.46),  # sunlit upper-left brim concentric golden-straw highlight 4
+            (246.0, 0.78, 27.0, 6.4, True,  0.44),  # sunlit top-left brim concentric golden-straw highlight 5
+            (-18.0, 0.34, 22.0, 5.4, False, 0.38),  # shaded right crown toasted-sienna weave shadow 1
+            ( 22.0, 0.36, 23.0, 5.6, False, 0.38),  # shaded lower-right crown toasted-sienna weave shadow 2
+            (-12.0, 0.78, 26.0, 6.2, False, 0.38),  # shaded right brim toasted-sienna weave shadow 3
+            ( 28.0, 0.80, 27.0, 6.4, False, 0.39),  # shaded lower-right brim toasted-sienna weave shadow 4
+            ( 62.0, 0.76, 25.0, 6.0, False, 0.37),  # shaded bottom-right brim toasted-sienna weave shadow 5
+        ]
+        for wi_195h, (th_w95, rf_w95, wl_w95, ww_w95, is_g95, alp_w95) in enumerate(r195_hat_weave_dabs):
+            th_95w = math.radians(th_w95)
+            px_95w = hx + math.cos(th_95w) * (rx_hat * rf_w95)
+            py_95w = hy + math.sin(th_95w) * (ry_hat * rf_w95)
+            ix_95w = int(np.clip(round(px_95w), 0, W - 1))
+            iy_95w = int(np.clip(round(py_95w), 0, H - 1))
+            if not hat_brim_mask[iy_95w, ix_95w] or float(no_rib_f[iy_95w, ix_95w]) < 0.85:
+                continue
+            ang_95w = math.atan2(math.cos(th_95w) * ry_hat, -math.sin(th_95w) * rx_hat)
+            b_a, b_h, b_v = brushes[flat_ids_h[(wi_195h + 1) % len(flat_ids_h)]]
+            c0_95h = c_r195_hat_straw if is_g95 else c_r195_hat_sienna
+            c1_95h = c_r185_straw_mid if is_g95 else c_r191_brim_ochre
+            _stamp_impasto_dab(
+                hat_canvas, hat_h, ref_img, tooth_buf,
+                px_95w, py_95w, wl_w95 * s, ww_w95 * s, ang_95w,
+                c0_95h, c1_95h, alp_w95 * strength, (0.78 if is_g95 else 0.70) * strength,
+                b_a, b_h, b_v, edge_tol=0.72, tooth_strength=0.22,
+            )
+
         # Full-opacity composite of the rebuilt woven straw hat (Round 48: composite woven straw across the full
         # hat_brim_soft including underneath ribbon_band so subpixel anti-aliased ribbon edges blend into woven straw!)
         hat_comp = hat_brim_soft * float(np.clip(0.98 * strength, 0.0, 0.99))
@@ -17003,6 +17095,41 @@ def sculpt_straw_hat_and_linen_skirt(
         sk_r193_w = np.clip(0.46 * sharp_ridge + 0.40 * shd_soft, 0.0, 0.50)[..., None].astype(np.float32)
         sk_canvas = np.clip(sk_canvas * (1.0 - sk_r193_w) + sk_r193_c * sk_r193_w, 0.04, 0.978).astype(np.float32)
         sk_h = (sk_h * (1.0 - sk_r193_w[..., 0]) + sk_r193_h * sk_r193_w[..., 0]).astype(np.float32)
+
+        # Round 195 (05-03b ONLY): Crisp Alternating Sunlit Ridge Strokes & Cool Periwinkle Shadow Fold Dabs
+        # strictly inside sk_canvas / lower-left skirt mask (preserving sk_dr >= 0.32, 0 green specks,
+        # 05-04a untouched): 5 crisp warm-ivory (#FAF6EC) sunlit ridge strokes alternating with 5 soft cool
+        # periwinkle (#9BA8C2, hue=220.0 deg > 203.0 deg, 0% cyan_teal) shadow fold dabs.
+        c_r195_sk_ivory = np.array([0.980, 0.965, 0.925], dtype=np.float32)  # #FAF6EC crisp warm-ivory sunlit ridge stroke
+        c_r195_sk_peri  = np.array([0.608, 0.659, 0.761], dtype=np.float32)  # #9BA8C2 soft cool periwinkle shadow fold dab (H=220.0 deg)
+        r195_sk_ridge_folds = [
+            # (u, v, len_px, wid_px, ang_deg, is_sunlit_ridge, alpha) — 5 sunlit ridges alternating with 5 shadow folds
+            (0.054, 0.692, 54.0, 15.5, -60.0, True,  0.41),
+            (0.104, 0.748, 56.0, 16.0, -49.0, False, 0.32),
+            (0.164, 0.806, 58.0, 16.5, -39.0, True,  0.41),
+            (0.228, 0.862, 56.0, 16.0, -29.0, False, 0.32),
+            (0.126, 0.914, 54.0, 15.5, -43.0, True,  0.40),
+            (0.286, 0.920, 56.0, 16.0, -20.0, False, 0.31),
+            (0.212, 0.958, 54.0, 15.5, -31.0, True,  0.39),
+            (0.334, 0.960, 52.0, 15.0, -13.0, False, 0.30),
+            (0.076, 0.862, 52.0, 15.0, -55.0, True,  0.40),
+            (0.156, 0.706, 52.0, 15.0, -45.0, False, 0.31),
+        ]
+        sk_r195_c = sk_canvas.copy()
+        sk_r195_h = sk_h.copy()
+        for pi_sk95, (pu_95s, pv_95s, pl_95s, pw_95s, pang_95s, is_rd_95, palp_95s) in enumerate(r195_sk_ridge_folds):
+            b_a, b_h, b_v = brushes[flat_ids_sk[(pi_sk95 + 1) % len(flat_ids_sk)]]
+            c0_95s = c_r195_sk_ivory if is_rd_95 else c_r195_sk_peri
+            c1_95s = c_linen_cream if is_rd_95 else c_linen_peri
+            _stamp_impasto_dab(
+                sk_r195_c, sk_r195_h, ref_img, tooth_buf,
+                pu_95s * float(W), pv_95s * float(H), pl_95s * s, pw_95s * s, math.radians(pang_95s),
+                c0_95s, c1_95s, palp_95s * strength, (0.19 if is_rd_95 else 0.13) * strength,
+                b_a, b_h, b_v, edge_tol=0.66, tooth_strength=0.22,
+            )
+        sk_r195_w = np.clip(0.44 * sharp_ridge + 0.38 * shd_soft, 0.0, 0.48)[..., None].astype(np.float32)
+        sk_canvas = np.clip(sk_canvas * (1.0 - sk_r195_w) + sk_r195_c * sk_r195_w, 0.04, 0.978).astype(np.float32)
+        sk_h = (sk_h * (1.0 - sk_r195_w[..., 0]) + sk_r195_h * sk_r195_w[..., 0]).astype(np.float32)
 
         # Round 75..149: Softer, painterly ruffled hem edge undulating organically into the meadow grass
         hem_asym = (
