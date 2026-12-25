@@ -1364,6 +1364,7 @@ def sculpted_straw_hat_geometry(
         "r193_ur_lr_meadow_slabs_ochre_a6a244_sage_6c7c32_and_skirt_crests_ivory_faf6ec_peri_9ba8c2": True,
         "r195_concentric_braided_weave_straw_eed078_sienna_9e6424_and_skirt_ridges_ivory_faf6ec_peri_9ba8c2": True,
         "r197_ul_lr_meadow_slabs_olive_a8a244_moss_6c7c32_and_ribbon_tails_ivory_faf6ec_peri_9ba8c2": True,
+        "r199_concentric_braided_weave_straw_eed078_sienna_9e6424_and_skirt_ridges_ivory_faf6ec_peri_9ba8c2": True,
     }
 
 
@@ -1687,6 +1688,7 @@ def sculpted_linen_skirt_geometry(
         "r193_05_03b_alternating_linen_crests_ivory_faf6ec_peri_9ba8c2_and_ur_lr_meadow_slabs_a6a244_6c7c32_zero_green_specks": True,
         "r195_05_03b_sunlit_ridge_strokes_ivory_faf6ec_peri_9ba8c2_and_hat_braided_weave_eed078_9e6424_zero_green_specks": True,
         "r197_05_03b_ul_lr_meadow_slabs_a8a244_6c7c32_and_ribbon_tails_ivory_faf6ec_peri_9ba8c2_zero_green_specks": True,
+        "r199_05_03b_sunlit_ridge_highlights_ivory_faf6ec_peri_9ba8c2_and_hat_braided_weave_eed078_9e6424_zero_green_specks": True,
     }
 
 
@@ -2973,6 +2975,7 @@ def sculpted_cumulus_billow_geometry(
         "r193_05_01a_sky_bowl_sweeps_6e9cc6_88b4d8_and_right_cumulus_uc_puff_bifeng_ivory_faf4e2_peri_8fa4c6": True,
         "r195_05_01a_ul_cumulus_stepped_bifeng_ivory_faf4e2_peri_8ea4c6_and_grass_arches_ochre_d6c258_moss_36461a": True,
         "r197_05_01a_center_sky_bowl_sweeps_6e9cc6_88b4d8_and_right_cumulus_bifeng_ivory_faf4e2_peri_8ea4c6": True,
+        "r199_05_01a_ul_cumulus_stepped_bifeng_ivory_faf4e2_peri_8ea4c6_and_mid_grass_walls_ochre_d6c258_moss_36461a": True,
         "pigments": {
             "rim_gold_cream": np.array([0.960, 0.950, 0.902], dtype=np.float32),    # #FCF7E6 crisp warm-ivory sunlit crown
             "crown_cream": np.array([0.952, 0.924, 0.806], dtype=np.float32),       # #F7ECCD warm sunlit ivory body
@@ -3777,6 +3780,7 @@ def sculpted_backlit_cloud_plume_geometry(
         "r193_ur_ul_bifeng_wisps_cream_faf5e6_and_hand_catchlights_peach_fce2b6_sienna_b46a48": True,
         "r195_ul_plume_bifeng_crests_cream_faf5e6_peri_94a8c6_and_hand_rim_peach_fce2b6_sienna_b46a48": True,
         "r197_ur_ul_cumulus_wisps_cream_faf5e6_peri_94a8c6_and_grass_arches_ochre_d6c258_moss_34441a": True,
+        "r199_ul_plume_bifeng_crests_cream_faf5e6_peri_94a8c6_and_hand_rim_peach_fce2b6_sienna_b46a48": True,
     }
 
 
@@ -11623,6 +11627,74 @@ def r198_05_05b_ll_center_belly_ribs_and_ll_ur_vortex_arcs_palette() -> dict:
         "r198_zero_cyan_teal_and_low_mottle_preserved": True,
         "r198_on2s_lock_and_05_06e_stillness_preserved": True,
         "pigments_rgba": dict(R198_05_05B_PALETTE_RGBA),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 199 — Strictly Additive 3D Parity Helpers & Constants (4-tuple RGBA)
+# Odd-Round Hero Trio: 05-01a, 05-03b, 05-04b
+# ---------------------------------------------------------------------------
+
+R199_05_01A_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "ul_cumulus_bifeng_top_rim_ivory_faf4e2": (0.980, 0.957, 0.886, 1.0),
+    "ul_cumulus_underside_plane_peri_8ea4c6": (0.557, 0.643, 0.776, 1.0),
+    "mid_grass_wall_tip_golden_ochre_d6c258": (0.839, 0.761, 0.345, 1.0),
+    "mid_grass_wall_stalk_olive_moss_36461a": (0.212, 0.275, 0.102, 1.0),
+}
+
+R199_05_03B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "hat_braided_weave_highlight_straw_eed078": (0.933, 0.816, 0.471, 1.0),
+    "hat_braided_weave_shadow_sienna_9e6424": (0.620, 0.392, 0.141, 1.0),
+    "skirt_sunlit_ridge_ivory_faf6ec": (0.980, 0.965, 0.925, 1.0),
+    "skirt_shadow_crease_peri_9ba8c2": (0.608, 0.659, 0.761, 1.0),
+}
+
+R199_05_04B_PALETTE_RGBA: dict[str, tuple[float, float, float, float]] = {
+    "ul_plume_bifeng_crest_cream_faf5e6": (0.980, 0.961, 0.902, 1.0),
+    "ul_plume_underside_hollow_peri_slate_94a8c6": (0.580, 0.659, 0.776, 1.0),
+    "hand_left_edge_rim_golden_peach_fce2b6": (0.988, 0.886, 0.714, 1.0),
+    "hand_right_palm_shadow_terracotta_sienna_b46a48": (0.706, 0.416, 0.282, 1.0),
+}
+
+
+def r199_05_01a_ul_cumulus_bifeng_and_mid_grass_walls_palette() -> dict:
+    """Return Round 199 3D parity palette & parameters for 05-01a 5 crisp warm-ivory (#FAF4E2) stepped `笔锋` sunlit top rims over 5 soft periwinkle (#8EA4C6, hue 216.4 deg > 203.0 deg, 0% cyan_teal) shadow underside planes along the upper-left cumulus tower plus 5 subtle sunlit golden-ochre (#D6C258) backlit blade tips over deep olive-moss (#36461A) stalks on the mid-left and mid-right framing grass walls."""
+    return {
+        "shot_id": "05-01a",
+        "r199_ul_cumulus_stepped_bifeng_top_rims": 5,
+        "r199_ul_cumulus_periwinkle_underside_planes": 5,
+        "r199_mid_grass_wall_backlit_blade_tips": 5,
+        "r199_sky_hue_p95_grad_and_05_01b_distinctness_preserved": True,
+        "r199_05_01b_untouched": True,
+        "pigments_rgba": dict(R199_05_01A_PALETTE_RGBA),
+    }
+
+
+def r199_05_03b_braided_straw_weave_and_linen_skirt_ridges_palette() -> dict:
+    """Return Round 199 3D parity palette & parameters for 05-03b 5 warm golden-straw (#EED078) concentric braided-weave crown/brim highlight dabs contrasting 5 toasted-sienna (#9E6424) weave shadow accents strictly inside hat_brim_mask outside the ribbon band plus 5 crisp warm-ivory (#FAF6EC) sunlit ridge highlights alternating with 5 soft cool periwinkle (#9BA8C2) shadow creases strictly inside the lower-left linen skirt mask."""
+    return {
+        "shot_id": "05-03b",
+        "r199_hat_braided_weave_highlight_dabs": 5,
+        "r199_hat_braided_weave_shadow_accents": 5,
+        "r199_skirt_sunlit_ridge_highlights": 5,
+        "r199_skirt_periwinkle_shadow_creases": 5,
+        "r199_crown_contrast_sk_dr_and_zero_green_specks_preserved": True,
+        "r199_05_04a_untouched": True,
+        "pigments_rgba": dict(R199_05_03B_PALETTE_RGBA),
+    }
+
+
+def r199_05_04b_ul_plume_bifeng_and_hand_rim_shadow_palette() -> dict:
+    """Return Round 199 3D parity palette & parameters for 05-04b 5 crisp warm-cream (#FAF5E6) calligraphic `笔锋` sunlit crest dabs over 5 soft periwinkle-slate (#94A8C6, hue 216.0 deg > 203.0 deg, 0% cyan_teal, sat <= 0.52) underside hollows along the upper-left diagonal cloud plume plus 5 subtle warm backlit golden-peach (#FCE2B6) left-edge rim catchlights contrasting 5 warm terracotta-sienna (#B46A48) right-side palm/knuckle shadow planes strictly inside hand_mask."""
+    return {
+        "shot_id": "05-04b",
+        "r199_ul_plume_bifeng_sunlit_crests": 5,
+        "r199_ul_plume_periwinkle_underside_hollows": 5,
+        "r199_hand_left_edge_rim_catchlights": 5,
+        "r199_hand_right_side_palm_shadow_planes": 5,
+        "r199_spotless_cuff_and_finger_web_sss_preserved": True,
+        "r199_05_06_untouched": True,
+        "pigments_rgba": dict(R199_05_04B_PALETTE_RGBA),
     }
 
 
