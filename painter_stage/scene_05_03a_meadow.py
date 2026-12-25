@@ -1263,6 +1263,40 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         w_t192 = (f_top_192 * ul_cld_gate_192 * np.float32(fa_192 * 1.05))[..., None]
         canvas[:] = canvas * (1.0 - w_t192) + c_r192_cld_ivory[None, None, :] * w_t192
 
+    # Round 196: 5 crisp warm-cream (#FAF5E6) calligraphic `笔锋` top rims over 5 soft periwinkle
+    # (#96ACC8, hue 213.6 deg > 203.0 deg, 0% cyan_teal) flat undersides on the upper-left cumulus bank
+    # (x in [0.04, 0.36], y in [0.04, 0.22], locked to cloud_dx & gated strictly inside UL cloud pixels -> exact 0.0 hold!)
+    c_r196_ul_cream = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 crisp warm-cream UL `笔锋` cloud top rim
+    c_r196_ul_peri  = np.array([0.588, 0.675, 0.784], dtype=np.float32)  # #96ACC8 soft periwinkle UL flat underside
+    ul_luma_196 = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]).astype(np.float32)
+    ul_cld_gate_196 = (
+        np.clip((ul_luma_196 - np.float32(0.68)) / np.float32(0.08), np.float32(0.0), np.float32(1.0))
+        * np.clip((sky_only_mask - np.float32(0.45)) / np.float32(0.25), np.float32(0.0), np.float32(1.0))
+    ).astype(np.float32)
+    r196_ul_bifeng_facets = (
+        (0.056, 0.086, 0.046, 0.017, 0.12),
+        (0.126, 0.070, 0.052, 0.018, 0.13),
+        (0.198, 0.074, 0.054, 0.018, 0.13),
+        (0.268, 0.092, 0.050, 0.017, 0.12),
+        (0.332, 0.118, 0.046, 0.016, 0.11),
+    )
+    for fx_196, fy_196, rx_196, ry_196, fa_196 in r196_ul_bifeng_facets:
+        cx_196 = fx_196 * float(W) + cloud_dx
+        # Soft periwinkle flat underside
+        cy_base_196 = float(np.clip(fy_196 + 0.048, 0.04, 0.22)) * float(H)
+        ex_b196 = (xx - cx_196) / max(rx_196 * float(W), 2.0)
+        ey_b196 = (yy - cy_base_196) / max(ry_196 * float(H), 2.0)
+        f_base_196 = np.exp(-(ex_b196 * ex_b196 + ey_b196 * ey_b196)).astype(np.float32)
+        w_b196 = (f_base_196 * ul_cld_gate_196 * np.float32(fa_196))[..., None]
+        canvas[:] = canvas * (1.0 - w_b196) + c_r196_ul_peri[None, None, :] * w_b196
+        # Crisp warm-cream calligraphic `笔锋` top rim directly above
+        cy_top_196 = float(np.clip(fy_196 - 0.015, 0.04, 0.22)) * float(H)
+        ex_t196 = (xx - (cx_196 - 2.5 * s)) / max(rx_196 * 0.90 * float(W), 2.0)
+        ey_t196 = (yy - cy_top_196) / max(ry_196 * 0.86 * float(H), 2.0)
+        f_top_196 = np.exp(-(ex_t196 * ex_t196 + ey_t196 * ey_t196)).astype(np.float32)
+        w_t196 = (f_top_196 * ul_cld_gate_196 * np.float32(fa_196 * 1.05))[..., None]
+        canvas[:] = canvas * (1.0 - w_t196) + c_r196_ul_cream[None, None, :] * w_t196
+
     # Cloud 1b (Round 101..168): Enriched multi-lobed mid-left horizon cumulus puff (warm-cream top + soft periwinkle underside, keeping center cerulean sky airy)
     dx_ll = cloud_dx * 0.86
     ll_cumulus_lobes = [
@@ -4087,6 +4121,14 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         ( 0.736, 22.0, 316.0, 13.8, -16.0, -29.0, 0.93, 1940.9),  # mid-right foreground warm olive-ochre arching blade framing right hair edge
         ( 0.822, 22.0, 332.0, 14.2, -19.0, -33.0, 0.93, 1941.3),  # outer mid-right deep olive-moss arching blade framing right hair edge
         ( 0.908, 22.0, 344.0, 14.4, -21.0, -36.0, 0.93, 1941.7),  # far mid-right warm olive-ochre arching blade framing right hair edge
+        # Round 196: 5 taller sunlit golden-wheat (#D8C85E) and deep olive-moss (#384A1E) sweeping foreground
+        # reed highlights along the far-left and mid-left meadow bank (u in [0.02, 0.24], strictly outside
+        # Amy's face/cheek/neck exclusion zone via wildflower_excl_mask | char_mask, wind-locked on-2s -> exact 0.0 hold!)
+        ( 0.036, 22.0, 488.0, 14.2,  15.0,  28.0, 0.95, 1960.1),  # far-left taller sunlit golden-wheat sweeping foreground reed highlight
+        ( 0.078, 22.0, 456.0, 13.8,  16.5,  30.0, 0.95, 1960.5),  # far-left taller deep olive-moss sweeping foreground reed
+        ( 0.122, 20.0, 418.0, 13.4,  17.0,  31.0, 0.94, 1960.9),  # mid-left taller sunlit golden-wheat sweeping foreground reed highlight
+        ( 0.164, 20.0, 376.0, 13.0,  15.0,  28.0, 0.94, 1961.3),  # mid-left taller deep olive-moss sweeping foreground reed
+        ( 0.208, 18.0, 328.0, 12.6,  13.0,  24.0, 0.93, 1961.7),  # inner mid-left taller sunlit golden-wheat sweeping foreground reed highlight
     ]
     c_olive_moss_root = np.array([0.146, 0.218, 0.088], dtype=np.float32)  # Round 107 airier olive-moss shadow root
     c_straw_bright = np.array([0.934, 0.872, 0.526], dtype=np.float32)     # Round 107 sun-bleached wheat-ochre sunlit reed crest
@@ -4181,7 +4223,12 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
     c_r194_mr_root     = np.array([0.165, 0.235, 0.082], dtype=np.float32) # #2A3C15 Round 194 mid-right foreground blade deep-moss root
     c_r194_mr_moss     = np.array([0.235, 0.306, 0.118], dtype=np.float32) # #3C4E1E Round 194 mid-right foreground deep olive-moss blade
     c_r194_mr_ochre    = np.array([0.784, 0.729, 0.306], dtype=np.float32) # #C8BA4E Round 194 mid-right foreground warm sunlit olive-ochre blade
-    n_pre_r194_mr_crest = len(sunlit_crest_specs) - 5
+    c_r196_fl_root     = np.array([0.145, 0.252, 0.078], dtype=np.float32) # #254014 Round 196 far/mid-left reed deep-moss root (G-R=+0.107)
+    c_r196_fl_moss     = np.array([0.220, 0.290, 0.118], dtype=np.float32) # #384A1E Round 196 far/mid-left reed deep olive-moss underside
+    c_r196_fl_moss_mid = np.array([0.220, 0.312, 0.118], dtype=np.float32) # #38501E Round 196 far/mid-left reed shadowed moss body (G-R=+0.092)
+    c_r196_fl_wheat    = np.array([0.847, 0.784, 0.369], dtype=np.float32) # #D8C85E Round 196 far/mid-left reed sunlit golden-wheat highlight
+    n_pre_r196_fl_crest = len(sunlit_crest_specs) - 5
+    n_pre_r194_mr_crest = n_pre_r196_fl_crest - 5
     n_pre_r192_fl_crest = n_pre_r194_mr_crest - 6
     n_pre_r190_lr_crest = n_pre_r192_fl_crest - 5
     n_pre_r190_mr_crest = n_pre_r190_lr_crest - 5
@@ -4209,7 +4256,8 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         is_left_env = (c_i < 6)
         is_right_env = (20 <= c_i < 32)
         is_r81_shd_pocket = (32 <= c_i < 36)
-        is_r194_mr_fg = (c_i >= n_pre_r194_mr_crest)
+        is_r196_fl_reed = (c_i >= n_pre_r196_fl_crest)
+        is_r194_mr_fg = (n_pre_r194_mr_crest <= c_i < n_pre_r196_fl_crest)
         is_r192_fl_reed = (n_pre_r192_fl_crest <= c_i < n_pre_r194_mr_crest)
         is_r190_lr_cradle = (n_pre_r190_lr_crest <= c_i < n_pre_r192_fl_crest)
         is_r190_mr_meadow = (n_pre_r190_mr_crest <= c_i < n_pre_r190_lr_crest)
@@ -4233,21 +4281,36 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         is_r146_fg_ribbon = (n_pre_r146_crest <= c_i < n_pre_r148_crest)
         is_r128_fg_arch = (n_pre_r128_crest <= c_i < n_pre_r146_crest)
         is_r124_fg_layer = (n_pre_r124_crest <= c_i < n_pre_r128_crest)
-        is_r81_left_sunlit = (c_i >= 36) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch) and (not is_r150_hem_ribbon) and (not is_r152_fg_arch) and (not is_r154_fg_clump) and (not is_r156_env_tuft) and (not is_r158_hem_tuft) and (not is_r160_left_arch) and (not is_r162_hair_straw) and (not is_r164_left_reed) and (not is_r166_flank_reed) and (not is_r168_ll_arch) and (not is_r172_lt_arch) and (not is_r174_lr_hair) and (not is_r176_fl_reed) and (not is_r180_fl_arch) and (not is_r182_fr_plume) and (not is_r186_fl_reed) and (not is_r190_mr_meadow) and (not is_r190_lr_cradle) and (not is_r192_fl_reed) and (not is_r194_mr_fg)
-        is_deep_env = is_left_env or is_right_env or is_r81_shd_pocket or is_r81_left_sunlit or is_r124_fg_layer or is_r128_fg_arch or is_r146_fg_ribbon or is_r148_fg_arch or is_r150_hem_ribbon or is_r152_fg_arch or is_r154_fg_clump or is_r156_env_tuft or is_r158_hem_tuft or is_r160_left_arch or is_r162_hair_straw or is_r164_left_reed or is_r166_flank_reed or is_r168_ll_arch or is_r172_lt_arch or is_r174_lr_hair or is_r176_fl_reed or is_r180_fl_arch or is_r182_fr_plume or is_r186_fl_reed or is_r190_mr_meadow or is_r190_lr_cradle or is_r192_fl_reed or is_r194_mr_fg
+        is_r81_left_sunlit = (c_i >= 36) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch) and (not is_r150_hem_ribbon) and (not is_r152_fg_arch) and (not is_r154_fg_clump) and (not is_r156_env_tuft) and (not is_r158_hem_tuft) and (not is_r160_left_arch) and (not is_r162_hair_straw) and (not is_r164_left_reed) and (not is_r166_flank_reed) and (not is_r168_ll_arch) and (not is_r172_lt_arch) and (not is_r174_lr_hair) and (not is_r176_fl_reed) and (not is_r180_fl_arch) and (not is_r182_fr_plume) and (not is_r186_fl_reed) and (not is_r190_mr_meadow) and (not is_r190_lr_cradle) and (not is_r192_fl_reed) and (not is_r194_mr_fg) and (not is_r196_fl_reed)
+        is_deep_env = is_left_env or is_right_env or is_r81_shd_pocket or is_r81_left_sunlit or is_r124_fg_layer or is_r128_fg_arch or is_r146_fg_ribbon or is_r148_fg_arch or is_r150_hem_ribbon or is_r152_fg_arch or is_r154_fg_clump or is_r156_env_tuft or is_r158_hem_tuft or is_r160_left_arch or is_r162_hair_straw or is_r164_left_reed or is_r166_flank_reed or is_r168_ll_arch or is_r172_lt_arch or is_r174_lr_hair or is_r176_fl_reed or is_r180_fl_arch or is_r182_fr_plume or is_r186_fl_reed or is_r190_mr_meadow or is_r190_lr_cradle or is_r192_fl_reed or is_r194_mr_fg or is_r196_fl_reed
         # Round 96: Gently slim/soften mid-torso crossing blades (u in [0.28, 0.53]) so Amy's white linen dress reads cleanly
-        in_torso_cr = (0.28 <= u_cr <= 0.53) and (not is_left_env) and (not is_right_env) and (not is_r81_shd_pocket) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch) and (not is_r150_hem_ribbon) and (not is_r152_fg_arch) and (not is_r154_fg_clump) and (not is_r156_env_tuft) and (not is_r158_hem_tuft) and (not is_r160_left_arch) and (not is_r162_hair_straw) and (not is_r164_left_reed) and (not is_r166_flank_reed) and (not is_r168_ll_arch) and (not is_r172_lt_arch) and (not is_r174_lr_hair) and (not is_r176_fl_reed) and (not is_r180_fl_arch) and (not is_r182_fr_plume) and (not is_r186_fl_reed) and (not is_r190_mr_meadow) and (not is_r190_lr_cradle) and (not is_r192_fl_reed) and (not is_r194_mr_fg)
+        in_torso_cr = (0.28 <= u_cr <= 0.53) and (not is_left_env) and (not is_right_env) and (not is_r81_shd_pocket) and (not is_r124_fg_layer) and (not is_r128_fg_arch) and (not is_r146_fg_ribbon) and (not is_r148_fg_arch) and (not is_r150_hem_ribbon) and (not is_r152_fg_arch) and (not is_r154_fg_clump) and (not is_r156_env_tuft) and (not is_r158_hem_tuft) and (not is_r160_left_arch) and (not is_r162_hair_straw) and (not is_r164_left_reed) and (not is_r166_flank_reed) and (not is_r168_ll_arch) and (not is_r172_lt_arch) and (not is_r174_lr_hair) and (not is_r176_fl_reed) and (not is_r180_fl_arch) and (not is_r182_fr_plume) and (not is_r186_fl_reed) and (not is_r190_mr_meadow) and (not is_r190_lr_cradle) and (not is_r192_fl_reed) and (not is_r194_mr_fg) and (not is_r196_fl_reed)
         len_cr_eff = len_cr * (0.82 if in_torso_cr else 1.0)
         wid_cr_eff = wid_cr * (0.80 if in_torso_cr else 1.0)
         pose_cr = tm.eval_05_03a_cantilever_blade_pose(
-            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.999999995 if is_r194_mr_fg else (0.99999999 if is_r192_fl_reed else (0.99999998 if is_r190_lr_cradle else (0.99999995 if is_r190_mr_meadow else (0.9999999 if is_r186_fl_reed else (0.9999998 if is_r182_fr_plume else (0.9999995 if is_r180_fl_arch else (0.999999 if is_r176_fl_reed else (0.999998 if is_r174_lr_hair else (0.999995 if is_r172_lt_arch else (0.99999 if is_r168_ll_arch else (0.99998 if is_r166_flank_reed else (0.99997 if is_r164_left_reed else (0.99995 if is_r162_hair_straw else (0.9999 if is_r160_left_arch else (0.9998 if is_r158_hem_tuft else (0.9995 if is_r156_env_tuft else (0.999 if is_r154_fg_clump else (0.998 if is_r152_fg_arch else (0.997 if is_r150_hem_ribbon else (0.996 if is_r148_fg_arch else (0.995 if is_r146_fg_ribbon else (0.99 if is_r128_fg_arch else (0.98 if is_r124_fg_layer else (0.97 if is_r81_left_sunlit else (0.96 if is_deep_env else 0.95))))))))))))))))))))))))), length=len_cr_eff * s,
+            x_root=u_cr * float(W), y_root=float(H) + y_cr * s, depth=0.999999998 if is_r196_fl_reed else (0.999999995 if is_r194_mr_fg else (0.99999999 if is_r192_fl_reed else (0.99999998 if is_r190_lr_cradle else (0.99999995 if is_r190_mr_meadow else (0.9999999 if is_r186_fl_reed else (0.9999998 if is_r182_fr_plume else (0.9999995 if is_r180_fl_arch else (0.999999 if is_r176_fl_reed else (0.999998 if is_r174_lr_hair else (0.999995 if is_r172_lt_arch else (0.99999 if is_r168_ll_arch else (0.99998 if is_r166_flank_reed else (0.99997 if is_r164_left_reed else (0.99995 if is_r162_hair_straw else (0.9999 if is_r160_left_arch else (0.9998 if is_r158_hem_tuft else (0.9995 if is_r156_env_tuft else (0.999 if is_r154_fg_clump else (0.998 if is_r152_fg_arch else (0.997 if is_r150_hem_ribbon else (0.996 if is_r148_fg_arch else (0.995 if is_r146_fg_ribbon else (0.99 if is_r128_fg_arch else (0.98 if is_r124_fg_layer else (0.97 if is_r81_left_sunlit else (0.96 if is_deep_env else 0.95)))))))))))))))))))))))))), length=len_cr_eff * s,
             base_angle_rad=-0.5 * math.pi + math.radians(lean_cr),
             rest_droop_rad=math.radians(droop_cr * 0.72),
             t_sec=t_wind, n_segments=9, stiffness=st_cr,
             gust_settle=gust_settle, width_base=wid_cr_eff * s, blade_seed=sd_cr,
-            x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.97 if is_r194_mr_fg else (0.97 if is_r192_fl_reed else (0.97 if is_r190_lr_cradle else (0.97 if is_r190_mr_meadow else (0.98 if is_r186_fl_reed else (0.97 if is_r182_fr_plume else (0.97 if is_r180_fl_arch else (0.98 if is_r176_fl_reed else (0.97 if is_r174_lr_hair else (0.97 if is_r172_lt_arch else (0.97 if is_r168_ll_arch else (0.96 if is_r166_flank_reed else (0.96 if is_r164_left_reed else (0.96 if is_r162_hair_straw else (0.96 if is_r160_left_arch else (0.95 if is_r158_hem_tuft else (0.95 if is_r156_env_tuft else (0.94 if is_r154_fg_clump else (0.93 if is_r152_fg_arch else (0.92 if is_r150_hem_ribbon else (0.91 if is_r148_fg_arch else (0.90 if is_r146_fg_ribbon else (0.88 if is_r128_fg_arch else 0.86)))))))))))))))))))))),
+            x_span=float(W), wind_amp=0.25, flat_brush_fullness=0.97 if is_r196_fl_reed else (0.97 if is_r194_mr_fg else (0.97 if is_r192_fl_reed else (0.97 if is_r190_lr_cradle else (0.97 if is_r190_mr_meadow else (0.98 if is_r186_fl_reed else (0.97 if is_r182_fr_plume else (0.97 if is_r180_fl_arch else (0.98 if is_r176_fl_reed else (0.97 if is_r174_lr_hair else (0.97 if is_r172_lt_arch else (0.97 if is_r168_ll_arch else (0.96 if is_r166_flank_reed else (0.96 if is_r164_left_reed else (0.96 if is_r162_hair_straw else (0.96 if is_r160_left_arch else (0.95 if is_r158_hem_tuft else (0.95 if is_r156_env_tuft else (0.94 if is_r154_fg_clump else (0.93 if is_r152_fg_arch else (0.92 if is_r150_hem_ribbon else (0.91 if is_r148_fg_arch else (0.90 if is_r146_fg_ribbon else (0.88 if is_r128_fg_arch else 0.86))))))))))))))))))))))),
         )
-        if is_r194_mr_fg:
+        if is_r196_fl_reed:
+            r196_fl_idx = c_i - n_pre_r196_fl_crest
+            is_wheat_196 = (r196_fl_idx in (0, 2, 4))
+            _draw_cantilever_ribbon_blade(
+                canvas, pose_cr,
+                c_root=c_r196_fl_root,
+                c_under=c_r196_fl_moss,
+                c_mid=c_r196_fl_wheat if is_wheat_196 else c_r196_fl_moss_mid,
+                c_sun=c_r196_fl_wheat if is_wheat_196 else c_r196_fl_moss_mid,
+                c_edge=c_r196_fl_wheat,
+                alpha=0.76,
+                blade_seed=sd_cr,
+                sun_boost=0.72 if is_wheat_196 else 0.28, edge_strength=0.62 if is_wheat_196 else 0.40,
+                face_excl_mask=(wildflower_excl_mask | char_mask), plane_bias=0.18 if is_wheat_196 else -0.20,
+            )
+        elif is_r194_mr_fg:
             r194_mr_idx = c_i - n_pre_r194_mr_crest
             is_ochre_194 = (r194_mr_idx in (0, 2, 4))
             _draw_cantilever_ribbon_blade(
