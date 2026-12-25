@@ -1328,6 +1328,55 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
+        # Round 187 (05-01a ONLY): Upper-Right Cumulus Bank Sculptural Facets (x in [0.68, 0.96],
+        # y in [0.02, 0.24]): 4 crisp stepped warm-cream (#FAF4E2) sunlit `笔锋` top rims over muted
+        # cool periwinkle-lavender (#8CA2C4, hue=216.4 deg > 203.0 deg, 0% cyan_teal) shadow underside
+        # facets matching the left tower's cohesive sculptural volume & reference.
+        c_r187_ur_cream = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 crisp stepped warm-cream sunlit 笔锋 top rim
+        c_r187_ur_peri  = np.array([0.549, 0.635, 0.769], dtype=np.float32)  # #8CA2C4 muted cool periwinkle-lavender underside (H=216.4 deg)
+        c_r187_ur_half  = np.array([0.686, 0.753, 0.855], dtype=np.float32)  # #AFC0DA soft periwinkle halftone bridge (H=216.3 deg)
+        r187_ur_specs = [
+            # 4 crisp stepped warm-cream sunlit top rims + 4 muted cool periwinkle-lavender underside facets
+            (+0.66, 0.155, 0.032, 0.013, -16.0, +0.92),  # Stepped warm-cream 笔锋 top rim 1 (x ~ 0.83)
+            (+0.74, 0.130, 0.036, 0.014, -12.0, +0.94),  # Stepped warm-cream 笔锋 top rim 2 (x ~ 0.87)
+            (+0.81, 0.148, 0.034, 0.013,  -6.0, +0.92),  # Stepped warm-cream 笔锋 top rim 3 (x ~ 0.905)
+            (+0.86, 0.168, 0.030, 0.012,  +4.0, +0.90),  # Stepped warm-cream 笔锋 top rim 4 (x ~ 0.93)
+            (+0.65, 0.186, 0.048, 0.022, -12.0, -0.92),  # Cool periwinkle-lavender shadow underside 1
+            (+0.73, 0.176, 0.052, 0.024,  -8.0, -0.94),  # Cool periwinkle-lavender shadow underside 2
+            (+0.81, 0.194, 0.050, 0.022,  -4.0, -0.92),  # Cool periwinkle-lavender shadow underside 3
+            (+0.86, 0.210, 0.042, 0.020,  +2.0, -0.90),  # Cool periwinkle-lavender shadow underside 4
+        ]
+        r187_ur_lobes = []
+        for (lu87, lv87, rxf87, ryf87, ang87, sb87) in r187_ur_specs:
+            px87, py87 = _pt_1a(lu87, lv87, 0.24)
+            r187_ur_lobes.append((px87, py87, rxf87 * W * fov_scale, ryf87 * H * fov_scale, math.radians(ang87), sb87))
+        w187_0a, w187_0b = _pt_1a(+0.65, 0.148, 0.24), _pt_1a(+0.60, 0.155, 0.24)
+        w187_1a, w187_1b = _pt_1a(+0.73, 0.122, 0.24), _pt_1a(+0.68, 0.128, 0.24)
+        w187_2a, w187_2b = _pt_1a(+0.81, 0.140, 0.24), _pt_1a(+0.86, 0.148, 0.24)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r187_ur_lobes,
+            sun_dir=(-0.58, -0.81),
+            c_shadow_deep=c_r187_ur_peri,
+            c_halftone=c_r187_ur_half,
+            c_body_cream=c_r187_ur_cream,
+            c_rim_ivory=c_r187_ur_cream,
+            aa_px=aa_c_1a * 1.08,
+            alpha=0.66,
+            wisp_tails=[
+                (w187_0a[0], w187_0a[1], w187_0b[0], w187_0b[1], 2.4 * s, True, 0.60),
+                (w187_1a[0], w187_1a[1], w187_1b[0], w187_1b[1], 2.3 * s, True, 0.58),
+                (w187_2a[0], w187_2a[1], w187_2b[0], w187_2b[1], 2.2 * s, True, 0.56),
+            ],
+            seed=187013,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.12,
+            shadow_facet_contrast=1.42,
+            shadow_bias=+0.12,
+            shadow_safe_contour_dabs=True,
+        )
+
         # Group 4 (Round 92..157): Organic curving gouache cumulus puffs hugging the lower-right horizon
         # (y ~ 0.54-0.74) with cooler slate-violet undersides & crisp warm-cream 笔锋 top edges!
         lr_puff_groups = [
@@ -2354,6 +2403,39 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.84,
             col_tip_accent=c_r185_ll_ochre, tip_accent_strength=0.84,
             rim_side=+1.0, aa_feather_px=1.30,
+        )
+
+    # 4m) Round 187 (05-01a ONLY): Lower-Right Framing Grass Arch Backlit Rim Blades (x in [0.68, 0.98],
+    #     y in [0.44, 0.92], on-2s wind-locked via s_g): 5 bolder broad-brush warm golden-ochre (#D6C258)
+    #     backlit outer rim blades contrasting deep olive-moss (#36441A) shaded undersides so the right-side
+    #     grass curtain frames the sky bowl with richer sunlit warmth and depth.
+    c_r187_lr_moss  = np.array([0.212, 0.267, 0.102], dtype=np.float32)  # #36441A deep olive-moss shaded underside
+    c_r187_lr_ochre = np.array([0.839, 0.761, 0.345], dtype=np.float32)  # #D6C258 warm golden-ochre backlit outer rim blade
+    r187_lr_arch_blades = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, sag_f) — 5 bolder broad-brush blades in x in [0.68, 0.98], y in [0.44, 0.92]
+        (0.966, 0.896, 0.842, 0.462, 5.0, 0.18),
+        (0.942, 0.902, 0.804, 0.515, 4.9, 0.17),
+        (0.914, 0.905, 0.768, 0.572, 4.8, 0.16),
+        (0.882, 0.904, 0.734, 0.630, 4.7, 0.15),
+        (0.848, 0.900, 0.706, 0.692, 4.6, 0.14),
+    ]
+    for bi_187, (ur_87, vr_87, ut_87, vt_87, hw_87, sagf_87) in enumerate(r187_lr_arch_blades):
+        xr_87 = ur_87 * float(W)
+        yr_87 = vr_87 * float(H)
+        sway_87 = 0.014 * math.sin(s_g * 0.72 + bi_187 * 1.13 + 0.65)
+        xt_87 = float(np.clip(ut_87 + sway_87 * 0.42, 0.685, 0.965)) * float(W)
+        yt_87 = float(np.clip(vt_87 - 0.009 * dive_acc, 0.448, 0.905)) * float(H)
+        dy_87 = max(18.0 * s, yr_87 - yt_87)
+        sag_87 = -1.0 * dy_87 * sagf_87
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_87, yr_87, xt_87, yt_87, sag_87, hw_87 * s,
+            col_body=c_r187_lr_moss,
+            col_upper=(c_r187_lr_moss * 0.35 + c_r187_lr_ochre * 0.65).astype(np.float32),
+            col_rim=c_r187_lr_ochre,
+            alpha=0.78, droop_px=-1.0 * dy_87 * 0.06,
+            rim_strength=0.86,
+            col_tip_accent=c_r187_lr_ochre, tip_accent_strength=0.86,
+            rim_side=-1.0, aa_feather_px=1.30,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
