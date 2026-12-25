@@ -899,6 +899,39 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(broad_v[bi_181] if broad_v is not None else None),
                 v_str=0.070, capillary_rim=0.0,
             )
+        # Round 185 (05-01a ONLY): 5 subtle curved concentric atmospheric cerulean sky sweeps
+        # (#6BA0DC / #84B4E6, hue 211.9-210.6 deg > 203.0 deg, 0% cyan_teal) flowing diagonally
+        # from lower-center toward upper-right across the open sky bowl (x in [0.36, 0.78], y in [0.24, 0.68],
+        # painted pre-cloud; preserves p95_grad < 0.037 and upper_a B>G >= 0.58!)
+        rng_sky_185 = np.random.default_rng(185011)
+        c_r185_sweep_deep = np.array([0.420, 0.627, 0.863], dtype=np.float32)  # #6BA0DC atmospheric cerulean sweep (H=211.9 deg)
+        c_r185_sweep_soft = np.array([0.518, 0.706, 0.902], dtype=np.float32)  # #84B4E6 soft cerulean concentric sweep (H=210.6 deg)
+        r185_concentric_sweeps = [
+            # (u_c, v_c, span_u, lift_v, wid_v, ang_deg, alpha_a) — flowing lower-center toward upper-right in x in [0.36, 0.78], y in [0.24, 0.68]
+            (0.44, 0.62, 0.24, -0.028, 0.034, -26.0, 0.10),
+            (0.51, 0.52, 0.26, -0.030, 0.035, -24.5, 0.11),
+            (0.58, 0.43, 0.28, -0.032, 0.036, -23.0, 0.11),
+            (0.65, 0.34, 0.24, -0.028, 0.034, -21.5, 0.10),
+            (0.71, 0.27, 0.20, -0.024, 0.032, -20.0, 0.10),
+        ]
+        for si_185, (u_a185, v_a185, sp_185, lf_185, wd_185, ad_185, alp_185) in enumerate(r185_concentric_sweeps):
+            x_a185 = float(np.clip(u_a185 + 0.026 * vault_du, 0.36, 0.78)) * W
+            y_a185 = float(np.clip(v_a185 + 0.020 * vault_dv, 0.24, 0.68)) * H
+            ang_a185 = math.radians(ad_185 + float(rng_sky_185.uniform(-1.5, 1.5))) + 0.010 * dive_acc
+            cs_185, ss_185 = math.cos(ang_a185), math.sin(ang_a185)
+            span_px185 = sp_185 * W
+            lift_px185 = lf_185 * H
+            p0_185 = (x_a185 - 0.5 * span_px185 * cs_185, y_a185 - 0.5 * span_px185 * ss_185)
+            pm_185 = (x_a185 - lift_px185 * ss_185,       y_a185 + lift_px185 * cs_185)
+            p1_185 = (x_a185 + 0.5 * span_px185 * cs_185, y_a185 + 0.5 * span_px185 * ss_185)
+            col_a185 = c_r185_sweep_deep if (si_185 % 2 == 0) else c_r185_sweep_soft
+            bi_185 = (si_185 + 2 + draw_idx // 2) % len(broad_b)
+            _draw_arc_3pt(
+                canvas, p0_185, pm_185, p1_185, wd_185 * H,
+                broad_b[bi_185], col_a185, None, alp_185,
+                draw_curved_stroke_fn, v_tex=(broad_v[bi_185] if broad_v is not None else None),
+                v_str=0.068, capillary_rim=0.0,
+            )
         # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
         sky_feath = (
@@ -2288,6 +2321,39 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.84,
             col_tip_accent=c_r183_ur_wheat, tip_accent_strength=0.82,
             rim_side=-1.0, aa_feather_px=1.25,
+        )
+
+    # 4l) Round 185 (05-01a ONLY): 6 broader warm golden-ochre (#D4C258) backlit arching tips contrasting
+    #     deep olive-moss (#34421A) shaded lower stalks across the lower-left framing grass bank
+    #     (x in [0.02, 0.30], y in [0.46, 0.90], on-2s wind-locked via s_g; chunkier gouache bank weight!)
+    c_r185_ll_moss  = np.array([0.204, 0.259, 0.102], dtype=np.float32)  # #34421A deep olive-moss shaded lower stalk
+    c_r185_ll_ochre = np.array([0.831, 0.761, 0.345], dtype=np.float32)  # #D4C258 warm golden-ochre backlit arching tip
+    r185_ll_bank_blades = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, sag_f) — 6 broader blades in x in [0.02, 0.30], y in [0.46, 0.90]
+        (0.032, 0.885, 0.155, 0.485, 4.9, 0.18),
+        (0.056, 0.892, 0.192, 0.525, 4.8, 0.17),
+        (0.084, 0.895, 0.228, 0.570, 4.7, 0.16),
+        (0.116, 0.895, 0.258, 0.618, 4.6, 0.16),
+        (0.148, 0.892, 0.280, 0.668, 4.5, 0.15),
+        (0.178, 0.888, 0.294, 0.718, 4.4, 0.14),
+    ]
+    for bi_185, (ur_85, vr_85, ut_85, vt_85, hw_85, sagf_85) in enumerate(r185_ll_bank_blades):
+        xr_85 = ur_85 * float(W)
+        yr_85 = vr_85 * float(H)
+        sway_85 = 0.014 * math.sin(s_g * 0.72 + bi_185 * 1.07)
+        xt_85 = float(np.clip(ut_85 + sway_85 * 0.42, 0.04, 0.298)) * float(W)
+        yt_85 = float(np.clip(vt_85 - 0.009 * dive_acc, 0.465, 0.885)) * float(H)
+        dy_85 = max(18.0 * s, yr_85 - yt_85)
+        sag_85 = +1.0 * dy_85 * sagf_85
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_85, yr_85, xt_85, yt_85, sag_85, hw_85 * s,
+            col_body=c_r185_ll_moss,
+            col_upper=(c_r185_ll_moss * 0.36 + c_r185_ll_ochre * 0.64).astype(np.float32),
+            col_rim=c_r185_ll_ochre,
+            alpha=0.76, droop_px=+1.0 * dy_85 * 0.06,
+            rim_strength=0.84,
+            col_tip_accent=c_r185_ll_ochre, tip_accent_strength=0.84,
+            rim_side=+1.0, aa_feather_px=1.30,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
