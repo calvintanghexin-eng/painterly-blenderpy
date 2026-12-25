@@ -1873,6 +1873,14 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.24, 0.874 + v_lift, 0.39, 0.842 + v_lift,   1.2, 12.6, np.array([0.620, 0.682, 0.800], dtype=np.float32), 0.26, "broad"),
             (0.23, 0.794 + v_lift, 0.41, 0.752 + v_lift,   1.0, 16.2, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.80, "flat"),
             (0.25, 0.818 + v_lift, 0.42, 0.776 + v_lift,   1.0, 15.8, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.78, "flat"),
+            # Round 184: 5 subtle warm cream-ivory (#FAF6EA) sunlit upper-crest strokes contrasting soft cool
+            # periwinkle (#A4B2CC, hue 219.0 deg, 0% cyan_teal) shadow crevices strictly inside Amy's white
+            # dress lower-mid skirt fold (x in [0.18, 0.44], y in [0.70, 0.86], strictly inside is_shirt!)
+            (0.19, 0.848 + v_lift, 0.36, 0.816 + v_lift,   1.1, 12.4, np.array([0.643, 0.698, 0.800], dtype=np.float32), 0.26, "broad"),
+            (0.24, 0.834 + v_lift, 0.43, 0.800 + v_lift,   1.1, 12.2, np.array([0.643, 0.698, 0.800], dtype=np.float32), 0.25, "broad"),
+            (0.18, 0.776 + v_lift, 0.36, 0.736 + v_lift,   0.9, 15.4, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.80, "flat"),
+            (0.22, 0.756 + v_lift, 0.41, 0.716 + v_lift,   0.9, 15.6, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.82, "flat"),
+            (0.26, 0.788 + v_lift, 0.44, 0.746 + v_lift,   0.9, 15.0, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.78, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
@@ -2940,6 +2948,35 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
             capillary_rim=0.0,
         )
 
+    # Round 184: 6 broader warm olive-ochre (#C4B64E) & sunlit sage (#8E9A3E) horizontal-diagonal flat-brush
+    # gouache grass-wave dabs across the mid-upper sunlit meadow ridge (x in [0.16, 0.72], y in [0.34, 0.56],
+    # painted strictly BEFORE Amy so her dress, face, and hair masks stay 100% clear, on-2s wind-locked!)
+    rng_r184_rg = np.random.default_rng(18405031)
+    c_r184_olive_ochre = np.array([0.769, 0.714, 0.306], dtype=np.float32)  # #C4B64E warm olive-ochre grass-wave dab
+    c_r184_sunlit_sage = np.array([0.557, 0.604, 0.243], dtype=np.float32)  # #8E9A3E sunlit sage grass-wave dab
+    for rg184_i in range(6):
+        u_184 = 0.18 + (float(rg184_i) + float(rng_r184_rg.uniform(0.12, 0.86))) * (0.52 / 6.0)
+        xc_184 = u_184 * float(W)
+        ry_184 = float(_ridge_y(xc_184, W, H))
+        v_184 = float(np.clip(max(ry_184 / float(H) + 0.012, float(rng_r184_rg.uniform(0.35, 0.55))), 0.34, 0.56))
+        yc_184 = v_184 * float(H)
+        ph_184 = 4.20 * u_184 + 2.40 * v_184 - 5.40 * t_wind
+        wave_184 = 0.68 * math.sin(ph_184) + 0.32 * math.sin(0.62 * 4.20 * u_184 + 0.85 * 2.40 * v_184 - 3.35 * t_wind + 0.85)
+        L_184 = float(rng_r184_rg.uniform(74.0, 128.0)) * s
+        hw_184 = float(rng_r184_rg.uniform(12.0, 20.0)) * s
+        ang_184 = math.radians(-12.0 + float(rng_r184_rg.uniform(-9.0, 7.0)) + 2.4 * wave_184)
+        dx_184 = 0.5 * L_184 * math.cos(ang_184)
+        dy_184 = 0.5 * L_184 * math.sin(ang_184)
+        c_184_rg = c_r184_olive_ochre if (rg184_i % 2 == 0) else c_r184_sunlit_sage
+        bi_184 = rg184_i % len(flt_b_m)
+        draw_curved_stroke(
+            canvas, xc_184 - dx_184, yc_184 - dy_184, xc_184 + dx_184 + 3.0 * s * wave_184, yc_184 + dy_184,
+            float(rng_r184_rg.uniform(-6.5, -2.0)) * s, hw_184, flt_b_m[bi_184], c_184_rg, None,
+            float(rng_r184_rg.uniform(0.22, 0.30)),
+            val_mod_tex=(flt_v_m[bi_184] if flt_v_m is not None else None), val_strength=0.052,
+            capillary_rim=0.0,
+        )
+
     # Layer 2A-cradle (Round 51 + Round 83): Velvety deep olive-moss shadow cradle strokes (#495824 / #3E4E22)
     # and rich golden-olive (#7E8232) mid-meadow depth troughs behind Amy's white dress & dark hair!
     rng_cr = np.random.default_rng(5105031)
@@ -3331,6 +3368,36 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
                 canvas, tip_fx, tip_fy, max(frad * 0.86, 3.2 * s), fang, fseed,
                 f_col, fl_ochre_r114, excl_m=wildflower_excl_mask, draw_calyx=False,
             )
+
+    # Round 184: 5 delicate sunlit golden seed-head wisps across the mid-upper sunlit meadow ridge
+    # (x in [0.16, 0.72], y in [0.34, 0.56], strictly above Amy's dress, face, and hair masks, on-2s wind-locked!)
+    r184_seed_head_specs = (
+        (0.20, 0.45, 58.0, 2.2, 0.16, 0.14, 1840.1),
+        (0.32, 0.48, 62.0, 2.3, 0.18, 0.16, 1840.5),
+        (0.45, 0.46, 60.0, 2.2, 0.15, 0.15, 1840.9),
+        (0.57, 0.49, 64.0, 2.3, 0.17, 0.15, 1841.3),
+        (0.68, 0.44, 56.0, 2.2, 0.14, 0.13, 1841.7),
+    )
+    c_r184_seed_gold = np.array([0.878, 0.816, 0.400], dtype=np.float32)  # #E0D066 sunlit golden seed-head stalk
+    for sh184_u, sh184_v, sh184_len, sh184_w, sh184_lean, sh184_droop, sh184_sd in r184_seed_head_specs:
+        sx_184 = sh184_u * float(W)
+        ry_sh184 = float(_ridge_y(sx_184, W, H))
+        sy_184 = float(np.clip(max(ry_sh184 + 14.0 * s, sh184_v * float(H)), 0.36 * float(H), 0.55 * float(H)))
+        pose_sh184 = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=sx_184, y_root=sy_184, depth=0.35, length=sh184_len * s,
+            base_angle_rad=-0.5 * math.pi + sh184_lean, rest_droop_rad=sh184_droop * 0.72,
+            t_sec=t_wind, n_segments=7, stiffness=0.86,
+            gust_settle=gust_settle, width_base=sh184_w * s, blade_seed=sh184_sd,
+            x_span=float(W), wind_amp=0.25,
+        )
+        _draw_cantilever_ribbon_blade(
+            canvas, pose_sh184,
+            c_root=c_r184_sunlit_sage, c_under=c_r184_sunlit_sage,
+            c_mid=c_r184_olive_ochre, c_sun=c_r184_seed_gold, c_edge=c_r184_seed_gold,
+            alpha=0.78, blade_seed=sh184_sd, sun_boost=0.62, edge_strength=0.24,
+            haze_k=0.06, sky_hor=sky_hor,
+        )
+        _draw_wispy_seed_head(canvas, pose_sh184, s, draw_stamp, fp_b, blade_seed=sh184_sd)
 
     # Layer 2C: Subtle warm golden-sunlit meadow ridge rim along the distant grass crest behind Amy
     ry_rm = _ridge_y(np.arange(W, dtype=np.float32), W, H)[None, :]
