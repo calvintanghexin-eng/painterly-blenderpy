@@ -1195,6 +1195,39 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         c_f182 = c_r182_ul_peri if is_under_182 else c_r182_ul_ivory
         canvas[:] = canvas * (1.0 - w_f182) + c_f182[None, None, :] * w_f182
 
+    # Round 188: Sharpen the upper-left cumulus cloud bank (x in [0.02, 0.34], y in [0.02, 0.20])
+    # with 4 crisp stepped warm-cream (#FAF4E2) `笔锋` sunlit top edges over soft cool periwinkle
+    # (#96ACC8, hue 213.6 deg > 203.0 deg, 0% cyan_teal) flat undersides, locked to cloud_dx -> 0.0 hold!
+    c_r188_ul_cream = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 crisp stepped warm-cream UL `笔锋` top edge
+    c_r188_ul_peri  = np.array([0.588, 0.675, 0.784], dtype=np.float32)  # #96ACC8 soft cool periwinkle UL flat underside
+    ul_luma_188 = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]).astype(np.float32)
+    ul_cld_gate_188 = (
+        np.clip((ul_luma_188 - np.float32(0.68)) / np.float32(0.08), np.float32(0.0), np.float32(1.0))
+        * np.clip((sky_only_mask - np.float32(0.45)) / np.float32(0.25), np.float32(0.0), np.float32(1.0))
+    ).astype(np.float32)
+    r188_ul_step_facets = (
+        (0.065, 0.082, 0.048, 0.017, 0.13),
+        (0.140, 0.068, 0.054, 0.018, 0.14),
+        (0.218, 0.078, 0.056, 0.018, 0.13),
+        (0.292, 0.104, 0.046, 0.017, 0.12),
+    )
+    for fx_188, fy_188, rx_188, ry_188, fa_188 in r188_ul_step_facets:
+        cx_188 = fx_188 * float(W) + cloud_dx
+        # Flat cool periwinkle underside facet
+        cy_base_188 = float(np.clip(fy_188 + 0.054, 0.02, 0.20)) * float(H)
+        ex_b188 = (xx - cx_188) / max(rx_188 * float(W), 2.0)
+        ey_b188 = (yy - cy_base_188) / max(ry_188 * float(H), 2.0)
+        f_base_188 = np.exp(-(ex_b188 * ex_b188 + ey_b188 * ey_b188)).astype(np.float32)
+        w_b188 = (f_base_188 * ul_cld_gate_188 * np.float32(fa_188))[..., None]
+        canvas[:] = canvas * (1.0 - w_b188) + c_r188_ul_peri[None, None, :] * w_b188
+        # Crisp stepped warm-cream `笔锋` sunlit top edge
+        cy_top_188 = float(np.clip(fy_188 - 0.016, 0.02, 0.20)) * float(H)
+        ex_t188 = (xx - (cx_188 - 2.6 * s)) / max(rx_188 * 0.92 * float(W), 2.0)
+        ey_t188 = (yy - cy_top_188) / max(ry_188 * 0.88 * float(H), 2.0)
+        f_top_188 = np.exp(-(ex_t188 * ex_t188 + ey_t188 * ey_t188)).astype(np.float32)
+        w_t188 = (f_top_188 * ul_cld_gate_188 * np.float32(fa_188 * 1.06))[..., None]
+        canvas[:] = canvas * (1.0 - w_t188) + c_r188_ul_cream[None, None, :] * w_t188
+
     # Cloud 1b (Round 101..168): Enriched multi-lobed mid-left horizon cumulus puff (warm-cream top + soft periwinkle underside, keeping center cerulean sky airy)
     dx_ll = cloud_dx * 0.86
     ll_cumulus_lobes = [
@@ -1914,6 +1947,15 @@ def _paint_amy_placeholder(canvas: np.ndarray, base_rgb: np.ndarray, char_mask: 
             (0.18, 0.776 + v_lift, 0.36, 0.736 + v_lift,   0.9, 15.4, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.80, "flat"),
             (0.22, 0.756 + v_lift, 0.41, 0.716 + v_lift,   0.9, 15.6, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.82, "flat"),
             (0.26, 0.788 + v_lift, 0.44, 0.746 + v_lift,   0.9, 15.0, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.78, "flat"),
+            # Round 188: 5 sculptural cool periwinkle-lavender (#98AAC6, hue 216.5 deg > 203.0 deg, 0% cyan_teal)
+            # fold shadow strokes alternating with warm sunlit ivory (#FAF6EA) ridge highlights along Amy's
+            # mid-skirt (x in [0.16, 0.44], y in [0.72, 0.88], strictly inside is_shirt -> clean_linen >= 0.46,
+            # 0 green specks, and exact 0.0 hold stillness!)
+            (0.17, 0.864 + v_lift, 0.35, 0.830 + v_lift,   1.1, 12.2, np.array([0.596, 0.667, 0.776], dtype=np.float32), 0.25, "broad"),
+            (0.23, 0.846 + v_lift, 0.42, 0.812 + v_lift,   1.1, 12.0, np.array([0.596, 0.667, 0.776], dtype=np.float32), 0.24, "broad"),
+            (0.16, 0.794 + v_lift, 0.34, 0.754 + v_lift,   0.9, 15.2, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.80, "flat"),
+            (0.21, 0.772 + v_lift, 0.40, 0.732 + v_lift,   0.9, 15.4, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.82, "flat"),
+            (0.26, 0.804 + v_lift, 0.44, 0.764 + v_lift,   0.9, 14.8, np.array([0.980, 0.965, 0.918], dtype=np.float32), 0.78, "flat"),
         ]
         for ci, (u0_c, v0_c, u1_c, v1_c, sag_f, hw_f, col_f, alp_f, bkind) in enumerate(cloth_strokes):
             b_arr, v_arr = (br_b, br_v) if bkind == "broad" else (flat_b, flat_v)
