@@ -1218,6 +1218,52 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
+        # Round 183 (05-01a ONLY): 6 diagonal sunlit warm-cream (#FAF4E2) gouache facet planes stepping
+        # cleanly over cool periwinkle-lavender (#869EC2, hue=215.8 deg, 0% cyan_teal) underside ledges
+        # with crisp `笔锋` feathered dry-brush edges across the upper-left cumulus cloud bank
+        # (x in [0.06, 0.36], y in [0.04, 0.44]; preserves upper_a B>G >= 0.58 & p95_grad < 0.037!)
+        c_r183_ul_cream = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 sunlit warm-cream gouache facet
+        c_r183_ul_peri  = np.array([0.525, 0.620, 0.761], dtype=np.float32)  # #869EC2 cool periwinkle-lavender underside ledge (H=215.8 deg)
+        c_r183_ul_half  = np.array([0.665, 0.736, 0.840], dtype=np.float32)  # #AABBD6 soft periwinkle stepped halftone
+        r183_ul_specs = [
+            (-0.78, 0.092, 0.056, 0.030, -22.0, +0.95),  # Diagonal sunlit warm-cream facet 1 (x ~ 0.11)
+            (-0.62, 0.190, 0.058, 0.032, -20.0, +0.96),  # Diagonal sunlit warm-cream facet 2 (x ~ 0.19)
+            (-0.44, 0.298, 0.054, 0.030, -18.0, +0.94),  # Diagonal sunlit warm-cream facet 3 (x ~ 0.28)
+            (-0.80, 0.162, 0.052, 0.024, -18.0, -0.88),  # Cool periwinkle-lavender underside ledge 1 (x ~ 0.10)
+            (-0.64, 0.268, 0.054, 0.025, -16.0, -0.86),  # Cool periwinkle-lavender underside ledge 2 (x ~ 0.18)
+            (-0.46, 0.376, 0.050, 0.024, -14.0, -0.85),  # Cool periwinkle-lavender underside ledge 3 (x ~ 0.27)
+        ]
+        r183_ul_lobes = []
+        for (lu83, lv83, rxf83, ryf83, ang83, sb83) in r183_ul_specs:
+            px83, py83 = _pt_1a(lu83, lv83, 0.15)
+            r183_ul_lobes.append((px83, py83, rxf83 * W * fov_scale, ryf83 * H * fov_scale, math.radians(ang83), sb83))
+        w183_0a, w183_0b = _pt_1a(-0.72, 0.078, 0.15), _pt_1a(-0.61, 0.062, 0.15)
+        w183_1a, w183_1b = _pt_1a(-0.55, 0.178, 0.15), _pt_1a(-0.44, 0.162, 0.15)
+        w183_2a, w183_2b = _pt_1a(-0.37, 0.288, 0.15), _pt_1a(-0.27, 0.274, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r183_ul_lobes,
+            sun_dir=(+0.70, -0.71),
+            c_shadow_deep=c_r183_ul_peri,
+            c_halftone=c_r183_ul_half,
+            c_body_cream=c_r183_ul_cream,
+            c_rim_ivory=c_r183_ul_cream,
+            aa_px=aa_c_1a * 1.12,
+            alpha=0.58,
+            wisp_tails=[
+                (w183_0a[0], w183_0a[1], w183_0b[0], w183_0b[1], 3.3 * s, True, 0.64),
+                (w183_1a[0], w183_1a[1], w183_1b[0], w183_1b[1], 3.1 * s, True, 0.62),
+                (w183_2a[0], w183_2a[1], w183_2b[0], w183_2b[1], 2.9 * s, True, 0.60),
+            ],
+            seed=183012,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.14,
+            shadow_facet_contrast=1.40,
+            shadow_bias=-0.16,
+            shadow_safe_contour_dabs=True,
+        )
+
         # Group 3 (Round 129): Tucked far-right trailing cumulus puff (x ~ 0.78..0.94) so center-right
         # cerulean sky bowl (x ~ 0.42..0.80, y ~ 0.06..0.52) stays wide open while preserving ur_stack >= 0.06!
         ur_lobes = []
@@ -2209,6 +2255,39 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.80,
             col_tip_accent=c_r181_bridge_ochre, tip_accent_strength=0.82,
             rim_side=lsgn_81, aa_feather_px=1.30,
+        )
+
+    # 4k) Round 183 (05-01a ONLY): 6 slender curving golden-wheat (#D8C85C) backlit reed tips over deep
+    #     olive-moss (#38461C) stems arching inward toward the open sky along the upper-right framing grass
+    #     arch (x in [0.72, 0.98], y in [0.18, 0.56], on-2s wind-locked via s_g; preserves p95_grad < 0.037!)
+    c_r183_ur_moss  = np.array([0.220, 0.275, 0.110], dtype=np.float32)  # #38461C deep olive-moss framing stem
+    c_r183_ur_wheat = np.array([0.847, 0.784, 0.361], dtype=np.float32)  # #D8C85C backlit golden-wheat reed tip
+    r183_ur_framing_reeds = [
+        # (u_root, v_root, u_tip, v_tip, hw_px, sag_f) — 6 slender reeds arching inward in x in [0.72, 0.98], y in [0.18, 0.56]
+        (0.972, 0.545, 0.858, 0.215, 3.0, 0.18),
+        (0.958, 0.552, 0.818, 0.258, 2.9, 0.17),
+        (0.942, 0.556, 0.788, 0.312, 2.8, 0.16),
+        (0.926, 0.558, 0.762, 0.368, 2.8, 0.15),
+        (0.908, 0.558, 0.742, 0.422, 2.7, 0.15),
+        (0.890, 0.556, 0.730, 0.478, 2.7, 0.14),
+    ]
+    for ri_183, (ur_83, vr_83, ut_83, vt_83, hw_83, sagf_83) in enumerate(r183_ur_framing_reeds):
+        xr_83 = ur_83 * float(W)
+        yr_83 = vr_83 * float(H)
+        sway_83 = 0.013 * math.sin(s_g * 0.72 + ri_183 * 1.11)
+        xt_83 = float(np.clip(ut_83 + sway_83 * 0.40, 0.72, 0.97)) * float(W)
+        yt_83 = float(np.clip(vt_83 - 0.008 * dive_acc, 0.185, 0.545)) * float(H)
+        dy_83 = max(16.0 * s, yr_83 - yt_83)
+        sag_83 = -1.0 * dy_83 * sagf_83
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_83, yr_83, xt_83, yt_83, sag_83, hw_83 * s,
+            col_body=c_r183_ur_moss,
+            col_upper=(c_r183_ur_moss * 0.40 + c_r183_ur_wheat * 0.60).astype(np.float32),
+            col_rim=c_r183_ur_wheat,
+            alpha=0.72, droop_px=-1.0 * dy_83 * 0.06,
+            rim_strength=0.84,
+            col_tip_accent=c_r183_ur_wheat, tip_accent_strength=0.82,
+            rim_side=-1.0, aa_feather_px=1.25,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
