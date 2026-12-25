@@ -932,6 +932,39 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(broad_v[bi_185] if broad_v is not None else None),
                 v_str=0.068, capillary_rim=0.0,
             )
+        # Round 189 (05-01a ONLY): Mid-Upper Open Sky Bowl (`x in [0.40, 0.78], y in [0.08, 0.46]`):
+        # 5 subtle sweeping curved dusty-cerulean (#6E9CC6 / #88B4D8, hue 208.6-207.0 deg > 203.0 deg,
+        # 0% cyan_teal) dry-brush vortex arcs across the open sky bowl (painted pre-cloud; keeps
+        # p95_grad < 0.037 and zero banding!).
+        rng_sky_189 = np.random.default_rng(189011)
+        c_r189_vortex_deep = np.array([0.431, 0.612, 0.776], dtype=np.float32)  # #6E9CC6 dusty-cerulean vortex arc (H=208.6 deg)
+        c_r189_vortex_soft = np.array([0.533, 0.706, 0.847], dtype=np.float32)  # #88B4D8 soft dusty-cerulean vortex arc (H=207.0 deg)
+        r189_vortex_arcs = [
+            # (u_c, v_c, span_u, lift_v, wid_v, ang_deg, alpha_a) — strictly within x in [0.40, 0.78], y in [0.08, 0.46]
+            (0.49, 0.11, 0.20, -0.024, 0.031, -11.0, 0.10),
+            (0.66, 0.14, 0.21, -0.026, 0.032,  10.5, 0.10),
+            (0.55, 0.24, 0.24, -0.028, 0.034,  -5.5, 0.11),
+            (0.69, 0.32, 0.19, -0.025, 0.031,  11.5, 0.10),
+            (0.53, 0.41, 0.23, -0.026, 0.032,  -7.0, 0.10),
+        ]
+        for si_189, (u_a189, v_a189, sp_189, lf_189, wd_189, ad_189, alp_189) in enumerate(r189_vortex_arcs):
+            x_a189 = float(np.clip(u_a189 + 0.025 * vault_du, 0.40, 0.78)) * W
+            y_a189 = float(np.clip(v_a189 + 0.019 * vault_dv, 0.08, 0.46)) * H
+            ang_a189 = math.radians(ad_189 + float(rng_sky_189.uniform(-1.5, 1.5))) + 0.010 * dive_acc
+            cs_189, ss_189 = math.cos(ang_a189), math.sin(ang_a189)
+            span_px189 = sp_189 * W
+            lift_px189 = lf_189 * H
+            p0_189 = (x_a189 - 0.5 * span_px189 * cs_189, y_a189 - 0.5 * span_px189 * ss_189)
+            pm_189 = (x_a189 - lift_px189 * ss_189,       y_a189 + lift_px189 * cs_189)
+            p1_189 = (x_a189 + 0.5 * span_px189 * cs_189, y_a189 + 0.5 * span_px189 * ss_189)
+            col_a189 = c_r189_vortex_deep if (si_189 % 2 == 0) else c_r189_vortex_soft
+            bi_189 = (si_189 + 3 + draw_idx // 2) % len(broad_b)
+            _draw_arc_3pt(
+                canvas, p0_189, pm_189, p1_189, wd_189 * H,
+                broad_b[bi_189], col_a189, None, alp_189,
+                draw_curved_stroke_fn, v_tex=(broad_v[bi_189] if broad_v is not None else None),
+                v_str=0.066, capillary_rim=0.0,
+            )
         # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
         sky_feath = (
@@ -1293,6 +1326,59 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             contour_dabs=False,
             crevice_ao_strength=0.14,
             shadow_facet_contrast=1.40,
+            shadow_bias=-0.16,
+            shadow_safe_contour_dabs=True,
+        )
+
+        # Round 189 (05-01a ONLY): Upper-Left Cumulus Column (`x in [0.14, 0.42], y in [0.02, 0.46]`):
+        # 5 crisper stepped cool periwinkle-lavender (#8A9EC0, hue=217.8 deg > 203.0 deg, 0% cyan_teal)
+        # shadow undersides contrasting 5 warm sunlit cream-ivory (#FAF4E2) `笔锋` top rims on the
+        # towering left cumulus bank (preserves upper_a B>G >= 0.58 & p95_grad < 0.037!).
+        c_r189_ul_cream = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 warm sunlit cream-ivory 笔锋 top rim
+        c_r189_ul_peri  = np.array([0.541, 0.620, 0.753], dtype=np.float32)  # #8A9EC0 stepped cool periwinkle-lavender underside (H=217.8 deg)
+        c_r189_ul_half  = np.array([0.678, 0.745, 0.847], dtype=np.float32)  # #ADBED8 soft periwinkle halftone bridge (H=216.3 deg)
+        r189_ul_specs = [
+            # 5 warm sunlit cream-ivory 笔锋 top rims + 5 stepped cool periwinkle-lavender undersides in x in [0.14, 0.42], y in [0.02, 0.46]
+            (-0.68, 0.056, 0.048, 0.022, -20.0, +0.94),  # Warm cream-ivory 笔锋 top rim 1 (x ~ 0.16)
+            (-0.56, 0.132, 0.050, 0.024, -18.0, +0.95),  # Warm cream-ivory 笔锋 top rim 2 (x ~ 0.22)
+            (-0.44, 0.214, 0.050, 0.024, -16.0, +0.94),  # Warm cream-ivory 笔锋 top rim 3 (x ~ 0.28)
+            (-0.32, 0.302, 0.048, 0.022, -14.0, +0.93),  # Warm cream-ivory 笔锋 top rim 4 (x ~ 0.34)
+            (-0.22, 0.382, 0.044, 0.020, -12.0, +0.92),  # Warm cream-ivory 笔锋 top rim 5 (x ~ 0.39)
+            (-0.69, 0.112, 0.048, 0.022, -17.0, -0.90),  # Stepped cool periwinkle-lavender underside 1
+            (-0.57, 0.194, 0.050, 0.023, -15.0, -0.92),  # Stepped cool periwinkle-lavender underside 2
+            (-0.45, 0.280, 0.048, 0.022, -13.0, -0.90),  # Stepped cool periwinkle-lavender underside 3
+            (-0.33, 0.368, 0.046, 0.021, -11.0, -0.89),  # Stepped cool periwinkle-lavender underside 4
+            (-0.23, 0.436, 0.042, 0.019,  -9.0, -0.88),  # Stepped cool periwinkle-lavender underside 5
+        ]
+        r189_ul_lobes = []
+        for (lu89, lv89, rxf89, ryf89, ang89, sb89) in r189_ul_specs:
+            px89, py89 = _pt_1a(lu89, lv89, 0.15)
+            r189_ul_lobes.append((px89, py89, rxf89 * W * fov_scale, ryf89 * H * fov_scale, math.radians(ang89), sb89))
+        w189_0a, w189_0b = _pt_1a(-0.63, 0.048, 0.15), _pt_1a(-0.54, 0.038, 0.15)
+        w189_1a, w189_1b = _pt_1a(-0.50, 0.124, 0.15), _pt_1a(-0.41, 0.112, 0.15)
+        w189_2a, w189_2b = _pt_1a(-0.38, 0.206, 0.15), _pt_1a(-0.29, 0.194, 0.15)
+        w189_3a, w189_3b = _pt_1a(-0.26, 0.294, 0.15), _pt_1a(-0.18, 0.284, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r189_ul_lobes,
+            sun_dir=(+0.70, -0.71),
+            c_shadow_deep=c_r189_ul_peri,
+            c_halftone=c_r189_ul_half,
+            c_body_cream=c_r189_ul_cream,
+            c_rim_ivory=c_r189_ul_cream,
+            aa_px=aa_c_1a * 1.10,
+            alpha=0.56,
+            wisp_tails=[
+                (w189_0a[0], w189_0a[1], w189_0b[0], w189_0b[1], 3.0 * s, True, 0.62),
+                (w189_1a[0], w189_1a[1], w189_1b[0], w189_1b[1], 2.9 * s, True, 0.60),
+                (w189_2a[0], w189_2a[1], w189_2b[0], w189_2b[1], 2.8 * s, True, 0.58),
+                (w189_3a[0], w189_3a[1], w189_3b[0], w189_3b[1], 2.6 * s, True, 0.56),
+            ],
+            seed=189012,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.14,
+            shadow_facet_contrast=1.42,
             shadow_bias=-0.16,
             shadow_safe_contour_dabs=True,
         )
