@@ -1365,6 +1365,40 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         w_t202 = (f_top_202 * ul_cld_gate_202 * np.float32(fa_202 * 1.05))[..., None]
         canvas[:] = canvas * (1.0 - w_t202) + c_r202_ul_cream[None, None, :] * w_t202
 
+    # Round 206: 5 crisp warm-cream (#FAF5E6) calligraphic `笔锋` sunlit top rims over 5 soft periwinkle
+    # (#96ACC8, hue 213.6 deg > 203.0 deg, 0% cyan_teal) flat undersides on the upper-left cumulus cloud bank
+    # (x in [0.04, 0.36], y in [0.04, 0.22], locked to cloud_dx & gated strictly inside UL cloud pixels -> exact 0.0 hold!)
+    c_r206_ul_cream = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 crisp warm-cream UL `笔锋` sunlit top rim
+    c_r206_ul_peri  = np.array([0.588, 0.675, 0.784], dtype=np.float32)  # #96ACC8 soft periwinkle UL flat underside
+    ul_luma_206 = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]).astype(np.float32)
+    ul_cld_gate_206 = (
+        np.clip((ul_luma_206 - np.float32(0.68)) / np.float32(0.08), np.float32(0.0), np.float32(1.0))
+        * np.clip((sky_only_mask - np.float32(0.45)) / np.float32(0.25), np.float32(0.0), np.float32(1.0))
+    ).astype(np.float32)
+    r206_ul_bifeng_facets = (
+        (0.060, 0.084, 0.046, 0.016, 0.105),
+        (0.130, 0.066, 0.051, 0.017, 0.115),
+        (0.200, 0.070, 0.052, 0.017, 0.115),
+        (0.270, 0.088, 0.048, 0.016, 0.105),
+        (0.332, 0.114, 0.044, 0.015, 0.095),
+    )
+    for fx_206, fy_206, rx_206, ry_206, fa_206 in r206_ul_bifeng_facets:
+        cx_206 = fx_206 * float(W) + cloud_dx
+        # Soft periwinkle flat underside
+        cy_base_206 = float(np.clip(fy_206 + 0.046, 0.04, 0.22)) * float(H)
+        ex_b206 = (xx - cx_206) / max(rx_206 * float(W), 2.0)
+        ey_b206 = (yy - cy_base_206) / max(ry_206 * float(H), 2.0)
+        f_base_206 = np.exp(-(ex_b206 * ex_b206 + ey_b206 * ey_b206)).astype(np.float32)
+        w_b206 = (f_base_206 * ul_cld_gate_206 * np.float32(fa_206))[..., None]
+        canvas[:] = canvas * (1.0 - w_b206) + c_r206_ul_peri[None, None, :] * w_b206
+        # Crisp warm-cream calligraphic `笔锋` sunlit top rim directly above
+        cy_top_206 = float(np.clip(fy_206 - 0.014, 0.04, 0.22)) * float(H)
+        ex_t206 = (xx - (cx_206 - 2.4 * s)) / max(rx_206 * 0.90 * float(W), 2.0)
+        ey_t206 = (yy - cy_top_206) / max(ry_206 * 0.86 * float(H), 2.0)
+        f_top_206 = np.exp(-(ex_t206 * ex_t206 + ey_t206 * ey_t206)).astype(np.float32)
+        w_t206 = (f_top_206 * ul_cld_gate_206 * np.float32(fa_206 * 1.05))[..., None]
+        canvas[:] = canvas * (1.0 - w_t206) + c_r206_ul_cream[None, None, :] * w_t206
+
     # Cloud 1b (Round 101..168): Enriched multi-lobed mid-left horizon cumulus puff (warm-cream top + soft periwinkle underside, keeping center cerulean sky airy)
     dx_ll = cloud_dx * 0.86
     ll_cumulus_lobes = [
@@ -5580,6 +5614,70 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         _draw_feathered_gouache_wildflower(
             canvas, tbx, tby, max(br_px * 0.80 * s, 3.0 * s), 0.72 * b204i + 0.28, float(b204i) * 2.7 + 204.0,
             c_r204_warm_ivory, fl_ochre_center, excl_m=r204_excl_mask,
+            draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
+        )
+
+    # Round 206: 5 warm olive-ochre (#C4B64E) & sunlit sage (#8A983E) horizontal-diagonal flat-brush
+    # meadow dabs (preserving sunlit meadow-green highlights G - R >= 0.074) + 5 tiny crisp warm-ivory
+    # (#FAF6EA) wildflower flecks across the left-to-mid foreground meadow (x in [0.06, 0.46],
+    # y in [0.56, 0.92], strictly outside Amy's face/cheek/neck, dress, and dilated hair masks via
+    # dress_and_face_excl | wildflower_excl_mask | char_mask; wind-locked on-2s via t_wind -> exact 0.0 hold!)
+    c_r206_lm_ochre = np.array([0.769, 0.714, 0.306], dtype=np.float32)  # #C4B64E warm olive-ochre flat-brush meadow dab
+    c_r206_lm_sage  = np.array([0.541, 0.596, 0.243], dtype=np.float32)  # #8A983E sunlit sage flat-brush meadow dab
+    c_r206_wf_ivory = np.array([0.980, 0.965, 0.918], dtype=np.float32)  # #FAF6EA tiny crisp warm-ivory wildflower fleck
+    r206_excl_mask = (dress_and_face_excl | wildflower_excl_mask | char_mask)
+    r206_flt_b = brushes["flat"]
+    r206_flt_v = brushes.get("flat_val")
+    r206_dab_canvas = canvas.copy()
+    r206_lm_dabs = (
+        (0.066, 0.618, 0.196, 0.574, 5.1, 14.6, 0),
+        (0.116, 0.734, 0.256, 0.688, 5.4, 15.4, 1),
+        (0.186, 0.836, 0.326, 0.792, 5.2, 15.0, 0),
+        (0.254, 0.656, 0.390, 0.614, 4.9, 14.2, 1),
+        (0.316, 0.868, 0.456, 0.824, 5.0, 14.8, 0),
+    )
+    for d206_i, (u0_206, v0_206, u1_206, v1_206, sag_206, hw_206, kind_206) in enumerate(r206_lm_dabs):
+        wdx_206 = (4.2 * math.sin(t_wind * 2.4 + float(d206_i) * 1.1 + 0.5) - 10.0 * gust_settle) * s
+        wdy_206 = (1.6 * math.cos(t_wind * 2.1 + float(d206_i) * 0.9 + 0.5) - 2.4 * gust_settle) * s
+        c0_206 = c_r206_lm_ochre if kind_206 == 0 else c_r206_lm_sage
+        c1_206 = c_r206_lm_sage if kind_206 == 0 else c_r206_lm_ochre
+        bi_206 = (d206_i + 2) % len(r206_flt_b)
+        draw_curved_stroke(
+            r206_dab_canvas,
+            u0_206 * float(W) + wdx_206, v0_206 * float(H) + wdy_206,
+            u1_206 * float(W) + wdx_206, v1_206 * float(H) + wdy_206,
+            sag_206 * s, hw_206 * s, r206_flt_b[bi_206], c0_206, c1_206, 0.21,
+            val_mod_tex=(r206_flt_v[bi_206] if r206_flt_v is not None else None), val_strength=0.055,
+        )
+    r206_allow_m = ((~r206_excl_mask) & ((canvas[..., 1] - canvas[..., 0]) < np.float32(0.074)))[..., None]
+    canvas[:] = np.where(r206_allow_m, r206_dab_canvas, canvas)
+    r206_lm_wildflowers = [
+        (0.088, 0.598, 3.2, 22.0, -0.10, -0.10),
+        (0.166, 0.708, 3.3, 23.0, -0.11, -0.11),
+        (0.246, 0.818, 3.4, 24.0, -0.12, -0.12),
+        (0.324, 0.636, 3.3, 23.0, -0.11, -0.11),
+        (0.410, 0.854, 3.2, 22.0, -0.10, -0.10),
+    ]
+    for b206i, (bu_x, bu_y, br_px, bstem_l, blean_r, bdroop_r) in enumerate(r206_lm_wildflowers):
+        bfx = bu_x * float(W)
+        bfy = bu_y * float(H)
+        stalk_b206 = float(bstem_l) * s
+        pose_b206 = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=bfx, y_root=bfy + stalk_b206, depth=0.90, length=stalk_b206,
+            base_angle_rad=-0.5 * math.pi + float(blean_r), rest_droop_rad=float(bdroop_r),
+            t_sec=t_wind, n_segments=5, stiffness=0.92,
+            gust_settle=gust_settle, width_base=1.8 * s, blade_seed=float(b206i) * 3.3 + 206.4,
+            x_span=float(W), wind_amp=0.25,
+        )
+        tbx = float(pose_b206["points"][-1, 0])
+        tby = float(pose_b206["points"][-1, 1])
+        ibx = int(np.clip(round(tbx), 0, W - 1))
+        iby = int(np.clip(round(tby), 0, H - 1))
+        if r206_excl_mask[iby, ibx]:
+            continue
+        _draw_feathered_gouache_wildflower(
+            canvas, tbx, tby, max(br_px * 0.80 * s, 3.0 * s), 0.72 * b206i + 0.30, float(b206i) * 2.7 + 206.0,
+            c_r206_wf_ivory, fl_ochre_center, excl_m=r206_excl_mask,
             draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
         )
 
