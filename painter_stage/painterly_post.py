@@ -88,6 +88,7 @@ class PainterlyPostParams:
     impasto_macro_petal_sculpt: float = 0.0
     impasto_rolling_sky_sculpt: float = 0.0
     impasto_backlit_plume_sculpt: float = 0.0
+    impasto_hand_diagonal_lean: float = 0.0
     impasto_white_night_particle_sculpt: float = 0.0
     impasto_straw_hat_skirt_sculpt: float = 0.0
     impasto_horizon_cumulus_sculpt: float = 0.0
@@ -108,6 +109,17 @@ class PainterlyPostParams:
     # 3f. Round 17: Rack-focus painterly depth-of-field cues (`05-05a -> 05-05b` bokeh-wash & focal breathing)
     rack_focus_dof_strength: float = 0.0
     rack_focus_mode: str = "twilight_pull"
+
+    # 3g. Sakuga Exploration: Velocity-coupled directional speed-lines & cut-climax impact-frame accent
+    sakuga_speed_lines_strength: float = 0.0
+    sakuga_speed_lines_mode: str = "whip_roll"
+    sakuga_speed_lines_velocity: float = 0.0
+    sakuga_impact_accent: float = 0.0
+    sakuga_impact_mode: str = "daylight_gold"
+    # Round 7 + Round 11: Active arrival/lead-in kinetic cues (0.0 by default; strictly 0.0 on 05-06e)
+    sakuga_05_04b_arrival_gust: float = 0.0
+    sakuga_05_05b_lead_swirl: float = 0.0
+    sakuga_05_06a_arrival_drift: float = 0.0
 
     # 4. Palette & gamut safety
     min_value: float = 0.032
@@ -1197,6 +1209,7 @@ def apply_painterly_post(
             frame_idx=0,  # Spatially locked tooth for stroke interaction (zero temporal boil!)
             hold_cadence=0,
         )
+        imp_frame_idx = 0 if int(cfg.paper_hold_cadence) <= 0 else int(frame_idx)
         img_f32 = imp_eng.apply_impasto_brushwork(
             img_f32,
             tooth_buf=tooth_imp,
@@ -1206,7 +1219,7 @@ def apply_painterly_post(
             temp_split=float(cfg.impasto_temp_split),
             scene_lighting_mode=scene_lighting_mode,
             seed=cfg.seed,
-            frame_idx=frame_idx,
+            frame_idx=imp_frame_idx,
             prev_img=prev_img,
             flow_uv=flow_uv,
             wind_advect_strength=float(cfg.impasto_wind_advect),
@@ -1216,6 +1229,7 @@ def apply_painterly_post(
             macro_petal_sculpt=float(cfg.impasto_macro_petal_sculpt),
             rolling_sky_sculpt=float(cfg.impasto_rolling_sky_sculpt),
             backlit_plume_sculpt=float(cfg.impasto_backlit_plume_sculpt),
+            hand_diagonal_lean=float(cfg.impasto_hand_diagonal_lean),
             white_night_particle_sculpt=float(cfg.impasto_white_night_particle_sculpt),
             straw_hat_skirt_sculpt=float(cfg.impasto_straw_hat_skirt_sculpt),
             horizon_cumulus_sculpt=float(cfg.impasto_horizon_cumulus_sculpt),
@@ -1223,6 +1237,12 @@ def apply_painterly_post(
             kinetic_smear_strength=float(cfg.impasto_kinetic_smear_strength),
             kinetic_smear_mode=str(cfg.impasto_kinetic_smear_mode),
             kinetic_smear_velocity=float(cfg.impasto_kinetic_smear_velocity),
+            sakuga_speed_lines_strength=float(cfg.sakuga_speed_lines_strength),
+            sakuga_speed_lines_mode=str(cfg.sakuga_speed_lines_mode),
+            sakuga_speed_lines_velocity=float(cfg.sakuga_speed_lines_velocity),
+            sakuga_05_04b_arrival_gust=float(cfg.sakuga_05_04b_arrival_gust),
+            sakuga_05_05b_lead_swirl=float(cfg.sakuga_05_05b_lead_swirl),
+            sakuga_05_06a_arrival_drift=float(cfg.sakuga_05_06a_arrival_drift),
         )
         used_impasto = True
 
@@ -1298,6 +1318,16 @@ def apply_painterly_post(
             cfg,
             frame_idx=frame_idx,
             scene_lighting_mode=scene_lighting_mode,
+        )
+
+    # 5c. Sakuga Exploration: Optional cut-climax high-contrast tonal snap & rim-light impact accent
+    if float(cfg.sakuga_impact_accent) > 1e-4:
+        import impasto_engine as imp_eng
+        out = imp_eng.apply_sakuga_impact_frame_accent(
+            out,
+            strength=float(cfg.sakuga_impact_accent),
+            mode=str(cfg.sakuga_impact_mode),
+            frame_idx=frame_idx,
         )
 
     # 6. Strict palette boundary safety

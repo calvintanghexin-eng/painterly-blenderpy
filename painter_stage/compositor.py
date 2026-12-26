@@ -133,9 +133,21 @@ def compute_cut_aware_post_cfg(
         overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.018)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_horizon_cumulus_sculpt"] = max(float(base_cfg.impasto_horizon_cumulus_sculpt), 0.90)
+            if shot_id == "05-01b":
+                local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
+                shot_len = max(2.0, float(shot_info.get("shot_len_24", 44.0)))
+                u_1b = float(np.clip(local_f / max(shot_len - 1.0, 1.0), 0.0, 1.0))
+                antic_1b = float(tm.smoothstep(max(0.0, (shot_len - 5.0) / max(shot_len - 1.0, 1.0)), 1.0, u_1b))
+                vel_1b = float(np.clip((u_1b - 0.18) / 0.82 + 0.22 * antic_1b, 0.0, 1.0))
+                overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.72 + 0.14 * antic_1b)
+                overrides["sakuga_speed_lines_mode"] = "lateral_rush"
+                overrides["sakuga_speed_lines_velocity"] = vel_1b
+                if u_1b >= 0.88:
+                    overrides["sakuga_impact_accent"] = max(float(base_cfg.sakuga_impact_accent), 0.52 * float(tm.smoothstep(0.88, 0.98, u_1b)))
+                    overrides["sakuga_impact_mode"] = "daylight_gold"
     elif shot_id == "05-02" or shot_grp == "F2" or smode == "f2_rolling_sky":
-        # Round 10 & 17: Volumetric rolling cloud-sea lighting drama + velocity-gated tangential
-        # dry-brush kinetic smear wakes coupled to the -188 deg whip-pan deceleration curve!
+        # Round 10 & 17 + Sakuga Exploration: Volumetric rolling cloud-sea lighting drama + velocity-gated
+        # tangential dry-brush kinetic smear wakes & radial-spiral anime speed-lines on -188 deg whip-roll!
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
         shot_len = max(2.0, float(shot_info.get("shot_len_24", 44.0)))
         u_roll = float(np.clip(local_f / max(shot_len - 1.0, 1.0), 0.0, 1.0))
@@ -149,6 +161,12 @@ def compute_cut_aware_post_cfg(
             overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.82)
             overrides["impasto_kinetic_smear_mode"] = "whip_pan"
             overrides["impasto_kinetic_smear_velocity"] = vel_whip
+            overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.78)
+            overrides["sakuga_speed_lines_mode"] = "whip_roll"
+            overrides["sakuga_speed_lines_velocity"] = vel_whip
+            if u_roll <= 0.08:
+                overrides["sakuga_impact_accent"] = max(float(base_cfg.sakuga_impact_accent), 0.45 * (1.0 - u_roll / 0.08))
+                overrides["sakuga_impact_mode"] = "daylight_gold"
     elif shot_id == "05-03b" or smode == "f3b_hat_hold":
         # Crisp sunlit foreground clarity for Elma's straw hat & pleated linen skirt
         # + creamy gouache highlight-shoulder roll-off + Round 12 woven straw-hat & linen-skirt crease impasto
@@ -171,22 +189,37 @@ def compute_cut_aware_post_cfg(
         # + Round 17 velocity-gated periphery dry-brush ascent pull (hero center stays crisp!)
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
         shot_len = max(1.0, float(shot_info.get("shot_len_24", 49.0)))
-        u_ascent = float(np.clip(local_f / shot_len, 0.0, 1.0))
-        vel_4a = float(np.clip(0.40 + 0.38 * math.sin(math.pi * u_ascent), 0.0, 1.0))
+        u_ascent = float(np.clip(local_f / max(shot_len - 1.0, 1.0), 0.0, 1.0))
+        # Round 5 & 7 (Cut 3): Crisp final-6f peripheral radial ascent acceleration (r_ell > 0.50 ONLY!)
+        ascent_boost = float(tm.smoothstep(max(0.0, (shot_len - 7.0) / max(shot_len - 1.0, 1.0)), 1.0, u_ascent))
+        vel_4a = float(np.clip(0.40 + 0.38 * math.sin(math.pi * u_ascent) + 0.62 * ascent_boost, 0.0, 1.0))
         overrides["atmosphere_strength"] = float(np.clip(base_cfg.atmosphere_strength * (1.02 + 0.14 * u_ascent), 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.72)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_overhead_figure_integrate"] = max(float(base_cfg.impasto_overhead_figure_integrate), 0.96)
-            overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.68)
+            overrides["impasto_kinetic_smear_strength"] = max(float(base_cfg.impasto_kinetic_smear_strength), 0.68 + 0.20 * ascent_boost)
             overrides["impasto_kinetic_smear_mode"] = "ascent_periphery"
             overrides["impasto_kinetic_smear_velocity"] = vel_4a
+            overrides["sakuga_speed_lines_strength"] = max(float(base_cfg.sakuga_speed_lines_strength), 0.72 + 0.20 * ascent_boost)
+            overrides["sakuga_speed_lines_mode"] = "radial_ascent"
+            overrides["sakuga_speed_lines_velocity"] = vel_4a
+            # Round 34: Do NOT apply Sobel-edge `sakuga_impact_accent` on 05-04a pullback (it painted bright
+            # worm-like edge lines across meadow brush texture and a pale halo/moat around the shadow hollow!).
+            # Peripheral radial ascent speed-lines (r_ell > 0.50) carry Cut 3 lead energy cleanly without halos.
     elif shot_id == "05-04b" or smode == "f4b_hand_pov":
-        # Round 11: Volumetric impasto cloud plume + refined backlit finger-silhouette rim & warm sky glow
+        # Round 11 & Round 7 (Cut 3): Volumetric impasto cloud plume + refined backlit finger-silhouette rim
+        # + active arrival grass-parting gust across t+0..t+5 (strictly on-2s locked!)
         overrides["halation_strength"] = float(np.clip(base_cfg.halation_strength * 1.06, 0.0, 0.35))
         overrides["highlight_shoulder_rolloff"] = max(float(base_cfg.highlight_shoulder_rolloff), 0.56)
         overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.018)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_backlit_plume_sculpt"] = max(float(base_cfg.impasto_backlit_plume_sculpt), 0.92)
+            overrides["impasto_hand_diagonal_lean"] = max(float(base_cfg.impasto_hand_diagonal_lean), 11.5)
+            if "local_f24" in shot_info:
+                lf_4b = int(shot_info["local_f24"])
+                if 0 <= lf_4b < 6:
+                    hold_4b = lf_4b // 2
+                    overrides["sakuga_05_04b_arrival_gust"] = (1.00 if hold_4b == 0 else (0.56 if hold_4b == 1 else 0.22))
     elif shot_id.startswith("05-05") or shot_grp == "F5":
         # Round 8 & 17: Deepened twilight-to-white-night atmospheric bridge + rack-focus DoF cues across 05-05a -> 05-05b
         local_f = float(shot_info.get("local_f24", shot_info.get("local_f", 0.0)))
@@ -199,6 +232,16 @@ def compute_cut_aware_post_cfg(
             overrides["rack_focus_mode"] = "macro_petal"
             if float(base_cfg.impasto_strength) > 1e-4:
                 overrides["impasto_macro_petal_sculpt"] = max(float(base_cfg.impasto_macro_petal_sculpt), 0.96)
+                # Round 11 (Cut 4: 05-05b -> 05-06a): Gentle poetic final-2f circular vortex swirl
+                # & luminous petal-glint lift right before the hard cut into 05-06a
+                if "local_f24" in shot_info:
+                    lf_5b = int(shot_info["local_f24"])
+                    slen_5b = max(2, int(shot_info.get("shot_len_24", 4)))
+                    rem_5b = slen_5b - 1 - lf_5b
+                    if rem_5b <= 0:
+                        overrides["sakuga_05_05b_lead_swirl"] = 1.00
+                    else:
+                        overrides["sakuga_05_05b_lead_swirl"] = 0.0
         elif shot_id == "05-05a" or (not shot_id and shot_grp == "F5"):
             u_twilight = float(np.clip(local_f / shot_len, 0.0, 1.0))
             bridge_p = float(np.clip(0.12 + 0.72 * u_twilight, 0.12, 0.84))
@@ -227,6 +270,27 @@ def compute_cut_aware_post_cfg(
         overrides["sky_deband_dither_strength"] = max(float(base_cfg.sky_deband_dither_strength), 0.020)
         if float(base_cfg.impasto_strength) > 1e-4:
             overrides["impasto_white_night_particle_sculpt"] = max(float(base_cfg.impasto_white_night_particle_sculpt), 0.92)
+            # Round 7 & Round 11 (Cut 4 + 05-06a..d 3-Plane DoF Parallax): Gentle upward breeze drift burst
+            # on 05-06a initial arrival smoothly decelerating on-2s across 05-06a..d into bit-exact 05-06e stillness!
+            if shot_id in ("05-06a", "05-06b", "05-06c", "05-06d") and "local_f24" in shot_info:
+                lf_6 = int(shot_info["local_f24"])
+                hold_6 = max(0, lf_6 // 2)
+                if shot_id == "05-06a" and 0 <= lf_6 < 8:
+                    overrides["sakuga_05_06a_arrival_drift"] = (
+                        1.00 if hold_6 == 0 else (0.68 if hold_6 == 1 else (0.48 if hold_6 == 2 else 0.34))
+                    )
+                else:
+                    slen_6 = max(12.0, float(shot_info.get("shot_len_24", 116)))
+                    u_dec = float(np.clip(float(hold_6) / max(slen_6 * 0.5, 8.0), 0.0, 1.0))
+                    shot_scale = 1.0 if shot_id == "05-06a" else (0.65 if shot_id == "05-06b" else (0.42 if shot_id == "05-06c" else 0.22))
+                    overrides["sakuga_05_06a_arrival_drift"] = round(
+                        float(np.clip((0.06 + 0.24 * ((1.0 - u_dec) ** 1.35)) * shot_scale, 0.04, 0.30)), 4
+                    )
+            elif shot_id == "05-06e":
+                overrides["sakuga_05_06a_arrival_drift"] = 0.0
+                overrides["paper_hold_cadence"] = 0
+                overrides["impasto_wind_advect"] = 0.0
+                overrides["impasto_velocity_energy"] = 0.0
 
     if is_cut_start and float(base_cfg.impasto_strength) > 1e-4:
         # Cleanly dampen kinetic wind advection on cut-start frame so cuts land with crisp painterly punch
@@ -275,6 +339,27 @@ def apply_brush_stroke_dissolve(img_a_u8, img_b_u8, progress, direction_x, brush
     b = img_b_u8.astype(np.float32)
     out = a * (1.0 - m) + b * m
     return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
+def apply_sakuga_abstract_transition(
+    img_a_u8: np.ndarray,
+    img_b_u8: np.ndarray,
+    progress: float,
+    style: str = "ribbon_whip_morph",
+    brushes: Optional[Dict[str, Any]] = None,
+    seed: int = 202601,
+    frame_idx: int = 0,
+) -> Tuple[np.ndarray, Dict[str, Any]]:
+    """[Deprecated / Legacy] Compositor entry point for abstract hand-drawn transitions.
+
+    Unused in the active pure-hard-cut Master Showcase Reel and Seq 9 pipeline (retained only
+    for backwards compatibility).
+    """
+    import sakuga_transitions as st_mod
+    return st_mod.render_abstract_transition_frame(
+        img_a_u8, img_b_u8, progress=progress, style=style,
+        brushes=brushes, seed=seed, frame_idx=frame_idx,
+    )
 
 
 def render_all_frames(

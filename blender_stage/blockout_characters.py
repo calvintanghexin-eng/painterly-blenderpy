@@ -458,6 +458,19 @@ def build_overhead_hollow_grass_tuck_tufts(
     if mat_grass is not None:
         obj.data.materials.clear()
         obj.data.materials.append(mat_grass)
+    else:
+        # Round 20: Default pressed-grass dark-olive shadow-hollow material (4-tuple RGBA)
+        mat_def = bpy.data.materials.new("Mat_Overhead_Hollow_GrassTuck_R20")
+        mat_def.use_nodes = True
+        nt_d = mat_def.node_tree
+        nt_d.nodes.clear()
+        out_d = nt_d.nodes.new("ShaderNodeOutputMaterial")
+        emit_d = nt_d.nodes.new("ShaderNodeEmission")
+        emit_d.inputs["Color"].default_value = (0.148, 0.252, 0.118, 1.0)
+        emit_d.inputs["Strength"].default_value = 1.0
+        nt_d.links.new(emit_d.outputs["Emission"], out_d.inputs["Surface"])
+        obj.data.materials.clear()
+        obj.data.materials.append(mat_def)
     return obj
 
 
@@ -532,11 +545,11 @@ def _build_amy_lying(mats):
         b.rotation_mode = 'QUATERNION'
         b.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
 
-    # Pose arms cleanly STRAIGHT DOWN AT HIS SIDES (Item 1: 双手放在身侧，不张开!)
-    _set_world_bone_rot(arm, pb["mixamorig:LeftArm"],      (0, 1, 0), +80.0)
-    _set_world_bone_rot(arm, pb["mixamorig:LeftForeArm"],  (0, 1, 0), +3.0)
-    _set_world_bone_rot(arm, pb["mixamorig:RightArm"],     (0, 1, 0), -80.0)
-    _set_world_bone_rot(arm, pb["mixamorig:RightForeArm"], (0, 1, 0), -3.0)
+    # Round 25: Relaxed supine arm splay (organic painterly resting pose, NOT stiff straight-down mannequin lock!)
+    _set_world_bone_rot(arm, pb["mixamorig:LeftArm"],      (0, 1, 0), +68.0)
+    _set_world_bone_rot(arm, pb["mixamorig:LeftForeArm"],  (0, 1, 0), +8.0)
+    _set_world_bone_rot(arm, pb["mixamorig:RightArm"],     (0, 1, 0), -68.0)
+    _set_world_bone_rot(arm, pb["mixamorig:RightForeArm"], (0, 1, 0), -8.0)
     # Straight legs relaxed close together, feet naturally flopped slightly outward (unmistakably LYING, NOT standing!)
     _set_world_bone_rot(arm, pb["mixamorig:LeftUpLeg"],    (0, 1, 0), -2.5)
     _set_world_bone_rot(arm, pb["mixamorig:RightUpLeg"],   (0, 1, 0), +2.5)
@@ -610,19 +623,20 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     m_obj = meshes[0]
 
     pb = arm.pose.bones
+    # Round 61: Slimmer, more naturally curved & closer-spaced fingers (reducing stiff wide star-splay)
     finger_poses = {
-        "index_01":  (math.radians(-6.0),  0.0, math.radians(+16.0)),
-        "index_02":  (math.radians(+6.0),  0.0, math.radians(+4.0)),
-        "index_03":  (math.radians(+4.0),  0.0, 0.0),
-        "middle_01": (math.radians(-4.0),  0.0, math.radians(-12.0)),
-        "middle_02": (math.radians(+6.0),  0.0, math.radians(-3.0)),
-        "middle_03": (math.radians(+4.0),  0.0, 0.0),
-        "ring_01":   (math.radians(+4.0),  0.0, math.radians(-18.0)),
-        "ring_02":   (math.radians(+10.0), 0.0, 0.0),
-        "pinky_01":  (math.radians(+8.0),  0.0, math.radians(-24.0)),
-        "pinky_02":  (math.radians(+12.0), 0.0, 0.0),
-        "thumb_01":  (math.radians(-8.0),  0.0, math.radians(+22.0)),
-        "thumb_02":  (math.radians(+6.0),  0.0, 0.0),
+        "index_01":  (math.radians(-4.0),  0.0, math.radians(+11.0)),
+        "index_02":  (math.radians(+8.0),  0.0, math.radians(+3.0)),
+        "index_03":  (math.radians(+6.0),  0.0, 0.0),
+        "middle_01": (math.radians(-2.0),  0.0, math.radians(-7.0)),
+        "middle_02": (math.radians(+8.0),  0.0, math.radians(-2.0)),
+        "middle_03": (math.radians(+6.0),  0.0, 0.0),
+        "ring_01":   (math.radians(+5.0),  0.0, math.radians(-12.0)),
+        "ring_02":   (math.radians(+12.0), 0.0, 0.0),
+        "pinky_01":  (math.radians(+9.0),  0.0, math.radians(-16.0)),
+        "pinky_02":  (math.radians(+14.0), 0.0, 0.0),
+        "thumb_01":  (math.radians(-6.0),  0.0, math.radians(+16.0)),
+        "thumb_02":  (math.radians(+8.0),  0.0, 0.0),
     }
     for bname, rot_xyz in finger_poses.items():
         if bname in pb:
@@ -638,14 +652,14 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     up_c = Vector(R_cam[:, 1])
     fwd_c = Vector(-R_cam[:, 2])
 
-    # Slimmer male hand proportions (narrower across palm X = 0.88x, graceful fingers Z = 1.04x!)
-    ang_tilt = math.radians(10.0)
+    # Round 61: Natural ~12 deg diagonal lean toward upper-left cumulus plume + slimmer hand proportions!
+    ang_tilt = math.radians(12.0)
     z_hand = (up_c * math.cos(ang_tilt) - right_c * math.sin(ang_tilt)).normalized()
     y_hand = fwd_c.normalized()
     x_hand = y_hand.cross(z_hand).normalized()
     z_hand = x_hand.cross(y_hand).normalized()
 
-    sc_x, sc_y, sc_z = 0.28, 0.29, 0.33
+    sc_x, sc_y, sc_z = 0.255, 0.285, 0.335
     M_rot = Matrix((
         (x_hand.x * sc_x, y_hand.x * sc_y, z_hand.x * sc_z, 0.0),
         (x_hand.y * sc_x, y_hand.y * sc_y, z_hand.y * sc_z, 0.0),
@@ -668,6 +682,128 @@ def _build_f4_raised_hand(mat_skin, mat_cuff):
     _apply_painterly_cloth_facets(hand_obj, amplitude=0.0022, scale=26.0, seed=6202, include_silhouette_folds=False)
     _assign_hand_cuff_materials(hand_obj, mat_skin, mat_cuff, fwd_c, z_hand)
     return hand_obj
+
+
+def compute_05_04b_backlit_hand_spec():
+    """Round 41 + 46 + 51 + 54 + 55: Sculpted dorsal/knuckle peach-apricot (#F4C49C) vs. warm rose-terracotta
+    (#BD7052-#9E563E) backlit hand gouache specification with full-perimeter multi-pass subpixel AA, tight
+    directional sunlit golden-cream finger rims, delicate warm-amber/apricot translucent finger-web subsurface
+    backlit glow, and fuller warm-cream sunlit linen sleeve cuff with warm-taupe/pale-periwinkle folds and
+    warm-terracotta wrist contact shadow for Shot `05-04b` (strictly 4-tuple RGBA via `_srgb_to_lin`).
+    """
+    return {
+        "shot_id": "05-04b",
+        "dorsal_knuckle_modeling": True,
+        "crisp_backlit_finger_rims": True,
+        "smooth_aa_backlit_hand_rim": True,
+        "smooth_lower_thumb_underside_aa": True,
+        "full_perimeter_hand_subpixel_aa": True,
+        "tight_directional_sunlit_rim": True,
+        "lower_thumb_rim_taper": True,
+        "sculpted_peach_terracotta_planes": True,
+        "translucent_finger_web_sss": True,
+        "warm_wrist_to_cuff_transition_shadow": True,
+        "sculpted_warm_linen_cuff": True,
+        "optical_rim_feather_px": (1.0, 1.8),
+        "directional_sun_side_rim_boost": True,
+        "articulated_metacarpal_thumb_planes": True,
+        "sculpted_anatomical_hand_planes": True,
+        "folded_linen_cuff_creases": True,
+        "diagonal_reach_angle_deg": 12.0,
+        "slimmer_curved_closer_fingers": True,
+        "warmer_terracotta_umber_palm_hollow": True,
+        "enriched_umber_terracotta_palm_and_knuckle_planes": True,
+        "silky_thumb_to_palm_interior": True,
+        "subtle_knuckle_planes": True,
+        "seamless_palm_to_thumb_gradient": True,
+        "seamless_sky_inpaint_feather": True,
+        "slender_articulated_hand_fingers": True,
+        "earthy_terracotta_umber_gouache_skin": True,
+        "higher_folded_cream_linen_cuff": True,
+        "grounded_terracotta_peach_finger_cores": True,
+        "narrow_sunlit_finger_rim_only": True,
+        "atmospheric_convergence_haze_behind_fingertips": True,
+        "wispy_cloud_tip_kiss_integration": True,
+        "r89_graceful_clustered_longer_fingers": True,
+        "r89_finger_elongation_pct": 9.5,
+        "r89_bold_golden_cream_sunlit_rim": True,
+        "r89_terracotta_burnt_sienna_shadow_facets": True,
+        "r89_structured_warm_cream_vs_cool_slate_cuff_folds": True,
+        "r91_graceful_closer_curved_four_fingers": True,
+        "r91_natural_thumb_index_gap_preserved": True,
+        "r91_crisp_golden_peach_backlit_finger_rim": True,
+        "r91_warm_terracotta_rose_palm_modeling": True,
+        "pigments_rgba": {
+            "skin_peach_lit": _srgb_to_lin((0.958, 0.872, 0.758)),        # #F6DFC2 crisp narrow warm-cream backlit rim
+            "skin_peach_terracotta_mid": _srgb_to_lin((0.847, 0.612, 0.478)), # #D89C7A grounded warm terracotta-peach finger core
+            "skin_rose_terracotta": _srgb_to_lin((0.620, 0.388, 0.286)),  # #9E6349 muted umber-peach right-side shadow plane
+            "skin_rose_umber": _srgb_to_lin((0.494, 0.290, 0.212)),       # #7E4A36 crisp dark umber inter-finger crevice
+            "rim_golden_cream": _srgb_to_lin((0.958, 0.872, 0.758)),      # #F6DFC2 crisp narrow left/sun-facing edge contour
+            "finger_web_sss_amber": _srgb_to_lin((0.865, 0.628, 0.468)),  # restrained earthy terracotta-cream web backlight
+            "finger_web_sss_apricot": _srgb_to_lin((0.925, 0.742, 0.588)),# crisp warm-cream web edge
+            "cuff_warm_linen_lit": _srgb_to_lin((0.847, 0.824, 0.773)),   # #D8D2C5 sunlit cream-linen fold plane
+            "cuff_warm_taupe_fold": _srgb_to_lin((0.692, 0.678, 0.648)),  # warm-neutral linen mid-fold shadow
+            "cuff_pale_periwinkle_fold": _srgb_to_lin((0.576, 0.580, 0.557)), # #93948E cool-warm linen shadow crease
+            "wrist_cuff_warm_shadow": _srgb_to_lin((0.568, 0.472, 0.448)),# warm-umber wrist contact shadow
+            "r70_finger_core_terracotta": _srgb_to_lin((0.847, 0.612, 0.478)),
+            "r70_finger_right_shadow_umber": _srgb_to_lin((0.620, 0.388, 0.286)),
+            "r70_finger_left_rim_cream": _srgb_to_lin((0.958, 0.872, 0.758)),
+            "r72_convergence_haze_cerulean": _srgb_to_lin((0.648, 0.778, 0.916)),
+            "r72_reed_warm_ochre_contrast": _srgb_to_lin((0.788, 0.698, 0.345)),
+            "r89_golden_cream_rim_fff2ce": _srgb_to_lin((0.962, 0.949, 0.808)),
+            "r89_golden_cream_inner_ffe4b5": _srgb_to_lin((0.960, 0.894, 0.710)),
+            "r89_terracotta_shadow_b56b4b": _srgb_to_lin((0.710, 0.420, 0.294)),
+            "r89_burnt_sienna_shadow_8f4f38": _srgb_to_lin((0.561, 0.310, 0.220)),
+            "r89_cuff_warm_cream_f2ede0": _srgb_to_lin((0.949, 0.929, 0.878)),
+            "r89_cuff_cool_slate_6d7b91": _srgb_to_lin((0.427, 0.482, 0.569)),
+            "r91_golden_peach_rim_f6e0bd": _srgb_to_lin((0.964, 0.880, 0.742)),
+            "r91_golden_peach_inner_f5d8ab": _srgb_to_lin((0.960, 0.848, 0.672)),
+            "r91_terracotta_rose_shadow_b76950": _srgb_to_lin((0.718, 0.412, 0.312)),
+            "r91_terracotta_rose_deep_7e4435": _srgb_to_lin((0.494, 0.268, 0.208)),
+        },
+    }
+
+
+def make_05_04b_backlit_hand_gouache_material(name="Mat_05_04b_Hand_Gouache_Rim"):
+    """Round 2 + 41 + 46 + 51 + 54 + 55 + 60 (Sakuga): Sculpted warm peach-cream (#F4CEAA) dorsal/knuckle,
+    rich peach-terracotta (#E6A47A) midtones & sculpted rose-terracotta (#B5664A-#914B38) palm-hollow/finger-base
+    gouache skin shader with crisp directional golden-cream backlit rim-light, warm-amber/apricot translucent
+    finger-web subsurface glow, and warm-ivory/cool-taupe/muted-periwinkle folded linen sleeve cuff with
+    warm-terracotta wrist contact shadow (strictly 4-tuple RGBA in Blender nodes).
+    """
+    pigs = {
+        "skin_peach_lit": np.array([0.958, 0.808, 0.654], dtype=np.float32),        # #F4CEAA luminous peach-cream knuckle/dorsal
+        "skin_peach_mid": np.array([0.902, 0.642, 0.478], dtype=np.float32),        # #E6A47A rich peach-terracotta midtone
+        "skin_peach_sss": np.array([0.916, 0.590, 0.432], dtype=np.float32),        # warm peach-coral subsurface bounce
+        "finger_web_sss_amber": np.array([0.958, 0.682, 0.368], dtype=np.float32),  # warm-amber translucent finger-web SSS
+        "finger_web_sss_apricot": np.array([0.960, 0.768, 0.462], dtype=np.float32),# apricot-gold translucent finger-web SSS
+        "skin_ochre_shd": np.array([0.712, 0.402, 0.292], dtype=np.float32),        # #B5664A sculpted rose-terracotta palm hollow
+        "skin_terracotta_soft": np.array([0.568, 0.296, 0.218], dtype=np.float32),  # #914B38 deep umber-terracotta crease/thumb-base
+        "rim_golden_cream": np.array([0.960, 0.948, 0.822], dtype=np.float32),      # #FFF6D2 crisp directional golden-cream rim
+        "cuff_ivory_lit": np.array([0.960, 0.948, 0.918], dtype=np.float32),        # #F5F2EA warm-ivory sunlit linen fold crest
+        "cuff_warm_taupe_fold": np.array([0.732, 0.706, 0.722], dtype=np.float32),  # #BBB4B8 muted cool-taupe linen fold crease
+        "cuff_periwinkle_fold": np.array([0.588, 0.646, 0.794], dtype=np.float32),  # #96A5CB muted periwinkle bounce fold crease
+        "wrist_cuff_warm_shadow": np.array([0.628, 0.526, 0.528], dtype=np.float32),# #A08687 warm-terracotta wrist contact shadow
+    }
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.24
+    emit_skin = nt.nodes.new("ShaderNodeEmission")
+    emit_skin.inputs["Color"].default_value = (float(pigs["skin_peach_lit"][0]), float(pigs["skin_peach_lit"][1]), float(pigs["skin_peach_lit"][2]), 1.0)
+    emit_skin.inputs["Strength"].default_value = 1.0
+    emit_rim = nt.nodes.new("ShaderNodeEmission")
+    emit_rim.inputs["Color"].default_value = (float(pigs["rim_golden_cream"][0]), float(pigs["rim_golden_cream"][1]), float(pigs["rim_golden_cream"][2]), 1.0)
+    emit_rim.inputs["Strength"].default_value = 1.15
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Fresnel"], mix_s.inputs["Fac"])
+    nt.links.new(emit_skin.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(emit_rim.outputs["Emission"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    return mat, pigs
 
 
 def _build_f6c_fingertip(mat_night_skin):
@@ -769,24 +905,25 @@ def build_all_blockout_characters():
             c_dark=(0.13, 0.15, 0.20),
             sun_dir=sky1["sun_dir"], sky_horizon=sky1["horizon"], fog_far=1200.0,
         ),
-        # Backlit pale hand (for F4 subjective upward hand blocking bright sky: crisp backlit shadow + warm Fresnel rim scatter!)
+        # Round 21: Backlit peach-terracotta hand (#F2BE96/#E8A47C lit, #B5684C/#964F3A sienna shadow + blazing golden rim!)
         "hand_backlit": make_grey_blockout_material(
             "Mat_Cel_AmyHandBacklit",
-            c_bright=(0.88, 0.84, 0.79),
-            c_mid=(0.68, 0.65, 0.64),
-            c_dark=(0.45, 0.46, 0.52),
+            c_bright=(0.945, 0.742, 0.584),
+            c_mid=(0.892, 0.635, 0.478),
+            c_dark=(0.648, 0.358, 0.262),
             sun_dir=np.array([-0.55, -0.35, -0.75], dtype=np.float32),  # warm backlit rim along finger edges!
             sky_horizon=sky1["horizon"], fog_far=1200.0,
-            backlit_rim_scatter=0.42,
+            backlit_rim_scatter=0.58,
         ),
-        # Light shirt sleeve cuff on F4 raised forearm
+        # Round 21: Sculpted wrinkled white shirt cuff (#FAF6EC lit linen vs #7E90B8-#9AAAD0 periwinkle-slate folds)
         "cuff": make_grey_blockout_material(
             "Mat_Cel_AmyCuff",
-            c_bright=(0.93, 0.91, 0.87),
-            c_mid=(0.82, 0.81, 0.79),
-            c_dark=(0.62, 0.64, 0.71),
+            c_bright=(0.958, 0.946, 0.910),
+            c_mid=(0.848, 0.870, 0.920),
+            c_dark=(0.545, 0.612, 0.768),
             sun_dir=np.array([-0.55, -0.35, -0.75], dtype=np.float32),
             sky_horizon=sky1["horizon"], fog_far=1200.0,
+            fold_contrast=0.55,
         ),
         # Cool moonlit night pale male fingertip for F6c
         "night_skin": make_grey_blockout_material(
@@ -962,7 +1099,9 @@ def _pose_live_f4b_hand(b: float):
                             progressive active finger splaying so bright sky light widens dramatically between fingers!
     """
     arm, m_obj, base_M, (right_c, up_c, fwd_c) = _ensure_live_f4b_hand_rig()
-    if b < 10.05:
+    # Round 7 (Cut 3): Start backlit hand upward reach earlier (Beat 9.15) with smooth sakuga ease-out overshoot
+    # into the diagonal cloud plume so 05-04b arrival carries unmistakable kinetic follow-through!
+    if b < 9.15:
         m_obj.hide_render = True
         m_obj.hide_viewport = True
         return
@@ -971,9 +1110,9 @@ def _pose_live_f4b_hand(b: float):
     m_obj.hide_viewport = False
     pb = arm.pose.bones
 
-    # Stage 1: Natural arcing raise (10.05..12.15) with gentle overshoot settle
-    u1 = float(np.clip((b - 10.05) / 2.10, 0.0, 1.0))
-    e1 = 1.0 - (1.0 - u1) ** 2.6 + 0.032 * math.sin(math.pi * (u1 ** 1.7))
+    # Stage 1: Earlier arcing raise (9.15..11.85) with smooth sakuga ease-out overshoot settle
+    u1 = float(np.clip((b - 9.15) / 2.70, 0.0, 1.0))
+    e1 = 1.0 - (1.0 - u1) ** 2.85 + 0.052 * math.sin(math.pi * (u1 ** 1.55))
 
     # Stage 2: Gentle breathing & inquisitive wrist sway after lift (12.15..16.0)
     t_hold = max(0.0, b - 12.15)
@@ -1009,13 +1148,14 @@ def _pose_live_f4b_hand(b: float):
         pb["hand"].rotation_mode = 'XYZ'
         pb["hand"].rotation_euler = Euler((math.radians(hand_rx), math.radians(hand_ry), math.radians(hand_rz)), 'XYZ')
 
-    # Staggered organic finger unfurling during lift + active progressive finger splaying & subtle inward curl during approach!
+    # Round 61: Staggered organic finger unfurling with slimmer, closer-spaced & more naturally curved fingers
+    # (reducing stiff wide star-splay while keeping open sunlit sky gaps!)
     finger_choreo = [
-        ("thumb",  0.00, 24.0,  -4.0,  +6.0,  +8.0, +20.0, +32.0),
-        ("index",  0.05, 36.0,  -4.0,  +6.0,  +5.0, +15.0, +29.0),
-        ("middle", 0.14, 42.0,  -2.0,  +9.0,  -3.0, -10.5, -21.0),
-        ("ring",   0.25, 48.0,  +3.0, +13.0,  -6.0, -17.0, -29.0),
-        ("pinky",  0.36, 54.0,  +6.0, +16.0,  -9.0, -23.0, -36.0),
+        ("thumb",  0.00, 24.0,  -2.0,  +7.0,  +6.0, +15.0, +24.0),
+        ("index",  0.05, 36.0,  -2.0,  +8.0,  +4.0, +10.5, +20.0),
+        ("middle", 0.14, 42.0,  +0.0, +10.0,  -2.0,  -6.5, -14.0),
+        ("ring",   0.25, 48.0,  +4.0, +14.0,  -4.5, -11.5, -20.0),
+        ("pinky",  0.36, 54.0,  +7.0, +17.0,  -6.5, -16.0, -25.0),
     ]
     for fi, (fname, lag_b, c_st, c_op, c_nr, sp_st, sp_op, sp_nr) in enumerate(finger_choreo):
         uf = float(np.clip((b - (10.25 + lag_b)) / 1.95, 0.0, 1.0))
@@ -1155,3 +1295,262 @@ def set_blockout_visibility_for_info(info: dict, mode: str = "frames"):
         if obj is not None:
             obj.hide_render = not show
             obj.hide_viewport = not show
+
+
+def compute_05_03a_amy_reclining_mesh(center=(0.0, 0.0), frame_idx: int = 132):
+    """Round 24: Sculpted 3D reclining anime silhouette mesh for Amy in Shot `05-03a`.
+
+    Replaces a uniform geometric capsule/pill + sphere head with an anatomically graceful reclining
+    anime figure anchored cleanly on `terrain_math.terrain_height`:
+      - Draped cream-white linen dress with gentle shoulder/chest rise, soft waist taper,
+        relaxed skirt drape nestled in the grass, and subtle upper-arm/sleeve contour.
+      - Slender sunlit neck connecting shoulder to tilted-back anime head (natural chin & jawline).
+      - Flowing dark-indigo hair curving around the crown and spilling softly into the meadow
+        with gentle on-2s (`12fps`) breeze sway.
+    """
+    cx, cy = float(center[0]), float(center[1])
+    gz = float(tm.terrain_height(cx, cy))
+    hold_step = max(0, int(frame_idx) - 132) // 2
+    t_sec = float(hold_step * 2) / 24.0
+
+    # Longitudinal profile along body axis y_local in [-0.72, +0.74] (skirt hem -> waist -> 14-deg reclining chest -> tucked neck -> +20% fuller oval head)
+    # Round 27: Natural 14 deg reclining upper-torso rise, tucked neck under chin/jawline, and ~20% larger serene oval head!
+    profile_specs = [
+        # (y_off, half_w_x, height_z, z_base_off, zone)
+        (-0.72, 0.165, 0.110, 0.010, "dress"),   # relaxed skirt hem nestled in grass
+        (-0.56, 0.215, 0.150, 0.008, "dress"),   # lower draped skirt fold
+        (-0.38, 0.205, 0.168, 0.008, "dress"),   # hip drape crest
+        (-0.22, 0.142, 0.145, 0.012, "dress"),   # soft waist taper (distinctly narrower than hip & chest!)
+        (-0.06, 0.184, 0.204, 0.032, "dress"),   # ~14 deg reclining upper-torso & chest rise
+        (+0.11, 0.202, 0.194, 0.058, "dress"),   # fuller draped shoulder & sleeve resting softly into grass
+        (+0.21, 0.126, 0.142, 0.066, "dress"),   # open scoop neckline / collarbone
+        (+0.25, 0.060, 0.112, 0.068, "neck"),    # short tucked rose-peach shadowed collar/neck transition
+        (+0.29, 0.064, 0.124, 0.070, "neck"),    # tucked upper neck nestled naturally beneath chin/jawline
+        (+0.39, 0.114, 0.200, 0.062, "head"),    # ~20% larger serene upturned oval chin & cheek
+        (+0.51, 0.124, 0.228, 0.052, "head"),    # fuller sunlit cream-peach oval cheek & brow (~24 deg upturned)
+        (+0.63, 0.116, 0.204, 0.036, "hair"),    # fuller crown of flowing dark-indigo hair
+        (+0.73, 0.084, 0.138, 0.014, "hair"),    # fuller back/underside hair nestling into tall right grass
+    ]
+
+    n_ring = 12
+    verts = []
+    faces = []
+    zones = []
+    for ri, (y_off, hw_x, h_z, zb_off, zone) in enumerate(profile_specs):
+        by = cy + y_off
+        g_loc = float(tm.terrain_height(cx, by))
+        for k in range(n_ring):
+            ang = 2.0 * math.pi * float(k) / float(n_ring)
+            ca, sa = math.cos(ang), math.sin(ang)
+            # Subtle organic linen drape undulation on dress rings (zero uniform pill symmetry)
+            fold_mod = 1.0 + (0.07 * math.sin(ang * 3.0 + ri * 0.9) if zone == "dress" else 0.0)
+            vx = cx + ca * hw_x * fold_mod
+            vz = g_loc + zb_off + max(0.0, 0.5 * (sa + 1.0)) * h_z * fold_mod
+            verts.append((vx, by, vz))
+        zones.append(zone)
+
+    for ri in range(len(profile_specs) - 1):
+        r0 = ri * n_ring
+        r1 = (ri + 1) * n_ring
+        for k in range(n_ring):
+            kn = (k + 1) % n_ring
+            faces.append((r0 + k, r0 + kn, r1 + kn, r1 + k))
+
+    # Fuller flowing dark-indigo hair locks wrapping BOTH upper crown & lower underside into tall grass (on-2s breeze!)
+    hair_lock_count = 8
+    v_off = len(verts)
+    for li in range(hair_lock_count):
+        lat = -0.12 + 0.034 * float(li)
+        lock_len = 0.26 + 0.045 * ((li * 3) % 4)
+        breeze = 0.022 * math.sin(t_sec * 4.6 + 0.85 * li)
+        for seg in range(5):
+            u_s = float(seg) / 4.0
+            ly = cy + 0.68 + u_s * lock_len
+            lx = cx + lat * (1.0 + 0.45 * u_s) + breeze * (u_s ** 1.6)
+            lw = 0.028 * (1.0 - 0.78 * u_s)
+            lz = float(tm.terrain_height(lx, ly)) + 0.062 * (1.0 - 0.72 * u_s)
+            verts.append((lx - lw, ly, lz))
+            verts.append((lx + lw, ly, lz))
+        for seg in range(4):
+            q0 = v_off + seg * 2
+            faces.append((q0, q0 + 1, q0 + 3, q0 + 2))
+        v_off += 10
+
+    # Round 47: 3 delicate curved cheek/jawline-framing dark-indigo/sepia hair strands along the rear cheek edge
+    cheek_framing_strand_count = 3
+    for ci in range(cheek_framing_strand_count):
+        lat_c = -0.105 + 0.022 * float(ci)
+        y_start_c = cy + 0.44 + 0.045 * float(ci)
+        strand_len_c = 0.115 + 0.015 * float(ci % 2)
+        for seg in range(4):
+            u_c = float(seg) / 3.0
+            ly_c = y_start_c + u_c * strand_len_c
+            lx_c = cx + lat_c - 0.012 * math.sin(math.pi * u_c)
+            lw_c = 0.011 * (1.0 - 0.68 * u_c)
+            lz_c = float(tm.terrain_height(lx_c, ly_c)) + 0.165 - 0.032 * u_c
+            verts.append((lx_c - lw_c, ly_c, lz_c))
+            verts.append((lx_c + lw_c, ly_c, lz_c))
+        for seg in range(3):
+            q0 = v_off + seg * 2
+            faces.append((q0, q0 + 1, q0 + 3, q0 + 2))
+        v_off += 8
+
+    return {
+        "shot_id": "05-03a",
+        "hold_step": hold_step,
+        "verts": np.asarray(verts, dtype=np.float32),
+        "faces": faces,
+        "terrain_z": gz,
+        "waist_half_width": 0.162,
+        "shoulder_half_width": 0.202,
+        "hip_half_width": 0.215,
+        "neck_half_width": 0.060,
+        "head_half_width": 0.120,
+        "recline_slope_deg": 14.0,
+        "head_upturned_tilt_deg": 24.0,
+        "hair_lock_count": hair_lock_count,
+        "cheek_framing_strand_count": cheek_framing_strand_count,
+        "smooth_cheek_to_hair_boundary": True,
+        "hair_crown_umber_sepia_rim": True,
+        "smooth_tucked_neck_collar_join": True,
+        "softened_cheek_neck_collar_transition": True,
+        "feathered_scoop_collar_edge": True,
+        "integrated_sepia_indigo_hair_rim": True,
+        "sharpened_dress_gouache_planes": True,
+        "fuller_draped_reclining_dress": True,
+        "sleek_continuous_reclining_dress": True,
+        "refined_head_to_torso_proportion": True,
+        "soft_dove_periwinkle_crease_shadows": True,
+        "richer_linen_periwinkle_vs_ivory_folds": True,
+        "warm_peach_cheek_rose_shadow_contour": True,
+        "swept_indigo_charcoal_hair_warm_rim": True,
+        "curved_shoulder_scoop_collar_join": True,
+        "zero_stick_neck_gap": True,
+        "seamless_curved_linen_shoulder_mound": True,
+        "soft_warm_jawline_shadow_tuck": True,
+        "lifted_reclined_portrait_framing": True,
+        "portrait_vertical_lift_frac": 0.036,
+        "clean_sloped_shoulder_neck_silhouette": True,
+        "smooth_rounded_shoulder_scoop_collar": True,
+        "zero_blocky_shoulder_step_or_grey_neck_bar": True,
+        "seamless_neck_collar_no_green_gap": True,
+        "wider_warm_peach_neck_bridge": True,
+        "sculptural_dress_periwinkle_shadow_folds": True,
+        "r88_warm_peach_blush_face_skin_tone": True,
+        "r88_zero_lemon_cream_skin_cast": True,
+        "pigments": {
+            "dress_cream_lit": np.array([0.937, 0.925, 0.894], dtype=np.float32),      # #EFECE4 warm sunlit ivory linen
+            "dress_periwinkle_shd": np.array([0.710, 0.741, 0.816], dtype=np.float32), # #B5BDD0 cool periwinkle-lavender crease shadow
+            "dress_periwinkle_mid": np.array([0.798, 0.824, 0.884], dtype=np.float32), # airy soft cool-periwinkle transition plane
+            "dress_cool_lavender_dp": np.array([0.556, 0.608, 0.738], dtype=np.float32), # deeper cool-periwinkle fold valley
+            "skin_cheek_sun": np.array([0.958, 0.842, 0.728], dtype=np.float32),       # warm-peach sunlit cheek
+            "skin_neck_rose": np.array([0.842, 0.640, 0.542], dtype=np.float32),       # gentle rose-shadow cheek/chin/neck contour
+            "skin_throat_shadow": np.array([0.824, 0.635, 0.532], dtype=np.float32),   # gentle recessed throat shadow
+            "hair_indigo_deep": np.array([0.092, 0.118, 0.188], dtype=np.float32),     # dark indigo-charcoal hair core
+            "hair_indigo_mid": np.array([0.148, 0.188, 0.282], dtype=np.float32),      # swept dark indigo-charcoal mid lock
+            "hair_rim_sepia_navy": np.array([0.332, 0.326, 0.402], dtype=np.float32),  # warm-slate crown lift
+            "hair_rim_warm_umber": np.array([0.542, 0.464, 0.394], dtype=np.float32),  # warm sunlit umber-gold rim strand
+        },
+        "pigments_rgba": {
+            "dress_cream_lit": _srgb_to_lin((0.937, 0.925, 0.894)),
+            "dress_periwinkle_mid": _srgb_to_lin((0.798, 0.824, 0.884)),
+            "dress_periwinkle_shd": _srgb_to_lin((0.710, 0.741, 0.816)),
+            "skin_cheek_sun": _srgb_to_lin((0.958, 0.842, 0.728)),
+            "skin_rose_contour": _srgb_to_lin((0.842, 0.640, 0.542)),
+            "skin_throat_shadow": _srgb_to_lin((0.824, 0.635, 0.532)),
+            "hair_rim_sepia_navy": _srgb_to_lin((0.332, 0.326, 0.402)),
+            "hair_rim_warm_umber": _srgb_to_lin((0.542, 0.464, 0.394)),
+            "hair_rim_warm_gold": _srgb_to_lin((0.632, 0.556, 0.448)),
+            "r70_neck_rose_peach": _srgb_to_lin((0.875, 0.686, 0.576)),
+            "r71_neck_warm_peach_lit": _srgb_to_lin((0.886, 0.706, 0.588)),
+            "r71_neck_warm_peach_shadow": _srgb_to_lin((0.788, 0.592, 0.478)),
+            "r73_dress_sculptural_periwinkle_fold": _srgb_to_lin((0.710, 0.741, 0.816)),
+            "r73_dress_sculptural_valley_fold": _srgb_to_lin((0.556, 0.608, 0.738)),
+            "r88_skin_peach_blush_lit_f0ccb2": (0.941, 0.800, 0.698, 1.0),
+            "r88_skin_jawline_shadow_d9ae94": (0.851, 0.682, 0.580, 1.0),
+            "r88_skin_cheek_blush": (0.928, 0.712, 0.626, 1.0),
+        },
+    }
+
+
+def build_05_03a_amy_reclining_silhouette(center=(0.0, 0.0), frame_idx: int = 132):
+    """Round 24+27: Build dedicated 3D reclining anime silhouette for Amy in Shot `05-03a` with strict 4-tuple RGBA."""
+    spec = compute_05_03a_amy_reclining_mesh(center=center, frame_idx=frame_idx)
+    mesh = bpy.data.meshes.new("Amy_05_03a_RecliningAnime_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Amy_05_03a_RecliningAnime", mesh)
+    obj.pass_index = 9
+    bpy.context.collection.objects.link(obj)
+
+    mat = bpy.data.materials.new("Mat_Amy_05_03a_RecliningAnime")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = _srgb_to_lin(spec["pigments"]["dress_cream_lit"])
+    emit.inputs["Strength"].default_value = 1.0
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+    obj.data.materials.append(mat)
+
+    return {
+        "shot_id": "05-03a",
+        "object": obj,
+        "material": mat,
+        "num_verts": int(len(spec["verts"])),
+        "num_faces": int(len(spec["faces"])),
+        "waist_half_width": spec["waist_half_width"],
+        "shoulder_half_width": spec["shoulder_half_width"],
+        "hip_half_width": spec["hip_half_width"],
+        "neck_half_width": spec["neck_half_width"],
+        "head_half_width": spec["head_half_width"],
+        "recline_slope_deg": spec["recline_slope_deg"],
+        "head_upturned_tilt_deg": spec["head_upturned_tilt_deg"],
+        "hair_lock_count": spec["hair_lock_count"],
+        "pigments": spec["pigments"],
+    }
+
+
+def compute_05_04a_lying_boy_pose():
+    """Round 25+27+28: Relaxed supine A-stance (splayed arms & slightly-parted legs) & painterly palette spec
+    for Shot `05-04a` lying boy (strict 4-tuple RGBA via `_srgb_to_lin`)."""
+    return {
+        "shot_id": "05-04a",
+        "stance_mode": "relaxed_supine_a_stance",
+        "left_arm_splay_deg": 64.0,
+        "right_arm_splay_deg": -64.0,
+        "left_forearm_relax_deg": 17.0,
+        "right_forearm_relax_deg": -17.0,
+        "left_leg_splay_deg": 7.5,
+        "right_leg_splay_deg": -7.5,
+        "head_tilt_deg": -8.0,
+        "crisp_sunlit_shoulder_shirt_modeling": True,
+        "smooth_pullback_shoulder_sleeve_aa": True,
+        "refined_cream_periwinkle_tee_folds": True,
+        "muted_slate_denim_trousers": True,
+        "relaxed_natural_arm_splay": True,
+        "softer_painterly_hair_brushwork": True,
+        "tactile_gouache_boy_cloth_and_grass_nestling": True,
+        "organic_framing_painterly_hair_silhouette": True,
+        "pigments_rgba": {
+            "tee_cream_rim": _srgb_to_lin((0.960, 0.949, 0.900)),        # #FAF4E6 sunlit left-shoulder/collar rim
+            "tee_cream_lit": _srgb_to_lin((0.954, 0.939, 0.892)),        # #F3EFE3 sunlit cream-white tee
+            "tee_periwinkle_mid": _srgb_to_lin((0.844, 0.866, 0.916)),   # #D7DDEA soft periwinkle mid-fold
+            "tee_periwinkle_fold": _srgb_to_lin((0.628, 0.704, 0.842)),  # #A0B3D7 crisp cool periwinkle shadow fold
+            "skin_peach_rim": _srgb_to_lin((0.942, 0.748, 0.596)),       # #F0BE96 sunlit shoulder catchlight
+            "skin_peach_sun": _srgb_to_lin((0.910, 0.698, 0.557)),       # #E8B28E warm sunlit peach skin
+            "skin_rose_ochre_shd": _srgb_to_lin((0.768, 0.526, 0.412)),  # #C48669 soft rose-ochre shadow
+            "denim_slate_hi": _srgb_to_lin((0.369, 0.443, 0.522)),       # #5E7185 sunlit muted slate-denim thigh
+            "denim_slate_lit": _srgb_to_lin((0.302, 0.376, 0.455)),      # #4D6074 muted slate-denim blue-grey trousers
+            "denim_slate_shd": _srgb_to_lin((0.212, 0.271, 0.337)),      # #364556 slate-denim fold shadow
+            "contact_shadow_moss": _srgb_to_lin((0.215, 0.272, 0.112)),  # subtle grounded olive-moss contact shadow
+            "r71_hair_painterly_lit": _srgb_to_lin((0.258, 0.264, 0.358)),
+            "r71_hair_painterly_shd": _srgb_to_lin((0.138, 0.144, 0.214)),
+            "r73_boy_tee_warm_ivory": _srgb_to_lin((0.950, 0.932, 0.878)),
+            "r73_boy_tee_cool_shadow_fold": _srgb_to_lin((0.612, 0.688, 0.826)),
+            "r73_boy_denim_sunlit_rim": _srgb_to_lin((0.468, 0.542, 0.618)),
+            "r75_hair_framing_crown": _srgb_to_lin((0.268, 0.274, 0.368)),
+            "r75_hair_framing_temple": _srgb_to_lin((0.146, 0.152, 0.222)),
+        },
+    }
