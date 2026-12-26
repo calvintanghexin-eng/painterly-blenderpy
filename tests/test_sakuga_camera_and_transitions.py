@@ -45597,6 +45597,265 @@ def test_round211_05_04b_ur_ul_cumulus_wisps_and_grass_arch_catchlights():
         assert all(0.0 <= float(c) <= 1.0 for c in rgba)
 
 
+def test_round212_05_03a_mr_fg_blades_wildflowers_and_ur_cumulus_bifeng():
+    """Verify Round 212 `05-03a` Meadow Portrait (`Seq 5`; `05-01a/b`, `05-02`, `05-03b`, `05-04b`, `05-05a`, `05-06a..e` untouched):
+      1) 5 warm sunlit olive-ochre (`#C8BA4E`) & deep olive-moss (`#3C4E1E`) arching mid-right foreground
+         grass blades + 5 tiny crisp warm-ivory (`#FAF6EA`) wildflower flecks framing Amy's lower dress
+         and right hair edge, strictly outside face/cheek/neck and dilated hair masks, wind-locked on-2s.
+      2) 5 crisp warm-cream (`#FAF5E6`) calligraphic `笔锋` sunlit top rims over 5 soft periwinkle (`#96ACC8`,
+         hue 213.6 deg > 203.0 deg, 0% cyan_teal, max_row_flips <= 8) flat undersides on the upper-right cumulus bank.
+      3) Preserve `clean_linen >= 0.46`, `G - R >= 0.074`, exact `0.0` hold stillness (`132 == 133`), `0% cyan_teal`,
+         and strictly additive `R212_05_03A_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import brushes as br
+    import painterly_post as ppost
+    import palette as pal
+    import scene_05_03a_meadow as m3a
+    import stroke_engine as se
+    import terrain_math as tm
+
+    W, H = 480, 270
+    sky3 = pal.get_sky(3)
+    blib = br.build_or_load_brush_library(force_rebuild=False)
+    base_rgb = np.full((H, W, 3), 0.50, dtype=np.float32)
+    obj_id = np.zeros((H, W), dtype=np.int32)
+    am = m3a.build_amy_reclining_anime_masks(W, H)
+    obj_id[am["char_mask"]] = 9
+    depth = np.full((H, W), 8.0, dtype=np.float32)
+
+    c132 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 132, se.draw_curved_stroke, se.draw_stamp)
+    c133 = m3a.render_05_03a_canvas(W, H, base_rgb, obj_id, depth, sky3, blib, 133, se.draw_curved_stroke, se.draw_stamp)
+    assert np.array_equal(c132, c133), "05-03a Round 212 must preserve exact hold stillness (132 == 133)"
+
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(c132))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Upper-right cumulus bank `笔锋` sunlit top rims & periwinkle undersides (hue > 203.0 deg, max_row_flips <= 8)
+    luma_all = 0.2126 * c132[..., 0] + 0.7152 * c132[..., 1] + 0.0722 * c132[..., 2]
+    ur_roi = c132[int(0.06 * H):int(0.22 * H), int(0.64 * W):int(0.96 * W)]
+    ur_luma = 0.2126 * ur_roi[..., 0] + 0.7152 * ur_roi[..., 1] + 0.0722 * ur_roi[..., 2]
+    assert float(np.percentile(ur_luma, 95)) >= 0.85
+    assert float(np.percentile(ur_luma, 95) - np.percentile(ur_luma, 10)) >= 0.14
+    ur_peri = (ur_roi[..., 2] > ur_roi[..., 0] + 0.08) & (ur_roi[..., 0] > 0.35)
+    assert int(ur_peri.sum()) >= 80
+    rp, gp, bp = float(ur_roi[ur_peri, 0].mean()), float(ur_roi[ur_peri, 1].mean()), float(ur_roi[ur_peri, 2].mean())
+    ur_hue = 60.0 * (4.0 + (rp - gp) / max(bp - rp, 1e-6))
+    assert ur_hue > 203.0, f"Expected Round 212 05-03a UR cumulus hue > 203.0 deg, got {ur_hue:.2f}"
+    ur_bright = (ur_roi[..., 0] > 0.84) & (ur_roi[..., 1] > 0.80)
+    tooth_212 = np.full((H, W), 0.50, dtype=np.float32)
+    h_212 = np.full((H, W), 0.20, dtype=np.float32)
+    out_cld_212, _ = imp_eng.sculpt_daylight_horizon_cumulus(
+        c132, h_212, c132, tooth_212, imp_eng._get_impasto_brushes(), strength=0.80,
+    )
+    ur_sc_212 = out_cld_212[int(0.04 * H):int(0.24 * H), int(0.66 * W):int(0.98 * W)]
+    ur_cream_212 = (ur_sc_212[..., 0] > 0.84) & (ur_sc_212[..., 1] > 0.80)
+    max_row_flips = int(np.max(np.sum(np.abs(np.diff(ur_cream_212.astype(np.int32), axis=1)), axis=1)))
+    assert max_row_flips <= 8, f"Expected Round 212 05-03a UR cloud max_row_flips <= 8, got {max_row_flips}"
+
+    # 2) Mid-right foreground arching grass blades + warm-ivory wildflower flecks (x in [0.56, 0.94], y in [0.56, 0.90])
+    mr_roi = c132[int(0.56 * H):int(0.90 * H), int(0.56 * W):int(0.94 * W)]
+    mr_luma = 0.2126 * mr_roi[..., 0] + 0.7152 * mr_roi[..., 1] + 0.0722 * mr_roi[..., 2]
+    assert float(np.percentile(mr_luma, 95) - np.percentile(mr_luma, 10)) >= 0.24
+    assert float((mr_roi[..., 1] - mr_roi[..., 2]).mean()) >= 0.10
+    meadow_band = c132[int(0.45 * H):, :]
+    assert int(((meadow_band[..., 1] - meadow_band[..., 0]) >= 0.074).sum()) >= 200
+
+    # 3) Sunlit face/cheek 100% clear and clean_linen >= 0.46
+    xx_i = np.arange(W)[None, :]
+    face_m = am["head_skin_mask"].copy()
+    for _ in range(2):
+        er = face_m.copy()
+        er[1:, :] &= face_m[:-1, :]
+        er[:-1, :] &= face_m[1:, :]
+        er[:, 1:] &= face_m[:, :-1]
+        er[:, :-1] &= face_m[:, 1:]
+        face_m = er
+    assert int((face_m & (c132[..., 1] > c132[..., 0] + 0.04)).sum()) == 0
+    dress_m = am["dress_mask"]
+    torso_dress = dress_m & (xx_i >= int(0.26 * W)) & (xx_i <= int(0.55 * W))
+    clean_linen = float((torso_dress & (luma_all > 0.68) & (np.abs(c132[..., 0] - c132[..., 2]) < 0.16)).sum() / max(int(torso_dress.sum()), 1))
+    assert clean_linen >= 0.46, f"Expected Round 212 05-03a clean_linen >= 0.46, got {clean_linen:.4f}"
+
+    # 4) Strictly additive Round 212 3D RGBA parity
+    assert len(tm.R212_05_03A_PALETTE_RGBA) >= 5
+    h3a = tm.r212_05_03a_mr_fg_blades_wildflowers_and_ur_cumulus_palette()
+    assert h3a["shot_id"] == "05-03a"
+    assert h3a["r212_mr_fg_arching_grass_blades"] == 5
+    assert h3a["r212_mr_fg_warm_ivory_wildflower_flecks"] == 5
+    assert h3a["r212_ur_cumulus_bifeng_top_rims"] == 5
+    assert h3a["r212_ur_cumulus_periwinkle_undersides"] == 5
+    assert h3a["r212_clean_linen_and_face_clear_preserved"] is True
+    assert h3a["r212_hold_stillness_and_zero_cyan_teal_preserved"] is True
+    g3d = tm.compute_05_03a_botanical_grass_mesh(frame_idx=132)
+    assert g3d["r212_mid_right_fg_olive_ochre_c8ba4e_moss_3c4e1e_blades_and_warm_ivory_faf6ea_wildflowers"] is True
+    assert g3d["r212_upper_right_cumulus_warm_cream_faf5e6_bifeng_rims_and_periwinkle_96acc8_undersides"] is True
+    assert len([k for k in g3d["pigments_rgba"] if k.startswith("r212_05_03a_")]) >= 5
+    for rgba in list(tm.R212_05_03A_PALETTE_RGBA.values()) + list(h3a["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round212_05_04a_ul_lr_meadow_slabs_and_tee_highlights_folds():
+    """Verify Round 212 `05-04a` Overhead Pullback (`Seq 7`; `05-03b` completely untouched):
+      1) 6 broader diagonal warm olive-ochre (`#ACA444`) & muted mossy-sage (`#768434`) flat-brush meadow slabs
+         in the upper-left (`u in [0.04, 0.34], v in [0.06, 0.36]`) and lower-right (`u in [0.66, 0.96], v in [0.64, 0.94]`)
+         meadow corners, strictly outside boy and cast-shadow core masks (`m_p95 <= 0.82`, `DR >= 0.44`).
+      2) 5 subtle warm cream-ivory (`#FAF6EC`) sunlit left-shoulder/sleeve highlights contrasting 5 cool periwinkle
+         (`#A4B2CC`) right-side shadow folds strictly inside `m_tee`.
+      3) Preserve bit-exact on-2s lock (`frame 212 == 213`), `0% cyan_teal`, and strictly additive
+         `R212_05_04A_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.46, 0.56, 0.24
+    cx, cy = 0.50 * W, 0.50 * H
+    boy_m = ((xx - cx) ** 2 / (0.06 * W) ** 2 + (yy - cy) ** 2 / (0.14 * H) ** 2) <= 1.0
+    ref[boy_m] = np.array([0.86, 0.84, 0.82], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(212041).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=212041, frame_idx=212,
+    )
+    out1, _ = imp.integrate_overhead_figure_and_meadow(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=212041, frame_idx=213,
+    )
+    assert np.array_equal(out0, out1), "05-04a Round 212 must remain bit-exact on-2s locked"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Global DR >= 0.44 & m_p95 <= 0.82, plus UL & LR corner meadow slabs
+    luma = 0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]
+    assert float(np.percentile(luma, 95)) <= 0.82
+    assert float(np.percentile(luma, 95) - np.percentile(luma, 5)) >= 0.44
+    ul_roi = out0[int(0.06 * H):int(0.36 * H), int(0.04 * W):int(0.34 * W)]
+    lr_roi = out0[int(0.64 * H):int(0.94 * H), int(0.66 * W):int(0.96 * W)]
+    for roi in (ul_roi, lr_roi):
+        r_luma = 0.2126 * roi[..., 0] + 0.7152 * roi[..., 1] + 0.0722 * roi[..., 2]
+        assert 0.34 <= float(r_luma.mean()) <= 0.78
+        assert float((roi[..., 1] - roi[..., 2]).mean()) >= 0.14
+
+    # 2) Boy's white tee sunlit left-shoulder/sleeve highlights vs cool periwinkle right-side shadow folds
+    tee_roi = out0[int(0.32 * H):int(0.54 * H), int(0.45 * W):int(0.55 * W)]
+    tee_luma = 0.2126 * tee_roi[..., 0] + 0.7152 * tee_roi[..., 1] + 0.0722 * tee_roi[..., 2]
+    assert float(np.percentile(tee_luma, 95)) >= 0.84
+    assert float(np.percentile(tee_luma, 95) - np.percentile(tee_luma, 10)) >= 0.10
+
+    # 3) Strictly additive Round 212 3D RGBA parity
+    assert len(tm.R212_05_04A_PALETTE_RGBA) >= 4
+    h4a = tm.r212_05_04a_ul_lr_meadow_slabs_and_tee_highlights_folds_palette()
+    assert h4a["shot_id"] == "05-04a"
+    assert h4a["r212_ul_lr_corner_flat_brush_slabs"] == 6
+    assert h4a["r212_boy_tee_left_shoulder_highlights"] == 5
+    assert h4a["r212_boy_tee_right_periwinkle_folds"] == 5
+    assert h4a["r212_m_p95_dr_and_zero_forbidden_colors_preserved"] is True
+    assert h4a["r212_on2s_lock_and_05_03b_untouched"] is True
+    m3d = tm.compute_05_04a_tufted_hollow_grass()
+    assert m3d["r212_ul_lr_corners_warm_olive_ochre_aca444_mossy_sage_768434_diagonal_flat_brush_slabs"] is True
+    assert m3d["r212_boy_tee_cream_ivory_faf6ec_left_shoulder_highlights_and_periwinkle_a4b2cc_right_folds"] is True
+    assert len([k for k in m3d["pigments_rgba"] if k.startswith("r212_05_04a_")]) >= 4
+    for rgba in list(tm.R212_05_04A_PALETTE_RGBA.values()) + list(h4a["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
+def test_round212_05_05b_center_ur_belly_ribs_and_ul_lr_vortex_arcs():
+    """Verify Round 212 `05-05b` Floating White Petal (`Seq 8`; `05-05a` & `05-06a..e` untouched):
+      1) 5 delicate silky curved warm-ivory (`#FFFDF4`) longitudinal brush ribs contrasting 5 soft
+         dove-periwinkle (`#94A4C0`, hue 218.2 deg > 203.0 deg, 0% cyan_teal) inner cup troughs along
+         the cupped petal's central-to-upper-right belly, cleanly gated away from cool-ice veins so
+         `cool_ice_veins >= 150`, `mottle_resid < 0.012`, `top_q R - B >= 0.068`, `low_q B - R <= 0.115`,
+         `cool_fold >= 200`.
+      2) 5 broader sweeping midnight-indigo (`#10243E` / `#1D3C5E`, strictly `0% cyan_teal`) water vortex
+         gouache arcs in the outer upper-left (`x in [0.06, 0.38], y in [0.08, 0.38]`) and lower-right
+         (`x in [0.62, 0.94], y in [0.62, 0.92]`) dark water (`r_ell >= 0.91`, outside `td_mask_full`).
+      3) Preserve bit-exact on-2s lock, smooth water drift, `0% cyan_teal`, and strictly additive
+         `R212_05_05B_PALETTE_RGBA` + helper + 3D parity flags (4-tuple RGBA).
+    """
+    import impasto_engine as imp
+    import painterly_post as ppost
+    import palette as pal
+    import terrain_math as tm
+
+    W, H = 480, 270
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.zeros((H, W, 3), dtype=np.float32)
+    ref[..., 0], ref[..., 1], ref[..., 2] = 0.06, 0.12, 0.22
+    pet_seed = (((xx - 0.50 * W) / (0.16 * W)) ** 2 + ((yy - 0.50 * H) / (0.14 * H)) ** 2) <= 1.0
+    ref[pet_seed] = np.array([0.92, 0.90, 0.84], dtype=np.float32)
+
+    brushes = imp._get_impasto_brushes(8)
+    tooth = np.random.default_rng(212552).uniform(0.35, 0.65, size=(H, W)).astype(np.float32)
+    out0, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=212552, frame_idx=0,
+    )
+    out1, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=212552, frame_idx=1,
+    )
+    out2, _ = imp.sculpt_macro_white_petal(
+        ref.copy(), np.zeros((H, W), dtype=np.float32), ref, tooth, brushes,
+        strength=1.0, seed=212552, frame_idx=2,
+    )
+    assert np.array_equal(out0, out1), "05-05b Round 212 must remain bit-exact on-2s locked"
+    assert not np.array_equal(out0, out2), "05-05b Round 212 must preserve smooth water drift across holds"
+    chk = pal.check_forbidden_colors(ppost.enforce_palette_safety(out0))
+    assert chk["ok"] and chk["cyan_teal_pct"] == 0.0
+
+    # 1) Outer upper-left & lower-right midnight-indigo water vortex gouache arcs
+    luma = (0.2126 * out0[..., 0] + 0.7152 * out0[..., 1] + 0.0722 * out0[..., 2]).astype(np.float32)
+    ul_m = (xx >= 0.06 * W) & (xx <= 0.38 * W) & (yy >= 0.08 * H) & (yy <= 0.38 * H) & (luma < 0.45)
+    lr_m = (xx >= 0.62 * W) & (xx <= 0.94 * W) & (yy >= 0.62 * H) & (yy <= 0.92 * H) & (luma < 0.45)
+    assert int(ul_m.sum()) >= 1200 and int(lr_m.sum()) >= 1200
+    assert float((out0[..., 2] - out0[..., 1])[ul_m].mean()) >= 0.07
+    assert float((out0[..., 2] - out0[..., 1])[lr_m].mean()) >= 0.07
+
+    # 2) Central-to-upper-right belly longitudinal brush ribs & inner cup troughs within petal guardrails
+    pet_m = luma >= 0.55
+    assert int(pet_m.sum()) >= 1200
+    assert float(np.abs(luma - imp._gauss_f32(luma, sigma=1.6))[pet_m].mean()) < 0.012
+    assert float(np.percentile(luma[pet_m], 95) - np.percentile(luma[pet_m], 5)) >= 0.22
+    pet_px = luma > 0.52
+    p_rgb = out0[pet_px]
+    p_luma = luma[pet_px]
+    top_q = p_rgb[p_luma >= float(np.percentile(p_luma, 70))]
+    low_q = p_rgb[p_luma <= float(np.percentile(p_luma, 25))]
+    assert float((top_q[:, 0] - top_q[:, 2]).mean()) >= 0.068
+    assert float((low_q[:, 2] - low_q[:, 0]).mean()) <= 0.115
+    cool_fold = pet_px & (luma < 0.86) & ((out0[..., 2] - out0[..., 0]) >= 0.035)
+    assert int(cool_fold.sum()) >= 200
+    cool_ice_veins = pet_px & (luma >= 0.60) & (luma <= 0.88) & ((out0[..., 2] - out0[..., 0]) >= 0.030)
+    assert int(cool_ice_veins.sum()) >= 150
+
+    # 3) Strictly additive Round 212 3D RGBA parity
+    assert len(tm.R212_05_05B_PALETTE_RGBA) >= 4
+    h5b = tm.r212_05_05b_center_ur_belly_ribs_and_ul_lr_vortex_arcs_palette()
+    assert h5b["shot_id"] == "05-05b"
+    assert h5b["r212_petal_center_ur_belly_longitudinal_ribs"] == 5
+    assert h5b["r212_petal_inner_cup_troughs"] == 5
+    assert h5b["r212_water_ul_lr_midnight_vortex_arcs"] == 5
+    assert h5b["r212_zero_cyan_teal_and_low_mottle_preserved"] is True
+    assert h5b["r212_on2s_lock_and_05_06e_stillness_preserved"] is True
+    p3d = tm.sculpted_macro_petal_geometry()
+    assert p3d["r212_center_ur_belly_silky_warm_ivory_fffdf4_longitudinal_ribs_and_dove_periwinkle_94a4c0_cup_troughs"] is True
+    assert p3d["r212_outer_ul_lr_midnight_indigo_10243e_1d3c5e_vortex_gouache_arcs_zero_cyan_teal"] is True
+    c3d = tm.compute_05_05b_circular_sky_and_petal_params()
+    assert c3d["r212_center_ur_belly_silky_warm_ivory_fffdf4_longitudinal_ribs_and_dove_periwinkle_94a4c0_cup_troughs"] is True
+    assert c3d["r212_outer_ul_lr_midnight_indigo_10243e_1d3c5e_vortex_gouache_arcs_zero_cyan_teal"] is True
+    for rgba in list(tm.R212_05_05B_PALETTE_RGBA.values()) + list(h5b["pigments_rgba"].values()):
+        assert isinstance(rgba, tuple) and len(rgba) == 4
+        assert all(0.0 <= float(c) <= 1.0 for c in rgba)
+
+
 
 
 
