@@ -2427,6 +2427,64 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
             shadow_safe_contour_dabs=True,
         )
 
+        # Round 237 (05-01a ONLY): Upper-Left Cumulus Column & Companion Puff Calligraphic `笔锋` Accents
+        # (`x in [0.10, 0.44], y in [0.03, 0.45]`): 5 crisp warm-ivory (#FAF4E2) calligraphic `笔锋` sunlit
+        # top-rim accents over 5 soft periwinkle (#8EA4C6, hue=216.4 deg > 203.0 deg, 0% cyan_teal) shadow
+        # underside facets along the upper-left cumulus column and companion puff, deterministically
+        # anchored via `_pt_1a` with fixed seed for zero shimmer (preserves p95_grad < 0.037,
+        # upper_a B>G >= 0.58, crisp cerulean sky bowl, daylight_arc_luma_std <= 0.0145, and 05-01b untouched).
+        c_r237_ul_ivory = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 crisp warm-ivory 笔锋 top-rim accent
+        c_r237_ul_peri  = np.array([0.557, 0.643, 0.776], dtype=np.float32)  # #8EA4C6 soft periwinkle shadow underside facet (H=216.4 deg)
+        c_r237_ul_half  = np.array([0.690, 0.761, 0.863], dtype=np.float32)  # #B0C2DC soft periwinkle halftone bridge (H=215.5 deg)
+        r237_ul_specs = [
+            # 5 crisp warm-ivory 笔锋 sunlit top-rim accents (3 UL column + 2 companion puff)
+            (-0.578, 0.072, 0.017, 0.008, -16.4, +0.94),
+            (-0.468, 0.146, 0.019, 0.009, -13.8, +0.95),
+            (-0.348, 0.226, 0.018, 0.008, -11.8, +0.94),
+            (-0.239, 0.308, 0.017, 0.008,  -9.8, +0.93),
+            (-0.149, 0.386, 0.016, 0.008,  -7.8, +0.92),
+            # 5 soft periwinkle shadow underside facets (3 UL column + 2 companion puff)
+            (-0.609, 0.122, 0.041, 0.018, -13.4, -0.94),
+            (-0.499, 0.202, 0.043, 0.019, -11.4, -0.95),
+            (-0.379, 0.284, 0.042, 0.018,  -9.4, -0.94),
+            (-0.269, 0.368, 0.040, 0.017,  -7.4, -0.93),
+            (-0.179, 0.436, 0.038, 0.016,  -5.4, -0.92),
+        ]
+        r237_ul_lobes = []
+        for (lu37, lv37, rxf37, ryf37, ang37, sb37) in r237_ul_specs:
+            px37, py37 = _pt_1a(lu37, lv37, 0.15)
+            r237_ul_lobes.append((px37, py37, rxf37 * W * fov_scale, ryf37 * H * fov_scale, math.radians(ang37), sb37))
+        w237_0a, w237_0b = _pt_1a(-0.578, 0.070, 0.15), _pt_1a(-0.518, 0.064, 0.15)
+        w237_1a, w237_1b = _pt_1a(-0.468, 0.148, 0.15), _pt_1a(-0.408, 0.140, 0.15)
+        w237_2a, w237_2b = _pt_1a(-0.348, 0.230, 0.15), _pt_1a(-0.288, 0.222, 0.15)
+        w237_3a, w237_3b = _pt_1a(-0.239, 0.312, 0.15), _pt_1a(-0.179, 0.304, 0.15)
+        w237_4a, w237_4b = _pt_1a(-0.149, 0.390, 0.15), _pt_1a(-0.099, 0.384, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r237_ul_lobes,
+            sun_dir=(+0.70, -0.71),
+            c_shadow_deep=c_r237_ul_peri,
+            c_halftone=c_r237_ul_half,
+            c_body_cream=c_r237_ul_ivory,
+            c_rim_ivory=c_r237_ul_ivory,
+            aa_px=aa_c_1a * 1.10,
+            alpha=0.41,
+            wisp_tails=[
+                (w237_0a[0], w237_0a[1], w237_0b[0], w237_0b[1], 1.9 * s, True, 0.48),
+                (w237_1a[0], w237_1a[1], w237_1b[0], w237_1b[1], 1.9 * s, True, 0.47),
+                (w237_2a[0], w237_2a[1], w237_2b[0], w237_2b[1], 1.8 * s, True, 0.46),
+                (w237_3a[0], w237_3a[1], w237_3b[0], w237_3b[1], 1.8 * s, True, 0.45),
+                (w237_4a[0], w237_4a[1], w237_4b[0], w237_4b[1], 1.7 * s, True, 0.44),
+            ],
+            seed=237011,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.12,
+            shadow_facet_contrast=1.38,
+            shadow_bias=+0.14,
+            shadow_safe_contour_dabs=True,
+        )
+
         # Group 3 (Round 129): Tucked far-right trailing cumulus puff (x ~ 0.78..0.94) so center-right
         # cerulean sky bowl (x ~ 0.42..0.80, y ~ 0.06..0.52) stays wide open while preserving ur_stack >= 0.06!
         ur_lobes = []
@@ -5214,6 +5272,73 @@ def _paint_layered_05_01a_grass_sea(canvas, W, H, P, brushes, draw_curved_stroke
             rim_strength=0.88,
             col_tip_accent=c_r233_grass_ochre, tip_accent_strength=0.88,
             rim_side=ssgn_33, aa_feather_px=1.30,
+        )
+
+    # 4z) Round 237 (05-01a ONLY): Lower-Left & Lower-Right Framing Grass Arches Backlit Rim Blades
+    #     contrasting Deep Olive-Moss Lower Stalks (locked to opening skim cadence via s_g & dive_acc):
+    #     5 deep olive-moss (#36461A) lower stalks contrasted by 5 warm sunlit golden-ochre (#D6C258)
+    #     backlit rim blades along the lower-left & lower-right framing grass arches (preserving
+    #     p95_grad < 0.037, upper_a B>G >= 0.58, and clean cerulean sky bowl).
+    c_r237_grass_moss  = np.array([0.212, 0.275, 0.102], dtype=np.float32)  # #36461A deep olive-moss lower stalk
+    c_r237_grass_ochre = np.array([0.839, 0.761, 0.345], dtype=np.float32)  # #D6C258 warm sunlit golden-ochre backlit rim blade
+    r237_lower_stalks = [
+        # 5 deep olive-moss (#36461A) lower stalks along lower-left & lower-right framing arches
+        (0.052, 0.975, 0.169, 0.708, 4.8, 0.15, +1.0),
+        (0.110, 0.981, 0.241, 0.748, 4.6, 0.15, +1.0),
+        (0.174, 0.985, 0.296, 0.792, 4.4, 0.14, +1.0),
+        (0.944, 0.975, 0.821, 0.712, 4.8, 0.15, -1.0),
+        (0.878, 0.981, 0.751, 0.760, 4.5, 0.14, -1.0),
+    ]
+    for si_237, (ur_37s, vr_37s, ut_37s, vt_37s, hw_37s, sagf_37s, ssgn_37s) in enumerate(r237_lower_stalks):
+        xr_37s = ur_37s * float(W)
+        yr_37s = vr_37s * float(H)
+        sway_37s = 0.013 * math.sin(s_g * 0.70 + si_237 * 1.43 + 1.44)
+        if ssgn_37s > 0.0:
+            xt_37s = float(np.clip(ut_37s + sway_37s * 0.40, 0.04, 0.30)) * float(W)
+        else:
+            xt_37s = float(np.clip(ut_37s + sway_37s * 0.40, 0.70, 0.96)) * float(W)
+        yt_37s = float(np.clip(vt_37s - 0.008 * dive_acc, 0.540, 0.94)) * float(H)
+        dy_37s = max(18.0 * s, yr_37s - yt_37s)
+        sag_37s = ssgn_37s * dy_37s * sagf_37s
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_37s, yr_37s, xt_37s, yt_37s, sag_37s, hw_37s * s,
+            col_body=c_r237_grass_moss,
+            col_upper=(c_r237_grass_moss * 0.78 + c_r237_grass_ochre * 0.22).astype(np.float32),
+            col_rim=(c_r237_grass_moss * 0.55 + c_r237_grass_ochre * 0.45).astype(np.float32),
+            alpha=0.66, droop_px=ssgn_37s * dy_37s * 0.05,
+            rim_strength=0.45,
+            col_tip_accent=(c_r237_grass_moss * 0.50 + c_r237_grass_ochre * 0.50).astype(np.float32),
+            tip_accent_strength=0.45,
+            rim_side=ssgn_37s, aa_feather_px=1.30,
+        )
+    r237_arch_rim_blades = [
+        # 5 warm sunlit golden-ochre (#D6C258) backlit rim blades along lower-left & lower-right arches
+        (0.068, 0.929, 0.194, 0.578, 4.3, 0.16, +1.0),
+        (0.120, 0.941, 0.254, 0.634, 4.1, 0.16, +1.0),
+        (0.178, 0.953, 0.299, 0.694, 3.9, 0.15, +1.0),
+        (0.928, 0.931, 0.800, 0.582, 4.3, 0.16, -1.0),
+        (0.870, 0.943, 0.738, 0.646, 4.0, 0.15, -1.0),
+    ]
+    for bi_237, (ur_37, vr_37, ut_37, vt_37, hw_37, sagf_37, ssgn_37) in enumerate(r237_arch_rim_blades):
+        xr_37 = ur_37 * float(W)
+        yr_37 = vr_37 * float(H)
+        sway_37 = 0.014 * math.sin(s_g * 0.72 + bi_237 * 1.55 + 1.83)
+        if ssgn_37 > 0.0:
+            xt_37 = float(np.clip(ut_37 + sway_37 * 0.42, 0.04, 0.29)) * float(W)
+        else:
+            xt_37 = float(np.clip(ut_37 + sway_37 * 0.42, 0.71, 0.96)) * float(W)
+        yt_37 = float(np.clip(vt_37 - 0.009 * dive_acc, 0.525, 0.91)) * float(H)
+        dy_37 = max(18.0 * s, yr_37 - yt_37)
+        sag_37 = ssgn_37 * dy_37 * sagf_37
+        _ugp._draw_pointed_gouache_blade(
+            canvas, xr_37, yr_37, xt_37, yt_37, sag_37, hw_37 * s,
+            col_body=c_r237_grass_moss,
+            col_upper=(c_r237_grass_moss * 0.30 + c_r237_grass_ochre * 0.70).astype(np.float32),
+            col_rim=c_r237_grass_ochre,
+            alpha=0.70, droop_px=ssgn_37 * dy_37 * 0.06,
+            rim_strength=0.88,
+            col_tip_accent=c_r237_grass_ochre, tip_accent_strength=0.88,
+            rim_side=ssgn_37, aa_feather_px=1.30,
         )
 
     # 5) WIND-SWEPT AIRBORNE SUNLIT PETALS & SEEDS CATCHING THE SUMMER SUN!
