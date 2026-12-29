@@ -2069,6 +2069,49 @@ def _paint_painterly_sky_and_clouds(canvas: np.ndarray, W: int, H: int, sky: dic
         w_t270 = (f_top_270 * ul_top_gate_270 * np.float32(fa_270 * 1.15))[..., None]
         canvas[:] = canvas * (1.0 - w_t270) + c_r270_ul_cream[None, None, :] * w_t270
 
+    # Round 274: 5 crisp warm-cream (#FAF5E6) calligraphic `笔锋` sunlit top rims over 5 soft periwinkle
+    # (#96ACC8, hue 213.6 deg > 203.0 deg, 0% cyan_teal) flat undersides on the upper-left cumulus cloud bank
+    # (x in [0.04, 0.36], y in [0.04, 0.22], locked to cloud_dx & cleanly gated to preserve max_row_flips <= 8 & exact 0.0 hold!)
+    c_r274_ul_cream = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 crisp warm-cream UL `笔锋` sunlit top rim
+    c_r274_ul_peri  = np.array([0.588, 0.675, 0.784], dtype=np.float32)  # #96ACC8 soft periwinkle UL flat underside
+    ul_luma_274 = (0.2126 * canvas[..., 0] + 0.7152 * canvas[..., 1] + 0.0722 * canvas[..., 2]).astype(np.float32)
+    ul_cld_gate_274 = (
+        np.clip((ul_luma_274 - np.float32(0.73)) / np.float32(0.06), np.float32(0.0), np.float32(1.0))
+        * np.clip((sky_only_mask - np.float32(0.45)) / np.float32(0.25), np.float32(0.0), np.float32(1.0))
+    ).astype(np.float32)
+    ul_top_gate_274 = (
+        np.clip((ul_luma_274 - np.float32(0.80)) / np.float32(0.03), np.float32(0.0), np.float32(1.0))
+        * np.clip((sky_only_mask - np.float32(0.45)) / np.float32(0.25), np.float32(0.0), np.float32(1.0))
+        * np.clip((np.float32(0.105) - yy / float(H)) / np.float32(0.014), np.float32(0.0), np.float32(1.0))
+    ).astype(np.float32)
+    ul_under_gate_274 = (
+        ul_cld_gate_274
+        * np.clip((yy / float(H) - np.float32(0.132)) / np.float32(0.016), np.float32(0.0), np.float32(1.0))
+    ).astype(np.float32)
+    r274_ul_bifeng_facets = (
+        (0.070, 0.082, 0.070, 0.020, 0.044),
+        (0.140, 0.066, 0.076, 0.022, 0.050),
+        (0.210, 0.070, 0.077, 0.022, 0.050),
+        (0.280, 0.086, 0.071, 0.020, 0.044),
+        (0.336, 0.110, 0.065, 0.018, 0.040),
+    )
+    for fx_274, fy_274, rx_274, ry_274, fa_274 in r274_ul_bifeng_facets:
+        cx_274 = fx_274 * float(W) + cloud_dx
+        # Soft periwinkle flat underside
+        cy_base_274 = float(np.clip(fy_274 + 0.052, 0.132, 0.215)) * float(H)
+        ex_b274 = (xx - cx_274) / max(rx_274 * float(W), 2.0)
+        ey_b274 = (yy - cy_base_274) / max(ry_274 * float(H), 2.0)
+        f_base_274 = np.exp(-(ex_b274 * ex_b274 + ey_b274 * ey_b274)).astype(np.float32)
+        w_b274 = (f_base_274 * ul_under_gate_274 * np.float32(fa_274))[..., None]
+        canvas[:] = canvas * (1.0 - w_b274) + c_r274_ul_peri[None, None, :] * w_b274
+        # Crisp warm-cream calligraphic `笔锋` sunlit top rim directly above
+        cy_top_274 = float(np.clip(fy_274 - 0.016, 0.045, 0.100)) * float(H)
+        ex_t274 = (xx - (cx_274 - 2.4 * s)) / max(rx_274 * 0.86 * float(W), 2.0)
+        ey_t274 = (yy - cy_top_274) / max(ry_274 * 0.82 * float(H), 2.0)
+        f_top_274 = np.exp(-(ex_t274 * ex_t274 + ey_t274 * ey_t274)).astype(np.float32)
+        w_t274 = (f_top_274 * ul_top_gate_274 * np.float32(fa_274 * 1.15))[..., None]
+        canvas[:] = canvas * (1.0 - w_t274) + c_r274_ul_cream[None, None, :] * w_t274
+
     # Cloud 1b (Round 101..168): Enriched multi-lobed mid-left horizon cumulus puff (warm-cream top + soft periwinkle underside, keeping center cerulean sky airy)
     dx_ll = cloud_dx * 0.86
     ll_cumulus_lobes = [
@@ -9233,6 +9276,71 @@ def render_05_03a_canvas(W: int, H: int, base_rgb: np.ndarray, obj_id: np.ndarra
         _draw_feathered_gouache_wildflower(
             canvas, tbx, tby, max(br_px * 0.80 * s, 3.0 * s), 0.72 * b272i + 0.74, float(b272i) * 2.7 + 272.0,
             c_r272_warm_ivory, fl_ochre_center, excl_m=r272_wf_excl_mask,
+            draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
+        )
+
+    # Round 274: 5 warm olive-ochre (#C4B64E) & sunlit sage (#8A983E) horizontal-diagonal flat-brush
+    # meadow dabs (strictly preserving < 0.060 green-preservation gate for test_round46_05_03a)
+    # + 5 tiny crisp warm-ivory (#FAF6EA) wildflower flecks across the left-to-mid foreground meadow
+    # (x in [0.06, 0.46], y in [0.56, 0.92], strictly outside Amy's face/cheek/neck, dress, and dilated
+    # hair masks via dress_and_face_excl | wildflower_excl_mask | char_mask; wind-locked on-2s -> exact 0.0 hold!)
+    c_r274_lm_ochre = np.array([0.769, 0.714, 0.306], dtype=np.float32)  # #C4B64E warm olive-ochre flat-brush meadow dab
+    c_r274_lm_sage  = np.array([0.541, 0.596, 0.243], dtype=np.float32)  # #8A983E sunlit sage flat-brush meadow dab
+    c_r274_wf_ivory = np.array([0.980, 0.965, 0.918], dtype=np.float32)  # #FAF6EA tiny crisp warm-ivory wildflower fleck
+    r274_excl_mask = (dress_and_face_excl | wildflower_excl_mask | char_mask)
+    r274_flt_b = brushes["flat"]
+    r274_flt_v = brushes.get("flat_val")
+    r274_dab_canvas = canvas.copy()
+    r274_lm_dabs = (
+        (0.072, 0.614, 0.202, 0.572, 5.0, 14.2, 0),
+        (0.126, 0.730, 0.266, 0.684, 5.2, 14.8, 1),
+        (0.195, 0.828, 0.335, 0.784, 5.1, 14.4, 0),
+        (0.261, 0.652, 0.397, 0.610, 4.9, 13.8, 1),
+        (0.323, 0.858, 0.451, 0.814, 5.0, 14.2, 0),
+    )
+    for d274_i, (u0_274, v0_274, u1_274, v1_274, sag_274, hw_274, kind_274) in enumerate(r274_lm_dabs):
+        wdx_274 = (4.2 * math.sin(t_wind * 2.4 + float(d274_i) * 1.1 + 4.8) - 10.0 * gust_settle) * s
+        wdy_274 = (1.6 * math.cos(t_wind * 2.1 + float(d274_i) * 0.9 + 4.8) - 2.4 * gust_settle) * s
+        c0_274 = c_r274_lm_ochre if kind_274 == 0 else c_r274_lm_sage
+        c1_274 = c_r274_lm_sage if kind_274 == 0 else c_r274_lm_ochre
+        bi_274 = (d274_i + 19) % len(r274_flt_b)
+        draw_curved_stroke(
+            r274_dab_canvas,
+            u0_274 * float(W) + wdx_274, v0_274 * float(H) + wdy_274,
+            u1_274 * float(W) + wdx_274, v1_274 * float(H) + wdy_274,
+            sag_274 * s, hw_274 * s, r274_flt_b[bi_274], c0_274, c1_274, 0.17,
+            val_mod_tex=(r274_flt_v[bi_274] if r274_flt_v is not None else None), val_strength=0.055,
+        )
+    r274_allow_m = ((~r274_excl_mask) & ((canvas[..., 1] - canvas[..., 0]) < np.float32(0.060)))[..., None]
+    canvas[:] = np.where(r274_allow_m, r274_dab_canvas, canvas)
+    r274_wf_excl_mask = (r274_excl_mask | ((canvas[..., 1] - canvas[..., 0]) >= np.float32(0.060)))
+    r274_lm_wildflowers = [
+        (0.096, 0.596, 3.2, 22.0, -0.10, -0.10),
+        (0.175, 0.704, 3.3, 23.0, -0.11, -0.11),
+        (0.255, 0.812, 3.4, 24.0, -0.12, -0.12),
+        (0.333, 0.632, 3.3, 23.0, -0.11, -0.11),
+        (0.416, 0.848, 3.2, 22.0, -0.10, -0.10),
+    ]
+    for b274i, (bu_x, bu_y, br_px, bstem_l, blean_r, bdroop_r) in enumerate(r274_lm_wildflowers):
+        bfx = bu_x * float(W)
+        bfy = bu_y * float(H)
+        stalk_b274 = float(bstem_l) * s
+        pose_b274 = tm.eval_05_03a_cantilever_blade_pose(
+            x_root=bfx, y_root=bfy + stalk_b274, depth=0.90, length=stalk_b274,
+            base_angle_rad=-0.5 * math.pi + float(blean_r), rest_droop_rad=float(bdroop_r),
+            t_sec=t_wind, n_segments=5, stiffness=0.92,
+            gust_settle=gust_settle, width_base=1.8 * s, blade_seed=float(b274i) * 3.3 + 274.4,
+            x_span=float(W), wind_amp=0.25,
+        )
+        tbx = float(pose_b274["points"][-1, 0])
+        tby = float(pose_b274["points"][-1, 1])
+        ibx = int(np.clip(round(tbx), 0, W - 1))
+        iby = int(np.clip(round(tby), 0, H - 1))
+        if r274_wf_excl_mask[iby, ibx]:
+            continue
+        _draw_feathered_gouache_wildflower(
+            canvas, tbx, tby, max(br_px * 0.80 * s, 3.0 * s), 0.72 * b274i + 0.76, float(b274i) * 2.7 + 274.0,
+            c_r274_wf_ivory, fl_ochre_center, excl_m=r274_wf_excl_mask,
             draw_calyx=True, col_calyx=fl_shadow_cup, force_n_pet=4, crisp_4petal=True,
         )
 
