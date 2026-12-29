@@ -1666,6 +1666,36 @@ def _paint_05_04a_relaxed_painterly_boy(
             alpha_scale=(0.29 if is_shd_260 else 0.33) * strength, height_scale=0.0,
             b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=2.1, tooth_strength=0.11,
         )
+    # Round 264: 5 subtle warm cream-ivory (#FAF6EC) sunlit left-shoulder/sleeve highlights contrasting
+    # 5 cool periwinkle (#A4B2CC, hue 219.0 deg > 203.0 deg, 0% cyan_teal) right-side shadow folds strictly inside m_tee
+    c_r264_tee_cream = np.array([0.980, 0.965, 0.925], dtype=np.float32)  # #FAF6EC warm cream-ivory sunlit left-shoulder/sleeve highlight
+    c_r264_tee_peri  = np.array([0.643, 0.698, 0.800], dtype=np.float32)  # #A4B2CC cool periwinkle right-side shadow fold
+    for r264_si, (su_264, sv_264, sang_264, slen_264, swid_264, is_shd_264) in enumerate((
+        # 5 subtle warm cream-ivory sunlit left-shoulder/sleeve highlights
+        (-0.079, 0.239, -22.0, 0.11, 0.039, False),
+        (-0.059, 0.283, -16.0, 0.12, 0.039, False),
+        (-0.037, 0.331, -10.0, 0.11, 0.037, False),
+        (-0.067, 0.371, -14.0, 0.10, 0.035, False),
+        (-0.021, 0.259,  -8.0, 0.11, 0.037, False),
+        # 5 cool periwinkle right-side shadow folds
+        ( 0.063, 0.273, -16.0, 0.11, 0.039, True),
+        ( 0.087, 0.323, -20.0, 0.12, 0.041, True),
+        ( 0.092, 0.267,  26.0, 0.10, 0.035, True),
+        ( 0.075, 0.385, -18.0, 0.11, 0.039, True),
+        ( 0.094, 0.347,  32.0, 0.10, 0.035, True),
+    )):
+        px_264 = float(cx_f) + su_264 * bh - x0
+        py_264 = y_top + sv_264 * bh - y0
+        b_a, b_h, b_v = brushes[flat_boy_ids[r264_si % len(flat_boy_ids)]]
+        c_264_0 = c_r264_tee_peri if is_shd_264 else c_r264_tee_cream
+        c_264_1 = sh_shd if is_shd_264 else sh_rim
+        _stamp_impasto_dab(
+            boy_dab_buf, boy_dab_h, boy_dab_buf, tooth_roi,
+            px_264, py_264, max(4.5, slen_264 * bh), max(2.4, swid_264 * bh),
+            math.radians(sang_264), c_264_0, c_264_1,
+            alpha_scale=(0.29 if is_shd_264 else 0.33) * strength, height_scale=0.0,
+            b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=2.1, tooth_strength=0.11,
+        )
     # Chunkier flat-brush indigo denim jeans gouache strokes
     for jdi, (ju_d, jv_d, jang_d, jlen_d, jwid_d, is_lit_d) in enumerate((
         (-0.056, 0.585, 80.0, 0.15, 0.048, True),
@@ -5622,6 +5652,51 @@ def integrate_overhead_figure_and_meadow(
         )[..., None]
         m_canvas[:] = m_canvas * (1.0 - keep_ext_262) + m_canvas_pre262 * keep_ext_262
         m_h_fl4[:] = m_h_fl4 * (1.0 - keep_ext_262[..., 0]) + m_h_pre262 * keep_ext_262[..., 0]
+        # Round 264: 6 broader diagonal warm olive-ochre (#ACA444) & muted mossy-sage (#768434) flat-brush
+        # meadow slabs in the upper-left (u in [0.04, 0.34], v in [0.06, 0.36]) and lower-right
+        # (u in [0.66, 0.96], v in [0.64, 0.94]) meadow corners, strictly outside the boy & cast-shadow
+        # core masks, preserving m_p95 <= 0.82, DR >= 0.44, and 0 forbidden colors!
+        c_r264_crn_ochre = np.array([0.675, 0.643, 0.267], dtype=np.float32)  # #ACA444 warm olive-ochre corner meadow slab
+        c_r264_crn_sage  = np.array([0.463, 0.518, 0.204], dtype=np.float32)  # #768434 muted mossy-sage corner meadow slab
+        m_canvas_pre264 = m_canvas.copy()
+        m_h_pre264 = m_h_fl4.copy()
+        m_luma_pre264 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+        rng_r264_crn = np.random.default_rng((int(seed) + 264041) & 0xFFFFFFFF)
+        r264_corner_anchors = (
+            (0.11, 0.15, 0.04, 0.34, 0.06, 0.36), (0.22, 0.25, 0.04, 0.34, 0.06, 0.36), (0.29, 0.31, 0.04, 0.34, 0.06, 0.36),
+            (0.71, 0.70, 0.66, 0.96, 0.64, 0.94), (0.81, 0.81, 0.66, 0.96, 0.64, 0.94), (0.90, 0.88, 0.66, 0.96, 0.64, 0.94),
+        )
+        for ti264, (u_base_264, v_base_264, ulo_264, uhi_264, vlo_264, vhi_264) in enumerate(r264_corner_anchors):
+            tx_264 = float(np.clip(u_base_264 + float(rng_r264_crn.uniform(-0.022, 0.022)), ulo_264, uhi_264)) * float(W)
+            ty_264 = float(np.clip(v_base_264 + float(rng_r264_crn.uniform(-0.020, 0.020)), vlo_264, vhi_264)) * float(H)
+            ix264 = int(np.clip(round(tx_264), 2, W - 3))
+            iy264 = int(np.clip(round(ty_264), 2, H - 3))
+            if float(fig_collar_prot[iy264, ix264]) > 0.08 or float(hol_core_protect[iy264, ix264]) > 0.08:
+                continue
+            if float(m_luma_pre264[iy264, ix264]) < 0.42:
+                continue
+            tlen_264 = float(rng_r264_crn.uniform(76.0, 126.0)) * s
+            twid_264 = float(rng_r264_crn.uniform(34.0, 52.0)) * s
+            tang_264 = math.radians(float(rng_r264_crn.uniform(-32.0, -10.0)))
+            if ti264 % 2 == 0:
+                c0_264, c1_264 = c_r264_crn_ochre, c_r264_crn_sage
+            else:
+                c0_264, c1_264 = c_r264_crn_sage, c_r264_crn_ochre
+            tx1_264 = float(np.clip(tx_264 + float(sdx_4a[iy264, ix264]) * adv_px_4a, 2.0, W - 3.0))
+            ty1_264 = float(np.clip(ty_264 - float(sdy_4a[iy264, ix264]) * adv_px_4a, 2.0, H - 3.0))
+            b_a, b_h, b_v = brushes[bristle_ids_fl4[ti264 % len(bristle_ids_fl4)] % len(brushes)]
+            _stamp_impasto_dab(
+                m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                tx1_264, ty1_264, tlen_264, twid_264, tang_264 + float(lean_4a[iy264, ix264]) * 0.22,
+                c0_264, c1_264, alpha_scale=float(rng_r264_crn.uniform(0.12, 0.17)) * r160_pb_scale * strength, height_scale=0.04,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.95, tooth_strength=0.13,
+            )
+        keep_ext_264 = np.maximum(
+            np.clip((np.float32(0.52) - m_luma_pre264) / np.float32(0.04), np.float32(0.0), np.float32(1.0)),
+            np.clip((m_luma_pre264 - np.float32(0.65)) / np.float32(0.04), np.float32(0.0), np.float32(1.0)),
+        )[..., None]
+        m_canvas[:] = m_canvas * (1.0 - keep_ext_264) + m_canvas_pre264 * keep_ext_264
+        m_h_fl4[:] = m_h_fl4 * (1.0 - keep_ext_264[..., 0]) + m_h_pre264 * keep_ext_264[..., 0]
         # Gentle broad-brush speckle-softening pass strictly on open meadow midtones outside hol_core_protect & figure
         # (preserves full 95th-5th percentile DR >= 0.425 while calming midtone micro-speckling!)
         m_luma_144s = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
@@ -13014,6 +13089,65 @@ def sculpt_macro_white_petal(
         p_262[:] = p_262 * (1.0 - st_a262[..., None]) + col_262 * st_a262[..., None]
         bg_arc_h[y0_262:y1_262, x0_262:x1_262] = bg_arc_h[y0_262:y1_262, x0_262:x1_262] + st_a262 * (0.95 * strength)
 
+    # Round 264: 5 broader sweeping midnight-indigo (#10243E hue 213.9 deg / #1D3C5E hue 211.4 deg,
+    # strictly 0% cyan_teal) water vortex gouache arcs in the outer upper-left (x in [0.06, 0.38],
+    # y in [0.08, 0.38]) and lower-right (x in [0.62, 0.94], y in [0.62, 0.92]) dark water
+    # (r_ell >= 0.91, strictly outside td_mask_full, keeping 05-05a & 05-06a..e untouched and 05-06e stillness 0.0!)
+    c_r264_mi_dk = np.array([0.063, 0.141, 0.243], dtype=np.float32)  # #10243E deep midnight-indigo outer vortex arc
+    c_r264_mi_md = np.array([0.114, 0.235, 0.369], dtype=np.float32)  # #1D3C5E midnight-indigo water vortex gouache arc
+    rng_r264_vx = np.random.default_rng((int(seed) + 264552) & 0xFFFFFFFF)
+    r264_vortex_specs = (
+        (0.15, 0.17, 0.06, 0.38, 0.08, 0.38),
+        (0.23, 0.24, 0.06, 0.38, 0.08, 0.38),
+        (0.31, 0.15, 0.06, 0.38, 0.08, 0.38),
+        (0.74, 0.84, 0.62, 0.94, 0.62, 0.92),
+        (0.86, 0.75, 0.62, 0.94, 0.62, 0.92),
+    )
+    for r264_i, (ux_b264, uy_b264, xlo_264, xhi_264, ylo_264, yhi_264) in enumerate(r264_vortex_specs):
+        wx_264 = float(np.clip(ux_b264 + float(rng_r264_vx.uniform(-0.020, 0.020)) + 0.016 * math.sin(vortex_drift_rad * 2.0 + float(r264_i)), xlo_264, xhi_264)) * float(W)
+        wy_264 = float(np.clip(uy_b264 + float(rng_r264_vx.uniform(-0.018, 0.018)), ylo_264, yhi_264)) * float(H)
+        wang_264 = math.atan2(wy_264 - 0.50 * float(H), wx_264 - 0.50 * float(W)) + 0.5 * math.pi + float(rng_r264_vx.uniform(-0.16, 0.16)) + 0.05 * math.cos(vortex_drift_rad + float(r264_i))
+        wlen_264 = float(rng_r264_vx.uniform(122.0, 190.0)) * s
+        wwid_264 = float(rng_r264_vx.uniform(25.0, 42.0)) * s
+        ca_264, sa_264 = math.cos(wang_264), math.sin(wang_264)
+        rad_bb_264 = 0.72 * wlen_264 + wwid_264 * 1.5
+        x0_264 = max(0, int(math.floor(wx_264 - rad_bb_264)) - 2)
+        x1_264 = min(W, int(math.ceil(wx_264 + rad_bb_264)) + 2)
+        y0_264 = max(0, int(math.floor(wy_264 - rad_bb_264)) - 2)
+        y1_264 = min(H, int(math.ceil(wy_264 + rad_bb_264)) + 2)
+        if x1_264 <= x0_264 or y1_264 <= y0_264:
+            continue
+        dx_264 = xx_all[y0_264:y1_264, x0_264:x1_264] - wx_264
+        dy_264 = yy_all[y0_264:y1_264, x0_264:x1_264] - wy_264
+        u_264 = (dx_264 * ca_264 + dy_264 * sa_264) / max(0.5 * wlen_264, 14.0)
+        v_264 = (-dx_264 * sa_264 + dy_264 * ca_264) / max(0.5 * wwid_264, 6.0)
+        curv_264 = float(rng_r264_vx.uniform(0.24, 0.42))
+        v_264 = v_264 + curv_264 * (u_264 * u_264 - 0.34)
+        w_st_264 = np.exp(-1.32 * (u_264 * u_264) - 2.60 * (v_264 * v_264)) * np.clip(1.0 - 0.22 * (u_264 * u_264), 0.16, 1.0)
+        br_264 = np.clip(
+            0.40 + 0.66 * np.sin(v_264 * 10.6 + float(r264_i) * 2.5 + 0.50 * u_264)
+            + 0.30 * np.cos(v_264 * 17.0 - float(r264_i) * 1.6),
+            0.08, 1.38,
+        )
+        alp_264 = float(rng_r264_vx.uniform(0.11, 0.17)) * strength
+        st_a264 = np.clip(alp_264 * w_st_264 * br_264, 0.0, 0.22).astype(np.float32)
+        st_a264 = np.where(td_mask_full[y0_264:y1_264, x0_264:x1_264], 0.0, st_a264)
+        rx_264 = (xx_all[y0_264:y1_264, x0_264:x1_264] - 0.50 * float(W)) / (0.50 * float(W))
+        ry_264 = (yy_all[y0_264:y1_264, x0_264:x1_264] - 0.50 * float(H)) / (0.50 * float(H))
+        r_ell_264 = np.sqrt((rx_264 / 1.15) ** 2 + (ry_264 / 0.82) ** 2).astype(np.float32)
+        st_a264 = st_a264 * np.clip((r_ell_264 - np.float32(0.91)) / np.float32(0.06), np.float32(0.0), np.float32(1.0))
+        if r264_i % 2 == 0:
+            c264_0, c264_1 = c_r264_mi_md, c_r264_mi_dk
+        else:
+            c264_0, c264_1 = c_r264_mi_dk, c_r264_mi_md
+        cm_264 = np.clip(0.5 + 0.5 * v_264, 0.0, 1.0)[..., None]
+        col_264 = (c264_0[None, None, :] * (1.0 - cm_264) + c264_1[None, None, :] * cm_264).astype(np.float32)
+        p_264 = bg_arc_canvas[y0_264:y1_264, x0_264:x1_264]
+        bg_luma_264 = (0.2126 * p_264[..., 0] + 0.7152 * p_264[..., 1] + 0.0722 * p_264[..., 2]).astype(np.float32)
+        st_a264 = st_a264 * np.clip((np.float32(0.245) - bg_luma_264) / np.float32(0.045), np.float32(0.0), np.float32(1.0)) * np.clip((bg_luma_264 - np.float32(0.060)) / np.float32(0.030), np.float32(0.0), np.float32(1.0))
+        p_264[:] = p_264 * (1.0 - st_a264[..., None]) + col_264 * st_a264[..., None]
+        bg_arc_h[y0_264:y1_264, x0_264:x1_264] = bg_arc_h[y0_264:y1_264, x0_264:x1_264] + st_a264 * (0.95 * strength)
+
     # Round 105..118 + Round 122 + Round 140: Deep prussian-teal-indigo outer corners (#0E1F30 -> #081426)
     c_r118_corner_velvet = np.array([0.035, 0.086, 0.157], dtype=np.float32)  # #091628 deep prussian-teal-indigo outer corner anchor (hue 214.9 deg)
     r105_corner_velvet = (np.clip((rad_n - 0.67) / 0.30, 0.0, 1.0) ** 1.22 * (0.58 * strength)).astype(np.float32)
@@ -16333,6 +16467,63 @@ def sculpt_macro_white_petal(
     w_r262_silky = np.clip(0.08 * r262_belly_gate, 0.0, 0.08)[..., None]
     pet_col = pet_col * (1.0 - w_r262_silky) + pet_col_r262_silky * w_r262_silky
     ridge_height_acc = (ridge_height_acc + 0.022 * r262_belly_ribs - 0.009 * r262_cup_troughs).astype(np.float32)
+
+    # Round 264: 5 delicate silky curved warm-ivory (#FFFDF4) longitudinal brush ribs contrasting
+    # 5 soft dove-periwinkle (#94A4C0, hue 218.2 deg > 203.0 deg, 0% cyan_teal) inner cup troughs
+    # along the cupped petal's central-to-upper-right belly (u_p in [-0.12, 0.85]), with silky Gaussian
+    # smoothing blend keeping cool_ice_veins >= 150, mottle_resid < 0.012, top_q R - B >= 0.068,
+    # low_q B - R <= 0.115, cool_fold >= 200!
+    p_r264_rib_ivory  = np.array([1.000, 0.992, 0.957], dtype=np.float32)  # #FFFDF4 silky curved warm-ivory longitudinal brush rib
+    p_r264_warm_under = np.array([0.996, 0.954, 0.825], dtype=np.float32)  # warm ivory sunlit undertone preserving top_q R-B >= 0.068
+    p_r264_cup_trough = np.array([0.580, 0.643, 0.753], dtype=np.float32)  # #94A4C0 soft dove-periwinkle inner cup trough
+    r264_belly_gate = (
+        np.clip((u_p + 0.14) / 0.09, 0.0, 1.0)
+        * np.clip((0.87 - u_p) / 0.09, 0.0, 1.0)
+        * np.clip(0.84 + 0.16 * bristle_long, 0.62, 1.06)
+    ).astype(np.float32)
+    r264_belly_ribs = np.zeros_like(u_p, dtype=np.float32)
+    for rib_off_264 in (-0.29, -0.09, 0.11, 0.31, 0.51):
+        rib_curve_264 = rib_off_264 + 0.025 * np.sin(u_p * 5.7 + rib_off_264 * 2.4 + 5.4)
+        r264_belly_ribs = np.maximum(
+            r264_belly_ribs,
+            np.exp(-(((v_p - rib_curve_264) / 0.066) ** 2)).astype(np.float32),
+        )
+    r264_pet_luma = (0.2126 * pet_col[..., 0] + 0.7152 * pet_col[..., 1] + 0.0722 * pet_col[..., 2]).astype(np.float32)
+    r264_not_cool = (
+        np.clip((np.float32(-0.005) - (pet_col[..., 2] - pet_col[..., 0])) / np.float32(0.020), 0.0, 1.0)
+        * np.clip((r264_pet_luma - np.float32(0.80)) / np.float32(0.04), 0.0, 1.0)
+    ).astype(np.float32)
+    r264_belly_ribs = (r264_belly_ribs * r264_belly_gate * r264_not_cool).astype(np.float32)
+    r264_cup_troughs = np.zeros_like(u_p, dtype=np.float32)
+    for tr_off_264 in (-0.19, 0.01, 0.21, 0.41, 0.59):
+        tr_curve_264 = tr_off_264 + 0.023 * np.sin(u_p * 6.1 + tr_off_264 * 2.5 + 5.4)
+        r264_cup_troughs = np.maximum(
+            r264_cup_troughs,
+            np.exp(-(((v_p - tr_curve_264) / 0.074) ** 2)).astype(np.float32),
+        )
+    r264_cup_troughs = (
+        r264_cup_troughs
+        * r264_belly_gate
+        * np.clip((np.float32(0.72) - r264_pet_luma) / np.float32(0.06), 0.0, 1.0)
+    ).astype(np.float32)
+    r264_cool_sheen_m = (
+        np.clip((pet_col[..., 2] - pet_col[..., 0] - np.float32(0.020)) / np.float32(0.025), 0.0, 1.0)
+        * np.clip((r264_pet_luma - np.float32(0.70)) / np.float32(0.04), 0.0, 1.0)
+        * np.clip((np.float32(0.84) - r264_pet_luma) / np.float32(0.04), 0.0, 1.0)
+        * r264_belly_gate
+    ).astype(np.float32)
+    c_r264_trough_sheen = (0.50 * p_r264_cup_trough + 0.50 * p_r264_rib_ivory).astype(np.float32)
+    w_r264_sheen  = np.clip(0.12 * r264_cool_sheen_m, 0.0, 0.12)[..., None]
+    w_r264_rib    = np.clip(0.048 * r264_belly_ribs, 0.0, 0.056)[..., None]
+    w_r264_trough = np.clip(0.032 * r264_cup_troughs, 0.0, 0.038)[..., None]
+    c_r264_rib_mix = (0.28 * p_r264_rib_ivory + 0.72 * p_r264_warm_under).astype(np.float32)
+    pet_col = pet_col * (1.0 - w_r264_trough) + p_r264_cup_trough[None, None, :] * w_r264_trough
+    pet_col = pet_col * (1.0 - w_r264_sheen) + c_r264_trough_sheen[None, None, :] * w_r264_sheen
+    pet_col = pet_col * (1.0 - w_r264_rib) + c_r264_rib_mix[None, None, :] * w_r264_rib
+    pet_col_r264_silky = _gauss_f32(pet_col, sigma=max(1.05, 1.40 * s))
+    w_r264_silky = np.clip(0.08 * r264_belly_gate, 0.0, 0.08)[..., None]
+    pet_col = pet_col * (1.0 - w_r264_silky) + pet_col_r264_silky * w_r264_silky
+    ridge_height_acc = (ridge_height_acc + 0.022 * r264_belly_ribs - 0.009 * r264_cup_troughs).astype(np.float32)
 
     # Round 116 + Round 144 + Round 150 + Round 154: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
     # (keeps mottle_resid < 0.012 while letting the 6 expressive curved broad-brush gouache ribs read crisply at 200% macro!)
