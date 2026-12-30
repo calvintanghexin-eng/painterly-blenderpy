@@ -1691,6 +1691,39 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 draw_curved_stroke_fn, v_tex=(broad_v[bi_279] if broad_v is not None else None),
                 v_str=0.050, capillary_rim=0.0,
             )
+        # Round 283 (05-01a ONLY): Open Center-Upper Sky Bowl Concentric Dry-Brush Sweeps (`x in [0.40, 0.78],
+        # y in [0.12, 0.48]`): 5 subtle curved concentric dusty-cerulean (#6E9CC6 / #88B4D8, strictly
+        # hue 208.6-207.0 deg > 203.0 deg, 0% cyan_teal, p95_grad < 0.037) dry-brush sky sweeps reinforcing
+        # tactile broad-brush gouache grain across the daylight zenith without brightening or saturating the sky.
+        rng_sky_283 = np.random.default_rng(283011)
+        c_r283_sky_deep = np.array([0.431, 0.612, 0.776], dtype=np.float32)  # #6E9CC6 dusty-cerulean sky sweep (H=208.6 deg)
+        c_r283_sky_soft = np.array([0.533, 0.706, 0.847], dtype=np.float32)  # #88B4D8 soft dusty-cerulean sky sweep (H=207.0 deg)
+        r283_sky_sweeps = [
+            # (u_c, v_c, span_u, lift_v, wid_v, ang_deg, alpha_a) — open center-upper sky bowl concentric arcs
+            (0.49, 0.145, 0.22, -0.024, 0.030,  -3.2, 0.047),
+            (0.64, 0.215, 0.23, -0.025, 0.031,   3.1, 0.048),
+            (0.55, 0.295, 0.23, -0.026, 0.032,  -1.8, 0.049),
+            (0.66, 0.365, 0.21, -0.024, 0.030,   3.8, 0.047),
+            (0.52, 0.425, 0.22, -0.023, 0.029,  -2.2, 0.048),
+        ]
+        for si_283, (u_a283, v_a283, sp_283, lf_283, wd_283, ad_283, alp_283) in enumerate(r283_sky_sweeps):
+            x_a283 = float(np.clip(u_a283 + 0.024 * vault_du, 0.40, 0.78)) * W
+            y_a283 = float(np.clip(v_a283 + 0.018 * vault_dv, 0.12, 0.48)) * H
+            ang_a283 = math.radians(ad_283 + float(rng_sky_283.uniform(-1.2, 1.2))) + 0.010 * dive_acc
+            cs_283, ss_283 = math.cos(ang_a283), math.sin(ang_a283)
+            span_px283 = sp_283 * W
+            lift_px283 = lf_283 * H
+            p0_283 = (x_a283 - 0.5 * span_px283 * cs_283, y_a283 - 0.5 * span_px283 * ss_283)
+            pm_283 = (x_a283 - lift_px283 * ss_283,       y_a283 + lift_px283 * cs_283)
+            p1_283 = (x_a283 + 0.5 * span_px283 * cs_283, y_a283 + 0.5 * span_px283 * ss_283)
+            col_a283 = c_r283_sky_deep if (si_283 % 2 == 0) else c_r283_sky_soft
+            bi_283 = (si_283 + 35 + draw_idx // 2) % len(broad_b)
+            _draw_arc_3pt(
+                canvas, p0_283, pm_283, p1_283, wd_283 * H,
+                broad_b[bi_283], col_a283, None, alp_283,
+                draw_curved_stroke_fn, v_tex=(broad_v[bi_283] if broad_v is not None else None),
+                v_str=0.050, capillary_rim=0.0,
+            )
         # Round 143..167: Gentle pre-cloud sky-arc wet-on-wet gouache feathering strictly on the
         # sky base (preserving expressive circular curved brushwork while keeping p95_grad < 0.037!)
         sky_feath = (
@@ -5372,6 +5405,89 @@ def _paint_unified_sky_and_clouds(canvas, W, H, P, brushes, draw_curved_stroke_f
                 (w279_4a[0], w279_4a[1], w279_4b[0], w279_4b[1], 1.7 * s, True, 0.39),
             ],
             seed=279013,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.11,
+            shadow_facet_contrast=1.36,
+            shadow_bias=-0.14,
+            shadow_safe_contour_dabs=True,
+        )
+
+        # Round 283 (05-01a ONLY): Right-Side Cumulus Bank (3+3) & Companion Puff (2+2)
+        # Calligraphic `笔锋` Sunlit Top Rims: 5 crisp warm-ivory (#FAF4E2) `笔锋` sunlit top rims
+        # over 5 soft periwinkle (#8EA4C6, hue=216.4 deg > 203.0 deg, 0% cyan_teal) shadow facets,
+        # deterministically anchored via `_pt_1a` (locked to 24fps cloud drift, upper_a B>G >= 0.58,
+        # 05-01b untouched).
+        c_r283_ivory = np.array([0.980, 0.957, 0.886], dtype=np.float32)  # #FAF4E2 crisp warm-ivory 笔锋 sunlit top rim
+        c_r283_peri  = np.array([0.557, 0.643, 0.776], dtype=np.float32)  # #8EA4C6 soft periwinkle shadow facet (H=216.4 deg)
+        c_r283_half  = np.array([0.690, 0.761, 0.863], dtype=np.float32)  # #B0C2DC soft periwinkle halftone bridge (H=215.5 deg)
+        r283_rs_specs = [
+            # 3 crisp warm-ivory 笔锋 sunlit top rims + 3 soft periwinkle shadow facets on the right-side cumulus bank
+            (+0.750, 0.110, 0.024, 0.011,  -9.0, +0.94),
+            (+0.834, 0.097, 0.027, 0.012,  -3.6, +0.95),
+            (+0.912, 0.125, 0.024, 0.011,  -0.5, +0.93),
+            (+0.740, 0.150, 0.039, 0.018,  -5.8, -0.90),
+            (+0.834, 0.146, 0.043, 0.019,  -1.6, -0.92),
+            (+0.912, 0.166, 0.039, 0.018,  -0.3, -0.89),
+        ]
+        r283_rs_lobes = []
+        for (lu83, lv83, rxf83, ryf83, ang83, sb83) in r283_rs_specs:
+            px83, py83 = _pt_1a(lu83, lv83, 0.24)
+            r283_rs_lobes.append((px83, py83, rxf83 * W * fov_scale, ryf83 * H * fov_scale, math.radians(ang83), sb83))
+        w283_0a, w283_0b = _pt_1a(+0.730, 0.104, 0.24), _pt_1a(+0.680, 0.112, 0.24)
+        w283_1a, w283_1b = _pt_1a(+0.824, 0.091, 0.24), _pt_1a(+0.774, 0.097, 0.24)
+        w283_2a, w283_2b = _pt_1a(+0.902, 0.117, 0.24), _pt_1a(+0.952, 0.125, 0.24)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r283_rs_lobes,
+            sun_dir=(-0.58, -0.81),
+            c_shadow_deep=c_r283_peri,
+            c_halftone=c_r283_half,
+            c_body_cream=c_r283_ivory,
+            c_rim_ivory=c_r283_ivory,
+            aa_px=aa_c_1a * 1.08,
+            alpha=0.36,
+            wisp_tails=[
+                (w283_0a[0], w283_0a[1], w283_0b[0], w283_0b[1], 1.9 * s, True, 0.41),
+                (w283_1a[0], w283_1a[1], w283_1b[0], w283_1b[1], 1.8 * s, True, 0.40),
+                (w283_2a[0], w283_2a[1], w283_2b[0], w283_2b[1], 1.8 * s, True, 0.39),
+            ],
+            seed=283012,
+            internal_dabs=True,
+            contour_dabs=False,
+            crevice_ao_strength=0.11,
+            shadow_facet_contrast=1.38,
+            shadow_bias=+0.10,
+            shadow_safe_contour_dabs=True,
+        )
+        r283_uc_specs = [
+            # 2 crisp warm-ivory 笔锋 sunlit top rims + 2 soft periwinkle shadow facets on the companion puff
+            (-0.258, 0.060, 0.019, 0.010, -12.6, +0.94),
+            (-0.224, 0.274, 0.020, 0.010,  -9.6, +0.92),
+            (-0.234, 0.076, 0.026, 0.013,  -7.6, -0.90),
+            (-0.200, 0.290, 0.026, 0.013,  -5.6, -0.88),
+        ]
+        r283_uc_lobes = []
+        for (lu83c, lv83c, rxf83c, ryf83c, ang83c, sb83c) in r283_uc_specs:
+            px83c, py83c = _pt_1a(lu83c, lv83c, 0.15)
+            r283_uc_lobes.append((px83c, py83c, rxf83c * W * fov_scale, ryf83c * H * fov_scale, math.radians(ang83c), sb83c))
+        w283_3a, w283_3b = _pt_1a(-0.230, 0.056, 0.15), _pt_1a(-0.190, 0.050, 0.15)
+        w283_4a, w283_4b = _pt_1a(-0.196, 0.270, 0.15), _pt_1a(-0.156, 0.264, 0.15)
+        _se_cloud.draw_sculpted_gouache_cumulus_mass(
+            canvas,
+            r283_uc_lobes,
+            sun_dir=(+0.70, -0.71),
+            c_shadow_deep=c_r283_peri,
+            c_halftone=c_r283_half,
+            c_body_cream=c_r283_ivory,
+            c_rim_ivory=c_r283_ivory,
+            aa_px=aa_c_1a * 1.10,
+            alpha=0.34,
+            wisp_tails=[
+                (w283_3a[0], w283_3a[1], w283_3b[0], w283_3b[1], 1.8 * s, True, 0.40),
+                (w283_4a[0], w283_4a[1], w283_4b[0], w283_4b[1], 1.7 * s, True, 0.38),
+            ],
+            seed=283013,
             internal_dabs=True,
             contour_dabs=False,
             crevice_ao_strength=0.11,

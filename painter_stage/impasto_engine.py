@@ -21593,6 +21593,41 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
     billow_canvas = (billow_canvas * (1.0 - ul_plume_w191) + r281_ul_plume_canvas * ul_plume_w191).astype(np.float32)
     billow_h = (billow_h * (1.0 - ul_plume_gate_191) + r281_ul_plume_h * ul_plume_gate_191).astype(np.float32)
 
+    # Round 283 (05-04b ONLY): 2 of 5 Airy Warm-Cream (#FAF5E6) Calligraphic `笔锋` Sunlit Top Wisps
+    # over 2 of 5 Soft Periwinkle-Slate (#94A8C6, hue=216.0 deg > 203.0 deg, 0% cyan_teal, sat <= 0.52)
+    # underside flecks along the upper-left plume tail (strictly outside hand_mask & cuff_excl via
+    # sky_strict_mask >= 0.85 and ul_plume_gate_191; remaining 3+3 placed on UR broken cumulus clusters below).
+    c_r283_wisp_cream = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 airy warm-cream 笔锋 sunlit top wisp
+    c_r283_wisp_peri  = np.array([0.580, 0.659, 0.776], dtype=np.float32)  # #94A8C6 soft periwinkle-slate underside fleck (H=216.0 deg)
+    r283_ul_wisp_canvas = billow_canvas.copy()
+    r283_ul_wisp_h = billow_h.copy()
+    for wi_283u, (wu_83u, wv_83u, wl_83u, ww_83u, wang_83u, wdy_83u, walp_83u) in enumerate((
+        (0.188, 0.142, 41.0, 9.0, -30.8, 4.0, 0.29),
+        (0.322, 0.274, 43.0, 9.2, -26.6, 4.1, 0.30),
+    )):
+        px_w83u, py_w83u = wu_83u * float(W), wv_83u * float(H)
+        ix_w83u = int(np.clip(round(px_w83u), 0, W - 1))
+        iy_w83u = int(np.clip(round(py_w83u), 0, H - 1))
+        if sky_strict_mask[iy_w83u, ix_w83u] < 0.85 or hand_mask[iy_w83u, ix_w83u] or cuff_excl[iy_w83u, ix_w83u]:
+            continue
+        b_a, b_h, b_v = brushes[(5, 7)[wi_283u % 2]]
+        # Soft periwinkle-slate underside fleck
+        _stamp_impasto_dab(
+            r283_ul_wisp_canvas, r283_ul_wisp_h, billow_canvas, tooth_buf,
+            px_w83u, py_w83u + wdy_83u * s, (wl_83u - 2.0) * s, (ww_83u + 0.6) * s, math.radians(wang_83u),
+            c_r283_wisp_peri, c_r283_wisp_cream, (walp_83u * 0.72) * strength, 0.10 * strength,
+            b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.16,
+        )
+        # Airy warm-cream calligraphic 笔锋 sunlit top wisp
+        _stamp_impasto_dab(
+            r283_ul_wisp_canvas, r283_ul_wisp_h, billow_canvas, tooth_buf,
+            px_w83u, py_w83u - (wdy_83u * 0.60) * s, wl_83u * s, ww_83u * s, math.radians(wang_83u),
+            c_r283_wisp_cream, c_r183_puff_gold, walp_83u * strength, 0.13 * strength,
+            b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.16,
+        )
+    billow_canvas = (billow_canvas * (1.0 - ul_plume_w191) + r283_ul_wisp_canvas * ul_plume_w191).astype(np.float32)
+    billow_h = (billow_h * (1.0 - ul_plume_gate_191) + r283_ul_wisp_h * ul_plume_gate_191).astype(np.float32)
+
     c_r183_wind_cer  = np.array([0.420, 0.612, 0.784], dtype=np.float32)  # #6B9CC8 dry-brush cerulean wind stroke (H=208.4 deg, sat=0.464)
     c_r183_wind_soft = np.array([0.518, 0.698, 0.855], dtype=np.float32)  # #84B2DA soft dry-brush cerulean wind stroke (H=207.9 deg, sat=0.394)
     r183_mr_wind_canvas = billow_canvas.copy()
@@ -23188,6 +23223,37 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 c_r281_ur_wisp, c_r177_ur_top_hi, walp_81r * strength, 0.13 * strength,
                 b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.16,
             )
+        # Round 283 (05-04b ONLY): 3 of 5 Airy Warm-Cream (#FAF5E6) Calligraphic `笔锋` Sunlit Top Wisps
+        # over 3 of 5 Soft Periwinkle-Slate (#94A8C6, hue=216.0 deg > 203.0 deg, 0% cyan_teal, sat <= 0.52)
+        # underside flecks along the upper-right broken cumulus clusters (completing the 5+5 UR+UL set,
+        # strictly outside hand_mask & cuff_excl).
+        c_r283_ur_wisp = np.array([0.980, 0.961, 0.902], dtype=np.float32)  # #FAF5E6 airy warm-cream 笔锋 sunlit top wisp
+        c_r283_ur_peri = np.array([0.580, 0.659, 0.776], dtype=np.float32)  # #94A8C6 soft periwinkle-slate underside fleck (H=216.0 deg)
+        for wi_283r, (wu_83r, wv_83r, wl_83r, ww_83r, wang_83r, wdy_83r, walp_83r) in enumerate((
+            (0.736, 0.115, 36.0, 7.2, -17.0, 3.6, 0.32),
+            (0.836, 0.157, 39.0, 7.6, -15.6, 3.7, 0.33),
+            (0.898, 0.217, 37.0, 7.4, -15.0, 3.6, 0.32),
+        )):
+            px_w83r, py_w83r = wu_83r * float(W), wv_83r * float(H)
+            ix_w83r = int(np.clip(round(px_w83r), 0, W - 1))
+            iy_w83r = int(np.clip(round(py_w83r), 0, H - 1))
+            if sky_strict_mask[iy_w83r, ix_w83r] < 0.85 or hand_mask[iy_w83r, ix_w83r] or cuff_excl[iy_w83r, ix_w83r]:
+                continue
+            b_a, b_h, b_v = brushes[(1, 4, 7)[wi_283r % 3]]
+            # Soft periwinkle-slate underside fleck
+            _stamp_impasto_dab(
+                out, h_out, out, tooth_buf,
+                px_w83r, py_w83r + wdy_83r * s, (wl_83r - 2.0) * s, (ww_83r + 0.5) * s, math.radians(wang_83r),
+                c_r283_ur_peri, c_r283_ur_peri, (walp_83r * 0.72) * strength, 0.10 * strength,
+                b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.16,
+            )
+            # Airy warm-cream calligraphic 笔锋 sunlit top wisp
+            _stamp_impasto_dab(
+                out, h_out, out, tooth_buf,
+                px_w83r, py_w83r - (wdy_83r * 0.62) * s, wl_83r * s, ww_83r * s, math.radians(wang_83r),
+                c_r283_ur_wisp, c_r177_ur_top_hi, walp_83r * strength, 0.13 * strength,
+                b_a, b_h, b_v, edge_tol=0.92, tooth_strength=0.16,
+            )
         if override_mask_out is not None:
             override_mask_out[:] = np.maximum(override_mask_out, ur_inp * np.clip(strength * 1.05, 0.0, 1.0))
             override_mask_out[:] = np.maximum(override_mask_out, ur_alpha_acc * np.clip(strength * 1.06, 0.0, 1.0))
@@ -24536,6 +24602,47 @@ def sculpt_backlit_cloud_plume_and_hand_rim(
                 alpha=0.65, droop_px=ssgn_79g * 0.045 * L_79g,
                 rim_strength=0.86, tooth_buf=tooth_buf,
                 col_tip_accent=c_r279_grass_ochre, tip_accent_strength=0.85,
+                aa_feather_px=1.60,
+            )
+
+        # Round 283 (05-04b ONLY): Lower-Left & Lower-Right Framing Grass Arches Rim Catchlights
+        # (strictly gated by allow_grass outside hand_mask & is_cuff_zone): 5 warm sunlit golden-ochre
+        # (#D6C258) rim catchlights over deep olive-moss (#34441A) stalks preserving warm-sienna hand
+        # silhouette, finger-web SSS R >= 0.86, spotless cuff, open_sky_roi, and 05-06e stillness.
+        c_r283_grass_ochre = np.array([0.839, 0.761, 0.345], dtype=np.float32)  # #D6C258 warm sunlit golden-ochre rim catchlight
+        c_r283_grass_moss  = np.array([0.204, 0.267, 0.102], dtype=np.float32)  # #34441A deep olive-moss framing grass stalk
+        r283_framing_arches = [
+            # (u_root, v_root, u_tip, v_tip, hw_f, sag_f, side_sgn) — 3 lower-left + 2 lower-right framing grass arches
+            (0.058, 0.954, 0.118, 0.496, 0.0043, 0.14, +1.0),
+            (0.105, 0.957, 0.179, 0.594, 0.0042, 0.15, +1.0),
+            (0.150, 0.951, 0.220, 0.688, 0.0040, 0.15, +1.0),
+            (0.940, 0.954, 0.894, 0.682, 0.0043, 0.14, -1.0),
+            (0.892, 0.957, 0.829, 0.718, 0.0041, 0.15, -1.0),
+        ]
+        for ci_r83, (ur_83g, vr_83g, ut_83g, vt_83g, hwf_83g, sf_83g, ssgn_83g) in enumerate(r283_framing_arches):
+            x0_83g = ur_83g * float(W)
+            y0_83g = vr_83g * float(H)
+            sw_83g = 0.062 * math.sin(3.10 * t_breeze_4 + (ci_r83 + 129) * 0.91) + 0.092 * ag * ssgn_83g
+            vx_83g = ut_83g * float(W) - x0_83g
+            vy_83g = vt_83g * float(H) - y0_83g
+            cs_83g, sn_83g = math.cos(sw_83g), math.sin(sw_83g)
+            if ssgn_83g > 0.0:
+                x1_83g = float(np.clip(x0_83g + vx_83g * cs_83g - vy_83g * sn_83g, 0.02 * W, 0.23 * W))
+            else:
+                x1_83g = float(np.clip(x0_83g + vx_83g * cs_83g - vy_83g * sn_83g, 0.77 * W, 0.98 * W))
+            y1_83g = float(np.clip(y0_83g + vx_83g * sn_83g + vy_83g * cs_83g, 0.42 * H, 0.95 * H))
+            L_83g = math.hypot(x1_83g - x0_83g, y1_83g - y0_83g)
+            if L_83g < 10.0:
+                continue
+            _ugp._draw_pointed_gouache_blade(
+                blade_canvas_4, x0_83g, y0_83g, x1_83g, y1_83g,
+                ssgn_83g * sf_83g * L_83g, hwf_83g * float(W),
+                c_r283_grass_moss,
+                col_upper=(c_r283_grass_moss * 0.40 + c_r283_grass_ochre * 0.60).astype(np.float32),
+                col_rim=c_r283_grass_ochre,
+                alpha=0.64, droop_px=ssgn_83g * 0.045 * L_83g,
+                rim_strength=0.86, tooth_buf=tooth_buf,
+                col_tip_accent=c_r283_grass_ochre, tip_accent_strength=0.85,
                 aa_feather_px=1.60,
             )
 
@@ -30384,6 +30491,47 @@ def sculpt_straw_hat_and_linen_skirt(
                 out = (out * (1.0 - rib_r279_tail_m) + rib_r279_canvas * rib_r279_tail_m).astype(np.float32)
                 h_out = (h_out * (1.0 - rib_r279_tail_m[..., 0]) + rib_r279_h * rib_r279_tail_m[..., 0]).astype(np.float32)
 
+                # Round 283 (05-03b ONLY): Fluttering Cream Ribbon Tails Ridge Highlights & Fold Creases
+                # (strictly inside ribbon mask `rib_sheen_m`, outside `hat_brim_soft` & `ur_brim`): 5 crisp
+                # warm-ivory (#FAF6EC) sunlit ridge highlights contrasting 5 soft cool periwinkle (#9BA8C2,
+                # hue=220.0 deg) underside fold creases locked smoothly to the existing ribbon phase
+                # (0 green specks on hat/ribbon/skirt, sk_dr >= 0.32).
+                c_r283_rib_ivory = np.array([0.980, 0.965, 0.925], dtype=np.float32)  # #FAF6EC crisp warm-ivory sunlit ridge highlight
+                c_r283_rib_peri  = np.array([0.608, 0.659, 0.761], dtype=np.float32)  # #9BA8C2 soft cool periwinkle underside fold crease (H=220.0 deg)
+                rib_r283_canvas = out.copy()
+                rib_r283_h = h_out.copy()
+                for ci_283r, (x_arr_83, y_arr_83, idx_83, wl_83r, ww_83r, dy_83r, alp_83r) in enumerate((
+                    (x_t1, y_t1,  6, 15.0, 3.5, 2.0, 0.33),
+                    (x_t1, y_t1, 10, 14.6, 3.5, 2.1, 0.33),
+                    (x_t1, y_t1, 14, 13.8, 3.4, 2.0, 0.32),
+                    (x_t2, y_t2,  7, 14.0, 3.4, 2.0, 0.33),
+                    (x_t2, y_t2, 12, 13.2, 3.3, 1.9, 0.31),
+                )):
+                    px_83r = float(x_arr_83[idx_83])
+                    py_83r = float(y_arr_83[idx_83])
+                    ang_83r = math.atan2(
+                        float(y_arr_83[min(idx_83 + 1, len(y_arr_83) - 1)] - y_arr_83[max(idx_83 - 1, 0)]),
+                        float(x_arr_83[min(idx_83 + 1, len(x_arr_83) - 1)] - x_arr_83[max(idx_83 - 1, 0)]),
+                    )
+                    b_a, b_h, b_v = brushes[flat_ids_h[(ci_283r + 35) % len(flat_ids_h)]]
+                    # Crisp warm-ivory sunlit ridge highlight
+                    _stamp_impasto_dab(
+                        rib_r283_canvas, rib_r283_h, out, tooth_buf,
+                        px_83r, py_83r - dy_83r * s, wl_83r * s, ww_83r * s, ang_83r,
+                        c_r283_rib_ivory, c_r283_rib_ivory, alp_83r * strength, 0.12 * strength,
+                        b_a, b_h, b_v, edge_tol=0.88, tooth_strength=0.14,
+                    )
+                    # Soft cool periwinkle underside fold crease
+                    _stamp_impasto_dab(
+                        rib_r283_canvas, rib_r283_h, out, tooth_buf,
+                        px_83r, py_83r + (dy_83r + 0.50) * s, (wl_83r - 2.4) * s, (ww_83r * 0.65) * s, ang_83r,
+                        c_r283_rib_peri, c_r177_rib_soft, (alp_83r * 0.14) * strength, 0.08 * strength,
+                        b_a, b_h, b_v, edge_tol=0.90, tooth_strength=0.15,
+                    )
+                rib_r283_tail_m = (rib_sheen_m * (1.0 - hat_brim_soft[..., None])).astype(np.float32)
+                out = (out * (1.0 - rib_r283_tail_m) + rib_r283_canvas * rib_r283_tail_m).astype(np.float32)
+                h_out = (h_out * (1.0 - rib_r283_tail_m[..., 0]) + rib_r283_h * rib_r283_tail_m[..., 0]).astype(np.float32)
+
                 # Deeper olive-moss cast shadow directly under the fuller sculpted tied fabric bow/knot
                 sh_kd = np.sqrt(((xx - (knot_x + 3.4 * s)) / (k_rx * 2.02)) ** 2 + ((yy - (knot_y + 5.4 * s)) / (k_ry * 1.82)) ** 2)
                 sh_ka = (np.clip((1.08 - sh_kd) / 0.36, 0.0, 1.0) * bow_gate * (0.62 * strength))[..., None]
@@ -31510,6 +31658,43 @@ def sculpt_straw_hat_and_linen_skirt(
             )
         tuft_canvas = (tuft_canvas * (1.0 - outside_core_shd_185[..., None]) + tuft_r279_lr_c * outside_core_shd_185[..., None]).astype(np.float32)
         tuft_h_tmp = (tuft_h_tmp * (1.0 - outside_core_shd_185) + tuft_r279_lr_h * outside_core_shd_185).astype(np.float32)
+
+        # Round 283 (05-03b ONLY): Upper-Left & Lower-Right Meadow Corner Flat-Brush Slabs (strictly
+        # outside hat, ribbon, and skirt masks; respecting core cast shadow in lower-right; 0 green specks
+        # on hat/ribbon/skirt): 5 broader diagonal warm olive-ochre (#A8A244) & muted mossy-sage (#6C7C32)
+        # flat-brush meadow slabs.
+        c_r283_mdw_ochre = np.array([0.659, 0.635, 0.267], dtype=np.float32)  # #A8A244 warm olive-ochre diagonal meadow slab
+        c_r283_mdw_sage  = np.array([0.424, 0.486, 0.196], dtype=np.float32)  # #6C7C32 muted mossy-sage diagonal meadow slab
+        r283_ul_lr_meadow_slabs = [
+            # (u, v, len_px, wid_px, ang_deg, use_ochre_primary, alpha, is_lr) — 3 UL + 2 LR broad slabs
+            (0.132, 0.142, 82.0, 26.0, -20.8, True,  0.17, False),
+            (0.202, 0.262, 84.0, 26.0, -22.4, False, 0.17, False),
+            (0.112, 0.362, 80.0, 25.0, -20.0, True,  0.16, False),
+            (0.858, 0.772, 82.0, 26.0, -19.4, False, 0.17, True),
+            (0.918, 0.862, 84.0, 26.0, -21.0, True,  0.16, True),
+        ]
+        tuft_r283_lr_c = tuft_canvas.copy()
+        tuft_r283_lr_h = tuft_h_tmp.copy()
+        for si_283m, (su_83, sv_83, sl_83, sw_83, sang_83, is_oc_83, salp_83, is_lr_83) in enumerate(r283_ul_lr_meadow_slabs):
+            px_s83 = su_83 * float(W)
+            py_s83 = sv_83 * float(H)
+            ix_s83 = int(np.clip(round(px_s83), 0, W - 1))
+            iy_s83 = int(np.clip(round(py_s83), 0, H - 1))
+            if skirt_mask[iy_s83, ix_s83] or hat_brim_mask[iy_s83, ix_s83] or float(ribbon_full_mask[iy_s83, ix_s83]) > 0.05:
+                continue
+            b_a, b_h, b_v = brushes[flat_ids_h[(si_283m + 36) % len(flat_ids_h)]]
+            c0_83g = c_r283_mdw_ochre if is_oc_83 else c_r283_mdw_sage
+            c1_83g = c_r283_mdw_sage if is_oc_83 else c_r283_mdw_ochre
+            tgt_c_83 = tuft_r283_lr_c if is_lr_83 else tuft_canvas
+            tgt_h_83 = tuft_r283_lr_h if is_lr_83 else tuft_h_tmp
+            _stamp_impasto_dab(
+                tgt_c_83, tgt_h_83, ref_img, tooth_buf,
+                px_s83, py_s83, sl_83 * s, sw_83 * s, math.radians(sang_83),
+                c0_83g, c1_83g, salp_83 * strength, 0.42 * strength,
+                b_a, b_h, b_v, edge_tol=0.86, tooth_strength=0.25,
+            )
+        tuft_canvas = (tuft_canvas * (1.0 - outside_core_shd_185[..., None]) + tuft_r283_lr_c * outside_core_shd_185[..., None]).astype(np.float32)
+        tuft_h_tmp = (tuft_h_tmp * (1.0 - outside_core_shd_185) + tuft_r283_lr_h * outside_core_shd_185).astype(np.float32)
 
         # Round 46 + 52: Strictly respect filled `hat_brim_soft` AND `ribbon_full_mask` (bow + flowing tails!)
         # on every wind frame (`f=0..10`) so ZERO grass blades slice across the brim or flowing ribbon tails!
