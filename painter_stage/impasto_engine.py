@@ -6297,6 +6297,51 @@ def integrate_overhead_figure_and_meadow(
         )[..., None]
         m_canvas[:] = m_canvas * (1.0 - keep_ext_284) + m_canvas_pre284 * keep_ext_284
         m_h_fl4[:] = m_h_fl4 * (1.0 - keep_ext_284[..., 0]) + m_h_pre284 * keep_ext_284[..., 0]
+        # Round 286: 6 broader diagonal warm golden-ochre (#B6AC46) & muted olive-sage (#788636) flat-brush
+        # meadow slabs in the mid-left (u in [0.05, 0.34], v in [0.34, 0.66]) and mid-right
+        # (u in [0.66, 0.95], v in [0.34, 0.66]) meadow, strictly outside the boy & cast-shadow
+        # core masks, preserving m_p95 <= 0.82, DR >= 0.44, and 0 forbidden colors!
+        c_r286_mid_ochre = np.array([0.714, 0.675, 0.275], dtype=np.float32)  # #B6AC46 warm golden-ochre mid-meadow slab
+        c_r286_mid_sage  = np.array([0.471, 0.525, 0.212], dtype=np.float32)  # #788636 muted olive-sage mid-meadow slab
+        m_canvas_pre286 = m_canvas.copy()
+        m_h_pre286 = m_h_fl4.copy()
+        m_luma_pre286 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+        rng_r286_mid = np.random.default_rng((int(seed) + 286041) & 0xFFFFFFFF)
+        r286_mid_anchors = (
+            (0.119, 0.429, 0.05, 0.34), (0.209, 0.539, 0.05, 0.34), (0.299, 0.619, 0.05, 0.34),
+            (0.719, 0.439, 0.66, 0.95), (0.819, 0.549, 0.66, 0.95), (0.909, 0.619, 0.66, 0.95),
+        )
+        for ti286, (u_base_286, v_base_286, ulo_286, uhi_286) in enumerate(r286_mid_anchors):
+            tx_286 = float(np.clip(u_base_286 + float(rng_r286_mid.uniform(-0.022, 0.022)), ulo_286, uhi_286)) * float(W)
+            ty_286 = float(np.clip(v_base_286 + float(rng_r286_mid.uniform(-0.020, 0.020)), 0.34, 0.66)) * float(H)
+            ix286 = int(np.clip(round(tx_286), 2, W - 3))
+            iy286 = int(np.clip(round(ty_286), 2, H - 3))
+            if float(fig_collar_prot[iy286, ix286]) > 0.08 or float(hol_core_protect[iy286, ix286]) > 0.08:
+                continue
+            if float(m_luma_pre286[iy286, ix286]) < 0.42:
+                continue
+            tlen_286 = float(rng_r286_mid.uniform(76.0, 124.0)) * s
+            twid_286 = float(rng_r286_mid.uniform(32.0, 50.0)) * s
+            tang_286 = math.radians(float(rng_r286_mid.uniform(-32.0, -10.0)))
+            if ti286 % 2 == 0:
+                c0_286, c1_286 = c_r286_mid_ochre, c_r286_mid_sage
+            else:
+                c0_286, c1_286 = c_r286_mid_sage, c_r286_mid_ochre
+            tx1_286 = float(np.clip(tx_286 + float(sdx_4a[iy286, ix286]) * adv_px_4a, 2.0, W - 3.0))
+            ty1_286 = float(np.clip(ty_286 - float(sdy_4a[iy286, ix286]) * adv_px_4a, 2.0, H - 3.0))
+            b_a, b_h, b_v = brushes[bristle_ids_fl4[ti286 % len(bristle_ids_fl4)] % len(brushes)]
+            _stamp_impasto_dab(
+                m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                tx1_286, ty1_286, tlen_286, twid_286, tang_286 + float(lean_4a[iy286, ix286]) * 0.22,
+                c0_286, c1_286, alpha_scale=float(rng_r286_mid.uniform(0.11, 0.16)) * r160_pb_scale * strength, height_scale=0.04,
+                b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.95, tooth_strength=0.13,
+            )
+        keep_ext_286 = np.maximum(
+            np.clip((np.float32(0.54) - m_luma_pre286) / np.float32(0.04), np.float32(0.0), np.float32(1.0)),
+            np.clip((m_luma_pre286 - np.float32(0.65)) / np.float32(0.04), np.float32(0.0), np.float32(1.0)),
+        )[..., None]
+        m_canvas[:] = m_canvas * (1.0 - keep_ext_286) + m_canvas_pre286 * keep_ext_286
+        m_h_fl4[:] = m_h_fl4 * (1.0 - keep_ext_286[..., 0]) + m_h_pre286 * keep_ext_286[..., 0]
         # Gentle broad-brush speckle-softening pass strictly on open meadow midtones outside hol_core_protect & figure
         # (preserves full 95th-5th percentile DR >= 0.425 while calming midtone micro-speckling!)
         m_luma_144s = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
@@ -7486,6 +7531,48 @@ def integrate_overhead_figure_and_meadow(
                 keep_core_282s = np.clip((np.float32(0.36) - m_luma_pre282s) / np.float32(0.04), np.float32(0.0), np.float32(1.0))[..., None]
                 m_canvas[:] = m_canvas * (1.0 - keep_core_282s) + m_canvas_pre282s * keep_core_282s
                 m_h_fl4[:] = m_h_fl4 * (1.0 - keep_core_282s[..., 0]) + m_h_pre282s * keep_core_282s[..., 0]
+            # Round 286: 5 delicate feathery olive-moss (#546026) grass-blade breakup strokes along the cast
+            # shadow's lower-left torso/hip perimeter (sdf_hol_full fringe, v_ny_4a in [0.36, 0.68],
+            # xx_4a/W <= 0.46, strictly outside fig_collar_prot; 05-03b completely untouched!)
+            c_r286_shd_moss = np.array([0.329, 0.376, 0.149], dtype=np.float32)  # #546026 feathery olive-moss shadow breakup
+            c_r286_shd_tip  = np.array([0.431, 0.478, 0.204], dtype=np.float32)  # #6E7A34 soft olive-moss grass-blade tip
+            m_canvas_pre286s = m_canvas.copy()
+            m_h_pre286s = m_h_fl4.copy()
+            m_luma_pre286s = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
+            shd_ll_perim_286 = (
+                (sdf_hol_full >= np.float32(-0.008))
+                & (sdf_hol_full <= np.float32(0.046))
+                & (v_ny_4a >= np.float32(0.36))
+                & (v_ny_4a <= np.float32(0.68))
+                & ((xx_4a / float(W)) <= np.float32(0.46))
+                & (fig_collar_prot < np.float32(0.10))
+            )
+            ey_286, ex_286 = np.nonzero(shd_ll_perim_286)
+            n_edge_286 = int(len(ex_286))
+            if n_edge_286 >= 5:
+                rng_r286_sh = np.random.default_rng((int(seed) + 286042) & 0xFFFFFFFF)
+                for ti286e in range(5):
+                    pi286 = int(rng_r286_sh.integers(0, n_edge_286))
+                    fx_286 = float(ex_286[pi286])
+                    fy_286 = float(ey_286[pi286])
+                    ix286e = int(np.clip(round(fx_286), 2, W - 3))
+                    iy286e = int(np.clip(round(fy_286), 2, H - 3))
+                    flen_286 = float(rng_r286_sh.uniform(16.0, 26.0)) * s
+                    fwid_286 = float(rng_r286_sh.uniform(4.2, 6.8)) * s
+                    fang_286 = math.radians(float(rng_r286_sh.uniform(-64.0, -16.0))) + float(lean_4a[iy286e, ix286e]) * 0.24
+                    c0_e286, c1_e286 = (c_r286_shd_moss, c_r286_shd_tip) if (ti286e % 2 == 0) else (c_r286_shd_tip, c_r286_shd_moss)
+                    fx1_286 = float(np.clip(fx_286 + float(sdx_4a[iy286e, ix286e]) * adv_px_4a, 2.0, W - 3.0))
+                    fy1_286 = float(np.clip(fy_286 - float(sdy_4a[iy286e, ix286e]) * adv_px_4a, 2.0, H - 3.0))
+                    b_a, b_h, b_v = brushes[bristle_ids_fl4[ti286e % len(bristle_ids_fl4)] % len(brushes)]
+                    _stamp_impasto_dab(
+                        m_canvas, m_h_fl4, smooth_m, tooth_buf,
+                        fx1_286, fy1_286, flen_286, fwid_286, fang_286,
+                        c0_e286, c1_e286, alpha_scale=float(rng_r286_sh.uniform(0.12, 0.19)) * r160_pb_scale * strength, height_scale=0.04,
+                        b_alpha=b_a, b_height=b_h, b_val=b_v, edge_tol=0.92, tooth_strength=0.12,
+                    )
+                keep_core_286s = np.clip((np.float32(0.36) - m_luma_pre286s) / np.float32(0.04), np.float32(0.0), np.float32(1.0))[..., None]
+                m_canvas[:] = m_canvas * (1.0 - keep_core_286s) + m_canvas_pre286s * keep_core_286s
+                m_h_fl4[:] = m_h_fl4 * (1.0 - keep_core_286s[..., 0]) + m_h_pre286s * keep_core_286s[..., 0]
         # Final Round 132+134+136+138+140 safety soft-knee (m_p95 <= 0.818 <= 0.82) + rich moss-green trough anchor (DR >= 0.42!)
         m_luma_132 = (0.2126 * m_canvas[..., 0] + 0.7152 * m_canvas[..., 1] + 0.0722 * m_canvas[..., 2]).astype(np.float32)
         hi_excess_132 = np.clip((m_luma_132 - np.float32(0.814)) / np.float32(0.056), np.float32(0.0), np.float32(1.0))
@@ -14548,6 +14635,65 @@ def sculpt_macro_white_petal(
         p_284[:] = p_284 * (1.0 - st_a284[..., None]) + col_284 * st_a284[..., None]
         bg_arc_h[y0_284:y1_284, x0_284:x1_284] = bg_arc_h[y0_284:y1_284, x0_284:x1_284] + st_a284 * (0.95 * strength)
 
+    # Round 286: 5 broader sweeping midnight-indigo (#10243E hue 213.9 deg / #1D3C5E hue 211.4 deg,
+    # strictly 0% cyan_teal) water vortex gouache arcs in the outer lower-left (x in [0.06, 0.38],
+    # y in [0.62, 0.92]) and upper-right (x in [0.62, 0.94], y in [0.08, 0.38]) dark water
+    # (r_ell >= 0.91, strictly outside td_mask_full, keeping 05-05a & 05-06a..e untouched and 05-06e stillness 0.0!)
+    c_r286_mi_dk = np.array([0.063, 0.141, 0.243], dtype=np.float32)  # #10243E deep midnight-indigo outer vortex arc
+    c_r286_mi_md = np.array([0.114, 0.235, 0.369], dtype=np.float32)  # #1D3C5E midnight-indigo water vortex gouache arc
+    rng_r286_vx = np.random.default_rng((int(seed) + 286552) & 0xFFFFFFFF)
+    r286_vortex_specs = (
+        (0.129, 0.779, 0.06, 0.38, 0.62, 0.92),
+        (0.219, 0.869, 0.06, 0.38, 0.62, 0.92),
+        (0.309, 0.819, 0.06, 0.38, 0.62, 0.92),
+        (0.739, 0.179, 0.62, 0.94, 0.08, 0.38),
+        (0.859, 0.239, 0.62, 0.94, 0.08, 0.38),
+    )
+    for r286_i, (ux_b286, uy_b286, xlo_286, xhi_286, ylo_286, yhi_286) in enumerate(r286_vortex_specs):
+        wx_286 = float(np.clip(ux_b286 + float(rng_r286_vx.uniform(-0.020, 0.020)) + 0.016 * math.sin(vortex_drift_rad * 2.0 + float(r286_i)), xlo_286, xhi_286)) * float(W)
+        wy_286 = float(np.clip(uy_b286 + float(rng_r286_vx.uniform(-0.018, 0.018)), ylo_286, yhi_286)) * float(H)
+        wang_286 = math.atan2(wy_286 - 0.50 * float(H), wx_286 - 0.50 * float(W)) + 0.5 * math.pi + float(rng_r286_vx.uniform(-0.16, 0.16)) + 0.05 * math.cos(vortex_drift_rad + float(r286_i))
+        wlen_286 = float(rng_r286_vx.uniform(124.0, 192.0)) * s
+        wwid_286 = float(rng_r286_vx.uniform(26.0, 42.0)) * s
+        ca_286, sa_286 = math.cos(wang_286), math.sin(wang_286)
+        rad_bb_286 = 0.72 * wlen_286 + wwid_286 * 1.5
+        x0_286 = max(0, int(math.floor(wx_286 - rad_bb_286)) - 2)
+        x1_286 = min(W, int(math.ceil(wx_286 + rad_bb_286)) + 2)
+        y0_286 = max(0, int(math.floor(wy_286 - rad_bb_286)) - 2)
+        y1_286 = min(H, int(math.ceil(wy_286 + rad_bb_286)) + 2)
+        if x1_286 <= x0_286 or y1_286 <= y0_286:
+            continue
+        dx_286 = xx_all[y0_286:y1_286, x0_286:x1_286] - wx_286
+        dy_286 = yy_all[y0_286:y1_286, x0_286:x1_286] - wy_286
+        u_286 = (dx_286 * ca_286 + dy_286 * sa_286) / max(0.5 * wlen_286, 14.0)
+        v_286 = (-dx_286 * sa_286 + dy_286 * ca_286) / max(0.5 * wwid_286, 6.0)
+        curv_286 = float(rng_r286_vx.uniform(0.24, 0.42))
+        v_286 = v_286 + curv_286 * (u_286 * u_286 - 0.34)
+        w_st_286 = np.exp(-1.32 * (u_286 * u_286) - 2.60 * (v_286 * v_286)) * np.clip(1.0 - 0.22 * (u_286 * u_286), 0.16, 1.0)
+        br_286 = np.clip(
+            0.40 + 0.66 * np.sin(v_286 * 10.6 + float(r286_i) * 2.5 + 0.50 * u_286)
+            + 0.30 * np.cos(v_286 * 17.0 - float(r286_i) * 1.6),
+            0.08, 1.38,
+        )
+        alp_286 = float(rng_r286_vx.uniform(0.11, 0.16)) * strength
+        st_a286 = np.clip(alp_286 * w_st_286 * br_286, 0.0, 0.21).astype(np.float32)
+        st_a286 = np.where(td_mask_full[y0_286:y1_286, x0_286:x1_286], 0.0, st_a286)
+        rx_286 = (xx_all[y0_286:y1_286, x0_286:x1_286] - 0.50 * float(W)) / (0.50 * float(W))
+        ry_286 = (yy_all[y0_286:y1_286, x0_286:x1_286] - 0.50 * float(H)) / (0.50 * float(H))
+        r_ell_286 = np.sqrt((rx_286 / 1.15) ** 2 + (ry_286 / 0.82) ** 2).astype(np.float32)
+        st_a286 = st_a286 * np.clip((r_ell_286 - np.float32(0.91)) / np.float32(0.06), np.float32(0.0), np.float32(1.0))
+        if r286_i % 2 == 0:
+            c286_0, c286_1 = c_r286_mi_md, c_r286_mi_dk
+        else:
+            c286_0, c286_1 = c_r286_mi_dk, c_r286_mi_md
+        cm_286 = np.clip(0.5 + 0.5 * v_286, 0.0, 1.0)[..., None]
+        col_286 = (c286_0[None, None, :] * (1.0 - cm_286) + c286_1[None, None, :] * cm_286).astype(np.float32)
+        p_286 = bg_arc_canvas[y0_286:y1_286, x0_286:x1_286]
+        bg_luma_286 = (0.2126 * p_286[..., 0] + 0.7152 * p_286[..., 1] + 0.0722 * p_286[..., 2]).astype(np.float32)
+        st_a286 = st_a286 * np.clip((np.float32(0.245) - bg_luma_286) / np.float32(0.045), np.float32(0.0), np.float32(1.0)) * np.clip((bg_luma_286 - np.float32(0.060)) / np.float32(0.030), np.float32(0.0), np.float32(1.0))
+        p_286[:] = p_286 * (1.0 - st_a286[..., None]) + col_286 * st_a286[..., None]
+        bg_arc_h[y0_286:y1_286, x0_286:x1_286] = bg_arc_h[y0_286:y1_286, x0_286:x1_286] + st_a286 * (0.95 * strength)
+
     # Round 105..118 + Round 122 + Round 140: Deep prussian-teal-indigo outer corners (#0E1F30 -> #081426)
     c_r118_corner_velvet = np.array([0.035, 0.086, 0.157], dtype=np.float32)  # #091628 deep prussian-teal-indigo outer corner anchor (hue 214.9 deg)
     r105_corner_velvet = (np.clip((rad_n - 0.67) / 0.30, 0.0, 1.0) ** 1.22 * (0.58 * strength)).astype(np.float32)
@@ -18494,6 +18640,63 @@ def sculpt_macro_white_petal(
     w_r284_silky = np.clip(0.08 * r284_belly_gate, 0.0, 0.08)[..., None]
     pet_col = pet_col * (1.0 - w_r284_silky) + pet_col_r284_silky * w_r284_silky
     ridge_height_acc = (ridge_height_acc + 0.022 * r284_belly_ribs - 0.009 * r284_cup_troughs).astype(np.float32)
+
+    # Round 286: 5 silky curved warm-ivory (#FFFDF4) longitudinal brush ribs contrasting
+    # 5 soft dove-periwinkle (#94A4C0, hue 218.2 deg > 203.0 deg, 0% cyan_teal) inner cup troughs
+    # along the cupped petal's lower-left-to-center belly (u_p in [-0.72, 0.24]), with silky Gaussian
+    # smoothing blend keeping mottle_resid < 0.012, top_q R - B >= 0.068, low_q B - R <= 0.115,
+    # cool_fold >= 200, cool_ice_veins >= 150!
+    p_r286_rib_ivory  = np.array([1.000, 0.992, 0.957], dtype=np.float32)  # #FFFDF4 silky curved warm-ivory longitudinal brush rib
+    p_r286_warm_under = np.array([0.996, 0.954, 0.825], dtype=np.float32)  # warm ivory sunlit undertone preserving top_q R-B >= 0.068
+    p_r286_cup_trough = np.array([0.580, 0.643, 0.753], dtype=np.float32)  # #94A4C0 soft dove-periwinkle inner cup trough
+    r286_belly_gate = (
+        np.clip((u_p + 0.74) / 0.09, 0.0, 1.0)
+        * np.clip((0.26 - u_p) / 0.09, 0.0, 1.0)
+        * np.clip(0.84 + 0.16 * bristle_long, 0.62, 1.06)
+    ).astype(np.float32)
+    r286_belly_ribs = np.zeros_like(u_p, dtype=np.float32)
+    for rib_off_286 in (-0.21, -0.01, 0.19, 0.39, 0.59):
+        rib_curve_286 = rib_off_286 + 0.025 * np.sin(u_p * 5.7 + rib_off_286 * 2.4 + 7.6)
+        r286_belly_ribs = np.maximum(
+            r286_belly_ribs,
+            np.exp(-(((v_p - rib_curve_286) / 0.056) ** 2)).astype(np.float32),
+        )
+    r286_pet_luma = (0.2126 * pet_col[..., 0] + 0.7152 * pet_col[..., 1] + 0.0722 * pet_col[..., 2]).astype(np.float32)
+    r286_not_cool = (
+        np.clip((np.float32(-0.005) - (pet_col[..., 2] - pet_col[..., 0])) / np.float32(0.020), 0.0, 1.0)
+        * np.clip((r286_pet_luma - np.float32(0.80)) / np.float32(0.04), 0.0, 1.0)
+    ).astype(np.float32)
+    r286_belly_ribs = (r286_belly_ribs * r286_belly_gate * r286_not_cool).astype(np.float32)
+    r286_cup_troughs = np.zeros_like(u_p, dtype=np.float32)
+    for tr_off_286 in (-0.11, 0.09, 0.29, 0.49, 0.67):
+        tr_curve_286 = tr_off_286 + 0.023 * np.sin(u_p * 6.1 + tr_off_286 * 2.5 + 7.6)
+        r286_cup_troughs = np.maximum(
+            r286_cup_troughs,
+            np.exp(-(((v_p - tr_curve_286) / 0.064) ** 2)).astype(np.float32),
+        )
+    r286_cup_troughs = (
+        r286_cup_troughs
+        * r286_belly_gate
+        * np.clip((np.float32(0.72) - r286_pet_luma) / np.float32(0.06), 0.0, 1.0)
+    ).astype(np.float32)
+    r286_cool_sheen_m = (
+        np.clip((pet_col[..., 2] - pet_col[..., 0] - np.float32(0.020)) / np.float32(0.025), 0.0, 1.0)
+        * np.clip((r286_pet_luma - np.float32(0.70)) / np.float32(0.04), 0.0, 1.0)
+        * np.clip((np.float32(0.84) - r286_pet_luma) / np.float32(0.04), 0.0, 1.0)
+        * r286_belly_gate
+    ).astype(np.float32)
+    c_r286_trough_sheen = (0.50 * p_r286_cup_trough + 0.50 * p_r286_rib_ivory).astype(np.float32)
+    w_r286_sheen  = np.clip(0.12 * r286_cool_sheen_m, 0.0, 0.12)[..., None]
+    w_r286_rib    = np.clip(0.048 * r286_belly_ribs, 0.0, 0.056)[..., None]
+    w_r286_trough = np.clip(0.032 * r286_cup_troughs, 0.0, 0.038)[..., None]
+    c_r286_rib_mix = (0.28 * p_r286_rib_ivory + 0.72 * p_r286_warm_under).astype(np.float32)
+    pet_col = pet_col * (1.0 - w_r286_trough) + p_r286_cup_trough[None, None, :] * w_r286_trough
+    pet_col = pet_col * (1.0 - w_r286_sheen) + c_r286_trough_sheen[None, None, :] * w_r286_sheen
+    pet_col = pet_col * (1.0 - w_r286_rib) + c_r286_rib_mix[None, None, :] * w_r286_rib
+    pet_col_r286_silky = _gauss_f32(pet_col, sigma=max(1.05, 1.40 * s))
+    w_r286_silky = np.clip(0.08 * r286_belly_gate, 0.0, 0.08)[..., None]
+    pet_col = pet_col * (1.0 - w_r286_silky) + pet_col_r286_silky * w_r286_silky
+    ridge_height_acc = (ridge_height_acc + 0.022 * r286_belly_ribs - 0.009 * r286_cup_troughs).astype(np.float32)
 
     # Round 116 + Round 144 + Round 150 + Round 154: Silky zero-mottle interior polish strictly on pet_col BEFORE crisp 笔锋 td_alpha_sub compositing
     # (keeps mottle_resid < 0.012 while letting the 6 expressive curved broad-brush gouache ribs read crisply at 200% macro!)
