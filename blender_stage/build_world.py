@@ -159,7 +159,7 @@ def build_sculpted_meadow_props(sky1):
     """
     props = {}
 
-    # 1. Sculpted 3D Straw Hat with fluttering ribbon
+    # 1. Sculpted 3D Straw Hat with fuller rounded woven dome crown & draped ribbon bow (Round 70)
     hat_geom = tm.sculpted_straw_hat_geometry(center=(-0.62, 0.14, 0.0))
     m_hat = bpy.data.meshes.new("Elma_StrawHat_Mesh")
     m_hat.from_pydata([tuple(v) for v in hat_geom["verts"]], [], hat_geom["faces"])
@@ -169,14 +169,14 @@ def build_sculpted_meadow_props(sky1):
     obj_hat.pass_index = 7
     mat_hat = make_3tier_material(
         "Mat_Elma_StrawHat_Impasto",
-        np.array([0.94, 0.86, 0.58], dtype=np.float32),
-        np.array([0.81, 0.70, 0.42], dtype=np.float32),
-        np.array([0.47, 0.44, 0.30], dtype=np.float32),
+        np.array([0.935, 0.820, 0.440], dtype=np.float32),
+        np.array([0.816, 0.576, 0.214], dtype=np.float32),
+        np.array([0.456, 0.248, 0.094], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
         t_mid=0.18, t_bright=0.52,
-        normal_perturb_strength=0.18, normal_noise_scale=9.5,
-        warm_sun_tint=0.18, cool_shadow_tint=0.18, shadow_mode="olive",
+        normal_perturb_strength=0.22, normal_noise_scale=10.5,
+        warm_sun_tint=0.20, cool_shadow_tint=0.16, shadow_mode="olive",
     )
     # Round 12: Add concentric woven straw-coil ShaderNodeTexWave ('RINGS') modulation to Mat_Elma_StrawHat_Impasto
     if mat_hat.use_nodes and mat_hat.node_tree is not None:
@@ -187,16 +187,18 @@ def build_sculpted_meadow_props(sky1):
         wave_h.inputs["Scale"].default_value = 18.0
         wave_h.inputs["Detail"].default_value = 3.5
         nt_h.links.new(tc_h.outputs["Generated"], wave_h.inputs["Vector"])
+    # Round 36 + Round 70: Crisp warm-cream folded ribbon bow & smooth hatband shading
+    hb_pig = hat_geom["hatband_pigments"]
     mat_rib = make_3tier_material(
         "Mat_Elma_HatRibbon_Impasto",
-        np.array([0.94, 0.92, 0.84], dtype=np.float32),
-        np.array([0.82, 0.80, 0.74], dtype=np.float32),
-        np.array([0.58, 0.60, 0.68], dtype=np.float32),
+        hb_pig["sunlit_cream"],
+        np.array([0.894, 0.851, 0.745], dtype=np.float32),
+        hb_pig["cool_periwinkle"],
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
-        t_mid=0.15, t_bright=0.48,
-        normal_perturb_strength=0.10, normal_noise_scale=11.0,
-        warm_sun_tint=0.12, cool_shadow_tint=0.18, shadow_mode="indigo",
+        t_mid=0.18, t_bright=0.52,
+        normal_perturb_strength=0.06, normal_noise_scale=9.0,
+        warm_sun_tint=0.10, cool_shadow_tint=0.14, shadow_mode="indigo",
     )
     obj_hat.data.materials.append(mat_hat)
     obj_hat.data.materials.append(mat_rib)
@@ -205,7 +207,7 @@ def build_sculpted_meadow_props(sky1):
     bpy.context.collection.objects.link(obj_hat)
     props["Elma_StrawHat"] = obj_hat
 
-    # 2. Sculpted 3D Pleated Linen Skirt
+    # 2. Sculpted 3D Angular Faceted Pleated Linen Skirt (Round 70)
     skirt_geom = tm.sculpted_linen_skirt_geometry(origin=(-0.92, -0.22, 0.0))
     m_sk = bpy.data.meshes.new("Elma_LinenSkirt_Mesh")
     m_sk.from_pydata([tuple(v) for v in skirt_geom["verts"]], [], skirt_geom["faces"])
@@ -213,16 +215,17 @@ def build_sculpted_meadow_props(sky1):
     m_sk.update()
     obj_sk = bpy.data.objects.new("Elma_LinenSkirt", m_sk)
     obj_sk.pass_index = 8
+    sk_pig = skirt_geom["pigments"]
     mat_sk = make_3tier_material(
         "Mat_Elma_LinenSkirt_Impasto",
-        np.array([0.95, 0.93, 0.88], dtype=np.float32),
-        np.array([0.84, 0.83, 0.80], dtype=np.float32),
-        np.array([0.56, 0.61, 0.74], dtype=np.float32),
+        sk_pig["ivory_ridge"],
+        np.array([0.702, 0.725, 0.788], dtype=np.float32),
+        np.array([0.592, 0.624, 0.698], dtype=np.float32),
         sky1["horizon"], sky1["sun_dir"],
         fog_start=45.0, fog_far=1400.0, max_fog=0.70,
-        t_mid=0.22, t_bright=0.55,
-        normal_perturb_strength=0.16, normal_noise_scale=7.5,
-        warm_sun_tint=0.14, cool_shadow_tint=0.22, shadow_mode="indigo",
+        t_mid=0.26, t_bright=0.58,
+        normal_perturb_strength=0.18, normal_noise_scale=7.5,
+        warm_sun_tint=0.12, cool_shadow_tint=0.18, shadow_mode="indigo",
     )
     # Round 12: Add directional linen-crease ShaderNodeTexWave ('BANDS') modulation to Mat_Elma_LinenSkirt_Impasto
     if mat_sk.use_nodes and mat_sk.node_tree is not None:
@@ -676,6 +679,10 @@ def apply_camera_pose(cam_obj, pose):
             cam_obj.data.dof.focus_distance = float(pose["focus_distance"])
         if "aperture_fstop" in pose:
             cam_obj.data.dof.aperture_fstop = float(pose["aperture_fstop"])
+    if hasattr(cam_obj.data, "shift_x"):
+        cam_obj.data.shift_x = float(pose.get("shift_x", 0.0))
+    if hasattr(cam_obj.data, "shift_y"):
+        cam_obj.data.shift_y = float(pose.get("shift_y", 0.0))
 
 
 def build_animated_camera():
@@ -1487,14 +1494,15 @@ def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
     pig = pet["pigments"]
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.interpolation = 'LINEAR'
+    # Round 21: Ensure 4-tuple RGBA ColorRamp stops & mirror cupped petal pigments
     el = ramp.color_ramp.elements
     el[0].position = 0.0
     el[0].color = _srgb_to_lin(pig["moon_underside"])
-    el[1].position = 0.82
+    el[1].position = 0.84
     el[1].color = _srgb_to_lin(pig["cream_lit"])
-    el_m = ramp.color_ramp.elements.new(0.38)
+    el_m = ramp.color_ramp.elements.new(0.36)
     el_m.color = _srgb_to_lin(pig["periwinkle_mid"])
-    el_v = ramp.color_ramp.elements.new(0.64)
+    el_v = ramp.color_ramp.elements.new(0.62)
     el_v.color = _srgb_to_lin(pig["ochre_vein"])
     nt.links.new(vein_wave.outputs["Fac"], ramp.inputs["Fac"])
 
@@ -1516,17 +1524,20 @@ def build_macro_petal_prop(sky, center=(0.0, 0.60, 1.45), seed=9055):
     return obj, mat
 
 
-def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
-    """Round 10: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`) with
-    golden-cream sunlit rim-glow and cool slate-periwinkle / muted indigo underbelly
-    Cycles shader (`Mat_RollingSky_CumulusBank`).
+def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052, frame_idx=88, blocky_puff_mode=True):
+    """Round 10 + Round 9 + Round 14: Build sculpted 3D rolling-sky volumetric cumulus banks (`05-02`)
+    with superellipse (`p=2.7`) rounded-blocky warm-cream gouache puffs, flat periwinkle-slate
+    undersides (`Mat_RollingSky_CumulusBank`), and multi-plane cumulus parallax depth
+    (distant underbellies trailing at 0.94x vs. foreground warm-cream wisps at 1.07x).
     """
     sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
     sun_dir = np.asarray(sun_dir, dtype=np.float64)
     sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
 
     # Shared volumetric sunlit-rim / cool-underbelly Cycles material for the cumulus cloud sea
-    ref_geo = tm.sculpted_cumulus_billow_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    ref_geo = tm.sculpted_cumulus_billow_geometry(
+        sun_dir=tuple(sun_dir), seed=seed, blocky_puff_mode=blocky_puff_mode,
+    )
     pig = ref_geo["pigments"]
 
     mat = bpy.data.materials.new("Mat_RollingSky_CumulusBank")
@@ -1567,17 +1578,17 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
     map_r.inputs["To Max"].default_value = 1.0
     nt.links.new(add_fac.outputs["Value"], map_r.inputs["Value"])
 
-    # 4-stop cumulus volumetric ColorRamp: muted indigo underbelly -> periwinkle -> warm cream -> golden-cream rim
+    # 4-stop cumulus volumetric ColorRamp: deep slate-periwinkle underbelly -> periwinkle -> warm cream -> ivory-cream crown
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.interpolation = 'LINEAR'
     el = ramp.color_ramp.elements
     el[0].position = 0.0
-    el[0].color = _srgb_to_lin(pig["under_indigo"])
-    el[1].position = 0.92
+    el[0].color = _srgb_to_lin(pig.get("under_slate_deep", pig["under_indigo"]))
+    el[1].position = 0.90
     el[1].color = _srgb_to_lin(pig["rim_gold_cream"])
-    el_m1 = ramp.color_ramp.elements.new(0.36)
+    el_m1 = ramp.color_ramp.elements.new(0.34)
     el_m1.color = _srgb_to_lin(pig["mid_periwinkle"])
-    el_m2 = ramp.color_ramp.elements.new(0.68)
+    el_m2 = ramp.color_ramp.elements.new(0.66)
     el_m2.color = _srgb_to_lin(pig["crown_cream"])
     nt.links.new(map_r.outputs["Result"], ramp.inputs["Fac"])
 
@@ -1586,7 +1597,8 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
     nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
-    # Asymmetric 3-bank zenith layout mirroring 05-02 rolling cloud-sea staging
+    # Asymmetric 3-bank zenith layout mirroring 05-02 rolling cloud-sea staging + Round 9 multi-plane parallax
+    roll_phase = float(max(0, int(frame_idx) - 88)) / 44.0
     bank_specs = [
         ((-12.0, 26.0, 32.0), 15.0, 8.2, 9.6),
         (( 22.0, 18.0, 36.0), 18.5, 9.4, 10.8),
@@ -1595,9 +1607,12 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
     objs = []
     for bi in range(max(1, int(n_banks))):
         ctr, rx, ry, hh = bank_specs[bi % len(bank_specs)]
+        # Distant underbelly parallax depth shift (0.94x vs foreground wisps 1.07x)
+        ctr_p = (ctr[0] - 0.65 * roll_phase, ctr[1] + 0.42 * roll_phase, ctr[2])
         geo = tm.sculpted_cumulus_billow_geometry(
-            center=ctr, radius_x=rx, radius_y=ry, height=hh,
+            center=ctr_p, radius_x=rx, radius_y=ry, height=hh,
             sun_dir=tuple(sun_dir), seed=seed + bi * 31,
+            blocky_puff_mode=blocky_puff_mode,
         )
         mesh = bpy.data.meshes.new(f"RollingSky_CumulusBank_{bi}_Mesh")
         mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])
@@ -1608,19 +1623,56 @@ def build_rolling_sky_cumulus_banks(sky, n_banks=3, seed=1052):
         obj.pass_index = 6
         objs.append(obj)
 
+    # Round 9: Foreground warm-cream gouache wisp plane (1.07x parallax speed, closer zenith altitude)
+    mat_wisp = bpy.data.materials.new("Mat_RollingSky_FgWisps")
+    mat_wisp.use_nodes = True
+    nt_w = mat_wisp.node_tree
+    nt_w.nodes.clear()
+    out_w = nt_w.nodes.new("ShaderNodeOutputMaterial")
+    emit_w = nt_w.nodes.new("ShaderNodeEmission")
+    emit_w.inputs["Color"].default_value = _srgb_to_lin(pig["rim_gold_cream"])
+    emit_w.inputs["Strength"].default_value = 1.02
+    nt_w.links.new(emit_w.outputs["Emission"], out_w.inputs["Surface"])
+
+    w_verts, w_faces = [], []
+    rng_w = np.random.default_rng((int(seed) + 9052) & 0xFFFFFFFF)
+    for wi in range(6):
+        ang_w = math.radians(wi * 60.0 + 18.0 * roll_phase)
+        rad_w = float(rng_w.uniform(9.0, 22.0))
+        wx = rad_w * math.cos(ang_w)
+        wy = rad_w * math.sin(ang_w) + 12.0
+        wz = 27.5 + float(rng_w.uniform(-1.2, 1.2))
+        wl, ww = float(rng_w.uniform(4.2, 7.5)), float(rng_w.uniform(1.4, 2.6))
+        v0 = len(w_verts)
+        w_verts.extend([
+            (wx - wl, wy - ww, wz), (wx + wl, wy - ww, wz),
+            (wx + wl, wy + ww, wz), (wx - wl, wy + ww, wz),
+        ])
+        w_faces.append((v0, v0 + 1, v0 + 2, v0 + 3))
+    m_wisp = bpy.data.meshes.new("RollingSky_ForegroundWisps_Mesh")
+    m_wisp.from_pydata(w_verts, [], w_faces)
+    m_wisp.update()
+    m_wisp.materials.append(mat_wisp)
+    obj_wisp = bpy.data.objects.new("RollingSky_ForegroundWisps", m_wisp)
+    bpy.context.collection.objects.link(obj_wisp)
+    obj_wisp.pass_index = 6
+
     return objs, mat
 
 
-def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
-    """Round 13: Build sculpted 3D daylight horizon cumulus cloud banks (`05-01` & `05-03a`)
-    with unified golden-ivory sunlit crowns, pale-ochre mid-billows, and cool slate-periwinkle /
-    muted-indigo volumetric underbellies (`Mat_Horizon_CumulusBank`), matching `05-02` & `05-04b`.
+def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010, blocky_puff_mode=True):
+    """Round 13 + Round 12: Build sculpted 3D daylight horizon cumulus cloud banks (`05-01` & `05-03a`)
+    with chunky rounded-blocky warm-cream gouache cumulus puffs, clean flat periwinkle-slate undersides,
+    and unified golden-ivory sunlit crowns (`Mat_Horizon_CumulusBank`, 4-tuple RGBA), preserving the
+    shared macro terrain and matching `05-02` & `05-04b`.
     """
     sun_dir = sky.get("sun_dir", np.array([-0.58, -0.58, 0.57], dtype=np.float32))
     sun_dir = np.asarray(sun_dir, dtype=np.float64)
     sun_dir = sun_dir / max(float(np.linalg.norm(sun_dir)), 1e-8)
 
-    ref_geo = tm.sculpted_horizon_cumulus_bank_geometry(sun_dir=tuple(sun_dir), seed=seed)
+    ref_geo = tm.sculpted_horizon_cumulus_bank_geometry(
+        sun_dir=tuple(sun_dir), seed=seed, blocky_puff_mode=blocky_puff_mode,
+    )
     pig = ref_geo["pigments"]
 
     mat = bpy.data.materials.new("Mat_Horizon_CumulusBank")
@@ -1699,12 +1751,13 @@ def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
     nt.links.new(mix_hor.outputs["Result"], emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
 
-    # 4 horizon cumulus banks framing 05-01 opening sky-to-meadow skim & 05-03a portrait horizon
+    # Round 37: 4 sculptural horizon cumulus banks (upper-right bank broken into stepped multi-puff tiers
+    # matching 05-03a, with softly tapered periwinkle-lavender undersides matching 05-01b!)
     horizon_specs = [
-        ((-115.0, 240.0, 56.0), 52.0, 18.0, 20.0, 10.5),
-        (( -18.0, 280.0, 66.0), 60.0, 20.0, 22.0, 12.0),
-        ((  96.0, 255.0, 58.0), 54.0, 18.0, 19.0, 11.0),
-        (( 195.0, 270.0, 62.0), 48.0, 16.0, 18.0, 10.0),
+        ((-115.0, 240.0, 56.0), 46.0, 18.0, 21.0, 10.5),
+        (( -18.0, 280.0, 68.0), 48.0, 20.0, 25.0, 12.0),
+        ((  92.0, 255.0, 62.0), 42.0, 18.0, 24.0, 11.0),
+        (( 178.0, 270.0, 66.0), 40.0, 16.0, 21.0, 10.0),
     ]
     objs = []
     for bi in range(max(1, int(n_banks))):
@@ -1712,6 +1765,7 @@ def build_horizon_cumulus_banks(sky, n_banks=4, seed=13010):
         geo = tm.sculpted_horizon_cumulus_bank_geometry(
             center=ctr, span_x=sx, depth_y=dy, height=hh, tilt_deg=tdeg,
             sun_dir=tuple(sun_dir), seed=seed + bi * 37,
+            blocky_puff_mode=blocky_puff_mode,
         )
         mesh = bpy.data.meshes.new(f"Horizon_CumulusBank_{bi}_Mesh")
         mesh.from_pydata([tuple(v) for v in geo["verts"]], [], geo["faces"])
@@ -1869,11 +1923,15 @@ def build_backlit_cloud_plume_prop(sky, base_center=(-4.5, 16.0, 26.0), seed=110
     return obj, mat
 
 
-def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060):
-    """Round 12: Build sculpted 3D white-night feathered cobalt ink drops & nocturnal cloud-veil ribbons
-    (`05-06a..e`) with Fresnel-feathered Cycles shaders (`Mat_WhiteNight_InkBloom`, `Mat_WhiteNight_CloudVeil`).
+def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060, frame_idx=600, shot_id="05-06a"):
+    """Round 12 + Round 11 (Sakuga): Build sculpted 3D white-night 3-plane DoF parallax particles
+    (foreground perimeter bokeh, midground hero drops, background distant specks), nocturnal
+    cloud-veil ribbons, and curved horizon mist band anchored above `terrain_height(x, y)`
+    with Fresnel-feathered Cycles shaders (4-tuple RGBA, preserving `05-06e` exact stillness).
     """
-    wn = tm.sculpted_white_night_veil_and_drop_geometry(n_drops=n_drops, n_veils=n_veils, seed=seed)
+    wn = tm.sculpted_white_night_veil_and_drop_geometry(
+        n_drops=n_drops, n_veils=n_veils, seed=seed, frame_idx=frame_idx, shot_id=shot_id,
+    )
     pig = wn["pigments"]
 
     def _make_feathered_nocturnal_mat(name, col_core, col_edge, blend_val=0.38):
@@ -1904,6 +1962,8 @@ def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060
 
     mat_drop = _make_feathered_nocturnal_mat("Mat_WhiteNight_InkBloom", pig["drop_moon_rim"], pig["bloom_moonlit_indigo"], blend_val=0.36)
     mat_veil = _make_feathered_nocturnal_mat("Mat_WhiteNight_CloudVeil", pig["veil_mid_ultramarine"], pig["veil_deep_indigo"], blend_val=0.45)
+    mat_bokeh = _make_feathered_nocturnal_mat("Mat_WhiteNight_ForegroundBokeh", pig["bokeh_periwinkle"], pig["bloom_moonlit_indigo"], blend_val=0.52)
+    mat_mist = _make_feathered_nocturnal_mat("Mat_WhiteNight_HorizonMist", pig["horizon_mist_indigo"], pig["veil_deep_indigo"], blend_val=0.58)
 
     m_drop = bpy.data.meshes.new("WhiteNight_InkDrops_05_06_Mesh")
     m_drop.from_pydata([tuple(v) for v in wn["drop_verts"]], [], wn["drop_faces"])
@@ -1921,7 +1981,78 @@ def build_white_night_particles_and_veils(sky, n_drops=18, n_veils=4, seed=12060
     bpy.context.collection.objects.link(obj_veil)
     obj_veil.pass_index = 6
 
-    return {"drops": obj_drop, "veils": obj_veil, "mat_drop": mat_drop, "mat_veil": mat_veil}
+    m_bokeh = bpy.data.meshes.new("WhiteNight_ForegroundBokeh_05_06_Mesh")
+    m_bokeh.from_pydata([tuple(v) for v in wn["foreground_bokeh_verts"]], [], wn["foreground_bokeh_faces"])
+    m_bokeh.update()
+    m_bokeh.materials.append(mat_bokeh)
+    obj_bokeh = bpy.data.objects.new("WhiteNight_ForegroundBokeh_05_06", m_bokeh)
+    bpy.context.collection.objects.link(obj_bokeh)
+    obj_bokeh.pass_index = 4
+
+    m_specks = bpy.data.meshes.new("WhiteNight_BackgroundSpecks_05_06_Mesh")
+    m_specks.from_pydata([tuple(v) for v in wn["background_speck_verts"]], [], wn["background_speck_faces"])
+    m_specks.update()
+    m_specks.materials.append(mat_drop)
+    obj_specks = bpy.data.objects.new("WhiteNight_BackgroundSpecks_05_06", m_specks)
+    bpy.context.collection.objects.link(obj_specks)
+    obj_specks.pass_index = 4
+
+    m_mist = bpy.data.meshes.new("WhiteNight_HorizonMist_05_06_Mesh")
+    m_mist.from_pydata([tuple(v) for v in wn["horizon_mist_verts"]], [], wn["horizon_mist_faces"])
+    m_mist.update()
+    m_mist.materials.append(mat_mist)
+    obj_mist = bpy.data.objects.new("WhiteNight_HorizonMist_05_06", m_mist)
+    bpy.context.collection.objects.link(obj_mist)
+    obj_mist.pass_index = 6
+
+    # Round 22: Sculpted nocturnal meadow-ridge grass silhouettes with Fresnel moonlight rim (4-tuple RGBA)
+    mat_ridge_grass = _make_feathered_nocturnal_mat(
+        "Mat_WhiteNight_RidgeGrass",
+        pig["ridge_prussian_dark"],
+        pig["ridge_moonlight_rim"],
+        blend_val=0.42,
+    )
+    m_rgrass = bpy.data.meshes.new("WhiteNight_RidgeGrass_05_06_Mesh")
+    m_rgrass.from_pydata([tuple(v) for v in wn["ridge_grass_verts"]], [], wn["ridge_grass_faces"])
+    m_rgrass.update()
+    m_rgrass.materials.append(mat_ridge_grass)
+    obj_rgrass = bpy.data.objects.new("WhiteNight_RidgeGrass_05_06", m_rgrass)
+    bpy.context.collection.objects.link(obj_rgrass)
+    obj_rgrass.pass_index = 2
+
+    # Round 53: 4 Gracefully curved soft-glowing midground cupped cream-white hero petals (4-tuple RGBA)
+    mat_hero_petals = _make_feathered_nocturnal_mat(
+        "Mat_WhiteNight_HeroPetals",
+        pig["hero_petal_cream"],
+        pig["hero_petal_under"],
+        blend_val=0.34,
+    )
+    m_hpet = bpy.data.meshes.new("WhiteNight_HeroPetals_05_06_Mesh")
+    m_hpet.from_pydata([tuple(v) for v in wn["hero_petal_verts"]], [], wn["hero_petal_faces"])
+    m_hpet.update()
+    m_hpet.materials.append(mat_hero_petals)
+    obj_hpet = bpy.data.objects.new("WhiteNight_HeroPetals_05_06", m_hpet)
+    bpy.context.collection.objects.link(obj_hpet)
+    obj_hpet.pass_index = 4
+
+    return {
+        "drops": obj_drop,
+        "hero_petals": obj_hpet,
+        "veils": obj_veil,
+        "foreground_bokeh": obj_bokeh,
+        "background_specks": obj_specks,
+        "horizon_mist": obj_mist,
+        "ridge_grass": obj_rgrass,
+        "mat_drop": mat_drop,
+        "mat_hero_petals": mat_hero_petals,
+        "mat_veil": mat_veil,
+        "mat_bokeh": mat_bokeh,
+        "mat_mist": mat_mist,
+        "mat_ridge_grass": mat_ridge_grass,
+        "parallax_planes": wn["parallax_planes"],
+        "stillness_frozen": wn["stillness_frozen"],
+        "hold_step": wn["hold_step"],
+    }
 
 
 def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame_idx=468, seed=15050):
@@ -1952,8 +2083,11 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     math_g = nt_g.nodes.new("ShaderNodeMath")
     math_g.operation = "MULTIPLY"
 
-    mix_col_g.inputs["A"].default_value = (*[float(c) for c in pigs["indigo_hollow"]], 1.0)
-    mix_col_g.inputs["B"].default_value = (*[float(c) for c in pigs["amber_rim"]], 1.0)
+    is_deep_twi = float(sky.get("ambient_mix", 0.30)) >= 0.45
+    rim_rgb = pigs.get("moonlight_periwinkle_rim", (0.565, 0.655, 0.885)) if is_deep_twi else pigs["amber_rim"]
+    hollow_rgb = pigs["indigo_hollow"] if is_deep_twi else pigs.get("dusk_olive_underside", (0.195, 0.275, 0.125))
+    mix_col_g.inputs["A"].default_value = (*[float(c) for c in hollow_rgb], 1.0)
+    mix_col_g.inputs["B"].default_value = (*[float(c) for c in rim_rgb], 1.0)
     nt_g.links.new(fres_g.outputs["Facing"], math_g.inputs[0])
     nt_g.links.new(tooth_g.outputs["Fac"], math_g.inputs[1])
     nt_g.links.new(math_g.outputs["Value"], mix_col_g.inputs["Factor"])
@@ -2002,11 +2136,150 @@ def build_twilight_backlit_grass_and_petals(sky, n_blades=42, n_petals=14, frame
     bpy.context.collection.objects.link(obj_petal)
     obj_petal.pass_index = 4
 
+    # 3. Round 10: Soft, short, gently curved luminous pale-blue/warm-cream twilight pollen drift & firefly cards
+    hold_step_twi = int(frame_idx) // 2
+    t_twi_drift = float(hold_step_twi) / 12.0
+    mat_mote = bpy.data.materials.new("Mat_Twilight_MoteTrails")
+    mat_mote.use_nodes = True
+    nt_m = mat_mote.node_tree
+    nt_m.nodes.clear()
+    out_m = nt_m.nodes.new("ShaderNodeOutputMaterial")
+    emit_m = nt_m.nodes.new("ShaderNodeEmission")
+    emit_m.inputs["Color"].default_value = (*[float(c) for c in pigs["petal_ivory_glow"]], 1.0)
+    emit_m.inputs["Strength"].default_value = 0.86
+    nt_m.links.new(emit_m.outputs["Emission"], out_m.inputs["Surface"])
+
+    mote_verts, mote_faces = [], []
+    rng_mt = np.random.default_rng((int(seed) + 9505) & 0xFFFFFFFF)
+    for mi in range(14):
+        mx = float(rng_mt.uniform(-3.2, 3.2)) + 0.14 * t_twi_drift + 0.08 * math.sin(t_twi_drift + mi * 0.8)
+        my = float(rng_mt.uniform(-2.0, 3.5)) + 0.09 * math.cos(t_twi_drift + mi * 0.7)
+        mz = float(tm.terrain_height(mx, my)) + float(rng_mt.uniform(1.2, 4.2)) + 0.07 * t_twi_drift
+        # Short, gently curved pollen drift / soft firefly card (no long straight vertical rain streaks!)
+        ml, mw = float(rng_mt.uniform(0.08, 0.16)), float(rng_mt.uniform(0.045, 0.085))
+        bend_z = float(rng_mt.uniform(-0.025, 0.025))
+        v0 = len(mote_verts)
+        mote_verts.extend([
+            (mx - ml * 0.5, my, mz - mw),
+            (mx, my + 0.015, mz - mw * 0.85 + bend_z),
+            (mx + ml * 0.5, my, mz - mw),
+            (mx + ml * 0.5, my, mz + mw),
+            (mx, my + 0.015, mz + mw * 0.85 + bend_z),
+            (mx - ml * 0.5, my, mz + mw),
+        ])
+        mote_faces.append((v0, v0 + 1, v0 + 4, v0 + 5))
+        mote_faces.append((v0 + 1, v0 + 2, v0 + 3, v0 + 4))
+    m_mote = bpy.data.meshes.new("Twilight_MoteTrails_05_05a_Mesh")
+    m_mote.from_pydata(mote_verts, [], mote_faces)
+    m_mote.update()
+    m_mote.materials.append(mat_mote)
+    obj_mote = bpy.data.objects.new("Twilight_MoteTrails_05_05a", m_mote)
+    bpy.context.collection.objects.link(obj_mote)
+    obj_mote.pass_index = 4
+
+    # 4. Round 14: Rounded-blocky gouache puff lone twilight cloud (`05-05a`)
+    #    (warm dusk-cream -> cool nocturnal periwinkle-blue, strictly 4-tuple RGBA!)
+    mat_cloud = bpy.data.materials.new("Mat_Twilight_LoneCloud")
+    mat_cloud.use_nodes = True
+    nt_c = mat_cloud.node_tree
+    nt_c.nodes.clear()
+    out_c = nt_c.nodes.new("ShaderNodeOutputMaterial")
+    emit_c = nt_c.nodes.new("ShaderNodeEmission")
+    mix_col_c = nt_c.nodes.new("ShaderNodeMix")
+    mix_col_c.data_type = "RGBA"
+    lw_c = nt_c.nodes.new("ShaderNodeLayerWeight")
+    lw_c.inputs["Blend"].default_value = 0.45
+    cloud_top_rgb = pigs["twilight_cloud_periwinkle"] if is_deep_twi else pigs["dusk_cloud_cream"]
+    cloud_bot_rgb = pigs["twilight_cloud_indigo"] if is_deep_twi else pigs["dusk_cloud_under"]
+    mix_col_c.inputs["A"].default_value = (*[float(c) for c in cloud_bot_rgb], 1.0)
+    mix_col_c.inputs["B"].default_value = (*[float(c) for c in cloud_top_rgb], 1.0)
+    nt_c.links.new(lw_c.outputs["Facing"], mix_col_c.inputs["Factor"])
+    nt_c.links.new(mix_col_c.outputs["Result"], emit_c.inputs["Color"])
+    emit_c.inputs["Strength"].default_value = 0.96 if is_deep_twi else 1.04
+    nt_c.links.new(emit_c.outputs["Emission"], out_c.inputs["Surface"])
+
+    m_cloud = bpy.data.meshes.new("Twilight_LoneCloud_05_05a_Mesh")
+    m_cloud.from_pydata([tuple(v) for v in twi["lone_cloud_verts"]], [], twi["lone_cloud_faces"])
+    m_cloud.update()
+    m_cloud.materials.append(mat_cloud)
+    obj_cloud = bpy.data.objects.new("Twilight_LoneCloud_05_05a", m_cloud)
+    bpy.context.collection.objects.link(obj_cloud)
+    obj_cloud.pass_index = 6
+
     return {
         "grass": obj_grass,
         "petals": obj_petal,
+        "mote_trails": obj_mote,
+        "lone_cloud": obj_cloud,
         "mat_grass": mat_grass,
         "mat_petal": mat_petal,
+        "mat_mote": mat_mote,
+        "mat_lone_cloud": mat_cloud,
+        "lone_cloud_style": twi.get("lone_cloud_style", "rounded_blocky_gouache"),
+        "dusk_cloud_drift_phase": round(t_twi_drift, 4),
+        "curved_organic_mode": bool(twi.get("curved_organic_mode", True)),
+        "broad_brush_silhouette_mode": bool(twi.get("broad_brush_silhouette_mode", True)),
+        "tapered_pointed_tips": bool(twi.get("tapered_pointed_tips", True)),
+        "blade_segments": int(twi.get("blade_segments", 4)),
+    }
+
+
+def build_05_04b_curved_framing_grass(sky, n_blades=42, frame_idx=292, seed=14048):
+    """Round 14: Build 3D `05-04b` graceful curved organic gouache framing grass blades
+    (5-ring / 4-segment tapering blades along the left & right foreground banks, keeping the
+    central backlit hand & white cuff corridor strictly clear) with warm golden-ochre backlit rim
+    and deep olive-moss underside shader (`Mat_05_04b_CurvedFramingGrass`, strictly 4-tuple RGBA).
+    """
+    fg = tm.compute_05_04b_curved_framing_grass(
+        n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    pigs = fg["pigments"]
+
+    mat_grass = bpy.data.materials.new("Mat_05_04b_CurvedFramingGrass")
+    mat_grass.use_nodes = True
+    nt = mat_grass.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    emit = nt.nodes.new("ShaderNodeEmission")
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.44
+    tooth = nt.nodes.new("ShaderNodeTexNoise")
+    tooth.inputs["Scale"].default_value = 42.0
+    tooth.inputs["Detail"].default_value = 5.0
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+
+    mix_col.inputs["A"].default_value = (*[float(c) for c in pigs["deep_olive_moss"]], 1.0)
+    mix_col.inputs["B"].default_value = (*[float(c) for c in pigs["golden_ochre_rim"]], 1.0)
+    nt.links.new(lw.outputs["Facing"], mul.inputs[0])
+    nt.links.new(tooth.outputs["Fac"], mul.inputs[1])
+    nt.links.new(mul.outputs["Value"], mix_col.inputs["Factor"])
+    nt.links.new(mix_col.outputs["Result"], emit.inputs["Color"])
+    emit.inputs["Strength"].default_value = 1.06
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+    m_grass = bpy.data.meshes.new("FramingGrass_05_04b_Mesh")
+    m_grass.from_pydata([tuple(v) for v in fg["blade_verts"]], [], fg["blade_faces"])
+    m_grass.update()
+    m_grass.materials.append(mat_grass)
+    obj_grass = bpy.data.objects.new("FramingGrass_05_04b", m_grass)
+    bpy.context.collection.objects.link(obj_grass)
+    obj_grass.pass_index = 2
+
+    return {
+        "grass": obj_grass,
+        "mat_grass": mat_grass,
+        "curved_organic_mode": bool(fg["curved_organic_mode"]),
+        "broad_brush_reed_mode": bool(fg.get("broad_brush_reed_mode", True)),
+        "blade_segments": int(fg["blade_segments"]),
+        "hero_corridor_clear": bool(fg["hero_corridor_clear"]),
+        "sunlit_grass_tip_accents": bool(fg.get("sunlit_grass_tip_accents", True)),
+        "varied_crossing_grass_angles": bool(fg.get("varied_crossing_grass_angles", True)),
+        "hold_step": int(fg["hold_step"]),
+        "pigments": pigs,
     }
 
 
@@ -2046,17 +2319,21 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010, shot_id="05-01b"
     wave.inputs["Scale"].default_value = 0.24
     wave.inputs["Distortion"].default_value = 2.4
     wave.inputs["Detail"].default_value = 2.5
+    # Round 9: Sweeping cloud-shadow / golden sunlight band phase on 05-01b lateral rush (05-01a stays distinct!)
+    sweep_phase = 0.0 if str(shot_id) == "05-01a" else round(float(int(frame_idx) // 2) * 0.22, 4)
+    if "Phase Offset" in wave.inputs:
+        wave.inputs["Phase Offset"].default_value = sweep_phase
 
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.interpolation = "B_SPLINE"
     e0 = ramp.color_ramp.elements[0]
     e0.position = 0.16
-    e0.color = (*_srgb_to_lin(pigs["trough_slate_green"]), 1.0)
+    e0.color = _srgb_to_lin(pigs["trough_slate_green"])
     em = ramp.color_ramp.elements.new(0.52)
-    em.color = (*_srgb_to_lin(pigs["mid_olive_sage"]), 1.0)
+    em.color = _srgb_to_lin(pigs["mid_olive_sage"])
     e1 = ramp.color_ramp.elements[1]
     e1.position = 0.86
-    e1.color = (*_srgb_to_lin(pigs["crest_olive_gold"]), 1.0)
+    e1.color = _srgb_to_lin(pigs["crest_olive_gold"])
 
     nt.links.new(geo.outputs["Position"], wave.inputs["Vector"])
     nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
@@ -2072,6 +2349,485 @@ def build_05_01_grass_wave_clumps(sky, frame_idx=0, seed=17010, shot_id="05-01b"
         "material": mat,
         "scale_ratio": geom["scale_ratio"],
         "mean_pitch_deg": geom["mean_pitch_deg"],
+        "cloud_shadow_sweep_phase": sweep_phase,
+    }
+
+
+def build_sakuga_speed_ribbon_cards(sky, shot_id="05-01b", n_ribbons=16, frame_idx=44, seed=20010):
+    """Build 3D velocity-aligned anime sakuga speed-ribbon cards & palette-safe Cycles shader
+    (`Mat_Sakuga_SpeedRibbon_Impasto`) for high-velocity moves (`05-01b`, `05-02`, `05-04a`).
+
+    Strictly honors on-2s hold locking (`frame_idx // 2`) and palette-safe pigments
+    (warm sunlit cream-gold, airy sky periwinkle, deep cool-olive — zero pure black/white,
+    zero pink/magenta, zero cyan/teal).
+    """
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + hold_step * 97) & 0xFFFFFFFF)
+
+    pigs = {
+        "ribbon_sun_cream": np.array([0.946, 0.916, 0.778], dtype=np.float32),
+        "ribbon_sky_peri": np.array([0.568, 0.658, 0.838], dtype=np.float32),
+        "ribbon_olive_dark": np.array([0.278, 0.362, 0.184], dtype=np.float32),
+    }
+
+    verts = []
+    faces = []
+    v_offset = 0
+    for ri in range(max(4, int(n_ribbons))):
+        if str(shot_id) == "05-02":
+            # Tangential whip-roll arc ribbons encircling the overhead sky vault
+            ang = float(rng.uniform(0.0, 2.0 * math.pi))
+            rad = float(rng.uniform(3.2, 8.5))
+            arc_len = float(rng.uniform(1.4, 3.6))
+            width = float(rng.uniform(0.08, 0.22))
+            z_h = float(rng.uniform(4.5, 11.5))
+            d_th = arc_len / max(rad, 1.0)
+            p0 = (rad * math.cos(ang), rad * math.sin(ang), z_h)
+            p1 = (rad * math.cos(ang + d_th), rad * math.sin(ang + d_th), z_h + 0.12)
+            nx, ny = math.cos(ang + 0.5 * d_th) * width, math.sin(ang + 0.5 * d_th) * width
+            quad = [
+                (p0[0] - nx, p0[1] - ny, p0[2]),
+                (p0[0] + nx, p0[1] + ny, p0[2]),
+                (p1[0] + nx * 0.35, p1[1] + ny * 0.35, p1[2]),
+                (p1[0] - nx * 0.35, p1[1] - ny * 0.35, p1[2]),
+            ]
+        elif str(shot_id) == "05-04a":
+            # Vertical/radial periphery ascent ribbons framing the overhead twin hollows
+            ang = float(rng.uniform(0.0, 2.0 * math.pi))
+            rad = float(rng.uniform(2.4, 5.2))
+            z0 = float(rng.uniform(1.2, 6.2))
+            z_len = float(rng.uniform(1.2, 2.8))
+            width = float(rng.uniform(0.06, 0.16))
+            cx = -0.45 + rad * math.cos(ang)
+            cy = rad * math.sin(ang)
+            tx, ty = -math.sin(ang) * width, math.cos(ang) * width
+            quad = [
+                (cx - tx, cy - ty, z0),
+                (cx + tx, cy + ty, z0),
+                (cx + tx * 0.30, cy + ty * 0.30, z0 + z_len),
+                (cx - tx * 0.30, cy - ty * 0.30, z0 + z_len),
+            ]
+        else:
+            # 05-01b: low-slung horizontal lateral skim ribbons aligned with meadow flight vector
+            x0 = float(rng.uniform(-42.0, -8.0))
+            y0 = float(rng.uniform(-14.0, -2.5))
+            gz = float(tm.terrain_height(x0, y0))
+            z0 = gz + float(rng.uniform(0.28, 1.35))
+            span = float(rng.uniform(2.6, 6.2))
+            width = float(rng.uniform(0.05, 0.14))
+            quad = [
+                (x0, y0, z0 - width),
+                (x0, y0, z0 + width),
+                (x0 + span, y0 + 0.20 * span, z0 + width * 0.25),
+                (x0 + span, y0 + 0.20 * span, z0 - width * 0.25),
+            ]
+        verts.extend(quad)
+        faces.append((v_offset, v_offset + 1, v_offset + 2, v_offset + 3))
+        v_offset += 4
+
+    mesh = bpy.data.meshes.new(f"Sakuga_SpeedRibbons_{shot_id}_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(f"Sakuga_SpeedRibbons_{shot_id}", mesh)
+    obj.pass_index = 6
+    bpy.context.collection.objects.link(obj)
+
+    mat = bpy.data.materials.new("Mat_Sakuga_SpeedRibbon_Impasto")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.32
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = _srgb_to_lin(pigs["ribbon_sun_cream"])
+    emit.inputs["Strength"].default_value = 1.05
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+    nt.links.new(emit.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(transp.outputs["BSDF"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    obj.data.materials.append(mat)
+
+    return {
+        "shot_id": str(shot_id),
+        "ribbons": obj,
+        "material": mat,
+        "num_ribbons": len(faces),
+        "pigments": pigs,
+    }
+
+
+def _make_simple_gouache_grass_mat(mat_name, col_lit_srgb, col_dark_srgb):
+    """Helper creating a palette-safe Cycles gouache grass material with backlit golden-ochre rim."""
+    mat = bpy.data.materials.new(mat_name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.28
+    emit_lit = nt.nodes.new("ShaderNodeEmission")
+    emit_lit.inputs["Color"].default_value = _srgb_to_lin(col_lit_srgb)
+    emit_lit.inputs["Strength"].default_value = 1.0
+    emit_dk = nt.nodes.new("ShaderNodeEmission")
+    emit_dk.inputs["Color"].default_value = _srgb_to_lin(col_dark_srgb)
+    emit_dk.inputs["Strength"].default_value = 0.95
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(lw.outputs["Facing"], mix_s.inputs["Fac"])
+    nt.links.new(emit_dk.outputs["Emission"], mix_s.inputs[1])
+    nt.links.new(emit_lit.outputs["Emission"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    return mat
+
+
+def build_05_03a_foreground_overlap_grass(sky, center=(0.0, 0.0), n_blades=36, frame_idx=132, seed=21030):
+    """Round 2 (Sakuga R2): Build per-shot `05-03a` foreground-overlap curved grass clump layer
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`).
+    """
+    spec = tm.compute_05_03a_foreground_overlap_grass(
+        center=center, n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    mesh = bpy.data.meshes.new("Grass_05_03a_FGOverlap_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_03a_FGOverlap", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_03a_FGOverlap_Gouache",
+        spec["pigments"]["sunlit_golden_ochre"],
+        spec["pigments"]["olive_moss_underside"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-03a",
+        "object": obj,
+        "material": mat,
+        "num_blades": spec["num_blades"],
+        "hold_step": spec["hold_step"],
+        "dress_hem_and_hair_edge_nestling": bool(spec.get("dress_hem_and_hair_edge_nestling", False)),
+        "wildflower_hem_nestling_count": int(spec.get("wildflower_hem_nestling_count", 0)),
+        "pigments": spec["pigments"],
+        "pigments_rgba": spec.get("pigments_rgba", {}),
+    }
+
+
+def build_05_03a_botanical_cantilever_grass(
+    sky,
+    center=(0.0, 0.0),
+    n_blades=72,
+    frame_idx=132,
+    seed=23030,
+    n_keyframe_steps=12,
+):
+    """Round 23: Dedicated per-shot 3D curved botanical grass ribbon builder for Shot `05-03a`.
+
+    Builds multi-segment arched ribbon meshes with natural gravity droop curvature, longitudinal
+    mid-rib V-crease, tapered pointed tip vertices, and 3-tier per-clump height/lean variation
+    strictly anchored on `terrain_math.terrain_height`, using 4-tuple RGBA gouache materials and
+    on-2s (`12fps`) cantilever wind-physics displacement keyframes matching the 2D solver.
+    """
+    spec = tm.compute_05_03a_botanical_grass_mesh(
+        center=center, n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    mesh = bpy.data.meshes.new("Grass_05_03a_BotanicalCantilever_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_03a_BotanicalCantilever", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_03a_BotanicalCantilever_Gouache",
+        spec["pigments"]["sunlit_yellow_olive"],
+        spec["pigments"]["deep_moss_underside"],
+    )
+    obj.data.materials.append(mat)
+
+    # Precompute on-2s cantilever vertex-displacement keyframes matching 2D 05-03a wind physics
+    keyframe_poses = []
+    n_steps = max(2, int(n_keyframe_steps))
+    for step_i in range(n_steps):
+        f_kf = 132 + step_i * 2
+        sp_kf = tm.compute_05_03a_botanical_grass_mesh(
+            center=center, n_blades=n_blades, frame_idx=f_kf, seed=seed,
+        )
+        keyframe_poses.append({
+            "frame_24": f_kf,
+            "hold_step": sp_kf["hold_step"],
+            "verts": sp_kf["verts"],
+        })
+
+    return {
+        "shot_id": "05-03a",
+        "object": obj,
+        "material": mat,
+        "num_blades": spec["num_blades"],
+        "tier_counts": spec["tier_counts"],
+        "hero_reed_count": spec.get("hero_reed_count", 0),
+        "branching_reed_stalk_count": spec.get("branching_reed_stalk_count", 0),
+        "branching_side_leaf_count": spec.get("branching_side_leaf_count", 0),
+        "right_bank_sunlit_count": spec.get("right_bank_sunlit_count", 0),
+        "hero_lean_angles_deg": spec.get("hero_lean_angles_deg", []),
+        "hero_droop_angles_deg": spec.get("hero_droop_angles_deg", []),
+        "fg_mean_width": spec.get("fg_mean_width", 0.0),
+        "hold_step": spec["hold_step"],
+        "root_z": spec["root_z"],
+        "terrain_z": spec["terrain_z"],
+        "keyframe_poses": keyframe_poses,
+        "pigments": spec["pigments"],
+    }
+
+
+def build_05_03b_hat_rim_grass_tufts(sky, center_xy=(-0.62, 0.16), n_tufts=24, frame_idx=156, seed=21035):
+    """Round 2 + Round 8 + Round 18: Build per-shot `05-03b` natural, varied-length curved meadow grass blades
+    rising organically from the surrounding meadow IN FRONT OF the lower straw hat brim edge,
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`), coupled to
+    `terrain_math.eval_meadow_wind_wave_field`, and strictly on-2s (12fps) locked.
+    """
+    hold_step = int(frame_idx) // 2
+    rng = np.random.default_rng((int(seed) + 53) & 0xFFFFFFFF)
+    cx, cy = float(center_xy[0]), float(center_xy[1])
+    r_brim = 0.24
+    # Round 35 + Round 58: Balanced warm sunlit olive-ochre & mossy-sage meadow tapestry + warmer honey-gold crown glow
+    pigs = {
+        "tuft_olive_gold": np.array([0.728, 0.718, 0.302], dtype=np.float32),       # #BAB74D balanced warm olive-ochre
+        "tuft_chartreuse_hi": np.array([0.804, 0.768, 0.328], dtype=np.float32),    # #CDC454 softened warm sunlit olive-ochre
+        "tuft_deep_moss": np.array([0.292, 0.348, 0.148], dtype=np.float32),        # #4A5926 balanced mossy-sage shadow
+        "tuft_moss_umber": np.array([0.228, 0.278, 0.118], dtype=np.float32),       # #3A471E grounded earthy moss
+        "hat_crown_cream_ochre": np.array([0.958, 0.908, 0.612], dtype=np.float32), # warm sunlit cream-honey crown highlight
+        "hat_crown_honey_glow": np.array([0.954, 0.836, 0.418], dtype=np.float32),  # Round 58 subtle warmer honey-gold crown glow
+    }
+    pigs_rgba = {
+        "tuft_olive_gold": (0.728, 0.718, 0.302, 1.0),
+        "tuft_chartreuse_hi": (0.804, 0.768, 0.328, 1.0),
+        "tuft_deep_moss": (0.292, 0.348, 0.148, 1.0),
+        "tuft_moss_umber": (0.228, 0.278, 0.118, 1.0),
+        "hat_crown_cream_ochre": (0.958, 0.908, 0.612, 1.0),
+        "hat_crown_honey_glow": (0.954, 0.836, 0.418, 1.0),
+    }
+
+    verts = []
+    faces = []
+    root_zs = []
+    terrain_zs = []
+    blade_lengths = []
+    wave_crests = []
+    v_off = 0
+    n_blades = max(8, int(n_tufts))
+    t_wind = float(hold_step) / 12.0
+    for ti in range(n_blades):
+        # Root organically in the surrounding meadow OUTSIDE the lower/side brim edge (rad 1.04..1.32)
+        ang = math.radians(-165.0 + (330.0 * float(ti) / float(max(n_blades - 1, 1)))) + float(rng.uniform(-0.10, 0.10))
+        rad = r_brim * float(rng.uniform(1.04, 1.32))
+        bx = cx + math.cos(ang) * rad
+        by = cy + math.sin(ang) * rad
+        gz = float(tm.terrain_height(bx, by))
+        bz = gz - 0.010
+        root_zs.append(bz)
+        terrain_zs.append(gz)
+
+        # Varied-length curved meadow blades (short sprigs, medium arches, taller sunlit hero blades)
+        tier = ti % 3
+        t_len = float(rng.uniform(0.20, 0.34)) if tier == 0 else (float(rng.uniform(0.13, 0.22)) if tier == 1 else float(rng.uniform(0.08, 0.14)))
+        blade_lengths.append(t_len)
+        t_wid = float(rng.uniform(0.014, 0.028))
+        wc_b, lean_b, sdx_b, sdy_b = tm.eval_meadow_wind_wave_field(bx, by, frame_idx)
+        wave_crests.append(wc_b)
+        # Arch organically inward/windward in front of the brim coupled to the passing travelling wave
+        ux, uy = math.cos(ang + math.pi * 0.82 + lean_b), math.sin(ang + math.pi * 0.82 + lean_b)
+        arch_z = float(rng.uniform(0.12, 0.24)) * (t_len / 0.22)
+        n_segs = 4
+        for seg in range(n_segs + 1):
+            t = seg / float(n_segs)
+            w_t = t_wid * ((1.0 - t) ** 0.85 + 0.06)
+            curve_t = t * t * 0.28
+            lx = bx + ux * t_len * (t + curve_t) + sdx_b * 0.28 * (t * t)
+            ly = by + uy * t_len * (t + curve_t) + sdy_b * 0.28 * (t * t)
+            lz = bz + arch_z * math.sin(t * math.pi * 0.62) + 0.03 * t
+            px_o = -uy * w_t * 0.5
+            py_o = ux * w_t * 0.5
+            verts.append((lx - px_o, ly - py_o, lz))
+            verts.append((lx + px_o, ly + py_o, lz))
+        for seg in range(n_segs):
+            r0 = v_off + seg * 2
+            r1 = r0 + 2
+            faces.append((r0, r0 + 1, r1 + 1, r1))
+        v_off += (n_segs + 1) * 2
+
+    # Round 9 + Round 18: Mirror sinuous on-2s ribbon-tail breeze curve coupled to the shared travelling wind wave
+    ribbon_tail_curve = []
+    for ri in range(6):
+        u_r = float(ri) / 5.0
+        rx_p = cx + 0.18 + u_r * 0.42
+        wc_r, lean_r, sdx_r, sdy_r = tm.eval_meadow_wind_wave_field(rx_p, cy, frame_idx)
+        ry_p = cy + 0.048 * (u_r ** 1.15) * math.sin(lean_r * 2.6 - u_r * 2.4 + 0.35) + sdy_r * 0.18 * u_r
+        rz_p = float(tm.terrain_height(rx_p, ry_p)) + 0.08 + 0.025 * u_r * (wc_r - 0.5)
+        ribbon_tail_curve.append((rx_p + sdx_r * 0.10 * u_r, ry_p, rz_p))
+
+    mesh = bpy.data.meshes.new("Grass_05_03b_HatRimTufts_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_03b_HatRimTufts", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_03b_HatRimTufts_Gouache",
+        pigs["tuft_olive_gold"],
+        pigs["tuft_deep_moss"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-03b",
+        "object": obj,
+        "material": mat,
+        "num_tufts": len(root_zs),
+        "hold_step": hold_step,
+        "breeze_phase": round(t_wind, 4),
+        "wave_crests": np.asarray(wave_crests, dtype=np.float32),
+        "ribbon_tail_curve": np.asarray(ribbon_tail_curve, dtype=np.float32),
+        "blade_lengths": np.asarray(blade_lengths, dtype=np.float32),
+        "root_z": np.asarray(root_zs, dtype=np.float32),
+        "terrain_z": np.asarray(terrain_zs, dtype=np.float32),
+        "chunky_slab_contrast": True,
+        "hat_shadow_tapered_tufts": True,
+        "lower_right_corner_tufts": True,
+        "balanced_warm_olive_ochre_meadow": True,
+        "warmer_honey_gold_crown_glow": True,
+        "pigments": pigs,
+        "pigments_rgba": pigs_rgba,
+    }
+
+
+def build_05_04a_tufted_hollow_grass(sky, center_xy=(-0.90, 0.0), n_tufts=44, frame_idx=180, seed=21040):
+    """Round 2 + Round 18: Build per-shot `05-04a` tufted dark-olive shadow hollow grass perimeter
+    anchored strictly on the shared macro terrain (`terrain_math.terrain_height`) and coupled to
+    `terrain_math.eval_meadow_wind_wave_field`.
+    """
+    spec = tm.compute_05_04a_tufted_hollow_grass(
+        center_xy=center_xy, n_tufts=n_tufts, frame_idx=frame_idx, seed=seed,
+    )
+    mesh = bpy.data.meshes.new("Grass_05_04a_TuftedHollow_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new("Grass_05_04a_TuftedHollow", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_04a_TuftedHollow_Gouache",
+        spec["pigments"]["tuft_sunlit_tip"],
+        spec["pigments"]["hollow_dark_olive"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-04a",
+        "object": obj,
+        "material": mat,
+        "num_tufts": spec["num_tufts"],
+        "hold_step": spec["hold_step"],
+        "wave_crests": spec["wave_crests"],
+        "pigments": spec["pigments"],
+    }
+
+
+def build_05_05b_nocturnal_circular_sky_backdrop(sky, center=(0.0, 0.60, 1.45), frame_idx=244, seed=21055):
+    """Round 3 (Sakuga R3): Build 3D nocturnal Prussian-navy circular-arc sky backdrop cards
+    framing the radial slate-indigo halo around the `05-05b` macro white petal (on-2s locked).
+    """
+    spec = tm.compute_05_05b_circular_sky_and_petal_params(
+        center=center, frame_idx=frame_idx, seed=seed,
+    )
+    verts = []
+    faces = []
+    v_off = 0
+    for card in spec["arc_cards"]:
+        px, py, pz = card["pos"]
+        ang = card["tangent_rad"]
+        hl = 0.24
+        hw = 0.075
+        dx, dz = math.cos(ang) * hl, math.sin(ang) * hl
+        nx, nz = -math.sin(ang) * hw, math.cos(ang) * hw
+        verts.extend([
+            (px - dx - nx, py, pz - dz - nz),
+            (px + dx - nx, py, pz + dz - nz),
+            (px + dx + nx, py, pz + dz + nz),
+            (px - dx + nx, py, pz - dz + nz),
+        ])
+        faces.append((v_off, v_off + 1, v_off + 2, v_off + 3))
+        v_off += 4
+
+    mesh = bpy.data.meshes.new("SkyBackdrop_05_05b_CircularArcs_Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("SkyBackdrop_05_05b_CircularArcs", mesh)
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        "Mat_05_05b_CircularPrussianSky",
+        spec["pigments"]["slate_indigo_halo"],
+        spec["pigments"]["prussian_deep"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": "05-05b",
+        "object": obj,
+        "material": mat,
+        "num_arc_cards": len(spec["arc_cards"]),
+        "hold_step": spec["hold_step"],
+        "rib_curves": spec["rib_curves"],
+        "seamless_vortex_mode": bool(spec.get("seamless_vortex_mode", True)),
+        "petal_tilt_deg": float(spec.get("petal_tilt_deg", 20.0)),
+        "pigments": spec["pigments"],
+    }
+
+
+def build_05_01a_05_02_curved_framing_grass(sky, shot_id="05-01a", n_blades=36, frame_idx=0, seed=21012):
+    """Round 3 (Sakuga R3): Build shared-terrain curved framing grass blades for `05-01a` / `05-02`
+    with warm golden-ochre sunlit rims and deep olive-moss undersides.
+    """
+    spec = tm.compute_05_01a_05_02_curved_framing_grass_and_sky(
+        shot_id=shot_id, n_blades=n_blades, frame_idx=frame_idx, seed=seed,
+    )
+    safe_id = str(shot_id).replace("-", "_")
+    mesh = bpy.data.meshes.new(f"Grass_{safe_id}_CurvedFraming_Mesh")
+    mesh.from_pydata([tuple(v) for v in spec["verts"]], [], spec["faces"])
+    mesh.update()
+    obj = bpy.data.objects.new(f"Grass_{safe_id}_CurvedFraming", mesh)
+    obj.pass_index = 2
+    bpy.context.collection.objects.link(obj)
+    mat = _make_simple_gouache_grass_mat(
+        f"Mat_{safe_id}_CurvedFraming_Gouache",
+        spec["pigments"]["sunlit_golden_ochre"],
+        spec["pigments"]["olive_moss_underside"],
+    )
+    obj.data.materials.append(mat)
+    return {
+        "shot_id": spec["shot_id"],
+        "object": obj,
+        "material": mat,
+        "num_blades": spec["num_blades"],
+        "hold_step": spec["hold_step"],
+        "sky_circular_arc_count": spec["sky_circular_arc_count"],
+        "sweeping_sky_arc_contrast": bool(spec.get("sweeping_sky_arc_contrast", False)),
+        "companion_cumulus_wisp_count": int(spec.get("companion_cumulus_wisp_count", 0)),
+        "cumulus_edge_mode": spec["cumulus_edge_mode"],
+        "cumulus_lobe_style": spec["cumulus_lobe_style"],
+        "flank_reach_frac": spec["flank_reach_frac"],
+        "iconic_sky_bowl_framing": bool(spec.get("iconic_sky_bowl_framing", False)),
+        "upper_left_cumulus_tower_bounds": spec.get("upper_left_cumulus_tower_bounds"),
+        "lower_right_companion_bank_bounds": spec.get("lower_right_companion_bank_bounds"),
+        "tall_sweeping_bilateral_flank_grass": bool(spec.get("tall_sweeping_bilateral_flank_grass", False)),
+        "tall_corner_arching_flank_grass": bool(spec.get("tall_corner_arching_flank_grass", False)),
+        "corner_flank_y_range": spec.get("corner_flank_y_range"),
+        "faceted_multi_puff_cumulus_column": bool(spec.get("faceted_multi_puff_cumulus_column", False)),
+        "floating_companion_puff_cluster": bool(spec.get("floating_companion_puff_cluster", False)),
+        "atmospheric_muted_cerulean_sky_arcs": bool(spec.get("atmospheric_muted_cerulean_sky_arcs", False)),
+        "muted_dusty_greenish_cerulean_sky_bowl": bool(spec.get("muted_dusty_greenish_cerulean_sky_bowl", False)),
+        "broken_angular_vertical_arcing_cumulus_column": bool(spec.get("broken_angular_vertical_arcing_cumulus_column", False)),
+        "tapered_pointed_tips": spec["tapered_pointed_tips"],
+        "corner_fan_mode": "bilateral_arched" if spec["shot_id"] == "05-01a" else "ring_vortex",
+        "pigments": spec["pigments"],
+        "pigments_rgba": spec["pigments_rgba"],
     }
 
 
@@ -2120,7 +2876,7 @@ def main():
     build_shadow_hollow_wisp_cards(sky1)
     build_macro_petal_prop(sky1)
     build_rolling_sky_cumulus_banks(sky1)
-    build_horizon_cumulus_banks(sky1)
+    build_horizon_cumulus_banks(sky1, blocky_puff_mode=True)
     build_hill_crest_morning_haze(sky1)
     build_backlit_cloud_plume_prop(sky1)
     build_white_night_particles_and_veils(pal.get_sky(5))

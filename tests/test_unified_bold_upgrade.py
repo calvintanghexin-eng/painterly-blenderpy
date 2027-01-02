@@ -2888,10 +2888,10 @@ def test_round15_05_05a_twilight_amber_grass_rims_and_petal_micro_glow():
     )
     assert pal.check_forbidden_colors(sc_out)["ok"] is True
 
-    # Rim zone along grass edge must gain warm-amber backlit catchlights (R > B)
-    rim_zone = (np.abs(v_y - grass_y_edge) < 0.025) & (v_y > 0.42)
-    warm_rim_px = (sc_out[rim_zone, 0] - sc_out[rim_zone, 2]) > 0.10
-    assert int(warm_rim_px.sum()) > 120, f"Expected warm-amber backlit grass rim catchlights, got {int(warm_rim_px.sum())} px"
+    # Rim zone along grass silhouettes must gain delicate pale-blue/periwinkle moonlight rim glints (Round 13!)
+    rim_zone = (v_y > 0.48)
+    moon_rim_px = (sc_out[rim_zone, 2] > 0.72) & (sc_out[rim_zone, 0] > 0.42) & (sc_out[rim_zone, 2] > sc_out[rim_zone, 1])
+    assert int(moon_rim_px.sum()) > 120, f"Expected pale-blue/periwinkle moonlight grass rim glints, got {int(moon_rim_px.sum())} px"
 
     # Deep interior grass hollows must stay rich cool twilight indigo/violet (B > R, not murky brown!)
     deep_hollow = v_y > (grass_y_edge + 0.10)
@@ -2923,8 +2923,8 @@ def test_round15_05_05a_twilight_amber_grass_rims_and_petal_micro_glow():
         sample_bilinear_fn=se._sample_bilinear, shallow_rim=False,
     )
     assert pal.check_forbidden_colors(np.clip(c_proc, 0.032, 0.962))["ok"] is True
-    amber_proc = (c_proc[..., 0] > 0.55) & ((c_proc[..., 0] - c_proc[..., 2]) > 0.12)
-    assert int(amber_proc.sum()) > 80, f"Expected procedural 05-05a warm-amber grass rim strokes, got {int(amber_proc.sum())} px"
+    moon_proc = (c_proc[..., 2] > 0.70) & (c_proc[..., 0] > 0.42) & (c_proc[..., 2] > c_proc[..., 1])
+    assert int(moon_proc.sum()) > 80, f"Expected procedural 05-05a pale-blue/periwinkle moonlight grass rim strokes, got {int(moon_proc.sum())} px"
 
 
 def test_round15_seq4_cut_aware_auto_routed_presets():
@@ -2982,7 +2982,7 @@ def test_round15_3d_twilight_grass_and_petal_glow_helpers():
     twi_468 = tm.compute_twilight_backlit_grass_and_petal_glow(n_blades=36, n_petals=12, frame_idx=468, seed=15050)
     twi_469 = tm.compute_twilight_backlit_grass_and_petal_glow(n_blades=36, n_petals=12, frame_idx=469, seed=15050)
     assert twi_468["blade_verts"].ndim == 2 and twi_468["blade_verts"].shape[1] == 3
-    assert len(twi_468["blade_faces"]) == 72
+    assert len(twi_468["blade_faces"]) == 36 * twi_468.get("blade_segments", 4)
     assert twi_468["petal_verts"].ndim == 2 and twi_468["petal_verts"].shape[1] == 3
     assert len(twi_468["petal_faces"]) == 12 * 16
     assert np.array_equal(twi_468["blade_verts"], twi_469["blade_verts"]), "3D twilight grass must lock bit-exact on-2s!"

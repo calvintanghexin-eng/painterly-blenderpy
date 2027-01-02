@@ -266,11 +266,11 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
     b = info["local_beat"]
 
     if sid in ("05-01a", "05-01b"):
-        # Round S5e (Director revision): Dynamic swooping low-altitude flight with subtle downward pitch tilt!
-        # Continuous constant-velocity glide across f24 = 0..65 (36.7m / 2.71s = 13.5 m/s, zero abrupt braking!):
+        # Round S5e + Sakuga Exploration: Dynamic swooping low-altitude flight with wide-angle FOV rush
+        # and subtle velocity-coupled banking roll on 05-01b (zero abrupt braking!):
         #   - 05-01a (f=0..21): pitches gently downward (+54 deg -> +41 deg) as swooping sky transitions toward grass tips!
-        #   - 05-01b (f=22..65): dives gently closer to the sunlit meadow (z=1.25m -> 0.75m, pitch +7.0 deg -> -4.5 deg,
-        #     subtle yaw arc 76->85 deg, zero roll!) so rushing grass-sea fills frame before hard-cutting to still 05-01c!
+        #   - 05-01b (f=22..65): dives closer to the sunlit meadow (z=1.25m -> 0.68m, pitch +7.0 deg -> -5.2 deg,
+        #     yaw arc 76->86 deg, dynamic banking roll 0 -> -4.8 deg, wide-angle FOV rush 25.5mm -> 15.8mm!).
         u_f1 = float(np.clip(float(f24) / 65.0, 0.0, 1.0))
         x = -46.0 + 36.0 * u_f1
         y = -12.8 + 7.2 * u_f1
@@ -278,13 +278,20 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
             z = float(tm.terrain_height(x, y)) + (1.15 - 0.18 * u)
             pitch = 54.0 - 13.0 * u
             yaw = 74.0 + 5.0 * u
+            roll = 0.0
+            focal = 25.0 - 1.5 * (u ** 1.35)
         else:
-            z = float(tm.terrain_height(x, y)) + (1.25 - 0.50 * u)
-            pitch = 7.0 - 11.5 * u
-            yaw = 76.0 + 9.0 * u
+            z = float(tm.terrain_height(x, y)) + (1.25 - 0.57 * u)
+            pitch = 7.0 - 12.2 * u
+            yaw = 76.0 + 10.0 * u
+            # Round 5 & 7 (Cut 1): Stronger anticipation Dutch-roll ease-in on final 4 frames (f24=62..65)
+            # feeding rotational momentum directly into 05-02's -188 deg rolling cloud-sea (keeping max_rot <= 5.0 deg/f)!
+            antic_u = float(tm.smoothstep(max(0.0, (slen - 5.0) / max(slen - 1.0, 1.0)), 1.0, u))
+            roll_antic = -5.0 * (antic_u ** 1.38)
+            roll = -4.8 * (u ** 1.45) * math.sin(math.pi * (0.25 + 0.55 * u)) + roll_antic
+            focal = 25.5 - 9.7 * (u ** 1.32) - 0.85 * antic_u
         pos = np.array([x, y, z], dtype=np.float64)
-        R = tm.yaw_pitch_roll_matrix(yaw, pitch, 0.0)
-        focal = 24.0
+        R = tm.yaw_pitch_roll_matrix(yaw, pitch, roll)
 
     elif sid == "05-01c":
         # 100% STILL clean panorama (Anchor 1): slim male Amy in East hollow + empty West hollow + wide meadow & clouds!
@@ -295,14 +302,16 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         focal = 26.0
 
     elif sid == "05-02":
-        # Upward grass-framed sky rotating smoothly counterclockwise on 1s (0 -> 120 deg, max 4.23 deg/f <= 5 deg!),
-        # carrying full rotational speed directly into Beat 12 Beat Impact Stop!
+        # Upward grass-framed sky rotating smoothly counterclockwise with wide-angle whip-launch -> push-in settle!
+        # Carrying full rotational speed directly into Beat 12 Beat Impact Stop!
         x, y = 0.45, -0.20
         z = float(tm.terrain_height(x, y)) + 0.16
         pos = np.array([x, y, z], dtype=np.float64)
-        roll = 120.0 * (0.45 * u + 0.55 * u * u)
+        # Round 7 (Cut 1): Crisp rotational whip ease-out on first 4 arrival frames (lf < 4)
+        arr_whip = float(np.clip((4.0 - lf) / 4.0, 0.0, 1.0)) ** 1.45
+        roll = 120.0 * (0.45 * u + 0.55 * u * u) - 4.2 * arr_whip
         R = tm.yaw_pitch_roll_matrix(20.0, 78.0, roll)
-        focal = 18.0
+        focal = 15.2 - 0.6 * arr_whip + 7.6 * (1.0 - (1.0 - u) ** 1.65)
 
     elif sid == "05-03a":
         # 100% STILL, ZERO ROLL crisp close-up (Anchor 3 Item 6):
@@ -314,28 +323,32 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         focal = 60.0
 
     elif sid == "05-03b":
-        # Round 5: Smooth ease-in-out glide out of 05-03a stillness with organic vertical breath & focal swell
-        # so Elma's sculpted pleated linen skirt & woven straw hat carry expressive rhythm into 05-04a!
+        # Round 5 + Sakuga Exploration: Smooth ease-in-out glide out of 05-03a stillness with organic vertical breath,
+        # subtle roll anticipation, and dramatic focal swell leading into 05-04a vertical ascent!
         g_w = float(tm.terrain_height(-0.45, 0.0))
         u_s = u * u * (3.0 - 2.0 * u)
-        breath_z = 0.008 * math.sin(math.pi * u)
-        drift_x = -0.032 * u_s
-        pos = np.array([-0.15 + drift_x, -0.58 + 0.016 * u_s, g_w + 0.60 + breath_z], dtype=np.float64)
-        R = tm.yaw_pitch_roll_matrix(122.0 + 0.9 * u_s, -35.0 - 0.7 * u_s, 0.0)
-        focal = 31.8 + 2.6 * u_s
+        breath_z = 0.010 * math.sin(math.pi * u)
+        drift_x = -0.036 * u_s
+        roll_3b = 1.6 * math.sin(math.pi * u) * u_s
+        pos = np.array([-0.15 + drift_x, -0.58 + 0.018 * u_s, g_w + 0.60 + breath_z], dtype=np.float64)
+        R = tm.yaw_pitch_roll_matrix(122.0 + 1.1 * u_s, -35.0 - 0.9 * u_s, roll_3b)
+        focal = 31.8 + 4.0 * u_s
 
     elif sid == "05-04a":
-        # Round S8 + Round 5: Strictly constant-speed vertical pullback with smooth lateral settle & wide-angle reveal
-        # centered over twin hollows (West empty hollow + East Amy hollow), ZERO yaw rotation!
+        # Round S8 + Round 5 + Sakuga Exploration: Strictly constant-speed vertical pullback with smooth lateral settle,
+        # dramatic wide-angle FOV rush (31.0 -> 19.5mm), and subtle dynamic dolly-roll tension (max_rot <= 0.6 deg/f)!
         g0 = float(tm.terrain_height(-0.45, 0.0))
         u_lin = float(lf) / float(max(slen - 1, 1))  # strictly linear 0.0 -> 1.0 straight through Beat 25 hard cut!
         u_lat = u_lin * u_lin * (3.0 - 2.0 * u_lin)
         x = -0.52 + 0.08 * u_lat
-        y = 0.0 + 0.032 * math.sin(math.pi * u_lin)
-        z = (g0 + 3.20) + (4.70 * u_lin)  # smooth constant ascent 3.20m -> 7.90m (~0.048 m/f, never stops!)
+        y = 0.0 + 0.036 * math.sin(math.pi * u_lin)
+        # Round 7 (Cut 3): Slightly stronger overhead altitude pullback acceleration on final 6 frames (f24=270..275)
+        ascent_boost_4a = float(tm.smoothstep(max(0.0, (slen - 7.0) / max(slen - 1.0, 1.0)), 1.0, u_lin))
+        z = (g0 + 3.20) + (4.70 * u_lin) + (0.38 * (ascent_boost_4a ** 1.35))  # smooth constant ascent + final-6f lift!
+        roll_4a = 3.2 * math.sin(math.pi * u_lin)
         pos = np.array([x, y, z], dtype=np.float64)
-        R = tm.yaw_pitch_roll_matrix(90.0, -89.5, 0.0)
-        focal = 28.4 - 2.8 * u_lin  # smooth wide-angle reveal during vertical rise into Beat 25!
+        R = tm.yaw_pitch_roll_matrix(90.0, -89.5, roll_4a)
+        focal = 31.0 - 11.5 * (u_lin ** 1.12) - 0.85 * ascent_boost_4a  # dramatic wide-angle vertical ascent reveal into Beat 25!
 
     elif sid == "05-04b":
         # Storyboard 018 static subjective upward POV matching 05-05a (camera 100% STILL; hand approaches lens on Beat 12-16!)
@@ -353,8 +366,10 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         z = float(tm.terrain_height(x, y)) + 0.25 + breath
         pos = np.array([x, y, z], dtype=np.float64)
         if sid == "05-05b":
-            focal = 65.0
-            R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
+            # Round 5 (Cut 4): Gentle, hypnotic rotational drift + subtle macro push leading into 05-06a
+            # (strictly preserving 05-06e exact stillness: 0 pixel drift on final held frames!)
+            focal = 65.0 + 2.8 * u
+            R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 2.4 * u)
         elif sid == "05-05d":
             focal = 28.0
             R = tm.yaw_pitch_roll_matrix(90.0, 72.0, 0.0)
@@ -408,15 +423,126 @@ def get_camera_pose_24(f24: int, cut_overrides=None) -> dict:
         focal = 24.0
 
     dof_cfg = get_camera_dof_24(f24, cut_overrides=ov)
+    sakuga_cfg = get_sakuga_camera_tension_24(f24, cut_overrides=ov)
     return {
         "pos": pos,
         "R": R,
         "focal_mm": float(focal),
         "sensor_width_mm": 36.0,
+        "shift_x": float(sakuga_cfg["shift_x"]),
+        "shift_y": float(sakuga_cfg["shift_y"]),
         "use_dof": bool(dof_cfg["use_dof"]),
         "focus_distance": float(dof_cfg["focus_distance"]),
         "aperture_fstop": float(dof_cfg["aperture_fstop"]),
         "kinetic_velocity": float(dof_cfg["kinetic_velocity"]),
+        "sakuga_tension": sakuga_cfg,
+    }
+
+
+def get_sakuga_camera_tension_24(f24: int, cut_overrides=None) -> dict:
+    """Compute velocity-coupled anime sakuga camera tension metadata for 2D & 3D synchronization.
+
+    Drives wide-angle FOV rush, perspective expansion/compression, dynamic lens shift,
+    directional speed-line energy, and brief cut-climax impact-frame accents on high-velocity
+    moves (`05-01b`, `05-02`, `05-03b -> 05-04a`), while returning strictly 0.0 on calm/held
+    shots and bit-exact 0.0 across `05-06e` final freeze (frames 664..707).
+    """
+    info = get_shot_info_24(f24, cut_overrides=cut_overrides)
+    sid = info["shot_id"]
+    lf = float(info["local_f24"])
+    slen = float(info["shot_len_24"])
+    u = float(np.clip(lf / max(slen - 1.0, 1.0), 0.0, 1.0))
+
+    if sid == "05-01b":
+        # Accelerating lateral meadow skim -> climactic wide-angle FOV rush & final-4f Dutch-roll anticipation
+        rush = float(np.clip(u ** 1.32, 0.0, 1.0))
+        antic_u = float(tm.smoothstep(max(0.0, (slen - 5.0) / max(slen - 1.0, 1.0)), 1.0, u))
+        roll_antic = -5.0 * (antic_u ** 1.38)
+        speed_e = float(np.clip((u - 0.18) / 0.82 + 0.28 * antic_u, 0.0, 1.0))
+        impact = float(tm.smoothstep(0.86, 0.98, u)) * 0.76
+        return {
+            "shot_id": sid,
+            "fov_rush_factor": round(1.0 + 0.34 * rush + 0.06 * antic_u, 4),
+            "perspective_stretch": round(0.32 * rush + 0.08 * antic_u, 4),
+            "roll_tension_deg": round(-4.8 * (u ** 1.45) * math.sin(math.pi * (0.25 + 0.55 * u)) + roll_antic, 4),
+            "roll_antic_deg": round(roll_antic, 4),
+            "shift_x": round(-0.024 * rush, 5),
+            "shift_y": round(-0.032 * rush, 5),
+            "speed_line_energy": round(speed_e, 4),
+            "impact_accent": round(impact, 4),
+        }
+
+    if sid == "05-02":
+        # -188 deg fast-to-slow ease-out whip-roll: explosive launch speed-lines & crisp arrival ease-out -> calm settle
+        arr_whip = float(np.clip((4.0 - lf) / 4.0, 0.0, 1.0)) ** 1.45
+        omega_rel = (0.16 + 0.84 * 2.75 * ((1.0 - u) ** 1.75)) / 0.92
+        vel = float(np.clip((omega_rel - 0.30) / 1.58 + 0.18 * arr_whip, 0.0, 1.0))
+        impact = float(np.clip((0.12 - u) / 0.12, 0.0, 1.0)) * 0.72
+        return {
+            "shot_id": sid,
+            "fov_rush_factor": round(0.84 - 0.03 * arr_whip + 0.34 * (1.0 - (1.0 - u) ** 1.65), 4),
+            "perspective_stretch": round(0.44 * vel, 4),
+            "roll_tension_deg": round(120.0 * (0.45 * u + 0.55 * u * u) - 4.2 * arr_whip, 4),
+            "shift_x": round(0.018 * vel * math.cos(u * math.pi * 2.0), 5),
+            "shift_y": round(0.014 * vel * math.sin(u * math.pi * 2.0), 5),
+            "speed_line_energy": round(vel, 4),
+            "impact_accent": round(impact, 4),
+        }
+
+    if sid == "05-03b":
+        # Anticipation swell leading out of stillness into 05-04a vertical ascent
+        u_s = u * u * (3.0 - 2.0 * u)
+        vel = 0.38 * float(tm.smoothstep(0.40, 1.0, u))
+        return {
+            "shot_id": sid,
+            "fov_rush_factor": round(1.0 + 0.12 * u_s, 4),
+            "perspective_stretch": round(0.14 * vel, 4),
+            "roll_tension_deg": round(1.6 * math.sin(math.pi * u) * u_s, 4),
+            "shift_x": 0.0,
+            "shift_y": round(0.012 * u_s, 5),
+            "speed_line_energy": round(vel, 4),
+            "impact_accent": 0.0,
+        }
+
+    if sid == "05-04a":
+        # High-energy vertical overhead ascent with wide-angle rush & final-6f radial periphery acceleration (r_ell > 0.50 ONLY!)
+        ascent_boost = float(tm.smoothstep(max(0.0, (slen - 7.0) / max(slen - 1.0, 1.0)), 1.0, u))
+        vel = float(np.clip(0.42 + 0.48 * math.sin(math.pi * u) + 0.62 * ascent_boost, 0.0, 1.0))
+        impact = float(tm.smoothstep(0.88, 0.99, u)) * 0.68
+        return {
+            "shot_id": sid,
+            "fov_rush_factor": round(1.0 + 0.36 * (u ** 1.12) + 0.05 * ascent_boost, 4),
+            "perspective_stretch": round(0.38 * vel, 4),
+            "roll_tension_deg": round(3.2 * math.sin(math.pi * u), 4),
+            "shift_x": 0.0,
+            "shift_y": round(-0.018 * math.sin(math.pi * u), 5),
+            "speed_line_energy": round(vel, 4),
+            "impact_accent": round(impact, 4),
+        }
+
+    if sid == "05-05b":
+        # Round 5 (Cut 4): Gentle, hypnotic rotational drift + subtle macro push leading into 05-06a
+        return {
+            "shot_id": sid,
+            "fov_rush_factor": round(1.0 + 0.043 * u, 4),
+            "perspective_stretch": 0.0,
+            "roll_tension_deg": round(2.4 * u, 4),
+            "shift_x": 0.0,
+            "shift_y": 0.0,
+            "speed_line_energy": 0.0,
+            "impact_accent": 0.0,
+        }
+
+    # Calm/held shots & 05-06e exact freeze: strictly zero sakuga tension
+    return {
+        "shot_id": sid,
+        "fov_rush_factor": 1.0,
+        "perspective_stretch": 0.0,
+        "roll_tension_deg": 0.0,
+        "shift_x": 0.0,
+        "shift_y": 0.0,
+        "speed_line_energy": 0.0,
+        "impact_accent": 0.0,
     }
 
 
